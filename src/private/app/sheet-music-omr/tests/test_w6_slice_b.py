@@ -1231,3 +1231,21 @@ def test_slice_b_monkeyocrv2_arm_b_beam_generation() -> None:
     )
     assert cands
     assert cands[0].tokens == (t_a, t_b)
+
+    # Chunked assistant cross-entropy matches full fp32 cross_entropy & grads
+    x_ref = torch_mod.randn(
+        1, 300, 128, dtype=torch_mod.bfloat16, requires_grad=True
+    )
+    x_chk = x_ref.detach().clone().requires_grad_()
+    lbl = torch_mod.randint(0, 128, (1, 300))
+    lbl[0, :40] = -100
+    l_ref = torch_mod.nn.functional.cross_entropy(
+        x_ref.float().transpose(1, 2), lbl, ignore_index=-100
+    )
+    l_ref.backward()
+    l_chk = training_models._chunked_cross_entropy(x_chk, lbl, chunk_size=64)
+    l_chk.backward()
+    assert torch_mod.allclose(l_ref, l_chk, atol=1e-6)
+    assert x_ref.grad is not None
+    assert x_chk.grad is not None
+    assert torch_mod.allclose(x_ref.grad, x_chk.grad, atol=1e-5)

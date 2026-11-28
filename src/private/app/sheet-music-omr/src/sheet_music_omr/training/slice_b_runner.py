@@ -218,6 +218,7 @@ def _run_gpu_worker_bounded(
         | {
             "TMPDIR": str(scratch),
             "OMP_NUM_THREADS": "2",
+            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
         }
     )
     err_log = scratch / "worker_stderr.log"
@@ -272,6 +273,7 @@ def _run_gpu_worker_heartbeat(  # noqa: PLR0913
         | {
             "TMPDIR": str(scratch),
             "OMP_NUM_THREADS": "1",
+            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
         }
     )
     outcome = run_supervised_worker(
@@ -297,7 +299,7 @@ def _estimate_page_staff_space_blind(gray_page: Image.Image) -> float:
     arr = np.asarray(gray_page, dtype=np.float32)
     thin = w5_detectors._thin_ink(arr)  # noqa: SLF001
     spacing, _ = w5_detectors._staff_peaks(thin)  # noqa: SLF001
-    return float(min(30.0, max(10.0, spacing)))
+    return float(min(60.0, max(10.0, spacing)))
 
 
 def _count_blind_staves_in_box(
@@ -1639,6 +1641,7 @@ def _build_real_train_rows(
             }
         )
         prev_doc: SystemDocument | None = None
+        page_sp_cache: dict[int, float] = {}
         for idx, (s_meta, s_doc) in enumerate(
             zip(systems_meta, sys_docs, strict=True)
         ):
@@ -1650,11 +1653,17 @@ def _build_real_train_rows(
                     map(float, cast("list[float]", s_meta["facsimile_box_px"]))
                 ),
             )
-            sp_px = float(s_meta.get("staff_space_px", 20.0))
             raw_pg = td_root.read_verified_leaf_bytes(
                 f"pages/{gid}-p{pg_i:02d}.png"
             )
             with Image.open(io.BytesIO(raw_pg)) as im:
+                if "staff_space_px" in s_meta:
+                    sp_px = float(s_meta["staff_space_px"])
+                elif pg_i in page_sp_cache:
+                    sp_px = page_sp_cache[pg_i]
+                else:
+                    sp_px = _estimate_page_staff_space_blind(im.convert("L"))
+                    page_sp_cache[pg_i] = sp_px
                 crop_im = _resample_blind_crop_14px(
                     im.convert("RGB"), box, sp_px
                 )

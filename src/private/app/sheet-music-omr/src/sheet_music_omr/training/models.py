@@ -1914,6 +1914,31 @@ def _mask_category_targets(
     )
 
 
+def _chunked_cross_entropy(
+    sub_logits: Any,  # noqa: ANN401
+    sub_labels: Any,  # noqa: ANN401
+    *,
+    chunk_size: int = 256,
+) -> Any:  # noqa: ANN401
+    """Compute exact mean CE without upcasting full [L, V] to fp32."""
+    torch = import_module("torch")
+    flat_labels = sub_labels.reshape(-1)
+    valid_count = (flat_labels != _IGNORE_LABEL).sum()
+    if int(valid_count.item()) == 0:
+        return sub_logits[:, :1, :1].float().sum() * 0.0
+    flat_logits = sub_logits.reshape(-1, sub_logits.shape[-1])
+    total = flat_logits[:1, :1].float().sum() * 0.0
+    for start in range(0, flat_logits.shape[0], chunk_size):
+        c_lbl = flat_labels[start : start + chunk_size]
+        if not (c_lbl != _IGNORE_LABEL).any().item():
+            continue
+        c_log = flat_logits[start : start + chunk_size].float()
+        total = total + torch.nn.functional.cross_entropy(
+            c_log, c_lbl, ignore_index=_IGNORE_LABEL, reduction="sum"
+        )
+    return total / valid_count.float()
+
+
 def run_arm_a_manifest_train_step(  # noqa: PLR0913
     model: Any,  # noqa: ANN401
     processor: Any,  # noqa: ANN401
@@ -1980,18 +2005,15 @@ def run_arm_a_manifest_train_step(  # noqa: PLR0913
             if is_masked:
                 labels[:, prefix_len + idx] = -100
     model.train()
+    start_step = prefix_len - 1
+    logits = model(**batch, use_cache=False, return_dict=True).logits
     if eligible_static and (disabled := _disabled_ids(mask, assignments)):
         labels = _mask_category_targets(labels, disabled)
-        logits = model(**batch, use_cache=False, return_dict=True).logits
         masked = apply_category_supervision_logit_mask(
-            logits[:, :-1], mask, exclusive_token_ids=assignments
+            logits[:, start_step:-1], mask, exclusive_token_ids=assignments
         )
-        loss = torch.nn.functional.cross_entropy(
-            masked.transpose(1, 2), labels[:, 1:]
-        )
+        loss = _chunked_cross_entropy(masked, labels[:, prefix_len:])
     elif not eligible_static and allow_position_bpe_mask and tok is not None:
-        logits = model(**batch, use_cache=False, return_dict=True).logits
-        start_step = prefix_len - 1
         sub_logits = apply_position_scoped_bpe_verovio_mask(
             logits[:, start_step:-1],
             asst_ids,
@@ -1999,13 +2021,12 @@ def run_arm_a_manifest_train_step(  # noqa: PLR0913
             mask,
             tok,
         )
-        loss = torch.nn.functional.cross_entropy(
-            sub_logits.transpose(1, 2), labels[:, prefix_len:]
-        )
+        loss = _chunked_cross_entropy(sub_logits, labels[:, prefix_len:])
     else:
-        loss = model(
-            **batch, labels=labels, use_cache=False, return_dict=True
-        ).loss
+        loss = _chunked_cross_entropy(
+            logits[:, start_step:-1], labels[:, prefix_len:]
+        )
+    del logits
     if backward:
         if not (labels != _IGNORE_LABEL).any().item():
             return {
