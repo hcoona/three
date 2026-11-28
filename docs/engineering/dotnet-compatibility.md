@@ -50,7 +50,7 @@ Within the migrated public/test inventory above, the intentionally remaining loc
 
 - `Hjg.Pngcs` and `Hjg.Pngcs.ManualTests` still keep their project-local `AnalysisMode=Minimum` and `StyleCop.Analyzers` removals.
 - `Memoization.Generators` still keeps `NoWarn+=SA0001`.
-- `MicrosoftExtensions.Options.DedupChangeExtensions` still keeps `NoWarn+=SYSLIB0011` on `net8.0`/`net9.0`.
+- `MicrosoftExtensions.Options.DedupChangeExtensions` still keeps `NoWarn+=SYSLIB0011` on `net10.0`/`net11.0` while its BinaryFormatter replacement is tracked in #1793.
 - The public test tree still keeps its local analyzer suppressions and remains outside the restored `StyleCop.Analyzers` scope.
 - Package-validation baselines and the tracked `.editorconfig-checker.json` / `.typos.toml` carve-outs remain local until their dedicated cleanup work lands.
 

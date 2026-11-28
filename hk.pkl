@@ -51,7 +51,15 @@ local general_linters = new Mapping<String, Step> {
     profiles = List("medium")
     exclude = general_exclude_list
     check = new Command {
-      argv = List("editorconfig-checker", "--disable-indent-size", "--", "{{files}}")
+      argv =
+        List(
+          "editorconfig-checker",
+          "-config",
+          ".editorconfig-checker.json",
+          "--disable-indent-size",
+          "--",
+          "{{files}}",
+        )
     }
   }
 }

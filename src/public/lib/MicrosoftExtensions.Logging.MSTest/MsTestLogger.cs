@@ -65,7 +65,12 @@ namespace Microsoft.Extensions.Logging.MSTest
         public string Name { get; }
 
         /// <inheritdoc/>
+#if NET11_0_OR_GREATER
         public IDisposable BeginScope<TState>(TState state)
+            where TState : notnull
+#else
+        public IDisposable BeginScope<TState>(TState state)
+#endif
         {
             return NullScope.Instance;
         }
@@ -78,8 +83,13 @@ namespace Microsoft.Extensions.Logging.MSTest
             LogLevel logLevel,
             EventId eventId,
             TState state,
+#if NET11_0_OR_GREATER
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+#else
             Exception exception,
             Func<TState, Exception, string> formatter)
+#endif
         {
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(formatter);
@@ -108,7 +118,15 @@ namespace Microsoft.Extensions.Logging.MSTest
         /// <param name="exception">The exception associated with the log message, if any.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="logName"/> is null.</exception>
         public virtual void WriteMessage(
-            LogLevel logLevel, string logName, int eventId, string message, Exception exception)
+            LogLevel logLevel,
+            string logName,
+            int eventId,
+            string message,
+#if NET11_0_OR_GREATER
+            Exception? exception)
+#else
+            Exception exception)
+#endif
         {
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(logName);

@@ -73,7 +73,12 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// <typeparam name="TState">The type of state to begin scope with.</typeparam>
         /// <param name="state">The state to begin scope with.</param>
         /// <returns>A disposable scope object. Always returns NullLogger's scope.</returns>
+#if NET11_0_OR_GREATER
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+#else
         public IDisposable BeginScope<TState>(TState state)
+#endif
         {
             return NullLogger.Instance.BeginScope(state);
         }
@@ -101,8 +106,13 @@ namespace Microsoft.Extensions.Logging.Xunit
             LogLevel logLevel,
             EventId eventId,
             TState state,
+#if NET11_0_OR_GREATER
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+#else
             Exception exception,
             Func<TState, Exception, string> formatter)
+#endif
         {
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(formatter);
@@ -131,7 +141,15 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// <param name="exception">The exception associated with the log entry, if any.</param>
         /// <exception cref="ArgumentNullException">Thrown when logName is null.</exception>
         public virtual void WriteMessage(
-            LogLevel logLevel, string logName, int eventId, string message, Exception exception)
+            LogLevel logLevel,
+            string logName,
+            int eventId,
+            string message,
+#if NET11_0_OR_GREATER
+            Exception? exception)
+#else
+            Exception exception)
+#endif
         {
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(logName);
