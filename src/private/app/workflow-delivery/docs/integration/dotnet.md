@@ -666,9 +666,10 @@ package witness.
 
 Library contents require exactly one library group per declared framework, each
 with the assembly and its XML documentation, dependency groups only for declared
-frameworks, the declared README and the native repository metadata. A library pack may produce its declared
-`.snupkg` beside the `.nupkg`; the symbol package is not a Release output and is
-not published. The clean consumer restores the original from a local source,
+frameworks, the declared README and the native repository metadata. Public
+libraries embed Portable PDBs in their assemblies and pack only a `.nupkg`.
+For other producers that declare a companion `.snupkg`, it remains a native
+pack byproduct outside the published outputs. The clean consumer restores the original from a local source,
 builds a `net<SDK major>.0` console application, runs the probe and requires it to
 print the assembly name.
 
