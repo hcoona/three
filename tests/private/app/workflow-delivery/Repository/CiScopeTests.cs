@@ -1037,7 +1037,9 @@ public sealed class CiScopeTests
           ["guard"] { check = "pwsh -File eng/linter/check.ps1 -Source global.pkl" }
           ["editorconfig"] = (Steps.editorconfig_check) { glob = List("PklProject.deps.json") }
           ["editorconfig-config"] { check = new Command {
-            argv = List("editorconfig-checker", "-config", ".editorconfig-checker.json", "--", "{{files}}")
+            argv = List(
+              "editorconfig-checker", "-config", ".editorconfig-checker.json", "--", "{{files}}"
+            )
           } }
           ["update"] { fix = "pwsh -File eng/scripts/update.ps1" }
         }
