@@ -158,7 +158,7 @@
         "dependencies": {
           "Authentication.Core": "[1.0.0, )",
           "Microsoft.Identity.Client": "[4.92.0, )",
-          "Microsoft.Identity.Client.Broker": "[4.83.1, )",
+          "Microsoft.Identity.Client.Broker": "[4.92.0, )",
           "Microsoft.Identity.Client.NativeInterop": "[0.20.7, )"
         }
       },
@@ -173,12 +173,12 @@
       },
       "Microsoft.Identity.Client.Broker": {
         "type": "CentralTransitive",
-        "requested": "[4.83.1, )",
-        "resolved": "4.83.1",
-        "contentHash": "r5F/Iwm/DeRA8JP2yxpW31gDxXfehvDilI4U6t80bAhnass0Czjwkdyx8LbZYbeeTB5J8jUp90qSxIf/tBeJ0A==",
+        "requested": "[4.92.0, )",
+        "resolved": "4.92.0",
+        "contentHash": "9tJPOC77rIiRZHREdRRgOV6aJcqB/9fs6f6fhxu65emrD+Q5HWTjOskMS75/n1HEh/ng3qotXFSpYyNEyqWs+Q==",
         "dependencies": {
-          "Microsoft.Identity.Client": "4.83.1",
-          "Microsoft.Identity.Client.NativeInterop": "0.19.4"
+          "Microsoft.Identity.Client": "4.92.0",
+          "Microsoft.Identity.Client.NativeInterop": "0.20.7"
         }
       },
       "Microsoft.Identity.Client.NativeInterop": {
