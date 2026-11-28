@@ -1925,9 +1925,9 @@ def _chunked_cross_entropy(
     flat_labels = sub_labels.reshape(-1)
     valid_count = (flat_labels != _IGNORE_LABEL).sum()
     if int(valid_count.item()) == 0:
-        return sub_logits[:, :1, :1].float().sum() * 0.0
+        return sub_logits[:, :0, :0].float().sum()
     flat_logits = sub_logits.reshape(-1, sub_logits.shape[-1])
-    total = flat_logits[:1, :1].float().sum() * 0.0
+    total = torch.zeros((), dtype=torch.float32, device=flat_logits.device)
     for start in range(0, flat_logits.shape[0], chunk_size):
         c_lbl = flat_labels[start : start + chunk_size]
         if not (c_lbl != _IGNORE_LABEL).any().item():
