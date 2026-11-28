@@ -14,15 +14,6 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
-    <ReadLinesFromFile File="$(MSBuildProjectDirectory)\ReleaseNotes.md">
-      <Output TaskParameter="Lines" ItemName="ReleaseNotesLines" />
-    </ReadLinesFromFile>
-    <PropertyGroup>
-      <PackageReleaseNotes>@(ReleaseNotesLines, '%0A')</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
-
   <ItemGroup>
     <PackageReference Include="System.Text.Json" />
     <PackageReference Include="System.Net.Http" />
@@ -31,7 +22,6 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
-    <None Include="ReleaseNotes.md" />
   </ItemGroup>
 
 </Project>

@@ -614,9 +614,10 @@ Unit and ref eligibility follow the
 [Official channel scope](common.md#official-channel-scope). The Buddy Environment
 `workflow-delivery-v3-nuget-github-packages` allows every branch and keeps its
 required reviewer; the Official Environment `workflow-delivery-v3-nuget-nugetorg`
-remains limited to `main`. This adds no other product or destination; `.NET`
-`NuGet` units retain their existing `ReleaseNotes.md`/`ChangeLog.md` metadata
-and Official `nuget.org` flow until Release Plan 2 (`#1811`, `#1867`).
+remains limited to `main`. Public NuGet packages use the shared public library
+pack target to include `CHANGELOG.md`, license texts, and a library-specific
+Project URL. The package release notes contain up to two changelog sections
+and a link to the complete changelog.
 
 [`ReleaseUnitCatalog`](../../Ecosystems/ReleaseUnitCatalog.cs) discovers each
 unit's committed `workflow-delivery.release-unit.yml` declaration (expected

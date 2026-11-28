@@ -41,20 +41,9 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="" />
-    <None Include="ChangeLog.md" Pack="true" PackagePath="" />
-    <None Include="CompatibilitySuppressions.xml" Pack="true" PackagePath="" />
 
     <None Include="LICENSE.APACHE.txt" Pack="true" PackagePath="" />
     <None Include="NOTICE" Pack="true" PackagePath="" />
   </ItemGroup>
-
-  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
-    <ReadLinesFromFile File="$(MSBuildProjectDirectory)/ChangeLog.md">
-      <Output TaskParameter="Lines" ItemName="ReleaseNotesLines" />
-    </ReadLinesFromFile>
-    <PropertyGroup>
-      <PackageReleaseNotes>@(ReleaseNotesLines, '%0A')</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
 
 </Project>

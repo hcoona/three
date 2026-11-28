@@ -76,6 +76,7 @@ public sealed class NuGetLibraryPreparationNativeTests(TestContext context)
                 Assert.Contains("lib/" + framework + "/" + unit.AssemblyName + ".dll", entries);
             CollectionAssert.AreEquivalent(unit.Analyzers, entries.Where(entry =>
                 entry.StartsWith("analyzers/", StringComparison.OrdinalIgnoreCase)).ToArray());
+            AssertPackageMetadata(zip, entries, checkout, unit, file.Version);
             Assert.AreEqual(unit.AssemblyName, result.Commands[^1].Result.Stdout.Trim());
             Assert.IsTrue(result.Commands.All(command => command.Command.Environment is not null
                 && !command.Command.Environment.ContainsKey("GITHUB_TOKEN")));
@@ -91,5 +92,57 @@ public sealed class NuGetLibraryPreparationNativeTests(TestContext context)
             Assert.IsTrue(result.Succeeded, result.Stderr);
             return result;
         }
+    }
+
+    private static void AssertPackageMetadata(ZipArchive zip, string[] entries, string checkout,
+        NuGetReleaseUnit unit, string version)
+    {
+        string product = unit.Declaration[..unit.Declaration.LastIndexOf('/')];
+        foreach (string required in new[]
+        {
+            "CHANGELOG.md", "COPYING", "COPYING.LESSER", "LICENSES/LGPL-3.0-linking-exception.txt"
+        })
+        {
+            Assert.Contains(required, entries);
+            using Stream archived = zip.GetEntry(required)!.Open();
+            using var content = new MemoryStream();
+            archived.CopyTo(content);
+            string input = required == "CHANGELOG.md" ? product + "/" + required : required;
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(checkout, input)),
+                content.ToArray(), required);
+        }
+
+        if (unit.Id == "hjg-pngcs")
+        {
+            Assert.Contains("LICENSE.APACHE.txt", entries);
+            Assert.Contains("NOTICE", entries);
+            Assert.DoesNotContain("CompatibilitySuppressions.xml", entries);
+        }
+        else if (unit.Id == "nanopass")
+        {
+            Assert.Contains("THIRD-PARTY-NOTICES.txt", entries);
+        }
+
+        using Stream nuspec = zip.Entries.Single(entry =>
+            entry.FullName.EndsWith(".nuspec", StringComparison.Ordinal)).Open();
+        XElement package = XDocument.Load(nuspec).Root!;
+        XNamespace ns = package.Name.Namespace;
+        XElement metadata = package.Element(ns + "metadata")!;
+        Assert.AreEqual("https://github.com/hcoona/three/tree/main/" + product,
+            metadata.Element(ns + "projectUrl")?.Value);
+        string notes = metadata.Element(ns + "releaseNotes")!.Value;
+        string[] headings = File.ReadAllLines(Path.Combine(checkout, product, "CHANGELOG.md"))
+            .Where(line => line.StartsWith("## [", StringComparison.Ordinal)).ToArray();
+        string primary = headings.FirstOrDefault(line =>
+                line.StartsWith("## [" + version + "]", StringComparison.Ordinal))
+            ?? headings.FirstOrDefault(line =>
+                line.StartsWith("## [Unreleased]", StringComparison.Ordinal))
+            ?? headings[0];
+        string[] actual = notes.Split('\n').Where(line =>
+            line.StartsWith("## [", StringComparison.Ordinal)).ToArray();
+        CollectionAssert.AreEqual(headings.Skip(Array.IndexOf(headings, primary)).Take(2).ToArray(),
+            actual);
+        string history = "https://github.com/hcoona/three/blob/main/" + product + "/CHANGELOG.md";
+        Assert.IsTrue(notes.EndsWith("Full changelog: " + history, StringComparison.Ordinal));
     }
 }

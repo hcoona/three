@@ -19,22 +19,12 @@
     <InternalsVisibleTo Include="PhiFailureDetector.UnitTest" />
   </ItemGroup>
 
-  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
-    <ReadLinesFromFile File="$(MSBuildProjectDirectory)\ReleaseNotes.md">
-      <Output TaskParameter="Lines" ItemName="ReleaseNotesLines" />
-    </ReadLinesFromFile>
-    <PropertyGroup>
-      <PackageReleaseNotes>@(ReleaseNotesLines, '%0A')</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
-
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' OR '$(TargetFramework)' == 'netstandard2.1' OR '$(TargetFramework)' == 'net462'">
     <PackageReference Include="Microsoft.Bcl.TimeProvider" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
-    <None Include="ReleaseNotes.md" />
   </ItemGroup>
 
 </Project>

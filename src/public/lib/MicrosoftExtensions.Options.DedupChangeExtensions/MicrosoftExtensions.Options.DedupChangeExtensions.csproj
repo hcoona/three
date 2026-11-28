@@ -23,15 +23,6 @@
     <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
   </PropertyGroup>
 
-  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
-    <ReadLinesFromFile File="$(MSBuildProjectDirectory)\ReleaseNotes.md">
-      <Output TaskParameter="Lines" ItemName="ReleaseNotesLines" />
-    </ReadLinesFromFile>
-    <PropertyGroup>
-      <PackageReleaseNotes>@(ReleaseNotesLines, '%0A')</PackageReleaseNotes>
-    </PropertyGroup>
-  </Target>
-
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
@@ -46,7 +37,6 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
-    <None Include="ReleaseNotes.md" />
   </ItemGroup>
 
 </Project>
