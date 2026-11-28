@@ -4,6 +4,8 @@
 
   <PropertyGroup>
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+    <DebugType>embedded</DebugType>
+    <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -11,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <GlobalPackageReference Remove="Microsoft.SourceLink.GitHub" />
     <GlobalPackageReference Include="StyleCop.Analyzers" Version="1.3.180" />
   </ItemGroup>
 
