@@ -726,6 +726,7 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
+    [DataRow(".editorconfig-checker.json", HkSource)]
     [DataRow("eng/scripts/update.ps1", HkSource)]
     [DataRow("eng/linter/check.ps1", HkSource)]
     [DataRow("global.pkl", RenovateSource)]
@@ -1035,6 +1036,9 @@ public sealed class CiScopeTests
         local steps = new Mapping<String, Step> {
           ["guard"] { check = "pwsh -File eng/linter/check.ps1 -Source global.pkl" }
           ["editorconfig"] = (Steps.editorconfig_check) { glob = List("PklProject.deps.json") }
+          ["editorconfig-config"] { check = new Command {
+            argv = List("editorconfig-checker", "-config", ".editorconfig-checker.json", "--", "{{files}}")
+          } }
           ["update"] { fix = "pwsh -File eng/scripts/update.ps1" }
         }
         """;
