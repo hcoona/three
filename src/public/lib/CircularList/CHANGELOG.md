@@ -1,10 +1,10 @@
-# Release Notes
+# Changelog
 
-## Version 1.1.1
+## [1.1.1]
 
 - Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
 
-## Version 1.0.2 (Initial Release)
+## [1.0.2] (Initial Release)
 
 ### Features
 

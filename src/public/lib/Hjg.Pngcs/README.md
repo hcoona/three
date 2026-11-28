@@ -42,7 +42,7 @@ This is a port of the [PngJ library (Java)](http://code.google.com/p/pngj/). The
 
 ## History
 
-See `ChangeLog.md`
+See `CHANGELOG.md`
 
 ## Authors
 

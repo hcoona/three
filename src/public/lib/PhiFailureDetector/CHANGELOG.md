@@ -1,6 +1,6 @@
-# Release Notes
+# Changelog
 
-## Version 3.0.0
+## [3.0.0]
 
 ### Breaking Changes
 
@@ -32,11 +32,11 @@
   under a single lock (`System.Threading.Lock` on .NET 9+).
 - Added TLA+/TLC and Z3 formal specifications plus `CsCheck` property-based verification.
 
-## Version 2.1.1
+## [2.1.1]
 
 - Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
 
-## Version 2.0.2
+## [2.0.2]
 
 ### Features
 

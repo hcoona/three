@@ -1,0 +1,68 @@
+<Project>
+  <PropertyGroup>
+    <PublicLibraryChangelog>$(MSBuildProjectDirectory)/CHANGELOG.md</PublicLibraryChangelog>
+    <PublicLibraryPackageMetadata Condition="'$(IsPackable)' == 'true' And Exists('$(MSBuildProjectDirectory)/workflow-delivery.release-unit.yml')">true</PublicLibraryPackageMetadata>
+    <PublicLibraryDirectory>$([System.IO.Path]::GetFileName('$(MSBuildProjectDirectory)'))</PublicLibraryDirectory>
+    <PackageProjectUrl Condition="'$(PublicLibraryPackageMetadata)' == 'true'">https://github.com/hcoona/three/tree/main/src/public/lib/$(PublicLibraryDirectory)</PackageProjectUrl>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PublicLibraryPackageMetadata)' == 'true'">
+    <None Remove="CHANGELOG.md" />
+    <None Include="CHANGELOG.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../../../COPYING;$(MSBuildThisFileDirectory)../../../COPYING.LESSER" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../../../LICENSES/LGPL-3.0-linking-exception.txt" Pack="true" PackagePath="LICENSES/" />
+  </ItemGroup>
+
+  <UsingTask TaskName="ReadPublicLibraryReleaseNotes"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Changelog ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+      <HistoryUrl ParameterType="System.String" Required="true" />
+      <Notes ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var markdown = File.ReadAllText(Changelog).Replace("\r\n", "\n");
+        var headings = Regex.Matches(markdown, @"^##[ \t]+([^\n]+)", RegexOptions.Multiline);
+        var sections = new List<KeyValuePair<string, string>>();
+        for (int index = 0; index < headings.Count; index++)
+        {
+            var heading = headings[index];
+            var id = Regex.Match(heading.Groups[1].Value, @"^\[([^\]]+)\]");
+            if (!id.Success)
+                continue;
+
+            int end = index + 1 < headings.Count ? headings[index + 1].Index : markdown.Length;
+            sections.Add(new KeyValuePair<string, string>(id.Groups[1].Value,
+                markdown.Substring(heading.Index, end - heading.Index).Trim()));
+        }
+
+        string version = Version.Split('+')[0];
+        int primary = sections.FindIndex(section => section.Key == version);
+        if (primary < 0 && version.Contains("-"))
+            primary = sections.FindIndex(section => section.Key == "Unreleased");
+        if (primary < 0 && version.Contains("-") && sections.Count != 0)
+            primary = 0;
+        if (primary < 0)
+        {
+            Log.LogError("Missing a changelog section for {0} in {1}.", Version, Changelog);
+            return false;
+        }
+
+        Notes = string.Join("\n\n", sections.Skip(primary).Take(2).Select(section => section.Value))
+            + "\n\nFull changelog: " + HistoryUrl;
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec"
+          Condition="'$(PublicLibraryPackageMetadata)' == 'true'">
+    <ReadPublicLibraryReleaseNotes Changelog="$(PublicLibraryChangelog)" Version="$(PackageVersion)"
+                                   HistoryUrl="https://github.com/hcoona/three/blob/main/src/public/lib/$(PublicLibraryDirectory)/CHANGELOG.md">
+      <Output TaskParameter="Notes" PropertyName="PackageReleaseNotes" />
+    </ReadPublicLibraryReleaseNotes>
+  </Target>
+</Project>

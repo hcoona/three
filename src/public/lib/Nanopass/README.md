@@ -108,5 +108,5 @@ isolated consumer project before any publication.
 
 - [Architecture and Design Invariants](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/docs/architecture.md)
 - [Validation and Testing Strategy](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/docs/validation.md) (includes the [Upstream Differential Verification](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/docs/validation.md#upstream-differential-verification) summary)
-- [Release Notes](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/ReleaseNotes.md)
+- [Release Notes](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/CHANGELOG.md)
 - [Third-Party Notices (MIT Attribution)](https://github.com/hcoona/three/blob/main/src/public/lib/Nanopass/THIRD-PARTY-NOTICES.txt)

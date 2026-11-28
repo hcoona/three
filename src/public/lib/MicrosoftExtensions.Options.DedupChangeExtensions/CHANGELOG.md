@@ -1,10 +1,10 @@
-# Release Notes
+# Changelog
 
-## Version 1.2.1
+## [1.2.1]
 
 - Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
 
-## Version 1.1.1
+## [1.1.1]
 
 ### New Features
 
@@ -42,7 +42,7 @@ This version maintains full backward compatibility with previous releases while 
 
 ---
 
-## Version 1.0.2 (2018-01-18)
+## [1.0.2] (2018-01-18)
 
 ### Bug Fixes
 
@@ -50,7 +50,7 @@ This version maintains full backward compatibility with previous releases while 
 
 ---
 
-## Version 1.0.1 (2017-2018)
+## [1.0.1] (2017-2018)
 
 ### Bug Fixes & Improvements
 
@@ -59,7 +59,7 @@ This version maintains full backward compatibility with previous releases while 
 
 ---
 
-## Version 1.0.0 (2017)
+## [1.0.0] (2017)
 
 ### Initial Release
 
