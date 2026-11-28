@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WorkflowDelivery.Repository;
@@ -410,23 +412,23 @@ public sealed class GitMaterializationTests(TestContext context)
     public async Task BindPreservesLfsCleanFilterForStatDirtyHydratedFile()
     {
         const string hydrated = "hydrated-soundfont-binary-payload\n";
+        const string attributes = "*.sf2 filter=lfs diff=lfs merge=lfs -text\n";
+        byte[] content = Encoding.UTF8.GetBytes(hydrated);
+        string oid = Convert.ToHexStringLower(SHA256.HashData(content));
+        string pointer = $"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\n" +
+            $"size {content.Length}\n";
         using var repo = await GitFixture.CreateAsync(context.CancellationToken);
-        string hooks = Directory.CreateDirectory(Path.Combine(repo.Directory, ".git", "hooks"))
-            .FullName.Replace('\\', '/');
-        await repo.GitAsync("config", "core.hooksPath", hooks);
+        // Seed the commit and index without invoking LFS during fixture preparation.
+        await repo.SetAsync(".gitattributes", attributes);
+        await repo.SetAsync("asset.sf2", pointer);
+        await repo.CommitAsync();
+        await repo.FlushAsync();
+        await File.WriteAllTextAsync(Path.Combine(repo.Directory, ".gitattributes"),
+            attributes, context.CancellationToken);
+        string asset = Path.Combine(repo.Directory, "asset.sf2");
+        await File.WriteAllBytesAsync(asset, content, context.CancellationToken);
         await repo.GitAsync("config", "--local", "filter.lfs.process", "git-lfs filter-process");
         await repo.GitAsync("config", "--local", "filter.lfs.required", "true");
-        await File.WriteAllTextAsync(Path.Combine(repo.Directory, ".gitattributes"),
-            "*.sf2 filter=lfs diff=lfs merge=lfs -text\n", context.CancellationToken);
-        await repo.GitAsync("add", ".gitattributes");
-        await repo.GitAsync("commit", "-q", "-m", "attributes");
-
-        string asset = Path.Combine(repo.Directory, "asset.sf2");
-        await File.WriteAllTextAsync(asset, hydrated, context.CancellationToken);
-        await repo.GitAsync("add", "asset.sf2");
-        await repo.GitAsync("commit", "-q", "-m", "hydrated");
-        string stored = await repo.GitAsync("show", "HEAD:asset.sf2");
-        Assert.StartsWith("version https://git-lfs.github.com/spec/v1\n", stored);
 
         File.SetLastWriteTimeUtc(asset, DateTime.UtcNow.AddMinutes(-2));
         GitMaterialization bound = await GitMaterialization.BindHeadAsync(repo.Directory,
