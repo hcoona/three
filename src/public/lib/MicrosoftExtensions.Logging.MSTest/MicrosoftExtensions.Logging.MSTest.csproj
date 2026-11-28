@@ -14,11 +14,6 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net462'">
-    <PackageReference Include="System.Net.Http" />
-    <PackageReference Include="System.Text.RegularExpressions" />
-  </ItemGroup>
-
   <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec">
     <ReadLinesFromFile File="$(MSBuildProjectDirectory)\ReleaseNotes.md">
       <Output TaskParameter="Lines" ItemName="ReleaseNotesLines" />
@@ -31,6 +26,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="MSTest.TestFramework" />
+    <PackageReference Include="System.Net.Http" Condition="'$(TargetFramework)' == 'net462'" />
+    <PackageReference Include="System.Text.RegularExpressions" Condition="'$(TargetFramework)' == 'net462'" />
   </ItemGroup>
 
   <ItemGroup>
