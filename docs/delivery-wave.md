@@ -139,9 +139,10 @@ for when a grant is needed and how it ends.
   quota-free). Isolate every Linux private-input worker offline with `unshare -rn`,
   preserve all prior ledgers read-only, and charge **every** private `TRAIN_DEV`
   start (including debug, failed, or aborted starts) in
-  `DOWNLOADS/w7-traindev-run-ledger.jsonl` within at most `15` starts (`300 s`/page
-  heartbeat) and a `20 GB` (`20,000,000,000`-byte) hard `RUNS/w7-*` disk cap
-  (`<= 1 GB` reserved write allowance per run, including scratch and output).
+  `DOWNLOADS/w7-traindev-run-ledger.jsonl` within at most `15` starts
+  (`300 s`/system-crop heartbeat) and a `20 GB` (`20,000,000,000`-byte) hard
+  `RUNS/w7-*` disk cap (`<= 1 GB` reserved write allowance per run, including
+  scratch and output).
 - **Exclusions and closure:** `0` `TEST` reads or touches (`2 / 3` pilot touches
   preserved; `TRAIN_DEV` results do not authorize `TEST`), `0` downloads, `0`
   GPU training, `0` paid/cloud compute, `0` external score uploads, `0`
