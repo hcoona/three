@@ -18,6 +18,7 @@ from sheet_music_omr import (
     to_musicxml_text,
     write_document,
 )
+from sheet_music_omr.edition import prune_segment_cut_tails
 from sheet_music_omr.evaluation import copista, stats
 from sheet_music_omr.evaluation.alignment import extract_training_system_slices
 from sheet_music_omr.harness.stops import StopConditionError
@@ -673,3 +674,72 @@ def test_w7_write_budget_and_calibrator_drift(tmp_path: Path) -> None:
     ):
         _verify_frozen_w6_oof_calibrators(runs)
     _ = PRESERVED_W2_TOUCH_LOG_7LINE_SHA256
+
+
+def test_copilot_review_regressions_key_reset_tremolo_and_hairpin() -> None:
+    """Verify explicit key=0 reset, tremolo cut-tail, and hairpin compaction."""
+    c0 = (
+        '{"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}'
+    )
+    c1 = (
+        '{"measure":3,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}'
+    )
+    s0_orig = _sys_doc(
+        page=1,
+        system=1,
+        carry_in_json=c0,
+        body=(
+            "m 1\n1.1: C4/2[up]\n2.1: C3/2[up]\n"
+            "m 2\n1.1: D4/2[up]\n2.1: G2/2[up]"
+        ),
+    )
+    # System 1 has explicit key=0 reset on m 3 while old header was key: 0:
+    s1_reset = _sys_doc(
+        page=1,
+        system=2,
+        carry_in_json=c1,
+        body="m 3 key=0 right=final\n1.1: F4/2[up]\n2.1: C3/2[up]",
+    )
+    p0 = FirstReading.from_system_texts([s0_orig, s1_reset])
+    s0_key1 = _sys_doc(
+        page=1,
+        system=1,
+        carry_in_json=c0,
+        body=(
+            "m 1\n1.1: C4/2[up]\n2.1: C3/2[up]\n"
+            "m 2 key=1\n1.1: G4/2[up]\n2.1: G2/2[up]"
+        ),
+    )
+    rebound = rebind_score_edition(p0, system_replacements={0: s0_key1})
+    assert rebound.status is AssemblyStatus.SUCCESS
+    assert rebound.musicxml_text is not None
+    # Explicit key=0 in m 3 must survive rebinding when incoming key becomes 1:
+    assert "<alter>1</alter>" not in rebound.musicxml_text
+
+    # Open slur @r1 + closed hairpin @r2 + open two-start tremolo @r3 on cut
+    # tail must prune @r1/@r3 (preserving sounding duration D4/2 -> D4/4) and
+    # compact both HairpinStart and HairpinEnd from @r2 -> @r1:
+    cut_doc = parse_document(
+        _sys_doc(
+            page=1,
+            system=1,
+            carry_in_json=c0,
+            body=(
+                "m 1\n"
+                "1.1: C4/4[up,rel=slur@r1:start] "
+                "<cresc(>[rel=hairpin@r2:start:cresc] "
+                "D4/2[up,rel=tremolo@r3:two-start:2] "
+                "<hairpin)>[rel=hairpin@r2:end]\n"
+                "2.1: C3/2[up]"
+            ),
+        )
+    )
+    pruned = prune_segment_cut_tails([cut_doc])  # type: ignore[list-item]
+    assert len(pruned) == 1
+    pruned_txt = write_document(pruned[0])
+    assert "two-start" not in pruned_txt
+    assert "D4/4[up]" in pruned_txt
+    assert "rel=hairpin@r1:start:cresc" in pruned_txt
+    assert "rel=hairpin@r1:end" in pruned_txt
