@@ -28,13 +28,23 @@ namespace Microsoft.Extensions.Options
 
         /// <summary>
         /// Registers a change callback that only fires when the option values have actually changed.
-        /// Uses hash-based comparison to detect changes and prevent duplicate notifications.
+        /// Uses <see cref="BinaryFormatter"/> serialization and SHA-1 hashing to detect changes.
         /// </summary>
-        /// <typeparam name="TOptions">The type of options being monitored.</typeparam>
+        /// <typeparam name="TOptions">
+        /// The type of options being monitored. Must be marked <see cref="SerializableAttribute"/>
+        /// along with any nested reference/value types.
+        /// </typeparam>
         /// <param name="monitor">The options monitor to extend.</param>
         /// <param name="name">The name of the named options instance to monitor.</param>
         /// <param name="listener">The callback to invoke when options change.</param>
         /// <returns>An IDisposable that removes the change callback when disposed.</returns>
+        /// <remarks>
+        /// On .NET 8+, applications must set
+        /// <c>&lt;EnableUnsafeBinaryFormatterSerialization&gt;true&lt;/EnableUnsafeBinaryFormatterSerialization&gt;</c>
+        /// (and reference <c>System.Runtime.Serialization.Formatters</c> when targeting .NET 9+ via
+        /// <c>netstandard2.1</c>); otherwise <see cref="BinaryFormatter"/> throws
+        /// <see cref="NotSupportedException"/> at runtime. Not compatible with Native AOT or trimming.
+        /// </remarks>
 #if !NETSTANDARD2_0 && !NET462
         public static IDisposable? OnChangeDedup<TOptions>(
 #else
@@ -65,12 +75,22 @@ namespace Microsoft.Extensions.Options
 
         /// <summary>
         /// Registers a change callback that only fires when the default option values have actually changed.
-        /// This is a convenience overload that monitors the default named options instance.
+        /// Uses <see cref="BinaryFormatter"/> serialization and SHA-1 hashing to detect changes.
         /// </summary>
-        /// <typeparam name="TOptions">The type of options being monitored.</typeparam>
+        /// <typeparam name="TOptions">
+        /// The type of options being monitored. Must be marked <see cref="SerializableAttribute"/>
+        /// along with any nested reference/value types.
+        /// </typeparam>
         /// <param name="monitor">The options monitor to extend.</param>
         /// <param name="listener">The callback to invoke when options change.</param>
         /// <returns>An IDisposable that removes the change callback when disposed.</returns>
+        /// <remarks>
+        /// On .NET 8+, applications must set
+        /// <c>&lt;EnableUnsafeBinaryFormatterSerialization&gt;true&lt;/EnableUnsafeBinaryFormatterSerialization&gt;</c>
+        /// (and reference <c>System.Runtime.Serialization.Formatters</c> when targeting .NET 9+ via
+        /// <c>netstandard2.1</c>); otherwise <see cref="BinaryFormatter"/> throws
+        /// <see cref="NotSupportedException"/> at runtime. Not compatible with Native AOT or trimming.
+        /// </remarks>
 #if !NETSTANDARD2_0 && !NET462
         public static IDisposable? OnChangeDedup<TOptions>(
 #else

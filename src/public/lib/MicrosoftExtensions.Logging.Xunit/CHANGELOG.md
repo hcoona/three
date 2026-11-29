@@ -1,65 +1,38 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+- Clarified xUnit v2 (`Xunit.Abstractions.ITestOutputHelper`) scope in `<PackageDescription>` and `README.md`, and fixed the NuGet package ID in installation instructions.
+
 ## [1.2.1]
 
-- Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
+
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
 ## [1.1.1]
 
-### Features
+### Changed
 
-- **Core**: High-performance xUnit integration for Microsoft.Extensions.Logging
-- **Multi-framework**: Support for .NET Standard 2.0/2.1, .NET Framework 4.6.2, .NET 8.0, and .NET 9.0
-- **Thread-safe**: Thread-safe logger implementation for concurrent test execution
-- **Full logging support**: Complete implementation of ILogger interface with all log levels
-- **Exception handling**: Comprehensive exception logging with stack traces
-- **Structured logging**: Support for message templates and structured data
-- **Easy integration**: Simple setup with ITestOutputHelper for immediate test output visibility
+- Added multi-target support for `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0` with nullable reference types on modern targets and XML documentation generation.
 
-### Core Components
+## [1.1.0-beta.1]
 
-- **XunitLoggerProvider**: Creates logger instances that output to xUnit test output
-- **XunitLogger**: Full-featured ILogger implementation with formatted output
-- **Thread-safe operations**: Safe for use in parallel test execution scenarios
-- **Memory-efficient**: Optimized string building and message formatting
+### Changed
 
-### API Features
+- Migrated project to the `OneDotNet` monorepo layout with Nerdbank.GitVersioning.
 
-- Complete ILogger interface implementation
-- Support for all log levels (Trace, Debug, Information, Warning, Error, Critical)
-- Structured logging with message templates
-- Exception logging with full stack trace output
-- Category-based logger creation (string and generic type-based)
-- BeginScope support (delegates to NullLogger)
-- Always-enabled logging (IsEnabled always returns true)
+## [1.0.0]
 
-### Compatibility
+### Added
 
-- **Target Frameworks**: netstandard2.0, netstandard2.1, net462, net8.0, net9.0
-- **Dependencies**:
-    - Microsoft.Extensions.Logging.Abstractions
-    - xunit.abstractions
-- **Nullable Reference Types**: Enabled for modern .NET versions (net8.0, net9.0, netstandard2.1)
-- **Documentation**: Comprehensive XML documentation for all public APIs
-
-### Performance
-
-- Efficient string building using ThreadStatic StringBuilder
-- Minimal allocation overhead for log message formatting
-- Zero-overhead when test output is not captured
-- Optimized for high-frequency logging scenarios in tests
-
-### Usage Scenarios
-
-- Unit testing with logging output capture
-- Integration testing with service dependencies
-- Debugging complex test scenarios
-- Capturing application logs during test execution
-- Testing logging-dependent components and services
-
-## Future Enhancements
-
-- Enhanced formatting options and customization
-- Log filtering and level configuration support
-- Performance improvements for high-volume logging
-- Additional output formatting options
+- Initial NuGet release of `MicrosoftExtensions.Logging.Xunit` providing `XunitLoggerProvider` and `XunitLogger` for xUnit v2 (`Xunit.Abstractions.ITestOutputHelper`).

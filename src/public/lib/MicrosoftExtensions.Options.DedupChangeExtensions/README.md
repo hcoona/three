@@ -2,233 +2,112 @@
 
 [![NuGet](https://img.shields.io/nuget/v/MicrosoftExtensions.Options.DedupChangeExtensions.svg)](https://www.nuget.org/packages/MicrosoftExtensions.Options.DedupChangeExtensions/)
 
-This library provides extension methods for `IOptionsMonitor<T>` to prevent duplicate change notifications. It solves the common problem where configuration change callbacks are fired multiple times for the same logical configuration change, which can lead to unnecessary processing and performance issues.
+Extension methods (`OnChangeDedup`) for `Microsoft.Extensions.Options.IOptionsMonitor<TOptions>` that deduplicate redundant change notifications by hashing serialized option snapshots.
 
-## Problem Statement
+## Prerequisites & `.NET 8+` / `.NET 9+` / `.NET 10+` Runtime Requirements
 
-When using `IOptionsMonitor<T>` in ASP.NET Core applications, change callbacks are often triggered multiple times in quick succession for a single configuration file change. This happens because:
+This library currently serializes `TOptions` with `BinaryFormatter` (`IsAotCompatible=false`). On `.NET 8` and later, calling `OnChangeDedup` will throw `NotSupportedException` at runtime unless **all** of the following prerequisites are met:
 
-1. File system watchers can fire multiple events for a single file modification
-2. Text editors may perform multiple write operations when saving files
-3. The underlying `ChangeToken.OnChange` mechanism doesn't deduplicate notifications
+1. **Mark `TOptions` `[Serializable]`**: `TOptions` and any nested object graphs must be annotated with `[Serializable]`.
+2. **Enable `BinaryFormatter` in the consuming application `.csproj`**:
 
-This issue is well-documented in [ASP.NET Core issue #2542](https://github.com/aspnet/Home/issues/2542), where developers reported seeing their change handlers called twice or more for each configuration update.
+    ```xml
+    <PropertyGroup>
+      <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+    </PropertyGroup>
+    ```
 
-## Solution
-
-This library implements **hash-based deduplication** to ensure your change callbacks are only invoked when the configuration values have actually changed. It works by:
-
-1. Computing a hash of the serialized options object when the callback is first registered
-2. Computing a new hash each time a change notification occurs
-3. Only invoking your callback if the hash values differ
-4. Updating the stored hash for future comparisons
+3. **`.NET 9+` formatter package**: When targeting `net10.0` or `net11.0`, `System.Runtime.Serialization.Formatters` is supplied transitively by this package. If your application targets `net9.0` (consuming the `netstandard2.1` asset), add an explicit `PackageReference` to `System.Runtime.Serialization.Formatters`.
+4. **No Native AOT / trimming**: `IsAotCompatible` is `false`; do not enable Native AOT or IL trimming on applications calling `OnChangeDedup`.
+5. **Security**: Only use `OnChangeDedup` with trusted, locally controlled configuration graphs.
 
 ## Installation
 
-Install the package via NuGet:
-
-```bash
+```shell
 dotnet add package MicrosoftExtensions.Options.DedupChangeExtensions
 ```
 
-Or via Package Manager Console:
+## Quick Start
 
-```powershell
-Install-Package MicrosoftExtensions.Options.DedupChangeExtensions
-```
-
-## Usage
-
-### Basic Usage (Default Options)
+### 1. Define `[Serializable]` Options
 
 ```csharp
+using System;
+
+[Serializable]
+public sealed class MyOptions
+{
+    public string Endpoint { get; set; } = string.Empty;
+    public int TimeoutSeconds { get; set; } = 30;
+}
+```
+
+### 2. Register in `Program.cs` (Minimal Hosting / `IServiceCollection`)
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
+builder.Services.Configure<MyOptions>(builder.Configuration.GetSection("MyOptions"));
+builder.Services.AddSingleton<MyService>();
+
+using IHost host = builder.Build();
+```
+
+### 3. Subscribe with `OnChangeDedup`
+
+```csharp
+using System;
 using Microsoft.Extensions.Options;
 
-public class MyService
+public sealed class MyService : IDisposable
 {
-    private readonly IDisposable _changeSubscription;
+    private readonly IDisposable? _subscription;
 
-    public MyService(IOptionsMonitor<MyOptions> optionsMonitor)
+    public MyService(IOptionsMonitor<MyOptions> monitor)
     {
-        // Register for deduplicated change notifications
-        _changeSubscription = optionsMonitor.OnChangeDedup(options =>
+        // Default options instance
+        _subscription = monitor.OnChangeDedup(options =>
         {
-            // This callback will only fire when MyOptions actually changes
-            Console.WriteLine("Configuration changed!");
-            HandleConfigurationChange(options);
+            Console.WriteLine($"Endpoint updated: {options.Endpoint}");
         });
     }
 
-    private void HandleConfigurationChange(MyOptions options)
-    {
-        // Your configuration change logic here
-    }
-
-    public void Dispose()
-    {
-        _changeSubscription?.Dispose();
-    }
+    public void Dispose() => _subscription?.Dispose();
 }
 ```
 
-### Named Options
+For named options, pass the option name:
 
 ```csharp
-public class MyService
+using System;
+using Microsoft.Extensions.Options;
+
+public sealed class NamedOptionsConsumer(IOptionsMonitor<MyOptions> monitor) : IDisposable
 {
-    private readonly IDisposable _changeSubscription;
+    private readonly IDisposable? _subscription = monitor.OnChangeDedup(
+        "Secondary",
+        (options, name) => Console.WriteLine($"{name}: {options.Endpoint}"));
 
-    public MyService(IOptionsMonitor<DatabaseOptions> optionsMonitor)
-    {
-        // Monitor a specific named options instance
-        _changeSubscription = optionsMonitor.OnChangeDedup("ProductionDB", (options, name) =>
-        {
-            Console.WriteLine($"Configuration '{name}' changed!");
-            ReconfigureDatabase(options);
-        });
-    }
-
-    private void ReconfigureDatabase(DatabaseOptions options)
-    {
-        // Reconfigure your database connection
-    }
-
-    public void Dispose()
-    {
-        _changeSubscription?.Dispose();
-    }
+    public void Dispose() => _subscription?.Dispose();
 }
 ```
 
-### Dependency Injection Setup
+## Multi-target Framework Support
 
-```csharp
-public class Startup
-{
-    public void ConfigureServices(IServiceCollection services)
-    {
-        // Configure your options as usual
-        services.Configure<MyOptions>(Configuration.GetSection("MySection"));
+- `netstandard2.0`
+- `netstandard2.1`
+- `net462`
+- `net10.0`
+- `net11.0`
 
-        // Register your service that uses deduplicated change notifications
-        services.AddSingleton<MyService>();
-    }
-}
-```
+## Links
 
-## How It Works
-
-The deduplication mechanism uses the following approach:
-
-1. **Serialization**: Objects are serialized using `BinaryFormatter` to capture their complete state
-2. **Hashing**: The serialized data is hashed using SHA-1 to create a compact fingerprint
-3. **Comparison**: Hash values are compared using constant-time comparison to detect changes
-4. **Thread Safety**: Uses `Interlocked.Exchange` for thread-safe hash updates
-
-### Hash Calculation Process
-
-```csharp
-// Simplified version of the internal process
-object options = optionsMonitor.Get(name);
-byte[] serializedData = BinaryFormatter.Serialize(options);
-byte[] hash = SHA1.ComputeHash(serializedData);
-
-// Compare with previous hash
-if (!previousHash.SequenceEqual(hash))
-{
-    // Invoke your callback
-    listener(options, name);
-    previousHash = hash;
-}
-```
-
-## API Reference
-
-### Extension Methods
-
-#### `OnChangeDedup<TOptions>(Action<TOptions> listener)`
-
-Registers a change callback for the default named options instance that only fires when values change.
-
-**Parameters:**
-
-- `listener`: The callback to invoke when options change
-
-**Returns:** `IDisposable` to unregister the callback
-
-#### `OnChangeDedup<TOptions>(string name, Action<TOptions, string> listener)`
-
-Registers a change callback for a specific named options instance that only fires when values change.
-
-**Parameters:**
-
-- `name`: The name of the options instance to monitor
-- `listener`: The callback to invoke when options change
-
-**Returns:** `IDisposable` to unregister the callback
-
-## Performance Considerations
-
-- **Serialization Overhead**: The library uses `BinaryFormatter` for serialization, which has some overhead. This is typically negligible compared to configuration reload operations.
-- **Memory Usage**: Hash values (20 bytes for SHA-1) are stored per monitored options instance.
-- **Thread Safety**: All operations are thread-safe and use efficient atomic operations.
-
-## Compatibility
-
-This library supports the following target frameworks:
-
-- .NET Standard 2.0 (for broad compatibility)
-- .NET Standard 2.1
-- .NET Framework 4.6.2
-- .NET 10.0
-- .NET 11.0
-
-On .NET 10 and .NET 11, calling `OnChangeDedup` requires the application to
-set its `EnableUnsafeBinaryFormatterSerialization` project property to `true`.
-The package supplies the formatter dependency. The move away from
-`BinaryFormatter` is tracked in
-[#1793](https://github.com/hcoona/three/issues/1793).
-
-It's compatible with:
-
-- ASP.NET Core 2.0+
-- .NET Framework applications using Microsoft.Extensions.Options
-- Any application using the Microsoft.Extensions.Options package
-
-## Thread Safety
-
-All methods in this library are thread-safe and can be called concurrently from multiple threads. The internal hash storage uses atomic operations to ensure consistency.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit issues and pull requests.
-
-## Releasing
-
-Workflow Delivery releases the `MicrosoftExtensions.Options.DedupChangeExtensions`
-package through the manually dispatched
-`.github/workflows/workflow-delivery-v3-nuget-release.yml` caller with `unit:
-microsoft-extensions-options-dedup-change-extensions`, as declared by
-`workflow-delivery.release-unit.yml`. Use `registry: github-packages` for GitHub
-Packages (Buddy) from any branch, or `registry: nugetorg` for nuget.org (Official) from
-`main` only. The package version is the NBGV projection of this directory's
-`version.json` at the selected revision. Preparation packs every target framework,
-checks the native package contents and consumes the original package in a clean project
-before any publication.
+- [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/CHANGELOG.md)
+- [Issue Tracker](https://github.com/hcoona/three/issues)
 
 ## License
 
-LGPL-3.0-or-later WITH LGPL-3.0-linking-exception. See the [LICENSE](https://github.com/hcoona/three/blob/main/LICENSES/LGPL-3.0-linking-exception.txt) for details.
-
-## Related Issues
-
-- [ASP.NET Core issue #2542](https://github.com/aspnet/Home/issues/2542) - Original discussion about duplicate change notifications
-- [Configuration issue #624](https://github.com/aspnet/Configuration/issues/624) - Related configuration reload issues
-
-## Alternatives
-
-If this library doesn't meet your needs, consider these alternatives:
-
-1. **Delay-based approach**: Add a delay before processing changes (as suggested in the original issue)
-2. **Manual deduplication**: Implement your own hash-based or timestamp-based deduplication
-3. **Framework solutions**: Wait for potential framework-level solutions in future .NET releases
+`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`. See [LICENSE](https://github.com/hcoona/three/blob/main/LICENSES/LGPL-3.0-linking-exception.txt) for details.
