@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Zero-allocation `GetSegments()` returning `CircularList<T>.Segments` (`First` and `Second` `ReadOnlySpan<T>`), `CopyTo(Span<T>)`, and `ReadOnlySpan<T> AsSpan()`.
+- Zero-allocation `GetSegments()` returning `CircularList<T>.Segments` (`First` and `Second` `ReadOnlySpan<T>`) and `CopyTo(Span<T>)`.
+- `ReadOnlySpan<T> AsSpan()` returning a zero-allocation view when contiguous or a copied contiguous snapshot when wrapped.
 - Value-type `CircularList<T>.Enumerator` with fail-fast version checks.
 - Embedded Portable PDBs and SourceLink metadata, bounded package release notes, and shared license payloads.
 

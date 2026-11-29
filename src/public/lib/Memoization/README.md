@@ -24,15 +24,15 @@ dotnet add package Memoization.Net
 
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
-using Memoization;
+using MemoizationFactory = Memoization.Memoization;
 
 // Set up the default cache once at application startup
-Memoization.DefaultCache = new MemoryCache(new MemoryCacheOptions());
+MemoizationFactory.DefaultCache = new MemoryCache(new MemoryCacheOptions());
 
 static int Fibonacci(int n) =>
     n < 2 ? 1 : Fibonacci(n - 1) + Fibonacci(n - 2);
 
-var memoizedFib = Memoization.Create<int, int>(Fibonacci);
+var memoizedFib = MemoizationFactory.Create<int, int>(Fibonacci);
 
 int first = memoizedFib(10);  // Computes and caches
 int second = memoizedFib(10); // Returns cached result
@@ -44,17 +44,17 @@ int second = memoizedFib(10); // Returns cached result
 
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
-using Memoization;
+using MemoizationFactory = Memoization.Memoization;
 
 var customCache = new MemoryCache(new MemoryCacheOptions());
-var memoized = Memoization.Create<int, int>(x => x * x, customCache);
+var memoized = MemoizationFactory.Create<int, int>(x => x * x, customCache);
 ```
 
 ### Cache Entry Options
 
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
-using Memoization;
+using MemoizationFactory = Memoization.Memoization;
 
 var options = new MemoryCacheEntryOptions
 {
@@ -63,18 +63,18 @@ var options = new MemoryCacheEntryOptions
     Priority = CacheItemPriority.High,
 };
 
-var memoized = Memoization.Create<int, int>(x => x * x, options);
+var memoized = MemoizationFactory.Create<int, int>(x => x * x, options);
 ```
 
 ### Multi-Parameter Functions
 
 ```csharp
-using Memoization;
+using MemoizationFactory = Memoization.Memoization;
 
 static double Compute(double x, double y, int iterations)
     => Math.Pow(x + y, iterations % 10);
 
-var memoized = Memoization.Create<double, double, int, double>(Compute);
+var memoized = MemoizationFactory.Create<double, double, int, double>(Compute);
 double result = memoized(3.14, 2.71, 1000);
 ```
 
@@ -84,7 +84,7 @@ When `SizeLimit` is configured on `MemoryCacheOptions`, `MemoryCache` requires e
 
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
-using Memoization;
+using MemoizationFactory = Memoization.Memoization;
 
 var cache = new MemoryCache(new MemoryCacheOptions
 {
@@ -92,7 +92,7 @@ var cache = new MemoryCache(new MemoryCacheOptions
     CompactionPercentage = 0.20,
 });
 
-var memoized = Memoization.Create<int, string>(
+var memoized = MemoizationFactory.Create<int, string>(
     x => x.ToString(),
     cache,
     new MemoryCacheEntryOptions { Size = 1 });
