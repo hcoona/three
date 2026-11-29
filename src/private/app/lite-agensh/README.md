@@ -15,9 +15,11 @@ to 1,024 Agents_](https://arxiv.org/html/2609.26781v1) and the
 
 Build the [project](LiteAgensh.csproj) with the repository's .NET SDK. Put the
 goal in Markdown and supply a [YAML configuration](examples/run.yaml) with an
-existing Git checkout and a new run directory outside it. Relative paths are
-resolved from the YAML file. The example uses this checkout and a sibling run
-directory. Configure native Copilot authentication before starting the cohort.
+Git checkout and a new run directory outside it. Relative paths are
+resolved from the YAML file. The example creates a separate demo repository and
+state directory as siblings of this checkout. An operator who starts the demo
+uses their authenticated Copilot account and the configured allowance. Local
+verification uses the controlled test provider.
 
 ```shell
 dotnet build src/private/app/lite-agensh/LiteAgensh.csproj
@@ -34,14 +36,16 @@ before using `cleanup` to retire the run-owned worktrees, refs and state.
 
 ## Design and verification
 
-| Question | Source |
-| --- | --- |
-| What behavior do the peers and operator observe? | [Requirements](docs/requirements.md) and [atomic TLA+ specification](specs/AtomicOrganization.tla) |
-| Which component owns a transition, and where does it commit? | [Architecture](docs/architecture.md) and [coordination models](specs/) |
-| What can CLI, SDK, MCP, Git and SQLite callers rely on? | [Implementation contracts](docs/implementation-contracts.md) and [YAML schema](schemas/run.schema.json) |
-| How do I rerun the proofs, model checks and controlled scenarios? | [Verification](verification/README.md) and [validation basis](docs/validation.md) |
-| Where did the abstractions and SDK constraints come from? | [Provenance](docs/upstream-migration.md) |
+| Question                                                          | Source                                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| What behavior do the peers and operator observe?                  | [Requirements](docs/requirements.md) and [atomic TLA+ specification](specs/AtomicOrganization.tla)      |
+| Which component owns a transition, and where does it commit?      | [Architecture](docs/architecture.md) and [coordination models](specs/)                                  |
+| What can CLI, SDK, MCP, Git and SQLite callers rely on?           | [Implementation contracts](docs/implementation-contracts.md) and [YAML schema](schemas/run.schema.json) |
+| How do I rerun the proofs, model checks and controlled scenarios? | [Verification](docs/verification.md) and [validation basis](docs/validation.md)                         |
+| Where did the abstractions and SDK constraints come from?         | [Provenance](docs/upstream-migration.md)                                                                |
 
 The v2 executable uses a dedicated v2 state directory. Historical operational
 evidence for v1 is retained in [Git history](https://github.com/hcoona/three/tree/a83cd1da436d8df55f1290706c1c86b7f363a1a3/src/private/app/lite-agensh/docs).
-Paid native audit execution is tracked separately under [#1552](https://github.com/hcoona/three/issues/1552).
+The paid [32-peer audit](https://github.com/hcoona/three/issues/1552) remains
+suspended until a refreshed operational protocol and an explicit new
+[Delivery Wave grant](../../../../docs/delivery-wave.md) are accepted.

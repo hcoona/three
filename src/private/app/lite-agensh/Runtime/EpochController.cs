@@ -54,7 +54,7 @@ internal sealed class EpochController(
 
     internal async Task RunAsync(CancellationToken token)
     {
-        using var ownership = StatePaths.Lock(run.Config.StatePath);
+        using var ownership = run.AcquireController();
         await EffectScopes.RecoverAsync(run, token).ConfigureAwait(false);
         integrator.Reconcile();
         var epoch = state.Activate();
@@ -344,7 +344,7 @@ internal sealed class EpochController(
 
     internal async Task<JsonObject> PreflightAsync(CancellationToken token)
     {
-        using var ownership = StatePaths.Lock(run.Config.StatePath);
+        using var ownership = run.AcquireController();
         await EffectScopes.RecoverAsync(run, token).ConfigureAwait(false);
         run.Store.Read(db =>
         {
@@ -357,6 +357,7 @@ internal sealed class EpochController(
                 throw new RunError("unavailable", "Preflight requires an idle or paused run.");
             return true;
         });
+        new GitWorkspace(run.Config.RepositoryPath).ValidateWorkspace(run);
         var status = run.Status();
         await using var host = await runtimes.StartAsync(run, token).ConfigureAwait(false);
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -382,7 +383,7 @@ internal sealed class EpochController(
 
     internal async Task<JsonObject> FinalizeAsync(CancellationToken token)
     {
-        using var ownership = StatePaths.Lock(run.Config.StatePath);
+        using var ownership = run.AcquireController();
         await EffectScopes.RecoverAsync(run, token).ConfigureAwait(false);
         integrator.Reconcile();
         var current = run.Store.Read(EpochState.Current);

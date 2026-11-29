@@ -7,7 +7,7 @@ for [requirements](requirements.md), [architecture](architecture.md), and
 
 ## Layered verification strategy
 
-The [verification map and reproduction commands](../verification/README.md)
+The [verification map and reproduction commands](verification.md)
 identify the strict TLAPS proofs, the relation between PAL annotations and
 TLA+ actions, and the Pulse checks on the executable's own transition methods.
 The finite configurations below cover progress and combined behavior. Controlled

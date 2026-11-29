@@ -1,5 +1,5 @@
 -------------------- MODULE EpochLifecycleRefinementProof --------------------
-EXTENDS EpochLifecycle, TLAPS
+EXTENDS EpochLifecycle, Sequences, TLAPS
 
 (***************************************************************************)
 (* Safety simulation for the isolated lifecycle instance in EpochLifecycle. *)

@@ -6,12 +6,18 @@ on:
       - 'src/private/app/lite-agensh/**'
       - 'tests/private/app/lite-agensh/**'
       - '.github/workflows/lite-agensh-verification.yml'
+      - 'global.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
   push:
     branches: [main]
     paths:
       - 'src/private/app/lite-agensh/**'
       - 'tests/private/app/lite-agensh/**'
       - '.github/workflows/lite-agensh-verification.yml'
+      - 'global.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
 
 permissions:
   contents: read
@@ -35,7 +41,7 @@ jobs:
       - name: Install pinned verification tools
         run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools"
       - name: Verify temporal refinements and compiled C# transitions
-        run: python3 src/private/app/lite-agensh/verification/verify.py --tools "$RUNNER_TEMP/proof-tools"
+        run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools"
       - name: Run controlled Linux scenarios
         run: |
           project=tests/private/app/lite-agensh/LiteAgensh.Tests.csproj

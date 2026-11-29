@@ -1,20 +1,21 @@
 # yaml-language-server: $schema=../schemas/run.schema.json
-# Paths resolve from this file. State is a sibling of the operator checkout.
-repositoryPath: ../../../../..
+# Create an independent demo repository and state directory next to this checkout.
+repositoryPath: ../../../../../../lite-agensh-demo-repo
 statePath: ../../../../../../lite-agensh-demo-run
+createRepository: true
 goalFile: ./goal.md
 
 workerCount: 2
 workerStartIntervalSeconds: 15
-durationSeconds: 1800
-idleWakeSeconds: 300
-drainSeconds: 30
-runAiCreditAllowance: 10000
+durationSeconds: 600
+idleWakeSeconds: 60
+drainSeconds: 15
+runAiCreditAllowance: 30
 
-# This review goal uses native tools with the local user's permissions.
+# The operator permits native file and shell tools in this demonstration.
 nativePermissionPolicy: trusted
 requirePeerReview: true
 finalChecks:
-  - executable: dotnet
-    arguments: [test, --project, tests/private/app/lite-agensh/LiteAgensh.Tests.csproj]
-    timeoutSeconds: 600
+  - executable: git
+    arguments: [cat-file, -e, 'HEAD:CONTRIBUTING.md']
+    timeoutSeconds: 30

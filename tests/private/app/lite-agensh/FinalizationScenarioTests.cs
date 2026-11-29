@@ -63,6 +63,10 @@ public sealed class FinalizationScenarioTests
         await fixture.GitAsync("worktree", "remove", run.PeerPath("worker1")).ConfigureAwait(false);
         await fixture.GitAsync("branch", "operator-note", run.BaseCommit).ConfigureAwait(false);
 
+        var lateFinalize = await fixture.CommandAsync("finalize").ConfigureAwait(false);
+        Assert.IsFalse(lateFinalize.Ok, lateFinalize.Message);
+        Assert.AreEqual("unavailable", lateFinalize.Code);
+
         var cleaned = await fixture.CommandAsync("cleanup").ConfigureAwait(false);
 
         Assert.IsTrue(cleaned.Ok, cleaned.Message);
@@ -70,6 +74,31 @@ public sealed class FinalizationScenarioTests
         Assert.AreEqual("refs/heads/main", await fixture.GitAsync("symbolic-ref", "HEAD").ConfigureAwait(false));
         Assert.AreEqual(run.BaseCommit, await fixture.GitAsync("rev-parse", "refs/heads/operator-note").ConfigureAwait(false));
         Assert.AreEqual("", await fixture.GitAsync("for-each-ref", "refs/lite-agensh", "refs/heads/lite-agensh").ConfigureAwait(false));
+
+        var reinitialized = await fixture.InitAsync().ConfigureAwait(false);
+        Assert.IsTrue(reinitialized.Ok, reinitialized.Message);
+        var staleWrite = Assert.ThrowsExactly<RunError>(() =>
+            run.Store.Write(db => db.SetMeta("meter", "99")));
+        Assert.AreEqual("ownership", staleWrite.Code);
+        Assert.ThrowsExactly<RunError>(() => run.Store.Read(db => db.Meta("meter")));
+        Assert.AreEqual("0", fixture.Scalar("SELECT value FROM meta WHERE key = 'meter'"));
+    }
+
+    [TestMethod]
+    public async Task PreflightRejectsMissingRegisteredWorktree()
+    {
+        using var fixture = new V2RunFixture();
+        await fixture.PrepareAsync().ConfigureAwait(false);
+        var initialized = await fixture.InitAsync().ConfigureAwait(false);
+        Assert.IsTrue(initialized.Ok, initialized.Message);
+        var run = RunContext.Open(fixture.State);
+        Directory.Move(run.PeerPath("worker1"), run.PeerPath("relocated"));
+
+        var reply = await fixture.CommandAsync("preflight").ConfigureAwait(false);
+
+        Assert.IsFalse(reply.Ok, reply.Message);
+        Assert.AreEqual("git", reply.Code);
+        Assert.AreEqual(0L, fixture.Scalar("SELECT COUNT(*) FROM session_meters"));
     }
 
     [TestMethod]

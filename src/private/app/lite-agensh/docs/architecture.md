@@ -34,7 +34,7 @@ flowchart LR
    `preflight` checks Git, state, containment, and the required SDK session
    capabilities on a temporary host; it settles that host without dispatching
    a model turn.
-2. **Admit and dispatch.** `run` takes `coordinator.lock` and selects the
+2. **Admit and dispatch.** `run` takes the coordinator lock and selects the
    [activation or recovery path](#activation-recovery-and-finalization) from
    durable state. In `Open`, the controller admits peers at the configured
    interval, binds each session to its worktree and channel, and starts turns
@@ -139,7 +139,7 @@ HighLifecycle!Spec`) by hiding `scopeState`, `chan`, and `crashesLeft`
 | `needsBootstrap`, `chan`, `InTurn`                   | The saved session and bootstrap flag can survive reattachment; `chan_token` fences one attachment and `turn_snap >= 0` identifies an active turn. | The coordinator reserves or invalidates the token. The collaboration handler checks the helper's launch token in the transaction, including forwarded calls.   |
 | `proposals`, `eval`                                  | Proposal heads, reviews, and check results survive a restart; the in-progress evaluation snapshot does not.                                       | Collaboration tools record heads, reviews, and requests. `WorkspaceIntegrator` checks the snapshot and owns the transition through `committing` to settlement. |
 | `peerRef`, `targetRef`, `ancestors`                  | Git refs and history, not a SQLite status, determine whether a head has landed.                                                                   | Peers commit and sync their own branches. `WorkspaceIntegrator` conditionally advances the run's target ref and reads its ancestry on recovery.                |
-| `runEpoch`, `phase`, `peerExec`, `meter`             | `epochs` records each epoch; `session_meters` and `meta['meter']` retain session execution state and run-wide usage.                              | Under `coordinator.lock`, `EpochController` changes phase and accounts for SDK usage. The operator's `pause` command records a signal, not a phase change.     |
+| `runEpoch`, `phase`, `peerExec`, `meter`             | `epochs` records each epoch; `session_meters` and `meta['meter']` retain session execution state and run-wide usage.                              | Under the coordinator lock, `EpochController` changes phase and accounts for SDK usage. The operator's `pause` command records a signal, not a phase change.   |
 | `scopeState`                                         | `effect_scopes` preserves launch intent and process identities across restart; the OS supplies exit evidence.                                     | The coordinator records root intent and settles scopes. A channel helper registers itself in `mcp Main` but cannot declare itself stopped.                     |
 
 These are module responsibilities, not one C# interface per row. `McpHost`
@@ -405,17 +405,17 @@ traffic proxying.
 
 ## Implementation ownership
 
-| Boundary | Responsibilities |
-| --- | --- |
-| [Storage](../Storage/) | Initialize and open v2 run state, execute WAL transactions, snapshot status, retire run-owned state. |
-| [Coordination](../Coordination/) | Apply domain mutations, append causal events and return immediate delivery from the same transaction. |
-| [Runtime](../Runtime/) | Admit and settle peer turns, enforce the deadline, enforce SDK session identity, reconcile original-session costs. |
-| [Workspace](../Workspace/) | Create isolated refs and worktrees, hold Git guards, run staged checks and reconcile committing rows against observed ancestry. |
-| [Platform](../Platform/) | Own process creation, group containment, persisted process identity and verification subprocess I/O. |
-| [Transport](../Transport/) | Serve actor-bound stdio MCP and hand Git operations to the coordinator-owned process. |
-| [Kernel](../Kernel/) | Implement the channel, accounting, admission and verdict predicates used at transaction boundaries. |
+| Boundary                         | Responsibilities                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| [Storage](../Storage/)           | Initialize and open v2 run state, execute WAL transactions, snapshot status, retire run-owned state.                            |
+| [Coordination](../Coordination/) | Apply domain mutations, append causal events and return immediate delivery from the same transaction.                           |
+| [Runtime](../Runtime/)           | Admit and settle peer turns, enforce the deadline, enforce SDK session identity, reconcile original-session costs.              |
+| [Workspace](../Workspace/)       | Create isolated refs and worktrees, hold Git guards, run staged checks and reconcile committing rows against observed ancestry. |
+| [Platform](../Platform/)         | Own process creation, group containment, persisted process identity and verification subprocess I/O.                            |
+| [Transport](../Transport/)       | Serve actor-bound stdio MCP and hand Git operations to the coordinator-owned process.                                           |
+| [Kernel](../Kernel/)             | Implement the channel, accounting, admission and verdict predicates used at transaction boundaries.                             |
 
-Read the [verification map](../verification/README.md) when changing a state
+Read the [verification map](verification.md) when changing a state
 transition. A new OS, storage or SDK observation belongs at the boundary that
 can witness it. The coordinator consumes that observation in the same durable
 transition as its consequences for peer cursors, spend or proposal state.

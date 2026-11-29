@@ -8,6 +8,7 @@
     <IsPackable>false</IsPackable>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <CopilotSkipCliDownload>true</CopilotSkipCliDownload>
+    <DefaultItemExcludes>$(DefaultItemExcludes);verification/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LiteAgensh.Tests" />

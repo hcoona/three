@@ -43,7 +43,7 @@ and exit `0` iff `ok == true`:
   channel re-attachment) once all `effect_scopes` are `Stopped` (refusing
   `Ambiguous` scopes or unrecoverable `Unmeasured` turns).
 - `pause --state <STATE_DIR>`: records an operator `Paused` stop signal in
-  SQLite without requiring `coordinator.lock`.
+  SQLite without requiring the coordinator lock.
 - `status --state <STATE_DIR>`: read-only projection of `run_epoch`, `phase`,
   `stop_reason`, `meter`, `effect_scopes`, `peers`, and `targetRef`.
 - `finalize --state <STATE_DIR>`: reconciles any stopped interrupted epoch and

@@ -50,7 +50,7 @@ internal sealed record RunContext(
                 Directory.Delete(staging, true);
         }
         var git = new GitWorkspace(config.RepositoryPath);
-        var store = new RunStore(path);
+        var store = new RunStore(path, id);
         bool worktreesReady = false;
         RunContext? run = null;
         try
@@ -61,7 +61,6 @@ internal sealed record RunContext(
             store.Write(db =>
             {
                 db.SetMeta("schema_version", "2");
-                db.SetMeta("run_id", id);
                 db.SetMeta("init_state", "initializing");
                 db.SetMeta("configuration_json", JsonSerializer.Serialize(config, Wire.Json));
                 db.SetMeta("goal", goal);
@@ -115,13 +114,13 @@ internal sealed record RunContext(
     internal static RunContext Open(string statePath, TimeProvider? clock = null)
     {
         var path = StatePaths.Canonical(statePath);
-        var store = new RunStore(path);
         if (
             !File.Exists(Path.Combine(path, StatePaths.Marker))
             || !File.Exists(Path.Combine(path, "run.sqlite"))
         )
             throw new RunError("incomplete", "No initialized run at the state path.");
         var marker = File.ReadAllText(Path.Combine(path, StatePaths.Marker));
+        var store = new RunStore(path, marker);
         return store.Read(db =>
         {
             if (
@@ -146,6 +145,22 @@ internal sealed record RunContext(
                 clock ?? TimeProvider.System
             );
         });
+    }
+
+    internal FileStream AcquireController()
+    {
+        var ownership = StatePaths.Lock(Config.StatePath);
+        try
+        {
+            if (!string.IsNullOrEmpty(Store.Read(db => db.Meta("cleanup_intent"))))
+                throw new RunError("unavailable", "Run cleanup has started.");
+            return ownership;
+        }
+        catch
+        {
+            ownership.Dispose();
+            throw;
+        }
     }
 
     internal JsonObject Status()

@@ -344,9 +344,26 @@ internal sealed class GitWorkspace(string repositoryPath)
         Require(Run(path, "clean", "-ffdx"), "clean generated check files");
     }
 
-    public JsonObject CaptureCleanup(RunContext run, IEnumerable<string> peers, string finalOid)
+    public void ValidateWorkspace(RunContext run)
+    {
+        ResolveTarget(run);
+        foreach (var peer in run.Config.PeerIds)
+            ResolvePeer(run, peer);
+        ValidateOwnedWorktrees(run);
+    }
+
+    private JsonArray ValidateOwnedWorktrees(RunContext run)
     {
         var trees = OwnedWorktrees(run);
+        var registered = ReadWorktrees();
+        foreach (JsonObject tree in trees.Cast<JsonObject>())
+            ValidateWorktree(tree, registered, allowMissing: false);
+        return trees;
+    }
+
+    public JsonObject CaptureCleanup(RunContext run, IEnumerable<string> peers, string finalOid)
+    {
+        var trees = ValidateOwnedWorktrees(run);
         var target = ResolveTarget(run);
         if (target != finalOid)
         {
@@ -357,12 +374,6 @@ internal sealed class GitWorkspace(string repositoryPath)
         foreach (var peer in peers)
         {
             refs[$"refs/heads/{run.PeerBranch(peer)}"] = ResolvePeer(run, peer);
-        }
-
-        var registered = ReadWorktrees();
-        foreach (JsonObject tree in trees.Cast<JsonObject>())
-        {
-            ValidateWorktree(tree, registered, allowMissing: false);
         }
 
         return new JsonObject { ["refs"] = refs, ["worktrees"] = trees };
@@ -481,7 +492,7 @@ internal sealed class GitWorkspace(string repositoryPath)
         var path = tree["path"]!.GetValue<string>();
         var reference = tree["ref"]?.GetValue<string>();
         var worktree = registered.FirstOrDefault(item => SamePath(item.Path, path));
-        if (worktree is null)
+        if (worktree is null || (!allowMissing && !Directory.Exists(path)))
         {
             if (allowMissing && !Path.Exists(path))
             {

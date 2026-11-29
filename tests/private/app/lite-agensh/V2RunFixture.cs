@@ -92,5 +92,22 @@ internal sealed class V2RunFixture : IDisposable
         return command.ExecuteScalar();
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // Git for Windows marks loose objects read-only.
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+            };
+            foreach (var file in new DirectoryInfo(_root).EnumerateFiles("*", options))
+            {
+                if (file.IsReadOnly)
+                    file.IsReadOnly = false;
+            }
+        }
+        Directory.Delete(_root, recursive: true);
+    }
 }

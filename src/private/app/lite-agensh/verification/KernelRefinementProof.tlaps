@@ -29,6 +29,24 @@ THEOREM DurableCursorDecision ==
     PROVE r = IF commit THEN (IF n >= d THEN n ELSE -1) ELSE d
 BY SMT DEF DeliveredThroughPost
 
+THEOREM CommitInstallsBothCursorColumns ==
+    ASSUME NEW p \in Peers, NEW c \in Int, NEW all \in BOOLEAN,
+           NEW baseResult \in Int, NEW immResult \in Int,
+           StreamPlane!TypeOK, StreamPlane!CursorCoherence, StreamPlane!CommitTurn(p,c,all),
+           DeliveredThroughPost(baseCursor[p],turnSnap[p],TRUE,baseResult),
+           DeliveredThroughPost(immCursor[p],inflightImm[p],TRUE,immResult)
+    PROVE baseResult = baseCursor'[p] /\ immResult = immCursor'[p]
+BY SMT, DurableCursorDecision DEF StreamPlane!TypeOK, StreamPlane!CursorCoherence,
+   StreamPlane!InTurn, StreamPlane!CommitTurn, DeliveredThroughPost
+
+THEOREM FenceDiscardsProvisionalDelivery ==
+    ASSUME NEW S \in SUBSET Peers, NEW p \in S, NEW r \in Int,
+           StreamPlane!TypeOK, StreamPlane!UnbindChannels(S),
+           DeliveredThroughPost(immCursor[p],inflightImm[p],FALSE,r)
+    PROVE r = inflightImm'[p] /\ immCursor'[p] = immCursor[p] /\ baseCursor'[p] = baseCursor[p]
+BY SMT, DurableCursorDecision DEF StreamPlane!TypeOK, StreamPlane!UnbindChannels,
+   DeliveredThroughPost
+
 \* Cost is measured in integer nano-AIU. The lifecycle TLC instances use
 \* zero/one-cost observations. This correspondence holds for any representable delta.
 THEOREM AccountImplementsMeter ==
@@ -45,6 +63,19 @@ THEOREM DispatchRequiresAnExactOpenBudget ==
     PROVE r = (phase = "Open" /\ deadlineOk /\ bound /\ costsKnown /\
                meter \in 0..(SoftCostLimit-1))
 BY SMT DEF CanDispatchPost
+
+THEOREM AdmittedExecutionImplementsBeginPeerTurn ==
+    ASSUME NEW p \in Peers, NEW beforeDeadline \in BOOLEAN, NEW costsKnown \in BOOLEAN,
+           controllerActive, meter \in Int, SoftCostLimit \in Nat,
+           CanDispatchPost(phase = "Open",beforeDeadline,
+                           scopeState[LifecyclePlane!RuntimeScope] = "Active" /\
+                           scopeState[p] = "Active" /\ chan[p] > 0 /\ peerExec[p] = "Idle",
+                           costsKnown,meter,SoftCostLimit,TRUE),
+           peerExec' = [peerExec EXCEPT ![p] = "Running"],
+           UNCHANGED <<controllerActive, runEpoch, phase, stopReason, scopeState, needsBootstrap,
+                       chan, meter, LifecyclePlane!endVars>>
+    PROVE LifecyclePlane!BeginPeerTurn(p) /\ beforeDeadline /\ costsKnown
+BY SMT DEF CanDispatchPost, LifecyclePlane!BeginPeerTurn
 
 \* A prepared Git guard fixes the recorded target up to SQLite commit.
 \* Only a still-requested, open proposal at the evaluated head may enter.

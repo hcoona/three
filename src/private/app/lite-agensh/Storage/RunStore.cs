@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace LiteAgensh;
 
-internal sealed class RunStore(string directory)
+internal sealed class RunStore(string directory, string runId)
 {
     private readonly string path = Path.Combine(directory, "run.sqlite");
 
@@ -22,7 +22,9 @@ internal sealed class RunStore(string directory)
         )
             throw new RunError("storage", "WAL is unavailable.");
         using var transaction = connection.BeginTransaction();
-        new Db(connection, transaction).Execute(Schema);
+        var db = new Db(connection, transaction);
+        db.Execute(Schema);
+        db.SetMeta("run_id", runId);
         transaction.Commit();
     }
 
@@ -43,7 +45,10 @@ internal sealed class RunStore(string directory)
         using var transaction = connection.BeginTransaction(
             deferred: mode == SqliteOpenMode.ReadOnly
         );
-        var result = operation(new Db(connection, transaction));
+        var db = new Db(connection, transaction);
+        if (db.Meta("run_id") != runId)
+            throw new RunError("ownership", "The state path now belongs to a different run.");
+        var result = operation(db);
         transaction.Commit();
         return result;
     }
@@ -69,7 +74,10 @@ internal sealed class RunStore(string directory)
                 isDeterministic: true
             );
             connection.CreateFunction<long, long, bool, long>(
-                "delivered_through", Transitions.DeliveredThrough, isDeterministic: true);
+                "delivered_through",
+                Transitions.DeliveredThrough,
+                isDeterministic: true
+            );
             return connection;
         }
         catch
