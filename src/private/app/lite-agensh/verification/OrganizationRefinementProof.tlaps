@@ -1,0 +1,98 @@
+-------------------- MODULE OrganizationRefinementProof --------------------
+EXTENDS AgenshOrganization, TLAPS
+
+\* Project one scheduler step onto the independent epoch protocol. Workspace
+\* writes and causal delivery may share a transaction with an epoch action.
+LifecycleStep == [LifecyclePlane!Next]_LifecyclePlane!vars
+
+THEOREM LifecycleStutter ==
+    UNCHANGED <<lifecycleOnlyVars, sharedFenceVars>> => LifecycleStep
+BY SMT DEF LifecycleStep, lifecycleOnlyVars, sharedFenceVars,
+           LifecyclePlane!vars, LifecyclePlane!endVars
+
+THEOREM LifecycleSimulation == [Next]_vars => LifecycleStep
+<1>1. CASE ComposedActivateEpoch
+    BY <1>1, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedActivateEpoch
+<1>2. CASE \E p \in Peers, ok \in BOOLEAN : ComposedReserveOrCheckSavedPeer(p, ok)
+    BY <1>2, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedReserveOrCheckSavedPeer
+<1>3. CASE \E p \in Peers : ComposedRegisterReservedChannelScope(p)
+    BY <1>3, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedRegisterReservedChannelScope
+<1>4. CASE \E p \in Peers, w \in BOOLEAN : ComposedBeginTurn(p, w)
+    BY <1>4, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedBeginTurn
+<1>5. CASE \E p \in Peers : ComposedCompleteTurn(p)
+    BY <1>5, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedCompleteTurn
+<1>6. CASE \E p \in Peers, ok \in BOOLEAN : ComposedAbortTurn(p, ok)
+    BY <1>6, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedAbortTurn
+<1>7. CASE \E p \in Peers, c \in 1..MaxChan, imm \in BOOLEAN, k \in StreamPlane!LogKeys :
+        ComposedPeerTool(p, c, TRUE, StreamPlane!AllTarget, imm, k)
+    BY <1>7, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedPeerTool, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>8. CASE \E p \in Peers, c \in 1..MaxChan :
+        ComposedPeerTool(p, c, FALSE, StreamPlane!AllTarget, FALSE, StreamPlane!NoKey)
+    BY <1>8, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedPeerTool, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>9. CASE \E p \in Peers :
+        WorktreeActive(p) /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!AuthorCommit(p)
+    BY <1>9, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>10. CASE \E p \in Peers :
+        WorktreeActive(p) /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!PeerSyncMerge(p)
+    BY <1>10, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>11. CASE \E p \in Peers, c \in 1..MaxChan : FencedWsCall(p, c, WorkspacePlane!OpenProposal(p))
+    BY <1>11, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, FencedWsCall, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>12. CASE \E p \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+        FencedWsCall(p, c, WorkspacePlane!UpdateProposalHead(p, id))
+    BY <1>12, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, FencedWsCall, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>13. CASE \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+        FencedWsCall(r, c, WorkspacePlane!ApproveProposal(r, id))
+    BY <1>13, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, FencedWsCall, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>14. CASE \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+        FencedWsCall(r, c, WorkspacePlane!RevokeApproval(r, id))
+    BY <1>14, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, FencedWsCall, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>15. CASE \E q \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+        FencedWsCall(q, c, WorkspacePlane!RequestIntegration(q, id))
+    BY <1>15, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, FencedWsCall, StreamPlane!PeerToolCall, StreamPlane!fenceVars, sharedFenceVars
+<1>16. CASE \E id \in 1..MaxProposals, mOk \in BOOLEAN, tp \in BOOLEAN : ComposedBeginEvaluation(id, mOk, tp)
+    BY <1>16, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedBeginEvaluation
+<1>17. CASE \E ok \in BOOLEAN : ComposedCompleteVerificationAndPreCommit(ok)
+    BY <1>17, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedCompleteVerificationAndPreCommit
+<1>18. CASE \E sub \in BOOLEAN :
+        UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!OutOfBandTargetAdvance(sub)
+    BY <1>18, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>19. CASE (controllerActive /\ phase \in {"Open", "Draining", "Settling"}
+        /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!ExecuteArtifactCas)
+    BY <1>19, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>20. CASE (controllerActive /\ phase \in {"Open", "Draining", "Settling"}
+        /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!CompleteMetadataPostCas)
+    BY <1>20, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>21. CASE \E r \in {"GoalConverged", "Paused", "TimeLimit"} : ComposedSignalStop(r)
+    BY <1>21, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedSignalStop
+<1>22. CASE ComposedEndDrain
+    BY <1>22, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedEndDrain
+<1>23. CASE \E p \in Peers, ok \in BOOLEAN : ComposedStopChannelInSettlement(p, ok)
+    BY <1>23, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedStopChannelInSettlement
+<1>24. CASE ComposedSettleRuntimeEpoch \/ ComposedSettleCrashedOrganization \/ ComposedBeginVerifyFinal
+    BY <1>24, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedSettleRuntimeEpoch, ComposedSettleCrashedOrganization, ComposedBeginVerifyFinal
+<1>25. CASE \E ok \in BOOLEAN : LifecyclePlane!CompleteVerifyFinal(ok) /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    BY <1>25, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>26. CASE (LifecyclePlane!CleanupResources /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+    BY <1>26, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>27. CASE ComposedCrashController
+    BY <1>27, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next, ComposedCrashController
+<1>28. CASE \E s \in LifecyclePlane!Scopes :
+        LifecyclePlane!ObserveOrphanOrWitnessScopeStopped(s) /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    BY <1>28, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>29. CASE (LifecyclePlane!TerminalHalted /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+    BY <1>29, LifecycleStutter, SMT DEF LifecycleStep, LifecyclePlane!Next
+<1>30. CASE UNCHANGED vars
+    BY <1>30, LifecycleStutter DEF vars
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, <1>11, <1>12, <1>13, <1>14, <1>15, <1>16, <1>17, <1>18, <1>19, <1>20, <1>21, <1>22, <1>23, <1>24, <1>25, <1>26, <1>27, <1>28, <1>29, <1>30 DEF Next
+
+THEOREM OrganizationPreservesLifecycle ==
+    Init /\ [][Next]_vars => LifecyclePlane!SafetySpec
+<1>1. Init => LifecyclePlane!Init BY DEF Init
+<1> QED BY PTL, <1>1, LifecycleSimulation DEF LifecycleStep, LifecyclePlane!SafetySpec
+
+=============================================================================

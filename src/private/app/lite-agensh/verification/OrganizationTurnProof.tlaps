@@ -1,0 +1,158 @@
+------------------------- MODULE OrganizationTurnProof -----------------------
+EXTENDS AgenshOrganization, TLAPS
+SP == INSTANCE CausalStreamProof WITH AllActors <- Peers
+LP == INSTANCE EpochLifecycleRefinementProof
+
+\* These are the CausalStream parameter assumptions after AllActors <- Peers.
+StreamParameters ==
+    /\ Peers # {}
+    /\ Keys # {}
+    /\ "none" \notin Keys
+    /\ MaxLogItems \in Nat
+    /\ MaxChan \in Nat
+    /\ MaxChan >= 1
+
+LEMMA StableAck ==
+    ASSUME UNCHANGED <<log, baseCursor, immCursor>>
+    PROVE UNCHANGED StreamPlane!MappedAcked
+<1>1. ASSUME NEW p \in Peers
+      PROVE StreamPlane!MappedAcked'[p] = StreamPlane!MappedAcked[p]
+    <2>1. ASSUME NEW i
+          PROVE i \in StreamPlane!MappedAcked'[p] <=> i \in StreamPlane!MappedAcked[p]
+        BY SMT DEF StreamPlane!MappedAcked, StreamPlane!VisibleTo
+    <2> QED BY IsaWithSetExtensionality, <2>1
+<1> QED BY SMT, <1>1 DEF StreamPlane!MappedAcked
+
+LEMMA StableStream ==
+    UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>> => UNCHANGED HighOrg!streamVars
+BY SMT, StableAck DEF HighOrg!streamVars, StreamPlane!MappedBootstrapped
+
+LEMMA StableWorkspace ==
+    UNCHANGED <<workspaceOnlyVars, WsControllerUp>> => UNCHANGED HighOrg!workspaceVars
+BY SMT DEF workspaceOnlyVars, HighOrg!workspaceVars, WorkspacePlane!MappedProposals
+
+THEOREM ActivateEpochCase ==
+    ASSUME ComposedActivateEpoch, UNCHANGED HighOrg!workspaceVars
+    PROVE HighOrg!AtomicActivateEpoch
+<1>1. UNCHANGED <<log, baseCursor, immCursor>>
+    BY SMT DEF ComposedActivateEpoch, StreamPlane!RotateContexts, StreamPlane!UnbindChannels,
+               streamOnlyVars, StreamPlane!cursorVars
+<1>2. UNCHANGED StreamPlane!MappedAcked
+    BY SMT, <1>1, StableAck
+<1>3. LET resume == runEpoch > 0 /\ phase = "Quiescent" /\ stopReason = "Paused"
+       IN StreamPlane!MappedBootstrapped' =
+           IF resume THEN [p \in Peers |-> FALSE] ELSE StreamPlane!MappedBootstrapped
+    BY SMT DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, StreamPlane!MappedBootstrapped
+<1> QED BY SMT, <1>1, <1>2, <1>3
+    DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, HighOrg!AtomicActivateEpoch,
+        LifecyclePlane!HasUnmeasured, HighOrg!HasUnmeasured, LifecyclePlane!endVars
+
+THEOREM ReserveOrCheckSavedPeerCase ==
+    ASSUME NEW p \in Peers, NEW ok \in BOOLEAN, LP!Inductive,
+           ComposedReserveOrCheckSavedPeer(p, ok)
+    PROVE HighOrg!AtomicReconcileOrFallback(p, ok)
+<1>1. UNCHANGED <<log, baseCursor, immCursor>>
+    BY SMT DEF ComposedReserveOrCheckSavedPeer, StreamPlane!BindChannel, StreamPlane!cursorVars,
+               StreamPlane!UnbindChannels, streamOnlyVars
+<1>2. UNCHANGED StreamPlane!MappedAcked /\ UNCHANGED HighOrg!workspaceVars
+    BY SMT, <1>1, StableAck, StableWorkspace
+       DEF ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer, WsControllerUp
+<1> DEFINE Reset == LifecyclePlane!HasSavedSession(p) /\ ~ok /\ peerExec[p] # "Unmeasured"
+<1>3. CASE Reset
+    <2>1. StreamPlane!MappedBootstrapped' = [StreamPlane!MappedBootstrapped EXCEPT ![p] = FALSE]
+        BY SMT, <1>3 DEF Reset, ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+                         StreamPlane!MappedBootstrapped, LP!Inductive
+    <2> QED BY SMT, <1>3, <1>1, <1>2, <2>1
+        DEF Reset, ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+            LifecyclePlane!HasSavedSession, LifecyclePlane!endVars, StreamPlane!MappedBootstrapped,
+            HighOrg!AtomicReconcileOrFallback, LifecyclePlane!AddCost, HighOrg!AddCost,
+            LifecyclePlane!Indeterminate, HighOrg!Indeterminate
+<1>4. CASE ~Reset
+    <2>1. UNCHANGED StreamPlane!MappedBootstrapped
+        BY SMT, <1>4 DEF Reset, ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+                         StreamPlane!MappedBootstrapped
+    <2> QED BY SMT, <1>4, <1>1, <1>2, <2>1
+        DEF Reset, ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+            LifecyclePlane!HasSavedSession, LifecyclePlane!endVars, StreamPlane!MappedBootstrapped,
+            HighOrg!AtomicReconcileOrFallback, LifecyclePlane!AddCost, HighOrg!AddCost,
+            LifecyclePlane!Indeterminate, HighOrg!Indeterminate
+<1> QED BY SMT, <1>3, <1>4
+
+THEOREM BeginTurnCase ==
+    ASSUME NEW p \in Peers, NEW w \in BOOLEAN, ComposedBeginTurn(p, w)
+    PROVE HighOrg!AtomicBeginTurn(p)
+<1>1. UNCHANGED HighOrg!streamVars /\ UNCHANGED HighOrg!workspaceVars
+    BY SMT, StableStream, StableWorkspace
+       DEF ComposedBeginTurn, StreamPlane!BeginTurn, StreamPlane!fenceVars,
+           LifecyclePlane!BeginPeerTurn, WsControllerUp
+<1> QED BY SMT, <1>1 DEF ComposedBeginTurn, LifecyclePlane!BeginPeerTurn,
+                           LifecyclePlane!endVars, HighOrg!AtomicBeginTurn
+
+THEOREM CompleteTurnCase ==
+    ASSUME StreamParameters, SP!StreamInv, NEW p \in Peers, ComposedCompleteTurn(p)
+    PROVE HighOrg!AtomicCompleteTurn(p, turnSnap[p], inflightImm[p])
+<1> DEFINE settles == phase = "Open" /\ LifecyclePlane!AddCost(meter, 1) >= SoftCostLimit
+<1>1. SP!CommitTurn(p, chan[p], settles)
+    BY SMT DEF ComposedCompleteTurn, settles, SP!CommitTurn, StreamPlane!CommitTurn,
+               SP!InTurn, StreamPlane!InTurn, SP!UnbindVal, StreamPlane!UnbindVal
+<1>2. SP!HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
+    BY SMT, <1>1, SP!CommitObservation DEF StreamParameters
+<1>3. HighOrg!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
+    BY SMT, <1>2 DEF SP!HighStream!AtomicObserveTurn, HighOrg!AtomicObserveTurn,
+        SP!MappedAcked, StreamPlane!MappedAcked, SP!MappedBootstrapped, StreamPlane!MappedBootstrapped,
+        SP!VisibleTo, StreamPlane!VisibleTo, SP!AllTarget, StreamPlane!AllTarget,
+        SP!HighStream!VisibleTo, HighOrg!VisibleTo, SP!HighStream!AllTarget, HighOrg!AllTarget
+<1>4. UNCHANGED HighOrg!workspaceVars
+    BY SMT, StableWorkspace DEF ComposedCompleteTurn, LifecyclePlane!CompletePeerTurn, WsControllerUp
+<1> QED BY SMT, <1>3, <1>4
+    DEF ComposedCompleteTurn, LifecyclePlane!CompletePeerTurn, LifecyclePlane!endVars,
+        LifecyclePlane!AddCost, HighOrg!AddCost, LifecyclePlane!Indeterminate,
+        HighOrg!Indeterminate, HighOrg!AtomicCompleteTurn
+
+THEOREM AbortTurnCase ==
+    ASSUME NEW p \in Peers, NEW ok \in BOOLEAN, ComposedAbortTurn(p, ok)
+    PROVE HighOrg!AtomicAbortTurn(p, ok)
+<1>1. LifecyclePlane!AbortPeerTurn(p, ok) /\ UNCHANGED workspaceOnlyVars
+    BY SMT DEF ComposedAbortTurn
+<1>2. UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>>
+    BY SMT DEF ComposedAbortTurn, StreamPlane!UnbindChannels
+<1>3. UNCHANGED WsControllerUp
+    BY ONLY SMT, <1>1 DEF LifecyclePlane!AbortPeerTurn, WsControllerUp
+<1>4. UNCHANGED HighOrg!streamVars /\ UNCHANGED HighOrg!workspaceVars
+    BY ONLY SMT, <1>1, <1>2, <1>3, StableStream, StableWorkspace
+<1> QED BY ONLY SMT, <1>1, <1>4
+    DEF LifecyclePlane!AbortPeerTurn, LifecyclePlane!endVars,
+        LifecyclePlane!AddCost, HighOrg!AddCost, LifecyclePlane!Indeterminate,
+        HighOrg!Indeterminate, HighOrg!AtomicAbortTurn
+
+THEOREM FencedWorkspaceStreamCase ==
+    ASSUME NEW p, NEW c, NEW ACTION Act, FencedWsCall(p, c, Act)
+    PROVE UNCHANGED HighOrg!streamVars
+BY SMT, StableStream
+    DEF FencedWsCall, sharedFenceVars, streamOnlyVars, StreamPlane!PeerToolCall, StreamPlane!fenceVars
+
+THEOREM PeerToolCase ==
+    ASSUME NEW p \in Peers, NEW c, NEW e \in BOOLEAN, NEW t, NEW m, NEW k,
+           e => (StreamParameters /\ SP!StreamInv), ComposedPeerTool(p, c, e, t, m, k)
+    PROVE IF e THEN HighOrg!AtomicAppendLog(p, t, m, k) ELSE UNCHANGED HighOrg!streamVars
+<1>1. CASE e
+    <2>1. [author |-> p, target |-> t, imm |-> m, key |-> k] \in SP!LogItems
+        BY SMT, <1>1 DEF ComposedPeerTool, StreamPlane!PeerToolCall, SP!LogItems, SP!Targets,
+                         StreamPlane!Targets, SP!LogKeys, StreamPlane!LogKeys, SP!NoKey,
+                         StreamPlane!NoKey, SP!AllTarget, StreamPlane!AllTarget
+    <2>2. SP!LogExtends
+        BY SMT, <1>1, <2>1, SP!AppendFacts DEF StreamParameters, ComposedPeerTool, StreamPlane!PeerToolCall
+    <2>3. UNCHANGED SP!MappedAcked
+        BY SMT, <1>1, <2>2, SP!DurablePrefix
+           DEF StreamParameters, ComposedPeerTool, StreamPlane!PeerToolCall
+    <2>4. UNCHANGED StreamPlane!MappedAcked
+        BY SMT, <2>3 DEF SP!MappedAcked, StreamPlane!MappedAcked, SP!VisibleTo,
+                         StreamPlane!VisibleTo, SP!AllTarget, StreamPlane!AllTarget
+    <2> QED BY SMT, <1>1, <2>4 DEF ComposedPeerTool, StreamPlane!PeerToolCall,
+        StreamPlane!fenceVars, StreamPlane!MappedBootstrapped, HighOrg!AtomicAppendLog,
+        HighOrg!LogKeys, HighOrg!NoKey, HighOrg!Targets, HighOrg!AllTarget,
+        StreamPlane!LogKeys, StreamPlane!NoKey, StreamPlane!Targets, StreamPlane!AllTarget
+<1>2. CASE ~e
+    BY SMT, <1>2, StableStream DEF ComposedPeerTool, StreamPlane!PeerToolCall, StreamPlane!fenceVars
+<1> QED BY SMT, <1>1, <1>2
+=============================================================================

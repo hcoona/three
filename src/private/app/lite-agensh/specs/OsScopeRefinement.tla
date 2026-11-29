@@ -33,6 +33,8 @@ ASSUME
     /\ SoftCostLimit \in Nat /\ SoftCostLimit >= 1
     /\ MaxCrashes \in Nat
 
+ASSUME OsPeerScopeNamesDistinct == Peers \cap {"runtime", "verify", "root"} = {}
+
 RuntimeScope  == "runtime"
 VerifyScope   == "verify"
 RootScopes    == {RuntimeScope, VerifyScope}
@@ -437,6 +439,10 @@ PrePidRootFailsClosed ==
     [][\A r \in RootScopes :
         (~coordUp /\ dbState[r] = "PrePidAmbiguous" /\ ~hasPid[r]) =>
             (AbstractScope'[r] = "Ambiguous")]_vars
+
+\* TLAPM resolves this local wrapper when normalizing ENABLED in the instance's
+\* fairness definitions (e4d66f4). No spec formula refers to the wrapper.
+LOCAL EnabledWrapper(Op(_)) == FALSE
 
 \* Direct Tier-2 -> Tier-1 `INSTANCE` Refinement Mapping into `EpochLifecycle` (including active `peerExec` & `meter`!):
 Tier1Lifecycle == INSTANCE EpochLifecycle WITH

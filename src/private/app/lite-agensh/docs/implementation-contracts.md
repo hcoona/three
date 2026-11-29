@@ -43,7 +43,7 @@ and exit `0` iff `ok == true`:
   channel re-attachment) once all `effect_scopes` are `Stopped` (refusing
   `Ambiguous` scopes or unrecoverable `Unmeasured` turns).
 - `pause --state <STATE_DIR>`: records an operator `Paused` stop signal in
-  SQLite without requiring `coordinator.lock`.
+  SQLite without requiring the coordinator lock.
 - `status --state <STATE_DIR>`: read-only projection of `run_epoch`, `phase`,
   `stop_reason`, `meter`, `effect_scopes`, `peers`, and `targetRef`.
 - `finalize --state <STATE_DIR>`: reconciles any stopped interrupted epoch and
@@ -84,9 +84,8 @@ peers.chan_token = TOKEN` to register `(pid, start_ticks, 'Active')` as
   `requirePeerReview` (`true`), `protectedPaths` (`[]`), and `createRepository`
   (`false`).
 - Reject unknown or duplicate keys, inline `goal`, null items, and invalid types
-  before creating `statePath`. Update `schemas/run.schema.json` and
-  `examples/run.yaml` atomically with `RunConfiguration` in the implementation
-  slice.
+  before creating `statePath`. Keep the [schema](../schemas/run.schema.json) and [example](../examples/run.yaml)
+  in step with the [configuration reader](../Configuration/RunConfig.cs).
 - Each check is an executable with an argument vector (default empty) and a
   positive `timeoutSeconds` (default `120`), run in the stage's check worktree.
   Do not interpolate a command string or resolve the executable relative to
@@ -113,7 +112,7 @@ reported as incomplete, never adopted, overwritten, or recursively cleaned.
 Only `init` may create a database; all other commands open existing state
 and reject an unknown schema or storage error.
 
-`preflight`, `run`, `finalize`, and `cleanup` take `coordinator.lock`
+`preflight`, `run`, `finalize`, and `cleanup` take the canonical state path’s sibling lock file
 exclusively (a second controller gets `busy`). Preflight borrows stopped
 scopes only in `Idle` or unfinalized `Quiescent(Paused)`; its temporary sessions
 do not become saved peers or alter the run meter. It checks the configured
@@ -138,7 +137,7 @@ duplicate stream/entity storage:
       `'-1'` for `Indeterminate`), and `final_verdict` (`'Unverified' | 'Passed'
 | 'Failed'`) with the corresponding final check attempt and target OID.
     - `epochs(epoch PRIMARY KEY, phase, stop_reason, started_at, deadline_at, ended_at)`.
-    - `effect_scopes(scope_id PRIMARY KEY, parent_id, kind, pid, start_ticks, state)` —
+    - `effect_scopes(scope_id PRIMARY KEY, parent_id, kind, pid, start_ticks, boot_id, state)` —
       Coordinator-spawned roots (`runtime`, `verify`: pre-PID write-ahead
       `'Ambiguous'`, promoted to `'Active'` with `(pid, start_ticks)` under
       Windows `KILL_ON_JOB_CLOSE` or a POSIX `setsid` group) and
@@ -176,6 +175,11 @@ duplicate stream/entity storage:
     - `proposal_reviews(id PRIMARY KEY, proposal_id, reviewer, head_oid, decision, body, created_at)`.
     - `verification_runs(id PRIMARY KEY, attempt_id, proposal_id, stage, commit_oid, tree_oid, command_json, status, exit_code, log_path, created_at)` —
       one result per attempted command; final attempts have no proposal.
+
+On Linux, process identity uses the kernel boot UUID and the process start
+tick from field 22 of `/proc/<pid>/stat`. Windows and macOS use the process
+creation time. Cross-process recovery observes group or job termination before
+releasing scope rows. The creating coordinator owns active teardown.
 
 ## Minimal native MCP tool catalog
 

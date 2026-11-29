@@ -1,0 +1,174 @@
+----------------------- MODULE OrganizationReachabilityProof -----------------------
+EXTENDS OrganizationStreamProof, OrganizationWorkspaceProof, OrganizationRefinementProof,
+        OrganizationTurnProof, OrganizationWorkspaceAtomicProof
+
+LOCAL INSTANCE SequenceTheorems_proofs
+
+\* These initial images and reachable facts support the whole-organization simulation.
+
+Parameters ==
+    /\ Peers # {} /\ Keys # {} /\ "none" \notin Keys
+    /\ Peers \cap {"root", "runtime", "verify", "all"} = {}
+    /\ MaxLogItems \in Nat /\ MaxChan \in Nat /\ MaxChan >= 1
+    /\ MaxPeerCommits \in Nat /\ MaxPeerCommits >= 2 /\ MaxProposals \in Nat /\ MaxProposals >= 1
+    /\ AllowExternalAdvance \in BOOLEAN /\ RequirePeerReview \in BOOLEAN
+    /\ MaxEpochs \in Nat /\ MaxEpochs >= 1 /\ SoftCostLimit \in Nat /\ SoftCostLimit >= 1
+    /\ MaxCrashes \in Nat
+
+ReachableFacts == LP!Inductive /\ SP!StreamInv /\ WP!ProofFacts /\ PhaseTyped
+THEOREM AtomicInitialProjection ==
+    ASSUME Parameters, Init
+    PROVE HighOrg!Init
+<1>1. 1..0 = {} BY SMT
+<1>2. StreamPlane!MappedAcked = [p \in Peers |-> {}]
+    <2>1. ASSUME NEW p \in Peers PROVE StreamPlane!MappedAcked[p] = {}
+        BY SMT, <1>1 DEF Init, StreamPlane!Init, StreamPlane!MappedAcked
+    <2> QED BY SMT, <2>1 DEF StreamPlane!MappedAcked
+<1>3. HighOrg!StreamInit
+    BY SMT, <1>2 DEF Init, StreamPlane!Init, HighOrg!StreamInit, StreamPlane!MappedBootstrapped
+<1>4. proposals = <<>> /\ Len(proposals) = 0
+    BY SMT, EmptySeq DEF Init, WorkspacePlane!Init
+<1>5. WorkspacePlane!MappedProposals = <<>>
+    BY SMT, <1>1, <1>4 DEF WorkspacePlane!MappedProposals
+<1>6. HighOrg!WorkspaceInit
+    BY SMT, <1>5 DEF Init, WorkspacePlane!Init, HighOrg!WorkspaceInit, WorkspacePlane!BaseCid, HighOrg!BaseCid
+<1>7. HighOrg!LifecycleInit
+    BY SMT DEF Init, LifecyclePlane!Init, HighOrg!LifecycleInit
+<1> QED BY SMT, <1>3, <1>6, <1>7 DEF HighOrg!Init
+
+THEOREM ReachableStateInvariants ==
+    ASSUME Parameters
+    PROVE OrganizationSafety => []ReachableFacts
+<1>1. OrganizationSafety => LifecyclePlane!SafetySpec
+    BY OrganizationPreservesLifecycle, SMT DEF OrganizationSafety
+<1>2. OrganizationSafety => StreamPlane!SafetySpec
+    BY OrganizationSafetyRefinesCausalStream, SMT DEF Parameters, OrganizationSafety
+<1>3. OrganizationSafety => WorkspacePlane!SafetySpec
+    BY OrganizationWorkspaceRefinement, SMT DEF OrganizationSafety, WorkspaceSafetyRefinement
+\* The projections and induction theorems name separate instances of
+\* the same model. Match each initial predicate and stuttering step.
+<1>4. OrganizationSafety => LP!SafetySpec
+    <2>1. LP!Init <=> LifecyclePlane!Init
+        BY SMT DEF LP!RuntimeScope, LifecyclePlane!RuntimeScope,
+               LP!VerifyScope, LifecyclePlane!VerifyScope,
+               LP!Scopes, LifecyclePlane!Scopes,
+               LP!Init, LifecyclePlane!Init
+    <2>2. [LP!Next]_LP!vars <=> [LifecyclePlane!Next]_LifecyclePlane!vars
+        BY DEF LP!RuntimeScope, LifecyclePlane!RuntimeScope,
+               LP!VerifyScope, LifecyclePlane!VerifyScope,
+               LP!RootScope, LifecyclePlane!RootScope,
+               LP!Scopes, LifecyclePlane!Scopes,
+               LP!Indeterminate, LifecyclePlane!Indeterminate,
+               LP!ParentScope, LifecyclePlane!ParentScope,
+               LP!LastChan, LifecyclePlane!LastChan,
+               LP!UnbindVal, LifecyclePlane!UnbindVal,
+               LP!AddCost, LifecyclePlane!AddCost,
+               LP!endVars, LifecyclePlane!endVars,
+               LP!vars, LifecyclePlane!vars,
+               LP!VerifyingFinal, LifecyclePlane!VerifyingFinal,
+               LP!HasUnmeasured, LifecyclePlane!HasUnmeasured,
+               LP!HasSavedSession, LifecyclePlane!HasSavedSession,
+               LP!ChildrenStopped, LifecyclePlane!ChildrenStopped,
+               LP!AllScopesStopped, LifecyclePlane!AllScopesStopped,
+               LP!ActivateEpoch, LifecyclePlane!ActivateEpoch,
+               LP!ReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+               LP!RegisterReservedChannelScope, LifecyclePlane!RegisterReservedChannelScope,
+               LP!BeginPeerTurn, LifecyclePlane!BeginPeerTurn,
+               LP!CompletePeerTurn, LifecyclePlane!CompletePeerTurn,
+               LP!AbortPeerTurn, LifecyclePlane!AbortPeerTurn,
+               LP!BeginSubordinateVerify, LifecyclePlane!BeginSubordinateVerify,
+               LP!EndSubordinateVerify, LifecyclePlane!EndSubordinateVerify,
+               LP!SignalStop, LifecyclePlane!SignalStop,
+               LP!EndDrain, LifecyclePlane!EndDrain,
+               LP!StopPeerChannelInSettlement, LifecyclePlane!StopPeerChannelInSettlement,
+               LP!SettleParentRuntimeAndEpoch, LifecyclePlane!SettleParentRuntimeAndEpoch,
+               LP!SettleInterruptedEpochRecord, LifecyclePlane!SettleInterruptedEpochRecord,
+               LP!BeginVerifyFinal, LifecyclePlane!BeginVerifyFinal,
+               LP!CompleteVerifyFinal, LifecyclePlane!CompleteVerifyFinal,
+               LP!CleanupResources, LifecyclePlane!CleanupResources,
+               LP!CrashController, LifecyclePlane!CrashController,
+               LP!ObserveOrphanOrWitnessScopeStopped, LifecyclePlane!ObserveOrphanOrWitnessScopeStopped,
+               LP!TerminalHalted, LifecyclePlane!TerminalHalted,
+               LP!Next, LifecyclePlane!Next
+    <2> QED BY PTL, <1>1, <2>1, <2>2 DEF LP!SafetySpec, LifecyclePlane!SafetySpec
+<1>5. OrganizationSafety => SP!SafetySpec
+    <2>1. SP!Init <=> StreamPlane!Init
+        BY SMT DEF SP!Init, StreamPlane!Init
+    <2>2. [SP!Next]_SP!vars <=> [StreamPlane!Next]_StreamPlane!vars
+        BY SMT DEF SP!NoKey, StreamPlane!NoKey,
+               SP!LogKeys, StreamPlane!LogKeys,
+               SP!AllTarget, StreamPlane!AllTarget,
+               SP!Targets, StreamPlane!Targets,
+               SP!LastChan, StreamPlane!LastChan,
+               SP!UnbindVal, StreamPlane!UnbindVal,
+               SP!fenceVars, StreamPlane!fenceVars,
+               SP!cursorVars, StreamPlane!cursorVars,
+               SP!vars, StreamPlane!vars,
+               SP!InTurn, StreamPlane!InTurn,
+               SP!VisibleTo, StreamPlane!VisibleTo,
+               SP!UnreadTurnIdx, StreamPlane!UnreadTurnIdx,
+               SP!ImmSlice, StreamPlane!ImmSlice,
+               SP!HasUnread, StreamPlane!HasUnread,
+               SP!AppendLogItem, StreamPlane!AppendLogItem,
+               SP!PeerToolCall, StreamPlane!PeerToolCall,
+               SP!BindChannel, StreamPlane!BindChannel,
+               SP!RotateContexts, StreamPlane!RotateContexts,
+               SP!BeginTurn, StreamPlane!BeginTurn,
+               SP!CommitTurn, StreamPlane!CommitTurn,
+               SP!UnbindChannels, StreamPlane!UnbindChannels,
+               SP!TerminalQuiescent, StreamPlane!TerminalQuiescent,
+               SP!Next, StreamPlane!Next
+    <2> QED BY PTL, <1>2, <2>1, <2>2 DEF SP!SafetySpec, StreamPlane!SafetySpec
+<1>6. OrganizationSafety => WP!SafetySpec
+    <2>1. WP!Init <=> WorkspacePlane!Init
+        BY SMT DEF WP!BaseCid, WorkspacePlane!BaseCid,
+               WP!IdleEval, WorkspacePlane!IdleEval,
+               WP!Init, WorkspacePlane!Init
+    <2>2. [WP!Next]_WP!vars <=> [WorkspacePlane!Next]_WorkspacePlane!vars
+        BY DEF WP!BaseCid, WorkspacePlane!BaseCid,
+               WP!IdleEval, WorkspacePlane!IdleEval,
+               WP!dagVars, WorkspacePlane!dagVars,
+               WP!vars, WorkspacePlane!vars,
+               WP!ApprovalSatisfied, WorkspacePlane!ApprovalSatisfied,
+               WP!AuthorCommit, WorkspacePlane!AuthorCommit,
+               WP!PeerSyncMerge, WorkspacePlane!PeerSyncMerge,
+               WP!OpenProposal, WorkspacePlane!OpenProposal,
+               WP!UpdateProposalHead, WorkspacePlane!UpdateProposalHead,
+               WP!ApproveProposal, WorkspacePlane!ApproveProposal,
+               WP!RevokeApproval, WorkspacePlane!RevokeApproval,
+               WP!RequestIntegration, WorkspacePlane!RequestIntegration,
+               WP!BeginEvaluation, WorkspacePlane!BeginEvaluation,
+               WP!CompleteVerificationAndPreCommit, WorkspacePlane!CompleteVerificationAndPreCommit,
+               WP!OutOfBandTargetAdvance, WorkspacePlane!OutOfBandTargetAdvance,
+               WP!ExecuteArtifactCas, WorkspacePlane!ExecuteArtifactCas,
+               WP!CompleteMetadataPostCas, WorkspacePlane!CompleteMetadataPostCas,
+               WP!CrashController, WorkspacePlane!CrashController,
+               WP!RecoverAndReconcileStores, WorkspacePlane!RecoverAndReconcileStores,
+               WP!TerminalQuiescent, WorkspacePlane!TerminalQuiescent,
+               WP!Next, WorkspacePlane!Next
+    <2> QED BY PTL, <1>3, <2>1, <2>2 DEF WP!SafetySpec, WorkspacePlane!SafetySpec
+<1>7. LP!DistinctScopeNames
+    BY SMT DEF Parameters, LP!DistinctScopeNames, LP!RuntimeScope, LP!VerifyScope
+<1>8. LP!Init => LP!Inductive
+    BY LP!InductiveInit, SMT DEF Parameters
+<1>9. LP!Inductive /\ [LP!Next]_LP!vars => LP!Inductive'
+    BY <1>7, LP!StepSimulation, SMT DEF Parameters
+<1>10. OrganizationSafety => []LP!Inductive
+    BY <1>4, <1>8, <1>9, PTL DEF LP!SafetySpec
+<1>11. SP!Init => SP!StreamInv
+    BY SP!InitialState, SMT DEF Parameters
+<1>12. SP!StreamInv /\ [SP!Next]_SP!vars => SP!StreamInv'
+    BY SP!StreamStep, SMT DEF Parameters
+<1>13. OrganizationSafety => []SP!StreamInv
+    BY <1>5, <1>11, <1>12, PTL DEF SP!SafetySpec
+<1>14. WP!SafetySpec => []WP!ProofFacts
+    BY WP!ProofFactsInvariant, WorkspaceProtectedDiffExamples, SMT DEF Parameters
+<1>15. Init => PhaseTyped
+    BY CombinedInitializationProjects
+<1>16. PhaseTyped /\ [Next]_vars => PhaseTyped'
+    BY CombinedNextProjects, SMT DEF TypedProjectionStep
+<1>17. OrganizationSafety => []PhaseTyped
+    BY <1>15, <1>16, PTL DEF OrganizationSafety
+<1> QED BY <1>6, <1>10, <1>13, <1>14, <1>17, PTL DEF ReachableFacts
+
+=============================================================================

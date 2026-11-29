@@ -6,44 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Remodel LiteAgensh coordination kernel from TLA+ specifications
-
-- **Work carrier:** [Issue #1943](https://github.com/hcoona/three/issues/1943)
-  and its linked authorization and stacked specification/implementation pull
-  requests (superseding the suspended
-  [Issue #1552](https://github.com/hcoona/three/issues/1552) audit grant until
-  the remodeled kernel and a refreshed audit protocol are accepted).
-- **Accepted inputs and scope/outcome:** Under
-  [governance](governance/governance-system.md),
-  [record policy](governance/record-system.md),
-  [engineering principles](engineering/engineering-principles.md), and
-  LiteAgensh's [portal](../src/private/app/lite-agensh/README.md),
-  [requirements](../src/private/app/lite-agensh/docs/requirements.md),
-  [architecture](../src/private/app/lite-agensh/docs/architecture.md),
-  [implementation contracts](../src/private/app/lite-agensh/docs/implementation-contracts.md),
-  [migration map](../src/private/app/lite-agensh/docs/upstream-migration.md),
-  and [validation basis](../src/private/app/lite-agensh/docs/validation.md),
-  replace the v1 executable, configuration and tests together with the v2
-  equal-peer runtime. Derive the implementation from the TLA+ organization,
-  causal stream, Git integration and epoch/scope protocols. Check finite
-  configurations with TLC, prove refinement obligations with TLAPS, and
-  check the C# implementations of concrete transitions with PAL-CS and
-  Pulse/F*. Compile those same implementations into the ordinary .NET
-  executable. Record the scope and assumptions of each proof.
-- **Permitted effects:** Routine local and CI builds, model checking, proofs
-  and controlled scenarios. The verification toolchain may use pinned public
-  TLAPS, PAL-CS and F*/Pulse tools and their build prerequisites, including
-  the C# annotations required for the verified components. Restrict the
-  proof engines and their prerequisites to verification and build time.
-- **Exclusions and closure:** No paid native model calls, live audit execution
-  under [Issue #1552](https://github.com/hcoona/three/issues/1552), reopening or
-  deletion of retained historical ledgers, other new external dependencies, central
-  task schedulers, alternate agent backends, or release/credential/access
-  changes. Merge this authorization before substantive contract or code pull
-  requests; retain applicable independent reviews, `GOV-011` disposition,
-  `records:check`, HK conformance, and `Validate` CI, and delete this entry
-  atomically in the final remodel pull request.
-
 ### Reconcile Workflow V1, V2 and V3 documentation
 
 - **Work carrier:** [Issue #1406](https://github.com/hcoona/three/issues/1406)

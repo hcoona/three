@@ -1,0 +1,103 @@
+name: LiteAgensh verification
+
+on:
+  pull_request:
+    paths:
+      - 'src/private/app/lite-agensh/**'
+      - 'tests/private/app/lite-agensh/**'
+      - '.github/workflows/lite-agensh-verification.yml'
+      - 'global.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'eng/scripts/tla.py'
+      - 'eng/linter/TlaSanyCheck.java'
+      - 'eng/scripts/locked_tool_versions.py'
+      - 'eng/dotnet-frameworks/mise.*'
+      - 'mise.toml'
+      - 'mise.lock'
+  push:
+    branches: [main]
+    paths:
+      - 'src/private/app/lite-agensh/**'
+      - 'tests/private/app/lite-agensh/**'
+      - '.github/workflows/lite-agensh-verification.yml'
+      - 'global.json'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'eng/scripts/tla.py'
+      - 'eng/linter/TlaSanyCheck.java'
+      - 'eng/scripts/locked_tool_versions.py'
+      - 'eng/dotnet-frameworks/mise.*'
+      - 'mise.toml'
+      - 'mise.lock'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Prove the coordination kernel and run Linux scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read the locked .NET frameworks
+        id: tools
+        run: python3 eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
+      - name: Install pinned verification tools
+        run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools"
+      - name: Verify temporal refinements and compiled C# transitions
+        run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools"
+      - name: Run controlled Linux scenarios
+        run: |
+          project=tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
+          dotnet restore --locked-mode "$project"
+          dotnet test --no-restore --project "$project"
+
+  model-check:
+    name: TLC ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        suite:
+          - AtomicOrganization
+          - CausalStream
+          - WorkspaceCas
+          - EpochLifecycle
+          - OsScopeRefinement
+          - AgenshOrganization
+          - AgenshOrganizationWorkspace
+    env:
+      SUITE: ${{ matrix.suite }}
+      JAVA_TOOL_OPTIONS: -Xmx4g
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
+      - name: Check safety and temporal properties
+        run: |
+          spec="$GITHUB_WORKSPACE/src/private/app/lite-agensh/specs"
+          python3 eng/scripts/tla.py tlc -workers 4 -lncheck final \
+            -config "$spec/$SUITE.cfg" "$spec/${SUITE%Workspace}.tla"

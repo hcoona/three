@@ -14,6 +14,7 @@ CONSTANTS
 
 ASSUME
     /\ Peers # {} /\ Keys # {} /\ "none" \notin Keys
+    /\ Peers \cap {"root", "runtime", "verify", "all"} = {}
     /\ MaxLogItems \in Nat /\ MaxChan \in Nat /\ MaxChan >= 1
     /\ MaxPeerCommits \in Nat /\ MaxPeerCommits >= 2 /\ MaxProposals \in Nat /\ MaxProposals >= 1
     /\ AllowExternalAdvance \in BOOLEAN /\ RequirePeerReview \in BOOLEAN
@@ -37,6 +38,9 @@ vars              == <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars, works
 WsControllerUp == controllerActive \/ phase \in {"Idle", "Quiescent"}
 
 \* Horizontal sub-plane instantiations:
+\* TLAPM uses its standard local marker when normalizing ENABLED inside an
+\* instantiated fairness formula. No system action calls this operator.
+LOCAL EnabledWrapper(Op(_)) == FALSE
 StreamPlane    == INSTANCE CausalStream WITH AllActors <- Peers
 WorkspacePlane == INSTANCE WorkspaceCas WITH controllerUp <- WsControllerUp
 LifecyclePlane == INSTANCE EpochLifecycle
