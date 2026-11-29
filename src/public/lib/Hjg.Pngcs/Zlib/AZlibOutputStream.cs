@@ -53,8 +53,10 @@ namespace Hjg.Pngcs.Zlib
         /// Initializes a new instance of the <see cref="AZlibOutputStream"/> class.
         /// </summary>
         /// <param name="st">The underlying output stream to write zlib-compressed data to.</param>
-        /// <param name="compressLevel">The DEFLATE compression level (0-9).</param>
-        /// <param name="strat">The DEFLATE compression strategy.</param>
+        /// <param name="compressLevel">
+        /// The DEFLATE compression level (0 = no compression, 1-5 = fastest, 6-9 = optimal).
+        /// </param>
+        /// <param name="strat">Unused compression strategy parameter.</param>
         /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open after this
         /// stream is closed; otherwise, <c>false</c>.</param>
         public AZlibOutputStream(Stream st, int compressLevel, EDeflateCompressStrategy strat, bool leaveOpen)

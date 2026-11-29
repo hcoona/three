@@ -61,8 +61,10 @@ namespace Hjg.Pngcs.Zlib
         /// strategy.
         /// </summary>
         /// <param name="st">The underlying output stream.</param>
-        /// <param name="compressLevel">The DEFLATE compression level (0-9).</param>
-        /// <param name="strat">The DEFLATE compression strategy.</param>
+        /// <param name="compressLevel">
+        /// The DEFLATE compression level (0 = no compression, 1-5 = fastest, 6-9 = optimal).
+        /// </param>
+        /// <param name="strat">Unused compression strategy parameter.</param>
         /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open when the
         /// returned stream is closed; otherwise, <c>false</c>.</param>
         /// <returns>A new <see cref="AZlibOutputStream"/> instance.</returns>

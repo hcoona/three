@@ -2,14 +2,14 @@
 
 [![NuGet](https://img.shields.io/nuget/v/IO.Github.Hcoona.Pngcs.svg)](https://www.nuget.org/packages/IO.Github.Hcoona.Pngcs/)
 
-A progressive, line-oriented PNG reader and writer library for .NET, originally ported from Java's PngJ by Hernán J. González. Designed to stream large PNG images row by row without loading the entire bitmap into memory.
+A progressive, line-oriented PNG reader and writer library for .NET, originally ported from Java's PngJ by Hernán J. González. Designed to stream large non-interlaced PNG images row by row without loading the entire bitmap into memory.
 
 ## Features
 
-- **Streaming row-by-row I/O**: Read and write PNG scanlines sequentially with minimal memory footprint via `PngReader` and `PngWriter`
+- **Streaming row-by-row I/O**: Read and write non-interlaced PNG scanlines sequentially with minimal memory footprint via `PngReader` and `PngWriter` (reading Adam7 interlaced PNGs buffers the decoded image via `PngDeinterlacer`)
 - **All PNG color models and bit depths**:
     - `RGB8` / `RGB16` / `RGBA8` / `RGBA16`
-    - Grayscale `G8` / `G4` / `G2` / `G1` and Grayscale+Alpha `GA8` / `GA4` / `GA2` / `GA1`
+    - Grayscale `G16` / `G8` / `G4` / `G2` / `G1` and Grayscale+Alpha `GA16` / `GA8`
     - Indexed palette `PAL8` / `PAL4` / `PAL2` / `PAL1`
 - **Interlaced PNG reading**: `PngReader` supports reading Adam7 interlaced PNGs via `PngDeinterlacer` (writing interlaced PNGs is not supported)
 - **Metadata chunks**: Read and write standard and custom PNG chunks (`tEXt`, `zTXt`, `iTXt`, `pHYs`, `tIME`, `PLTE`, `tRNS`, `gAMA`, `cHRM`, `iCCP`, etc.) via `PngMetadata`
@@ -29,6 +29,7 @@ dotnet add package IO.Github.Hcoona.Pngcs
 using Hjg.Pngcs;
 
 using PngReader reader = FileHelper.CreatePngReader("input.png");
+reader.SetUnpackedMode(true); // Unpack 1/2/4-bit samples so Scanline length == SamplesPerRow
 ImageInfo info = reader.ImgInfo;
 Console.WriteLine($"Image: {info.Cols}x{info.Rows}, Channels={info.Channels}, BitDepth={info.BitDepth}");
 
@@ -68,7 +69,7 @@ writer.End();
 
 ```csharp
 using Hjg.Pngcs;
-using Ar.Com.Hjg.Pngcs.Chunks;
+using Hjg.Pngcs.Chunks;
 
 // Write metadata chunks before writing pixel rows
 var info = new ImageInfo(cols: 64, rows: 64, bitdepth: 8, alpha: true);
