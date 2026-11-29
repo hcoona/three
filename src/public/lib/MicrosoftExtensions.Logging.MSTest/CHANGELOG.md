@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added a `notnull` constraint to `MsTestLogger.BeginScope<TState>` on `netstandard2.1`, `net10.0`, and `net11.0`. Nullable state arguments can produce compiler warnings when consumers rebuild.
 - Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 - Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
 - Replaced reflective ambient logging with a direct MSTest call for the existing constructors.
