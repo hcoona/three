@@ -31,6 +31,9 @@ namespace PhiFailureDetector.UnitTest;
 [TestClass]
 public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testContext)
 {
+    private const int BatchCount = 20;
+    private const int OperationsPerBatch = 100;
+
     [TestMethod]
     public void IdlePeer_BeforeFirstHeartbeat_RemainsAvailableWithZeroSuspicion()
     {
@@ -332,24 +335,68 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
     public Task ConcurrentHeartbeatsResetsAndQueries_PreserveSnapshotInvariants()
     {
         var clock = new FakeTimeProvider();
-        var detector = new PhiAccrualFailureDetector(
-            new PhiAccrualFailureDetectorOptions { Threshold = 8.0, MaxSampleSize = 32 },
-            clock);
+        var referenceClock = new FakeTimeProvider();
+        var options = new PhiAccrualFailureDetectorOptions { Threshold = 8.0, MaxSampleSize = 32 };
+        var detector = new PhiAccrualFailureDetector(options, clock);
+        var reference = new PhiAccrualFailureDetector(options, referenceClock);
+
+        // Each step advances the clock, records a heartbeat and may reset. Each
+        // batch also has one checkpoint reset. Index zero is the initial state.
+        var expected = new PhiSnapshot[1 + BatchCount * (OperationsPerBatch * 3 + 1)];
+        expected[0] = reference.Evaluate();
+        var started = 0;
+        var completed = 0;
+        var needsBootstrap = true;
+
+        void ApplyMutation(Action applyToReference, Action applyToDetector)
+        {
+            int next = completed + 1;
+            applyToReference();
+            expected[next] = reference.Evaluate();
+            Volatile.Write(ref started, next);
+            applyToDetector();
+            Volatile.Write(ref completed, next);
+        }
+
+        void Reset()
+        {
+            ApplyMutation(reference.Reset, detector.Reset);
+            needsBootstrap = true;
+        }
 
         return RunConcurrentBatches(
             write: step =>
             {
-                clock.Advance(TimeSpan.FromMilliseconds(10 + (step % 7)));
-                detector.RecordHeartbeat();
+                var interval = TimeSpan.FromMilliseconds(10 + (step % 7));
+                ApplyMutation(() => referenceClock.Advance(interval),
+                    () => clock.Advance(interval));
+                ApplyMutation(reference.RecordHeartbeat, detector.RecordHeartbeat);
+                if (needsBootstrap)
+                {
+                    var bootstrap = detector.Evaluate();
+                    Assert.IsTrue(bootstrap.IsMonitoring);
+                    Assert.AreEqual(TimeSpan.Zero, bootstrap.Elapsed);
+                    Assert.AreEqual(default, bootstrap.Statistics);
+                    needsBootstrap = false;
+                }
+
                 if (step % 37 == 0)
                 {
-                    detector.Reset();
+                    Reset();
                 }
             },
-            reset: detector.Reset,
+            reset: Reset,
             read: expectReset =>
             {
+                // The completed prefix is a lower bound at invocation. The last
+                // started mutation at return is an upper bound, including in-flight work.
+                int first = Volatile.Read(ref completed);
                 var snapshot = detector.Evaluate();
+                int last = Volatile.Read(ref started);
+                Assert.IsGreaterThanOrEqualTo(0,
+                    Array.IndexOf(expected, snapshot, first, last - first + 1),
+                    $"Snapshot {snapshot} is outside the sequential history [{first}, {last}].");
+
                 if (expectReset)
                 {
                     Assert.IsFalse(snapshot.IsMonitoring, $"Expected reset snapshot: {snapshot}");
@@ -380,9 +427,7 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
         Action? reset = null)
     {
         const int workerCount = 5;
-        const int batchCount = 20;
-        const int operationsPerBatch = 100;
-        const int midpoint = operationsPerBatch / 2;
+        const int midpoint = OperationsPerBatch / 2;
         var completedHeartbeats = 0;
         var deadline = TimeSpan.FromSeconds(15);
         var stages = new string?[workerCount];
@@ -431,11 +476,11 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
             }
 
             WaitAtBarrier(worker, "waiting for workers");
-            for (var batch = 1; batch <= batchCount; batch++)
+            for (var batch = 1; batch <= BatchCount; batch++)
             {
-                int firstStep = ((batch - 1) * operationsPerBatch) + 1;
+                int firstStep = ((batch - 1) * OperationsPerBatch) + 1;
                 int checkpointStep = firstStep + midpoint;
-                int endStep = firstStep + operationsPerBatch;
+                int endStep = firstStep + OperationsPerBatch;
                 int previousHeartbeats = 0;
                 if (!isWriter)
                 {
@@ -481,6 +526,10 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 {
                     RunWorker(worker);
                     result.SetResult();
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    result.SetCanceled(token);
                 }
                 catch (Exception exception)
                 {
