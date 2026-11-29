@@ -1324,3 +1324,22 @@ def test_locate_private_xml_stat_only_rebases_cross_host_roots(
     )
     assert selected == ws_acc
     _ = got_acc
+
+
+def test_validate_s0_overlay_qa_metadata_accepts_dict_pages_schema() -> None:
+    """Match verify_approved_overlays' stem->status dict pages schema."""
+    manifest = {
+        "pieces": [{"gold_id": "gold-01", "pages": [{"page_index": 1}]}]
+    }
+    qa = {
+        "approved_pages": 1,
+        "crop_export_completed": True,
+        "pages": {"gold-01-p01": "approved"},
+    }
+    pieces = slice_b_runner._validate_s0_overlay_qa_metadata(manifest, qa)
+    assert len(pieces) == 1
+    with pytest.raises(StopConditionError, match="full approval"):
+        slice_b_runner._validate_s0_overlay_qa_metadata(
+            manifest,
+            {**qa, "pages": {"gold-01-p01": "pending"}},
+        )
