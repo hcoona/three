@@ -2398,6 +2398,30 @@ def _locate_private_xml_stat_only(  # noqa: C901, PLR0913
     raise StopConditionError(msg)
 
 
+def _validate_s0_overlay_qa_metadata(
+    pre_manifest: Mapping[str, Any],
+    pre_overlay_qa: Mapping[str, Any],
+) -> list[dict[str, Any]]:
+    """Validate Stage S0 manifest and overlay-qa metadata before reservation."""
+    pages_map = pre_overlay_qa.get("pages")
+    if not isinstance(pre_manifest.get("pieces"), list) or not isinstance(
+        pages_map, dict
+    ):
+        msg = "invalid Stage S0 alignment manifest or overlay-qa JSON"
+        raise StopConditionError(msg)
+    all_pieces: list[dict[str, Any]] = pre_manifest["pieces"]
+    expected_pages = sum(len(p["pages"]) for p in all_pieces)
+    if (
+        len(pages_map) != expected_pages
+        or pre_overlay_qa.get("approved_pages") != expected_pages
+        or pre_overlay_qa.get("crop_export_completed") is not True
+        or any(v != "approved" for v in pages_map.values())
+    ):
+        msg = "Stage S0 overlay-qa JSON lacks full approval before TEST pass"
+        raise StopConditionError(msg)
+    return all_pieces
+
+
 def _select_matching_xml(
     candidates: Sequence[Path],
     expected_sha256: str,
@@ -2468,17 +2492,7 @@ def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         raise StopConditionError(msg)
     pre_manifest = json.loads(s0_manifest_path.read_text("utf-8"))
     pre_overlay_qa = json.loads(s0_overlay_qa_path.read_text("utf-8"))
-    if not isinstance(pre_manifest.get("pieces"), list) or not isinstance(
-        pre_overlay_qa.get("pages"), list
-    ):
-        msg = "invalid Stage S0 alignment manifest or overlay-qa JSON"
-        raise StopConditionError(msg)
-    all_pieces: list[dict[str, Any]] = pre_manifest["pieces"]
-    if len(pre_overlay_qa["pages"]) != sum(
-        len(p["pages"]) for p in all_pieces
-    ) or not all(pg.get("approved") is True for pg in pre_overlay_qa["pages"]):
-        msg = "Stage S0 overlay-qa JSON lacks full approval before TEST pass"
-        raise StopConditionError(msg)
+    all_pieces = _validate_s0_overlay_qa_metadata(pre_manifest, pre_overlay_qa)
     test_pieces = [p for p in all_pieces if p["split"] == "TEST"]
     if {str(p["gold_id"]) for p in test_pieces} != _TEST_GOLD_IDS:
         msg = "TEST piece set in manifest differs from frozen 7-piece TEST"
