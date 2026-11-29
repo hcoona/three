@@ -54,7 +54,11 @@ namespace Hjg.Pngcs.Chunks
             return ChunkOrderingConstraint.NA;
         }
 
-        /// <inheritdoc/>
+        /// <summary>
+        /// Always returns <c>null</c> because <c>IDAT</c> chunks are dummy placeholders; use
+        /// <see cref="PngWriter"/> to encode image data.
+        /// </summary>
+        /// <returns>Always <c>null</c>.</returns>
         public override ChunkRaw CreateRawChunk()
         {// does nothing
             return null;

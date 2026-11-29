@@ -162,7 +162,8 @@ namespace Hjg.Pngcs
         }
 
         /// <summary>
-        /// Reads a 2-byte big-endian integer from a byte array.
+        /// Reads two bytes from <paramref name="b"/> at <paramref name="offset"/>, shifting the
+        /// first byte by 16 bits (<c>(b[offset] &lt;&lt; 16) | b[offset + 1]</c>).
         /// </summary>
         /// <param name="b">Source byte array.</param>
         /// <param name="offset">Starting index in <paramref name="b"/>.</param>

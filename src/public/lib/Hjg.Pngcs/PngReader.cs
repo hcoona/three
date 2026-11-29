@@ -608,7 +608,9 @@ namespace Hjg.Pngcs
 
         /// <summary>
         /// Reads a row as an <see cref="ImageLine"/> with <see cref="ImageLine.ESampleType.INT"/>
-        /// sample storage.
+        /// sample storage. The first <see cref="ImageLine"/>-returning read fixes the cached
+        /// storage type; do not mix <see cref="ReadRowInt(int)"/> and
+        /// <see cref="ReadRowByte(int)"/> on the same reader.
         /// </summary>
         /// <param name="nrow">Zero-based row index.</param>
         /// <returns>An <see cref="ImageLine"/> containing the row's samples.</returns>
@@ -626,7 +628,9 @@ namespace Hjg.Pngcs
 
         /// <summary>
         /// Reads a row as an <see cref="ImageLine"/> with <see cref="ImageLine.ESampleType.BYTE"/>
-        /// sample storage.
+        /// sample storage. The first <see cref="ImageLine"/>-returning read fixes the cached
+        /// storage type; do not mix <see cref="ReadRowInt(int)"/> and
+        /// <see cref="ReadRowByte(int)"/> on the same reader.
         /// </summary>
         /// <param name="nrow">Zero-based row index.</param>
         /// <returns>An <see cref="ImageLine"/> containing the row's samples.</returns>
@@ -775,8 +779,8 @@ namespace Hjg.Pngcs
         /// storage.
         /// </summary>
         /// <param name="rowOffset">First image row index.</param>
-        /// <param name="nRows">Number of rows to read, or negative to read all remaining rows at
-        /// <paramref name="rowStep"/>.</param>
+        /// <param name="nRows">Number of rows to read, or negative to read
+        /// <c>(ImgInfo.Rows - rowOffset) / rowStep</c> rows (integer division).</param>
         /// <param name="rowStep">Step between consecutive rows to read.</param>
         /// <returns>An <see cref="ImageLines"/> matrix containing the requested rows.</returns>
         public ImageLines ReadRowsInt(int rowOffset, int nRows, int rowStep)
@@ -846,8 +850,8 @@ namespace Hjg.Pngcs
         /// storage.
         /// </summary>
         /// <param name="rowOffset">First image row index.</param>
-        /// <param name="nRows">Number of rows to read, or negative to read all remaining rows at
-        /// <paramref name="rowStep"/>.</param>
+        /// <param name="nRows">Number of rows to read, or negative to read
+        /// <c>(ImgInfo.Rows - rowOffset) / rowStep</c> rows (integer division).</param>
         /// <param name="rowStep">Step between consecutive rows to read.</param>
         /// <returns>An <see cref="ImageLines"/> matrix containing the requested rows.</returns>
         public ImageLines ReadRowsByte(int rowOffset, int nRows, int rowStep)
