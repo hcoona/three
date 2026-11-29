@@ -126,6 +126,24 @@ mise run tla:tlc src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailure
   -config src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailureDetector.cfg
 ```
 
+The [snapshot history model](docs/models/PhiSnapshotHistory.tla) checks that
+each returned snapshot matches a legal state between invocation and return.
+It models monitoring, elapsed time, and sample count for a single reader.
+The two negative configurations inject split state/clock capture and retained
+samples across a reset. Each should report a `LegalSnapshot` counterexample.
+
+```sh
+# The coherent implementation should pass.
+mise run tla:tlc src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.tla \
+  -config src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.cfg
+
+# The injected faults should each produce a counterexample.
+mise run tla:tlc src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.tla \
+  -config src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.SplitClock.cfg
+mise run tla:tlc src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.tla \
+  -config src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.LeakyReset.cfg
+```
+
 ## Algorithm Reference
 
 Based on ["The φ accrual failure detector"](https://ieeexplore.ieee.org/abstract/document/1353004/)
