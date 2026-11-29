@@ -55,7 +55,10 @@ internal static class McpHost
                             {
                                 if (
                                     db.Number(
-                                        "SELECT count(*) FROM peers WHERE peer=$1 AND chan_token=$2 AND turn_snap>=0",
+                                        """
+                                        SELECT count(*) FROM peers WHERE peer=$1 AND chan_token=$2
+                                        AND turn_snap>=0
+                                        """,
                                         actor,
                                         channel
                                     ) == 1

@@ -41,7 +41,8 @@ internal sealed class WorkspaceIntegrator(
                 WHERE id = $1 AND status = 'open' AND requested = 1
                   AND EXISTS (SELECT 1 FROM epochs WHERE epoch = $2 AND phase = 'Open'
                               AND (deadline_at IS NULL OR deadline_at > $3))
-                  AND NOT EXISTS (SELECT 1 FROM control_signals WHERE epoch=$2 AND consumed_at IS NULL)
+                  AND NOT EXISTS (SELECT 1 FROM control_signals WHERE epoch=$2
+                  AND consumed_at IS NULL)
                 """,
                 proposalId,
                 epoch,
@@ -118,7 +119,9 @@ internal sealed class WorkspaceIntegrator(
                 bool accepts =
                     !cancellationToken.IsCancellationRequested
                     && db.Number(
-                        "SELECT COUNT(*) FROM epochs WHERE epoch=$1 AND phase IN ('Open','Draining')",
+                        """
+                        SELECT COUNT(*) FROM epochs WHERE epoch=$1 AND phase IN ('Open','Draining')
+                        """,
                         epoch
                     ) == 1;
                 bool approved = Approved(db, proposalId, head);
@@ -284,7 +287,8 @@ internal sealed class WorkspaceIntegrator(
                     db.Execute(
                         """
                         INSERT INTO verification_runs
-                        (attempt_id, proposal_id, stage, commit_oid, tree_oid, command_json, status, log_path, created_at)
+                        (attempt_id, proposal_id, stage, commit_oid, tree_oid, command_json, status,
+                        log_path, created_at)
                         VALUES ($1, $2, $3, $4, $5, $6, 'Running', $7, $8)
                         """,
                         attempt,
@@ -334,7 +338,8 @@ internal sealed class WorkspaceIntegrator(
         db.Number(
             """
             SELECT COUNT(*) FROM verification_runs
-            WHERE attempt_id = $1 AND stage = $2 AND commit_oid = $3 AND status = 'Passed' AND exit_code = 0
+            WHERE attempt_id = $1 AND stage = $2 AND commit_oid = $3 AND status = 'Passed'
+            AND exit_code = 0
             """,
             attempt,
             stage.Name,
@@ -343,7 +348,10 @@ internal sealed class WorkspaceIntegrator(
 
     private static bool IsRequested(Db db, long id, string head) =>
         db.Number(
-            "SELECT COUNT(*) FROM proposals WHERE id = $1 AND head_oid = $2 AND status = 'open' AND requested = 1",
+            """
+            SELECT COUNT(*) FROM proposals WHERE id = $1 AND head_oid = $2 AND status = 'open'
+            AND requested = 1
+            """,
             id,
             head
         ) == 1;
@@ -420,7 +428,10 @@ internal sealed class WorkspaceIntegrator(
     {
         if (
             db.Text(
-                "SELECT phase FROM epochs WHERE epoch = $1 AND epoch = (SELECT MAX(epoch) FROM epochs)",
+                """
+                SELECT phase FROM epochs WHERE epoch = $1 AND epoch = (SELECT MAX(epoch)
+                FROM epochs)
+                """,
                 epoch
             ) != "Quiescent"
             || !AllScopesStopped(db)

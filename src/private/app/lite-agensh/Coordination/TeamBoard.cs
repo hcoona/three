@@ -9,7 +9,8 @@ internal sealed class TeamBoard(RunContext run)
     private const string Current =
         "NOT EXISTS (SELECT 1 FROM causal_log newer WHERE newer.replaces_seq=l.seq)";
     private const string ContextFields = """
-        l.seq,l.author,l.kind AS type,l.summary,json_extract(l.meta_json,'$.workLabel') AS workLabel,
+        l.seq,l.author,l.kind AS type,l.summary,json_extract(l.meta_json,
+        '$.workLabel') AS workLabel,
         l.expires_at AS expiresAt,l.replaces_seq AS replacesSeq,l.created_at AS createdAt
         """;
     private const string TaskFields =
@@ -24,7 +25,10 @@ internal sealed class TeamBoard(RunContext run)
             ["phase"] = db.Text("SELECT phase FROM epochs ORDER BY epoch DESC LIMIT 1"),
             ["members"] = Wire.Array(
                 db.Rows(
-                    "SELECT peer,needs_bootstrap AS needsBootstrap,base_cursor AS baseCursor FROM peers ORDER BY peer"
+                    """
+                    SELECT peer,needs_bootstrap AS needsBootstrap,base_cursor AS baseCursor
+                    FROM peers ORDER BY peer
+                    """
                 )
             ),
             ["activeClaims"] = Wire.Array(Claims(db, null)),
@@ -34,7 +38,8 @@ internal sealed class TeamBoard(RunContext run)
         db.Rows(
             $"""
             SELECT {ContextFields} FROM causal_log l WHERE kind='CLAIM' AND {Current}
-              AND expires_at>$1 AND ($2 IS NULL OR json_extract(meta_json,'$.workLabel')=$2) ORDER BY seq
+              AND expires_at>$1 AND ($2 IS NULL OR json_extract(meta_json,'$.workLabel')=$2)
+              ORDER BY seq
             """,
             run.Now,
             label
@@ -70,7 +75,10 @@ internal sealed class TeamBoard(RunContext run)
             ?? throw new RunError("not_found", "Unknown task.");
         row["comments"] = Wire.Array(
             db.Rows(
-                "SELECT seq,author,summary AS body,created_at AS createdAt FROM causal_log WHERE kind='comment' AND json_extract(meta_json,'$.taskId')=$1 ORDER BY seq",
+                """
+                SELECT seq,author,summary AS body,created_at AS createdAt FROM causal_log
+                WHERE kind='comment' AND json_extract(meta_json,'$.taskId')=$1 ORDER BY seq
+                """,
                 id
             )
         );
@@ -85,7 +93,10 @@ internal sealed class TeamBoard(RunContext run)
         long id;
         if (action == "create")
             id = db.Number(
-                "INSERT INTO tasks(title,body,state,author,updated_at) VALUES($1,$2,'open',$3,$4) RETURNING id",
+                """
+                INSERT INTO tasks(title,body,state,author,updated_at) VALUES($1,$2,'open',$3,$4)
+                RETURNING id
+                """,
                 input.Require("title"),
                 input.Str("body") ?? "",
                 actor,
@@ -122,7 +133,10 @@ internal sealed class TeamBoard(RunContext run)
                     break;
                 case "update" when state == "open":
                     db.Execute(
-                        "UPDATE tasks SET title=coalesce($2,title),body=coalesce($3,body),updated_at=$4 WHERE id=$1",
+                        """
+                        UPDATE tasks SET title=coalesce($2,title),body=coalesce($3,body),
+                        updated_at=$4 WHERE id=$1
+                        """,
                         id,
                         input.Str("title"),
                         input.Str("body"),
@@ -160,7 +174,8 @@ internal sealed class TeamBoard(RunContext run)
         if (input.Num("replyTo") is { } reply)
             thread = db.Rows(
                     """
-                    SELECT coalesce(json_extract(meta_json,'$.threadSeq'),seq) AS root FROM causal_log
+                    SELECT coalesce(json_extract(meta_json,'$.threadSeq'),seq) AS root
+                    FROM causal_log
                     WHERE seq=$1 AND kind='message' AND ((target='team' AND $2='team')
                       OR (target=$2 AND author=$3) OR (author=$2 AND target=$3))
                     """,
@@ -183,7 +198,10 @@ internal sealed class TeamBoard(RunContext run)
             createdAt: run.Now
         );
         var message = db.Rows(
-            "SELECT seq,author,target AS [to],summary AS body,coalesce(json_extract(meta_json,'$.threadSeq'),seq) AS threadSeq,created_at AS createdAt FROM causal_log WHERE seq=$1",
+            """
+            SELECT seq,author,target AS [to],summary AS body,coalesce(json_extract(meta_json,
+            '$.threadSeq'),seq) AS threadSeq,created_at AS createdAt FROM causal_log WHERE seq=$1
+            """,
             seq
         )[0];
         message["urgent"] = urgent;
@@ -197,10 +215,13 @@ internal sealed class TeamBoard(RunContext run)
             db.Rows(
                 """
                 SELECT seq,author,target AS [to],summary AS body,created_at AS createdAt,
-                coalesce(json_extract(meta_json,'$.threadSeq'),seq) AS threadSeq, json_extract(meta_json,'$.urgent') AS urgent
+                coalesce(json_extract(meta_json,'$.threadSeq'),seq) AS threadSeq,
+                json_extract(meta_json,'$.urgent') AS urgent
                 FROM causal_log WHERE kind='message' AND (target IN ('team',$1) OR author=$1)
-                  AND ($2 IS NULL OR ($2='team' AND target='team') OR (target=$2 AND author=$1) OR (author=$2 AND target=$1))
-                  AND ($3 IS NULL OR threadSeq=$3) AND ($4 IS NULL OR seq<$4) AND instr(lower(summary),lower($5))>0
+                  AND ($2 IS NULL OR ($2='team' AND target='team') OR (target=$2 AND author=$1)
+                  OR (author=$2 AND target=$1))
+                  AND ($3 IS NULL OR threadSeq=$3) AND ($4 IS NULL OR seq<$4)
+                  AND instr(lower(summary),lower($5))>0
                 ORDER BY seq DESC LIMIT $6
                 """,
                 actor,
@@ -234,7 +255,10 @@ internal sealed class TeamBoard(RunContext run)
         if (
             previous.HasValue
             && db.Number(
-                $"SELECT count(*) FROM causal_log l WHERE l.seq=$1 AND l.author=$2 AND l.kind=$3 AND {Current} AND (l.expires_at IS NULL OR l.expires_at>$4)",
+                $"""
+                SELECT count(*) FROM causal_log l WHERE l.seq=$1 AND l.author=$2 AND l.kind=$3
+                AND {Current} AND (l.expires_at IS NULL OR l.expires_at>$4)
+                """,
                 previous,
                 actor,
                 type,
@@ -274,7 +298,8 @@ internal sealed class TeamBoard(RunContext run)
                 ["items"] = Wire.Array(
                     db.Rows(
                         $"""
-                        SELECT {ContextFields},l.detail, EXISTS(SELECT 1 FROM causal_log n WHERE n.replaces_seq=l.seq) AS replaced,
+                        SELECT {ContextFields},l.detail, EXISTS(SELECT 1 FROM causal_log n
+                        WHERE n.replaces_seq=l.seq) AS replaced,
                           (l.expires_at IS NOT NULL AND l.expires_at<=$2) AS expired
                         FROM json_each($1) AS wanted JOIN causal_log l ON l.seq=wanted.value
                         WHERE l.kind IN {ContextKinds} ORDER BY CAST(wanted.key AS INTEGER)
@@ -290,8 +315,10 @@ internal sealed class TeamBoard(RunContext run)
             return Arguments.Page(
                 db.Rows(
                     $"""
-                    SELECT * FROM (SELECT {ContextFields} FROM causal_log l WHERE l.kind IN {ContextKinds}
-                      AND {Current} AND (l.expires_at IS NULL OR l.expires_at>$1) ORDER BY l.seq DESC LIMIT 100)
+                    SELECT * FROM (SELECT {ContextFields} FROM causal_log l
+                    WHERE l.kind IN {ContextKinds}
+                      AND {Current} AND (l.expires_at IS NULL OR l.expires_at>$1)
+                      ORDER BY l.seq DESC LIMIT 100)
                     WHERE ($2 IS NULL OR seq<$2) ORDER BY seq DESC LIMIT $3
                     """,
                     run.Now,
@@ -308,8 +335,10 @@ internal sealed class TeamBoard(RunContext run)
             return Arguments.Page(
                 db.Rows(
                     $"""
-                    SELECT {ContextFields} FROM causal_log l JOIN context_fts ON context_fts.rowid=l.seq
-                      WHERE context_fts MATCH $1 AND ($2 IS NULL OR l.seq<$2) ORDER BY l.seq DESC LIMIT $3
+                    SELECT {ContextFields} FROM causal_log l
+                    JOIN context_fts ON context_fts.rowid=l.seq
+                      WHERE context_fts MATCH $1 AND ($2 IS NULL OR l.seq<$2)
+                      ORDER BY l.seq DESC LIMIT $3
                     """,
                     input.Require("query"),
                     cursor,

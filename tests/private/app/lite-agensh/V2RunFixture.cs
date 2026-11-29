@@ -22,22 +22,35 @@ internal sealed class V2RunFixture : IDisposable
         await GitAsync("init", "--initial-branch=main").ConfigureAwait(false);
         await GitAsync("config", "user.name", "LiteAgensh Tests").ConfigureAwait(false);
         await GitAsync("config", "user.email", "tests@example.invalid").ConfigureAwait(false);
-        await File.WriteAllTextAsync(Path.Combine(Repository, "seed.txt"), "original\n").ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(Repository, "seed.txt"), "original\n")
+            .ConfigureAwait(false);
         await GitAsync("add", "seed.txt").ConfigureAwait(false);
         await GitAsync("commit", "-m", "Seed").ConfigureAwait(false);
 
-        await File.WriteAllTextAsync(Goal, "# Test goal\n\nPreserve the operator checkout.\n").ConfigureAwait(false);
+        await File.WriteAllTextAsync(Goal, "# Test goal\n\nPreserve the operator checkout.\n")
+            .ConfigureAwait(false);
         await File.WriteAllTextAsync(
-            Configuration,
-            "repositoryPath: repo\nstatePath: state\ngoalFile: goal.md\n" + additionalYaml).ConfigureAwait(false);
+                Configuration,
+                "repositoryPath: repo\nstatePath: state\ngoalFile: goal.md\n" + additionalYaml
+            )
+            .ConfigureAwait(false);
     }
 
     public Task<Reply> InitAsync() => Application.ExecuteAsync(["init", "--config", Configuration]);
 
-    public Task<Reply> CommandAsync(string verb) => Application.ExecuteAsync([verb, "--state", State]);
+    public Task<Reply> CommandAsync(string verb) =>
+        Application.ExecuteAsync([verb, "--state", State]);
 
     public Task<Reply> ToolAsync(string name, object arguments) =>
-        Application.ExecuteAsync(["tool", "--state", State, "--name", name, "--json", JsonSerializer.Serialize(arguments)]);
+        Application.ExecuteAsync([
+            "tool",
+            "--state",
+            State,
+            "--name",
+            name,
+            "--json",
+            JsonSerializer.Serialize(arguments),
+        ]);
 
     public Task<string> GitAsync(params string[] arguments) => GitInAsync(Repository, arguments);
 
@@ -58,14 +71,17 @@ internal sealed class V2RunFixture : IDisposable
             start.ArgumentList.Add(argument);
         }
 
-        using var git = Process.Start(start) ?? throw new InvalidOperationException("Could not start Git.");
+        using var git = Process.Start(start)
+            ?? throw new InvalidOperationException("Could not start Git.");
         var output = git.StandardOutput.ReadToEndAsync();
         var error = git.StandardError.ReadToEndAsync();
         await git.WaitForExitAsync().ConfigureAwait(false);
         var diagnostic = await error.ConfigureAwait(false);
         if (git.ExitCode != 0)
         {
-            throw new InvalidOperationException($"Git {arguments[0]} failed with exit code {git.ExitCode}: {diagnostic}");
+            throw new InvalidOperationException(
+                $"Git {arguments[0]} failed with exit code {git.ExitCode}: {diagnostic}"
+            );
         }
 
         return (await output.ConfigureAwait(false)).Trim();
@@ -73,13 +89,15 @@ internal sealed class V2RunFixture : IDisposable
 
     public SqliteConnection OpenDatabase(SqliteOpenMode mode = SqliteOpenMode.ReadOnly)
     {
-        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = Path.Combine(State, "run.sqlite"),
-            Mode = mode,
-            Pooling = false,
-            DefaultTimeout = 5,
-        }.ToString());
+        var connection = new SqliteConnection(
+            new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.Combine(State, "run.sqlite"),
+                Mode = mode,
+                Pooling = false,
+                DefaultTimeout = 5,
+            }.ToString()
+        );
         connection.Open();
         return connection;
     }

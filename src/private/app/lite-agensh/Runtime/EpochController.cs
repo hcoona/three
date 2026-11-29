@@ -196,7 +196,8 @@ internal sealed class EpochController(
         finally
         {
             await lifetime.CancelAsync().ConfigureAwait(false);
-            // Cancel the provider operation, then obtain the original terminal usage while the host is alive.
+            // Cancel the provider operation, then obtain the original terminal usage while the host
+            // is alive.
             await Task.WhenAll(
                     peers
                         .Where(p => p.Active != null)

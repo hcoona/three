@@ -20,7 +20,8 @@ internal static class CausalLog
     ) =>
         db.Number(
             """
-            INSERT INTO causal_log(author,target,immediate,dedup_key,kind,summary,detail,meta_json,expires_at,replaces_seq,created_at)
+            INSERT INTO causal_log(author,target,immediate,dedup_key,kind,summary,detail,meta_json,
+            expires_at,replaces_seq,created_at)
             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING seq
             """,
             author,
@@ -47,7 +48,8 @@ internal static class CausalLog
                 WHERE p.peer=$1 AND l.seq>p.base_cursor AND l.seq<=$2 AND l.author!=p.peer
                   AND l.target IN ('team',p.peer) AND (l.seq>p.imm_cursor OR l.immediate=0)
                   AND (l.dedup_key IS NULL OR NOT EXISTS (
-                    SELECT 1 FROM causal_log n WHERE n.dedup_key=l.dedup_key AND n.seq>l.seq AND n.seq<=$2
+                    SELECT 1 FROM causal_log n WHERE n.dedup_key=l.dedup_key AND n.seq>l.seq
+                    AND n.seq<=$2
                       AND n.target IN ('team',p.peer) AND n.author!=p.peer))
                 ORDER BY l.seq
                 """,

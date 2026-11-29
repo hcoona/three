@@ -29,22 +29,50 @@ public sealed class CollaborationScenarioTests
         var epoch = controller.RunAsync(cancellation.Token);
         try
         {
-            await Task.WhenAll(first.Started.Task, second.Started.Task).WaitAsync(TestTimeout).ConfigureAwait(false);
+            await Task.WhenAll(first.Started.Task, second.Started.Task)
+                .WaitAsync(TestTimeout)
+                .ConfigureAwait(false);
             var firstToken = await first.Bound.Task.ConfigureAwait(false);
             var secondToken = await second.Bound.Task.ConfigureAwait(false);
             var collaboration = new Collaboration(RunContext.Open(fixture.State, clock));
-            var initialBaseCursor = (long)fixture.Scalar("SELECT base_cursor FROM peers WHERE peer = 'worker1'")!;
-            var initialImmediateCursor = (long)fixture.Scalar("SELECT imm_cursor FROM peers WHERE peer = 'worker1'")!;
+            var initialBaseCursor = (long)
+                fixture.Scalar("SELECT base_cursor FROM peers WHERE peer = 'worker1'")!;
+            var initialImmediateCursor = (long)
+                fixture.Scalar("SELECT imm_cursor FROM peers WHERE peer = 'worker1'")!;
 
-            var task = await fixture.ToolAsync("task_mutate", new { action = "create", title = "Publish results" }).ConfigureAwait(false);
+            var task = await fixture
+                .ToolAsync("task_mutate", new { action = "create", title = "Publish results" })
+                .ConfigureAwait(false);
             Assert.IsTrue(task.Ok, task.Message);
-            var taskId = (long)fixture.Scalar("SELECT id FROM tasks WHERE title = 'Publish results'")!;
+            var taskId = (long)
+                fixture.Scalar("SELECT id FROM tasks WHERE title = 'Publish results'")!;
             var label = $"task:{taskId}";
             await Task.WhenAll(
-                Task.Run(() => collaboration.Call("worker1", firstToken, "context_publish", Claim(label, 1))),
-                Task.Run(() => collaboration.Call("worker2", secondToken, "context_publish", Claim(label, 60)))).ConfigureAwait(false);
+                    Task.Run(() =>
+                        collaboration.Call(
+                            "worker1",
+                            firstToken,
+                            "context_publish",
+                            Claim(label, 1)
+                        )
+                    ),
+                    Task.Run(() =>
+                        collaboration.Call(
+                            "worker2",
+                            secondToken,
+                            "context_publish",
+                            Claim(label, 60)
+                        )
+                    )
+                )
+                .ConfigureAwait(false);
 
-            Assert.AreEqual(2L, fixture.Scalar("SELECT COUNT(*) FROM causal_log WHERE kind = 'CLAIM' AND dedup_key IS NULL"));
+            Assert.AreEqual(
+                2L,
+                fixture.Scalar(
+                    "SELECT COUNT(*) FROM causal_log WHERE kind = 'CLAIM' AND dedup_key IS NULL"
+                )
+            );
             var selector = new JsonObject { ["id"] = taskId };
             var query = collaboration.Call("owner", null, "task_query", selector);
             Assert.AreEqual(2, query["result"]!["claimants"]!.AsArray().Count);
@@ -53,20 +81,46 @@ public sealed class CollaborationScenarioTests
             query = collaboration.Call("owner", null, "task_query", selector);
             var remaining = query["result"]!["claimants"]!.AsArray().Single();
             Assert.AreEqual("worker2", remaining!["author"]!.GetValue<string>());
-            Assert.AreEqual(2L, fixture.Scalar("SELECT COUNT(*) FROM causal_log WHERE kind = 'CLAIM'"));
+            Assert.AreEqual(
+                2L,
+                fixture.Scalar("SELECT COUNT(*) FROM causal_log WHERE kind = 'CLAIM'")
+            );
 
-            collaboration.Call("worker2", secondToken, "message_post", new JsonObject
-            {
-                ["to"] = "worker1",
-                ["body"] = "urgent and private",
-                ["urgent"] = true,
-            });
-            var directSeq = (long)fixture.Scalar("SELECT seq FROM causal_log WHERE kind = 'message' AND target = 'worker1'")!;
-            var toRecipient = collaboration.Call("worker1", firstToken, "org_status", new JsonObject());
-            var toSender = collaboration.Call("worker2", secondToken, "org_status", new JsonObject());
+            collaboration.Call(
+                "worker2",
+                secondToken,
+                "message_post",
+                new JsonObject
+                {
+                    ["to"] = "worker1",
+                    ["body"] = "urgent and private",
+                    ["urgent"] = true,
+                }
+            );
+            var directSeq = (long)
+                fixture.Scalar(
+                    "SELECT seq FROM causal_log WHERE kind = 'message' AND target = 'worker1'"
+                )!;
+            var toRecipient = collaboration.Call(
+                "worker1",
+                firstToken,
+                "org_status",
+                new JsonObject()
+            );
+            var toSender = collaboration.Call(
+                "worker2",
+                secondToken,
+                "org_status",
+                new JsonObject()
+            );
             Assert.IsTrue(ContainsSequence(toRecipient, directSeq));
             Assert.IsFalse(ContainsSequence(toSender, directSeq));
-            Assert.IsFalse(ContainsSequence(collaboration.Call("worker1", firstToken, "org_status", new JsonObject()), directSeq));
+            Assert.IsFalse(
+                ContainsSequence(
+                    collaboration.Call("worker1", firstToken, "org_status", new JsonObject()),
+                    directSeq
+                )
+            );
 
             var race = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var update = Task.Run(async () =>
@@ -74,12 +128,17 @@ public sealed class CollaborationScenarioTests
                 await race.Task.ConfigureAwait(false);
                 try
                 {
-                    collaboration.Call("worker1", firstToken, "task_mutate", new JsonObject
-                    {
-                        ["action"] = "update",
-                        ["id"] = taskId,
-                        ["title"] = "Publish updated results",
-                    });
+                    collaboration.Call(
+                        "worker1",
+                        firstToken,
+                        "task_mutate",
+                        new JsonObject
+                        {
+                            ["action"] = "update",
+                            ["id"] = taskId,
+                            ["title"] = "Publish updated results",
+                        }
+                    );
                     return true;
                 }
                 catch (RunError error) when (error.Code is "stale" or "fenced")
@@ -98,13 +157,33 @@ public sealed class CollaborationScenarioTests
             var updateCommitted = await update.ConfigureAwait(false);
             await epoch.WaitAsync(TestTimeout).ConfigureAwait(false);
 
-            Assert.AreEqual("Paused", fixture.Scalar("SELECT stop_reason FROM epochs ORDER BY epoch DESC LIMIT 1"));
+            Assert.AreEqual(
+                "Paused",
+                fixture.Scalar("SELECT stop_reason FROM epochs ORDER BY epoch DESC LIMIT 1")
+            );
             Assert.AreEqual("21", fixture.Scalar("SELECT value FROM meta WHERE key = 'meter'"));
-            Assert.AreEqual(initialBaseCursor, fixture.Scalar("SELECT base_cursor FROM peers WHERE peer = 'worker1'"));
-            Assert.AreEqual(initialImmediateCursor, fixture.Scalar("SELECT imm_cursor FROM peers WHERE peer = 'worker1'"));
-            Assert.AreEqual(1L, fixture.Scalar("SELECT needs_bootstrap FROM peers WHERE peer = 'worker1'"));
-            Assert.AreEqual(-firstToken, fixture.Scalar("SELECT chan_token FROM peers WHERE peer = 'worker1'"));
-            Assert.AreEqual(1L, fixture.Scalar("SELECT COUNT(*) FROM causal_log WHERE kind = 'message' AND target = 'worker1'"));
+            Assert.AreEqual(
+                initialBaseCursor,
+                fixture.Scalar("SELECT base_cursor FROM peers WHERE peer = 'worker1'")
+            );
+            Assert.AreEqual(
+                initialImmediateCursor,
+                fixture.Scalar("SELECT imm_cursor FROM peers WHERE peer = 'worker1'")
+            );
+            Assert.AreEqual(
+                1L,
+                fixture.Scalar("SELECT needs_bootstrap FROM peers WHERE peer = 'worker1'")
+            );
+            Assert.AreEqual(
+                -firstToken,
+                fixture.Scalar("SELECT chan_token FROM peers WHERE peer = 'worker1'")
+            );
+            Assert.AreEqual(
+                1L,
+                fixture.Scalar(
+                    "SELECT COUNT(*) FROM causal_log WHERE kind = 'message' AND target = 'worker1'"
+                )
+            );
             using var connection = fixture.OpenDatabase();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM causal_log WHERE dedup_key = $key";
@@ -112,16 +191,22 @@ public sealed class CollaborationScenarioTests
             Assert.AreEqual(updateCommitted ? 2L : 1L, command.ExecuteScalar());
             Assert.AreEqual(
                 updateCommitted ? 1L : 0L,
-                fixture.Scalar("SELECT COUNT(*) FROM tasks WHERE title = 'Publish updated results'"));
+                fixture.Scalar("SELECT COUNT(*) FROM tasks WHERE title = 'Publish updated results'")
+            );
 
             var stale = Assert.ThrowsExactly<RunError>(() =>
-                collaboration.Call("worker1", firstToken, "task_mutate", new JsonObject
-                {
-                    ["action"] = "create",
-                    ["title"] = "Stale helper",
-                }));
+                collaboration.Call(
+                    "worker1",
+                    firstToken,
+                    "task_mutate",
+                    new JsonObject { ["action"] = "create", ["title"] = "Stale helper" }
+                )
+            );
             Assert.AreEqual("stale", stale.Code);
-            Assert.AreEqual(0L, fixture.Scalar("SELECT COUNT(*) FROM tasks WHERE title = 'Stale helper'"));
+            Assert.AreEqual(
+                0L,
+                fixture.Scalar("SELECT COUNT(*) FROM tasks WHERE title = 'Stale helper'")
+            );
         }
         finally
         {
@@ -138,59 +223,98 @@ public sealed class CollaborationScenarioTests
         var initialized = await fixture.InitAsync().ConfigureAwait(false);
         Assert.IsTrue(initialized.Ok, initialized.Message);
         var run = RunContext.Open(fixture.State);
-        run.Store.Write(db => db.Execute("UPDATE epochs SET phase = 'Open' WHERE epoch = (SELECT MAX(epoch) FROM epochs)"));
+        run.Store.Write(db =>
+            db.Execute(
+                "UPDATE epochs SET phase = 'Open' WHERE epoch = (SELECT MAX(epoch) FROM epochs)"
+            )
+        );
         var collaboration = new Collaboration(run);
-        var oldEntry = collaboration.Call("owner", null, "context_publish", new JsonObject
-        {
-            ["type"] = "FACT",
-            ["summary"] = "Compare routing",
-            ["detail"] = "blue channel",
-        });
+        var oldEntry = collaboration.Call(
+            "owner",
+            null,
+            "context_publish",
+            new JsonObject
+            {
+                ["type"] = "FACT",
+                ["summary"] = "Compare routing",
+                ["detail"] = "blue channel",
+            }
+        );
         var replaced = oldEntry["result"]!["seq"]!.GetValue<long>();
-        var replacement = collaboration.Call("owner", null, "context_publish", new JsonObject
-        {
-            ["type"] = "FACT",
-            ["summary"] = "Compare routing",
-            ["detail"] = "green channel",
-            ["replacesSeq"] = replaced,
-        });
+        var replacement = collaboration.Call(
+            "owner",
+            null,
+            "context_publish",
+            new JsonObject
+            {
+                ["type"] = "FACT",
+                ["summary"] = "Compare routing",
+                ["detail"] = "green channel",
+                ["replacesSeq"] = replaced,
+            }
+        );
         var current = replacement["result"]!["seq"]!.GetValue<long>();
 
-        var recent = collaboration.Call("owner", null, "context_query", new JsonObject { ["mode"] = "recent" });
-        Assert.AreEqual(current, recent["result"]!["items"]!.AsArray().Single()!["seq"]!.GetValue<long>());
-        var search = collaboration.Call("owner", null, "context_query", new JsonObject
-        {
-            ["mode"] = "search",
-            ["query"] = "\"blue channel\" AND routing",
-        });
-        Assert.AreEqual(replaced, search["result"]!["items"]!.AsArray().Single()!["seq"]!.GetValue<long>());
-        var expanded = collaboration.Call("owner", null, "context_query", new JsonObject
-        {
-            ["mode"] = "expand",
-            ["seqs"] = new JsonArray(replaced, current),
-        });
-        CollectionAssert.AreEqual(
-            ExpectedExpandedDetails,
-            expanded["result"]!["items"]!.AsArray().Select(row => row!["detail"]!.GetValue<string>()).ToArray());
-        CollectionAssert.AreEqual(
-            ExpectedReplacementFlags,
-            expanded["result"]!["items"]!.AsArray().Select(row => row!["replaced"]!.GetValue<long>()).ToArray());
-        var invalidSearch = Assert.ThrowsExactly<RunError>(() => collaboration.Call(
+        var recent = collaboration.Call(
             "owner",
             null,
             "context_query",
-            new JsonObject { ["mode"] = "search", ["query"] = "(" }));
+            new JsonObject { ["mode"] = "recent" }
+        );
+        Assert.AreEqual(
+            current,
+            recent["result"]!["items"]!.AsArray().Single()!["seq"]!.GetValue<long>()
+        );
+        var search = collaboration.Call(
+            "owner",
+            null,
+            "context_query",
+            new JsonObject { ["mode"] = "search", ["query"] = "\"blue channel\" AND routing" }
+        );
+        Assert.AreEqual(
+            replaced,
+            search["result"]!["items"]!.AsArray().Single()!["seq"]!.GetValue<long>()
+        );
+        var expanded = collaboration.Call(
+            "owner",
+            null,
+            "context_query",
+            new JsonObject { ["mode"] = "expand", ["seqs"] = new JsonArray(replaced, current) }
+        );
+        CollectionAssert.AreEqual(
+            ExpectedExpandedDetails,
+            expanded["result"]!["items"]!
+                .AsArray()
+                .Select(row => row!["detail"]!.GetValue<string>())
+                .ToArray()
+        );
+        CollectionAssert.AreEqual(
+            ExpectedReplacementFlags,
+            expanded["result"]!["items"]!
+                .AsArray()
+                .Select(row => row!["replaced"]!.GetValue<long>())
+                .ToArray()
+        );
+        var invalidSearch = Assert.ThrowsExactly<RunError>(() =>
+            collaboration.Call(
+                "owner",
+                null,
+                "context_query",
+                new JsonObject { ["mode"] = "search", ["query"] = "(" }
+            )
+        );
         Assert.AreEqual("invalid", invalidSearch.Code);
     }
 
     private static bool ContainsSequence(JsonObject reply, long seq) =>
         reply["immediate"]!.AsArray().Any(row => row!["seq"]!.GetValue<long>() == seq);
 
-    private static JsonObject Claim(string label, int ttl) => new()
-    {
-        ["type"] = "CLAIM",
-        ["summary"] = "Working on validation",
-        ["workLabel"] = label,
-        ["ttlSeconds"] = ttl,
-    };
+    private static JsonObject Claim(string label, int ttl) =>
+        new()
+        {
+            ["type"] = "CLAIM",
+            ["summary"] = "Working on validation",
+            ["workLabel"] = label,
+            ["ttlSeconds"] = ttl,
+        };
 }

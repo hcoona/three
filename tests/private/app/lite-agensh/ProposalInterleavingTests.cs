@@ -32,36 +32,59 @@ public sealed class ProposalInterleavingTests
         using var fixture = new V2RunFixture();
         var run = await InitializeAsync(fixture).ConfigureAwait(false);
         var peer = run.PeerPath("worker1");
-        var firstHead = await ProposalRecoveryTests.CommitFileAsync(fixture, peer, "first.txt").ConfigureAwait(false);
+        var firstHead = await ProposalRecoveryTests
+            .CommitFileAsync(fixture, peer, "first.txt")
+            .ConfigureAwait(false);
         var tools = new Collaboration(run);
-        tools.Call("worker1", 1, "proposal_mutate", new JsonObject
-        {
-            ["action"] = "open",
-            ["title"] = "First version",
-        });
-        var immediate = run.Store.Write(db => CausalLog.Append(db, "owner", "message", "Pending delivery",
-            target: "worker2", immediate: true));
+        tools.Call(
+            "worker1",
+            1,
+            "proposal_mutate",
+            new JsonObject { ["action"] = "open", ["title"] = "First version" }
+        );
+        var immediate = run.Store.Write(db =>
+            CausalLog.Append(
+                db,
+                "owner",
+                "message",
+                "Pending delivery",
+                target: "worker2",
+                immediate: true
+            )
+        );
         var realGit = ResolveGit();
         var shim = Path.Combine(fixture.State, "fixture-path");
         Directory.CreateDirectory(shim);
         var script = Path.Combine(shim, "git");
-        await File.WriteAllTextAsync(script, """
-            #!/bin/sh
-            if [ "$3" = diff ]; then
-              touch "$LITE_V2_TEST_CHILD_STATE/diff-entered"
-              while [ ! -f "$LITE_V2_TEST_CHILD_STATE/diff-release" ]; do sleep 0.01; done
-            fi
-            exec "$LITE_V2_TEST_REAL_GIT" "$@"
-            """).ConfigureAwait(false);
+        await File.WriteAllTextAsync(
+                script,
+                """
+                #!/bin/sh
+                if [ "$3" = diff ]; then
+                  touch "$LITE_V2_TEST_CHILD_STATE/diff-entered"
+                  while [ ! -f "$LITE_V2_TEST_CHILD_STATE/diff-release" ]; do sleep 0.01; done
+                fi
+                exec "$LITE_V2_TEST_REAL_GIT" "$@"
+                """
+            )
+            .ConfigureAwait(false);
         if (!OperatingSystem.IsWindows())
         {
-            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(
+                script,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            );
         }
 
-        var childStart = StartInfo(fixture, nameof(ProposalDetailKeepsImmutableLabelsOrRejectsWithoutDelivery), "diff");
+        var childStart = StartInfo(
+            fixture,
+            nameof(ProposalDetailKeepsImmutableLabelsOrRejectsWithoutDelivery),
+            "diff"
+        );
         childStart.Environment["PATH"] = shim + Path.PathSeparator + childStart.Environment["PATH"];
         childStart.Environment["LITE_V2_TEST_REAL_GIT"] = realGit;
-        using var child = Process.Start(childStart) ?? throw new InvalidOperationException("Could not start diff fixture.");
+        using var child = Process.Start(childStart)
+            ?? throw new InvalidOperationException("Could not start diff fixture.");
         var output = child.StandardOutput.ReadToEndAsync();
         var error = child.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(Deadline);
@@ -72,19 +95,30 @@ public sealed class ProposalInterleavingTests
             await WaitForPathAsync(entered, expected: true, timeout.Token).ConfigureAwait(false);
             if (replaceHead)
             {
-                var secondHead = await ProposalRecoveryTests.CommitFileAsync(fixture, peer, "second.txt").ConfigureAwait(false);
-                tools.Call("worker1", 1, "proposal_mutate", new JsonObject
-                {
-                    ["action"] = "update",
-                    ["id"] = 1,
-                    ["head"] = secondHead,
-                });
+                var secondHead = await ProposalRecoveryTests
+                    .CommitFileAsync(fixture, peer, "second.txt")
+                    .ConfigureAwait(false);
+                tools.Call(
+                    "worker1",
+                    1,
+                    "proposal_mutate",
+                    new JsonObject
+                    {
+                        ["action"] = "update",
+                        ["id"] = 1,
+                        ["head"] = secondHead,
+                    }
+                );
             }
             else
             {
                 await fixture.GitAsync("switch", "--create", "operator").ConfigureAwait(false);
-                var nextTarget = await ProposalRecoveryTests.CommitFileAsync(fixture, fixture.Repository, "operator.txt").ConfigureAwait(false);
-                await fixture.GitAsync("update-ref", run.TargetRef, nextTarget, run.BaseCommit).ConfigureAwait(false);
+                var nextTarget = await ProposalRecoveryTests
+                    .CommitFileAsync(fixture, fixture.Repository, "operator.txt")
+                    .ConfigureAwait(false);
+                await fixture
+                    .GitAsync("update-ref", run.TargetRef, nextTarget, run.BaseCommit)
+                    .ConfigureAwait(false);
             }
 
             await File.WriteAllTextAsync(release, "", timeout.Token).ConfigureAwait(false);
@@ -92,11 +126,19 @@ public sealed class ProposalInterleavingTests
             var diagnostic = await output.ConfigureAwait(false) + await error.ConfigureAwait(false);
             Assert.AreEqual(0, child.ExitCode, diagnostic);
             var returned = JsonNode.Parse(
-                await File.ReadAllTextAsync(Path.Combine(fixture.State, "diff-result.json"), timeout.Token).ConfigureAwait(false))!;
+                await File.ReadAllTextAsync(
+                        Path.Combine(fixture.State, "diff-result.json"),
+                        timeout.Token
+                    )
+                    .ConfigureAwait(false)
+            )!;
             if (replaceHead)
             {
                 Assert.AreEqual("stale", returned["code"]!.GetValue<string>());
-                Assert.AreEqual(0L, fixture.Scalar("SELECT inflight_imm FROM peers WHERE peer = 'worker2'"));
+                Assert.AreEqual(
+                    0L,
+                    fixture.Scalar("SELECT inflight_imm FROM peers WHERE peer = 'worker2'")
+                );
             }
             else
             {
@@ -107,10 +149,25 @@ public sealed class ProposalInterleavingTests
                 Assert.AreEqual(firstHead, diff["headOid"]!.GetValue<string>());
                 Assert.AreEqual(run.BaseCommit, diff["targetOid"]!.GetValue<string>());
                 Assert.AreEqual(run.BaseCommit, diff["baseOid"]!.GetValue<string>());
-                var expected = await fixture.GitAsync("diff", "--no-ext-diff", "--no-textconv", run.BaseCommit, firstHead, "--").ConfigureAwait(false);
+                var expected = await fixture
+                    .GitAsync(
+                        "diff",
+                        "--no-ext-diff",
+                        "--no-textconv",
+                        run.BaseCommit,
+                        firstHead,
+                        "--"
+                    )
+                    .ConfigureAwait(false);
                 Assert.AreEqual(expected, diff["patch"]!.GetValue<string>().Trim());
-                Assert.AreEqual(immediate, payload["immediate"]!.AsArray().Single()!["seq"]!.GetValue<long>());
-                Assert.AreEqual(immediate, fixture.Scalar("SELECT inflight_imm FROM peers WHERE peer = 'worker2'"));
+                Assert.AreEqual(
+                    immediate,
+                    payload["immediate"]!.AsArray().Single()!["seq"]!.GetValue<long>()
+                );
+                Assert.AreEqual(
+                    immediate,
+                    fixture.Scalar("SELECT inflight_imm FROM peers WHERE peer = 'worker2'")
+                );
             }
         }
         finally
@@ -128,7 +185,8 @@ public sealed class ProposalInterleavingTests
         {
             var state = Environment.GetEnvironmentVariable(ChildState)!;
             await using var server = new CoordinatorPipe(RunContext.Open(state));
-            await File.WriteAllTextAsync(Path.Combine(state, "coordinator-ready"), "").ConfigureAwait(false);
+            await File.WriteAllTextAsync(Path.Combine(state, "coordinator-ready"), "")
+                .ConfigureAwait(false);
             await Task.Delay(Timeout.InfiniteTimeSpan).ConfigureAwait(false);
             return;
         }
@@ -136,30 +194,59 @@ public sealed class ProposalInterleavingTests
         using var fixture = new V2RunFixture();
         var run = await InitializeAsync(fixture).ConfigureAwait(false);
         var peerRef = $"refs/heads/{run.PeerBranch("worker1")}";
-        var head = await ProposalRecoveryTests.CommitFileAsync(fixture, run.PeerPath("worker1"), "new.txt").ConfigureAwait(false);
+        var head = await ProposalRecoveryTests
+            .CommitFileAsync(fixture, run.PeerPath("worker1"), "new.txt")
+            .ConfigureAwait(false);
         var baseline = fixture.Scalar("SELECT COUNT(*) FROM causal_log");
         var git = new GitWorkspace(fixture.Repository);
-        using var child = Process.Start(StartInfo(fixture, nameof(PreparedGuardReleasesAndFencedForwardDoesNotCommit), "coordinator"))
-            ?? throw new InvalidOperationException("Could not start coordinator fixture.");
+        using var child = Process.Start(
+            StartInfo(
+                fixture,
+                nameof(PreparedGuardReleasesAndFencedForwardDoesNotCommit),
+                "coordinator"
+            )
+        ) ?? throw new InvalidOperationException("Could not start coordinator fixture.");
         var output = child.StandardOutput.ReadToEndAsync();
         var error = child.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(Deadline);
         try
         {
-            await WaitForPathAsync(Path.Combine(fixture.State, "coordinator-ready"), expected: true, timeout.Token).ConfigureAwait(false);
-            using var database = fixture.OpenDatabase(Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite);
+            await WaitForPathAsync(
+                    Path.Combine(fixture.State, "coordinator-ready"),
+                    expected: true,
+                    timeout.Token
+                )
+                .ConfigureAwait(false);
+            using var database = fixture.OpenDatabase(
+                Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite
+            );
             using var barrier = database.BeginTransaction(deferred: false);
-            await using var pipe = new NamedPipeClientStream(".", "lite-agensh-" + run.Id, PipeDirection.InOut,
-                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await using var pipe = new NamedPipeClientStream(
+                ".",
+                "lite-agensh-" + run.Id,
+                PipeDirection.InOut,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+            );
             await pipe.ConnectAsync(timeout.Token).ConfigureAwait(false);
-            await using (var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true })
+            await using (
+                var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true)
+                {
+                    AutoFlush = true,
+                }
+            )
             {
-                await writer.WriteLineAsync("""
-                    {"actor":"worker1","channel":1,"name":"proposal_mutate","input":{"action":"open","title":"Fenced proposal"}}
-                    """.AsMemory(), timeout.Token).ConfigureAwait(false);
+                await writer
+                    .WriteLineAsync(
+                        ("{\"actor\":\"worker1\",\"channel\":1,\"name\":\"propos"
+                            + "al_mutate\",\"input\":{\"action\":\"open\",\"title\":\""
+                            + "Fenced proposal\"}}").AsMemory(),
+                        timeout.Token
+                    )
+                    .ConfigureAwait(false);
             }
             var preparedLock = Path.Combine(fixture.Repository, ".git", peerRef + ".lock");
-            await WaitForPathAsync(preparedLock, expected: true, timeout.Token).ConfigureAwait(false);
+            await WaitForPathAsync(preparedLock, expected: true, timeout.Token)
+                .ConfigureAwait(false);
 
             if (terminateCoordinator)
             {
@@ -170,13 +257,15 @@ public sealed class ProposalInterleavingTests
             {
                 using var fence = database.CreateCommand();
                 fence.Transaction = barrier;
-                fence.CommandText = "UPDATE peers SET chan_token = -1, turn_snap = -1 WHERE peer = 'worker1'";
+                fence.CommandText =
+                    "UPDATE peers SET chan_token = -1, turn_snap = -1 WHERE peer = 'worker1'";
                 fence.ExecuteNonQuery();
                 pipe.Close();
                 barrier.Commit();
             }
 
-            await WaitForPathAsync(preparedLock, expected: false, timeout.Token).ConfigureAwait(false);
+            await WaitForPathAsync(preparedLock, expected: false, timeout.Token)
+                .ConfigureAwait(false);
             using var reacquired = git.Guard((peerRef, head), (run.TargetRef, run.BaseCommit));
             Assert.AreEqual(0L, fixture.Scalar("SELECT COUNT(*) FROM proposals"));
             Assert.AreEqual(baseline, fixture.Scalar("SELECT COUNT(*) FROM causal_log"));
@@ -219,7 +308,8 @@ public sealed class ProposalInterleavingTests
             result = new() { ["code"] = error.Code };
         }
 
-        await File.WriteAllTextAsync(Path.Combine(state, "diff-result.json"), result.ToJsonString()).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(state, "diff-result.json"), result.ToJsonString())
+            .ConfigureAwait(false);
     }
 
     private static ProcessStartInfo StartInfo(V2RunFixture fixture, string method, string mode)
@@ -232,7 +322,9 @@ public sealed class ProposalInterleavingTests
         };
         start.ArgumentList.Add(typeof(ProposalInterleavingTests).Assembly.Location);
         start.ArgumentList.Add("--filter");
-        start.ArgumentList.Add($"FullyQualifiedName={typeof(ProposalInterleavingTests).FullName}.{method}");
+        start.ArgumentList.Add(
+            $"FullyQualifiedName={typeof(ProposalInterleavingTests).FullName}.{method}"
+        );
         start.ArgumentList.Add("--exit-on-process-exit");
         start.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
         start.ArgumentList.Add("--results-directory");

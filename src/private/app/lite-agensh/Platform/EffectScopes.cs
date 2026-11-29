@@ -39,7 +39,8 @@ internal static class EffectScopes
                     """
                     INSERT INTO effect_scopes(scope_id, parent_id, kind, pid, start_ticks, state)
                     VALUES($1, NULL, $1, NULL, NULL, 'Ambiguous')
-                    ON CONFLICT(scope_id) DO UPDATE SET pid=NULL, start_ticks=NULL, boot_id=NULL, state='Ambiguous'
+                    ON CONFLICT(scope_id) DO UPDATE SET pid=NULL, start_ticks=NULL, boot_id=NULL,
+                    state='Ambiguous'
                     """,
                     kind
                 );
@@ -54,7 +55,8 @@ internal static class EffectScopes
                             run.Store.Write(db =>
                                 db.Execute(
                                     """
-                                    UPDATE effect_scopes SET pid=$2, start_ticks=$3, boot_id=$4, state='Active'
+                                    UPDATE effect_scopes SET pid=$2, start_ticks=$3, boot_id=$4,
+                                    state='Active'
                                     WHERE scope_id=$1 AND state='Ambiguous'
                                     """,
                                     kind,
@@ -104,7 +106,10 @@ internal static class EffectScopes
             var scope = run
                 .Store.Read(db =>
                     db.Rows(
-                        "SELECT pid, start_ticks, boot_id FROM effect_scopes WHERE scope_id=$1 AND state<>'Stopped'",
+                        """
+                        SELECT pid, start_ticks, boot_id FROM effect_scopes WHERE scope_id=$1
+                        AND state<>'Stopped'
+                        """,
                         kind
                     )
                 )
@@ -165,7 +170,10 @@ internal static class EffectScopes
         run.Store.Write(db =>
         {
             long root = db.Number(
-                "SELECT COALESCE(MAX(pid), 0) FROM effect_scopes WHERE scope_id='runtime' AND state='Active'"
+                """
+                SELECT COALESCE(MAX(pid), 0) FROM effect_scopes WHERE scope_id='runtime'
+                AND state='Active'
+                """
             );
             if (
                 root <= 1
@@ -196,9 +204,11 @@ internal static class EffectScopes
 
             db.Execute(
                 """
-                INSERT INTO effect_scopes(scope_id, parent_id, kind, pid, start_ticks, boot_id, state)
+                INSERT INTO effect_scopes(scope_id, parent_id, kind, pid, start_ticks, boot_id,
+                state)
                 VALUES($1, 'runtime', 'channel', $2, $3, $4, 'Active')
-                ON CONFLICT(scope_id) DO UPDATE SET pid=$2, start_ticks=$3, boot_id=$4, state='Active'
+                ON CONFLICT(scope_id) DO UPDATE SET pid=$2, start_ticks=$3, boot_id=$4,
+                state='Active'
                 """,
                 scope,
                 pid,
@@ -222,7 +232,10 @@ internal static class EffectScopes
                 !run.Store.Write(db =>
                 {
                     List<JsonObject> children = db.Rows(
-                        "SELECT pid, start_ticks, boot_id FROM effect_scopes WHERE parent_id=$1 AND state<>'Stopped'",
+                        """
+                        SELECT pid, start_ticks, boot_id FROM effect_scopes WHERE parent_id=$1
+                        AND state<>'Stopped'
+                        """,
                         kind
                     );
                     if (
@@ -241,13 +254,17 @@ internal static class EffectScopes
 
                     db.Execute(
                         """
-                        UPDATE effect_scopes SET state='Stopped', pid=NULL, start_ticks=NULL, boot_id=NULL
+                        UPDATE effect_scopes SET state='Stopped', pid=NULL, start_ticks=NULL,
+                        boot_id=NULL
                         WHERE parent_id=$1 AND state<>'Stopped'
                         """,
                         kind
                     );
                     db.Execute(
-                        "UPDATE effect_scopes SET state='Stopped', pid=NULL, start_ticks=NULL, boot_id=NULL WHERE scope_id=$1",
+                        """
+                        UPDATE effect_scopes SET state='Stopped', pid=NULL, start_ticks=NULL,
+                        boot_id=NULL WHERE scope_id=$1
+                        """,
                         kind
                     );
                     return true;

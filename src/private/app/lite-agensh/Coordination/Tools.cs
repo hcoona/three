@@ -94,7 +94,8 @@ internal sealed class ToolDescription(string name, string description, params To
         ),
         new(
             "context_query",
-            "Use recent for current summaries, search for full-history FTS5, or expand with exact seqs.",
+            "Use recent for current summaries, search for full-history FTS5, or expand with "
+            + "exact seqs.",
             new("mode", Required: true),
             new("query"),
             new("seqs", "array"),
@@ -103,7 +104,8 @@ internal sealed class ToolDescription(string name, string description, params To
         ),
         new(
             "proposal_mutate",
-            "Open, update, comment, review (approve or revoke) or request_integrate. Supply the observed Git head for review and integration.",
+            "Open, update, comment, review (approve or revoke) or request_integrate. Supply "
+            + "the observed Git head for review and integration.",
             Action,
             Id,
             new("title"),

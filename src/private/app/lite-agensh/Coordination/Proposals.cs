@@ -57,7 +57,10 @@ internal sealed class Proposals(RunContext run, GitWorkspace git)
     }
 
     private const string Fields =
-        "id,author,branch,head_oid AS headOid,title,body,status,requested,approval_review_id AS approvalReviewId,last_outcome AS lastOutcome,updated_at AS updatedAt";
+        """
+        id,author,branch,head_oid AS headOid,title,body,status,requested,
+        approval_review_id AS approvalReviewId,last_outcome AS lastOutcome,updated_at AS updatedAt
+        """;
 
     internal static JsonObject Query(Db db, JsonObject input, Snapshot snapshot)
     {
@@ -69,19 +72,29 @@ internal sealed class Proposals(RunContext run, GitWorkspace git)
             row["diff"] = snapshot.Diff;
             row["comments"] = Wire.Array(
                 db.Rows(
-                    "SELECT seq,author,summary AS body FROM causal_log WHERE kind='comment' AND json_extract(meta_json,'$.proposalId')=$1 ORDER BY seq",
+                    """
+                    SELECT seq,author,summary AS body FROM causal_log WHERE kind='comment'
+                    AND json_extract(meta_json,'$.proposalId')=$1 ORDER BY seq
+                    """,
                     id
                 )
             );
             row["reviews"] = Wire.Array(
                 db.Rows(
-                    "SELECT id,reviewer,head_oid AS headOid,decision,body,created_at AS createdAt FROM proposal_reviews WHERE proposal_id=$1 ORDER BY id",
+                    """
+                    SELECT id,reviewer,head_oid AS headOid,decision,body,created_at AS createdAt
+                    FROM proposal_reviews WHERE proposal_id=$1 ORDER BY id
+                    """,
                     id
                 )
             );
             row["verificationRuns"] = Wire.Array(
                 db.Rows(
-                    "SELECT attempt_id AS attemptId,stage,commit_oid AS commitOid,tree_oid AS treeOid,status,exit_code AS exitCode,log_path AS logPath FROM verification_runs WHERE proposal_id=$1 ORDER BY id",
+                    """
+                    SELECT attempt_id AS attemptId,stage,commit_oid AS commitOid,
+                    tree_oid AS treeOid,status,exit_code AS exitCode,log_path AS logPath
+                    FROM verification_runs WHERE proposal_id=$1 ORDER BY id
+                    """,
                     id
                 )
             );
@@ -93,7 +106,10 @@ internal sealed class Proposals(RunContext run, GitWorkspace git)
         int limit = input.Limit();
         return Arguments.Page(
             db.Rows(
-                $"SELECT {Fields} FROM proposals WHERE id>$1 AND ($2 IS NULL OR status=$2) ORDER BY id LIMIT $3",
+                $"""
+                SELECT {Fields} FROM proposals WHERE id>$1 AND ($2 IS NULL OR status=$2)
+                ORDER BY id LIMIT $3
+                """,
                 input.Num("cursor") ?? 0,
                 status,
                 limit + 1
@@ -152,9 +168,11 @@ internal sealed class Proposals(RunContext run, GitWorkspace git)
                     bool changed = snapshot.Head != null && snapshot.Head != head;
                     db.Execute(
                         """
-                        UPDATE proposals SET title=coalesce($2,title),body=coalesce($3,body),head_oid=coalesce($4,head_oid),
+                        UPDATE proposals SET title=coalesce($2,title),body=coalesce($3,body),
+                        head_oid=coalesce($4,head_oid),
                           requested=CASE WHEN $5 THEN 0 ELSE requested END,
-                          approval_review_id=CASE WHEN $5 THEN NULL ELSE approval_review_id END,updated_at=$6 WHERE id=$1
+                          approval_review_id=CASE WHEN $5 THEN NULL
+                          ELSE approval_review_id END,updated_at=$6 WHERE id=$1
                         """,
                         id,
                         input.Str("title"),
@@ -172,7 +190,10 @@ internal sealed class Proposals(RunContext run, GitWorkspace git)
                             "Expected an exact-head review from another participant."
                         );
                     var review = db.Number(
-                        "INSERT INTO proposal_reviews(proposal_id,reviewer,head_oid,decision,body,created_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+                        """
+                        INSERT INTO proposal_reviews(proposal_id,reviewer,head_oid,decision,body,
+                        created_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING id
+                        """,
                         id,
                         actor,
                         head,

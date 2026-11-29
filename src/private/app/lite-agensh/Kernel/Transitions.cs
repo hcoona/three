@@ -33,10 +33,17 @@ internal static class Transitions
 
     [Ensures("Result == -1 || (Result >= total && Result - total == reading - baseline)")]
     [Ensures(
-        "total < 0 || baseline < 0 || reading < baseline || total > 9223372036854775807L - (reading - baseline) || Result == total + (reading - baseline)"
+        """
+        total < 0 || baseline < 0 || reading < baseline
+        || total > 9223372036854775807L - (reading - baseline)
+        || Result == total + (reading - baseline)
+        """
     )]
     [Ensures(
-        "(total >= 0 && baseline >= 0 && reading >= baseline && total <= 9223372036854775807L - (reading - baseline)) || Result == -1"
+        """
+        (total >= 0 && baseline >= 0 && reading >= baseline
+        && total <= 9223372036854775807L - (reading - baseline)) || Result == -1
+        """
     )]
     public static long Account(long total, long baseline, long reading)
     {
@@ -58,7 +65,10 @@ internal static class Transitions
     ) => cleanStop && exact && peersIdle && scopesStopped && checksPassed;
 
     [Ensures(
-        "Result == (open && beforeDeadline && channelReady && costsKnown && used >= 0 && used < limit)"
+        """
+        Result == (open && beforeDeadline && channelReady && costsKnown && used >= 0
+        && used < limit)
+        """
     )]
     public static bool CanDispatch(
         bool open,
@@ -70,7 +80,10 @@ internal static class Transitions
     ) => open && beforeDeadline && channelReady && costsKnown && used >= 0 && used < limit;
 
     [Ensures(
-        "Result == (currentRequest && acceptsResult && (!reviewRequired || approved) && checksPassed && verifyStopped)"
+        """
+        Result == (currentRequest && acceptsResult && (!reviewRequired || approved)
+        && checksPassed && verifyStopped)
+        """
     )]
     public static bool CanPrecommit(
         bool currentRequest,

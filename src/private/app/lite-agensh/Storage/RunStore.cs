@@ -89,28 +89,35 @@ internal sealed class RunStore(string directory, string runId)
 
     private const string Schema = """
         CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-        CREATE TABLE epochs(epoch INTEGER PRIMARY KEY, phase TEXT NOT NULL, stop_reason TEXT NOT NULL,
+        CREATE TABLE epochs(epoch INTEGER PRIMARY KEY, phase TEXT NOT NULL,
+        stop_reason TEXT NOT NULL,
           started_at INTEGER, deadline_at INTEGER, drain_until INTEGER, ended_at INTEGER);
         CREATE TABLE effect_scopes(scope_id TEXT PRIMARY KEY, parent_id TEXT, kind TEXT NOT NULL,
-          pid INTEGER, start_ticks INTEGER, boot_id TEXT, state TEXT NOT NULL CHECK(state IN ('Stopped','Active','Ambiguous')));
+          pid INTEGER, start_ticks INTEGER, boot_id TEXT,
+          state TEXT NOT NULL CHECK(state IN ('Stopped','Active','Ambiguous')));
         CREATE TABLE peers(peer TEXT PRIMARY KEY, needs_bootstrap INTEGER NOT NULL DEFAULT 1,
           chan_token INTEGER NOT NULL DEFAULT 0, base_cursor INTEGER NOT NULL DEFAULT 0,
           imm_cursor INTEGER NOT NULL DEFAULT 0, turn_snap INTEGER NOT NULL DEFAULT -1,
           inflight_imm INTEGER NOT NULL DEFAULT 0, saved_session_id TEXT,
           CHECK(base_cursor >= 0 AND imm_cursor >= base_cursor));
-        CREATE TABLE session_meters(session_id TEXT PRIMARY KEY, peer TEXT NOT NULL REFERENCES peers,
-          sdk_identity TEXT NOT NULL, cumulative_nano_aiu INTEGER NOT NULL CHECK(cumulative_nano_aiu >= 0),
+        CREATE TABLE session_meters(session_id TEXT PRIMARY KEY,
+        peer TEXT NOT NULL REFERENCES peers,
+          sdk_identity TEXT NOT NULL, cumulative_nano_aiu INTEGER NOT NULL CHECK(cumulative_nano_aiu
+          >= 0),
           exec_state TEXT NOT NULL CHECK(exec_state IN ('Idle','Running','Unmeasured')));
-        CREATE TABLE control_signals(id INTEGER PRIMARY KEY, epoch INTEGER NOT NULL REFERENCES epochs,
+        CREATE TABLE control_signals(id INTEGER PRIMARY KEY,
+        epoch INTEGER NOT NULL REFERENCES epochs,
           reason TEXT NOT NULL, created_at INTEGER NOT NULL, consumed_at INTEGER);
-        CREATE UNIQUE INDEX pending_signal ON control_signals(epoch,reason) WHERE consumed_at IS NULL;
+        CREATE UNIQUE INDEX pending_signal ON control_signals(epoch,reason)
+        WHERE consumed_at IS NULL;
         CREATE TABLE causal_log(seq INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL,
           target TEXT NOT NULL, immediate INTEGER NOT NULL, dedup_key TEXT, kind TEXT NOT NULL,
           summary TEXT NOT NULL, detail TEXT, meta_json TEXT NOT NULL, expires_at INTEGER,
           replaces_seq INTEGER UNIQUE REFERENCES causal_log(seq), created_at INTEGER NOT NULL);
         CREATE INDEX log_key ON causal_log(dedup_key,seq) WHERE dedup_key IS NOT NULL;
         CREATE INDEX log_topics ON causal_log(kind,seq);
-        CREATE VIRTUAL TABLE context_fts USING fts5(summary,detail,content='causal_log',content_rowid='seq');
+        CREATE VIRTUAL TABLE context_fts USING fts5(summary,detail,content='causal_log',
+        content_rowid='seq');
         CREATE TRIGGER index_context AFTER INSERT ON causal_log
           WHEN new.kind IN ('FACT','OBSERVED','FAIL','CLAIM','PATCH_SUMMARY') BEGIN
           INSERT INTO context_fts(rowid,summary,detail) VALUES(new.seq,new.summary,new.detail); END;
@@ -120,7 +127,8 @@ internal sealed class RunStore(string directory, string runId)
           head_oid TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, status TEXT NOT NULL,
           requested INTEGER NOT NULL, approval_review_id INTEGER REFERENCES proposal_reviews(id),
           last_outcome TEXT, updated_at INTEGER NOT NULL);
-        CREATE TABLE proposal_reviews(id INTEGER PRIMARY KEY, proposal_id INTEGER NOT NULL REFERENCES proposals,
+        CREATE TABLE proposal_reviews(id INTEGER PRIMARY KEY,
+        proposal_id INTEGER NOT NULL REFERENCES proposals,
           reviewer TEXT NOT NULL, head_oid TEXT NOT NULL, decision TEXT NOT NULL,
           body TEXT NOT NULL, created_at INTEGER NOT NULL);
         CREATE TABLE verification_runs(id INTEGER PRIMARY KEY, attempt_id TEXT NOT NULL,

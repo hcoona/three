@@ -75,11 +75,17 @@ internal sealed record RunContext(
                 foreach (var peer in config.PeerIds)
                     db.Execute("INSERT INTO peers(peer) VALUES($1)", peer);
                 db.Execute(
-                    "INSERT INTO effect_scopes(scope_id,kind,state) VALUES('runtime','runtime','Stopped'),('verify','verify','Stopped')"
+                    """
+                    INSERT INTO effect_scopes(scope_id,kind,state)
+                    VALUES('runtime','runtime','Stopped'),('verify','verify','Stopped')
+                    """
                 );
                 db.Execute("INSERT INTO epochs(epoch,phase,stop_reason) VALUES(0,'Idle','None')");
                 db.Execute(
-                    "INSERT INTO tasks(id,title,body,state,author,updated_at) VALUES(1,'Goal',$1,'open','owner',$2)",
+                    """
+                    INSERT INTO tasks(id,title,body,state,author,updated_at)
+                    VALUES(1,'Goal',$1,'open','owner',$2)
+                    """,
                     goal,
                     run.Now
                 );
@@ -101,7 +107,8 @@ internal sealed record RunContext(
         {
             if (worktreesReady && run is not null)
                 git.Cleanup(run, git.CaptureCleanup(run, config.PeerIds, run.BaseCommit));
-            // A failed Git cleanup leaves the registered worktree and its identifying state for inspection.
+            // A failed Git cleanup leaves the registered worktree and its identifying state for
+            // inspection.
             if (
                 !Directory.Exists(Path.Combine(path, "worktrees"))
                 || !Directory.EnumerateFileSystemEntries(Path.Combine(path, "worktrees")).Any()
@@ -168,7 +175,10 @@ internal sealed record RunContext(
         var result = Store.Read(db =>
         {
             var status = db.Rows(
-                "SELECT epoch,phase,stop_reason AS stopReason,deadline_at AS deadlineAt FROM epochs ORDER BY epoch DESC LIMIT 1"
+                """
+                SELECT epoch,phase,stop_reason AS stopReason,deadline_at AS deadlineAt FROM epochs
+                ORDER BY epoch DESC LIMIT 1
+                """
             )[0];
             status["meter"] = long.Parse(db.Meta("meter")!, CultureInfo.InvariantCulture);
             status["verdict"] = db.Meta("final_verdict");

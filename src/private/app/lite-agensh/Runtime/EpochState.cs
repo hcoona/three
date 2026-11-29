@@ -20,7 +20,10 @@ internal sealed class EpochState(RunContext run)
     internal static Observation Current(Db db)
     {
         var row = db.Rows(
-            "SELECT epoch,phase,stop_reason,deadline_at,drain_until FROM epochs ORDER BY epoch DESC LIMIT 1"
+            """
+            SELECT epoch,phase,stop_reason,deadline_at,drain_until FROM epochs
+            ORDER BY epoch DESC LIMIT 1
+            """
         )[0];
         return new(
             row.Num("epoch")!.Value,
@@ -56,7 +59,10 @@ internal sealed class EpochState(RunContext run)
             );
             var phase = previous.Phase is "Draining" or "Settling" ? previous.Phase : "Open";
             db.Execute(
-                "INSERT INTO epochs(epoch,phase,stop_reason,started_at,deadline_at,drain_until) VALUES($1,$2,$3,$4,$5,$6)",
+                """
+                INSERT INTO epochs(epoch,phase,stop_reason,started_at,deadline_at,drain_until)
+                VALUES($1,$2,$3,$4,$5,$6)
+                """,
                 epoch,
                 phase,
                 phase == "Open" ? "None" : previous.Reason,
@@ -127,7 +133,10 @@ internal sealed class EpochState(RunContext run)
             if (state.Phase == "Settling")
                 return state;
             var signal = db.Rows(
-                    "SELECT id,reason FROM control_signals WHERE epoch=$1 AND consumed_at IS NULL ORDER BY id LIMIT 1",
+                    """
+                    SELECT id,reason FROM control_signals WHERE epoch=$1 AND consumed_at IS NULL
+                    ORDER BY id LIMIT 1
+                    """,
                     state.Epoch
                 )
                 .SingleOrDefault();
@@ -146,7 +155,10 @@ internal sealed class EpochState(RunContext run)
             {
                 if (state.Phase == "Open" && run.Now >= state.Deadline)
                     db.Execute(
-                        "UPDATE epochs SET phase='Draining',stop_reason='TimeLimit',drain_until=$1 WHERE epoch=$2",
+                        """
+                        UPDATE epochs SET phase='Draining',stop_reason='TimeLimit',drain_until=$1
+                        WHERE epoch=$2
+                        """,
                         state.Deadline + (long)run.Config.DrainSeconds * 1000,
                         state.Epoch
                     );
@@ -175,8 +187,10 @@ internal sealed class EpochState(RunContext run)
         {
             var r = db.Rows(
                     """
-                    SELECT saved_session_id,sdk_identity,exec_state FROM peers LEFT JOIN session_meters
-                    ON session_id=saved_session_id AND session_meters.peer=peers.peer WHERE peers.peer=$1
+                    SELECT saved_session_id,sdk_identity,exec_state FROM peers LEFT
+                    JOIN session_meters
+                    ON session_id=saved_session_id AND session_meters.peer=peers.peer
+                    WHERE peers.peer=$1
                     """,
                     peer
                 )
@@ -259,7 +273,10 @@ internal sealed class EpochState(RunContext run)
                 return null;
             var high = db.Number("SELECT MAX(seq) FROM causal_log");
             var p = db.Rows(
-                    "SELECT needs_bootstrap FROM peers WHERE peer=$1 AND saved_session_id=$2 AND chan_token=$3 AND turn_snap=-1",
+                    """
+                    SELECT needs_bootstrap FROM peers WHERE peer=$1 AND saved_session_id=$2
+                    AND chan_token=$3 AND turn_snap=-1
+                    """,
                     peer,
                     session,
                     channel
@@ -286,7 +303,10 @@ internal sealed class EpochState(RunContext run)
                 : null;
             if (
                 db.Execute(
-                    "UPDATE session_meters SET exec_state='Running' WHERE session_id=$1 AND peer=$2 AND exec_state='Idle'",
+                    """
+                    UPDATE session_meters SET exec_state='Running' WHERE session_id=$1 AND peer=$2
+                    AND exec_state='Idle'
+                    """,
                     session,
                     peer
                 ) != 1
@@ -295,7 +315,11 @@ internal sealed class EpochState(RunContext run)
             db.Execute("DELETE FROM meta WHERE key=$1", "native_dispatch:" + session);
             db.Execute("UPDATE peers SET turn_snap=$1,inflight_imm=$1 WHERE peer=$2", high, peer);
             var prompt = $"""
-                You are {peer}, an equal member of a self-organizing coding team. Gather team context, claim useful work, act in your own worktree, verify it, and cooperate on integration. Use the LiteAgensh collaboration tools to communicate. Preserve the operator checkout. Honor its AGENTS.md. Close the root task only when the goal is satisfied.
+                You are {peer}, an equal member of a self-organizing coding team. Gather team
+                context, claim useful work, act in your own worktree, verify it, and cooperate on
+                integration. Use the LiteAgensh collaboration tools to communicate. Preserve the
+                operator checkout. Honor its AGENTS.md. Close the root task only when the goal is
+                satisfied.
                 Goal: {run.Goal}
                 Worktree: {run.PeerPath(peer)}
                 Integration ref: {run.TargetRef}
@@ -317,7 +341,10 @@ internal sealed class EpochState(RunContext run)
             var state = Current(db);
             if (
                 db.Number(
-                    "SELECT count(*) FROM session_meters WHERE session_id=$1 AND peer=$2 AND exec_state='Running'",
+                    """
+                    SELECT count(*) FROM session_meters WHERE session_id=$1 AND peer=$2
+                    AND exec_state='Running'
+                    """,
                     turn.Session,
                     peer
                 ) != 1
@@ -327,7 +354,10 @@ internal sealed class EpochState(RunContext run)
             {
                 if (
                     db.Number(
-                        "SELECT count(*) FROM peers WHERE peer=$1 AND saved_session_id=$2 AND turn_snap>=0 AND chan_token=$3",
+                        """
+                        SELECT count(*) FROM peers WHERE peer=$1 AND saved_session_id=$2
+                        AND turn_snap>=0 AND chan_token=$3
+                        """,
                         peer,
                         turn.Session,
                         turn.Channel
@@ -372,7 +402,10 @@ internal sealed class EpochState(RunContext run)
         bool qualified = reading >= baseline;
         if (qualified)
             db.Execute(
-                "UPDATE session_meters SET exec_state='Idle',cumulative_nano_aiu=$2 WHERE session_id=$1",
+                """
+                UPDATE session_meters SET exec_state='Idle',cumulative_nano_aiu=$2
+                WHERE session_id=$1
+                """,
                 session,
                 reading
             );

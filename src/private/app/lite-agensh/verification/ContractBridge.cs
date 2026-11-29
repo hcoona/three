@@ -27,9 +27,12 @@ internal static class ContractBridge
         // TLAPS's SMT backend parses a literal into an OCaml machine integer.
         // Small exact limbs denote the full Int64 range in TLA+ arithmetic.
         const long radix = 1_000_000;
+        const long high = long.MaxValue / radix / radix;
+        const long middle = long.MaxValue / radix % radix;
+        const long low = long.MaxValue % radix;
         model.WriteLine(
             FormattableString.Invariant(
-                $"Int64Max == (({long.MaxValue / radix / radix} * {radix} + {long.MaxValue / radix % radix}) * {radix} + {long.MaxValue % radix})"
+                $"Int64Max == (({high} * {radix} + {middle}) * {radix} + {low})"
             )
         );
         var modules = new SortedSet<string>(StringComparer.Ordinal);

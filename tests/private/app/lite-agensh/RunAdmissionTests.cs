@@ -70,7 +70,11 @@ public sealed class RunAdmissionTests
         var goal = await File.ReadAllTextAsync(run.Goal).ConfigureAwait(false);
         var seed = Path.Combine(run.Repository, "seed.txt");
         await File.WriteAllTextAsync(seed, "operator's uncommitted edits\n").ConfigureAwait(false);
-        await File.WriteAllTextAsync(Path.Combine(run.Repository, "AGENTS.md"), "Operator instructions\n").ConfigureAwait(false);
+        await File.WriteAllTextAsync(
+                Path.Combine(run.Repository, "AGENTS.md"),
+                "Operator instructions\n"
+            )
+            .ConfigureAwait(false);
 
         var reply = await run.InitAsync().ConfigureAwait(false);
         Assert.IsTrue(reply.Ok, reply.Message);
@@ -82,13 +86,29 @@ public sealed class RunAdmissionTests
         Assert.AreEqual("Idle", status.Data!["phase"]!.GetValue<string>());
         Assert.AreEqual(baseCommit, run.Scalar("SELECT value FROM meta WHERE key = 'base_commit'"));
         Assert.AreEqual("0", run.Scalar("SELECT value FROM meta WHERE key = 'meter'"));
-        Assert.AreEqual(3L, run.Scalar("SELECT COUNT(*) FROM peers WHERE base_cursor = 0 AND imm_cursor = 0"));
+        Assert.AreEqual(
+            3L,
+            run.Scalar("SELECT COUNT(*) FROM peers WHERE base_cursor = 0 AND imm_cursor = 0")
+        );
         Assert.AreEqual(goal, run.Scalar("SELECT value FROM meta WHERE key = 'goal'"));
         var targetRef = status.Data["targetRef"]!.GetValue<string>();
-        Assert.AreEqual(baseCommit, await run.GitAsync("rev-parse", targetRef).ConfigureAwait(false));
-        Assert.AreEqual("refs/heads/main", await run.GitAsync("symbolic-ref", "HEAD").ConfigureAwait(false));
+        Assert.AreEqual(
+            baseCommit,
+            await run.GitAsync("rev-parse", targetRef).ConfigureAwait(false)
+        );
+        Assert.AreEqual(
+            "refs/heads/main",
+            await run.GitAsync("symbolic-ref", "HEAD").ConfigureAwait(false)
+        );
         Assert.AreEqual(baseCommit, await run.GitAsync("rev-parse", "HEAD").ConfigureAwait(false));
-        Assert.AreEqual("operator's uncommitted edits\n", await File.ReadAllTextAsync(seed).ConfigureAwait(false));
-        Assert.AreEqual("Operator instructions\n", await File.ReadAllTextAsync(Path.Combine(run.Repository, "AGENTS.md")).ConfigureAwait(false));
+        Assert.AreEqual(
+            "operator's uncommitted edits\n",
+            await File.ReadAllTextAsync(seed).ConfigureAwait(false)
+        );
+        Assert.AreEqual(
+            "Operator instructions\n",
+            await File.ReadAllTextAsync(Path.Combine(run.Repository, "AGENTS.md"))
+                .ConfigureAwait(false)
+        );
     }
 }

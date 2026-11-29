@@ -36,7 +36,8 @@ internal sealed partial class CopilotRuntimeFactory
                         db.Text("SELECT phase FROM epochs ORDER BY epoch DESC LIMIT 1") != "Open"
                         || db.Number(
                             """
-                            SELECT COUNT(*) FROM peers JOIN session_meters ON session_id=saved_session_id
+                            SELECT COUNT(*) FROM peers JOIN session_meters ON
+                            session_id=saved_session_id
                             WHERE peers.peer=$1 AND saved_session_id=$2 AND chan_token=$3
                               AND turn_snap>=0 AND exec_state='Running'
                             """,
@@ -272,7 +273,10 @@ internal sealed partial class CopilotRuntimeFactory
                         if (
                             db.Meta("native_dispatch:" + Id) != completed.ClientId
                             || db.Text(
-                                "SELECT exec_state FROM session_meters WHERE session_id=$1 AND peer=$2",
+                                """
+                                SELECT exec_state FROM session_meters WHERE session_id=$1
+                                AND peer=$2
+                                """,
                                 Id,
                                 peer
                             ) != "Running"
@@ -356,7 +360,8 @@ internal sealed partial class CopilotRuntimeFactory
                             """
                             SELECT COUNT(*) FROM peers
                             WHERE peer=$1 AND saved_session_id=$2 AND chan_token=$3 AND turn_snap>=0
-                              AND (SELECT phase FROM epochs ORDER BY epoch DESC LIMIT 1) IN ('Open','Draining')
+                              AND (SELECT phase FROM epochs ORDER BY epoch DESC LIMIT 1) IN ('Open',
+                              'Draining')
                             """,
                             peer,
                             Id,

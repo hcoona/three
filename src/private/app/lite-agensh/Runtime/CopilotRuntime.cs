@@ -174,7 +174,9 @@ internal sealed partial class CopilotRuntimeFactory : IPeerRuntimeFactory
                 var saved = run.Store.Read(db =>
                     (
                         Identity: db.Text(
-                            "SELECT sdk_identity FROM session_meters WHERE session_id=$1 AND peer=$2",
+                            """
+                            SELECT sdk_identity FROM session_meters WHERE session_id=$1 AND peer=$2
+                            """,
                             savedSession,
                             peer
                         ),
@@ -184,7 +186,10 @@ internal sealed partial class CopilotRuntimeFactory : IPeerRuntimeFactory
                             peer
                         ),
                         Baseline: db.Number(
-                            "SELECT cumulative_nano_aiu FROM session_meters WHERE session_id=$1 AND peer=$2",
+                            """
+                            SELECT cumulative_nano_aiu FROM session_meters WHERE session_id=$1
+                            AND peer=$2
+                            """,
                             savedSession,
                             peer
                         ),
@@ -278,7 +283,8 @@ internal sealed partial class CopilotRuntimeFactory : IPeerRuntimeFactory
         {
             Assembly sdk = typeof(CopilotClient).Assembly;
             string version =
-                sdk.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+                sdk.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+                    ?.InformationalVersion
                 ?? throw Unavailable("The Copilot SDK identity is unavailable.");
             return $"sdk:{version}:{sdk.ManifestModule.ModuleVersionId:D}";
         }
