@@ -30,8 +30,8 @@ were inspected for this record; no packaging or publication was run.
 
 ## Refresh Third-Party Notices
 
-The installer and portable ZIP include the checked-in
-[third-party notices](../THIRD-PARTY-NOTICES.TXT). After a change to the editor's
+The installer includes the checked-in [third-party notices](../THIRD-PARTY-NOTICES.TXT).
+After a change to the editor's
 locked NuGet dependencies, regenerate the full notice from the repository root
 and review the diff alongside the dependency change. The generator uses locked
 restore and CycloneDX for the NuGet inventory. It identifies PNGCS as a library
