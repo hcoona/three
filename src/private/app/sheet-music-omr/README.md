@@ -156,21 +156,23 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   flagged draft measures (`443,814,298 / 15,000,000,000` Slice A download bytes,
   `18,150 / 35,000` settled charged pages from `18,149` actual rendered pages plus
   `1` failed-start minimum charge, `3 / 10` Copista invocations, `56,639,196,692 /
-100,000,000,000` Slice A disk bytes). Under the active
-  [W6 Slice B Delivery Wave entry](../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-  and the Slice B protocol/lock extension
+100,000,000,000` Slice A disk bytes). Under the retired W6 GPU Slice B grant
+  ([PR #1906](https://github.com/hcoona/three/pull/1906)) and the Slice B
+  protocol/lock extension
   ([PR #1942](https://github.com/hcoona/three/pull/1942), defect-fixed in
   `#1946`, `#2009`, `#2012`, `#2027` and `#2028`), W6 GPU Slice B
-  ([Issue #1498](https://github.com/hcoona/three/issues/1498),
-  [Issue #1491](https://github.com/hcoona/three/issues/1491) / `#1494`–`#1496`)
-  completed its authorized local WSL2 `NVIDIA GeForce RTX 4090` (`24 GiB` VRAM)
-  execution runs through `w6-slice-b-pilot-final-1` at `661eabea` and published
-  empirical reports
+  ([Issue #1498](https://github.com/hcoona/three/issues/1498), accepted and
+  closed; [Issue #1491](https://github.com/hcoona/three/issues/1491) /
+  `#1494`–`#1496`) completed its authorized local WSL2 `NVIDIA GeForce RTX 4090`
+  (`24 GiB` VRAM) execution runs through `w6-slice-b-pilot-final-1` at
+  `661eabea`
   ([#1498 comment 7250903040](https://github.com/hcoona/three/issues/1498#issuecomment-7250903040),
   [#1491 comment 7250903588](https://github.com/hcoona/three/issues/1491#issuecomment-7250903588),
   [#686 comment 7250903863](https://github.com/hcoona/three/issues/686#issuecomment-7250903863);
   independent `research-evidence-review` receipt in
-  [#1498 comment 7250903346](https://github.com/hcoona/three/issues/1498#issuecomment-7250903346)):
+  [#1498 comment 7250903346](https://github.com/hcoona/three/issues/1498#issuecomment-7250903346);
+  owner acceptance and variance/no-retrain disposition in
+  [#1498 comment 7252156153](https://github.com/hcoona/three/issues/1498#issuecomment-7252156153)):
   zero-shot `E0` (`Qwen3-VL-2B`, `Qwen3.5-2B`, `PaddleOCR-VL-1.6`) and evaluated
   `20k` checkpoints recorded `1.000000` Layer-1 `A`-error on `TRAIN_DEV` (`0`
   zero-error measures, while vision+language LoRA reduced `Qwen3-VL-2B`
@@ -208,13 +210,15 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   `28 / 40` `train_gpu` starts, `28 / 30` `eval_traindev` starts, `1 / 1`
   `pilot_final_test` pass (`1 / 3` cumulative pilot `TEST` touches; `2 / 3`
   retained), `0 / 5,000` `render_diag` pages, and `2,779,718,291 /
-150,000,000,000` Slice B disk bytes, awaiting repository-owner Slice B
-  acceptance and protocol-variance/touch-provenance disposition prior to
-  Delivery Wave retirement. With the W1, W2/W3, W4/W5 and W6 Slice A execution
-  [Delivery Wave](../../../../docs/delivery-wave.md) entries retired and the
-  [W6 Slice B Delivery Wave entry](../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-  pending owner closure disposition (`1 / 1` Slice B `TEST` pass spent), current
-  work authorization and routine-maintenance boundaries follow the
+150,000,000,000` Slice B disk bytes. With the W1, W2/W3, W4/W5, W6 Slice A and
+  W6 Slice B execution [Delivery Wave](../../../../docs/delivery-wave.md)
+  entries retired on acceptance and next-phase design routed to carry-decoupled
+  blind segment decoding, page/system-bounded second-reader alignment, and
+  TLA+-aligned whole-edition rebinding / single-authority lease reconciliation
+  ([#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
+  [Issue #1499](https://github.com/hcoona/three/issues/1499),
+  [Issue #1986](https://github.com/hcoona/three/issues/1986)), current work
+  authorization and routine-maintenance boundaries follow the
   [Delivery Wave](../../../../docs/delivery-wave.md) and
   [record policy](../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
   ([Issue #686](https://github.com/hcoona/three/issues/686) is the overall
