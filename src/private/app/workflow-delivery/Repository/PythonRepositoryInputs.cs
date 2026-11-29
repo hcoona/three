@@ -223,7 +223,8 @@ internal static class PythonRepositoryInputs
          path.EndsWith(".gemspec", StringComparison.Ordinal));
 
     internal static bool IsSupplyChainPolicyInput(string path) =>
-        path is "eng/scripts/check_supply_chain_policy.py" or "mise.toml" or "renovate.json" or
+        path is ".config/dotnet-tools.json" or "Directory.Build.props" or "pnpm-lock.yaml" or
+            "eng/scripts/check_supply_chain_policy.py" or "mise.toml" or "renovate.json" or
             "eng/renovate/.npmrc" or "pyproject.toml" or "uv.lock" or
             "src/public/lib/Directory.Packages.props" ||
         (!Under(path, "tests") &&

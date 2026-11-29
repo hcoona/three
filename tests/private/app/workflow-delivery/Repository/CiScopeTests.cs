@@ -911,6 +911,9 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
+    [DataRow(".config/dotnet-tools.json")]
+    [DataRow("Directory.Build.props")]
+    [DataRow("pnpm-lock.yaml")]
     [DataRow("eng/scripts/check_supply_chain_policy.py")]
     [DataRow("tests/private/app/workflow-delivery/Native/Ruby/.bundle/config")]
     [DataRow("src/public/lib/asciidoctor-latexmath/.bundle/config")]

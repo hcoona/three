@@ -264,6 +264,9 @@ public sealed class PythonRepositoryInputsTests
     [DataRow("tests/eng/test_release_triage.py", ".github/workflows/release-triage.yml")]
     [DataRow("tests/eng/test_release_triage.py",
         "src/public/lib/Memoization/workflow-delivery.release-unit.yml")]
+    [DataRow("tests/eng/test_supply_chain_policy.py", ".config/dotnet-tools.json")]
+    [DataRow("tests/eng/test_supply_chain_policy.py", "Directory.Build.props")]
+    [DataRow("tests/eng/test_supply_chain_policy.py", "pnpm-lock.yaml")]
     [DataRow("tests/eng/test_supply_chain_policy.py",
         "eng/scripts/check_supply_chain_policy.py")]
     [DataRow("tests/eng/test_supply_chain_policy.py",
