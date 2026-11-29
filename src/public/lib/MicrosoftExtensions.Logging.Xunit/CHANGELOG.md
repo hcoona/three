@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added multi-target support for `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0` with nullable reference types on modern targets and XML documentation generation.
 
-## [1.1.0-beta.1]
+## [1.1.0-beta.1.g5120d81]
 
 ### Changed
 

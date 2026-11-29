@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Stabilized multi-target support (`netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0`) with nullable reference type annotations and `System.Text.Json` deserialization.
 
-## [0.4.1-beta.1]
+## [0.4.1-beta.1.g1246c63]
 
 ### Changed
 
