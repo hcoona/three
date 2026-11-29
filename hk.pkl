@@ -50,7 +50,15 @@ local general_linters = new Mapping<String, Step> {
   ["reuse-license-check"] {
     profiles = List("small")
     check = new Command {
-      argv = List("python", "eng/scripts/check_reuse_licenses.py")
+      argv =
+        List(
+          "python",
+          "eng/scripts/check_reuse_licenses.py",
+          "REUSE.toml",
+          "LICENSES/LGPL-3.0-or-later.txt",
+          "COPYING.LESSER",
+          "LICENSES/LGPL-3.0-linking-exception.txt",
+        )
     }
   }
 

@@ -2,6 +2,7 @@
 
 """Check the onboarded REUSE paths, including when shared metadata changes."""
 
+import argparse
 import os
 import subprocess
 import sys
@@ -21,11 +22,19 @@ SCOPE = (
 
 def main() -> int:
     """Run REUSE over the selected files in the current checkout."""
-    license_text = ROOT / "LICENSES/LGPL-3.0-or-later.txt"
-    if (
-        not license_text.is_file()
-        or license_text.read_bytes() != (ROOT / "COPYING.LESSER").read_bytes()
-    ):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("config", type=Path)
+    parser.add_argument("license_text", type=Path)
+    parser.add_argument("canonical_text", type=Path)
+    parser.add_argument("exception_text", type=Path)
+    arguments = parser.parse_args()
+    for path in vars(arguments).values():
+        if not (ROOT / path).is_file():
+            print(f"Missing REUSE input: {path}", file=sys.stderr)
+            return 1
+    if (ROOT / arguments.license_text).read_bytes() != (
+        ROOT / arguments.canonical_text
+    ).read_bytes():
         print(
             "The SPDX-named LGPL text must match COPYING.LESSER.",
             file=sys.stderr,
