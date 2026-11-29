@@ -27,12 +27,14 @@ for when a grant is needed and how it ends.
   equal-peer runtime. Derive the implementation from the TLA+ organization,
   causal stream, Git integration and epoch/scope protocols. Check finite
   configurations with TLC, prove refinement obligations with TLAPS, and
-  connect the concrete state transitions to C# contracts checked through
-  PAL-CS and Pulse/F*. Record the scope and assumptions of each proof.
+  check the C# implementations of concrete transitions with PAL-CS and
+  Pulse/F*. Compile those same implementations into the ordinary .NET
+  executable. Record the scope and assumptions of each proof.
 - **Permitted effects:** Routine local and CI builds, model checking, proofs
   and controlled scenarios. The verification toolchain may use pinned public
   TLAPS, PAL-CS and F*/Pulse tools and their build prerequisites, including
-  the C# annotations required for the verified components.
+  the C# annotations required for the verified components. Restrict the
+  proof engines and their prerequisites to verification and build time.
 - **Exclusions and closure:** No paid native model calls, live audit execution
   under [Issue #1552](https://github.com/hcoona/three/issues/1552), reopening or
   deletion of retained historical ledgers, other new external dependencies, central
