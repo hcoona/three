@@ -317,6 +317,12 @@ dotnet_diagnostic.IDE2003.severity = warning
 # csharp_style_allow_blank_line_after_colon_in_constructor_initializer_experimental
 dotnet_diagnostic.IDE2004.severity = warning
 
+[{src,tests}/public/lib/{CircularList*,Memoization*,MicrosoftExtensions*,PhiFailureDetector*,WebHdfs.Extensions.FileProviders*}/**.cs]
+file_header_template = Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.\nAll rights reserved.\n\nSPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+# IDE0073 checks the full header against the scoped template.
+dotnet_diagnostic.IDE0073.severity = warning
+dotnet_diagnostic.SA1636.severity = none
+
 [*.{cs,vb}]
 end_of_line = lf
 dotnet_style_qualification_for_field = false:silent

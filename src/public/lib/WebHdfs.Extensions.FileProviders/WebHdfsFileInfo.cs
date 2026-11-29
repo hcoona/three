@@ -1,20 +1,7 @@
 // Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.
 // All rights reserved.
 //
-// This file is part of OneDotNet.
-//
-// OneDotNet is free software: you can redistribute it and/or modify it under
-// the terms of the GNU General Public License as published by the Free
-// Software Foundation, either version 3 of the License, or (at your option)
-// any later version.
-//
-// OneDotNet is distributed in the hope that it will be useful, but WITHOUT ANY
-// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-// FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
-// details.
-//
-// You should have received a copy of the GNU General Public License along with
-// OneDotNet. If not, see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
 using System.IO;
@@ -128,7 +115,8 @@ namespace WebHdfs.Extensions.FileProviders
             }
 
             this.fileWebHdfsUriBuilder.Query = "OP=OPEN";
-            return this.httpClient.GetStreamAsync(this.fileWebHdfsUriBuilder.Uri).GetAwaiter().GetResult();
+            return this.httpClient.GetStreamAsync(this.fileWebHdfsUriBuilder.Uri)
+                .GetAwaiter().GetResult();
         }
 
         /// <summary>
@@ -136,13 +124,15 @@ namespace WebHdfs.Extensions.FileProviders
         /// </summary>
         /// <remarks>
         /// This method makes a WebHDFS API call to get the current file status information.
-        /// If the file or directory does not exist, the <see cref="Exists"/> property will be set to false.
+        /// If the file or directory does not exist, the <see cref="Exists"/> property will be set
+        /// to false.
         /// </remarks>
         public void Refresh()
         {
             try
             {
-                this.SetFileStatus(WebHdfsFileStatus.ParseJson(this.GetFileStatus().GetAwaiter().GetResult()));
+                this.SetFileStatus(
+                    WebHdfsFileStatus.ParseJson(this.GetFileStatus().GetAwaiter().GetResult()));
             }
             catch (AggregateException ex) when (ex.InnerException is FileNotFoundException)
             {
@@ -175,7 +165,8 @@ namespace WebHdfs.Extensions.FileProviders
             }
             else
             {
-                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(responseContent);
+                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(
+                    responseContent);
                 string message = errorResponse?.RemoteException?.Message ?? "Unknown WebHDFS error";
                 switch (response.StatusCode)
                 {
@@ -196,7 +187,8 @@ namespace WebHdfs.Extensions.FileProviders
         }
 
         /// <summary>
-        /// Performs application-defined tasks associated with freeing, releasing, or resetting unmanaged resources.
+        /// Performs application-defined tasks associated with freeing, releasing, or resetting
+        /// unmanaged resources.
         /// </summary>
         /// <param name="disposing">true if disposing; otherwise, false.</param>
         protected virtual void Dispose(bool disposing)
@@ -244,7 +236,8 @@ namespace WebHdfs.Extensions.FileProviders
             }
             else
             {
-                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(responseContent);
+                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(
+                    responseContent);
                 string message = errorResponse?.RemoteException?.Message ?? "Unknown WebHDFS error";
                 switch (response.StatusCode)
                 {

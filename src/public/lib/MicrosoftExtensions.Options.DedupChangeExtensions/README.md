@@ -180,8 +180,14 @@ This library supports the following target frameworks:
 - .NET Standard 2.0 (for broad compatibility)
 - .NET Standard 2.1
 - .NET Framework 4.6.2
-- .NET 8.0
-- .NET 9.0
+- .NET 10.0
+- .NET 11.0
+
+On .NET 10 and .NET 11, calling `OnChangeDedup` requires the application to
+set its `EnableUnsafeBinaryFormatterSerialization` project property to `true`.
+The package supplies the formatter dependency. The move away from
+`BinaryFormatter` is tracked in
+[#1793](https://github.com/hcoona/three/issues/1793).
 
 It's compatible with:
 

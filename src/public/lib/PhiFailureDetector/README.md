@@ -41,7 +41,7 @@ $10^{-12.2}$):
   ([`docs/models/PhiAccrualFailureDetector.tla`](docs/models/PhiAccrualFailureDetector.tla)),
   and `CsCheck` property-based tests.
 - **Multi-Framework & AOT Ready**: Targets `netstandard2.0`, `netstandard2.1`, `net462`,
-  `net8.0`, and `net9.0` with zero reflection and native AOT compatibility on modern .NET.
+  `net10.0`, and `net11.0` with zero reflection and native AOT compatibility on modern .NET.
 
 ## Installation
 

@@ -292,6 +292,8 @@ internal static class DotNetGraph
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         private static readonly (string Origin, string Name)[] Supported =
         [
+            ("src/public/lib/Directory.Build.targets", "SetPackageReleaseNotes"),
+            // A comparison endpoint before the shared target still uses project-local origins.
             ("src/public/lib/CircularList/CircularList.csproj", "SetPackageReleaseNotes"),
             ("src/public/lib/Hjg.Pngcs/Hjg.Pngcs.csproj", "SetPackageReleaseNotes"),
             ("src/public/lib/Memoization/Memoization.csproj", "SetPackageReleaseNotes"),
@@ -306,7 +308,6 @@ internal static class DotNetGraph
                 "SetPackageReleaseNotes"),
             ("src/public/lib/WebHdfs.Extensions.FileProviders/" +
                 "WebHdfs.Extensions.FileProviders.csproj", "SetPackageReleaseNotes"),
-            ("src/public/lib/Directory.Build.targets", "SetPackageReleaseNotes"),
             // The basis and candidate may straddle the move from the CLI to the .NET provider.
             ("src/private/app/workflow-delivery/WorkflowDelivery.csproj", "ReferenceOfficialNbgv"),
             ("src/private/app/workflow-delivery/Ecosystems/DotNet/WorkflowDelivery.DotNet.csproj",

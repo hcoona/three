@@ -6,7 +6,7 @@ A high-performance xUnit integration library for Microsoft.Extensions.Logging, e
 
 - Microsoft Extensions Logging compatible `ILogger` implementation for xUnit tests
 - Forwards log messages to xUnit's `ITestOutputHelper` for test output visibility
-- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, `net9.0`
+- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, `net11.0`
 - Full log level support with formatted output
 - Exception logging with stack traces
 - Thread-safe logger implementation

@@ -24,7 +24,7 @@ Install-Package IO.Github.Hcoona.Pngcs
 
 ## Features
 
-- **Modern .NET support**: Multi-targeting for `netstandard2.0`, `netstandard2.1`, `net8.0`, and `net9.0`
+- **Modern .NET support**: Multi-targeting for `netstandard2.0`, `netstandard2.1`, `net10.0`, and `net11.0`
 - **Native AOT compatibility**: Full support for Native Ahead-of-Time compilation
 - Supports all PNG spec color models and bitdepths:
     - RGB8/RGB16/RGBA8/RGBA16
