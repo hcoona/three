@@ -22,11 +22,11 @@ downstream W6 GPU Slice B, W7 ([Issue #1499](https://github.com/hcoona/three/iss
 and W8 ([Issue #1500](https://github.com/hcoona/three/issues/1500)) workstreams.
 This protocol does not itself grant work: execution requires an active
 [Delivery Wave](../../../../../docs/delivery-wave.md) entry covering the
-specific slice (W6 CPU Slice A is completed and retired; the
-[W6 Slice B Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-governs W6 GPU Slice B provisioning, training, `4`-fold selection/calibration/replay
-and the single `"W6-pilot-final"` frozen-`TEST` evaluation on the local RTX 4090
-`24 GB` physical host).
+specific slice (W6 CPU Slice A `#1766`/`#1769` was retired in
+[PR #1906](https://github.com/hcoona/three/pull/1906), and W6 GPU Slice B
+`#1906`/`#1942` was accepted on completion in
+[#1498 comment 7252156153](https://github.com/hcoona/three/issues/1498#issuecomment-7252156153)
+and retired from `docs/delivery-wave.md`).
 
 When authorized by an accepted [Delivery Wave](../../../../../docs/delivery-wave.md)
 entry, this record governs:
@@ -822,8 +822,9 @@ executable_sha256)` provenance at start/end without binary-hash allowlists),
 
 ## W6 GPU Slice B execution, replay, pre-registration and single-pass TEST protocol
 
-Under the active
-[W6 Slice B Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
+Under the retired W6 GPU Slice B grant
+([PR #1906](https://github.com/hcoona/three/pull/1906), accepted on completion in
+[#1498 comment 7252156153](https://github.com/hcoona/three/issues/1498#issuecomment-7252156153))
 and [OMR-REQ-031](requirements.md#omr-req-031-slice-b-gpu-training-replay-and-single-test-pass),
 `sheet_music_omr.training` (`slice_b_ledgers.py`, `slice_b_worker.py`,
 `slice_b_runner.py`, and `cli.py`) executes strictly locally inside WSL2 on the

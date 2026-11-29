@@ -8,13 +8,12 @@ measurement, evaluation, synthetic, or training harnesses. The
 routing; [`record-system.md`](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
 and [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) govern work
 authorization ([Issue #686](https://github.com/hcoona/three/issues/686) covers
-design and planning, and the active
-[W6 Slice B Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-governs W6 GPU training and evaluation on the local RTX 4090 workstation for
-[Issue #1498](https://github.com/hcoona/three/issues/1498) and
-[Issue #1491](https://github.com/hcoona/three/issues/1491) (`#1494`–`#1496`),
-while the earlier W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5 `#1491`/`#1497`, and
-W6 CPU Slice A `#1766`/`#1769` execution Wave grants are retired on completion).
+design and planning alongside next-phase planning for W7
+[Issue #1499](https://github.com/hcoona/three/issues/1499) and
+[Issue #1986](https://github.com/hcoona/three/issues/1986), while the earlier
+W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5 `#1491`/`#1497`, W6 CPU Slice A
+`#1766`/`#1769`, and W6 GPU Slice B `#1906`/`#1498` execution Wave grants are
+retired on completion).
 
 Routine credential-free local development and debugging (`pytest`, `ruff`,
 `pyrefly`, `harness view` on scratch runs, and repository/synthetic-fixture
@@ -146,17 +145,16 @@ retirement (ledger and run-directory retention follow
   `e2120f815812a8ac181fc671cef40af1446f2cc27688aa0244282d2c70dc9004`, `0`
   `TEST` touches), and `56,639,196,692` unique-inode bytes across
   `runs/w6-slice-a-*`.
-- **W6 GPU Slice B (`#1498` / `#1491` on local RTX 4090 `24 GiB`, completed through `w6-slice-b-pilot-final-1` at `661eabea`, awaiting owner disposition):**
+- **W6 GPU Slice B (`#1498` accepted and closed / `#1491` on local RTX 4090 `24 GiB`, completed through `w6-slice-b-pilot-final-1` at `661eabea`, `#1906` grant retired):**
   empirical report in
   [#1498 comment 7250903040](https://github.com/hcoona/three/issues/1498#issuecomment-7250903040)
   with independent `research-evidence-review` receipt
   [`7250903346`](https://github.com/hcoona/three/issues/1498#issuecomment-7250903346),
   [#1491 comment 7250903588](https://github.com/hcoona/three/issues/1491#issuecomment-7250903588),
-  and [#686 comment 7250903863](https://github.com/hcoona/three/issues/686#issuecomment-7250903863)
-  (including the two explicit owner-disposition disclosures covering line `7`
-  `w2-touch-log.jsonl`'s cross-bound `OMR-REQ-019` provenance and Batch 2's `3`
-  Arm B `20k` screening runs prior to `50k` / `detector-cv` scope). Key artifact
-  `SHA-256` digests: `pilot-final-preregistration.json`
+  [#686 comment 7250903863](https://github.com/hcoona/three/issues/686#issuecomment-7250903863),
+  and owner acceptance / variance & no-retrain disposition in
+  [#1498 comment 7252156153](https://github.com/hcoona/three/issues/1498#issuecomment-7252156153).
+  Key artifact `SHA-256` digests: `pilot-final-preregistration.json`
   `521a776483129966cd0eb5f32867a3ac0688b71560a3e13f721121eefdfed2af`,
   `production-calibrator.json`
   `69905da5309990e163a10e59ccac844dd0a96ec824b6aba1e10d44127135e9ac`,
@@ -171,16 +169,25 @@ retirement (ledger and run-directory retention follow
   `c63692c184cb6b2286b991ade9caab12ab0294162a978e9c9d2619e463274945`) at
   `28 / 40` `train_gpu` starts (`27` completed, `1` failed pre-`#2012` OOM),
   `28 / 30` `eval_traindev` starts (`27` completed, `1` failed pre-`#1946`
-  worker import), `1 / 1` `pilot_final_test` pass (`100%` spent — no further
-  Slice B `TEST` pass is permitted), `0 / 5,000` `render_diag` pages (`1,334`
-  evaluation pages charged separately), and `2,779,718,291 / 150,000,000,000`
-  bytes across Slice B run directories, plus `w2-touch-log.jsonl` (`7` lines,
-  `SHA-256`
+  worker import), `1 / 1` `pilot_final_test` pass (`100%` spent), `0 / 5,000`
+  `render_diag` pages (`1,334` evaluation pages charged separately), and
+  `2,779,718,291 / 150,000,000,000` bytes across Slice B run directories, plus
+  `w2-touch-log.jsonl` (`7` lines, `SHA-256`
   `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`) at
-  `1 / 3` cumulative pilot `TEST` touches (`2 / 3` retained for future
-  authorized workstreams). The
-  [W6 Slice B Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-  remains pending repository-owner acceptance disposition and Wave retirement.
+  `1 / 3` cumulative pilot `TEST` touches (`2 / 3` retained). Next-phase
+  design/planning inputs (carry-decoupled blind segment decoding, page/system
+  second-reader draft alignment, whole-edition rebinding & `P0` immutability,
+  and crash-safe single-authority lease reconciliation + inline `OMR-REQ-019`
+  touch fields) are recorded in
+  [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
+  [#1499 comment 7252157105](https://github.com/hcoona/three/issues/1499#issuecomment-7252157105),
+  and
+  [#1986 comment 7252156849](https://github.com/hcoona/three/issues/1986#issuecomment-7252156849)
+  as design-only inputs; because `#686`'s standing grant permits design and
+  planning only, any new workstream implementation (including synthetic-fixture
+  W7 / Route 1 implementation) as well as any private `TRAIN_DEV` or `TEST`
+  model execution requires its own accepted
+  [Delivery Wave](../../../../../docs/delivery-wave.md) entry on `main`.
 
 ## External state, privacy and protocol execution boundaries
 
