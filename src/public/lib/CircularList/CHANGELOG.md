@@ -15,10 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `IReadOnlyList<T>` interface implementation.
 - Zero-allocation `GetSegments()` returning `CircularList<T>.Segments` (`First` and `Second` `ReadOnlySpan<T>`) and `CopyTo(Span<T>)`.
-- `ReadOnlySpan<T> AsSpan()` returning a zero-allocation view when contiguous or a copied contiguous snapshot when wrapped.
 - Value-type `CircularList<T>.Enumerator` with fail-fast version checks.
 - Embedded Portable PDBs and SourceLink metadata, bounded package release notes, and shared license payloads.
+
+### Fixed
+
+- Fixed non-full `Add` throwing, `Clear` retaining managed element references, and overflowing index/slice arithmetic.
 
 ### Changed
 
@@ -35,5 +39,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Initial NuGet release of `IO.Github.Hcoona.Collections.CircularList` implementing `IList<T>` and `IReadOnlyList<T>` over a fixed-capacity cyclic array with `OnOverflow` notifications.
+- Initial NuGet release of `IO.Github.Hcoona.Collections.CircularList` implementing `IList<T>` over a fixed-capacity cyclic array with `OnOverflow` notifications.
 - Multi-targeting for `netstandard2.0`, `netstandard2.1`, and `net462`.

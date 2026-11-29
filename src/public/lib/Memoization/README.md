@@ -18,6 +18,8 @@ A memoization library for .NET that caches function results in `IMemoryCache` to
 
 ```bash
 dotnet add package Memoization.Net
+# Required for MemoryCache / MemoryCacheOptions used in the examples below
+dotnet add package Microsoft.Extensions.Caching.Memory
 ```
 
 ## Quick Start
