@@ -15,10 +15,9 @@ namespace LiteAgensh;
 
 internal sealed partial class CopilotRuntimeFactory
 {
-    private static async Task<bool> HasOriginalTerminalAsync(
-        CopilotClient client,
-        string sessionId,
+    internal static async Task<bool> HasOriginalTerminalAsync(
         string dispatch,
+        Func<string?, CancellationToken, Task<EventsReadResult>> readPage,
         CancellationToken token
     )
     {
@@ -37,14 +36,7 @@ internal sealed partial class CopilotRuntimeFactory
         {
             do
             {
-                var page = await client
-                    .Rpc.Sessions.ReadPersistedEventsAsync(
-                        sessionId,
-                        cursor,
-                        max: 200,
-                        direction: EventsReadDirection.Forward,
-                        cancellationToken: token
-                    )
+                var page = await readPage(cursor, token)
                     .WaitAsync(token)
                     .ConfigureAwait(false);
                 if (

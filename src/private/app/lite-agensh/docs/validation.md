@@ -88,9 +88,10 @@ a particular C# call graph.
 | One completion in `Open` crosses the allowance while a second peer is in a turn; separately expire the clock during a candidate check at `H` with integration at `C != H` outstanding. | The completing peer alone commits cursors; both tokens are fenced. The existing evaluation can check `C` on the same runner and authorize precommit before the drain deadline. A live child blocks cleanup even if its parent PID appears gone.                                            |
 | Interrupt `finalize` before the verdict commit or `cleanup` after one worktree was removed.                                                                                            | Final verification reruns all commands on a labeled target without changing the prior stop reason; a stored verdict is returned once published. Cleanup resumes only against that run's remaining resources.                                                                               |
 
-The controlled SDK substitute can establish the controller's responses to
-terminal, incomplete, duplicate, or late observations. It cannot establish
-that a native host cold-resumes without work, starts only the requested
-ephemeral helper, orders terminal events after tool exchanges, or exposes
-settled original-session usage. Those are native acceptance questions, not
-properties established by TLC or by a mocked successful turn.
+Controller scenarios supply completed, interrupted and unmeasured turns at
+the peer-session interface. The journal scenarios use the pinned SDK's
+event types to exercise the production recovery qualifier across page
+boundaries, including broken chains, foreign dispatches and late work.
+Live delivery to the event subscription, cold resume, helper launch,
+tool-to-idle ordering and original-session usage require native observation
+under the operational audit protocol.

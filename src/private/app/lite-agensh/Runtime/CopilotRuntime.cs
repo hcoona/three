@@ -233,9 +233,15 @@ internal sealed partial class CopilotRuntimeFactory : IPeerRuntimeFactory
                     }
                     else if (
                         await HasOriginalTerminalAsync(
-                                client,
-                                savedSession,
                                 dispatch,
+                                (cursor, token) =>
+                                    client.Rpc.Sessions.ReadPersistedEventsAsync(
+                                        savedSession,
+                                        cursor,
+                                        max: 200,
+                                        direction: EventsReadDirection.Forward,
+                                        cancellationToken: token
+                                    ),
                                 deadline.Token
                             )
                             .ConfigureAwait(false)

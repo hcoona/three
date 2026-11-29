@@ -79,7 +79,11 @@ done
   [Shipping transitions](../Kernel/Transitions.cs)
 - **Adapter execution.** Controlled scenarios exercise real WAL transactions,
   Git ref locks and ancestry, the CLI, stdio MCP, process containment and
-  recovery. A controlled provider supplies session events and cumulative costs.
+  recovery. Controller scenarios supply turn outcomes and cumulative costs
+  through the peer-session interface. Separate tests pass typed SDK journal
+  pages through the production recovery qualifier. They cover dispatch and
+  reply identity, page continuity, terminal evidence and outstanding work.
+  Live SDK event ordering and host accounting belong to the operational audit.
   [Scenarios](../../../../../tests/private/app/lite-agensh/)
 
 ### How an implementation step becomes visible
