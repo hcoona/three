@@ -51,10 +51,11 @@ if (contents.Exists)
 
 ### Watching a Single File
 
-`Watch` polls the exact path via WebHDFS `GETFILESTATUS`. Wildcard/glob patterns (`*`) are **not** supported and throw `NotSupportedException`:
+`Watch` returns a `PollingFileChangeToken` (`ActiveChangeCallbacks == false`) that checks the exact path's modification timestamp via WebHDFS `GETFILESTATUS` when `HasChanged` is read. Wildcard/glob patterns (`*`) are **not** supported and throw `NotSupportedException`, and `RegisterChangeCallback` is a no-op (`EmptyDisposable.Instance`). Once `HasChanged` returns `true`, the token is one-shot—call `Watch` again to obtain a fresh token:
 
 ```csharp
 using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Primitives;
 using WebHdfs.Extensions.FileProviders;
 
@@ -62,9 +63,12 @@ var provider = new WebHdfsFileProvider(new Uri("http://namenode:9870"));
 
 // Exact path only (passing "*" throws NotSupportedException)
 IChangeToken token = provider.Watch("/config/settings.json");
-using IDisposable registration = token.RegisterChangeCallback(
-    _ => Console.WriteLine("File modified"),
-    state: null);
+while (!token.HasChanged)
+{
+    await Task.Delay(TimeSpan.FromSeconds(1));
+}
+
+Console.WriteLine("File modified");
 ```
 
 ## Scope & Limitations

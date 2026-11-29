@@ -14,6 +14,8 @@ An `ILoggerProvider` and `ILogger` implementation for `Microsoft.Extensions.Logg
 
 ```shell
 dotnet add package IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
+# Required when using LoggerFactory.Create in the Quick Start below
+dotnet add package Microsoft.Extensions.Logging
 ```
 
 ## Quick Start

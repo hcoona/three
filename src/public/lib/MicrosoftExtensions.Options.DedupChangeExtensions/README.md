@@ -25,6 +25,8 @@ This library currently serializes `TOptions` with `BinaryFormatter` (`IsAotCompa
 
 ```shell
 dotnet add package MicrosoftExtensions.Options.DedupChangeExtensions
+# Required for Host.CreateApplicationBuilder in the Quick Start below
+dotnet add package Microsoft.Extensions.Hosting
 ```
 
 ## Quick Start
@@ -53,6 +55,9 @@ builder.Services.Configure<MyOptions>(builder.Configuration.GetSection("MyOption
 builder.Services.AddSingleton<MyService>();
 
 using IHost host = builder.Build();
+// Resolve MyService so it subscribes to OnChangeDedup, then keep the host running
+_ = host.Services.GetRequiredService<MyService>();
+await host.RunAsync();
 ```
 
 ### 3. Subscribe with `OnChangeDedup`

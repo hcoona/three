@@ -15,6 +15,8 @@ An xUnit v2 (`xunit.abstractions`) integration library for `Microsoft.Extensions
 
 ```shell
 dotnet add package MicrosoftExtensions.Logging.Xunit
+# Required when using LoggerFactory.Create or AddLogging in the examples below
+dotnet add package Microsoft.Extensions.Logging
 ```
 
 ## Quick Start
