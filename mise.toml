@@ -157,7 +157,7 @@ env = { CONTEXT7_API_KEY = { value = "{{ exec(command='gopass show -o copilot/co
 
 [tasks.mcp-sync]
 description = "Sync APM-managed MCP registrations for Copilot, VS Code, and Codex"
-run = "apm install --only mcp"
+run = "apm install --no-policy --only mcp"
 
 [tasks."nanopass:verify-formal-spec"]
 description = "Run the clean-room Z3 formal specification checks for Hcoona.Nanopass"
@@ -213,12 +213,12 @@ run = "python -B src/private/lib/scan-restoration/scripts/validate_package.py"
 [tasks.scan-restoration-plugin-install]
 description = "Validate and deploy the scan restoration Copilot CLI plugin"
 depends = ["scan-restoration-plugin-check"]
-run = "apm install"
+run = "apm install --no-policy"
 
 [tasks.scan-restoration-plugin-install-frozen]
 description = "Validate and reproduce the locked scan restoration plugin deployment"
 depends = ["scan-restoration-plugin-check"]
-run = "apm install --frozen"
+run = "apm install --no-policy --frozen"
 
 [tasks.scholarly-publication-plugin-source-check]
 description = "Validate canonical scholarly publication plugin source"
@@ -302,7 +302,7 @@ description = "Validate and deploy the scholarly publication Copilot CLI plugin"
 depends = ["scholarly-publication-plugin-source-check"]
 shell = "pwsh -NoLogo -Command"
 run = '''
-apm install
+apm install --no-policy
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 uv run --script src/private/lib/scholarly-publication/scripts/validate_package.py --scope runtime
 '''
@@ -312,7 +312,7 @@ description = "Validate and reproduce the locked scholarly publication plugin de
 depends = ["scholarly-publication-plugin-source-check"]
 shell = "pwsh -NoLogo -Command"
 run = '''
-apm install --frozen
+apm install --no-policy --frozen
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 uv run --script src/private/lib/scholarly-publication/scripts/validate_package.py --scope runtime
 '''

@@ -1,18 +1,15 @@
 [mcp_servers.playwright]
 command = "mise"
 args = ["run", "--raw", "--quiet", "playwright-mcp"]
-id = ""
 
 [mcp_servers.playwright.env]
 
 [mcp_servers.microsoft-learn]
 url = "https://learn.microsoft.com/api/mcp"
-id = ""
 
 [mcp_servers.binlog]
 command = "mise"
 args = ["exec", "--", "dotnet", "dnx", "Microsoft.AITools.BinlogMcp", "--yes"]
-id = ""
 
 [mcp_servers.binlog.env]
 
