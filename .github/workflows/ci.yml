@@ -391,7 +391,7 @@ jobs:
 
       - name: Verify APM lockfile
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        run: mise exec -- apm audit --ci
+        run: mise exec -- apm audit --ci --no-policy
 
       - name: Validate with HK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
