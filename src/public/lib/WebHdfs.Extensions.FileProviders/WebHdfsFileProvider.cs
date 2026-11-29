@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
+using System.Net.Http;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Primitives;
 
@@ -19,8 +20,12 @@ namespace WebHdfs.Extensions.FileProviders
     /// For more information, see:
     /// https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-hdfs/WebHDFS.html.
     /// </remarks>
-    public class WebHdfsFileProvider : IFileProvider
+    public class WebHdfsFileProvider : IFileProvider, IDisposable
     {
+        private readonly HttpClient httpClient;
+        private readonly bool ownsHttpClient;
+        private bool disposedValue;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="WebHdfsFileProvider"/> class with default
         /// polling interval.
@@ -29,9 +34,13 @@ namespace WebHdfs.Extensions.FileProviders
         /// The URI of the HDFS NameNode, including protocol, host and port (e.g.,
         /// http://namenode:9870).
         /// </param>
+        /// <remarks>
+        /// This constructor creates and owns an internal <see cref="HttpClient"/> instance that is
+        /// reused across operations and disposed when <see cref="Dispose()"/> is called.
+        /// </remarks>
         /// <example>
         /// <code>
-        /// var provider = new WebHdfsFileProvider(new Uri("http://namenode:9870"));
+        /// using var provider = new WebHdfsFileProvider(new Uri("http://namenode:9870"));
         /// </code>
         /// </example>
         public WebHdfsFileProvider(Uri nameNodeUri)
@@ -50,17 +59,147 @@ namespace WebHdfs.Extensions.FileProviders
         /// <param name="defaultPollingInterval">
         /// The default interval for polling file changes when watching files.
         /// </param>
+        /// <remarks>
+        /// This constructor creates and owns an internal <see cref="HttpClient"/> instance that is
+        /// reused across operations and disposed when <see cref="Dispose()"/> is called.
+        /// </remarks>
         /// <example>
         /// <code>
-        /// var provider = new WebHdfsFileProvider(
+        /// using var provider = new WebHdfsFileProvider(
         ///     new Uri("http://namenode:9870"),
         ///     TimeSpan.FromSeconds(10));
         /// </code>
         /// </example>
         public WebHdfsFileProvider(Uri nameNodeUri, TimeSpan defaultPollingInterval)
+            : this(nameNodeUri, defaultPollingInterval, new HttpClient(), disposeClient: true)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WebHdfsFileProvider"/> class with a
+        /// caller-supplied <see cref="HttpClient"/> and default polling interval.
+        /// </summary>
+        /// <param name="nameNodeUri">
+        /// The URI of the HDFS NameNode, including protocol, host and port (e.g.,
+        /// http://namenode:9870).
+        /// </param>
+        /// <param name="httpClient">
+        /// The <see cref="HttpClient"/> instance to reuse for WebHDFS requests.
+        /// </param>
+        /// <param name="disposeClient">
+        /// <see langword="true"/> to dispose <paramref name="httpClient"/> when this provider is
+        /// disposed; <see langword="false"/> if the caller retains ownership of
+        /// <paramref name="httpClient"/>.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="httpClient"/> is <see langword="null"/>.
+        /// </exception>
+        public WebHdfsFileProvider(
+            Uri nameNodeUri,
+            HttpClient httpClient,
+            bool disposeClient)
+            : this(nameNodeUri, TimeSpan.FromSeconds(5), httpClient, disposeClient)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WebHdfsFileProvider"/> class with specified
+        /// polling interval and a caller-supplied <see cref="HttpClient"/>.
+        /// </summary>
+        /// <param name="nameNodeUri">
+        /// The URI of the HDFS NameNode, including protocol, host and port (e.g.,
+        /// http://namenode:9870).
+        /// </param>
+        /// <param name="defaultPollingInterval">
+        /// The default interval for polling file changes when watching files.
+        /// </param>
+        /// <param name="httpClient">
+        /// The <see cref="HttpClient"/> instance to reuse for WebHDFS requests.
+        /// </param>
+        /// <param name="disposeClient">
+        /// <see langword="true"/> to dispose <paramref name="httpClient"/> when this provider is
+        /// disposed; <see langword="false"/> if the caller retains ownership of
+        /// <paramref name="httpClient"/>. Defaults to <see langword="false"/>.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="httpClient"/> is <see langword="null"/>.
+        /// </exception>
+        public WebHdfsFileProvider(
+            Uri nameNodeUri,
+            TimeSpan defaultPollingInterval,
+            HttpClient httpClient,
+            bool disposeClient = false)
         {
             this.NameNodeUri = nameNodeUri;
             this.DefaultPollingInterval = defaultPollingInterval;
+            this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            this.ownsHttpClient = disposeClient;
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WebHdfsFileProvider"/> class with a
+        /// caller-supplied <see cref="HttpMessageHandler"/> and default polling interval.
+        /// </summary>
+        /// <param name="nameNodeUri">
+        /// The URI of the HDFS NameNode, including protocol, host and port (e.g.,
+        /// http://namenode:9870).
+        /// </param>
+        /// <param name="handler">
+        /// The <see cref="HttpMessageHandler"/> used to create the provider's shared
+        /// <see cref="HttpClient"/>.
+        /// </param>
+        /// <param name="disposeHandler">
+        /// <see langword="true"/> to dispose <paramref name="handler"/> when this provider is
+        /// disposed; <see langword="false"/> if the caller retains ownership of
+        /// <paramref name="handler"/>.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="handler"/> is <see langword="null"/>.
+        /// </exception>
+        public WebHdfsFileProvider(
+            Uri nameNodeUri,
+            HttpMessageHandler handler,
+            bool disposeHandler)
+            : this(nameNodeUri, TimeSpan.FromSeconds(5), handler, disposeHandler)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WebHdfsFileProvider"/> class with specified
+        /// polling interval and a caller-supplied <see cref="HttpMessageHandler"/>.
+        /// </summary>
+        /// <param name="nameNodeUri">
+        /// The URI of the HDFS NameNode, including protocol, host and port (e.g.,
+        /// http://namenode:9870).
+        /// </param>
+        /// <param name="defaultPollingInterval">
+        /// The default interval for polling file changes when watching files.
+        /// </param>
+        /// <param name="handler">
+        /// The <see cref="HttpMessageHandler"/> used to create the provider's shared
+        /// <see cref="HttpClient"/>.
+        /// </param>
+        /// <param name="disposeHandler">
+        /// <see langword="true"/> to dispose <paramref name="handler"/> when this provider is
+        /// disposed; <see langword="false"/> if the caller retains ownership of
+        /// <paramref name="handler"/>. Defaults to <see langword="true"/>.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="handler"/> is <see langword="null"/>.
+        /// </exception>
+        public WebHdfsFileProvider(
+            Uri nameNodeUri,
+            TimeSpan defaultPollingInterval,
+            HttpMessageHandler handler,
+            bool disposeHandler = true)
+            : this(
+                nameNodeUri,
+                defaultPollingInterval,
+                new HttpClient(
+                    handler ?? throw new ArgumentNullException(nameof(handler)),
+                    disposeHandler),
+                disposeClient: true)
+        {
         }
 
         /// <summary>
@@ -78,7 +217,11 @@ namespace WebHdfs.Extensions.FileProviders
         /// <inheritdoc/>
         public IDirectoryContents GetDirectoryContents(string subpath)
         {
-            var directoryInfo = new WebHdfsFileInfo(this.NameNodeUri, subpath);
+            var directoryInfo = new WebHdfsFileInfo(
+                this.NameNodeUri,
+                subpath,
+                this.httpClient,
+                ownsHttpClient: false);
             if (directoryInfo.Exists && directoryInfo.IsDirectory)
             {
                 return new WebHdfsDirectoryContents(directoryInfo);
@@ -92,7 +235,11 @@ namespace WebHdfs.Extensions.FileProviders
         /// <inheritdoc/>
         public IFileInfo GetFileInfo(string subpath)
         {
-            return new WebHdfsFileInfo(this.NameNodeUri, subpath);
+            return new WebHdfsFileInfo(
+                this.NameNodeUri,
+                subpath,
+                this.httpClient,
+                ownsHttpClient: false);
         }
 
         /// <inheritdoc/>
@@ -146,6 +293,34 @@ namespace WebHdfs.Extensions.FileProviders
                 return new PollingFileChangeToken(
                     (WebHdfsFileInfo)this.GetFileInfo(filter),
                     pollingInterval);
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            this.Dispose(disposing: true);
+            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>
+        /// Performs application-defined tasks associated with freeing, releasing, or resetting
+        /// unmanaged resources.
+        /// </summary>
+        /// <param name="disposing">
+        /// <see langword="true"/> to release both managed and unmanaged resources;
+        /// <see langword="false"/> to release only unmanaged resources.
+        /// </param>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (!this.disposedValue)
+            {
+                if (disposing && this.ownsHttpClient)
+                {
+                    this.httpClient.Dispose();
+                }
+
+                this.disposedValue = true;
             }
         }
     }

@@ -8,6 +8,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Text.Json;
 using Microsoft.Extensions.FileProviders;
 using WebHdfs.Extensions.FileProviders.Models;
@@ -53,15 +54,19 @@ namespace WebHdfs.Extensions.FileProviders
                     .GetProperty("FileStatuses")
                     .GetProperty("FileStatus");
 
-                var fileStatuses = JsonSerializer.Deserialize<WebHdfsFileStatus[]>(
-                    fileStatusArray.GetRawText());
+                var fileStatuses = JsonSerializer.Deserialize(
+                    fileStatusArray.GetRawText(),
+                    WebHdfsJsonSerializerContext.Default.WebHdfsFileStatusArray);
 
+                bool shareHttpClient = !this.directoryInfo.OwnsHttpClient;
                 return (fileStatuses ?? Array.Empty<WebHdfsFileStatus>()).Select(
                     s => new WebHdfsFileInfo(
                         this.directoryInfo.NameNodeUri,
                         Path.Combine(
                             this.directoryInfo.RelativePath, s.PathSuffix ?? string.Empty),
-                        s) as IFileInfo).GetEnumerator();
+                        s,
+                        shareHttpClient ? this.directoryInfo.HttpClient : new HttpClient(),
+                        ownsHttpClient: !shareHttpClient) as IFileInfo).GetEnumerator();
             }
         }
 
