@@ -16,10 +16,13 @@ internal sealed class V2RunFixture : IDisposable
 
     public string Goal => Path.Combine(_root, "goal.md");
 
-    public async Task PrepareAsync(string additionalYaml = "")
+    public async Task PrepareAsync(string additionalYaml = "", bool autoCrlf = false)
     {
         Directory.CreateDirectory(Repository);
         await GitAsync("init", "--initial-branch=main").ConfigureAwait(false);
+        // The host and the fixture must interpret files in this repository the same way.
+        await GitAsync("config", "--local", "core.autocrlf", autoCrlf ? "true" : "false")
+            .ConfigureAwait(false);
         await GitAsync("config", "user.name", "LiteAgensh Tests").ConfigureAwait(false);
         await GitAsync("config", "user.email", "tests@example.invalid").ConfigureAwait(false);
         await File.WriteAllTextAsync(Path.Combine(Repository, "seed.txt"), "original\n")

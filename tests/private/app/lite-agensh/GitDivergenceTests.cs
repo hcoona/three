@@ -6,10 +6,12 @@ namespace LiteAgensh.Tests;
 public sealed class GitDivergenceTests
 {
     [TestMethod]
-    public async Task DivergentConflictsLeaveTargetAndCheckTreeUsable()
+    [DataRow(false, DisplayName = "Conflicting merge leaves a clean LF worktree")]
+    [DataRow(true, DisplayName = "Conflicting merge leaves a clean CRLF worktree")]
+    public async Task DivergentConflictsLeaveTargetAndCheckTreeUsable(bool autoCrlf)
     {
         using var fixture = new V2RunFixture();
-        await fixture.PrepareAsync().ConfigureAwait(false);
+        await fixture.PrepareAsync(autoCrlf: autoCrlf).ConfigureAwait(false);
         var initialized = await fixture.InitAsync().ConfigureAwait(false);
         Assert.IsTrue(initialized.Ok, initialized.Message);
         var run = RunContext.Open(fixture.State);
