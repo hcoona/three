@@ -10,6 +10,9 @@ on:
       - 'Directory.Build.*'
       - 'Directory.Packages.props'
       - 'eng/scripts/tla.py'
+      - 'eng/linter/TlaSanyCheck.java'
+      - 'eng/scripts/locked_tool_versions.py'
+      - 'eng/dotnet-frameworks/mise.*'
       - 'mise.toml'
       - 'mise.lock'
   push:
@@ -22,6 +25,9 @@ on:
       - 'Directory.Build.*'
       - 'Directory.Packages.props'
       - 'eng/scripts/tla.py'
+      - 'eng/linter/TlaSanyCheck.java'
+      - 'eng/scripts/locked_tool_versions.py'
+      - 'eng/dotnet-frameworks/mise.*'
       - 'mise.toml'
       - 'mise.lock'
 
@@ -40,10 +46,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Read the locked .NET frameworks
+        id: tools
+        run: python3 eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-          dotnet-version: '10.0.x'
+          dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
       - name: Install pinned verification tools
         run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools"
       - name: Verify temporal refinements and compiled C# transitions

@@ -10,15 +10,22 @@ trap 'rm -rf "$work"' EXIT
 
 dotnet run --project "$proofs/LiteAgensh.Proofs.csproj" -- "$app/Kernel/Transitions.cs" "$work"
 cp "$app"/specs/*.tla "$work/"
+sany="$work/sany"
+sany_modules=()
 for module in "$proofs"/*.tlaps; do
-  cp "$module" "$work/$(basename "$module" .tlaps).tla"
+  name="$(basename "$module" .tlaps).tla"
+  cp "$module" "$work/$name"
+  sany_modules+=("$sany/$name")
 done
 cd "$work"
 
 prover="$tools/tlapm/bin/tlapm"
 test "$("$prover" --version)" = e4d66f4
+mkdir "$sany"
+cp "$work"/*.tla "$("$prover" --where)"/*.tla "$sany/"
+python3 "$app/../../../../eng/scripts/tla.py" sany -- "${sany_modules[@]}"
 for module in "$proofs"/*.tlaps; do
-  "$prover" --strict --threads 2 "$(basename "$module" .tlaps).tla"
+  "$prover" --strict --threads 2 --stretch 2 "$(basename "$module" .tlaps).tla"
 done
 
 pal="$tools/pal-csharp"

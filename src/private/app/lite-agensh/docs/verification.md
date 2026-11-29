@@ -6,14 +6,15 @@ boundaries of the same runtime. CI runs the proofs, all seven model configuratio
 
 ## Reproduce
 
-From the repository root, with Git, curl, the repository .NET SDK
+From the repository root, with Git, curl, mise, the repository .NET SDK
 and the .NET 10 runtime installed:
 
 ```sh
 app=src/private/app/lite-agensh
 tools="$HOME/.cache/lite-agensh-proof"
+mise install --locked java github:tlaplus/tlaplus
 bash "$app/verification/install.sh" "$tools"
-bash "$app/verification/verify.sh" "$tools"
+mise exec -- bash "$app/verification/verify.sh" "$tools"
 dotnet test --project tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
 ```
 
@@ -22,7 +23,7 @@ builds PAL-CS from a fixed Git commit. The runner translates the production
 file, checks translation diagnostics, enumerates its methods, and asks F\* to
 verify each generated Pulse implementation. In a separate temporary directory
 it materializes the `.tlaps` proof modules with their TLA+ module names and
-runs TLAPS in strict mode with a fresh proof cache. This gives proofs access
+runs SANY on the entire proof set, then TLAPS in strict mode with a fresh proof cache. This gives proofs access
 to the prover's standard library. The six executable model modules continue
 to use the repository's locked SANY and TLC toolchain.
 
@@ -39,15 +40,47 @@ done
 
 ## Evidence by boundary
 
-| Boundary            | Checked statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Observation         | The [stream proof](../verification/CausalStreamProof.tlaps) establishes inductive cursor coherence and maps every concrete stream step and stutter to the atomic observation protocol under the model's peer domain.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Workspace           | The [CAS proof](../verification/WorkspaceCasProof.tlaps) maps prepared updates, concurrent target advancement, both recovery windows and ancestry-based completion to the atomic workspace interpretation. The [workspace safety proof](../verification/WorkspaceCasSafetyProof.tlaps) establishes those premises by induction and proves that the full concrete safety specification implements atomic workspace safety.                                                                                                                                                                                                                                                                                                                                 |
-| Epoch               | The [epoch proof](../verification/EpochLifecycleRefinementProof.tlaps) proves initialization, preservation of the running-peer invariant, and a matching abstract action or stutter for every lifecycle step.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Process scopes      | The [scope proof](../verification/OsScopeRefinementProof.tlaps) proves the Tier 2 safety specification implements the Tier 1 lifecycle safety specification under the published scope-name assumptions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Composition         | The [lifecycle](../verification/OrganizationRefinementProof.tlaps), [stream](../verification/OrganizationStreamProof.tlaps) and [workspace](../verification/OrganizationWorkspaceProof.tlaps) proofs project every combined scheduler action onto the corresponding component safety protocol. The [turn proof](../verification/OrganizationTurnProof.tlaps) maps a completed turn to the atomic publication of its cursor and cost. The [crash proof](../verification/OrganizationWorkspaceAtomicProof.tlaps) maps crash and recovery to the atomic workspace interpretation. The two composed TLC configurations additionally check all three plane projections, the atomic organization specification and settlement under their fairness assumptions. |
-| Component contracts | [The bridge proof](../verification/KernelRefinementProof.tlaps) uses PAL postconditions read directly from the shipping class. It relates token reservation, fencing, cursor decisions, metering, admission, Git precommit and the final verdict to their TLA+ definitions. Pulse checks those actual C# method bodies with signed 64-bit arithmetic.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Adapter execution   | [Controlled scenarios](../../../../../tests/private/app/lite-agensh/) exercise real WAL transactions, Git ref locks, Git ancestry, the CLI, stdio MCP, process containment and recovery. A controlled provider supplies session events and cumulative costs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+- **System safety.** Under the organization parameters, every reachable
+  scheduler step either performs one atomic organization action or leaves
+  its abstract state unchanged. The proof covers the coupled publication of
+  a turn's acknowledgments and cost, and the crash that can clear a pending
+  integration request.
+  [Reachable states](../verification/OrganizationReachabilityProof.tlaps) ·
+  [Whole-system safety theorem](../verification/OrganizationSafetyProof.tlaps) ·
+  [Turn actions](../verification/OrganizationTurnProof.tlaps) ·
+  [Crash and recovery actions](../verification/OrganizationWorkspaceAtomicProof.tlaps)
+- **Composition.** Each combined scheduler action projects onto each
+  component protocol. The two organization TLC configurations also check
+  refinement of the abstract fairness specification and eventual settlement.
+  [Lifecycle projection](../verification/OrganizationRefinementProof.tlaps) ·
+  [Stream projection](../verification/OrganizationStreamProof.tlaps) ·
+  [Workspace projection](../verification/OrganizationWorkspaceProof.tlaps)
+- **Observation.** Cursor coherence is inductive. A completed turn adds the
+  visible indices to the abstract acknowledgment set, including immediate
+  messages received after the turn started.
+  [Stream safety theorem](../verification/CausalStreamProof.tlaps)
+- **Workspace.** The prepared Git update is the integration commit point.
+  The invariants cover changes to the target, both crash windows and the
+  ancestry test that determines the recovered proposal status.
+  [CAS and recovery actions](../verification/WorkspaceCasProof.tlaps) ·
+  [Workspace safety theorem](../verification/WorkspaceCasSafetyProof.tlaps)
+- **Epoch and process scopes.** Every lifecycle step preserves the
+  running-peer invariant and matches an abstract action or stutter. The
+  process-scope model implements the lifecycle safety protocol under the
+  published scope-name assumptions.
+  [Epoch safety](../verification/EpochLifecycleRefinementProof.tlaps) ·
+  [Process-scope safety](../verification/OsScopeRefinementProof.tlaps)
+- **C# component contracts.** The bridge reads PAL postconditions from the
+  shipping class. TLAPS relates its channel tokens, cursor decisions,
+  metering, admission, Git precommit and final verdict to TLA+ actions.
+  Pulse checks the translation of the eight methods compiled into the
+  executable, including their signed 64-bit arithmetic.
+  [Contract bridge](../verification/KernelRefinementProof.tlaps) ·
+  [Shipping transitions](../Kernel/Transitions.cs)
+- **Adapter execution.** Controlled scenarios exercise real WAL transactions,
+  Git ref locks and ancestry, the CLI, stdio MCP, process containment and
+  recovery. A controlled provider supplies session events and cumulative costs.
+  [Scenarios](../../../../../tests/private/app/lite-agensh/)
 
 ### How an implementation step becomes visible
 
