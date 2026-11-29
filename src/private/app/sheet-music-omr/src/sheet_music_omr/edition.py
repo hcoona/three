@@ -228,7 +228,13 @@ def _apply_marker_resolutions_to_system(  # noqa: C901, PLR0912
     if not isinstance(reparsed, SystemDocument):
         msg = "marker resolution did not produce a SystemDocument"
         raise TypeError(msg)
-    return reparsed
+    return replace(
+        reparsed,
+        blocks=tuple(
+            replace(r_blk, options=orig_blk.options)
+            for orig_blk, r_blk in zip(doc.blocks, reparsed.blocks, strict=True)
+        ),
+    )
 
 
 def _rebind_system_header_and_carry(

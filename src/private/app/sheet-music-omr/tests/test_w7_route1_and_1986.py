@@ -695,12 +695,12 @@ def test_copilot_review_regressions_key_reset_tremolo_and_hairpin() -> None:
             "m 2\n1.1: D4/2[up]\n2.1: G2/2[up]"
         ),
     )
-    # System 1 has explicit key=0 reset on m 3 while old header was key: 0:
+    # System 1 has explicit key=0 reset AND a review marker on m 3:
     s1_reset = _sys_doc(
         page=1,
         system=2,
         carry_in_json=c1,
-        body="m 3 key=0 right=final\n1.1: F4/2[up]\n2.1: C3/2[up]",
+        body="m 3 key=0 right=final\n1.1: ?(1/2)\n2.1: C3/2[up]",
     )
     p0 = FirstReading.from_system_texts([s0_orig, s1_reset])
     s0_key1 = _sys_doc(
@@ -712,7 +712,11 @@ def test_copilot_review_regressions_key_reset_tremolo_and_hairpin() -> None:
             "m 2 key=1\n1.1: G4/2[up]\n2.1: G2/2[up]"
         ),
     )
-    rebound = rebind_score_edition(p0, system_replacements={0: s0_key1})
+    rebound = rebind_score_edition(
+        p0,
+        system_replacements={0: s0_key1},
+        marker_resolutions={(1, 3, 1, 1, 0): "F4/2[up]"},
+    )
     assert rebound.status is AssemblyStatus.SUCCESS
     assert rebound.musicxml_text is not None
     # Explicit key=0 in m 3 must survive rebinding when incoming key becomes 1:
