@@ -2333,6 +2333,66 @@ def run_w6_traindev_replay_and_preregister(  # noqa: C901, PLR0912, PLR0913, PLR
         shutil.rmtree(scratch, ignore_errors=True)
 
 
+def _locate_private_xml_stat_only(  # noqa: C901, PLR0913
+    recorded: str,
+    gid: str,
+    kind: Literal["accepted", "draft"],
+    *,
+    base: Path,
+    gold_cache_dir: Path | None,
+    immich_dir: Path,
+    ws_map: Mapping[int, str],
+) -> Path:
+    """Locate a relocated private XML via stat-only checks (zero file reads)."""
+    raw_p = Path(recorded)
+    candidates: list[Path] = [raw_p]
+    parts = raw_p.parts
+    if "gold-cache" in parts:
+        idx = parts.index("gold-cache")
+        gc_root = (
+            gold_cache_dir
+            if gold_cache_dir is not None
+            else base / "gold-cache"
+        )
+        candidates.append(gc_root.joinpath(*parts[idx + 1 :]))
+    if "immich-20261031" in parts:
+        idx = parts.index("immich-20261031")
+        candidates.append(base.joinpath(*parts[idx:]))
+        if immich_dir.name == "score-transcription-immich-20261031" and (
+            idx + 1 < len(parts)
+            and parts[idx + 1] == "score-transcription-immich-20261031"
+        ):
+            candidates.append(immich_dir.joinpath(*parts[idx + 2 :]))
+    if gold_cache_dir is not None:
+        candidates.append(gold_cache_dir / gid / f"{kind}.musicxml")
+    if kind == "accepted":
+        candidates.extend(
+            (
+                base / "gold-cache" / f"{gid}.xml",
+                base / "gold-cache" / f"{gid}.musicxml",
+                base / "gold-cache" / gid / "accepted.musicxml",
+            )
+        )
+    ws_rel = ws_map.get(int(gid.split("-", 1)[1]), "")
+    if ws_rel:
+        sub_rels = (
+            ("accepted.musicxml",)
+            if kind == "accepted"
+            else ("build-01/score.musicxml", "draft.musicxml")
+        )
+        for imm_sub in (
+            immich_dir / "score-transcription-immich-20261031" / ws_rel,
+            immich_dir / ws_rel,
+        ):
+            for sub_rel in sub_rels:
+                candidates.append(imm_sub / sub_rel)
+    for p_try in candidates:
+        if p_try.is_file():
+            return p_try
+    msg = f"missing relocated {kind} XML before TEST reservation for {gid}"
+    raise StopConditionError(msg)
+
+
 def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     downloads_dir: Path,
     run_dir: Path,
@@ -2420,6 +2480,39 @@ def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     t01_join = extract_t01_archive_join(
         t01_reports, eff_immich, ws_map, measure_counts_all
     )
+    # Stat-only existence check on all 7 TEST XML pairs & 23 page PNGs BEFORE
+    # reserving (zero TEST file reads!)
+    base_dir = downloads.parent
+    stat_accepted: dict[str, Path] = {}
+    stat_draft: dict[str, Path] = {}
+    for pm in sorted(test_pieces, key=lambda x: str(x["gold_id"])):
+        gid = str(pm["gold_id"])
+        stat_accepted[gid] = _locate_private_xml_stat_only(
+            str(pm["accepted_xml_path"]),
+            gid,
+            "accepted",
+            base=base_dir,
+            gold_cache_dir=gold_cache_dir,
+            immich_dir=immich_dir,
+            ws_map=ws_map,
+        )
+        stat_draft[gid] = _locate_private_xml_stat_only(
+            str(pm["initial_draft_path"]),
+            gid,
+            "draft",
+            base=base_dir,
+            gold_cache_dir=gold_cache_dir,
+            immich_dir=immich_dir,
+            ws_map=ws_map,
+        )
+        for pg_rec in pm["pages"]:
+            pg_i = int(pg_rec["page_index"])
+            if not (s0_dir / "pages" / f"{gid}-p{pg_i:02d}.png").is_file():
+                msg = (
+                    "missing TEST page PNG before reservation: "
+                    f"{gid}-p{pg_i:02d}"
+                )
+                raise StopConditionError(msg)
 
     # Atomically reserve and fsync Slice B ledger + w2-touch-log.jsonl
     # BEFORE hashing/opening any TEST page PNG or MusicXML!
@@ -2478,59 +2571,13 @@ def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
             else venv_python_path(downloads / "w6-gpu-venv")
         )
 
-        # Resolve relocated accepted_xml_path / initial_draft_path strictly per
-        # piece without scanning unrelated private XML files!
-        def _resolve_private_xml(
-            recorded: str, gid: str, kind: str, target_sha: str
-        ) -> Path:
-            candidates = [Path(recorded)]
-            if gold_cache_dir is not None:
-                candidates.append(gold_cache_dir / gid / f"{kind}.musicxml")
-            base = downloads.parent
-            if kind == "accepted":
-                candidates.extend(
-                    (
-                        base / "gold-cache" / f"{gid}.xml",
-                        base / "gold-cache" / f"{gid}.musicxml",
-                        base / "gold-cache" / gid / "accepted.musicxml",
-                    )
-                )
-            ws_rel = ws_map.get(int(gid.split("-", 1)[1]), "")
-            if ws_rel:
-                sub_rels = (
-                    ("accepted.musicxml",)
-                    if kind == "accepted"
-                    else ("build-01/score.musicxml", "draft.musicxml")
-                )
-                for imm_sub in (
-                    immich_dir / "score-transcription-immich-20261031" / ws_rel,
-                    immich_dir / ws_rel,
-                ):
-                    for sub_rel in sub_rels:
-                        candidates.append(imm_sub / sub_rel)
-            for p_try in candidates:
-                if p_try.is_file() and sha256_file(p_try) == target_sha:
-                    return p_try
-            msg = f"cannot locate SHA-256-verified {kind} XML for {gid}"
-            raise StopConditionError(msg)
-
         accepted_paths: dict[str, Path] = {}
         draft_paths: dict[str, Path] = {}
         page_items: list[tuple[str, int, bytes]] = []
         for pm in sorted(test_pieces, key=lambda x: str(x["gold_id"])):
             gid = str(pm["gold_id"])
-            acc_p = _resolve_private_xml(
-                str(pm["accepted_xml_path"]),
-                gid,
-                "accepted",
-                str(pm["accepted_xml_sha256"]),
-            )
-            drf_p = _resolve_private_xml(
-                str(pm["initial_draft_path"]),
-                gid,
-                "draft",
-                str(pm["initial_draft_sha256"]),
-            )
+            acc_p = stat_accepted[gid]
+            drf_p = stat_draft[gid]
             if sha256_file(acc_p) != pm["accepted_xml_sha256"]:
                 msg = f"{gid} accepted XML SHA-256 mismatch before TEST run"
                 raise StopConditionError(msg)
