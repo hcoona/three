@@ -1,0 +1,242 @@
+------------------- MODULE OrganizationWorkspaceAtomicProof -------------------
+EXTENDS AgenshOrganization, TLAPS
+
+WP == INSTANCE WorkspaceCasSafetyProof WITH controllerUp <- WsControllerUp
+
+WorkspaceParameters ==
+    /\ Peers # {}
+    /\ MaxPeerCommits \in Nat /\ MaxPeerCommits >= 2
+    /\ MaxProposals \in Nat /\ MaxProposals >= 1
+    /\ AllowExternalAdvance \in BOOLEAN /\ RequirePeerReview \in BOOLEAN
+
+THEOREM WorkspaceProtectedDiffExamples ==
+    /\ ~WP!ProtectedDiff({"p1", "p2"}, [p1 |-> 0, p2 |-> 0], [p1 |-> 0, p2 |-> 0])
+    /\ WP!ProtectedDiff({"p1", "p2"}, [p1 |-> 0, p2 |-> 0], [p1 |-> 1, p2 |-> 0])
+BY SMT DEF WP!ProtectedDiff
+
+THEOREM WorkspaceImagesAgree ==
+    /\ WP!MappedProposals = WorkspacePlane!MappedProposals
+    /\ WP!MappedProposals' = WorkspacePlane!MappedProposals'
+    /\ WP!vars = WorkspacePlane!vars
+    /\ WP!vars' = WorkspacePlane!vars'
+BY SMT DEF WP!MappedProposals, WorkspacePlane!MappedProposals, WP!vars,
+           WorkspacePlane!vars, WP!dagVars, WorkspacePlane!dagVars
+
+THEOREM AtomicWorkspaceFramesAgree ==
+    UNCHANGED WP!HighWorkspace!workspaceVars <=> UNCHANGED HighOrg!workspaceVars
+BY WorkspaceImagesAgree, SMT DEF WP!HighWorkspace!workspaceVars, HighOrg!workspaceVars
+
+THEOREM AtomicRejectRequestAgrees ==
+    \A id : WP!HighWorkspace!AtomicRejectRequest(id) <=> HighOrg!AtomicRejectRequest(id)
+BY WorkspaceImagesAgree, SMT DEF WP!HighWorkspace!AtomicRejectRequest, HighOrg!AtomicRejectRequest
+
+THEOREM AtomicWorkspaceMovesAgree ==
+    WP!HighWorkspace!WorkspaceNext <=> HighOrg!WorkspaceNext
+BY WorkspaceImagesAgree, SMT DEF WP!HighWorkspace!WorkspaceNext, HighOrg!WorkspaceNext,
+    WP!HighWorkspace!AtomicAuthorCommit, HighOrg!AtomicAuthorCommit,
+    WP!HighWorkspace!AtomicPeerSyncMerge, HighOrg!AtomicPeerSyncMerge,
+    WP!HighWorkspace!AtomicOpenProposal, HighOrg!AtomicOpenProposal,
+    WP!HighWorkspace!AtomicUpdateProposalHead, HighOrg!AtomicUpdateProposalHead,
+    WP!HighWorkspace!AtomicSetApproval, HighOrg!AtomicSetApproval,
+    WP!HighWorkspace!AtomicRequestIntegration, HighOrg!AtomicRequestIntegration,
+    WP!HighWorkspace!AtomicRejectRequest, HighOrg!AtomicRejectRequest,
+    WP!HighWorkspace!AtomicIntegrate, HighOrg!AtomicIntegrate,
+    WP!HighWorkspace!AtomicExternalAdvance, HighOrg!AtomicExternalAdvance,
+    WP!HighWorkspace!ApprovalSatisfied, HighOrg!ApprovalSatisfied,
+    WP!HighWorkspace!BaseCid, HighOrg!BaseCid
+
+THEOREM WorkspacePlaneRecordsAgree ==
+    /\ WorkspacePlane!IdleEval = WP!IdleEval
+    /\ WorkspacePlane!dagVars = WP!dagVars
+    /\ WorkspacePlane!dagVars' = WP!dagVars'
+    /\ \A row, touches : WorkspacePlane!ApprovalSatisfied(row, touches) <=> WP!ApprovalSatisfied(row, touches)
+BY SMT DEF WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid, WorkspacePlane!dagVars,
+           WP!dagVars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied
+
+THEOREM WorkspacePlanePrecommitAgrees ==
+    ASSUME NEW passed \in BOOLEAN
+    PROVE WorkspacePlane!CompleteVerificationAndPreCommit(passed) <=> WP!CompleteVerificationAndPreCommit(passed)
+<1>1. CASE WorkspacePlane!CompleteVerificationAndPreCommit(passed)
+    BY <1>1, WorkspacePlaneRecordsAgree, SMT
+        DEF WorkspacePlane!CompleteVerificationAndPreCommit, WP!CompleteVerificationAndPreCommit
+<1>2. CASE WP!CompleteVerificationAndPreCommit(passed)
+    BY <1>2, WorkspacePlaneRecordsAgree, SMT
+        DEF WorkspacePlane!CompleteVerificationAndPreCommit, WP!CompleteVerificationAndPreCommit
+<1>3. CASE ~WorkspacePlane!CompleteVerificationAndPreCommit(passed) /\ ~WP!CompleteVerificationAndPreCommit(passed)
+    BY <1>3, SMT
+<1> QED BY <1>1, <1>2, <1>3, SMT
+
+THEOREM WorkspacePlaneSettlementAgrees ==
+    WorkspacePlane!CompleteMetadataPostCas <=> WP!CompleteMetadataPostCas
+BY WorkspacePlaneRecordsAgree, SMT DEF WorkspacePlane!CompleteMetadataPostCas, WP!CompleteMetadataPostCas
+
+THEOREM WorkspacePlaneStepsAgree ==
+    WorkspacePlane!Next <=> WP!Next
+<1>1. (\E p \in Peers : WorkspacePlane!AuthorCommit(p)) <=> (\E p \in Peers : WP!AuthorCommit(p))
+    BY SMT DEF WorkspacePlane!AuthorCommit, WP!AuthorCommit, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>2. (\E p \in Peers : WorkspacePlane!PeerSyncMerge(p)) <=> (\E p \in Peers : WP!PeerSyncMerge(p))
+    BY SMT DEF WorkspacePlane!PeerSyncMerge, WP!PeerSyncMerge, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>3. (\E p \in Peers : WorkspacePlane!OpenProposal(p)) <=> (\E p \in Peers : WP!OpenProposal(p))
+    BY SMT DEF WorkspacePlane!OpenProposal, WP!OpenProposal, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>4. (\E p \in Peers, id \in 1..MaxProposals : WorkspacePlane!UpdateProposalHead(p,id)) <=> (\E p \in Peers, id \in 1..MaxProposals : WP!UpdateProposalHead(p,id))
+    BY SMT DEF WorkspacePlane!UpdateProposalHead, WP!UpdateProposalHead, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>5. (\E p \in Peers, id \in 1..MaxProposals : WorkspacePlane!ApproveProposal(p,id)) <=> (\E p \in Peers, id \in 1..MaxProposals : WP!ApproveProposal(p,id))
+    BY SMT DEF WorkspacePlane!ApproveProposal, WP!ApproveProposal, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>6. (\E p \in Peers, id \in 1..MaxProposals : WorkspacePlane!RevokeApproval(p,id)) <=> (\E p \in Peers, id \in 1..MaxProposals : WP!RevokeApproval(p,id))
+    BY SMT DEF WorkspacePlane!RevokeApproval, WP!RevokeApproval, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>7. (\E p \in Peers, id \in 1..MaxProposals : WorkspacePlane!RequestIntegration(p,id)) <=> (\E p \in Peers, id \in 1..MaxProposals : WP!RequestIntegration(p,id))
+    BY SMT DEF WorkspacePlane!RequestIntegration, WP!RequestIntegration, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>8. (\E id \in 1..MaxProposals, m \in BOOLEAN, t \in BOOLEAN : WorkspacePlane!BeginEvaluation(id,m,t)) <=> (\E id \in 1..MaxProposals, m \in BOOLEAN, t \in BOOLEAN : WP!BeginEvaluation(id,m,t))
+    BY SMT DEF WorkspacePlane!BeginEvaluation, WP!BeginEvaluation, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>9. (\E passed \in BOOLEAN : WorkspacePlane!CompleteVerificationAndPreCommit(passed))
+       <=> (\E passed \in BOOLEAN : WP!CompleteVerificationAndPreCommit(passed))
+    BY WorkspacePlanePrecommitAgrees, SMT
+<1>10. (\E sub \in BOOLEAN : WorkspacePlane!OutOfBandTargetAdvance(sub)) <=> (\E sub \in BOOLEAN : WP!OutOfBandTargetAdvance(sub))
+    BY SMT DEF WorkspacePlane!OutOfBandTargetAdvance, WP!OutOfBandTargetAdvance, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>11. WorkspacePlane!ExecuteArtifactCas <=> WP!ExecuteArtifactCas
+    BY SMT DEF WorkspacePlane!ExecuteArtifactCas, WP!ExecuteArtifactCas, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>12. WorkspacePlane!CompleteMetadataPostCas <=> WP!CompleteMetadataPostCas
+    BY WorkspacePlaneSettlementAgrees
+<1>13. WorkspacePlane!CrashController <=> WP!CrashController
+    BY SMT DEF WorkspacePlane!CrashController, WP!CrashController, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>14. WorkspacePlane!RecoverAndReconcileStores <=> WP!RecoverAndReconcileStores
+    BY SMT DEF WorkspacePlane!RecoverAndReconcileStores, WP!RecoverAndReconcileStores, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1>15. WorkspacePlane!TerminalQuiescent <=> WP!TerminalQuiescent
+    BY SMT DEF WorkspacePlane!TerminalQuiescent, WP!TerminalQuiescent, WorkspacePlane!dagVars, WP!dagVars,
+               WorkspacePlane!vars, WP!vars, WorkspacePlane!ApprovalSatisfied, WP!ApprovalSatisfied,
+               WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8,
+           <1>9, <1>10, <1>11, <1>12, <1>13, <1>14, <1>15, SMT DEF WorkspacePlane!Next, WP!Next
+
+THEOREM WorkspaceStepProjectsAtomic ==
+    ASSUME WorkspaceParameters, WP!ProofFacts, [WorkspacePlane!Next]_WorkspacePlane!vars
+    PROVE  [HighOrg!WorkspaceNext]_HighOrg!workspaceVars
+<1>1. CASE WorkspacePlane!Next
+    <2>1. WP!Next
+        BY <1>1, WorkspacePlaneStepsAgree, SMT
+    <2>2. WP!ProjectedStep
+        BY <2>1, WP!ModelStepRefines, WorkspaceProtectedDiffExamples, SMT DEF WorkspaceParameters
+    <2> QED BY <2>2, AtomicWorkspaceMovesAgree, AtomicWorkspaceFramesAgree, SMT DEF WP!ProjectedStep
+<1>2. CASE UNCHANGED WorkspacePlane!vars
+    <2>1. UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
+        BY <1>2, SMT DEF WorkspacePlane!vars, WorkspacePlane!dagVars, workspaceOnlyVars
+    <2> QED BY <2>1, SMT DEF workspaceOnlyVars, HighOrg!workspaceVars, WorkspacePlane!MappedProposals
+<1> QED BY <1>1, <1>2
+
+THEOREM UnchangedWorkspaceImage ==
+    ASSUME UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
+    PROVE UNCHANGED HighOrg!workspaceVars
+BY SMT DEF workspaceOnlyVars, HighOrg!workspaceVars, WorkspacePlane!MappedProposals
+
+THEOREM WorkspaceRecoveryProjects ==
+    ASSUME WorkspaceParameters, WP!ProofFacts, WorkspacePlane!RecoverAndReconcileStores
+    PROVE  UNCHANGED HighOrg!workspaceVars
+<1>1. WP!RecoverAndReconcileStores
+    BY SMT DEF WP!RecoverAndReconcileStores, WorkspacePlane!RecoverAndReconcileStores, WP!dagVars, WorkspacePlane!dagVars
+<1>2. proposals \in Seq(WP!RowSet) /\ WsControllerUp \in BOOLEAN
+    BY SMT DEF WP!ProofFacts, WP!ProposalStorage, WP!ControllerFacts
+<1> QED BY <1>1, <1>2, WP!RecoveryStutters, AtomicWorkspaceFramesAgree, WorkspaceProtectedDiffExamples, SMT
+           DEF WorkspaceParameters
+
+THEOREM RecoveryPreservesAtomicWorkspace ==
+    ASSUME WorkspaceParameters, WP!ProofFacts, ComposedActivateEpoch \/ ComposedSettleCrashedOrganization
+    PROVE UNCHANGED HighOrg!workspaceVars
+<1>1. CASE ComposedSettleCrashedOrganization
+    BY <1>1, WorkspaceRecoveryProjects, SMT DEF ComposedSettleCrashedOrganization
+<1>2. CASE ComposedActivateEpoch /\ runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"}
+    BY <1>2, WorkspaceRecoveryProjects, SMT DEF ComposedActivateEpoch
+<1>3. CASE ComposedActivateEpoch /\ ~(runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"})
+    <2>1. UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
+        BY <1>3, SMT DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, WsControllerUp
+    <2> QED BY <2>1, UnchangedWorkspaceImage
+<1> QED BY <1>1, <1>2, <1>3, SMT
+
+THEOREM CrashUpdatesAtomicWorkspace ==
+    ASSUME WorkspaceParameters, WP!ProofFacts, phase \in LifecyclePlane!Phases, ComposedCrashController
+    PROVE  UNCHANGED HighOrg!workspaceVars \/
+           \E id \in 1..Len(WorkspacePlane!MappedProposals) : HighOrg!AtomicRejectRequest(id)
+<1>1. CASE phase \in {"Open", "Draining", "Settling"}
+    <2>1. WP!CrashController
+        BY <1>1, SMT DEF ComposedCrashController, WorkspacePlane!CrashController, WP!CrashController,
+                        WorkspacePlane!IdleEval, WP!IdleEval, WorkspacePlane!BaseCid, WP!BaseCid,
+                        WorkspacePlane!dagVars, WP!dagVars
+    <2>2. /\ proposals \in Seq(WP!RowSet)
+           /\ WsControllerUp = TRUE
+           /\ (WP!CommitRows = {} \/ \E id \in 1..Len(proposals) : WP!CommitRows = {id})
+        BY <2>1, SMT DEF WP!ProofFacts, WP!ProposalStorage, WP!ControllerFacts, WP!CrashController
+    <2>3. CASE WP!CommitRows = {}
+        BY <2>1, <2>2, <2>3, WP!CrashWithoutCommitStutters, AtomicWorkspaceFramesAgree, WorkspaceProtectedDiffExamples,
+               SMT DEF WorkspaceParameters
+    <2>4. CASE \E id \in 1..Len(proposals) : WP!CommitRows = {id}
+        <3>1. PICK id \in 1..Len(proposals) : WP!CommitRows = {id}
+            BY <2>4
+        <3>2. Len(WorkspacePlane!MappedProposals) = Len(proposals)
+            BY <2>2, WP!MapLen, WorkspaceImagesAgree, WorkspaceProtectedDiffExamples,
+                   SMT DEF WorkspaceParameters
+        <3>3. UNCHANGED WP!HighWorkspace!workspaceVars \/ WP!HighWorkspace!AtomicRejectRequest(id)
+            BY <2>1, <2>2, <3>1, WP!CrashWithCommitRefines, WorkspaceProtectedDiffExamples,
+                   SMT DEF WorkspaceParameters
+        <3> QED BY <3>1, <3>2, <3>3, AtomicWorkspaceFramesAgree, AtomicRejectRequestAgrees, SMT
+    <2> QED BY <2>2, <2>3, <2>4, SMT
+<1>2. CASE phase \notin {"Open", "Draining", "Settling"}
+    <2>1. phase \in {"Idle", "Quiescent"} /\ UNCHANGED phase
+        BY <1>2, SMT DEF LifecyclePlane!Phases, ComposedCrashController, LifecyclePlane!CrashController
+    <2>2. UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
+        BY <1>2, <2>1, SMT DEF ComposedCrashController, WsControllerUp
+    <2> QED BY <2>2, UnchangedWorkspaceImage, SMT
+<1> QED BY <1>1, <1>2
+
+THEOREM CrashLeavesAtomicStream ==
+    ASSUME ComposedCrashController
+    PROVE  UNCHANGED HighOrg!streamVars
+<1>1. UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>>
+    BY SMT DEF ComposedCrashController, LifecyclePlane!CrashController, streamOnlyVars
+<1>2. \A p \in Peers : StreamPlane!MappedAcked'[p] = StreamPlane!MappedAcked[p]
+    <2>1. ASSUME NEW p \in Peers PROVE StreamPlane!MappedAcked'[p] = StreamPlane!MappedAcked[p]
+        <3>1. \A i :
+               i \in StreamPlane!MappedAcked'[p] <=> i \in StreamPlane!MappedAcked[p]
+            BY <1>1, SMT DEF StreamPlane!MappedAcked, StreamPlane!VisibleTo, StreamPlane!AllTarget
+        <3> QED BY <3>1, SetExtensionality, SMT
+    <2> QED BY <2>1
+<1>3. UNCHANGED StreamPlane!MappedAcked
+    BY <1>2, SMT DEF StreamPlane!MappedAcked
+<1>4. UNCHANGED StreamPlane!MappedBootstrapped
+    BY <1>1, SMT DEF StreamPlane!MappedBootstrapped
+<1> QED BY <1>1, <1>3, <1>4, SMT DEF HighOrg!streamVars
+
+THEOREM ComposedCrashProjectsAtomic ==
+    ASSUME WorkspaceParameters, WP!ProofFacts, phase \in LifecyclePlane!Phases, ComposedCrashController
+    PROVE  HighOrg!AtomicCrash
+<1>1. /\ controllerActive /\ controllerActive' = FALSE
+       /\ UNCHANGED <<runEpoch, phase, stopReason, peerExec, meter, finalVerdict, cleaned>>
+    BY SMT DEF ComposedCrashController, LifecyclePlane!CrashController
+<1>2. UNCHANGED HighOrg!workspaceVars \/
+       \E id \in 1..Len(WorkspacePlane!MappedProposals) : HighOrg!AtomicRejectRequest(id)
+    BY CrashUpdatesAtomicWorkspace
+<1> QED BY <1>1, <1>2, CrashLeavesAtomicStream, SMT
+           DEF HighOrg!AtomicCrash, HighOrg!workspaceVars, HighOrg!AtomicRejectRequest
+=============================================================================

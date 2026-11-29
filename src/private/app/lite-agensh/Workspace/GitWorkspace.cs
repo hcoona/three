@@ -767,6 +767,8 @@ internal sealed class GitWorkspace(string repositoryPath)
 
         public void Prepare(IEnumerable<string> commands)
         {
+            // Git's update-ref protocol uses LF on every operating system.
+            process.StandardInput.NewLine = "\n";
             Send("start", "start: ok");
             foreach (var command in commands)
             {

@@ -206,9 +206,9 @@ LEMMA UnbindStep ==
     BY SMT, StableProjection DEF UnbindChannels
 <1> QED BY SMT, <1>1, <1>2
 
-LEMMA CommitStep ==
+LEMMA CommitObservation ==
     ASSUME StreamInv, NEW p \in Peers, NEW c, NEW sa, CommitTurn(p, c, sa)
-    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+    PROVE StreamInv' /\ HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
 <1>1. StreamInv'
     BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, CommitTurn, UnbindVal
 <1>2. /\ turnSnap[p] \in 0..Len(log)
@@ -241,12 +241,20 @@ LEMMA CommitStep ==
     <2> QED BY SMT, <2>6 DEF Updated, MappedAcked, Observed
 <1>4. MappedBootstrapped' = [MappedBootstrapped EXCEPT ![p] = TRUE]
     BY SMT DEF StreamInv, CursorState, CommitTurn, MappedBootstrapped
-<1>5. HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
-    BY SMT, <1>2, <1>3, <1>4 DEF HighStream!AtomicObserveTurn, CommitTurn,
-                                   VisibleTo, HighStream!VisibleTo, AllTarget, HighStream!AllTarget
-<1>6. HighStream!StreamNext
-    BY SMT, <1>2, <1>5, ObservedStreamStep
-<1> QED BY SMT, <1>1, <1>6
+<1> QED BY SMT, <1>1, <1>2, <1>3, <1>4
+    DEF HighStream!AtomicObserveTurn, CommitTurn, VisibleTo, HighStream!VisibleTo,
+        AllTarget, HighStream!AllTarget
+
+LEMMA CommitStep ==
+    ASSUME StreamInv, NEW p \in Peers, NEW c, NEW sa, CommitTurn(p, c, sa)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. StreamInv' /\ HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
+    BY SMT, CommitObservation
+<1>2. turnSnap[p] \in 0..Len(log) /\ inflightImm[p] \in turnSnap[p]..Len(log)
+    BY SMT, <1>1 DEF HighStream!AtomicObserveTurn
+<1>3. HighStream!StreamNext
+    BY SMT, <1>1, <1>2, ObservedStreamStep
+<1> QED BY SMT, <1>1, <1>3
 
 LEMMA StutterStep ==
     ASSUME StreamInv, UNCHANGED vars
