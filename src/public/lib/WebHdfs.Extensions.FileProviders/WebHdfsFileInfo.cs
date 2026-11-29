@@ -24,6 +24,7 @@ namespace WebHdfs.Extensions.FileProviders
     public class WebHdfsFileInfo : IFileInfo, IDisposable
     {
         private readonly HttpClient httpClient;
+        private readonly bool ownsHttpClient;
         private readonly UriBuilder fileWebHdfsUriBuilder;
 #if !NETSTANDARD2_0 && !NET462
         private WebHdfsFileStatus? fileStatus;
@@ -45,10 +46,20 @@ namespace WebHdfs.Extensions.FileProviders
         /// </code>
         /// </example>
         public WebHdfsFileInfo(Uri nameNodeUri, string relativePath)
+            : this(nameNodeUri, relativePath, new HttpClient(), ownsHttpClient: true)
+        {
+        }
+
+        internal WebHdfsFileInfo(
+            Uri nameNodeUri,
+            string relativePath,
+            HttpClient httpClient,
+            bool ownsHttpClient)
         {
             this.NameNodeUri = nameNodeUri;
             this.RelativePath = relativePath;
-            this.httpClient = new HttpClient();
+            this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            this.ownsHttpClient = ownsHttpClient;
             this.fileWebHdfsUriBuilder =
                 new UriBuilder(new Uri(
                     this.NameNodeUri,
@@ -57,11 +68,17 @@ namespace WebHdfs.Extensions.FileProviders
             this.Refresh();
         }
 
-        internal WebHdfsFileInfo(Uri nameNodeUri, string relativePath, WebHdfsFileStatus fileStatus)
+        internal WebHdfsFileInfo(
+            Uri nameNodeUri,
+            string relativePath,
+            WebHdfsFileStatus fileStatus,
+            HttpClient httpClient,
+            bool ownsHttpClient)
         {
             this.NameNodeUri = nameNodeUri;
             this.RelativePath = relativePath;
-            this.httpClient = new HttpClient();
+            this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+            this.ownsHttpClient = ownsHttpClient;
             this.fileWebHdfsUriBuilder =
                 new UriBuilder(new Uri(
                     this.NameNodeUri,
@@ -104,6 +121,8 @@ namespace WebHdfs.Extensions.FileProviders
 
         /// <inheritdoc/>
         public bool IsDirectory => this.fileStatus?.Type == WebHdfsFileType.DIRECTORY;
+
+        internal HttpClient HttpClient => this.httpClient;
 
         /// <inheritdoc/>
         public Stream CreateReadStream()
@@ -165,8 +184,9 @@ namespace WebHdfs.Extensions.FileProviders
             }
             else
             {
-                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(
-                    responseContent);
+                var errorResponse = JsonSerializer.Deserialize(
+                    responseContent,
+                    WebHdfsJsonSerializerContext.Default.WebHdfsErrorResponse);
                 string message = errorResponse?.RemoteException?.Message ?? "Unknown WebHDFS error";
                 switch (response.StatusCode)
                 {
@@ -195,7 +215,7 @@ namespace WebHdfs.Extensions.FileProviders
         {
             if (!this.disposedValue)
             {
-                if (disposing)
+                if (disposing && this.ownsHttpClient)
                 {
                     this.httpClient.Dispose();
                 }
@@ -236,8 +256,9 @@ namespace WebHdfs.Extensions.FileProviders
             }
             else
             {
-                var errorResponse = JsonSerializer.Deserialize<WebHdfsErrorResponse>(
-                    responseContent);
+                var errorResponse = JsonSerializer.Deserialize(
+                    responseContent,
+                    WebHdfsJsonSerializerContext.Default.WebHdfsErrorResponse);
                 string message = errorResponse?.RemoteException?.Message ?? "Unknown WebHDFS error";
                 switch (response.StatusCode)
                 {

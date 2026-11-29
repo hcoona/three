@@ -53,15 +53,18 @@ namespace WebHdfs.Extensions.FileProviders
                     .GetProperty("FileStatuses")
                     .GetProperty("FileStatus");
 
-                var fileStatuses = JsonSerializer.Deserialize<WebHdfsFileStatus[]>(
-                    fileStatusArray.GetRawText());
+                var fileStatuses = JsonSerializer.Deserialize(
+                    fileStatusArray.GetRawText(),
+                    WebHdfsJsonSerializerContext.Default.WebHdfsFileStatusArray);
 
                 return (fileStatuses ?? Array.Empty<WebHdfsFileStatus>()).Select(
                     s => new WebHdfsFileInfo(
                         this.directoryInfo.NameNodeUri,
                         Path.Combine(
                             this.directoryInfo.RelativePath, s.PathSuffix ?? string.Empty),
-                        s) as IFileInfo).GetEnumerator();
+                        s,
+                        this.directoryInfo.HttpClient,
+                        ownsHttpClient: false) as IFileInfo).GetEnumerator();
             }
         }
 

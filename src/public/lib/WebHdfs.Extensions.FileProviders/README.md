@@ -6,9 +6,11 @@ A read-only `Microsoft.Extensions.FileProviders.IFileProvider` implementation fo
 
 ## Features
 
-- Implements `IFileProvider` (`WebHdfsFileProvider`), `IFileInfo` (`WebHdfsFileInfo`), `IDirectoryContents` (`WebHdfsDirectoryContents`), and `IChangeToken` (`PollingFileChangeToken`)
+- Implements `IFileProvider` and `IDisposable` (`WebHdfsFileProvider`), `IFileInfo` (`WebHdfsFileInfo`), `IDirectoryContents` (`WebHdfsDirectoryContents`), and `IChangeToken` (`PollingFileChangeToken`)
+- Reuses a single `HttpClient` across provider operations, with constructor overloads for caller-supplied `HttpClient` or `HttpMessageHandler`
 - Streams file contents directly via WebHDFS `OPEN` and lists directories via `LISTSTATUS`
 - Single-path polling change detection (`Watch(string)` / `Watch(string, TimeSpan)`) based on modification timestamps
+- Native AOT compatible (`IsAotCompatible=true` on `net7.0+`) via source-generated `System.Text.Json` serialization
 - Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`
 
 ## Installation
@@ -25,7 +27,7 @@ using System.IO;
 using Microsoft.Extensions.FileProviders;
 using WebHdfs.Extensions.FileProviders;
 
-var provider = new WebHdfsFileProvider(
+using var provider = new WebHdfsFileProvider(
     new Uri("http://namenode:9870"),
     TimeSpan.FromSeconds(10));
 
@@ -74,9 +76,9 @@ Console.WriteLine("File modified");
 ## Scope & Limitations
 
 - **Read-only**: Only `GETFILESTATUS`, `LISTSTATUS`, and `OPEN` operations are supported.
-- **Anonymous HTTP/HTTPS**: Uses anonymous WebHDFS requests (no built-in Kerberos/SPNEGO or custom `HttpClient` constructor overload).
+- **HTTP lifecycle & customization**: `WebHdfsFileProvider` implements `IDisposable` and reuses a single `HttpClient` across `GetFileInfo`, `GetDirectoryContents`, and `Watch`. You can also supply an `HttpClient` (default `disposeClient: false`) or `HttpMessageHandler` (default `disposeHandler: true`) to configure authentication, TLS, proxies, or pooled handlers.
 - **Single-path `Watch`**: `Watch(string)` and `Watch(string, TimeSpan)` throw `NotSupportedException` if `filter` contains `*`.
-- **Not Native AOT compatible**: `IsAotCompatible` is `false` due to reflection-based `System.Text.Json` serialization of WebHDFS DTOs.
+- **Native AOT compatible**: Uses `System.Text.Json` source generation (`IsAotCompatible=true` on `net7.0+`).
 
 ## Links
 
