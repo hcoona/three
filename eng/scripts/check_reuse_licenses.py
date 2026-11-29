@@ -1,9 +1,9 @@
-# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
-#
 # /// script
 # requires-python = ">=3.12"
 # dependencies = ["reuse==6.3.0"]
 # ///
+
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 """Check the onboarded REUSE paths, including when shared metadata changes."""
 

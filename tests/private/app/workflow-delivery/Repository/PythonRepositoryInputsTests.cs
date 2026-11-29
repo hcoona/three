@@ -537,19 +537,6 @@ public sealed class PythonRepositoryInputsTests
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void ReuseConformanceToolDoesNotSelectPytest(bool added)
-    {
-        const string path = "eng/scripts/check_reuse_licenses.py";
-        PythonFactsEndpoint basis = Facts(Endpoint(["tests/unrelated.py"], added ? [] : [path],
-            "before"));
-        PythonFactsEndpoint candidate = Facts(Endpoint(["tests/unrelated.py"], added ? [path] : [],
-            "after"));
-        Assert.IsEmpty(Plan(basis, candidate, path).Checks);
-    }
-
-    [TestMethod]
     public void ActualDocumentConsumerTakesPrecedenceOverInertControlClassification()
     {
         const string path = "src/private/app/workflow-delivery/docs/native-input.json";

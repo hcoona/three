@@ -99,9 +99,8 @@ internal static class PythonRepositoryInputs
         foreach (string path in Pytest)
             foreach (PythonPytestTarget target in targets.Targets)
                 Add(path, "pytest:" + target.Target);
-        // HK owns the standalone REUSE tool. Retired lab scripts can remain on the basis.
+        // Retired lab scripts can still appear on the comparison basis but have no pytest owner.
         foreach (string path in paths.Where(path => ControlInputs.InertDocument(path) ||
-            path == "eng/scripts/check_reuse_licenses.py" ||
             Under(path, "src/lab/qidian-novel-downloader"))) Add(path, null);
         foreach (PythonPytestTarget target in targets.Targets)
         {
