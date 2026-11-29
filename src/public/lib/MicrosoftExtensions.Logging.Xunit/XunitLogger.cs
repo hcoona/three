@@ -128,7 +128,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// A disposable scope object from the configured <see cref="IExternalScopeProvider"/>,
         /// or <see cref="NullLogger.Instance"/>'s scope when no scope provider is configured.
         /// </returns>
-#if !NETSTANDARD2_0 && !NET462
+#if NET11_0_OR_GREATER
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull
 #else
@@ -186,7 +186,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             LogLevel logLevel,
             EventId eventId,
             TState state,
-#if !NETSTANDARD2_0 && !NET462
+#if NET11_0_OR_GREATER
             Exception? exception,
             Func<TState, Exception?, string> formatter)
 #else
@@ -230,7 +230,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             string logName,
             int eventId,
             string message,
-#if !NETSTANDARD2_0 && !NET462
+#if NET11_0_OR_GREATER
             Exception? exception)
 #else
             Exception exception)
