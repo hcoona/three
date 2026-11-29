@@ -1,6 +1,6 @@
 # IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
 
-A high-performance MSTest integration library for Microsoft.Extensions.Logging, enabling seamless log output capture in unit tests. Compatible with .NET Framework 4.6.2+, .NET Core 2.0+, .NET 6/8/9+, and modern .NET platforms.
+A high-performance MSTest integration library for Microsoft.Extensions.Logging, enabling seamless log output capture in unit tests. Compatible with .NET Framework 4.6.2+ and modern .NET.
 
 ## Features
 
@@ -40,7 +40,7 @@ public class UnitTest1
     [TestInitialize]
     public void TestInitialize()
     {
-        this.loggerFactory = new LoggerFactory(new[] { new MSTestLoggerProvider(TestContext) });
+        this.loggerFactory = new LoggerFactory(new[] { new MsTestLoggerProvider(TestContext) });
     }
 
     [TestCleanup]
@@ -74,6 +74,10 @@ public class UnitTest1
 }
 ```
 
+Create the provider or logger with the current test's `TestContext` to route
+its output during parallel runs. The older constructors use MSTest's ambient
+logger.
+
 ## Advanced Usage
 
 ### Using with Dependency Injection
@@ -91,7 +95,7 @@ public class ServiceTest
         var services = new ServiceCollection();
         services.AddLogging(builder =>
         {
-            builder.AddProvider(new MSTestLoggerProvider(TestContext));
+            builder.AddMSTest(TestContext);
         });
         services.AddTransient<MyService>();
 
@@ -127,7 +131,7 @@ public abstract class BaseTest
     [TestInitialize]
     public virtual void TestInitialize()
     {
-        LoggerFactory = new LoggerFactory(new[] { new MSTestLoggerProvider(TestContext) });
+        LoggerFactory = new LoggerFactory(new[] { new MsTestLoggerProvider(TestContext) });
     }
 
     [TestCleanup]
@@ -155,7 +159,7 @@ public class MyServiceTest : BaseTest
 
 ### Custom Log Formatting
 
-The logger automatically formats messages with log level, category, and timestamp information for clear test output readability.
+The logger automatically formats messages with log level, category, and event ID for clear test output readability.
 
 ## Example Output
 
@@ -183,9 +187,9 @@ fail: Test1[0]
 
 ## Requirements
 
-- .NET Framework 4.6.2+ or .NET Core 2.0+ or .NET 6/8/9+
-- MSTest.TestFramework 2.2.1+
-- Microsoft.Extensions.Logging.Abstractions 2.1.0+
+- .NET Framework 4.6.2+ or .NET 8+
+- MSTest.TestFramework 4.3.3+
+- Microsoft.Extensions.Logging 10.0.14+
 
 ## Releasing
 

@@ -13,11 +13,13 @@ namespace Microsoft.Extensions.Logging.MSTest.Tests
     [TestClass]
     public sealed class UnitTest1 : IDisposable
     {
-        private readonly LoggerFactory loggerFactory;
+        private readonly ILoggerFactory loggerFactory;
 
-        public UnitTest1()
+        public UnitTest1(TestContext testContext)
         {
-            this.loggerFactory = new LoggerFactory(new[] { new MsTestLoggerProvider() });
+            this.loggerFactory = LoggerFactory.Create(builder => builder
+                .SetMinimumLevel(LogLevel.Trace)
+                .AddMSTest(testContext));
         }
 
         [TestMethod]
@@ -46,7 +48,7 @@ namespace Microsoft.Extensions.Logging.MSTest.Tests
         public void TestLogWithException()
         {
             var logger = this.loggerFactory.CreateLogger("TestLogWithException");
-            var exception = new InvalidOperationException("Test exception");
+            var exception = new InvalidOperationException("Test exception {with braces}");
 
             logger.LogError(exception, "An error occurred: {Message}", exception.Message);
         }
