@@ -24,39 +24,34 @@ dotnet add package Microsoft.Extensions.Caching.Memory
 
 ## Quick Start
 
+Pass an explicit `IMemoryCache` instance (for example, a `MemoryCache` you manage or an `IMemoryCache` injected via dependency injection) to `Memoization.Create`:
+
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
 using MemoizationFactory = Memoization.Memoization;
 
-// Set up the default cache once at application startup
-MemoizationFactory.DefaultCache = new MemoryCache(new MemoryCacheOptions());
+using var cache = new MemoryCache(new MemoryCacheOptions());
 
 static int Fibonacci(int n) =>
     n < 2 ? 1 : Fibonacci(n - 1) + Fibonacci(n - 2);
 
-var memoizedFib = MemoizationFactory.Create<int, int>(Fibonacci);
+var memoizedFib = MemoizationFactory.Create<int, int>(Fibonacci, cache);
 
 int first = memoizedFib(10);  // Computes and caches
 int second = memoizedFib(10); // Returns cached result
 ```
 
+In dependency-injected applications, inject `IMemoryCache` from the DI container and pass it to `Memoization.Create(func, cache)`.
+
 ## Overloads & Advanced Usage
-
-### Custom Cache Instance
-
-```csharp
-using Microsoft.Extensions.Caching.Memory;
-using MemoizationFactory = Memoization.Memoization;
-
-var customCache = new MemoryCache(new MemoryCacheOptions());
-var memoized = MemoizationFactory.Create<int, int>(x => x * x, customCache);
-```
 
 ### Cache Entry Options
 
 ```csharp
 using Microsoft.Extensions.Caching.Memory;
 using MemoizationFactory = Memoization.Memoization;
+
+using var cache = new MemoryCache(new MemoryCacheOptions());
 
 var options = new MemoryCacheEntryOptions
 {
@@ -65,18 +60,21 @@ var options = new MemoryCacheEntryOptions
     Priority = CacheItemPriority.High,
 };
 
-var memoized = MemoizationFactory.Create<int, int>(x => x * x, options);
+var memoized = MemoizationFactory.Create<int, int>(x => x * x, cache, options);
 ```
 
 ### Multi-Parameter Functions
 
 ```csharp
+using Microsoft.Extensions.Caching.Memory;
 using MemoizationFactory = Memoization.Memoization;
+
+using var cache = new MemoryCache(new MemoryCacheOptions());
 
 static double Compute(double x, double y, int iterations)
     => Math.Pow(x + y, iterations % 10);
 
-var memoized = MemoizationFactory.Create<double, double, int, double>(Compute);
+var memoized = MemoizationFactory.Create<double, double, int, double>(Compute, cache);
 double result = memoized(3.14, 2.71, 1000);
 ```
 
@@ -88,7 +86,7 @@ When `SizeLimit` is configured on `MemoryCacheOptions`, `MemoryCache` requires e
 using Microsoft.Extensions.Caching.Memory;
 using MemoizationFactory = Memoization.Memoization;
 
-var cache = new MemoryCache(new MemoryCacheOptions
+using var cache = new MemoryCache(new MemoryCacheOptions
 {
     SizeLimit = 1000,
     CompactionPercentage = 0.20,
@@ -99,6 +97,31 @@ var memoized = MemoizationFactory.Create<int, string>(
     cache,
     new MemoryCacheEntryOptions { Size = 1 });
 ```
+
+### Shared Default Cache (Convenience)
+
+For small scripts or single-instance applications, you can configure `Memoization.DefaultCache` once at startup and omit the `cache` argument:
+
+```csharp
+using Microsoft.Extensions.Caching.Memory;
+using MemoizationFactory = Memoization.Memoization;
+
+// Process-wide mutable static state — prefer explicit IMemoryCache in DI apps and parallel tests.
+MemoizationFactory.DefaultCache = new MemoryCache(new MemoryCacheOptions());
+
+var memoized = MemoizationFactory.Create<int, int>(x => x * x);
+```
+
+> **Note:** `Memoization.DefaultCache` is process-wide mutable static state. Prefer passing an explicit `IMemoryCache` instance in dependency-injected applications and parallel test suites to avoid cross-component or cross-test interference.
+
+## Scope & Async Guidance
+
+`Memoization.Net` is designed for **synchronous** functions (`Func<..., TResult>`). **Do not** pass `Task<TResult>` or `ValueTask<TResult>` delegates to `Memoization.Create`:
+
+- **Faulted-task cache poisoning:** A delegate returning `Task<TResult>` returns a `Task` object synchronously, so a faulted or canceled `Task` is cached as a successful value and re-served to subsequent callers until evicted.
+- **Single-consumption `ValueTask` hazards:** `ValueTask<TResult>` must not be awaited more than once; caching and returning the same `ValueTask<TResult>` across calls violates its contract and causes undefined behavior.
+
+For caching asynchronous I/O operations with stampede protection, use [`Microsoft.Extensions.Caching.Hybrid`](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Hybrid/) (`HybridCache`).
 
 ## Cache Keys & Thread Safety
 

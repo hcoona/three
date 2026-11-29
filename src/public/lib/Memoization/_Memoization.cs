@@ -21,8 +21,17 @@ namespace Memoization
         /// will be thrown.
         /// </value>
         /// <remarks>
-        /// This property should be initialized once during application startup, typically with a
-        /// <c>MemoryCache</c> instance configured with appropriate <c>MemoryCacheOptions</c>.
+        /// <para>
+        /// This property holds process-wide mutable static state. Prefer passing an explicit
+        /// <see cref="IMemoryCache"/> instance to <c>Memoization.Create</c> in dependency-injected
+        /// applications and parallel test suites to avoid cross-component or cross-test
+        /// interference.
+        /// </para>
+        /// <para>
+        /// When used in small scripts or single-instance applications, initialize this property
+        /// once during application startup with a <c>MemoryCache</c> configured with appropriate
+        /// <c>MemoryCacheOptions</c>.
+        /// </para>
         /// </remarks>
         /// <example>
         /// <code>
