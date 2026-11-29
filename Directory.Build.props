@@ -7,8 +7,8 @@
     <TestingPlatformShowTestsFailure Condition="'$(TestingPlatformShowTestsFailure)' == ''">true</TestingPlatformShowTestsFailure>
     <ProduceReferenceAssembly Condition="'$(MSBuildProjectExtension)' == '.csproj'">true</ProduceReferenceAssembly>
     <Deterministic>true</Deterministic>
-    <!-- Parallel builds share the runner environment file. Export version variables explicitly. -->
-    <NBGV_SetCloudBuildVersionVars Condition="'$(NBGV_SetCloudBuildVersionVars)' == ''">false</NBGV_SetCloudBuildVersionVars>
+    <!-- GitHub Actions parallel builds share one environment file. -->
+    <NBGV_SetCloudBuildVersionVars Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(NBGV_SetCloudBuildVersionVars)' == ''">false</NBGV_SetCloudBuildVersionVars>
     <RestorePackagesWithLockFile Condition="'$(RestorePackagesWithLockFile)' == '' and '$(MSBuildProjectExtension)' != '.proj'">true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' and ('$(TF_BUILD)' == 'true' or '$(ContinuousIntegrationBuild)' == 'true')">true</RestoreLockedMode>
     <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
