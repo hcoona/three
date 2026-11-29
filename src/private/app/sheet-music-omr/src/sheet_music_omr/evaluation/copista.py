@@ -470,19 +470,64 @@ def _has_slice_b_pilot_reservation(ledger_path: Path, run_id: str) -> bool:
     return found
 
 
+def _validate_future_pilot_touch_record(
+    rec: object,
+    *,
+    expected_touch_index: int,
+) -> None:
+    """Validate OMR-REQ-019 + OMR-REQ-032 fields on pilot touches 2..3."""
+    if not isinstance(rec, dict):
+        msg = "malformed pilot touch record in w2-touch-log.jsonl"
+        raise StopConditionError(msg)
+    str_keys = (
+        "utc",
+        "reservation_id",
+        "target_run_ledger",
+        "run_id",
+        "git_commit",
+        "code_tree_sha256",
+        "reader_id",
+        "reader_sha256",
+        "weights_sha256",
+        "purpose",
+        "preregistration_sha256",
+    )
+    for k in str_keys:
+        val = rec.get(k)
+        if not isinstance(val, str) or not val.strip():
+            msg = f"pilot touch missing required OMR-REQ-019/032 field: {k}"
+            raise StopConditionError(msg)
+    cmd = rec.get("command")
+    if (
+        rec.get("split") != "TEST"
+        or type(rec.get("piece_count")) is not int
+        or int(rec["piece_count"]) < 1
+        or not isinstance(cmd, list)
+        or not cmd
+        or any(not isinstance(x, str) or not x for x in cmd)
+        or rec.get("pilot_touch_index") != expected_touch_index
+        or rec.get("pilot_touch_cap") != 3  # noqa: PLR2004
+    ):
+        msg = "pilot touch violates OMR-REQ-019/032 schema or cap"
+        raise StopConditionError(msg)
+
+
 def verify_w2_touch_log_bytes(
     raw: bytes, *, slice_b_run_ledger_path: Path
 ) -> int:
-    """Verify preserved 6-line S0 prefix plus <= 1 W6-pilot-final suffix."""
+    """Verify preserved 6-line S0 prefix plus <= 3 pilot TEST touches."""
     lines = raw.splitlines(keepends=True)
-    if len(lines) not in {6, 7} or any(not ln.endswith(b"\n") for ln in lines):
-        msg = "w2-touch-log.jsonl violates preserved S0 / Slice B line count"
+    if (
+        not 6 <= len(lines) <= 9  # noqa: PLR2004
+        or any(not ln.endswith(b"\n") for ln in lines)
+    ):
+        msg = "w2-touch-log.jsonl violates preserved S0 / 3-touch pilot cap"
         raise StopConditionError(msg)
     prefix_sha = hashlib.sha256(b"".join(lines[:6])).hexdigest()
     if prefix_sha != PRESERVED_W2_S0_TOUCH_LOG_SHA256:
         msg = "w2-touch-log.jsonl preserved S0 prefix SHA-256 mismatch"
         raise StopConditionError(msg)
-    if len(lines) == 7:  # noqa: PLR2004
+    if len(lines) >= 7:  # noqa: PLR2004
         try:
             rec = json.loads(lines[6].decode("utf-8"))
         except (UnicodeDecodeError, ValueError) as exc:
@@ -503,6 +548,21 @@ def verify_w2_touch_log_bytes(
         ):
             msg = "W6-pilot-final touch lacks matching Slice B reservation"
             raise StopConditionError(msg)
+    seen_res_ids: set[str] = set()
+    for line_no in range(7, len(lines)):
+        try:
+            extra_rec = json.loads(lines[line_no].decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            msg = "malformed pilot touch record in w2-touch-log.jsonl"
+            raise StopConditionError(msg) from exc
+        _validate_future_pilot_touch_record(
+            extra_rec, expected_touch_index=line_no - 5
+        )
+        res_id = str(extra_rec["reservation_id"])
+        if res_id in seen_res_ids:
+            msg = "duplicate reservation_id in w2-touch-log.jsonl"
+            raise StopConditionError(msg)
+        seen_res_ids.add(res_id)
     return len(lines) - 6
 
 

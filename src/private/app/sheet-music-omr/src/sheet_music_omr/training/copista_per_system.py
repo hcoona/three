@@ -171,6 +171,7 @@ def run_supervised_worker(  # noqa: PLR0913
     env: Mapping[str, str] | None = None,
     namespace_prefix: Sequence[str] = _UNSHARE,
     clean_scratch: bool = True,
+    pass_fds: Sequence[int] = (),
 ) -> WorkerOutcome:
     """Run offline worker directly with per-page heartbeat timeout."""
     if page_count < 1 or not 0 < page_timeout <= W6_WORKER_TIMEOUT_SECONDS:
@@ -183,6 +184,7 @@ def run_supervised_worker(  # noqa: PLR0913
             cwd=scratch,
             env=dict(env or os.environ) | W6_OFFLINE_ENV,
             close_fds=True,
+            pass_fds=tuple(pass_fds),
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             stdin=subprocess.DEVNULL,
