@@ -33,6 +33,7 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkTRNS : PngChunkSingle
     {
+        /// <summary>Chunk ID ("tRNS").</summary>
         public const string ID = ChunkHelper.tRNS;
 
         // this chunk structure depends on the image type
@@ -41,14 +42,22 @@ namespace Hjg.Pngcs.Chunks
         private int red, green, blue;
         private int[] paletteAlpha;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkTRNS"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkTRNS(ImageInfo info)
             : base(ID, info)
         {
         }
+
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.AFTER_PLTE_BEFORE_IDAT;
         }
+
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -75,6 +84,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (ImgInfo.Greyscale)
@@ -98,6 +108,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkTRNS otherx = (PngChunkTRNS)other;
@@ -112,6 +123,12 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <summary>
+        /// Sets the transparent RGB color for truecolor images.
+        /// </summary>
+        /// <param name="r">The red component.</param>
+        /// <param name="g">The green component.</param>
+        /// <param name="b">The blue component.</param>
         public void SetRGB(int r, int g, int b)
         {
             if (ImgInfo.Greyscale || ImgInfo.Indexed)
@@ -121,6 +138,10 @@ namespace Hjg.Pngcs.Chunks
             blue = b;
         }
 
+        /// <summary>
+        /// Gets the transparent RGB color for truecolor images.
+        /// </summary>
+        /// <returns>An array containing the red, green, and blue components.</returns>
         public int[] GetRGB()
         {
             if (ImgInfo.Greyscale || ImgInfo.Indexed)
@@ -128,6 +149,10 @@ namespace Hjg.Pngcs.Chunks
             return new int[] { red, green, blue };
         }
 
+        /// <summary>
+        /// Sets the transparent grayscale value for grayscale images.
+        /// </summary>
+        /// <param name="g">The grayscale value.</param>
         public void SetGray(int g)
         {
             if (!ImgInfo.Greyscale)
@@ -135,6 +160,10 @@ namespace Hjg.Pngcs.Chunks
             gray = g;
         }
 
+        /// <summary>
+        /// Gets the transparent grayscale value for grayscale images.
+        /// </summary>
+        /// <returns>The grayscale value.</returns>
         public int GetGray()
         {
             if (!ImgInfo.Greyscale)

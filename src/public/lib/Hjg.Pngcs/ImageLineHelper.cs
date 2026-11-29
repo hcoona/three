@@ -73,11 +73,25 @@ namespace Hjg.Pngcs
             return buf;
         }
 
+        /// <summary>
+        /// Given an indexed line with a palette, unpacks as an RGB array.
+        /// </summary>
+        /// <param name="line">ImageLine as returned from PngReader.</param>
+        /// <param name="pal">Palette chunk.</param>
+        /// <param name="buf">Preallocated array, optional.</param>
+        /// <returns>RGB sample array (one byte per sample).</returns>
         public static int[] Palette2rgb(ImageLine line, PngChunkPLTE pal, int[] buf)
         {
             return Palette2rgb(line, pal, null, buf);
         }
 
+        /// <summary>
+        /// Packs RGB components into a 32-bit ARGB integer with opaque alpha (0xFF).
+        /// </summary>
+        /// <param name="r">Red component (0-255).</param>
+        /// <param name="g">Green component (0-255).</param>
+        /// <param name="b">Blue component (0-255).</param>
+        /// <returns>32-bit ARGB pixel value.</returns>
         public static int ToARGB8(int r, int g, int b)
         {
             unchecked
@@ -86,11 +100,27 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Packs RGBA components into a 32-bit ARGB integer.
+        /// </summary>
+        /// <param name="r">Red component (0-255).</param>
+        /// <param name="g">Green component (0-255).</param>
+        /// <param name="b">Blue component (0-255).</param>
+        /// <param name="a">Alpha component (0-255).</param>
+        /// <returns>32-bit ARGB pixel value.</returns>
         public static int ToARGB8(int r, int g, int b, int a)
         {
             return ((a) << 24) | ((r) << 16) | ((g) << 8) | (b);
         }
 
+        /// <summary>
+        /// Reads RGB or RGBA components from an integer buffer and packs them into a 32-bit ARGB
+        /// integer.
+        /// </summary>
+        /// <param name="buff">Source sample buffer.</param>
+        /// <param name="offset">Starting index in <paramref name="buff"/>.</param>
+        /// <param name="alpha">True if the buffer includes an alpha channel.</param>
+        /// <returns>32-bit ARGB pixel value.</returns>
         public static int ToARGB8(int[] buff, int offset, bool alpha)
         {
             return alpha
@@ -98,6 +128,14 @@ namespace Hjg.Pngcs
                 : ToARGB8(buff[offset++], buff[offset++], buff[offset]);
         }
 
+        /// <summary>
+        /// Reads RGB or RGBA components from a byte buffer and packs them into a 32-bit ARGB
+        /// integer.
+        /// </summary>
+        /// <param name="buff">Source sample buffer.</param>
+        /// <param name="offset">Starting index in <paramref name="buff"/>.</param>
+        /// <param name="alpha">True if the buffer includes an alpha channel.</param>
+        /// <returns>32-bit ARGB pixel value.</returns>
         public static int ToARGB8(byte[] buff, int offset, bool alpha)
         {
             return alpha
@@ -105,6 +143,13 @@ namespace Hjg.Pngcs
                 : ToARGB8(buff[offset++], buff[offset++], buff[offset]);
         }
 
+        /// <summary>
+        /// Unpacks a 32-bit ARGB integer into an integer sample buffer.
+        /// </summary>
+        /// <param name="val">32-bit ARGB pixel value.</param>
+        /// <param name="buff">Destination sample buffer.</param>
+        /// <param name="offset">Starting index in <paramref name="buff"/>.</param>
+        /// <param name="alpha">True to also write the alpha component.</param>
         public static void FromARGB8(int val, int[] buff, int offset, bool alpha)
         {
             buff[offset++] = ((val >> 16) & 0xFF);
@@ -114,6 +159,13 @@ namespace Hjg.Pngcs
                 buff[offset + 1] = ((val >> 24) & 0xFF);
         }
 
+        /// <summary>
+        /// Unpacks a 32-bit ARGB integer into a byte sample buffer.
+        /// </summary>
+        /// <param name="val">32-bit ARGB pixel value.</param>
+        /// <param name="buff">Destination sample buffer.</param>
+        /// <param name="offset">Starting index in <paramref name="buff"/>.</param>
+        /// <param name="alpha">True to also write the alpha component.</param>
         public static void FromARGB8(int val, byte[] buff, int offset, bool alpha)
         {
             buff[offset++] = (byte)((val >> 16) & 0xFF);
@@ -123,6 +175,12 @@ namespace Hjg.Pngcs
                 buff[offset + 1] = (byte)((val >> 24) & 0xFF);
         }
 
+        /// <summary>
+        /// Gets a pixel from an <see cref="ImageLine"/> as a 32-bit ARGB integer.
+        /// </summary>
+        /// <param name="line">Source image line.</param>
+        /// <param name="column">Zero-based pixel column index.</param>
+        /// <returns>32-bit ARGB pixel value.</returns>
         public static int GetPixelToARGB8(ImageLine line, int column)
         {
             if (line.IsInt())
@@ -131,6 +189,12 @@ namespace Hjg.Pngcs
                 return ToARGB8(line.ScanlineB, column * line.channels, line.ImgInfo.Alpha);
         }
 
+        /// <summary>
+        /// Sets a pixel in an <see cref="ImageLine"/> from a 32-bit ARGB integer.
+        /// </summary>
+        /// <param name="line">Target image line.</param>
+        /// <param name="column">Zero-based pixel column index.</param>
+        /// <param name="argb">32-bit ARGB pixel value.</param>
         public static void SetPixelFromARGB8(ImageLine line, int column, int argb)
         {
             if (line.IsInt())
@@ -139,6 +203,16 @@ namespace Hjg.Pngcs
                 FromARGB8(argb, line.ScanlineB, column * line.channels, line.ImgInfo.Alpha);
         }
 
+        /// <summary>
+        /// Sets a pixel's RGBA components in an <see cref="ImageLine"/>.
+        /// </summary>
+        /// <param name="line">Target image line.</param>
+        /// <param name="col">Zero-based pixel column index.</param>
+        /// <param name="r">Red component.</param>
+        /// <param name="g">Green component.</param>
+        /// <param name="b">Blue component.</param>
+        /// <param name="a">Alpha component (written only if the image has an alpha
+        /// channel).</param>
         public static void SetPixel(ImageLine line, int col, int r, int g, int b, int a)
         {
             int offset = col * line.channels;
@@ -160,11 +234,26 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Sets a pixel's RGB components in an <see cref="ImageLine"/>, using maximum alpha if an
+        /// alpha channel is present.
+        /// </summary>
+        /// <param name="line">Target image line.</param>
+        /// <param name="col">Zero-based pixel column index.</param>
+        /// <param name="r">Red component.</param>
+        /// <param name="g">Green component.</param>
+        /// <param name="b">Blue component.</param>
         public static void SetPixel(ImageLine line, int col, int r, int g, int b)
         {
             SetPixel(line, col, r, g, b, line.maxSampleVal);
         }
 
+        /// <summary>
+        /// Reads a sample from an <see cref="ImageLine"/> normalized to [0, 1).
+        /// </summary>
+        /// <param name="line">Source image line.</param>
+        /// <param name="pos">Sample index in the scanline.</param>
+        /// <returns>Normalized sample value.</returns>
         public static double ReadDouble(ImageLine line, int pos)
         {
             if (line.IsInt())
@@ -173,6 +262,12 @@ namespace Hjg.Pngcs
                 return (line.ScanlineB[pos]) / (line.maxSampleVal + 0.9);
         }
 
+        /// <summary>
+        /// Writes a normalized sample value in [0, 1) to an <see cref="ImageLine"/>.
+        /// </summary>
+        /// <param name="line">Target image line.</param>
+        /// <param name="d">Normalized sample value.</param>
+        /// <param name="pos">Sample index in the scanline.</param>
         public static void WriteDouble(ImageLine line, double d, int pos)
         {
             if (line.IsInt())
@@ -181,8 +276,16 @@ namespace Hjg.Pngcs
                 line.ScanlineB[pos] = (byte)(d * (line.maxSampleVal + 0.99));
         }
 
-
-
+        /// <summary>
+        /// Performs bilinear interpolation between four integer values.
+        /// </summary>
+        /// <param name="a">Top-left value.</param>
+        /// <param name="b">Top-right value.</param>
+        /// <param name="c">Bottom-left value.</param>
+        /// <param name="d">Bottom-right value.</param>
+        /// <param name="dx">Horizontal interpolation factor in [0, 1].</param>
+        /// <param name="dy">Vertical interpolation factor in [0, 1].</param>
+        /// <returns>The interpolated integer value.</returns>
         public static int Interpol(int a, int b, int c, int d, double dx, double dy)
         {
             // a b -> x (0-1)
@@ -192,7 +295,11 @@ namespace Hjg.Pngcs
             return (int)(e * (1 - dy) + f * dy + 0.5);
         }
 
-
+        /// <summary>
+        /// Clamps an integer value to the range [0, 255].
+        /// </summary>
+        /// <param name="i">Value to clamp.</param>
+        /// <returns>Clamped value in [0, 255].</returns>
         [SuppressMessage(
             "Naming",
             "CA1707:Identifiers should not contain underscores",
@@ -202,14 +309,21 @@ namespace Hjg.Pngcs
             return i > 255 ? 255 : (i < 0 ? 0 : i);
         }
 
-        /**
-        * [0,1)
-        */
+        /// <summary>
+        /// Clamps a double value to the range [0, 1).
+        /// </summary>
+        /// <param name="i">Value to clamp.</param>
+        /// <returns>Clamped value in [0, 1).</returns>
         public static double ClampDouble(double i)
         {
             return i < 0 ? 0 : (i >= 1 ? 0.999999 : i);
         }
 
+        /// <summary>
+        /// Clamps an integer value to the range [0, 65535].
+        /// </summary>
+        /// <param name="i">Value to clamp.</param>
+        /// <returns>Clamped value in [0, 65535].</returns>
         [SuppressMessage(
             "Naming",
             "CA1707:Identifiers should not contain underscores",
@@ -219,6 +333,11 @@ namespace Hjg.Pngcs
             return i > 65535 ? 65535 : (i < 0 ? 0 : i);
         }
 
+        /// <summary>
+        /// Clamps an integer value to the range [-128, 127].
+        /// </summary>
+        /// <param name="x">Value to clamp.</param>
+        /// <returns>Clamped value in [-128, 127].</returns>
         [SuppressMessage(
             "Naming",
             "CA1707:Identifiers should not contain underscores",
@@ -228,6 +347,14 @@ namespace Hjg.Pngcs
             return x > 127 ? 127 : (x < -128 ? -128 : x);
         }
 
+        /// <summary>
+        /// Unpacks packed integer samples into an unpacked integer array.
+        /// </summary>
+        /// <param name="imgInfo">Image metadata.</param>
+        /// <param name="src">Source packed sample array.</param>
+        /// <param name="dst">Optional destination array.</param>
+        /// <param name="scale">True to scale sample values to 0-255.</param>
+        /// <returns>Unpacked integer sample array.</returns>
         public static int[] Unpack(ImageInfo imgInfo, int[] src, int[] dst, bool scale)
         {
             int len1 = imgInfo.SamplesPerRow;
@@ -241,6 +368,14 @@ namespace Hjg.Pngcs
             return dst;
         }
 
+        /// <summary>
+        /// Unpacks packed byte samples into an unpacked byte array.
+        /// </summary>
+        /// <param name="imgInfo">Image metadata.</param>
+        /// <param name="src">Source packed sample array.</param>
+        /// <param name="dst">Optional destination array.</param>
+        /// <param name="scale">True to scale sample values to 0-255.</param>
+        /// <returns>Unpacked byte sample array.</returns>
         public static byte[] Unpack(ImageInfo imgInfo, byte[] src, byte[] dst, bool scale)
         {
             int len1 = imgInfo.SamplesPerRow;
@@ -254,6 +389,14 @@ namespace Hjg.Pngcs
             return dst;
         }
 
+        /// <summary>
+        /// Packs unpacked integer samples into a packed integer array.
+        /// </summary>
+        /// <param name="imgInfo">Image metadata.</param>
+        /// <param name="src">Source unpacked sample array.</param>
+        /// <param name="dst">Optional destination array.</param>
+        /// <param name="scale">True if input sample values are scaled to 0-255.</param>
+        /// <returns>Packed integer sample array.</returns>
         public static int[] Pack(ImageInfo imgInfo, int[] src, int[] dst, bool scale)
         {
             int len0 = imgInfo.SamplesPerRowPacked;
@@ -266,6 +409,14 @@ namespace Hjg.Pngcs
             return dst;
         }
 
+        /// <summary>
+        /// Packs unpacked byte samples into a packed byte array.
+        /// </summary>
+        /// <param name="imgInfo">Image metadata.</param>
+        /// <param name="src">Source unpacked sample array.</param>
+        /// <param name="dst">Optional destination array.</param>
+        /// <param name="scale">True if input sample values are scaled to 0-255.</param>
+        /// <returns>Packed byte sample array.</returns>
         public static byte[] Pack(ImageInfo imgInfo, byte[] src, byte[] dst, bool scale)
         {
             int len0 = imgInfo.SamplesPerRowPacked;

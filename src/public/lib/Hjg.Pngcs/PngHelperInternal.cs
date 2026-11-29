@@ -50,31 +50,58 @@ namespace Hjg.Pngcs
             return crc32Engine;
         }
 
+        /// <summary>
+        /// Standard PNG file signature (8-byte magic header).
+        /// </summary>
         [SuppressMessage(
             "Naming",
             "CA1707:Identifiers should not contain underscores",
             Justification = "Keep Public API compatibility")]
         public static readonly byte[] PNG_ID_SIGNATURE = { 256 - 119, 80, 78, 71, 13, 10, 26, 10 }; // png magic
 
+        /// <summary>
+        /// ISO-8859-1 (Latin-1) encoding used for PNG text chunks.
+        /// </summary>
         public static readonly Encoding charsetLatin1 = Encoding.GetEncoding("ISO-8859-1"); // charset
+        /// <summary>
+        /// UTF-8 encoding used for international PNG text chunks.
+        /// </summary>
         public static readonly Encoding charsetUtf8 = Encoding.GetEncoding("UTF-8"); // charset used for some chunks
 
+        /// <summary>
+        /// Enables or disables debug logging to standard output.
+        /// </summary>
         [SuppressMessage(
             "Usage",
             "CA2211:Non-constant fields should not be visible",
             Justification = "Keep Public API compatibility")]
         public static bool DEBUG = false;
 
+        /// <summary>
+        /// Converts a floating-point value to a fixed-point integer scaled by 100,000.
+        /// </summary>
+        /// <param name="d">The value to convert.</param>
+        /// <returns>The scaled integer value.</returns>
         public static int DoubleToInt100000(double d)
         {
             return (int)(d * 100000.0 + 0.5);
         }
 
+        /// <summary>
+        /// Converts a fixed-point integer scaled by 100,000 back to a double.
+        /// </summary>
+        /// <param name="i">The scaled integer value.</param>
+        /// <returns>The unscaled double value.</returns>
         public static double IntToDouble100000(int i)
         {
             return i / 100000.0;
         }
 
+        /// <summary>
+        /// Writes a 2-byte big-endian integer to a stream.
+        /// </summary>
+        /// <param name="os">Destination stream.</param>
+        /// <param name="n">Integer value to write.</param>
         public static void WriteInt2(Stream os, int n)
         {
             byte[] temp = { (byte)((n >> 8) & 0xff), (byte)(n & 0xff) };
@@ -123,28 +150,59 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Reads an unsigned 1-byte integer from a byte array.
+        /// </summary>
+        /// <param name="b">Source byte array.</param>
+        /// <param name="offset">Index in <paramref name="b"/>.</param>
+        /// <returns>The byte value as an integer (0-255).</returns>
         public static int ReadInt1fromByte(byte[] b, int offset)
         {
             return (b[offset] & 0xff);
         }
 
+        /// <summary>
+        /// Reads two bytes from <paramref name="b"/> at <paramref name="offset"/>, shifting the
+        /// first byte by 16 bits (<c>(b[offset] &lt;&lt; 16) | b[offset + 1]</c>).
+        /// </summary>
+        /// <param name="b">Source byte array.</param>
+        /// <param name="offset">Starting index in <paramref name="b"/>.</param>
+        /// <returns>The decoded integer value.</returns>
         public static int ReadInt2fromBytes(byte[] b, int offset)
         {
             return ((b[offset] & 0xff) << 16) | ((b[offset + 1] & 0xff));
         }
 
+        /// <summary>
+        /// Reads a 4-byte big-endian integer from a byte array.
+        /// </summary>
+        /// <param name="b">Source byte array.</param>
+        /// <param name="offset">Starting index in <paramref name="b"/>.</param>
+        /// <returns>The decoded 32-bit integer value.</returns>
         public static int ReadInt4fromBytes(byte[] b, int offset)
         {
             return ((b[offset] & 0xff) << 24) | ((b[offset + 1] & 0xff) << 16)
                     | ((b[offset + 2] & 0xff) << 8) | (b[offset + 3] & 0xff);
         }
 
+        /// <summary>
+        /// Writes a 2-byte big-endian integer into a byte array.
+        /// </summary>
+        /// <param name="n">Integer value to write.</param>
+        /// <param name="b">Destination byte array.</param>
+        /// <param name="offset">Starting index in <paramref name="b"/>.</param>
         public static void WriteInt2tobytes(int n, byte[] b, int offset)
         {
             b[offset] = (byte)((n >> 8) & 0xff);
             b[offset + 1] = (byte)(n & 0xff);
         }
 
+        /// <summary>
+        /// Writes a 4-byte big-endian integer into a byte array.
+        /// </summary>
+        /// <param name="n">Integer value to write.</param>
+        /// <param name="b">Destination byte array.</param>
+        /// <param name="offset">Starting index in <paramref name="b"/>.</param>
         public static void WriteInt4tobytes(int n, byte[] b, int offset)
         {
             b[offset] = (byte)((n >> 24) & 0xff);
@@ -153,6 +211,11 @@ namespace Hjg.Pngcs
             b[offset + 3] = (byte)(n & 0xff);
         }
 
+        /// <summary>
+        /// Writes a 4-byte big-endian integer to a stream.
+        /// </summary>
+        /// <param name="os">Destination stream.</param>
+        /// <param name="n">Integer value to write.</param>
         public static void WriteInt4(Stream os, int n)
         {
             byte[] temp = new byte[4];
@@ -186,6 +249,11 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Skips a specified number of bytes in a stream by reading and discarding them.
+        /// </summary>
+        /// <param name="ist">Source stream.</param>
+        /// <param name="len">Number of bytes to skip.</param>
         public static void SkipBytes(Stream ist, int len)
         {
             byte[] buf = new byte[8192 * 4];
@@ -206,6 +274,11 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Writes all bytes of a buffer to a stream.
+        /// </summary>
+        /// <param name="os">Destination stream.</param>
+        /// <param name="b">Byte array to write.</param>
         public static void WriteBytes(Stream os, byte[] b)
         {
             try
@@ -218,6 +291,13 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Writes a slice of a byte buffer to a stream.
+        /// </summary>
+        /// <param name="os">Destination stream.</param>
+        /// <param name="b">Source byte array.</param>
+        /// <param name="offset">Starting offset in <paramref name="b"/>.</param>
+        /// <param name="n">Number of bytes to write.</param>
         public static void WriteBytes(Stream os, byte[] b, int offset, int n)
         {
             try
@@ -230,6 +310,11 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Reads a single byte from a stream.
+        /// </summary>
+        /// <param name="mask0">Source stream.</param>
+        /// <returns>The byte value read, or -1 at end of stream.</returns>
         public static int ReadByte(Stream mask0)
         {
             try
@@ -242,6 +327,11 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Writes a single byte to a stream.
+        /// </summary>
+        /// <param name="os">Destination stream.</param>
+        /// <param name="b">Byte value to write.</param>
         public static void WriteByte(Stream os, byte b)
         {
             try
@@ -256,11 +346,26 @@ namespace Hjg.Pngcs
 
 
 
+        /// <summary>
+        /// Unfilters a Paeth-filtered byte using its left, above, and upper-left neighbors.
+        /// </summary>
+        /// <param name="r">Filtered byte value.</param>
+        /// <param name="a">Left neighbor byte.</param>
+        /// <param name="b">Above neighbor byte.</param>
+        /// <param name="c">Upper-left neighbor byte.</param>
+        /// <returns>The unfiltered byte value (0-255).</returns>
         public static int UnfilterRowPaeth(int r, int a, int b, int c)
         { // a = left, b = above, c = upper left
             return (r + FilterPaethPredictor(a, b, c)) & 0xFF;
         }
 
+        /// <summary>
+        /// Computes the PNG Paeth predictor from neighboring byte values.
+        /// </summary>
+        /// <param name="a">Left neighbor byte.</param>
+        /// <param name="b">Above neighbor byte.</param>
+        /// <param name="c">Upper-left neighbor byte.</param>
+        /// <returns>The predicted byte value.</returns>
         public static int FilterPaethPredictor(int a, int b, int c)
         {
             // from http://www.libpng.org/pub/png/spec/1.2/PNG-Filters.html
@@ -280,6 +385,10 @@ namespace Hjg.Pngcs
         }
 
 
+        /// <summary>
+        /// Writes a debug message to standard output when <see cref="DEBUG"/> is <c>true</c>.
+        /// </summary>
+        /// <param name="msg">Message to log.</param>
         public static void Logdebug(string msg)
         {
             if (DEBUG)
@@ -287,11 +396,20 @@ namespace Hjg.Pngcs
         }
 
 
+        /// <summary>
+        /// Initializes CRC testing on the specified <see cref="PngReader"/>.
+        /// </summary>
+        /// <param name="pngr">The PNG reader instance.</param>
         public static void InitCrcForTests(PngReader pngr)
         {
             pngr.InitCrctest();
         }
 
+        /// <summary>
+        /// Gets the accumulated CRC test value from the specified <see cref="PngReader"/>.
+        /// </summary>
+        /// <param name="pngr">The PNG reader instance.</param>
+        /// <returns>The CRC test value.</returns>
         public static long GetCrctestVal(PngReader pngr)
         {
             return pngr.GetCrctestVal();

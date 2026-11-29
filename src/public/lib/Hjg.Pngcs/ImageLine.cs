@@ -83,13 +83,22 @@ namespace Hjg.Pngcs
         /// </summary>
         public int maxSampleVal { get; private set; }
 
+        /// <summary>
+        /// Storage type for scanline samples.
+        /// </summary>
         [SuppressMessage(
             "Naming",
             "CA1720:Identifier contains type name",
             Justification = "Align with the specification.")]
         public enum ESampleType
         {
+            /// <summary>
+            /// 4 bytes per sample (stored in <c>int[]</c>).
+            /// </summary>
             INT, // 4 bytes per sample
+            /// <summary>
+            /// 1 byte per sample (stored in <c>byte[]</c>).
+            /// </summary>
             BYTE // 1 byte per sample
         }
         /// <summary>
@@ -108,11 +117,22 @@ namespace Hjg.Pngcs
         /// </summary>
         public FilterType FilterUsed { get; set; }
 
+        /// <summary>
+        /// Constructs an <see cref="ImageLine"/> with <see cref="ESampleType.INT"/> sample storage
+        /// and packed mode.
+        /// </summary>
+        /// <param name="imgInfo">Immutable copy of PNG <see cref="ImageInfo"/>.</param>
         public ImageLine(ImageInfo imgInfo)
             : this(imgInfo, ESampleType.INT, false)
         {
         }
 
+        /// <summary>
+        /// Constructs an <see cref="ImageLine"/> with the specified sample storage type and packed
+        /// mode.
+        /// </summary>
+        /// <param name="imgInfo">Immutable copy of PNG <see cref="ImageInfo"/>.</param>
+        /// <param name="stype">Storage for samples: INT or BYTE.</param>
         public ImageLine(ImageInfo imgInfo, ESampleType stype)
             : this(imgInfo, stype, false)
         {
@@ -320,6 +340,10 @@ namespace Hjg.Pngcs
             return b;
         }
 
+        /// <summary>
+        /// Returns a new <see cref="ImageLine"/> with unpacked samples.
+        /// </summary>
+        /// <returns>A new unpacked <see cref="ImageLine"/>.</returns>
         public ImageLine unpackToNewImageLine()
         {
             ImageLine newline = new ImageLine(ImgInfo, SampleType, true);
@@ -330,6 +354,10 @@ namespace Hjg.Pngcs
             return newline;
         }
 
+        /// <summary>
+        /// Returns a new <see cref="ImageLine"/> with packed samples.
+        /// </summary>
+        /// <returns>A new packed <see cref="ImageLine"/>.</returns>
         public ImageLine packToNewImageLine()
         {
             ImageLine newline = new ImageLine(ImgInfo, SampleType, false);
@@ -340,27 +368,51 @@ namespace Hjg.Pngcs
             return newline;
         }
 
+        /// <summary>
+        /// Returns the integer scanline array, or <c>null</c> if <see cref="SampleType"/> is
+        /// <see cref="ESampleType.BYTE"/>.
+        /// </summary>
+        /// <returns>The integer scanline array.</returns>
         public int[] GetScanlineInt()
         {
             return Scanline;
         }
 
+        /// <summary>
+        /// Returns the byte scanline array, or <c>null</c> if <see cref="SampleType"/> is
+        /// <see cref="ESampleType.INT"/>.
+        /// </summary>
+        /// <returns>The byte scanline array.</returns>
         public byte[] GetScanlineByte()
         {
             return ScanlineB;
         }
 
+        /// <summary>
+        /// Indicates whether samples are stored as integers.
+        /// </summary>
+        /// <returns><c>true</c> if <see cref="SampleType"/> is <see cref="ESampleType.INT"/>;
+        /// otherwise, <c>false</c>.</returns>
         public bool IsInt()
         {
             return SampleType == ESampleType.INT;
         }
 
+        /// <summary>
+        /// Indicates whether samples are stored as bytes.
+        /// </summary>
+        /// <returns><c>true</c> if <see cref="SampleType"/> is <see cref="ESampleType.BYTE"/>;
+        /// otherwise, <c>false</c>.</returns>
         public bool IsByte()
         {
             return SampleType == ESampleType.BYTE;
         }
 
 
+        /// <summary>
+        /// Returns a string representation of this scanline.
+        /// </summary>
+        /// <returns>A summary string with row, columns, bit depth, and scanline length.</returns>
         public override string ToString()
         {
             return "row=" + Rown + " cols=" + ImgInfo.Cols + " bpc=" + ImgInfo.BitDepth

@@ -153,7 +153,9 @@ namespace Hjg.Pngcs
         protected byte[] rowbfilter;
 
 
-        // only set for interlaced PNG
+        /// <summary>
+        /// Indicates whether the PNG image is interlaced (Adam7).
+        /// </summary>
         [SuppressMessage(
             "Design",
             "CA1051:Do not declare visible instance fields",
@@ -182,8 +184,9 @@ namespace Hjg.Pngcs
         internal AZlibInputStream idatIstream;
         internal PngIDatChunkInputStream iIdatCstream;
 
-        // If set to non null, it gets a CRC of the unfiltered bytes,
-        // to check for images equality.
+        /// <summary>
+        /// Adler-32 checksum accumulator used for testing unfiltered image data equality.
+        /// </summary>
         protected Adler32 crctest;
         private bool disposedValue;
 
@@ -603,6 +606,14 @@ namespace Hjg.Pngcs
                 : ReadRowByte(nrow);
         }
 
+        /// <summary>
+        /// Reads a row as an <see cref="ImageLine"/> with <see cref="ImageLine.ESampleType.INT"/>
+        /// sample storage. The first <see cref="ImageLine"/>-returning read fixes the cached
+        /// storage type; do not mix <see cref="ReadRowInt(int)"/> and
+        /// <see cref="ReadRowByte(int)"/> on the same reader.
+        /// </summary>
+        /// <param name="nrow">Zero-based row index.</param>
+        /// <returns>An <see cref="ImageLine"/> containing the row's samples.</returns>
         public ImageLine ReadRowInt(int nrow)
         {
             if (imgLine == null)
@@ -615,6 +626,14 @@ namespace Hjg.Pngcs
             return imgLine;
         }
 
+        /// <summary>
+        /// Reads a row as an <see cref="ImageLine"/> with <see cref="ImageLine.ESampleType.BYTE"/>
+        /// sample storage. The first <see cref="ImageLine"/>-returning read fixes the cached
+        /// storage type; do not mix <see cref="ReadRowInt(int)"/> and
+        /// <see cref="ReadRowByte(int)"/> on the same reader.
+        /// </summary>
+        /// <param name="nrow">Zero-based row index.</param>
+        /// <returns>An <see cref="ImageLine"/> containing the row's samples.</returns>
         public ImageLine ReadRowByte(int nrow)
         {
             if (imgLine == null)
@@ -627,11 +646,23 @@ namespace Hjg.Pngcs
             return imgLine;
         }
 
+        /// <summary>
+        /// Reads a row into an integer sample buffer.
+        /// </summary>
+        /// <param name="buffer">Optional destination buffer; allocated if null.</param>
+        /// <param name="nrow">Zero-based row index.</param>
+        /// <returns>The buffer containing the row's samples.</returns>
         public int[] ReadRow(int[] buffer, int nrow)
         {
             return ReadRowInt(buffer, nrow);
         }
 
+        /// <summary>
+        /// Reads a row into an integer sample buffer.
+        /// </summary>
+        /// <param name="buffer">Optional destination buffer; allocated if null.</param>
+        /// <param name="nrow">Zero-based row index.</param>
+        /// <returns>The buffer containing the row's samples.</returns>
         public int[] ReadRowInt(int[] buffer, int nrow)
         {
             if (buffer == null)
@@ -663,6 +694,12 @@ namespace Hjg.Pngcs
             return buffer;
         }
 
+        /// <summary>
+        /// Reads a row into a byte sample buffer.
+        /// </summary>
+        /// <param name="buffer">Optional destination buffer; allocated if null.</param>
+        /// <param name="nrow">Zero-based row index.</param>
+        /// <returns>The buffer containing the row's samples.</returns>
         public byte[] ReadRowByte(byte[] buffer, int nrow)
         {
             if (buffer == null)
@@ -737,6 +774,15 @@ namespace Hjg.Pngcs
         }
 
 
+        /// <summary>
+        /// Reads a subset of rows into an <see cref="ImageLines"/> matrix using integer sample
+        /// storage.
+        /// </summary>
+        /// <param name="rowOffset">First image row index.</param>
+        /// <param name="nRows">Number of rows to read, or negative to read
+        /// <c>(ImgInfo.Rows - rowOffset) / rowStep</c> rows (integer division).</param>
+        /// <param name="rowStep">Step between consecutive rows to read.</param>
+        /// <returns>An <see cref="ImageLines"/> matrix containing the requested rows.</returns>
         public ImageLines ReadRowsInt(int rowOffset, int nRows, int rowStep)
         {
             if (nRows < 0)
@@ -789,11 +835,25 @@ namespace Hjg.Pngcs
             return imlines;
         }
 
+        /// <summary>
+        /// Reads all rows of the image into an <see cref="ImageLines"/> matrix using integer sample
+        /// storage.
+        /// </summary>
+        /// <returns>An <see cref="ImageLines"/> matrix containing all image rows.</returns>
         public ImageLines ReadRowsInt()
         {
             return ReadRowsInt(0, ImgInfo.Rows, 1);
         }
 
+        /// <summary>
+        /// Reads a subset of rows into an <see cref="ImageLines"/> matrix using byte sample
+        /// storage.
+        /// </summary>
+        /// <param name="rowOffset">First image row index.</param>
+        /// <param name="nRows">Number of rows to read, or negative to read
+        /// <c>(ImgInfo.Rows - rowOffset) / rowStep</c> rows (integer division).</param>
+        /// <param name="rowStep">Step between consecutive rows to read.</param>
+        /// <returns>An <see cref="ImageLines"/> matrix containing the requested rows.</returns>
         public ImageLines ReadRowsByte(int rowOffset, int nRows, int rowStep)
         {
             if (nRows < 0)
@@ -846,6 +906,11 @@ namespace Hjg.Pngcs
             return imlines;
         }
 
+        /// <summary>
+        /// Reads all rows of the image into an <see cref="ImageLines"/> matrix using byte sample
+        /// storage.
+        /// </summary>
+        /// <returns>An <see cref="ImageLines"/> matrix containing all image rows.</returns>
         public ImageLines ReadRowsByte()
         {
             return ReadRowsByte(0, ImgInfo.Rows, 1);
@@ -904,6 +969,10 @@ namespace Hjg.Pngcs
             return bytesRead;
         }
 
+        /// <summary>
+        /// Skips all image pixel rows (IDAT data) without decompressing or checking CRCs, then
+        /// reads trailing chunks and closes.
+        /// </summary>
         public void ReadSkippingAllRows()
         {
             if (FirstChunksNotYetRead())
@@ -935,6 +1004,10 @@ namespace Hjg.Pngcs
         }
 
 
+        /// <summary>
+        /// Returns a string representation of this reader, including filename and image info.
+        /// </summary>
+        /// <returns>A summary string for the reader.</returns>
         public override string ToString()
         { // basic info
             return "filename=" + filename + " " + ImgInfo.ToString();
@@ -949,24 +1022,39 @@ namespace Hjg.Pngcs
                 Close();
         }
 
+        /// <summary>
+        /// Indicates whether the image being read is interlaced.
+        /// </summary>
+        /// <returns><c>true</c> if interlaced; otherwise, <c>false</c>.</returns>
         public bool IsInterlaced()
         {
             return interlaced;
         }
 
+        /// <summary>
+        /// Enables or disables unpacked mode for sub-8-bit images (1, 2, or 4 bits per sample).
+        /// </summary>
+        /// <param name="unPackedMode">True to unpack samples into separate elements; false to keep
+        /// them packed.</param>
         public void SetUnpackedMode(bool unPackedMode)
         {
             this.unpackedMode = unPackedMode;
         }
 
-        /**
-        * @see PngReader#setUnpackedMode(boolean)
-        */
+        /// <summary>
+        /// Gets whether unpacked mode is enabled for sub-8-bit images.
+        /// </summary>
+        /// <returns><c>true</c> if unpacked mode is enabled; otherwise, <c>false</c>.</returns>
         public bool IsUnpackedMode()
         {
             return unpackedMode;
         }
 
+        /// <summary>
+        /// Disables CRC verification for ancillary chunks and for <c>IDAT</c> chunks when
+        /// called before <c>IDAT</c> initialization. Critical non-<c>IDAT</c> chunks remain
+        /// checked, and an already-initialized <c>IDAT</c> stream keeps its checking behavior.
+        /// </summary>
         public void SetCrcCheckDisabled()
         {
             crcEnabled = false;
@@ -982,6 +1070,11 @@ namespace Hjg.Pngcs
             this.crctest = new Adler32();
         }
 
+        /// <summary>
+        /// Releases unmanaged and optionally managed resources used by the <see cref="PngReader"/>.
+        /// </summary>
+        /// <param name="disposing">True to release both managed and unmanaged resources; false to
+        /// release only unmanaged resources.</param>
         protected virtual void Dispose(bool disposing)
         {
             if (!disposedValue)
@@ -999,6 +1092,9 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Releases all resources used by the <see cref="PngReader"/>.
+        /// </summary>
         public void Dispose()
         {
             // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method

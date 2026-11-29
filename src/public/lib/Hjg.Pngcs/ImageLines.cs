@@ -34,18 +34,55 @@ namespace Hjg.Pngcs
     public class ImageLines
     {
 
+        /// <summary>
+        /// Image information for the wrapped rows.
+        /// </summary>
         public ImageInfo ImgInfo { get; private set; }
+        /// <summary>
+        /// Sample storage type (<see cref="ImageLine.ESampleType.INT"/> or
+        /// <see cref="ImageLine.ESampleType.BYTE"/>).
+        /// </summary>
         public ImageLine.ESampleType sampleType { get; private set; }
+        /// <summary>
+        /// True if samples are unpacked (one element per sample); false if packed into bytes.
+        /// </summary>
         public bool SamplesUnpacked { get; private set; }
+        /// <summary>
+        /// Index of the first image row included in this matrix.
+        /// </summary>
         public int RowOffset { get; private set; }
+        /// <summary>
+        /// Number of rows stored in this matrix.
+        /// </summary>
         public int Nrows { get; private set; }
+        /// <summary>
+        /// Step between consecutive image rows included in this matrix.
+        /// </summary>
         public int RowStep { get; private set; }
         internal readonly int channels;
         internal readonly int bitDepth;
         internal readonly int elementsPerRow;
+        /// <summary>
+        /// Scanline matrix when <see cref="sampleType"/> is
+        /// <see cref="ImageLine.ESampleType.INT"/>; otherwise <c>null</c>.
+        /// </summary>
         public int[][] Scanlines { get; private set; }
+        /// <summary>
+        /// Scanline matrix when <see cref="sampleType"/> is
+        /// <see cref="ImageLine.ESampleType.BYTE"/>; otherwise <c>null</c>.
+        /// </summary>
         public byte[][] ScanlinesB { get; private set; }
 
+        /// <summary>
+        /// Initializes a new <see cref="ImageLines"/> matrix for a subset of image rows.
+        /// </summary>
+        /// <param name="ImgInfo">Image metadata.</param>
+        /// <param name="sampleType">Sample storage type (INT or BYTE).</param>
+        /// <param name="unpackedMode">If true, samples with bit depth less than 8 are stored
+        /// unpacked.</param>
+        /// <param name="rowOffset">First image row index.</param>
+        /// <param name="nRows">Number of rows to allocate.</param>
+        /// <param name="rowStep">Step between consecutive image rows.</param>
         public ImageLines(global::Hjg.Pngcs.ImageInfo ImgInfo, global::Hjg.Pngcs.ImageLine.ESampleType sampleType, bool unpackedMode, int rowOffset, int nRows, int rowStep)
         {
             this.ImgInfo = ImgInfo;

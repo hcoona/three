@@ -35,6 +35,10 @@ namespace Hjg.Pngcs.Chunks
 
         }
 
+        /// <summary>
+        /// Returns <c>true</c> because this chunk type allows multiple instances in a PNG image.
+        /// </summary>
+        /// <returns>Always <c>true</c>.</returns>
         public sealed override bool AllowsMultiple()
         {
             return true;

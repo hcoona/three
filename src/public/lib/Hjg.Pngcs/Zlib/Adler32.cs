@@ -25,6 +25,9 @@
 namespace Hjg.Pngcs.Zlib
 {
 
+    /// <summary>
+    /// Computes Adler-32 checksums incrementally as defined in RFC 1950.
+    /// </summary>
     public class Adler32
     {
         private uint a = 1;
@@ -34,6 +37,10 @@ namespace Hjg.Pngcs.Zlib
         private int pend = 0; // how many bytes have I read witouth computing modulus
 
 
+        /// <summary>
+        /// Updates the checksum with a single byte.
+        /// </summary>
+        /// <param name="data">The byte to include in the checksum.</param>
         public void Update(byte data)
         {
             if (pend >= _nmax) updateModulus();
@@ -42,11 +49,21 @@ namespace Hjg.Pngcs.Zlib
             pend++;
         }
 
+        /// <summary>
+        /// Updates the checksum with all bytes from the specified array.
+        /// </summary>
+        /// <param name="data">The input byte array.</param>
         public void Update(byte[] data)
         {
             Update(data, 0, data.Length);
         }
 
+        /// <summary>
+        /// Updates the checksum with a range of bytes from the specified array.
+        /// </summary>
+        /// <param name="data">The input byte array.</param>
+        /// <param name="offset">The zero-based starting index in <paramref name="data"/>.</param>
+        /// <param name="length">The number of bytes to process.</param>
         public void Update(byte[] data, int offset, int length)
         {
             int nextJToComputeModulus = _nmax - pend;
@@ -66,6 +83,9 @@ namespace Hjg.Pngcs.Zlib
             }
         }
 
+        /// <summary>
+        /// Resets the checksum calculation to its initial state.
+        /// </summary>
         public void Reset()
         {
             a = 1;
@@ -80,6 +100,10 @@ namespace Hjg.Pngcs.Zlib
             pend = 0;
         }
 
+        /// <summary>
+        /// Returns the computed Adler-32 checksum value.
+        /// </summary>
+        /// <returns>The 32-bit Adler checksum.</returns>
         public uint GetValue()
         {
             if (pend > 0) updateModulus();

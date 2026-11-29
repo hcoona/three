@@ -32,8 +32,15 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkIDAT : PngChunkMultiple
     {
+        /// <summary>Chunk ID ("IDAT").</summary>
         public const string ID = ChunkHelper.IDAT;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkIDAT"/> class.
+        /// </summary>
+        /// <param name="i">The image information.</param>
+        /// <param name="len">The chunk data length in bytes.</param>
+        /// <param name="offset">The byte offset of the chunk in the stream.</param>
         public PngChunkIDAT(ImageInfo i, int len, long offset)
             : base(ID, i)
         {
@@ -41,20 +48,28 @@ namespace Hjg.Pngcs.Chunks
             this.Offset = offset;
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NA;
         }
 
+        /// <summary>
+        /// Always returns <c>null</c> because <c>IDAT</c> chunks are dummy placeholders; use
+        /// <see cref="PngWriter"/> to encode image data.
+        /// </summary>
+        /// <returns>Always <c>null</c>.</returns>
         public override ChunkRaw CreateRawChunk()
         {// does nothing
             return null;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         { // does nothing
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
         }

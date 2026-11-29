@@ -54,12 +54,29 @@ namespace Hjg.Pngcs.Zlib
         private byte[] crcread = null; // merely informational, not checked
 #endif
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AZlibInputStream"/> class.
+        /// </summary>
+        /// <param name="st">The underlying input stream containing zlib-compressed data.</param>
+        /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open after this
+        /// stream is closed; otherwise, <c>false</c>.</param>
         public AZlibInputStream(Stream st, bool leaveOpen)
         {
             rawStream = st;
             this.leaveOpen = leaveOpen;
         }
 
+        /// <summary>
+        /// Reads a sequence of decompressed bytes from the current stream and advances the position
+        /// within the stream.
+        /// </summary>
+        /// <param name="array">An array of bytes to store the decompressed data.</param>
+        /// <param name="offset">The zero-based byte offset in <paramref name="array"/> at which to
+        /// begin storing data.</param>
+        /// <param name="count">The maximum number of bytes to be read from the current
+        /// stream.</param>
+        /// <returns>The total number of bytes read into <paramref name="array"/>, or zero if the
+        /// end of the stream is reached.</returns>
         public override int Read(byte[] array, int offset, int count)
         {
 #if NET6_0_OR_GREATER
@@ -80,6 +97,9 @@ namespace Hjg.Pngcs.Zlib
 #endif
         }
 
+        /// <summary>
+        /// Closes the current stream and releases any resources associated with it.
+        /// </summary>
         public override void Close()
         {
 #if NET6_0_OR_GREATER
@@ -143,6 +163,9 @@ namespace Hjg.Pngcs.Zlib
 #endif
         }
 
+        /// <summary>
+        /// Flushes the underlying decompression stream if initialized.
+        /// </summary>
         public override void Flush()
         {
 #if NET6_0_OR_GREATER
@@ -152,31 +175,55 @@ namespace Hjg.Pngcs.Zlib
 #endif
         }
 
+        /// <summary>
+        /// Gets a value indicating whether the current stream supports reading.
+        /// </summary>
         public override bool CanRead
         {
             get { return true; }
         }
 
+        /// <summary>
+        /// Gets a value indicating whether the current stream supports writing.
+        /// </summary>
         public override bool CanWrite
         {
             get { return false; }
         }
 
+        /// <summary>
+        /// Not supported; always throws <see cref="NotImplementedException"/>.
+        /// </summary>
+        /// <param name="value">The desired length of the current stream in bytes.</param>
         public override void SetLength(long value)
         {
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// Gets a value indicating whether the current stream supports seeking.
+        /// </summary>
         public override bool CanSeek
         {
             get { return false; }
         }
 
+        /// <summary>
+        /// Not supported; always throws <see cref="NotImplementedException"/>.
+        /// </summary>
+        /// <param name="offset">A byte offset relative to the <paramref name="origin"/>
+        /// parameter.</param>
+        /// <param name="origin">A value of type <see cref="SeekOrigin"/> indicating the reference
+        /// point.</param>
+        /// <returns>This method always throws <see cref="NotImplementedException"/>.</returns>
         public override long Seek(long offset, SeekOrigin origin)
         {
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// Not supported; always throws <see cref="NotImplementedException"/>.
+        /// </summary>
         public override long Position
         {
             get
@@ -189,16 +236,28 @@ namespace Hjg.Pngcs.Zlib
             }
         }
 
+        /// <summary>
+        /// Not supported; always throws <see cref="NotImplementedException"/>.
+        /// </summary>
         public override long Length
         {
             get { throw new NotImplementedException(); }
         }
 
+        /// <summary>
+        /// Not supported; always throws <see cref="NotImplementedException"/>.
+        /// </summary>
+        /// <param name="buffer">An array of bytes.</param>
+        /// <param name="offset">The zero-based byte offset in <paramref name="buffer"/>.</param>
+        /// <param name="count">The number of bytes to write.</param>
         public override void Write(byte[] buffer, int offset, int count)
         {
             throw new NotImplementedException();
         }
 
+        /// <summary>
+        /// Gets a value that determines whether the current stream can time out.
+        /// </summary>
         public override bool CanTimeout
         {
             get

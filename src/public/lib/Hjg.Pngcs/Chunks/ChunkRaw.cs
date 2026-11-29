@@ -59,6 +59,9 @@ namespace Hjg.Pngcs.Chunks
             "CA1051:Do not declare visible instance fields",
             Justification = "Allow public readonly fields.")]
         public readonly byte[] IdBytes;
+        /// <summary>
+        /// Chunk identifier as a 4-character string.
+        /// </summary>
         [SuppressMessage(
             "Design",
             "CA1051:Do not declare visible instance fields",

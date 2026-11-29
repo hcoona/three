@@ -28,28 +28,69 @@ namespace Hjg.Pngcs.Zlib
 {
 
 
+    /// <summary>
+    /// Factory methods for creating zlib input and output streams.
+    /// </summary>
     public class ZlibStreamFactory
     {
+        /// <summary>
+        /// Creates a zlib input (decompression) stream wrapping the specified stream.
+        /// </summary>
+        /// <param name="st">The underlying compressed input stream.</param>
+        /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open when the
+        /// returned stream is closed; otherwise, <c>false</c>.</param>
+        /// <returns>A new <see cref="AZlibInputStream"/> instance.</returns>
         public static AZlibInputStream createZlibInputStream(Stream st, bool leaveOpen)
         {
             return new AZlibInputStream(st, leaveOpen);
         }
 
+        /// <summary>
+        /// Creates a zlib input (decompression) stream wrapping the specified stream and closing it
+        /// when disposed.
+        /// </summary>
+        /// <param name="st">The underlying compressed input stream.</param>
+        /// <returns>A new <see cref="AZlibInputStream"/> instance.</returns>
         public static AZlibInputStream createZlibInputStream(Stream st)
         {
             return createZlibInputStream(st, false);
         }
 
+        /// <summary>
+        /// Creates a zlib output (compression) stream with the specified compression level and
+        /// strategy.
+        /// </summary>
+        /// <param name="st">The underlying output stream.</param>
+        /// <param name="compressLevel">
+        /// The DEFLATE compression level (0 = no compression, 1-5 = fastest, 6-9 = optimal).
+        /// </param>
+        /// <param name="strat">Unused compression strategy parameter.</param>
+        /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open when the
+        /// returned stream is closed; otherwise, <c>false</c>.</param>
+        /// <returns>A new <see cref="AZlibOutputStream"/> instance.</returns>
         public static AZlibOutputStream createZlibOutputStream(Stream st, int compressLevel, EDeflateCompressStrategy strat, bool leaveOpen)
         {
             return new AZlibOutputStream(st, compressLevel, strat, leaveOpen);
         }
 
+        /// <summary>
+        /// Creates a zlib output (compression) stream with default settings and closes the
+        /// underlying stream when disposed.
+        /// </summary>
+        /// <param name="st">The underlying output stream.</param>
+        /// <returns>A new <see cref="AZlibOutputStream"/> instance.</returns>
         public static AZlibOutputStream createZlibOutputStream(Stream st)
         {
             return createZlibOutputStream(st, false);
         }
 
+        /// <summary>
+        /// Creates a zlib output (compression) stream with default compression level and strategy.
+        /// </summary>
+        /// <param name="st">The underlying output stream.</param>
+        /// <param name="leaveOpen"><c>true</c> to leave <paramref name="st"/> open when the
+        /// returned stream is closed; otherwise, <c>false</c>.</param>
+        /// <returns>A new <see cref="AZlibOutputStream"/> instance.</returns>
         public static AZlibOutputStream createZlibOutputStream(Stream st, bool leaveOpen)
         {
             return createZlibOutputStream(st, DeflateCompressLevel.DEFAULT, EDeflateCompressStrategy.Default, leaveOpen);

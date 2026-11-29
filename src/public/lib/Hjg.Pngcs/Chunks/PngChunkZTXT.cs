@@ -32,13 +32,21 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkZTXT : PngChunkTextVar
     {
+        /// <summary>
+        /// Chunk type identifier (<c>zTXt</c>).
+        /// </summary>
         public const string ID = ChunkHelper.zTXt;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkZTXT"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkZTXT(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             if (key.Length == 0)
@@ -55,6 +63,7 @@ namespace Hjg.Pngcs.Chunks
             return chunk;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             int nullsep = -1;
@@ -75,6 +84,7 @@ namespace Hjg.Pngcs.Chunks
             val = ChunkHelper.ToString(uncomp);
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkZTXT otherx = (PngChunkZTXT)other;

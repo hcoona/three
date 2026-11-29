@@ -267,6 +267,10 @@ namespace Hjg.Pngcs
             ihdr.CreateRawChunk().WriteChunk(outputStream);
         }
 
+        /// <summary>
+        /// Encodes a row from a byte sample array into the internal row buffer.
+        /// </summary>
+        /// <param name="row">Byte array of samples for the current row.</param>
         protected void encodeRowFromByte(byte[] row)
         {
             if (row.Length == ImgInfo.SamplesPerRowPacked && !needsPack)
@@ -315,6 +319,10 @@ namespace Hjg.Pngcs
         }
 
 
+        /// <summary>
+        /// Encodes a row from an integer sample array into the internal row buffer.
+        /// </summary>
+        /// <param name="row">Integer array of samples for the current row.</param>
         protected void encodeRowFromInt(int[] row)
         {
             if (row.Length == ImgInfo.SamplesPerRowPacked && !needsPack)
@@ -568,11 +576,21 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Copies chunks from a <see cref="PngReader"/> before the IDAT chunks (first pass).
+        /// </summary>
+        /// <param name="reader">Source <see cref="PngReader"/>.</param>
+        /// <param name="copyMask">Bitmask controlling which chunks to copy.</param>
         public void CopyChunksFirst(PngReader reader, int copyMask)
         {
             CopyChunks(reader, copyMask, false);
         }
 
+        /// <summary>
+        /// Copies chunks from a <see cref="PngReader"/> after the IDAT chunks (second pass).
+        /// </summary>
+        /// <param name="reader">Source <see cref="PngReader"/>.</param>
+        /// <param name="copyMask">Bitmask controlling which chunks to copy.</param>
         public void CopyChunksLast(PngReader reader, int copyMask)
         {
             CopyChunks(reader, copyMask, true);
@@ -645,11 +663,21 @@ namespace Hjg.Pngcs
                 WriteRowByte(imgline.ScanlineB, rownumber);
         }
 
+        /// <summary>
+        /// Writes the next sequential image row from an integer sample array.
+        /// </summary>
+        /// <param name="newrow">Array of pixel sample values.</param>
         public void WriteRow(int[] newrow)
         {
             WriteRow(newrow, -1);
         }
 
+        /// <summary>
+        /// Writes a full image row from an integer sample array.
+        /// </summary>
+        /// <param name="newrow">Array of pixel sample values.</param>
+        /// <param name="rown">Row index, from 0 (top) to rows-1 (bottom), or -1 for
+        /// sequential.</param>
         public void WriteRow(int[] newrow, int rown)
         {
             WriteRowInt(newrow, rown);
@@ -673,6 +701,11 @@ namespace Hjg.Pngcs
             filterAndSend(rown);
         }
 
+        /// <summary>
+        /// Writes a full image row from a byte sample array.
+        /// </summary>
+        /// <param name="newrow">Byte array of pixel sample values.</param>
+        /// <param name="rown">Row index, from 0 (top) to rows-1 (bottom).</param>
         public void WriteRowByte(byte[] newrow, int rown)
         {
             prepareEncodeRow(rown);
@@ -699,11 +732,19 @@ namespace Hjg.Pngcs
                 WriteRowByte(image[i], i);
         }
 
+        /// <summary>
+        /// Gets the high-level metadata wrapper for this writer.
+        /// </summary>
+        /// <returns>The <see cref="PngMetadata"/> instance.</returns>
         public PngMetadata GetMetadata()
         {
             return metadata;
         }
 
+        /// <summary>
+        /// Gets the list of chunks queued for writing.
+        /// </summary>
+        /// <returns>The <see cref="ChunksListForWrite"/> instance.</returns>
         public ChunksListForWrite GetChunksList()
         {
             return chunksList;
@@ -725,17 +766,30 @@ namespace Hjg.Pngcs
             filterStrat = new FilterWriteStrategy(ImgInfo, filterType);
         }
 
+        /// <summary>
+        /// Gets whether unpacked mode is enabled for sub-8-bit images.
+        /// </summary>
+        /// <returns><c>true</c> if unpacked mode is enabled; otherwise, <c>false</c>.</returns>
         public bool IsUnpackedMode()
         {
             return unpackedMode;
         }
 
+        /// <summary>
+        /// Enables or disables unpacked mode for sub-8-bit images (1, 2, or 4 bits per sample).
+        /// </summary>
+        /// <param name="useUnpackedMode">True if input rows are unpacked; false if packed.</param>
         public void SetUseUnPackedMode(bool useUnpackedMode)
         {
             this.unpackedMode = useUnpackedMode;
             needsPack = unpackedMode && ImgInfo.Packed;
         }
 
+        /// <summary>
+        /// Releases unmanaged and optionally managed resources used by the <see cref="PngWriter"/>.
+        /// </summary>
+        /// <param name="disposing">True to release both managed and unmanaged resources; false to
+        /// release only unmanaged resources.</param>
         protected virtual void Dispose(bool disposing)
         {
             if (!disposedValue)
@@ -754,6 +808,9 @@ namespace Hjg.Pngcs
             }
         }
 
+        /// <summary>
+        /// Releases all resources used by the <see cref="PngWriter"/>.
+        /// </summary>
         public void Dispose()
         {
             // Do not change this code. Put cleanup code in 'Dispose(bool disposing)' method

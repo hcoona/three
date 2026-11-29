@@ -246,6 +246,10 @@ namespace Hjg.Pngcs
                     + "]";
         }
 
+        /// <summary>
+        /// Returns a hash code for this <see cref="ImageInfo"/> instance.
+        /// </summary>
+        /// <returns>A hash code for the current object.</returns>
         public override int GetHashCode()
         {
             int prime = 31;
@@ -260,6 +264,12 @@ namespace Hjg.Pngcs
             return result;
         }
 
+        /// <summary>
+        /// Determines whether the specified object is equal to the current <see cref="ImageInfo"/>.
+        /// </summary>
+        /// <param name="obj">The object to compare with the current instance.</param>
+        /// <returns><c>true</c> if the specified object is equal to the current instance;
+        /// otherwise, <c>false</c>.</returns>
         public override bool Equals(object obj)
         {
             if ((object)this == obj)

@@ -14,8 +14,6 @@
 
     <!-- Downgrade Analysis Mode for Maintenance Project -->
     <AnalysisMode>Minimum</AnalysisMode>
-
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <!-- TODO(shuaizhang): Enable StyleCop. -->
@@ -26,7 +24,7 @@
   <PropertyGroup Label="AssemblyInfo">
     <AssemblyName>Hjg.Pngcs</AssemblyName>
     <AssemblyTitle>Hjg.Pngcs</AssemblyTitle>
-    <Description>PNGCS: A library for read-write PNG images</Description>
+    <Description>Progressive streaming PNG reader and writer for .NET with full color-model, bit-depth, interlaced read, metadata chunk, and Native AOT support.</Description>
     <Authors>Shuai Zhang, Hernán J. González</Authors>
     <Company>Shuai Zhang</Company>
     <Product>Hjg.Pngcs</Product>
@@ -36,7 +34,7 @@
   <PropertyGroup Label="Nuspec">
     <PackageId>IO.Github.Hcoona.Pngcs</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>PNG;image;graphics;serialization;format</PackageTags>
+    <PackageTags>png image graphics pngcs streaming</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

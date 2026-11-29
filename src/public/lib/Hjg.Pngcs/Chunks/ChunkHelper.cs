@@ -334,6 +334,13 @@ namespace Hjg.Pngcs.Chunks
             return false;
         }
 
+        /// <summary>
+        /// Determines whether the specified chunk is a textual chunk
+        /// (<see cref="PngChunkTextVar"/>).
+        /// </summary>
+        /// <param name="c">The chunk to inspect.</param>
+        /// <returns><c>true</c> if <paramref name="c"/> is a <see cref="PngChunkTextVar"/>;
+        /// otherwise, <c>false</c>.</returns>
         public static bool IsText(PngChunk c)
         {
             return c is PngChunkTextVar;
