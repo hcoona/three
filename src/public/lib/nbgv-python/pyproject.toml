@@ -11,7 +11,8 @@ version = "2.2.0.dev1"
 description = "Python wrapper around the Nerdbank.GitVersioning CLI"
 readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception" }
+license = "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception"
+license-files = ["LICENSE"]
 authors = [{ name = "Shuai Zhang", email = "zhangshuai.ustc@gmail.com" }]
 keywords = ["nbgv", "versioning", "hatch"]
 dependencies = ["packaging>=24.0"]
@@ -20,7 +21,6 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
-  "License :: OSI Approved :: GNU Lesser General Public License v3 or later (LGPLv3+)",
   "Operating System :: OS Independent",
   "Framework :: Hatch",
   "Typing :: Typed",

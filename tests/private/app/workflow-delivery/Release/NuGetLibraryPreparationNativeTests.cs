@@ -128,6 +128,11 @@ public sealed class NuGetLibraryPreparationNativeTests(TestContext context)
         XElement package = XDocument.Load(nuspec).Root!;
         XNamespace ns = package.Name.Namespace;
         XElement metadata = package.Element(ns + "metadata")!;
+        XElement? license = metadata.Element(ns + "license");
+        Assert.IsNotNull(license, unit.PackageId);
+        Assert.AreEqual("expression", (string?)license.Attribute("type"), unit.PackageId);
+        Assert.AreEqual("LGPL-3.0-or-later WITH LGPL-3.0-linking-exception",
+            license.Value, unit.PackageId);
         Assert.AreEqual("https://github.com/hcoona/three/tree/main/" + product,
             metadata.Element(ns + "projectUrl")?.Value);
         string notes = metadata.Element(ns + "releaseNotes")!.Value;
