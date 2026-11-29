@@ -17,6 +17,10 @@
 .PARAMETER Output
     Output file path (default: THIRD-PARTY-NOTICES.TXT at the repository root).
 
+.PARAMETER SvgEditOnly
+    Refresh the svgedit section of the existing notice from the integrity-verified npm package.
+    Used by Renovate after updating the pinned version and integrity.
+
 .NOTES
     Requires the CycloneDX .NET local tool manifest to be restored.
     Prefer "dotnet tool run dotnet-CycloneDX"; if unavailable, fall back to direct commands.
@@ -24,7 +28,8 @@
 param(
     [string]$Project = "ImageOcclusionEditorWinUI3\ImageOcclusionEditorWinUI3.csproj",
     [string]$ManifestDir = "out\_manifest",
-    [string]$Output = "THIRD-PARTY-NOTICES.TXT"
+    [string]$Output = "THIRD-PARTY-NOTICES.TXT",
+    [switch]$SvgEditOnly
 )
 
 Set-StrictMode -Version Latest
@@ -39,7 +44,7 @@ $PSStyle.OutputRendering = 'Ansi'
 # Known repository URL overrides for packages missing metadata
 $RepoUrlOverrides = @{
     'FileSignatures'         = 'https://github.com/neilharvey/FileSignatures';
-    'IO.Github.Hcoona.Pngcs' = 'https://github.com/hcoona/Pngcs';
+    'IO.Github.Hcoona.Pngcs' = 'https://github.com/hcoona/three/tree/main/src/public/lib/Hjg.Pngcs';
 }
 
 function Resolve-RepoRoot {
@@ -470,16 +475,14 @@ function Read-Component([string]$BomPath) {
 }
 
 function Format-Header([string]$RepoRoot) {
-    $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz'
     @(
         'THIRD-PARTY NOTICES',
         '====================',
-        "Generated on: $ts",
         '',
         'This file lists third-party components used by this project with their license names.',
         '',
         'In the event that we accidentally failed to list a required notice, please bring it',
-        'to our attention. Please an issue at https://github.com/hcoona/ImageOcclusionEditor/issues.',
+        'to our attention. Please open an issue at https://github.com/hcoona/three/issues.',
         '',
         'Microsoft official .NET libraries are treated as dual-licensed under MIT and the .NET Library License:',
         'https://dotnet.microsoft.com/dotnet_library_license.htm',
@@ -509,7 +512,10 @@ function Write-Notice([string]$OutputPath, $components) {
             "$n@$v"
         } | Select-Object -Unique
 
-        foreach ($p in $pkgs) { $lines.Add("- $p") | Out-Null }
+        foreach ($p in $pkgs) {
+            $lines.Add("- $p") | Out-Null
+            if ($p -like 'IO.Github.Hcoona.Pngcs@*') { $lines.Add('  First-party, in-repository component; upstream notices are included below.') | Out-Null }
+        }
         if ($licenseName -eq 'MIT AND .NET Library License') {
             $lines.Add('  Note: Microsoft official .NET libraries are treated as dual-licensed under MIT and the .NET Library License.') | Out-Null
             $lines.Add('        See: https://dotnet.microsoft.com/dotnet_library_license.htm') | Out-Null
@@ -540,7 +546,7 @@ function Write-Notice([string]$OutputPath, $components) {
         $id = [string]$p.name
         $ver = [string]$p.version
         $meta = Get-NuGetPackageInfo -Id $id -Version $ver
-        $projectUrl = if ($meta) { $meta.ProjectUrl } else { $null }
+        $projectUrl = if ($id -eq 'IO.Github.Hcoona.Pngcs') { $RepoUrlOverrides[$id] } elseif ($meta) { $meta.ProjectUrl } else { $null }
         if ($projectUrl -and $projectUrl -like 'https://go.microsoft.com/fwlink*') { $projectUrl = Get-FinalUrl -Uri $projectUrl }
         $repoUrl = if ($meta) { if ($meta.RepositoryUrl) { $meta.RepositoryUrl } elseif ($projectUrl -and $projectUrl -match 'github.com') { $projectUrl } }
         if (-not $repoUrl -and $RepoUrlOverrides.ContainsKey($id)) { $repoUrl = $RepoUrlOverrides[$id] }
@@ -587,6 +593,7 @@ function Write-Notice([string]$OutputPath, $components) {
         $section += ""
         $section += "License notice for $id"
         $section += "-------------------------------"
+        if ($id -eq 'IO.Github.Hcoona.Pngcs') { $section += ''; $section += 'First-party, in-repository component. Its upstream notices follow.' }
         if ($projectUrl) { $section += ""; $section += $projectUrl }
         elseif ($repoUrl) { $section += ""; $section += $repoUrl }
         if (@($licenseUrls).Count -gt 0) {
@@ -597,6 +604,25 @@ function Write-Notice([string]$OutputPath, $components) {
         if ($licenseContent) {
             $section += ""
             $section += (Format-NoticeContent -Text $licenseContent)
+        }
+        if ($id -eq 'IO.Github.Hcoona.Pngcs') {
+            if (-not $meta -or -not $meta.PackageDirectory) { throw "A restored package is required for $id@$ver." }
+            foreach ($name in @('NOTICE', 'LICENSE.APACHE.txt')) {
+                $path = Join-Path $meta.PackageDirectory $name
+                if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing $name in $id@$ver" }
+            }
+            $extraNames = @(
+                'NOTICE', 'LICENSE.APACHE.txt',
+                'LICENSE.GPL.txt', 'LICENSE.GPLv3.txt', 'LICENSE.LGPLv3-linking-exception.txt',
+                'COPYING', 'COPYING.LESSER', 'LICENSES/LGPL-3.0-linking-exception.txt'
+            )
+            foreach ($name in $extraNames) {
+                $path = Join-Path $meta.PackageDirectory $name
+                if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+                $section += ""
+                $section += "NuGet package $id@$ver`: $name"
+                $section += (Format-NoticeContent -Text ([IO.File]::ReadAllText($path)))
+            }
         }
         $sectionText = ($section -join [Environment]::NewLine)
         Add-Content -LiteralPath $OutputPath -Value $sectionText -Encoding UTF8
@@ -642,12 +668,89 @@ function Write-Notice([string]$OutputPath, $components) {
         Write-Verbose "[HTTP] Failed to fetch .NET Library License page: $($_.Exception.Message)"
     }
     Add-Content -LiteralPath $OutputPath -Value ($msSection -join [Environment]::NewLine) -Encoding UTF8
+    Update-SvgEditNotice -OutputPath $OutputPath
+}
+
+# This section is independently refreshed by the dependency update workflow.
+function Update-SvgEditNotice {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory = $true)][string]$OutputPath)
+    if (-not $PSCmdlet.ShouldProcess($OutputPath, 'Refresh the SVG-Edit notice')) { return }
+
+    $updater = [IO.File]::ReadAllText((Join-Path $repoRoot 'ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1'))
+    $versionMatch = [regex]::Matches($updater, '(?m)^\$PinnedVersion = "([0-9]+\.[0-9]+\.[0-9]+)"\r?$')
+    $integrityMatch = [regex]::Matches($updater, '(?m)^\$PinnedIntegrity = "(sha512-[A-Za-z0-9+/]+={0,2})"\r?$')
+    if ($versionMatch.Count -ne 1 -or $integrityMatch.Count -ne 1) { throw 'Expected exactly one pinned svgedit version and integrity.' }
+    $version = $versionMatch[0].Groups[1].Value
+    $integrity = $integrityMatch[0].Groups[1].Value
+    $url = "https://registry.npmjs.org/svgedit/-/svgedit-$version.tgz"
+    $tempFile = [IO.Path]::GetTempFileName()
+    try {
+        Invoke-WebRequest -Uri $url -OutFile $tempFile
+        $expected = [Convert]::FromBase64String($integrity.Substring(7))
+        $stream = [IO.File]::OpenRead($tempFile)
+        try { $actual = [Security.Cryptography.SHA512]::HashData($stream) } finally { $stream.Dispose() }
+        if (-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($expected, $actual)) { throw "Integrity mismatch for svgedit@$version." }
+        $files = @{}
+        $stream = [IO.File]::OpenRead($tempFile)
+        $gzip = [IO.Compression.GZipStream]::new($stream, [IO.Compression.CompressionMode]::Decompress)
+        $tar = [System.Formats.Tar.TarReader]::new($gzip)
+        try {
+            while ($entry = $tar.GetNextEntry()) {
+                if ($entry.Name -in @('package/package.json', 'package/LICENSE-MIT.txt', 'package/AUTHORS', 'package/licenseInfo.json')) {
+                    if ($files.ContainsKey($entry.Name) -or -not $entry.DataStream) { throw "Invalid duplicate or empty tar entry: $($entry.Name)" }
+                    $reader = [IO.StreamReader]::new($entry.DataStream)
+                    $files[$entry.Name] = $reader.ReadToEnd()
+                }
+            }
+        }
+        finally { $tar.Dispose(); $gzip.Dispose(); $stream.Dispose() }
+        foreach ($name in @('package/package.json', 'package/LICENSE-MIT.txt', 'package/AUTHORS', 'package/licenseInfo.json')) {
+            if (-not $files.ContainsKey($name)) { throw "Missing $name in svgedit@$version." }
+        }
+        $package = $files['package/package.json'] | ConvertFrom-Json
+        if ($package.name -cne 'svgedit' -or $package.version -cne $version) { throw 'svgedit package metadata does not match the pin.' }
+        $section = @(
+            'BEGIN SVGEDIT NOTICE',
+            "License notice for svgedit@$version",
+            '-------------------------------',
+            '',
+            "npm package: $url",
+            "Integrity: $integrity",
+            '',
+            'The following files are from the integrity-verified npm package:',
+            '',
+            'package/LICENSE-MIT.txt',
+            (Format-NoticeContent $files['package/LICENSE-MIT.txt']),
+            '',
+            'package/AUTHORS',
+            (Format-NoticeContent $files['package/AUTHORS']),
+            '',
+            'package/licenseInfo.json',
+            (Format-NoticeContent $files['package/licenseInfo.json']),
+            'END SVGEDIT NOTICE'
+        ) -join "`n"
+        $section = $section -replace "`r`n|`r", "`n"
+        $content = [IO.File]::ReadAllText($OutputPath) -replace "`r`n|`r", "`n"
+        $pattern = '(?ms)^BEGIN SVGEDIT NOTICE\n.*?^END SVGEDIT NOTICE\n?'
+        $noticeMatches = [regex]::Matches($content, $pattern)
+        if ($noticeMatches.Count -gt 1 -or (($content.Contains('BEGIN SVGEDIT NOTICE') -or $content.Contains('END SVGEDIT NOTICE')) -and $noticeMatches.Count -ne 1)) { throw 'Invalid SVG-Edit notice markers.' }
+        if ($noticeMatches.Count -eq 1) { $content = $content.Substring(0, $noticeMatches[0].Index) + $content.Substring($noticeMatches[0].Index + $noticeMatches[0].Length) }
+        $content = $content.TrimEnd("`n") + "`n`n" + $section + "`n"
+        [IO.File]::WriteAllText($OutputPath, $content, [Text.UTF8Encoding]::new($false))
+    }
+    finally { Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue }
 }
 
 # --- Main flow ---
 $repoRoot = Resolve-RepoRoot
 Push-Location $repoRoot
 try {
+    $outputPath = if ([IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $repoRoot $Output }
+    if ($SvgEditOnly) {
+        Update-SvgEditNotice -OutputPath $outputPath
+        return
+    }
     $projectPath = Resolve-Path -LiteralPath $Project
     $manifestPath = Join-Path $repoRoot $ManifestDir
     New-DirectoryIfMissing -Path $manifestPath
@@ -669,7 +772,6 @@ try {
     $components = @(Read-Component -BomPath $bomPath)
     Write-Information ("[Info] Components loaded: {0}" -f $components.Count)
 
-    $outputPath = if ([IO.Path]::IsPathRooted($Output)) { $Output } else { Join-Path $repoRoot $Output }
     Write-Notice -OutputPath $outputPath -components $components
     Write-Information "[Done] THIRD-PARTY-NOTICES written to: $outputPath"
 }

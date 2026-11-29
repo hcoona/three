@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = (
-    "src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/"
-    "Update-LocalSvgEditor.ps1"
-)
+APP = "src/public/app/ImageOcclusionEditor"
+SCRIPT = f"{APP}/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1"
+NOTICE_GENERATOR = f"{APP}/script/New-ThirdPartyNotices.ps1"
+NOTICE = f"{APP}/THIRD-PARTY-NOTICES.TXT"
 
 
 def _renovate() -> dict[str, Any]:
@@ -37,8 +37,8 @@ def test_manager_captures_only_the_pinned_version() -> None:
     assert match[0] == f'$PinnedVersion = "{match["currentValue"]}"'
 
 
-def test_integrity_task_is_scoped_and_allowlisted() -> None:
-    """Permit only the updater's integrity-refresh command."""
+def test_upgrade_refreshes_integrity_and_notice_for_manual_review() -> None:
+    """Run the scoped and allowlisted commands in dependency order."""
     (rule,) = [
         rule
         for rule in _renovate()["packageRules"]
@@ -46,21 +46,23 @@ def test_integrity_task_is_scoped_and_allowlisted() -> None:
     ]
     assert rule["matchManagers"] == ["custom.regex"]
     assert rule["matchFileNames"] == [SCRIPT]
+    assert rule["automerge"] is False
     tasks = rule["postUpgradeTasks"]
-    assert tasks["fileFilters"] == [SCRIPT]
+    assert tasks["fileFilters"] == [SCRIPT, NOTICE]
     assert tasks["executionMode"] == "branch"
-    (command,) = tasks["commands"]
-    assert command == (
-        f"pwsh -NoLogo -NoProfile -NonInteractive -File {SCRIPT} "
-        "-RefreshPinnedIntegrity"
-    )
+    prefix = "pwsh -NoLogo -NoProfile -NonInteractive -File"
+    assert tasks["commands"] == [
+        f"{prefix} {SCRIPT} -RefreshPinnedIntegrity",
+        f"{prefix} {NOTICE_GENERATOR} -SvgEditOnly",
+    ]
     config = (ROOT / ".github/renovate/global.cjs").read_text(encoding="utf-8")
     allowlist = config.partition("allowedCommands: [")[2].partition("],")[0]
     allowed = re.findall(r"String\.raw`([^`]*)`", allowlist)
-    assert any(re.search(pattern, command) for pattern in allowed)
-    assert not any(
-        re.search(pattern, f"{command} -Force") for pattern in allowed
-    )
+    for command in tasks["commands"]:
+        assert any(re.search(pattern, command) for pattern in allowed)
+        assert not any(
+            re.search(pattern, f"{command} -Force") for pattern in allowed
+        )
 
 
 def test_override_requires_explicit_integrity() -> None:
