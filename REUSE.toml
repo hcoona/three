@@ -5,3 +5,15 @@ path = "src/public/lib/hexo-renderer-asciidoc/package.json"
 precedence = "closest"
 SPDX-FileCopyrightText = "Zhang Shuai"
 SPDX-License-Identifier = "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception"
+
+[[annotations]]
+SPDX-FileCopyrightText = "2025 Shuai Zhang"
+SPDX-License-Identifier = "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception"
+path = [
+  "src/public/lib/asciidoctor-latexmath/.gitignore",
+  "src/public/lib/asciidoctor-latexmath/.vscode/settings.json",
+  "src/public/lib/asciidoctor-latexmath/CHANGELOG.md",
+  "src/public/lib/asciidoctor-latexmath/README.md",
+  "src/public/lib/asciidoctor-latexmath/sample.adoc",
+]
+precedence = "override"
