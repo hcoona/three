@@ -114,6 +114,9 @@ PINNED_W6_ARMA_DISC_SHA256: Final = (
 PINNED_W6_ARMB_DISC_SHA256: Final = (
     "a47884b9ca5278bbd8dcbdd5a286e466d4dd621d610100c6a9c77e9c93080846"
 )
+EXPECTED_TRAINDEV_BLIND_SUBSET_SHA256: Final = (
+    "aed609ac1304cb5d51477f8640b8d21a141bad8a1e1117786daa02ef4aeb96c6"
+)
 
 FROZEN_W6_ARMA_OOF_CALIBRATORS: Final[dict[int, Calibrator]] = {
     0: Calibrator(
@@ -254,12 +257,14 @@ def _apply_oof_calibrator(
 
 def _read_blind_traindev_inputs_only(
     traindev_root: Path,
+    *,
+    verify_seal: bool = True,
 ) -> tuple[
     list[tuple[str, int, bytes]],
     dict[str, str],
     dict[str, str],
 ]:
-    """Verify 102-leaf layout via stat, then read ONLY blind PNG & draft."""
+    """Authenticate 85-leaf blind subset pre-``FreezeFlags`` without oracle."""
     root = traindev_root.absolute()
     check_outside_repository(root)
     check_no_symlink_under(root, Path(root.anchor))
@@ -270,6 +275,7 @@ def _read_blind_traindev_inputs_only(
         raise StopConditionError(msg) from exc
 
     blind_digests: dict[str, str] = {}
+    blind_leaves: list[dict[str, str]] = []
     page_items: list[tuple[str, int, bytes]] = []
     draft_by_gid: dict[str, str] = {}
     for rel in sorted(gold_by_rel):
@@ -280,13 +286,35 @@ def _read_blind_traindev_inputs_only(
                 msg = f"unexpected page relpath: {rel}"
                 raise StopConditionError(msg)
             raw_pg = p.read_bytes()
-            blind_digests[rel] = hashlib.sha256(raw_pg).hexdigest()
+            sha_pg = hashlib.sha256(raw_pg).hexdigest()
+            blind_digests[rel] = sha_pg
+            blind_leaves.append(
+                {"gold_id": gold_by_rel[rel], "relpath": rel, "sha256": sha_pg}
+            )
             page_items.append((m.group(1), int(m.group(2)), raw_pg))
         elif rel.endswith("/draft.musicxml"):
             gid = gold_by_rel[rel]
             raw_d = (root / rel).read_bytes()
-            blind_digests[rel] = hashlib.sha256(raw_d).hexdigest()
+            sha_d = hashlib.sha256(raw_d).hexdigest()
+            blind_digests[rel] = sha_d
+            blind_leaves.append(
+                {"gold_id": gid, "relpath": rel, "sha256": sha_d}
+            )
             draft_by_gid[gid] = raw_d.decode("utf-8")
+
+    if verify_seal:
+        subset_payload = {
+            "schema": "omr-w7-traindev-blind-subset-v1",
+            "leaves": blind_leaves,
+        }
+        got_subset_sha = hashlib.sha256(
+            json.dumps(
+                subset_payload, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        if got_subset_sha != EXPECTED_TRAINDEV_BLIND_SUBSET_SHA256:
+            msg = "TRAIN_DEV blind subset digest drift before FreezeFlags"
+            raise StopConditionError(msg)
     return page_items, draft_by_gid, blind_digests
 
 
@@ -376,18 +404,24 @@ def _reconstruct_w7_system_results(
     return out
 
 
-def _single_doc_barline_root(doc: SystemDocument) -> SystemDocument | None:
+def _single_doc_barline_root(
+    doc: SystemDocument,
+) -> tuple[SystemDocument, tuple[int, ...]] | None:
     """Trim an interior system onto its first barline-owned complete measure."""
-    kept_blocks = [
-        blk
-        for blk in doc.blocks
-        if not any(isinstance(o, FromOption) for o in blk.options)
-    ]
+    kept_blocks: list[Any] = []
+    orig_indices: list[int] = []
+    for orig_loc_i, blk in enumerate(doc.blocks, start=1):
+        if not any(isinstance(o, FromOption) for o in blk.options):
+            kept_blocks.append(blk)
+            orig_indices.append(orig_loc_i)
     if not kept_blocks:
         return None
     first_m = kept_blocks[0].number
     cin = CarryState(first_m, Fraction(0), (), doc.carry, (), ())
-    return replace(doc, carry_in=cin, blocks=tuple(kept_blocks))
+    return (
+        replace(doc, carry_in=cin, blocks=tuple(kept_blocks)),
+        tuple(orig_indices),
+    )
 
 
 def _segment_to_xml_and_meta(
@@ -559,9 +593,10 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
             covered_crops.update(c_ids)
             continue
         for c_idx, doc in seg:
-            trimmed = _single_doc_barline_root(doc)
-            if trimmed is None:
+            trimmed_pair = _single_doc_barline_root(doc)
+            if trimmed_pair is None:
                 continue
+            trimmed, orig_loc_indices = trimmed_pair
             single_conv = _segment_to_xml_and_meta(
                 [(c_idx, trimmed)], coords, systems
             )
@@ -571,8 +606,9 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
                 s_idx = len(chunk_specs)
                 chunk_specs.append((pgs[0], syss[0], xml_b))
                 chunk_confs[s_idx] = confs
-                for k_pair, seg_ord in lmap.items():
-                    global_loc_map[k_pair] = offset + seg_ord
+                for (_, trim_loc_i), seg_ord in lmap.items():
+                    orig_i = orig_loc_indices[trim_loc_i - 1]
+                    global_loc_map[(c_idx, orig_i)] = offset + seg_ord
                 all_crop_ids.extend(c_ids)
                 all_pages.extend(pgs)
                 all_syss.extend(syss)
@@ -1258,7 +1294,9 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 run,
             )
             page_items, draft_xml_by_gid, blind_digests = (
-                _read_blind_traindev_inputs_only(traindev_root)
+                _read_blind_traindev_inputs_only(
+                    traindev_root, verify_seal=not tiny_fixture
+                )
             )
             actual_pages = len(page_items)
 
@@ -1637,8 +1675,16 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         survivor_spans=set(),
                     )
                     multi_summaries[m_key] = {
-                        "second_reader_converged": sr_c,
-                        "second_reader_all": sr_a,
+                        "second_reader_converged": {
+                            k: v
+                            for k, v in sr_c.items()
+                            if not k.startswith("c_prime_")
+                        },
+                        "second_reader_all": {
+                            k: v
+                            for k, v in sr_a.items()
+                            if not k.startswith("c_prime_")
+                        },
                         "union_aligned_draft_measures": sum(
                             len(
                                 aligned_d_by_arm["arma_resumed"].get(g, set())

@@ -34,13 +34,17 @@ from sheet_music_omr.diagnostics import Location, TextScoreError, assembly
 from sheet_music_omr.model import (
     ArpeggioRelation,
     CarryState,
+    DashesEnd,
     DashesStart,
     EndpointRole,
     ExtendedTrillRelation,
+    HairpinEnd,
     HairpinStart,
+    LineEnd,
     LineStart,
     MeasureBlock,
     Note,
+    OttavaEnd,
     OttavaStart,
     PedalAction,
     PedalLine,
@@ -49,6 +53,8 @@ from sheet_music_omr.model import (
     TimedReview,
     ToOption,
     TremoloRelation,
+    TremoloRole,
+    TrillEnd,
     Tuplet,
     UntimedReview,
 )
@@ -61,7 +67,6 @@ from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import carry_out, validate_document
 from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.writer import (
-    write_carry_state,
     write_document,
     write_event,
 )
@@ -69,7 +74,7 @@ from sheet_music_omr.writer import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from sheet_music_omr.model import Clef, Event, NoteFlag, TupletItem
+    from sheet_music_omr.model import Event, NoteFlag, TupletItem
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,14 +136,6 @@ class WorkingEdition:
     musicxml_text: str | None
     unresolved_abstentions: tuple[int, ...]
     diagnostics: tuple[SourceDiagnostic, ...]
-
-
-def _format_clef_header(clefs: tuple[Clef, Clef]) -> str:
-    parts: list[str] = []
-    for clef in clefs:
-        change = {1: "+8", -1: "-8"}.get(clef.octave_change, "")
-        parts.append(f"{clef.sign}{clef.line}{change}")
-    return " ".join(parts)
 
 
 def _render_events_with_resolutions(
@@ -260,37 +257,8 @@ def _rebind_system_header_and_carry(
         shifted_blocks = tuple(
             replace(blk, number=blk.number + delta_m) for blk in doc.blocks
         )
-        doc = replace(doc, blocks=shifted_blocks)
         rebound = replace(rebound, blocks=shifted_blocks)
-    # Re-serialize header + body so omitted/explicit key/time block options
-    # stay consistent with the rebound system header.
-    body_lines = [
-        ln
-        for ln in write_document(doc).splitlines()
-        if not ln.startswith(
-            (
-                "format: ",
-                "key: ",
-                "time: ",
-                "clefs: ",
-                "carry: ",
-                "page: ",
-                "system: ",
-                "carry-in: ",
-            )
-        )
-    ]
-    header_lines = [
-        "format: text-score/2",
-        f"key: {rebound.key}",
-        f"time: {rebound.time.numerator}/{rebound.time.denominator}",
-        f"clefs: {_format_clef_header(rebound.clefs)}",
-        f"carry: {rebound.carry}",
-        f"page: {rebound.page}",
-        f"system: {rebound.system}",
-        f"carry-in: {write_carry_state(rebound.carry_in)}",
-    ]
-    reparsed = parse_document("\n".join([*header_lines, *body_lines]) + "\n")
+    reparsed = parse_document(write_document(rebound))
     if not isinstance(reparsed, SystemDocument):
         msg = "rebound system slice is not a SystemDocument"
         raise TypeError(msg)
@@ -527,7 +495,7 @@ def _strip_open_starts_in_flags(
             continue
         if (
             isinstance(fl, TremoloRelation)
-            and str(fl.role) in {"start", "first"}
+            and fl.role is TremoloRole.TWO_START
             and fl.label in open_labels
         ):
             continue
@@ -550,8 +518,20 @@ def _strip_open_starts_in_event(
             )
             for p in ev.pitches
         )
+        had_open_trem = any(
+            isinstance(fl, TremoloRelation)
+            and fl.role is TremoloRole.TWO_START
+            and fl.label in open_labels
+            for fl in ev.flags
+        )
+        new_dur = (
+            replace(ev.duration, base=ev.duration.base * 2)
+            if had_open_trem
+            else ev.duration
+        )
         return replace(
             ev,
+            duration=new_dur,
             pitches=pitches,
             flags=_strip_open_starts_in_flags(ev.flags, open_labels),
         )
@@ -669,7 +649,16 @@ def _renumber_local_relations(doc: SystemDocument) -> SystemDocument:
             )
         if isinstance(
             ev,
-            HairpinStart | OttavaStart | PedalLine | DashesStart | LineStart,
+            HairpinStart
+            | HairpinEnd
+            | OttavaStart
+            | OttavaEnd
+            | PedalLine
+            | DashesStart
+            | DashesEnd
+            | LineStart
+            | LineEnd
+            | TrillEnd,
         ):
             return replace(ev, label=map_lbl(ev.label))
         return ev
