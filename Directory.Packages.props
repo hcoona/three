@@ -12,7 +12,7 @@
     <PackageVersion Include="coverlet.collector" Version="10.0.1" />
     <PackageVersion Include="CsCheck" Version="5.0.1" Condition="'$(MSBuildProjectName)' == 'Hcoona.Nanopass.Tests' or '$(MSBuildProjectName)' == 'Memoization.Tests' or '$(MSBuildProjectName)' == 'CircularList.UnitTest' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
     <PackageVersion Include="FileSignatures" Version="7.3.0" />
-    <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'LiteAgensh.OfflineOwner'" />
+    <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Hjg.Pngcs" Version="1.1.5" />
     <PackageVersion Include="IO.Github.Hcoona.Pngcs" Version="1.3.1" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
@@ -21,7 +21,7 @@
     <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.9.6" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'LiteAgensh.OfflineOwner'" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="10.0.14" />
@@ -33,7 +33,7 @@
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.14" />
-    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'LiteAgensh.OfflineOwner' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Tests' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Tests' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.7" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
@@ -45,7 +45,7 @@
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'LiteAgensh.OfflineOwner'" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="NuGet.Commands" Version="8.0.0" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="NuGet.Configuration" Version="8.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />

@@ -7,6 +7,12 @@ for [requirements](requirements.md), [architecture](architecture.md), and
 
 ## Layered verification strategy
 
+The [verification map and reproduction commands](../verification/README.md)
+identify the strict TLAPS proofs, the relation between PAL annotations and
+TLA+ actions, and the Pulse checks on the executable's own transition methods.
+The finite configurations below cover progress and combined behavior. Controlled
+Git, SQLite and process scenarios exercise the adapter assumptions.
+
 1. **Formal TLA+ refinement lattice (`specs/*.tla`):**
     - HK `tla-sany` checks syntax, semantics, and level rules on every commit.
     - `TLC` (`mise run tla:tlc`) exhaustively model-checks safety invariants,

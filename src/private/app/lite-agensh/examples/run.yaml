@@ -1,27 +1,20 @@
 # yaml-language-server: $schema=../schemas/run.schema.json
-# Edit the checkout path; keep state and campaign ledger outside that checkout.
-repositoryPath: 'C:\Work\three'
-statePath: ./run
-campaignLedgerPath: ./campaign/credits.sqlite
+# Paths resolve from this file. State is a sibling of the operator checkout.
+repositoryPath: ../../../../..
+statePath: ../../../../../../lite-agensh-demo-run
 goalFile: ./goal.md
 
-workerCount: 10
-workerStartIntervalSeconds: 30
-planningSeconds: 0
+workerCount: 2
+workerStartIntervalSeconds: 15
 durationSeconds: 1800
-
-# Explicit host trust, not isolation. Native workers can execute host tools.
-nativePermissionPolicy: trusted
-creditAllocation: shared
+idleWakeSeconds: 300
+drainSeconds: 30
 runAiCreditAllowance: 10000
-campaignAiCreditAllowance: 150000
-requirePeerReview: true
 
-# This example targets this monorepo. Adjust checks for another repository.
+# This review goal uses native tools with the local user's permissions.
+nativePermissionPolicy: trusted
+requirePeerReview: true
 finalChecks:
   - executable: dotnet
-    arguments:
-      - test
-      - --project
-      - tests\private\app\lite-agensh\LiteAgensh.Tests.csproj
+    arguments: [test, --project, tests/private/app/lite-agensh/LiteAgensh.Tests.csproj]
     timeoutSeconds: 600

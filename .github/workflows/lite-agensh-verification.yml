@@ -1,0 +1,43 @@
+name: LiteAgensh verification
+
+on:
+  pull_request:
+    paths:
+      - 'src/private/app/lite-agensh/**'
+      - 'tests/private/app/lite-agensh/**'
+      - '.github/workflows/lite-agensh-verification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/private/app/lite-agensh/**'
+      - 'tests/private/app/lite-agensh/**'
+      - '.github/workflows/lite-agensh-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Prove the coordination kernel and run Linux scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: '10.0.x'
+      - name: Install pinned verification tools
+        run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools"
+      - name: Verify temporal refinements and compiled C# transitions
+        run: python3 src/private/app/lite-agensh/verification/verify.py --tools "$RUNNER_TEMP/proof-tools"
+      - name: Run controlled Linux scenarios
+        run: |
+          project=tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
+          dotnet restore --locked-mode "$project"
+          dotnet test --no-restore --project "$project"

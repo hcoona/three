@@ -4,7 +4,7 @@
   "description": "Initialization input. Relative paths resolve from this YAML file's directory. The resolved configuration and Markdown goal are saved in run state.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["repositoryPath", "statePath", "campaignLedgerPath", "goalFile"],
+  "required": ["repositoryPath", "statePath", "goalFile"],
   "properties": {
     "repositoryPath": {
       "type": "string",
@@ -15,11 +15,6 @@
       "type": "string",
       "minLength": 1,
       "description": "New owned run directory, outside the target checkout. Use a distinct directory for each run."
-    },
-    "campaignLedgerPath": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Persistent credit ledger outside the checkout. Reuse it across runs in the same campaign; do not reset it to bypass uncertain usage."
     },
     "goalFile": {
       "type": "string",
@@ -50,11 +45,15 @@
       "default": 1800,
       "description": "Finite run duration."
     },
-    "planningSeconds": {
+    "idleWakeSeconds": {
       "type": "integer",
-      "minimum": 0,
-      "default": 0,
-      "description": "Initial planning interval, no longer than durationSeconds. Zero starts peers without a privileged initial planner."
+      "minimum": 1,
+      "default": 600
+    },
+    "drainSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 30
     },
     "nativeExecutable": {
       "type": "string",
@@ -102,19 +101,8 @@
       "type": "number",
       "minimum": 30,
       "default": 10000,
-      "description": "Run credit circuit breaker, including paid calibration. Native soft caps can overshoot in-flight."
-    },
-    "creditAllocation": {
-      "type": "string",
-      "enum": ["per-session", "shared"],
-      "default": "per-session",
-      "description": "Shared mode draws renewable native spending windows from the run/campaign pool instead of fixed equal worker shares. In-flight native responses can still overshoot."
-    },
-    "campaignAiCreditAllowance": {
-      "type": "number",
-      "minimum": 30,
-      "default": 150000,
-      "description": "Persistent campaign circuit breaker; must be at least runAiCreditAllowance."
+      "maximum": 9223372036.854775807,
+      "description": "Stop new work when the exact run-wide usage reaches this allowance. In-flight turns can settle above it."
     },
     "candidateChecks": {
       "type": "array",

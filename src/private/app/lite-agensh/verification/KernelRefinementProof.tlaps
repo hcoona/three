@@ -1,0 +1,74 @@
+---------------------- MODULE KernelRefinementProof ----------------------
+EXTENDS AgenshOrganization, KernelContracts, TLAPS
+
+\* KernelContracts is generated from the same PAL annotations checked by
+\* Pulse. Here the result of each call is arbitrary subject to its contract.
+THEOREM FenceImplementsUnbind ==
+    ASSUME NEW c \in Int, NEW r \in Int, FencePost(c,r)
+    PROVE r = StreamPlane!UnbindVal(c) /\ r = LifecyclePlane!UnbindVal(c)
+BY SMT DEF FencePost, StreamPlane!UnbindVal, LifecyclePlane!UnbindVal
+
+THEOREM ReserveImplementsChannelRotation ==
+    ASSUME NEW c \in Int, NEW r \in Int, -MaxChan <= c, c <= 0,
+           -c < MaxChan, MaxChan <= Int64Max, MaxChan \in Nat
+    PROVE ReservePre(c) /\
+          (ReservePost(c,r) => r = StreamPlane!LastChan(c) + 1 /\ r \in 1..MaxChan)
+BY SMT DEF ReservePre, ReservePost, StreamPlane!LastChan, Int64Max
+
+THEOREM DeliveryTestsTheBoundTurn ==
+    ASSUME NEW p \in Peers, NEW k \in Int, k \in 1..MaxChan, NEW r \in BOOLEAN,
+           CanDeliverPost(StreamPlane!InTurn(p),chan[p],k,r)
+    PROVE r = McpLive(p,k)
+BY SMT DEF CanDeliverPost, McpLive
+
+\* Use the same cursor contract for the two columns in the transactional
+\* commit and for rollback of provisional delivery at a cohort-wide fence.
+THEOREM DurableCursorDecision ==
+    ASSUME NEW d \in Nat, NEW n \in Int, NEW r \in Int, NEW commit \in BOOLEAN,
+           DeliveredThroughPost(d,n,commit,r)
+    PROVE r = IF commit THEN (IF n >= d THEN n ELSE -1) ELSE d
+BY SMT DEF DeliveredThroughPost
+
+\* Cost is measured in integer nano-AIU. The lifecycle TLC instances use
+\* zero/one-cost observations. This correspondence holds for any representable delta.
+THEOREM AccountImplementsMeter ==
+    ASSUME NEW m \in Int, NEW b \in Int, NEW n \in Int, NEW r \in Int,
+           AccountPost(m,b,n,r)
+    PROVE r = IF m >= 0 /\ b >= 0 /\ n >= b /\ m + (n-b) <= Int64Max
+              THEN LifecyclePlane!AddCost(m,n-b) ELSE LifecyclePlane!Indeterminate
+BY SMT DEF AccountPost, Int64Max, LifecyclePlane!AddCost, LifecyclePlane!Indeterminate
+
+THEOREM DispatchRequiresAnExactOpenBudget ==
+    ASSUME NEW deadlineOk \in BOOLEAN, NEW bound \in BOOLEAN, NEW costsKnown \in BOOLEAN,
+           NEW r \in BOOLEAN, meter \in Int, SoftCostLimit \in Nat,
+           CanDispatchPost(phase = "Open",deadlineOk,bound,costsKnown,meter,SoftCostLimit,r)
+    PROVE r = (phase = "Open" /\ deadlineOk /\ bound /\ costsKnown /\
+               meter \in 0..(SoftCostLimit-1))
+BY SMT DEF CanDispatchPost
+
+\* A prepared Git guard fixes the recorded target up to SQLite commit.
+\* Only a still-requested, open proposal at the evaluated head may enter.
+THEOREM PrecommitAgreesWithWorkspaceStep ==
+    ASSUME NEW passed \in BOOLEAN, NEW r \in BOOLEAN,
+           RequirePeerReview \in BOOLEAN, proposals[eval.propId].approved \in BOOLEAN,
+           eval \in [stage : WorkspacePlane!EvalStages, propId : Nat,
+                     snapTarget : Nat, snapHead : Nat, touchesProtected : BOOLEAN],
+           eval.stage = "verifying", targetRef = eval.snapTarget,
+           proposals[eval.propId].status = "open",
+           proposals[eval.propId].head = eval.snapHead,
+           WorkspacePlane!CompleteVerificationAndPreCommit(passed),
+           CanPrecommitPost(TRUE,TRUE,RequirePeerReview \/ eval.touchesProtected,
+                            proposals[eval.propId].approved,passed,TRUE,r)
+    PROVE r = (eval'.stage = "cas_pending")
+BY SMT DEF CanPrecommitPost, WorkspacePlane!CompleteVerificationAndPreCommit,
+           WorkspacePlane!ApprovalSatisfied, WorkspacePlane!IdleEval
+
+THEOREM FinalResultAgreesWithLifecycle ==
+    ASSUME NEW passed \in BOOLEAN, NEW r \in BOOLEAN,
+           LifecyclePlane!CompleteVerifyFinal(passed),
+           CanPublishSuccessPost(passed,TRUE,~LifecyclePlane!HasUnmeasured,
+                                 meter >= 0,stopReason # "FaultedClosed",r)
+    PROVE r = (finalVerdict' = "Passed")
+BY SMT DEF CanPublishSuccessPost, LifecyclePlane!CompleteVerifyFinal
+
+=============================================================================

@@ -403,20 +403,19 @@ delayed or orphaned MCP helpers rather than an adversarial privilege boundary.
 Existing Copilot authentication is used in place without credential copying or
 traffic proxying.
 
-## First implementation boundary: proposal integration
+## Implementation ownership
 
-Start at a durable integration request in an `Open` epoch with a run-owned
-target and check worktree, **before** checking the head, approvals, or merge.
-Reject a failed evaluation without clearing a newer head's request. Once
-precommitted, attempt the conditional ref update, then settle the proposal
-from Git ancestry, clearing `requested` and committing the status event with
-the row. Startup uses the same ancestry decision without replaying the update;
-an unreadable target is not a negative ancestry result.
+| Boundary | Responsibilities |
+| --- | --- |
+| [Storage](../Storage/) | Initialize and open v2 run state, execute WAL transactions, snapshot status, retire run-owned state. |
+| [Coordination](../Coordination/) | Apply domain mutations, append causal events and return immediate delivery from the same transaction. |
+| [Runtime](../Runtime/) | Admit and settle peer turns, enforce the deadline, enforce SDK session identity, reconcile original-session costs. |
+| [Workspace](../Workspace/) | Create isolated refs and worktrees, hold Git guards, run staged checks and reconcile committing rows against observed ancestry. |
+| [Platform](../Platform/) | Own process creation, group containment, persisted process identity and verification subprocess I/O. |
+| [Transport](../Transport/) | Serve actor-bound stdio MCP and hand Git operations to the coordinator-owned process. |
+| [Kernel](../Kernel/) | Implement the channel, accounting, admission and verdict predicates used at transaction boundaries. |
 
-Use the [workspace scenario](validation.md#required-scenario-matrix) with real
-Git and WAL SQLite. A divergent merge distinguishes ancestry from OID equality:
-interrupt on either side of the ref update and compare the recovered result
-with the actual target history. A competing target advance must not be
-overwritten. A controlled check runner can supply command results; the
-integrator still enforces the gates. The slice does not need peer dispatch,
-MCP transport, or a new CLI entry point.
+Read the [verification map](../verification/README.md) when changing a state
+transition. A new OS, storage or SDK observation belongs at the boundary that
+can witness it. The coordinator consumes that observation in the same durable
+transition as its consequences for peer cursors, spend or proposal state.

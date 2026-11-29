@@ -1,0 +1,435 @@
+------------------------ MODULE OsScopeRefinementProof ------------------------
+EXTENDS OsScopeRefinement, TLAPS
+
+(***************************************************************************)
+(* Parametric safety simulation for the SQLite and OS protocol slice.      *)
+(* Tier1Lifecycle maps database scope states and controller ownership to    *)
+(* abstract scope states. OS-only moves do not advance the epoch model.    *)
+(***************************************************************************)
+
+DistinctScopeNames == Peers \cap {RuntimeScope, VerifyScope, "root"} = {}
+ScopeStateTyping == coordUp \in BOOLEAN /\ dbState \in [Scopes -> DbStates]
+
+THEOREM ScopeStateTypingInit == Init => ScopeStateTyping
+BY SMT DEF Init, ScopeStateTyping, DbStates
+
+THEOREM ActivateEpochWriteAheadRuntimeCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, ActivateEpochWriteAheadRuntime
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF ActivateEpochWriteAheadRuntime, AllDbScopesStopped, HasUnmeasured, UnbindVal, AbstractScope, Scopes,
+       RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!ActivateEpoch
+    BY SMT DEF ActivateEpochWriteAheadRuntime, AllDbScopesStopped, HasUnmeasured, UnbindVal, AbstractScope, Scopes,
+       RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates,
+       Tier1Lifecycle!ActivateEpoch, Tier1Lifecycle!AllScopesStopped, Tier1Lifecycle!HasUnmeasured,
+       Tier1Lifecycle!UnbindVal, Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope,
+       Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM SpawnOsRootProcessCase ==
+    ASSUME NEW CONSTANT r, r \in RootScopes, DistinctScopeNames, ScopeStateTyping, SpawnOsRootProcess(r)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SpawnOsRootProcess, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF SpawnOsRootProcess, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM PersistRootPidCase ==
+    ASSUME NEW CONSTANT r, r \in RootScopes, DistinctScopeNames, ScopeStateTyping, PersistRootPid(r)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF PersistRootPid, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF PersistRootPid, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM WriteAheadSubordinateVerifyCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, WriteAheadSubordinateVerify
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF WriteAheadSubordinateVerify, VerifyGroupEmpty, AbstractScope, Scopes, RootScopes, RuntimeScope,
+       VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!BeginSubordinateVerify
+    BY SMT DEF WriteAheadSubordinateVerify, VerifyGroupEmpty, AbstractScope, Scopes, RootScopes, RuntimeScope,
+       VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!BeginSubordinateVerify,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM SpawnVerifyDescendantCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, SpawnVerifyDescendant
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SpawnVerifyDescendant, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF SpawnVerifyDescendant, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM EndSubordinateVerifyCleanCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, EndSubordinateVerifyClean
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF EndSubordinateVerifyClean, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!EndSubordinateVerify
+    BY SMT DEF EndSubordinateVerifyClean, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!EndSubordinateVerify,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM ReserveChannelInDbCase ==
+    ASSUME NEW CONSTANT p, p \in Peers, DistinctScopeNames, ScopeStateTyping, ReserveChannelInDb(p)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF ReserveChannelInDb, AddCost, Indeterminate, LastChan, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!ReserveOrCheckSavedPeer(p, TRUE)
+    BY SMT DEF ReserveChannelInDb, AddCost, Indeterminate, LastChan, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates,
+       Tier1Lifecycle!ReserveOrCheckSavedPeer, Tier1Lifecycle!HasSavedSession, Tier1Lifecycle!AddCost,
+       Tier1Lifecycle!Indeterminate, Tier1Lifecycle!LastChan, Tier1Lifecycle!UnbindVal,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM SpawnMcpProcessCase ==
+    ASSUME NEW CONSTANT p, p \in Peers, DistinctScopeNames, ScopeStateTyping, SpawnMcpProcess(p)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SpawnMcpProcess, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF SpawnMcpProcess, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM McpMainSelfRegisterCase ==
+    ASSUME NEW CONSTANT p, NEW CONSTANT k, p \in Peers, k \in 1..MaxChan, DistinctScopeNames, ScopeStateTyping, McpMainSelfRegister(p, k)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF McpMainSelfRegister, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!RegisterReservedChannelScope(p)
+    BY SMT DEF McpMainSelfRegister, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!RegisterReservedChannelScope, Tier1Lifecycle!Scopes,
+       Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM BeginPeerTurnInOpenCase ==
+    ASSUME NEW CONSTANT p, p \in Peers, DistinctScopeNames, ScopeStateTyping, BeginPeerTurnInOpen(p)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF BeginPeerTurnInOpen, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!BeginPeerTurn(p)
+    BY SMT DEF BeginPeerTurnInOpen, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!BeginPeerTurn, Tier1Lifecycle!Scopes,
+       Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM FenceAbortTurnToSettlingCase ==
+    ASSUME NEW CONSTANT p, NEW CONSTANT ok, p \in Peers, ok \in BOOLEAN, DistinctScopeNames, ScopeStateTyping, FenceAbortTurnToSettling(p, ok)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF FenceAbortTurnToSettling, AddCost, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!AbortPeerTurn(p, ok)
+    BY SMT DEF FenceAbortTurnToSettling, AddCost, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates,
+       Tier1Lifecycle!AbortPeerTurn, Tier1Lifecycle!AddCost, Tier1Lifecycle!Indeterminate,
+       Tier1Lifecycle!UnbindVal, Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope,
+       Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM SpawnTrustedRuntimeSiblingCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, SpawnTrustedRuntimeSibling
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SpawnTrustedRuntimeSibling, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF SpawnTrustedRuntimeSibling, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM BeginSettlementCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, BeginSettlement
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF BeginSettlement, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes, RuntimeScope,
+       VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!SignalStop("Paused")
+    BY SMT DEF BeginSettlement, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes, RuntimeScope,
+       VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!SignalStop,
+       Tier1Lifecycle!Indeterminate, Tier1Lifecycle!UnbindVal, Tier1Lifecycle!Scopes,
+       Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM TerminateRuntimeGroupInSettlementCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, TerminateRuntimeGroupInSettlement
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF TerminateRuntimeGroupInSettlement, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF TerminateRuntimeGroupInSettlement, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM TerminateVerifyGroupInSettlementCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, TerminateVerifyGroupInSettlement
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF TerminateVerifyGroupInSettlement, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF TerminateVerifyGroupInSettlement, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM StopPeerChannelCleanCase ==
+    ASSUME NEW CONSTANT p, NEW CONSTANT ok, p \in Peers, ok \in BOOLEAN, DistinctScopeNames, ScopeStateTyping, StopPeerChannelClean(p, ok)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF StopPeerChannelClean, AddCost, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!StopPeerChannelInSettlement(p, ok)
+    BY SMT DEF StopPeerChannelClean, AddCost, Indeterminate, UnbindVal, AbstractScope, Scopes, RootScopes,
+       RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates,
+       Tier1Lifecycle!StopPeerChannelInSettlement, Tier1Lifecycle!AddCost, Tier1Lifecycle!Indeterminate,
+       Tier1Lifecycle!UnbindVal, Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope,
+       Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM SettleRuntimeAndEpochCleanCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, SettleRuntimeAndEpochClean
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SettleRuntimeAndEpochClean, VerifyGroupEmpty, RuntimeGroupEmpty, HasUnmeasured, Indeterminate,
+       UnbindVal, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!SettleParentRuntimeAndEpoch
+    BY SMT DEF SettleRuntimeAndEpochClean, VerifyGroupEmpty, RuntimeGroupEmpty, HasUnmeasured, Indeterminate,
+       UnbindVal, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!SettleParentRuntimeAndEpoch,
+       Tier1Lifecycle!ChildrenStopped, Tier1Lifecycle!ParentScope, Tier1Lifecycle!RootScope,
+       Tier1Lifecycle!HasUnmeasured, Tier1Lifecycle!Indeterminate, Tier1Lifecycle!UnbindVal,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM CrashCoordinatorCase ==
+    ASSUME NEW CONSTANT kt, kt \in BOOLEAN, DistinctScopeNames, ScopeStateTyping, CrashCoordinator(kt)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF CrashCoordinator, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!CrashController
+    BY SMT DEF CrashCoordinator, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!CrashController, Tier1Lifecycle!Scopes,
+       Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM RootProcessExitCase ==
+    ASSUME NEW CONSTANT r, r \in RootScopes, DistinctScopeNames, ScopeStateTyping, RootProcessExit(r)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF RootProcessExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF RootProcessExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM McpProcessExitCase ==
+    ASSUME NEW CONSTANT p, NEW CONSTANT k, p \in Peers, k \in 1..MaxChan, DistinctScopeNames, ScopeStateTyping, McpProcessExit(p, k)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF McpProcessExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF McpProcessExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM RuntimeSiblingExitCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, RuntimeSiblingExit
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF RuntimeSiblingExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF RuntimeSiblingExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM VerifyDescendantExitCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, VerifyDescendantExit
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF VerifyDescendantExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF VerifyDescendantExit, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM ReapExitedChildCase ==
+    ASSUME NEW CONSTANT p, p \in Peers, DistinctScopeNames, ScopeStateTyping, ReapExitedChild(p)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF ReapExitedChild, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!ObserveOrphanOrWitnessScopeStopped(p)
+    BY SMT DEF ReapExitedChild, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping,
+       DistinctScopeNames, DbStates, Tier1Lifecycle!ObserveOrphanOrWitnessScopeStopped,
+       Tier1Lifecycle!ChildrenStopped, Tier1Lifecycle!ParentScope, Tier1Lifecycle!RootScope,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1>3. p \in Tier1Lifecycle!Scopes
+    BY SMT DEF RootScopes, RuntimeScope, VerifyScope,
+        Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope
+<1> QED BY <1>1, <1>2, <1>3 DEF Tier1Lifecycle!Next
+
+THEOREM ReapExitedRootCase ==
+    ASSUME NEW CONSTANT r, r \in RootScopes, DistinctScopeNames, ScopeStateTyping, ReapExitedRoot(r)
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF ReapExitedRoot, AbstractChildrenStopped, ParentScope, RuntimeGroupEmpty, VerifyGroupEmpty,
+       AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames,
+       DbStates
+<1>2. Tier1Lifecycle!ObserveOrphanOrWitnessScopeStopped(r)
+    BY SMT DEF ReapExitedRoot, AbstractChildrenStopped, ParentScope, RuntimeGroupEmpty, VerifyGroupEmpty,
+       AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames,
+       DbStates, Tier1Lifecycle!ObserveOrphanOrWitnessScopeStopped, Tier1Lifecycle!ChildrenStopped,
+       Tier1Lifecycle!ParentScope, Tier1Lifecycle!RootScope, Tier1Lifecycle!Scopes,
+       Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope, Tier1Lifecycle!endVars
+<1>3. r \in Tier1Lifecycle!Scopes
+    BY SMT DEF RootScopes, RuntimeScope, VerifyScope,
+        Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope
+<1> QED BY <1>1, <1>2, <1>3 DEF Tier1Lifecycle!Next
+
+THEOREM SettleInterruptedEpochCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, SettleInterruptedEpoch
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF SettleInterruptedEpoch, AllDbScopesStopped, HasUnmeasured, Indeterminate, UnbindVal, AbstractScope,
+       Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. Tier1Lifecycle!SettleInterruptedEpochRecord
+    BY SMT DEF SettleInterruptedEpoch, AllDbScopesStopped, HasUnmeasured, Indeterminate, UnbindVal, AbstractScope,
+       Scopes, RootScopes, RuntimeScope, VerifyScope, ScopeStateTyping, DistinctScopeNames, DbStates,
+       Tier1Lifecycle!SettleInterruptedEpochRecord, Tier1Lifecycle!AllScopesStopped,
+       Tier1Lifecycle!HasUnmeasured, Tier1Lifecycle!Indeterminate, Tier1Lifecycle!UnbindVal,
+       Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope,
+       Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2 DEF Tier1Lifecycle!Next
+
+THEOREM TerminalStutterCase ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, TerminalStutter
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. ScopeStateTyping'
+    BY SMT DEF TerminalStutter, vars, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates
+<1>2. UNCHANGED Tier1Lifecycle!vars
+    BY SMT DEF TerminalStutter, vars, AbstractScope, Scopes, RootScopes, RuntimeScope, VerifyScope,
+       ScopeStateTyping, DistinctScopeNames, DbStates, Tier1Lifecycle!vars, Tier1Lifecycle!endVars
+<1> QED BY <1>1, <1>2
+
+THEOREM InitialSimulation == Init => Tier1Lifecycle!Init
+BY SMT DEF Init, Tier1Lifecycle!Init, AbstractScope, Scopes, RootScopes,
+    RuntimeScope, VerifyScope, Tier1Lifecycle!Scopes, Tier1Lifecycle!RuntimeScope, Tier1Lifecycle!VerifyScope
+
+THEOREM StepSimulation ==
+    ASSUME DistinctScopeNames, ScopeStateTyping, [Next]_vars
+    PROVE ScopeStateTyping' /\ [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+<1>1. CASE ActivateEpochWriteAheadRuntime
+  BY <1>1, ActivateEpochWriteAheadRuntimeCase
+<1>2. CASE \E r \in RootScopes : SpawnOsRootProcess(r)
+  <2>1. PICK r \in RootScopes : SpawnOsRootProcess(r) BY <1>2
+  <2> QED BY <2>1, SpawnOsRootProcessCase
+<1>3. CASE \E r \in RootScopes : PersistRootPid(r)
+  <2>1. PICK r \in RootScopes : PersistRootPid(r) BY <1>3
+  <2> QED BY <2>1, PersistRootPidCase
+<1>4. CASE WriteAheadSubordinateVerify
+  BY <1>4, WriteAheadSubordinateVerifyCase
+<1>5. CASE SpawnVerifyDescendant
+  BY <1>5, SpawnVerifyDescendantCase
+<1>6. CASE EndSubordinateVerifyClean
+  BY <1>6, EndSubordinateVerifyCleanCase
+<1>7. CASE \E p \in Peers : ReserveChannelInDb(p)
+  <2>1. PICK p \in Peers : ReserveChannelInDb(p) BY <1>7
+  <2> QED BY <2>1, ReserveChannelInDbCase
+<1>8. CASE \E p \in Peers : SpawnMcpProcess(p)
+  <2>1. PICK p \in Peers : SpawnMcpProcess(p) BY <1>8
+  <2> QED BY <2>1, SpawnMcpProcessCase
+<1>9. CASE \E p \in Peers, k \in 1..MaxChan : McpMainSelfRegister(p, k)
+  <2>1. PICK p \in Peers, k \in 1..MaxChan : McpMainSelfRegister(p, k) BY <1>9
+  <2> QED BY <2>1, McpMainSelfRegisterCase
+<1>10. CASE \E p \in Peers : BeginPeerTurnInOpen(p)
+  <2>1. PICK p \in Peers : BeginPeerTurnInOpen(p) BY <1>10
+  <2> QED BY <2>1, BeginPeerTurnInOpenCase
+<1>11. CASE \E p \in Peers, ok \in BOOLEAN : FenceAbortTurnToSettling(p, ok)
+  <2>1. PICK p \in Peers, ok \in BOOLEAN : FenceAbortTurnToSettling(p, ok) BY <1>11
+  <2> QED BY <2>1, FenceAbortTurnToSettlingCase
+<1>12. CASE SpawnTrustedRuntimeSibling
+  BY <1>12, SpawnTrustedRuntimeSiblingCase
+<1>13. CASE BeginSettlement
+  BY <1>13, BeginSettlementCase
+<1>14. CASE TerminateRuntimeGroupInSettlement
+  BY <1>14, TerminateRuntimeGroupInSettlementCase
+<1>15. CASE TerminateVerifyGroupInSettlement
+  BY <1>15, TerminateVerifyGroupInSettlementCase
+<1>16. CASE \E p \in Peers, ok \in BOOLEAN : StopPeerChannelClean(p, ok)
+  <2>1. PICK p \in Peers, ok \in BOOLEAN : StopPeerChannelClean(p, ok) BY <1>16
+  <2> QED BY <2>1, StopPeerChannelCleanCase
+<1>17. CASE SettleRuntimeAndEpochClean
+  BY <1>17, SettleRuntimeAndEpochCleanCase
+<1>18. CASE \E kt \in BOOLEAN : CrashCoordinator(kt)
+  <2>1. PICK kt \in BOOLEAN : CrashCoordinator(kt) BY <1>18
+  <2> QED BY <2>1, CrashCoordinatorCase
+<1>19. CASE \E r \in RootScopes : RootProcessExit(r)
+  <2>1. PICK r \in RootScopes : RootProcessExit(r) BY <1>19
+  <2> QED BY <2>1, RootProcessExitCase
+<1>20. CASE \E p \in Peers, k \in 1..MaxChan : McpProcessExit(p, k)
+  <2>1. PICK p \in Peers, k \in 1..MaxChan : McpProcessExit(p, k) BY <1>20
+  <2> QED BY <2>1, McpProcessExitCase
+<1>21. CASE RuntimeSiblingExit
+  BY <1>21, RuntimeSiblingExitCase
+<1>22. CASE VerifyDescendantExit
+  BY <1>22, VerifyDescendantExitCase
+<1>23. CASE \E p \in Peers : ReapExitedChild(p)
+  <2>1. PICK p \in Peers : ReapExitedChild(p) BY <1>23
+  <2> QED BY <2>1, ReapExitedChildCase
+<1>24. CASE \E r \in RootScopes : ReapExitedRoot(r)
+  <2>1. PICK r \in RootScopes : ReapExitedRoot(r) BY <1>24
+  <2> QED BY <2>1, ReapExitedRootCase
+<1>25. CASE SettleInterruptedEpoch
+  BY <1>25, SettleInterruptedEpochCase
+<1>26. CASE TerminalStutter
+  BY <1>26, TerminalStutterCase
+<1>27. CASE UNCHANGED vars
+    BY <1>27, SMT DEF ScopeStateTyping, vars, Tier1Lifecycle!vars, Tier1Lifecycle!endVars, AbstractScope
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, <1>11, <1>12, <1>13, <1>14, <1>15,
+            <1>16, <1>17, <1>18, <1>19, <1>20, <1>21, <1>22, <1>23, <1>24, <1>25, <1>26, <1>27 DEF Next
+
+THEOREM SafetyRefinement == SafetySpec => Tier1LifecycleSafetyRefinement
+<1>1. DistinctScopeNames BY OsPeerScopeNamesDistinct DEF DistinctScopeNames, RuntimeScope, VerifyScope
+<1>2. ScopeStateTyping /\ [Next]_vars => ScopeStateTyping'
+    BY <1>1, StepSimulation
+<1>3. ScopeStateTyping /\ [Next]_vars => [Tier1Lifecycle!Next]_Tier1Lifecycle!vars
+    BY <1>1, StepSimulation
+<1>4. SafetySpec => []ScopeStateTyping
+    BY PTL, ScopeStateTypingInit, <1>2 DEF SafetySpec
+<1> QED BY PTL, <1>4, InitialSimulation, <1>3
+    DEF SafetySpec, Tier1LifecycleSafetyRefinement, Tier1Lifecycle!SafetySpec
+
+=============================================================================

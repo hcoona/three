@@ -15,6 +15,8 @@ ASSUME
     /\ MaxChan \in Nat /\ MaxChan >= 1 /\ SoftCostLimit \in Nat /\ SoftCostLimit >= 1
     /\ MaxCrashes \in Nat
 
+ASSUME PeerScopeNamesDistinct == Peers \cap {"runtime", "verify", "root"} = {}
+
 RuntimeScope  == "runtime"
 VerifyScope   == "verify"
 RootScope     == "root"
