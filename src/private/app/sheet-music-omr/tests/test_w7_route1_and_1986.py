@@ -747,3 +747,83 @@ def test_copilot_review_regressions_key_reset_tremolo_and_hairpin() -> None:
     assert "D4/4[up]" in pruned_txt
     assert "rel=hairpin@r1:start:cresc" in pruned_txt
     assert "rel=hairpin@r1:end" in pruned_txt
+
+
+def test_worker_heartbeat_per_system_emits_each_crop_unit(
+    tmp_path: Path,
+) -> None:
+    """Verify per-system heartbeats emit 1 unit per crop and 1 for 0-crop."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from PIL import Image  # noqa: PLC0415
+
+    from sheet_music_omr.training import slice_b_worker  # noqa: PLC0415
+
+    c1 = tmp_path / "c1.png"
+    c2 = tmp_path / "c2.png"
+    Image.new("RGB", (64, 32), (255, 255, 255)).save(c1)
+    Image.new("RGB", (64, 32), (255, 255, 255)).save(c2)
+    out_j = tmp_path / "out.json"
+    fake_torch = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: False, empty_cache=lambda: None
+        )
+    )
+    r_fd, w_fd = os.pipe()
+    try:
+        with (
+            patch.object(
+                slice_b_worker, "import_module", return_value=fake_torch
+            ),
+            patch.object(
+                slice_b_worker,
+                "_load_arm_a_for_worker",
+                return_value=(object(), object(), "qwen3_5"),
+            ),
+            patch.object(
+                slice_b_worker,
+                "_generate_arm_a_beams",
+                return_value=[BeamCandidate(-1.0, ["invalid"])],
+            ),
+        ):
+            slice_b_worker._run_infer_recognizer(  # noqa: SLF001
+                {
+                    "arm": "arm-a",
+                    "arm_a_family": "qwen3_5",
+                    "tiny_fixture": True,
+                    "resume_after_gap": True,
+                    "heartbeat_per_system": True,
+                    "pieces": [
+                        {
+                            "gold_id": "gold-07",
+                            "expected_pages": [1],
+                            "crops": [
+                                {
+                                    "page_index": 1,
+                                    "page_system_index": 1,
+                                    "crop_path": str(c1),
+                                },
+                                {
+                                    "page_index": 1,
+                                    "page_system_index": 2,
+                                    "crop_path": str(c2),
+                                },
+                            ],
+                        },
+                        {
+                            "gold_id": "gold-08",
+                            "expected_pages": [1],
+                            "crops": [],
+                        },
+                    ],
+                    "output_json": str(out_j),
+                },
+                w_fd,
+            )
+    finally:
+        os.close(w_fd)
+    try:
+        hb = os.read(r_fd, 256).decode("ascii")
+    finally:
+        os.close(r_fd)
+    assert hb == "0\n1\n2\n"

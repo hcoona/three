@@ -1279,6 +1279,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
         raise ValueError(msg)
 
     pieces_cfg = cast("list[dict[str, Any]]", cfg["pieces"])
+    per_system_hb = bool(cfg.get("heartbeat_per_system", False))
     page_counter = 0
     pieces_out: dict[str, object] = {}
     for p_cfg in pieces_cfg:
@@ -1297,7 +1298,8 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                 "gate_eligible": True,
                 "systems": [],
             }
-            for _ in pages_in_piece:
+            empty_units = 1 if per_system_hb else len(pages_in_piece)
+            for _ in range(empty_units):
                 if heartbeat_fd is not None:
                     os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
                 page_counter += 1
@@ -1307,7 +1309,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             for c in crops_cfg
         ]
         crop_paths = [Path(str(c["crop_path"])) for c in crops_cfg]
-        emitted_pages: set[int] = set()
+        emitted_units: set[int] = set()
 
         def _generate_step(
             sys_i: int,
@@ -1315,20 +1317,31 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             carry_toks: int,
             _paths: list[Path] = crop_paths,
             _coords: list[tuple[int, int]] = coords,
-            _emitted: set[int] = emitted_pages,
+            _emitted: set[int] = emitted_units,
             _all_pages: list[int] = pages_in_piece,
         ) -> list[BeamCandidate]:
             nonlocal page_counter
-            pg = _coords[sys_i][0]
-            # Emit heartbeats for any preceding zero-crop pages
-            for earlier_pg in _all_pages:
-                if earlier_pg < pg and earlier_pg not in _emitted:
-                    _emitted.add(earlier_pg)
-                    if heartbeat_fd is not None:
-                        os.write(
-                            heartbeat_fd, f"{page_counter}\n".encode("ascii")
-                        )
-                    page_counter += 1
+            if per_system_hb:
+                for earlier_s in range(sys_i):
+                    if earlier_s not in _emitted:
+                        _emitted.add(earlier_s)
+                        if heartbeat_fd is not None:
+                            os.write(
+                                heartbeat_fd,
+                                f"{page_counter}\n".encode("ascii"),
+                            )
+                        page_counter += 1
+            else:
+                pg = _coords[sys_i][0]
+                for earlier_pg in _all_pages:
+                    if earlier_pg < pg and earlier_pg not in _emitted:
+                        _emitted.add(earlier_pg)
+                        if heartbeat_fd is not None:
+                            os.write(
+                                heartbeat_fd,
+                                f"{page_counter}\n".encode("ascii"),
+                            )
+                        page_counter += 1
             with Image.open(_paths[sys_i]) as raw_im:
                 rgb = raw_im.convert("RGB")
             return gen_fn_for_crop(rgb, prompt, carry_toks)
@@ -1339,10 +1352,12 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             expected_systems=len(coords),
             resume_after_gap=bool(cfg.get("resume_after_gap", False)),
         )
-        # Emit heartbeats for remaining pages skipped on upstream_carry_gap
-        for pg in pages_in_piece:
-            if pg not in emitted_pages:
-                emitted_pages.add(pg)
+        tail_units = (
+            list(range(len(coords))) if per_system_hb else pages_in_piece
+        )
+        for u_id in tail_units:
+            if u_id not in emitted_units:
+                emitted_units.add(u_id)
                 if heartbeat_fd is not None:
                     os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
                 page_counter += 1

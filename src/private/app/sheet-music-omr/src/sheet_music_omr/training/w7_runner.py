@@ -325,7 +325,7 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
     scratch: Path,
     run_root: Path,
     write_budget: W7WriteBudget,
-    page_count: int,
+    unit_count: int,
     worker_lock_fd: int,
     namespace_prefix: Sequence[str],
 ) -> None:
@@ -355,18 +355,18 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
     outcome = run_supervised_worker(
         cmd,
         scratch=scratch,
-        page_count=page_count,
+        page_count=unit_count,
         page_timeout=W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
         env=env,
         namespace_prefix=namespace_prefix,
         clean_scratch=False,
         pass_fds=(worker_lock_fd,),
     )
-    if outcome.returncode != 0 or outcome.completed_pages != page_count:
+    if outcome.returncode != 0 or outcome.completed_pages != unit_count:
         msg = (
             "W7 isolated inference worker failed "
             f"(rc={outcome.returncode}, "
-            f"pages={outcome.completed_pages}/{page_count})"
+            f"units={outcome.completed_pages}/{unit_count})"
         )
         raise StopConditionError(msg)
     out_p = Path(str(full_cfg["output_json"]))
@@ -1372,6 +1372,13 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     }
                 )
 
+            worker_units = max(
+                1,
+                sum(
+                    max(1, len(cast("list[Any]", p["crops"])))
+                    for p in worker_pieces
+                ),
+            )
             gpu_py = (
                 python_override
                 if python_override is not None
@@ -1395,6 +1402,7 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         "lora": True,
                         "zero_shot_e0": False,
                         "resume_after_gap": True,
+                        "heartbeat_per_system": True,
                         "max_new_tokens": max_new_tokens,
                         "num_beams": num_beams,
                         "pieces": worker_pieces,
@@ -1404,7 +1412,7 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     scratch=scratch / "arma_work",
                     run_root=run,
                     write_budget=write_budget,
-                    page_count=actual_pages,
+                    unit_count=worker_units,
                     worker_lock_fd=worker_lock_fd,
                     namespace_prefix=namespace_prefix,
                 )
@@ -1430,6 +1438,7 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         "checkpoint_dir": str(armb_checkpoint.absolute()),
                         "zero_shot_e0": False,
                         "resume_after_gap": True,
+                        "heartbeat_per_system": True,
                         "max_new_tokens": max_new_tokens,
                         "num_beams": num_beams,
                         "pieces": worker_pieces,
@@ -1439,7 +1448,7 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     scratch=scratch / "armb_work",
                     run_root=run,
                     write_budget=write_budget,
-                    page_count=actual_pages,
+                    unit_count=worker_units,
                     worker_lock_fd=worker_lock_fd,
                     namespace_prefix=namespace_prefix,
                 )
