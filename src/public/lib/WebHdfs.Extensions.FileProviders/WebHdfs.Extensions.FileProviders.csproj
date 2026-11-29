@@ -7,7 +7,7 @@
     <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">false</IsAotCompatible>
 
     <PackageId>WebHdfs.Extensions.FileProviders</PackageId>
-    <PackageDescription>This is a file provider for HDFS through WebHDFS protocol for Microsoft.Extensions.FileProviders.</PackageDescription>
+    <PackageDescription>Read-only Microsoft.Extensions.FileProviders.IFileProvider implementation over the Apache Hadoop WebHDFS REST API with streaming file reads, directory listing, and single-path polling change tokens.</PackageDescription>
     <PackageTags>hdfs webhdfs fileprovider filesystem</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 

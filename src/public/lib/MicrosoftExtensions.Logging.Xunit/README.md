@@ -1,87 +1,70 @@
 # MicrosoftExtensions.Logging.Xunit
 
-A high-performance xUnit integration library for Microsoft.Extensions.Logging, enabling seamless log output capture in unit tests. Compatible with .NET Framework 4.6.2+, .NET Core 2.0+, .NET 6/8/9+, and modern .NET platforms.
+[![NuGet](https://img.shields.io/nuget/v/MicrosoftExtensions.Logging.Xunit.svg)](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit/)
 
-## Features
+An xUnit v2 (`xunit.abstractions`) integration library for `Microsoft.Extensions.Logging` that forwards log messages to `Xunit.Abstractions.ITestOutputHelper`.
 
-- Microsoft Extensions Logging compatible `ILogger` implementation for xUnit tests
-- Forwards log messages to xUnit's `ITestOutputHelper` for test output visibility
-- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, `net11.0`
-- Full log level support with formatted output
-- Exception logging with stack traces
-- Thread-safe logger implementation
-- Easy integration with existing logging infrastructure
+## Scope
+
+- Targets **xUnit v2** (`Xunit.Abstractions.ITestOutputHelper` from `xunit.abstractions` 2.0.3), which is distinct from xUnit v3's `Xunit.ITestOutputHelper`.
+- Implements `ILoggerProvider` (`XunitLoggerProvider`) and `ILogger` (`XunitLogger`) with formatted log levels, category names, event IDs, and exception stack traces.
+- `BeginScope<TState>` delegates to `NullLogger.Instance.BeginScope(state)` (scopes are not attached to test output).
+- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 
 ## Installation
 
-Install from NuGet:
-
 ```shell
-# .NET CLI
-dotnet add package Microsoft.Extensions.Logging.Xunit
-
-# Package Manager Console
-Install-Package Microsoft.Extensions.Logging.Xunit
+dotnet add package MicrosoftExtensions.Logging.Xunit
+# Required when using LoggerFactory.Create or AddLogging in the examples below
+dotnet add package Microsoft.Extensions.Logging
 ```
 
 ## Quick Start
 
 ```csharp
+using System;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Xunit;
 using Xunit;
 using Xunit.Abstractions;
 
-public class UnitTest1
+public class SampleTests
 {
-    private readonly ITestOutputHelper testOutputHelper;
-    private readonly ILoggerFactory loggerFactory;
+    private readonly ILoggerFactory _loggerFactory;
 
-    public UnitTest1(ITestOutputHelper testOutputHelper)
+    public SampleTests(ITestOutputHelper testOutputHelper)
     {
-        this.testOutputHelper = testOutputHelper;
-        this.loggerFactory = new LoggerFactory(new[] { new XunitLoggerProvider(testOutputHelper) });
+        _loggerFactory = LoggerFactory.Create(builder =>
+        {
+            builder.AddProvider(new XunitLoggerProvider(testOutputHelper));
+        });
     }
 
     [Fact]
-    public void Test1()
+    public void LogsToXunitOutput()
     {
-        var logger = loggerFactory.CreateLogger("Test1");
-        logger.LogInformation("Hello World!");
-
-        var typedLogger = loggerFactory.CreateLogger<UnitTest1>();
-        typedLogger.LogInformation("Hello from typed logger!");
-
-        // Log with structured data
+        ILogger logger = _loggerFactory.CreateLogger<SampleTests>();
+        logger.LogInformation("Hello from xUnit v2!");
         logger.LogWarning("Processing {ItemCount} items", 42);
-
-        // Log exceptions
-        try
-        {
-            throw new InvalidOperationException("Test exception");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "An error occurred during processing");
-        }
     }
 }
 ```
 
-## Advanced Usage
-
-### Using with Dependency Injection
+### With Dependency Injection
 
 ```csharp
-public class ServiceTest
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Xunit;
+using Xunit;
+using Xunit.Abstractions;
+
+public class ServiceTests
 {
-    private readonly ITestOutputHelper testOutputHelper;
-    private readonly ServiceProvider serviceProvider;
+    private readonly ServiceProvider _serviceProvider;
 
-    public ServiceTest(ITestOutputHelper testOutputHelper)
+    public ServiceTests(ITestOutputHelper testOutputHelper)
     {
-        this.testOutputHelper = testOutputHelper;
-
         var services = new ServiceCollection();
         services.AddLogging(builder =>
         {
@@ -89,53 +72,29 @@ public class ServiceTest
         });
         services.AddTransient<MyService>();
 
-        this.serviceProvider = services.BuildServiceProvider();
+        _serviceProvider = services.BuildServiceProvider();
     }
 
     [Fact]
     public void TestService()
     {
-        var service = serviceProvider.GetRequiredService<MyService>();
-        service.DoWork(); // Logs will appear in test output
+        var service = _serviceProvider.GetRequiredService<MyService>();
+        service.DoWork();
+    }
+
+    public sealed class MyService(ILogger<MyService> logger)
+    {
+        public void DoWork() => logger.LogInformation("Working...");
     }
 }
 ```
 
-### Custom Log Formatting
+## Links
 
-The logger automatically formats messages with log level, category, and timestamp information for clear test output readability.
-
-## Example Output
-
-When running tests, log messages appear in the test output:
-
-```text
-info: Test1[0]
-      Hello World!
-warn: Test1[0]
-      Processing 42 items
-fail: Test1[0]
-      An error occurred during processing
-      System.InvalidOperationException: Test exception
-         at UnitTest1.Test1() in C:\Example\UnitTest1.cs:line 25
-```
-
-## Releasing
-
-Workflow Delivery releases the `MicrosoftExtensions.Logging.Xunit` package through the
-manually dispatched `.github/workflows/workflow-delivery-v3-nuget-release.yml` caller
-with `unit: microsoft-extensions-logging-xunit`, as declared by
-`workflow-delivery.release-unit.yml`. Use `registry: github-packages` for GitHub
-Packages (Buddy) from any branch, or `registry: nugetorg` for nuget.org (Official) from
-`main` only. The package version is the NBGV projection of this directory's
-`version.json` at the selected revision. Preparation packs every target framework,
-checks the native package contents and consumes the original package in a clean project
-before any publication.
+- [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/MicrosoftExtensions.Logging.Xunit/CHANGELOG.md)
+- [Issue Tracker](https://github.com/hcoona/three/issues)
 
 ## License
 
-LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
-
----
-
-Feedback and contributions are welcome! Open an issue or PR.
+`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`. See [LICENSE](https://github.com/hcoona/three/blob/main/LICENSES/LGPL-3.0-linking-exception.txt) for details.

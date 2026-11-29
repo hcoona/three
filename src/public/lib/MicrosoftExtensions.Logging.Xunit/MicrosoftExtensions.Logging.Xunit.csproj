@@ -7,7 +7,7 @@
     <Nullable Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net462'">enable</Nullable>
 
     <PackageId>MicrosoftExtensions.Logging.Xunit</PackageId>
-    <PackageDescription>Xunit integration for Microsoft.Extensions.Logging. Provides ILogger implementation that forwards log messages to Xunit's ITestOutputHelper for easy debugging and test output visibility.</PackageDescription>
+    <PackageDescription>xUnit v2 (xunit.abstractions) integration for Microsoft.Extensions.Logging. Provides an ILoggerProvider and ILogger implementation that forward log messages to Xunit.Abstractions.ITestOutputHelper for test output visibility.</PackageDescription>
     <PackageTags>logging xunit testing microsoft-extensions test-output debugging</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 

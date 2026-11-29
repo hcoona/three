@@ -1,125 +1,45 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+- Documented `[Serializable]`, `EnableUnsafeBinaryFormatterSerialization`, `System.Runtime.Serialization.Formatters`, and non-AOT prerequisites in `README.md` and XML documentation.
+
 ## [1.2.1]
 
-- Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
+
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
 ## [1.1.1]
 
-### New Features
+### Changed
 
-- **Multi-Target Framework Support**: Added support for .NET 8.0 and .NET 9.0 alongside existing frameworks
-- **Enhanced Type Safety**: Added nullable reference types support for .NET Standard 2.1+ and .NET Core targets
-- **Comprehensive Documentation**: Added extensive XML documentation with detailed examples and security considerations
+- Added multi-target support for `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0` with nullable reference types on modern targets.
+- Added `System.Runtime.Serialization.Formatters` package reference and `SYSLIB0011` suppression for `.NET 9.0` builds, and switched hash comparison to `MemoryExtensions.SequenceEqual` where available.
 
-### Improvements
+## [1.0.2]
 
-- **Modern C# Features**: Leveraged nullable annotations for better compile-time safety on supported frameworks
-- **Performance Optimizations**: Improved memory usage patterns with `MemoryExtensions.SequenceEqual` for hash comparison on modern frameworks
-- **Security Enhancements**:
-    - Added proper warning suppression for SYSLIB0011 (BinaryFormatter security warning)
-    - Enabled `EnableUnsafeBinaryFormatterSerialization` for .NET 9.0 with proper safeguards
-    - Enhanced null handling with defensive programming practices
+### Fixed
 
-### Framework Compatibility
+- Packaging and metadata updates.
 
-- .NET Standard 2.0 (unchanged for broad compatibility)
-- .NET Standard 2.1 (with nullable support)
-- .NET Framework 4.6.2 (with System.ValueTuple dependency)
-- .NET 8.0 (with modern APIs and optimizations)
-- .NET 9.0 (with latest features and security configurations)
+## [1.0.1]
 
-### Technical Improvements
+### Fixed
 
-- **Thread Safety**: Enhanced thread-local storage patterns for better concurrency
-- **Hash Algorithm**: Continued use of SHA1 for hash-based deduplication with optimized implementation
-- **Error Handling**: Improved null reference handling across all target frameworks
-- **Code Quality**: Enhanced code documentation and inline comments for maintainability
+- Packaging and dependency updates.
 
-### Migration Path
+## [1.0.0]
 
-This version maintains full backward compatibility with previous releases while adding modern framework support. No breaking changes for existing users.
+### Added
 
----
-
-## [1.0.2] (2018-01-18)
-
-### Bug Fixes
-
-- Minor stability improvements and package metadata updates
-
----
-
-## [1.0.1] (2017-2018)
-
-### Bug Fixes & Improvements
-
-- Improved reliability of hash-based comparison
-- Enhanced thread safety for concurrent scenarios
-
----
-
-## [1.0.0] (2017)
-
-### Initial Release
-
-- **Core Functionality**: Implemented hash-based deduplication for `IOptionsMonitor<T>` change callbacks
-- **Problem Solved**: Addressed the issue documented in [ASP.NET Core issue #2542](https://github.com/aspnet/Home/issues/2542) where configuration change callbacks were fired multiple times for the same logical configuration change
-- **Hash-Based Detection**: Used `BinaryFormatter` serialization followed by `SHA1` hashing for reliable change detection
-- **Thread Safety**: Implemented thread-safe hash token comparison using `Interlocked.Exchange`
-- **API Design**: Provided both named and default options monitoring with clean extension method API
-
-### Key Features
-
-- `OnChangeDedup<TOptions>()` extension methods for `IOptionsMonitor<T>`
-- Support for both named options instances and default options
-- Automatic deduplication prevents unnecessary callback invocations
-- Thread-safe implementation suitable for high-concurrency scenarios
-- Minimal performance overhead with efficient hash-based comparison
-
-### Target Framework
-
-- .NET Standard 2.0 for broad compatibility with .NET Framework and .NET Core
-
-### Dependencies
-
-- Microsoft.Extensions.Options (2.0.0+)
-
----
-
-## Project History
-
-### 2022-08-17: Project Migration
-
-- Moved from standalone repository [hcoona/MicrosoftExtensions.Options.DedupChangeExtensions](https://github.com/hcoona/MicrosoftExtensions.Options.DedupChangeExtensions) to [OneDotNet monorepo](https://github.com/hcoona/OneDotNet)
-- Integrated into unified build and packaging system
-- Maintained full backward compatibility during migration
-
-### Original Problem Statement
-
-This library was created to solve a common issue in ASP.NET Core applications where `IOptionsMonitor<T>` change callbacks would be triggered multiple times in quick succession for a single configuration file change. This happened because:
-
-1. File system watchers can fire multiple events for a single file modification
-2. Text editors may perform multiple write operations when saving files
-3. The underlying `ChangeToken.OnChange` mechanism doesn't deduplicate notifications
-
-### Solution Approach
-
-The library implements **hash-based deduplication** by:
-
-1. Computing a hash of the serialized options object when the callback is first registered
-2. Computing a new hash each time a change notification occurs
-3. Only invoking the user callback if the hash values differ
-4. Updating the stored hash for future comparisons
-
-This ensures that duplicate notifications are filtered out while preserving legitimate configuration changes.
-
----
-
-## License
-
-This project is licensed under the GNU General Public License v3.0. See [LICENSE](https://www.gnu.org/licenses/gpl-3.0-standalone.html) for details.
-
-## Contributing
-
-This project is part of the OneDotNet ecosystem. For contributions, please refer to the main repository guidelines.
+- Initial NuGet release of `MicrosoftExtensions.Options.DedupChangeExtensions` providing `OnChangeDedup` extension methods for `IOptionsMonitor<TOptions>`.
