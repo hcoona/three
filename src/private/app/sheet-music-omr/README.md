@@ -156,16 +156,71 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   flagged draft measures (`443,814,298 / 15,000,000,000` Slice A download bytes,
   `18,150 / 35,000` settled charged pages from `18,149` actual rendered pages plus
   `1` failed-start minimum charge, `3 / 10` Copista invocations, `56,639,196,692 /
-100,000,000,000` Slice A disk bytes). With the W1, W2/W3, W4/W5 and W6 Slice A
-  execution [Delivery Wave](../../../../docs/delivery-wave.md) entries retired and
-  the [W6 Slice B Delivery Wave entry](../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-  active for local RTX 4090 (`24 GB`) GPU training and evaluation, current work
-  authorization and routine-maintenance boundaries follow the
+100,000,000,000` Slice A disk bytes). Under the active
+  [W6 Slice B Delivery Wave entry](../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
+  and the Slice B protocol/lock extension
+  ([PR #1942](https://github.com/hcoona/three/pull/1942), defect-fixed in
+  `#1946`, `#2009`, `#2012`, `#2027` and `#2028`), W6 GPU Slice B
+  ([Issue #1498](https://github.com/hcoona/three/issues/1498),
+  [Issue #1491](https://github.com/hcoona/three/issues/1491) / `#1494`–`#1496`)
+  completed its authorized local WSL2 `NVIDIA GeForce RTX 4090` (`24 GiB` VRAM)
+  execution runs through `w6-slice-b-pilot-final-1` at `661eabea` and published
+  empirical reports
+  ([#1498 comment 7250903040](https://github.com/hcoona/three/issues/1498#issuecomment-7250903040),
+  [#1491 comment 7250903588](https://github.com/hcoona/three/issues/1491#issuecomment-7250903588),
+  [#686 comment 7250903863](https://github.com/hcoona/three/issues/686#issuecomment-7250903863);
+  independent `research-evidence-review` receipt in
+  [#1498 comment 7250903346](https://github.com/hcoona/three/issues/1498#issuecomment-7250903346)):
+  zero-shot `E0` (`Qwen3-VL-2B`, `Qwen3.5-2B`, `PaddleOCR-VL-1.6`) and evaluated
+  `20k` checkpoints recorded `1.000000` Layer-1 `A`-error on `TRAIN_DEV` (`0`
+  zero-error measures, while vision+language LoRA reduced `Qwen3-VL-2B`
+  `w6-crops-20k` `synth_val` loss by `-40.42%` over language-only LoRA),
+  `RT-DETRv2-r18vd` reached unthresholded `0.978337` `system AP75` / `0.985806`
+  `measure AP75` on `synth_val` (`0.927856` unthresholded `system AP75` and
+  `262 / 323 = 81.11%` exact `2`-staff `1:1` box matches at fixed `synth_val`
+  `tau_system = 0.425` on `TRAIN_DEV`, trailing classical `comb_dp_blind` at
+  `318 / 323 = 98.45%`), Arm B `MonkeyOCRv2-S` (`w6-crops-50k`, `4,500` steps,
+  `lr = 1.5e-4`) assembled `53 / 318` valid `TRAIN_DEV` systems across `12 / 16`
+  pieces (`1.000000` Layer-1 `A`-error), the post-`#2009` `w6-crops-50k` Arm A
+  winner `Qwen/Qwen3.5-2B` (`r = 32` vision+language LoRA, `520` steps,
+  `lr = 1e-4`, `synth_val` loss `0.060497`) achieved `39` zero-error Layer-1
+  measures on `TRAIN_DEV` (`pooled_layer1_all = 0.975640`,
+  `pooled_layer1_converged = 0.992298`, cross-validated model-selection evidence
+  conditional on selection across `TRAIN_DEV`), `80`-step `4`-fold
+  `synthetic_continuation` outperformed `1:1` scheduled `real_plus_synth_replay`
+  (`55` vs. `12` zero-error Layer-1 measures, conditional on upstream synthetic
+  finalist selection, freezing `selected_regime = "synthetic_only"`), and the
+  single pre-registered `"W6-pilot-final"` frozen-`TEST` pass
+  (`w6-slice-b-pilot-final-1`, `107 / 111 = 96.40%` `comb_dp_blind` `1:1` box
+  matches) produced `21` zero-error Layer-1 (`20` exact Layer-0) measures on
+  untouched `TEST` (`0.951389` Layer-1 point estimate vs. Stage S0
+  `copista-28m@44464d1` `0.979167`, paired ratio `0.971631`, `95%` CI
+  `0.902703..1.000000` reaching `1.0`; vs. Stage S0 `agent-build-01` `0.458333`,
+  ratio `2.075758`; `412 / 432` = `0.953704` Layer-0 vs. `copista-28m`
+  `424 / 432` = `0.981481`; `0 / 8` `G2` gates passed; identical `10%`
+  `0.136364` and `20%` `0.196970` Layer-1 blind second-reader recall vs.
+  `copista-28m` alongside `102 / 107` mandatory-abstention crops where `7`
+  direct single-system failures preceded `95` `upstream_carry_gap` abstentions;
+  aggregate calibration on unmasked in-vocab Layer-2 errors including
+  unmatched/forbidden measures scored as `0.0`-confidence errors:
+  `AUROC = 0.999768`, raw `ECE = 0.001864` / Platt `ECE = 0.003412`), spending
+  `22,944,716,843 / 60,000,000,000` Slice B download bytes,
+  `28 / 40` `train_gpu` starts, `28 / 30` `eval_traindev` starts, `1 / 1`
+  `pilot_final_test` pass (`1 / 3` cumulative pilot `TEST` touches; `2 / 3`
+  retained), `0 / 5,000` `render_diag` pages, and `2,779,718,291 /
+150,000,000,000` Slice B disk bytes, awaiting repository-owner Slice B
+  acceptance and protocol-variance/touch-provenance disposition prior to
+  Delivery Wave retirement. With the W1, W2/W3, W4/W5 and W6 Slice A execution
+  [Delivery Wave](../../../../docs/delivery-wave.md) entries retired and the
+  [W6 Slice B Delivery Wave entry](../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
+  pending owner closure disposition (`1 / 1` Slice B `TEST` pass spent), current
+  work authorization and routine-maintenance boundaries follow the
   [Delivery Wave](../../../../docs/delivery-wave.md) and
   [record policy](../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
   ([Issue #686](https://github.com/hcoona/three/issues/686) is the overall
-  planning work carrier; see [Agent handoff](docs/agent-handoff.md)). There is no
-  trained recognizer, model packaging or release.
+  planning work carrier; see [Agent handoff](docs/agent-handoff.md)). Local W6
+  Slice B checkpoints remain outside the repository; there is no accepted
+  production recognizer, model packaging or release.
 
 ## Usage
 
