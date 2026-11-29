@@ -356,7 +356,7 @@ def _lock_dependency(
     if len(candidates) != 1:
         fail("apm.lock.yaml must have exactly one scholarly local dependency")
     record = candidates[0]
-    expected = {
+    expected: dict[str, object] = {
         "declared_license": package.license,
         "local_path": local_path,
         "name": package.name,
