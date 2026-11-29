@@ -14,7 +14,7 @@ to 1,024 Agents_](https://arxiv.org/html/2609.26781v1) and the
 ## Run locally
 
 Build the [project](LiteAgensh.csproj) with the repository's .NET SDK. Put the
-goal in Markdown and supply a [YAML configuration](examples/run.yaml) with an
+goal in Markdown and supply a [YAML configuration](examples/run.yaml) with a
 Git checkout and a new run directory outside it. Relative paths are
 resolved from the YAML file. The example creates a separate demo repository and
 state directory as siblings of this checkout. An operator who starts the demo
