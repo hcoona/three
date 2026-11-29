@@ -1,0 +1,48 @@
+{
+  "name": "apm-p-7be41609",
+  "owner": {
+    "name": "APM"
+  },
+  "plugins": [
+    {
+      "name": "dotnet",
+      "source": "./dotnet"
+    },
+    {
+      "name": "dotnet-advanced",
+      "source": "./dotnet-advanced"
+    },
+    {
+      "name": "dotnet-ai",
+      "source": "./dotnet-ai"
+    },
+    {
+      "name": "dotnet-data",
+      "source": "./dotnet-data"
+    },
+    {
+      "name": "dotnet-diag",
+      "source": "./dotnet-diag"
+    },
+    {
+      "name": "dotnet-msbuild",
+      "source": "./dotnet-msbuild"
+    },
+    {
+      "name": "dotnet-nuget",
+      "source": "./dotnet-nuget"
+    },
+    {
+      "name": "dotnet-test",
+      "source": "./dotnet-test"
+    },
+    {
+      "name": "dotnet-upgrade",
+      "source": "./dotnet-upgrade"
+    },
+    {
+      "name": "winui",
+      "source": "./winui"
+    }
+  ]
+}

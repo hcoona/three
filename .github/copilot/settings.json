@@ -1,0 +1,22 @@
+{
+  "extraKnownMarketplaces": {
+    "apm-p-7be41609": {
+      "source": {
+        "source": "directory",
+        "path": "./.agents/plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "dotnet@apm-p-7be41609": true,
+    "dotnet-advanced@apm-p-7be41609": true,
+    "dotnet-ai@apm-p-7be41609": true,
+    "dotnet-data@apm-p-7be41609": true,
+    "dotnet-diag@apm-p-7be41609": true,
+    "dotnet-msbuild@apm-p-7be41609": true,
+    "dotnet-nuget@apm-p-7be41609": true,
+    "dotnet-test@apm-p-7be41609": true,
+    "dotnet-upgrade@apm-p-7be41609": true,
+    "winui@apm-p-7be41609": true
+  }
+}

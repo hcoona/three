@@ -389,6 +389,10 @@ jobs:
           mise install --locked
           mise bootstrap
 
+      - name: Verify APM lockfile
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        run: mise exec -- apm audit --ci
+
       - name: Validate with HK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         env:
