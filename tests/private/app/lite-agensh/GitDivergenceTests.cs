@@ -12,6 +12,11 @@ public sealed class GitDivergenceTests
     {
         using var fixture = new V2RunFixture();
         await fixture.PrepareAsync(autoCrlf: autoCrlf).ConfigureAwait(false);
+        // The scenario requires an actual conflict even if the user selects a union merge driver.
+        var info = Directory.CreateDirectory(Path.Combine(fixture.Repository, ".git", "info"));
+        var attributes = Path.Combine(info.FullName, "attributes");
+        await File.WriteAllTextAsync(attributes, "seed.txt merge=text\n")
+            .ConfigureAwait(false);
         var initialized = await fixture.InitAsync().ConfigureAwait(false);
         Assert.IsTrue(initialized.Ok, initialized.Message);
         var run = RunContext.Open(fixture.State);
