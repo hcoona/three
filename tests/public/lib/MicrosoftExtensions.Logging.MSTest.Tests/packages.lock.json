@@ -200,8 +200,8 @@
       "IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest": {
         "type": "Project",
         "dependencies": {
-          "MSTest.TestFramework": "[2.2.1, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[2.1.0, )"
+          "MSTest.TestFramework": "[4.3.3, )",
+          "Microsoft.Extensions.Logging": "[10.0.14, )"
         }
       },
       "System.IO.Hashing": {

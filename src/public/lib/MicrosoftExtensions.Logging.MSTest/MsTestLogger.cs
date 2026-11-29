@@ -4,8 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
-using System.Reflection;
 using System.Text;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Microsoft.VisualStudio.TestTools.UnitTesting.Logging;
 
 namespace Microsoft.Extensions.Logging.MSTest
 {
@@ -13,8 +14,7 @@ namespace Microsoft.Extensions.Logging.MSTest
     /// Logger implementation that outputs log messages through the MSTest framework.
     /// </summary>
     /// <remarks>
-    /// This logger directs log output to the MSTest Logger, making log messages visible
-    /// in test results and Visual Studio Test Output window.
+    /// Use a test context to direct output to an individual MSTest test result.
     /// </remarks>
     public class MsTestLogger : ILogger
     {
@@ -27,13 +27,17 @@ namespace Microsoft.Extensions.Logging.MSTest
         private static readonly string NewLineWithMessagePadding =
             Environment.NewLine + MessagePadding;
 
-        private static readonly MethodInfo LogMessageMethod = GetLogMessageMethod();
-
         [ThreadStatic]
 #if !NETSTANDARD2_0 && !NET462
         private static StringBuilder? logBuilder;
 #else
         private static StringBuilder logBuilder;
+#endif
+
+#if !NETSTANDARD2_0 && !NET462
+        private readonly TestContext? testContext;
+#else
+        private readonly TestContext testContext;
 #endif
 
         /// <summary>
@@ -49,12 +53,24 @@ namespace Microsoft.Extensions.Logging.MSTest
         }
 
         /// <summary>
+        /// Initializes a new instance of the <see cref="MsTestLogger"/> class
+        /// that writes to a test context.
+        /// </summary>
+        /// <param name="name">The category name for the logger.</param>
+        /// <param name="testContext">The test context that receives log messages.</param>
+        public MsTestLogger(string name, TestContext testContext)
+            : this(name)
+        {
+            this.testContext = testContext ?? throw new ArgumentNullException(nameof(testContext));
+        }
+
+        /// <summary>
         /// Gets the category name for this logger.
         /// </summary>
         public string Name { get; }
 
         /// <inheritdoc/>
-#if NET11_0_OR_GREATER
+#if !NETSTANDARD2_0 && !NET462
         public IDisposable BeginScope<TState>(TState state)
             where TState : notnull
 #else
@@ -72,7 +88,7 @@ namespace Microsoft.Extensions.Logging.MSTest
             LogLevel logLevel,
             EventId eventId,
             TState state,
-#if NET11_0_OR_GREATER
+#if !NETSTANDARD2_0 && !NET462
             Exception? exception,
             Func<TState, Exception?, string> formatter)
 #else
@@ -113,7 +129,7 @@ namespace Microsoft.Extensions.Logging.MSTest
             string logName,
             int eventId,
             string message,
-#if NET11_0_OR_GREATER
+#if !NETSTANDARD2_0 && !NET462
             Exception? exception)
 #else
             Exception exception)
@@ -175,11 +191,11 @@ namespace Microsoft.Extensions.Logging.MSTest
                 // Queue log message
                 if (hasLevel)
                 {
-                    WriteLogMessage(logLevelString + logBuilder.ToString().TrimEnd());
+                    this.WriteLogMessage(logLevelString + logBuilder.ToString().TrimEnd());
                 }
                 else
                 {
-                    WriteLogMessage(logBuilder.ToString().TrimEnd());
+                    this.WriteLogMessage(logBuilder.ToString().TrimEnd());
                 }
             }
 
@@ -190,40 +206,6 @@ namespace Microsoft.Extensions.Logging.MSTest
             }
 
             MsTestLogger.logBuilder = logBuilder;
-        }
-
-        private static void WriteLogMessage(string message)
-        {
-            LogMessageMethod.Invoke(null, new object[] { message, Array.Empty<object>() });
-        }
-
-        private static MethodInfo GetLogMessageMethod()
-        {
-            var loggerType =
-                Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, " +
-                    "MSTest.TestFramework")
-                ?? Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, " +
-                    "Microsoft.VisualStudio.TestPlatform.TestFramework");
-
-            if (loggerType == null)
-            {
-                throw new InvalidOperationException("MSTest logging type could not be loaded.");
-            }
-
-            var method = loggerType.GetMethod(
-                "LogMessage",
-                BindingFlags.Public | BindingFlags.Static,
-                null,
-                new[] { typeof(string), typeof(object[]) },
-                null);
-
-            if (method == null)
-            {
-                throw new InvalidOperationException(
-                    "MSTest Logger.LogMessage method could not be loaded.");
-            }
-
-            return method;
         }
 
         /// <summary>
@@ -252,6 +234,18 @@ namespace Microsoft.Extensions.Logging.MSTest
                     return "crit";
                 default:
                     throw new ArgumentOutOfRangeException(nameof(logLevel));
+            }
+        }
+
+        private void WriteLogMessage(string message)
+        {
+            if (this.testContext is null)
+            {
+                Logger.LogMessage("{0}", message);
+            }
+            else
+            {
+                this.testContext.WriteLine(message);
             }
         }
     }

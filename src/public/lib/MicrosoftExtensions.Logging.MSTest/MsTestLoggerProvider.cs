@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Microsoft.Extensions.Logging.MSTest
 {
@@ -17,6 +18,30 @@ namespace Microsoft.Extensions.Logging.MSTest
     /// </remarks>
     public sealed class MsTestLoggerProvider : ILoggerProvider
     {
+#if !NETSTANDARD2_0 && !NET462
+        private readonly TestContext? testContext;
+#else
+        private readonly TestContext testContext;
+#endif
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MsTestLoggerProvider"/> class
+        /// that uses MSTest's ambient logger.
+        /// </summary>
+        public MsTestLoggerProvider()
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="MsTestLoggerProvider"/> class
+        /// that writes to the supplied test context.
+        /// </summary>
+        /// <param name="testContext">The test context that receives log messages.</param>
+        public MsTestLoggerProvider(TestContext testContext)
+        {
+            this.testContext = testContext ?? throw new ArgumentNullException(nameof(testContext));
+        }
+
         /// <inheritdoc/>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="categoryName"/> is null.
@@ -32,7 +57,9 @@ namespace Microsoft.Extensions.Logging.MSTest
             }
 #endif
 
-            return new MsTestLogger(categoryName);
+            return this.testContext is null
+                ? new MsTestLogger(categoryName)
+                : new MsTestLogger(categoryName, this.testContext);
         }
 
         /// <inheritdoc/>

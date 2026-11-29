@@ -2,20 +2,18 @@
 
 [![NuGet](https://img.shields.io/nuget/v/IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest.svg)](https://www.nuget.org/packages/IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest/)
 
-An `ILoggerProvider` and `ILogger` implementation for `Microsoft.Extensions.Logging` that forwards log messages to MSTest's static `Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger.LogMessage` test output.
+An `ILoggerProvider` and `ILogger` implementation for `Microsoft.Extensions.Logging` that forwards log messages to an individual MSTest test's `TestContext`.
 
 ## Features
 
 - Implements `ILoggerProvider` (`MsTestLoggerProvider`) and `ILogger` (`MsTestLogger`)
-- Forwards formatted log messages and exception stack traces to MSTest's `Logger.LogMessage`
+- Forwards formatted log messages and exception stack traces to the current test's output
 - Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`
 
 ## Installation
 
 ```shell
 dotnet add package IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
-# Required when using LoggerFactory.Create in the Quick Start below
-dotnet add package Microsoft.Extensions.Logging
 ```
 
 ## Quick Start
@@ -28,15 +26,13 @@ using Microsoft.Extensions.Logging.MSTest;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 [TestClass]
-public class SampleTests
+public class SampleTests(TestContext testContext)
 {
     [TestMethod]
     public void LogsToMsTestOutput()
     {
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
-        {
-            builder.AddProvider(new MsTestLoggerProvider());
-        });
+            builder.AddMSTest(testContext));
 
         ILogger logger = loggerFactory.CreateLogger<SampleTests>();
         logger.LogInformation("Processing item {ItemId}", 42);
@@ -46,19 +42,22 @@ public class SampleTests
 
 ### Direct Usage
 
+Pass the current test's `TestContext` to the provider.
+
 ```csharp
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.MSTest;
 
-using var provider = new MsTestLoggerProvider();
+using var provider = new MsTestLoggerProvider(testContext);
 ILogger logger = provider.CreateLogger("MyCategory");
 logger.LogWarning("Something unexpected happened");
 ```
 
 ## Notes
 
-- `MsTestLoggerProvider` has a parameterless constructor (`new MsTestLoggerProvider()`) and forwards output via MSTest's static `Logger.LogMessage` rather than an instance `TestContext`.
-- `BeginScope<TState>` returns `NullScope.Instance` (scopes are not attached to log output).
+- The parameterless `MsTestLoggerProvider` constructor and `MsTestLogger(string)` use MSTest's ambient logger. Supply a `TestContext` when logs need to stay with an individual test during parallel execution.
+- Requires MSTest.TestFramework 4.3.3 or later and Microsoft.Extensions.Logging 10.0.14 or later.
+- Log output includes the level, category, event ID, message, and any exception. It omits scopes.
 
 ## Links
 

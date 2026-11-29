@@ -7,11 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added per-test `TestContext` constructors and `ILoggingBuilder.AddMSTest(TestContext)`.
+
 ### Changed
 
 - Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 - Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
-- Rewrote `<PackageDescription>` and consumer `README.md` to accurately document `MsTestLoggerProvider()` and `Logger.LogMessage` forwarding.
+- Replaced reflective ambient logging with a direct MSTest call for the existing constructors.
+- Raised the minimum dependencies to MSTest.TestFramework 4.3.3 and Microsoft.Extensions.Logging 10.0.14.
 
 ## [1.1.1]
 
