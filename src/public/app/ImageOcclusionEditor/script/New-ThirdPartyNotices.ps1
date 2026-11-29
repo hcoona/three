@@ -673,7 +673,10 @@ function Write-Notice([string]$OutputPath, $components) {
 
 # This section is independently refreshed by the dependency update workflow.
 function Update-SvgEditNotice {
+    [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory = $true)][string]$OutputPath)
+    if (-not $PSCmdlet.ShouldProcess($OutputPath, 'Refresh the SVG-Edit notice')) { return }
+
     $updater = [IO.File]::ReadAllText((Join-Path $repoRoot 'ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1'))
     $versionMatch = [regex]::Matches($updater, '(?m)^\$PinnedVersion = "([0-9]+\.[0-9]+\.[0-9]+)"\r?$')
     $integrityMatch = [regex]::Matches($updater, '(?m)^\$PinnedIntegrity = "(sha512-[A-Za-z0-9+/]+={0,2})"\r?$')
@@ -700,7 +703,8 @@ function Update-SvgEditNotice {
                     $files[$entry.Name] = $reader.ReadToEnd()
                 }
             }
-        } finally { $tar.Dispose(); $gzip.Dispose(); $stream.Dispose() }
+        }
+        finally { $tar.Dispose(); $gzip.Dispose(); $stream.Dispose() }
         foreach ($name in @('package/package.json', 'package/LICENSE-MIT.txt', 'package/AUTHORS', 'package/licenseInfo.json')) {
             if (-not $files.ContainsKey($name)) { throw "Missing $name in svgedit@$version." }
         }
@@ -729,12 +733,13 @@ function Update-SvgEditNotice {
         $section = $section -replace "`r`n|`r", "`n"
         $content = [IO.File]::ReadAllText($OutputPath) -replace "`r`n|`r", "`n"
         $pattern = '(?ms)^BEGIN SVGEDIT NOTICE\n.*?^END SVGEDIT NOTICE\n?'
-        $matches = [regex]::Matches($content, $pattern)
-        if ($matches.Count -gt 1 -or (($content.Contains('BEGIN SVGEDIT NOTICE') -or $content.Contains('END SVGEDIT NOTICE')) -and $matches.Count -ne 1)) { throw 'Invalid SVG-Edit notice markers.' }
-        if ($matches.Count -eq 1) { $content = $content.Substring(0, $matches[0].Index) + $content.Substring($matches[0].Index + $matches[0].Length) }
+        $noticeMatches = [regex]::Matches($content, $pattern)
+        if ($noticeMatches.Count -gt 1 -or (($content.Contains('BEGIN SVGEDIT NOTICE') -or $content.Contains('END SVGEDIT NOTICE')) -and $noticeMatches.Count -ne 1)) { throw 'Invalid SVG-Edit notice markers.' }
+        if ($noticeMatches.Count -eq 1) { $content = $content.Substring(0, $noticeMatches[0].Index) + $content.Substring($noticeMatches[0].Index + $noticeMatches[0].Length) }
         $content = $content.TrimEnd("`n") + "`n`n" + $section + "`n"
         [IO.File]::WriteAllText($OutputPath, $content, [Text.UTF8Encoding]::new($false))
-    } finally { Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue }
+    }
+    finally { Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue }
 }
 
 # --- Main flow ---
