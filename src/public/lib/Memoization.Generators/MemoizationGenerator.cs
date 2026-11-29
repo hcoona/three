@@ -9,9 +9,14 @@ using Microsoft.CodeAnalysis.Text;
 
 namespace Memoization.Generators;
 
+/// <summary>
+/// Incremental Roslyn source generator that emits <c>Memoization.Create</c> overloads for 1 to 16
+/// parameters.
+/// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class MemoizationGenerator : IIncrementalGenerator
 {
+    /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(static pi =>

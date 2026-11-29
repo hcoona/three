@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 - Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+- Enabled XML documentation generation and removed the local `SA0001` suppression in `Memoization.Generators`.
+- Updated `README.md` and `DefaultCache` XML documentation to lead with explicit `IMemoryCache` usage, document `DefaultCache` as process-wide mutable static state, and clarify synchronous-only scope (recommending `HybridCache` for async I/O caching).
 
 ## [1.2.1]
 
