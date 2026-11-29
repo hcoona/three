@@ -7,7 +7,7 @@
     <Nullable Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net462'">enable</Nullable>
 
     <PackageId>IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest</PackageId>
-    <PackageDescription>MSTest integration for Microsoft.Extensions.Logging. Provides ILogger implementation that forwards log messages to MSTest's TestContext for easy debugging and test output visibility.</PackageDescription>
+    <PackageDescription>MSTest integration for Microsoft.Extensions.Logging. Provides an ILoggerProvider (MsTestLoggerProvider) and ILogger implementation that forward log messages to an individual MSTest test's TestContext.</PackageDescription>
     <PackageTags>logging mstest testing microsoft-extensions test-output debugging</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 

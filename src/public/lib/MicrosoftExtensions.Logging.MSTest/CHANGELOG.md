@@ -1,53 +1,32 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Added per-test `TestContext` constructors and `ILoggingBuilder.AddMSTest(TestContext)`.
+
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+- Replaced reflective ambient logging with a direct MSTest call for the existing constructors.
+- Raised the minimum dependencies to MSTest.TestFramework 4.3.3 and Microsoft.Extensions.Logging 10.0.14.
+
 ## [1.1.1]
 
-- Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
+
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
 ## [1.0.1]
 
-### Features
+### Added
 
-- **MSTest Integration**: Seamless integration with MSTest framework for logging output capture
-- **ILogger Implementation**: Full Microsoft.Extensions.Logging compatible ILogger implementation
-- **TestContext Support**: Forwards log messages to MSTest's TestContext for test output visibility
-- **Multi-Target Framework Support**: Compatible with netstandard2.0, netstandard2.1, net462, net8.0, and net9.0
-- **Thread-Safe Logging**: Thread-safe logger implementation for parallel test execution
-- **Structured Logging**: Support for structured logging with parameters and formatting
-- **Exception Logging**: Complete exception logging with stack traces
-- **Log Level Support**: Full support for all Microsoft.Extensions.Logging log levels (Trace, Debug, Information, Warning, Error, Critical)
-
-### Benefits
-
-- **Easy Debugging**: Log messages appear directly in MSTest test output for easy debugging
-- **No Configuration Required**: Works out-of-the-box with minimal setup
-- **Performance Optimized**: High-performance implementation designed for test scenarios
-- **Enterprise Ready**: Suitable for enterprise-grade testing scenarios with comprehensive logging needs
-- **Developer Friendly**: Simple API that integrates seamlessly with existing logging infrastructure
-
-### Technical Details
-
-- **Dependencies**:
-    - Microsoft.Extensions.Logging.Abstractions 2.1.0+
-    - MSTest.TestFramework 2.2.1+
-- **Package ID**: IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
-- **License**: GPL-3.0-or-later
-- **Documentation**: Comprehensive README with examples and best practices
-
-### Usage Examples
-
-- Basic logging with ILogger
-- Dependency injection integration
-- Base test class patterns for reusability
-- Structured logging with parameters
-- Exception handling and logging
-
-### Compatibility
-
-- .NET Framework 4.6.2+
-- .NET Core 2.0+
-- .NET 6/8/9+
-- All modern .NET platforms
-- Visual Studio Test Explorer
-- Azure DevOps Test Results
-- GitHub Actions and other CI/CD platforms
+- Initial NuGet release of `IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest` providing `MsTestLoggerProvider` and `MsTestLogger` forwarding `ILogger` messages to MSTest's `Logger.LogMessage`.
+- Multi-targeting for `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0`.

@@ -1,30 +1,24 @@
-# IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
+# MicrosoftExtensions.Logging.MSTest
 
-A high-performance MSTest integration library for Microsoft.Extensions.Logging, enabling seamless log output capture in unit tests. Compatible with .NET Framework 4.6.2+ and modern .NET.
+[![NuGet](https://img.shields.io/nuget/v/IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest.svg)](https://www.nuget.org/packages/IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest/)
+
+An `ILoggerProvider` and `ILogger` implementation for `Microsoft.Extensions.Logging` that forwards log messages to an individual MSTest test's `TestContext`.
 
 ## Features
 
-- Microsoft Extensions Logging compatible `ILogger` implementation for MSTest tests
-- Forwards log messages to MSTest's `TestContext` for test output visibility
-- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, `net11.0`
-- Full log level support with formatted output
-- Exception logging with stack traces
-- Thread-safe logger implementation
-- Easy integration with existing logging infrastructure
+- Implements `ILoggerProvider` (`MsTestLoggerProvider`) and `ILogger` (`MsTestLogger`)
+- Forwards formatted log messages and exception stack traces to the current test's output
+- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`
 
 ## Installation
 
-Install from NuGet:
-
 ```shell
-# .NET CLI
 dotnet add package IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
-
-# Package Manager Console
-Install-Package IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest
 ```
 
 ## Quick Start
+
+### With `LoggerFactory`
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -32,182 +26,45 @@ using Microsoft.Extensions.Logging.MSTest;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 [TestClass]
-public class UnitTest1
+public class SampleTests(TestContext testContext)
 {
-    public TestContext TestContext { get; set; }
-    private ILoggerFactory loggerFactory;
-
-    [TestInitialize]
-    public void TestInitialize()
-    {
-        this.loggerFactory = new LoggerFactory(new[] { new MsTestLoggerProvider(TestContext) });
-    }
-
-    [TestCleanup]
-    public void TestCleanup()
-    {
-        this.loggerFactory?.Dispose();
-    }
-
     [TestMethod]
-    public void TestMethod1()
+    public void LogsToMsTestOutput()
     {
-        var logger = loggerFactory.CreateLogger("Test1");
-        logger.LogInformation("Hello World!");
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+            builder.AddMSTest(testContext));
 
-        var typedLogger = loggerFactory.CreateLogger<UnitTest1>();
-        typedLogger.LogInformation("Hello from typed logger!");
-
-        // Log with structured data
-        logger.LogWarning("Processing {ItemCount} items", 42);
-
-        // Log exceptions
-        try
-        {
-            throw new InvalidOperationException("Test exception");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "An error occurred during processing");
-        }
+        ILogger logger = loggerFactory.CreateLogger<SampleTests>();
+        logger.LogInformation("Processing item {ItemId}", 42);
     }
 }
 ```
 
-Create the provider or logger with the current test's `TestContext` to route
-its output during parallel runs. The older constructors use MSTest's ambient
-logger.
+### Direct Usage
 
-## Advanced Usage
-
-### Using with Dependency Injection
+Pass the current test's `TestContext` to the provider.
 
 ```csharp
-[TestClass]
-public class ServiceTest
-{
-    public TestContext TestContext { get; set; }
-    private ServiceProvider serviceProvider;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.MSTest;
 
-    [TestInitialize]
-    public void TestInitialize()
-    {
-        var services = new ServiceCollection();
-        services.AddLogging(builder =>
-        {
-            builder.AddMSTest(TestContext);
-        });
-        services.AddTransient<MyService>();
-
-        this.serviceProvider = services.BuildServiceProvider();
-    }
-
-    [TestCleanup]
-    public void TestCleanup()
-    {
-        this.serviceProvider?.Dispose();
-    }
-
-    [TestMethod]
-    public void TestService()
-    {
-        var service = serviceProvider.GetRequiredService<MyService>();
-        service.DoWork(); // Logs will appear in test output
-    }
-}
+using var provider = new MsTestLoggerProvider(testContext);
+ILogger logger = provider.CreateLogger("MyCategory");
+logger.LogWarning("Something unexpected happened");
 ```
 
-### Base Test Class Pattern
+## Notes
 
-For better reusability, you can create a base test class:
+- The parameterless `MsTestLoggerProvider` constructor and `MsTestLogger(string)` use MSTest's ambient logger. Supply a `TestContext` when logs need to stay with an individual test during parallel execution.
+- Requires MSTest.TestFramework 4.3.3 or later and Microsoft.Extensions.Logging 10.0.14 or later.
+- Log output includes the level, category, event ID, message, and any exception. It omits scopes.
 
-```csharp
-[TestClass]
-public abstract class BaseTest
-{
-    public TestContext TestContext { get; set; }
-    protected ILoggerFactory LoggerFactory { get; private set; }
+## Links
 
-    [TestInitialize]
-    public virtual void TestInitialize()
-    {
-        LoggerFactory = new LoggerFactory(new[] { new MsTestLoggerProvider(TestContext) });
-    }
-
-    [TestCleanup]
-    public virtual void TestCleanup()
-    {
-        LoggerFactory?.Dispose();
-    }
-
-    protected ILogger<T> CreateLogger<T>() => LoggerFactory.CreateLogger<T>();
-    protected ILogger CreateLogger(string categoryName) => LoggerFactory.CreateLogger(categoryName);
-}
-
-[TestClass]
-public class MyServiceTest : BaseTest
-{
-    [TestMethod]
-    public void TestMyService()
-    {
-        var logger = CreateLogger<MyServiceTest>();
-        logger.LogInformation("Testing my service...");
-        // Your test logic here
-    }
-}
-```
-
-### Custom Log Formatting
-
-The logger automatically formats messages with log level, category, and event ID for clear test output readability.
-
-## Example Output
-
-When running tests, log messages appear in the MSTest test output:
-
-```text
-info: Test1[0]
-      Hello World!
-warn: Test1[0]
-      Processing 42 items
-fail: Test1[0]
-      An error occurred during processing
-      System.InvalidOperationException: Test exception
-         at UnitTest1.TestMethod1() in C:\Example\UnitTest1.cs:line 35
-```
-
-## Comparison with Other Test Frameworks
-
-| Feature              | MSTest          | xUnit                    | NUnit           |
-| -------------------- | --------------- | ------------------------ | --------------- |
-| Test Context         | ✅ TestContext  | ✅ ITestOutputHelper     | ✅ TestContext  |
-| Dependency Injection | ✅ Manual setup | ✅ Constructor injection | ✅ Manual setup |
-| Parallel Tests       | ✅ Supported    | ✅ Supported             | ✅ Supported    |
-| .NET Core Support    | ✅ Full support | ✅ Full support          | ✅ Full support |
-
-## Requirements
-
-- .NET Framework 4.6.2+ or .NET 8+
-- MSTest.TestFramework 4.3.3+
-- Microsoft.Extensions.Logging 10.0.14+
-
-## Releasing
-
-Workflow Delivery releases the `IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest`
-package through the manually dispatched
-`.github/workflows/workflow-delivery-v3-nuget-release.yml` caller with `unit:
-microsoft-extensions-logging-mstest`, as declared by
-`workflow-delivery.release-unit.yml`. Use `registry: github-packages` for GitHub
-Packages (Buddy) from any branch, or `registry: nugetorg` for nuget.org (Official) from
-`main` only. The package version is the NBGV projection of this directory's
-`version.json` at the selected revision. Preparation packs every target framework,
-checks the native package contents and consumes the original package in a clean project
-before any publication.
+- [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.MSTest)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/MicrosoftExtensions.Logging.MSTest/CHANGELOG.md)
+- [Issue Tracker](https://github.com/hcoona/three/issues)
 
 ## License
 
-LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
-
----
-
-Feedback and contributions are welcome! Open an issue or PR on [GitHub](https://github.com/hcoona/three).
+`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`. See [LICENSE](https://github.com/hcoona/three/blob/main/LICENSES/LGPL-3.0-linking-exception.txt) for details.
