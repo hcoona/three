@@ -34,7 +34,7 @@ This library provides a **standard IFileProvider implementation** that seamlessl
 - **Change Detection**: Monitor file system changes with configurable polling-based change tokens
 - **Cross-Platform**: Works on Windows, Linux, and macOS with no native dependencies
 - **Production Ready**: Thread-safe, efficient, and designed for high-throughput scenarios
-- **Multiple Framework Support**: .NET Framework 4.6.2+, .NET Standard 2.0+, .NET 8.0+, and .NET 9.0
+- **Multiple Framework Support**: .NET Framework 4.6.2+, .NET Standard 2.0+, .NET 10.0 and .NET 11.0
 
 ## Installation
 
@@ -335,8 +335,8 @@ This library supports the following target frameworks:
 - .NET Standard 2.0 (for broad compatibility)
 - .NET Standard 2.1
 - .NET Framework 4.6.2+
-- .NET 8.0
-- .NET 9.0
+- .NET 10.0
+- .NET 11.0
 
 It's compatible with:
 
@@ -352,7 +352,7 @@ All methods in this library are thread-safe and can be called concurrently from 
 
 ## Requirements
 
-- **Target Frameworks**: .NET Framework 4.6.2+, .NET Standard 2.0+, .NET 8.0+, .NET 9.0
+- **Target Frameworks**: .NET Framework 4.6.2+, .NET Standard 2.0+, .NET 10.0, .NET 11.0
 - **HDFS Version**: Compatible with Apache Hadoop 2.0+ with WebHDFS enabled
 - **Network Access**: HTTP/HTTPS access to HDFS NameNode WebHDFS port (default: 9870)
 - **Permissions**: Read access to HDFS paths (write operations not supported)

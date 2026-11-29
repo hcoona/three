@@ -17,7 +17,7 @@ A high-performance memoization library for .NET that provides automatic function
 - **Cache Options**: Full support for `MemoryCacheEntryOptions` (TTL, size limits, etc.)
 - **Exception Safety**: Failed computations don't pollute the cache
 - **Thread Safe**: Operations are thread-safe when using thread-safe `IMemoryCache` implementations
-- **Multi-Target**: Supports .NET Standard 2.0/2.1, .NET Framework 4.6.2, .NET 8.0, and .NET 9.0
+- **Multi-Target**: Supports .NET Standard 2.0/2.1, .NET Framework 4.6.2, .NET 10.0, and .NET 11.0
 
 ## Installation
 

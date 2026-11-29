@@ -6,7 +6,7 @@ A high-performance, generic circular buffer (circular list) library for .NET, su
 
 - Fixed positive capacity (`capacity >= 1`), automatically overwriting the oldest element on overflow
 - Generic, implementing `IList<T>` and `IReadOnlyList<T>`
-- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, `net9.0`
+- Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, `net11.0`
 - Zero-allocation dual-segment `GetSegments()` and `CopyTo(Span<T>)`, plus `AsSpan()` contiguous view/snapshot
 - Overflow event notification (`OnOverflow`) invoked after ring state transitions complete
 - Value-type enumerator with modification-version (`InvalidOperationException`) checks
@@ -69,8 +69,8 @@ Contract and invariant verification coverage is recorded in [`docs/validation.md
 | netstandard2.0   | .NET Framework 4.6.1+ | Basic functionality   |
 | netstandard2.1   | .NET Core 3.0+/Mono   | Span&lt;T&gt; support |
 | net462           | .NET Framework 4.6.2+ | Basic functionality   |
-| net8.0           | .NET 8                | All features          |
-| net9.0           | .NET 9                | All features          |
+| net10.0          | .NET 10               | All features          |
+| net11.0          | .NET 11               | All features          |
 
 > **Note:** On netstandard2.0, System.Memory is referenced automatically to provide Span&lt;T&gt; compatible APIs.
 

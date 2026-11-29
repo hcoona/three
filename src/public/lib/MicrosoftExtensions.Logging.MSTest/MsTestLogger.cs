@@ -1,20 +1,7 @@
 // Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.
 // All rights reserved.
 //
-// This file is part of OneDotNet.
-//
-// OneDotNet is free software: you can redistribute it and/or modify it under
-// the terms of the GNU General Public License as published by the Free
-// Software Foundation, either version 3 of the License, or (at your option)
-// any later version.
-//
-// OneDotNet is distributed in the hope that it will be useful, but WITHOUT ANY
-// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-// FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
-// details.
-//
-// You should have received a copy of the GNU General Public License along with
-// OneDotNet. If not, see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
 using System.Reflection;
@@ -53,7 +40,9 @@ namespace Microsoft.Extensions.Logging.MSTest
         /// Initializes a new instance of the <see cref="MsTestLogger"/> class.
         /// </summary>
         /// <param name="name">The category name for the logger.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="name"/> is null.
+        /// </exception>
         public MsTestLogger(string name)
         {
             this.Name = name ?? throw new ArgumentNullException(nameof(name));
@@ -116,7 +105,9 @@ namespace Microsoft.Extensions.Logging.MSTest
         /// <param name="eventId">The event identifier associated with the log.</param>
         /// <param name="message">The log message.</param>
         /// <param name="exception">The exception associated with the log message, if any.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="logName"/> is null.</exception>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="logName"/> is null.
+        /// </exception>
         public virtual void WriteMessage(
             LogLevel logLevel,
             string logName,
@@ -173,7 +164,8 @@ namespace Microsoft.Extensions.Logging.MSTest
             {
                 logBuilder.Append(MessagePadding);
                 var exceptionString = exception.ToString();
-                logBuilder.AppendLine(exceptionString.Replace(Environment.NewLine, NewLineWithMessagePadding));
+                logBuilder.AppendLine(
+                    exceptionString.Replace(Environment.NewLine, NewLineWithMessagePadding));
             }
 
             if (logBuilder.Length > 0)
@@ -208,8 +200,10 @@ namespace Microsoft.Extensions.Logging.MSTest
         private static MethodInfo GetLogMessageMethod()
         {
             var loggerType =
-                Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, MSTest.TestFramework")
-                ?? Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, Microsoft.VisualStudio.TestPlatform.TestFramework");
+                Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, " +
+                    "MSTest.TestFramework")
+                ?? Type.GetType("Microsoft.VisualStudio.TestTools.UnitTesting.Logging.Logger, " +
+                    "Microsoft.VisualStudio.TestPlatform.TestFramework");
 
             if (loggerType == null)
             {
@@ -225,7 +219,8 @@ namespace Microsoft.Extensions.Logging.MSTest
 
             if (method == null)
             {
-                throw new InvalidOperationException("MSTest Logger.LogMessage method could not be loaded.");
+                throw new InvalidOperationException(
+                    "MSTest Logger.LogMessage method could not be loaded.");
             }
 
             return method;
@@ -236,7 +231,9 @@ namespace Microsoft.Extensions.Logging.MSTest
         /// </summary>
         /// <param name="logLevel">The log level to convert.</param>
         /// <returns>A four-character string representing the log level.</returns>
-        /// <exception cref="ArgumentOutOfRangeException">Thrown when an unsupported log level is provided.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// Thrown when an unsupported log level is provided.
+        /// </exception>
         private static string GetLogLevelString(LogLevel logLevel)
         {
             switch (logLevel)

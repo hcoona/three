@@ -1,20 +1,7 @@
 // Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.
 // All rights reserved.
 //
-// This file is part of OneDotNet.
-//
-// OneDotNet is free software: you can redistribute it and/or modify it under
-// the terms of the GNU General Public License as published by the Free
-// Software Foundation, either version 3 of the License, or (at your option)
-// any later version.
-//
-// OneDotNet is distributed in the hope that it will be useful, but WITHOUT ANY
-// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
-// FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
-// details.
-//
-// You should have received a copy of the GNU General Public License along with
-// OneDotNet. If not, see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
 using System.Linq;
@@ -320,12 +307,15 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 var snapshot = detector.Evaluate();
                 Assert.IsTrue(snapshot.IsMonitoring);
                 Assert.IsTrue(snapshot.Elapsed >= TimeSpan.Zero);
-                Assert.IsTrue(double.IsFinite(snapshot.Phi) && snapshot.Phi >= 0.0
-                    && snapshot.Phi < detector.Threshold, $"Unexpected snapshot: {snapshot}");
+                Assert.IsTrue(
+                    double.IsFinite(snapshot.Phi) && snapshot.Phi >= 0.0
+                    && snapshot.Phi < detector.Threshold,
+                    $"Unexpected snapshot: {snapshot}");
                 Assert.IsTrue(snapshot.IsAvailable);
 
                 var phi = detector.GetPhi();
-                Assert.IsTrue(double.IsFinite(phi) && phi >= 0.0 && phi < detector.Threshold,
+                Assert.IsTrue(
+                    double.IsFinite(phi) && phi >= 0.0 && phi < detector.Threshold,
                     $"Unexpected scalar phi: {phi}");
                 Assert.IsTrue(detector.IsAvailable());
             });
@@ -342,7 +332,7 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
 
         // Each step advances the clock, records a heartbeat and may reset. Each
         // batch also has one checkpoint reset. Index zero is the initial state.
-        var expected = new PhiSnapshot[1 + BatchCount * (OperationsPerBatch * 3 + 1)];
+        var expected = new PhiSnapshot[1 + (BatchCount * ((OperationsPerBatch * 3) + 1))];
         expected[0] = reference.Evaluate();
         var started = 0;
         var completed = 0;
@@ -368,7 +358,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
             write: step =>
             {
                 var interval = TimeSpan.FromMilliseconds(10 + (step % 7));
-                ApplyMutation(() => referenceClock.Advance(interval),
+                ApplyMutation(
+                    () => referenceClock.Advance(interval),
                     () => clock.Advance(interval));
                 ApplyMutation(reference.RecordHeartbeat, detector.RecordHeartbeat);
                 if (needsBootstrap)
@@ -393,7 +384,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 int first = Volatile.Read(ref completed);
                 var snapshot = detector.Evaluate();
                 int last = Volatile.Read(ref started);
-                Assert.IsGreaterThanOrEqualTo(0,
+                Assert.IsGreaterThanOrEqualTo(
+                    0,
                     Array.IndexOf(expected, snapshot, first, last - first + 1),
                     $"Snapshot {snapshot} is outside the sequential history [{first}, {last}].");
 
@@ -402,7 +394,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                     Assert.IsFalse(snapshot.IsMonitoring, $"Expected reset snapshot: {snapshot}");
                 }
 
-                Assert.IsTrue(!double.IsNaN(snapshot.Phi) && snapshot.Phi >= 0.0,
+                Assert.IsTrue(
+                    !double.IsNaN(snapshot.Phi) && snapshot.Phi >= 0.0,
                     $"Unexpected phi: {snapshot}");
                 Assert.AreEqual(snapshot.Phi < detector.Threshold, snapshot.IsAvailable);
                 Assert.AreEqual(snapshot.Elapsed.HasValue, snapshot.IsMonitoring);
@@ -417,13 +410,88 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 }
 
                 var stats = snapshot.Statistics;
-                Assert.IsTrue(stats.SampleCount is >= 0 and <= 32
+                Assert.IsTrue(
+                    stats.SampleCount is >= 0 and <= 32
                     && stats.Mean >= TimeSpan.Zero && stats.StandardDeviation >= TimeSpan.Zero,
                     $"Invalid statistics: {stats}");
             });
     }
 
-    private async Task RunConcurrentBatches(Action<int> write, Action<bool> read,
+    [TestMethod]
+    public void SubHundredNanosecondClockAndSubMsStats_PreserveProgressAndPrecision()
+    {
+        var clock = new NanosecondTimeProvider();
+        var detector = new PhiAccrualFailureDetector(
+            new PhiAccrualFailureDetectorOptions
+            {
+                Threshold = 8.0,
+                MinStandardDeviation = TimeSpan.FromTicks(100), // 10 us
+                InitialHeartbeatEstimate = TimeSpan.FromTicks(1_000), // 100 us
+            },
+            clock);
+
+        detector.RecordHeartbeat();
+
+        // Advance in 50 ns steps (< 100 ns TimeSpan tick): each RecordHeartbeat must still
+        // advance lastTimestamp rather than letting sub-100 ns deltas accumulate stale drift,
+        // and GetPhi() evaluates against the unrounded 50 ns double mean in WindowMoments.
+        for (var i = 0; i < 10; i++)
+        {
+            clock.AdvanceNanoseconds(50);
+            detector.RecordHeartbeat();
+        }
+
+        Assert.AreEqual(10, detector.Evaluate().Statistics.SampleCount);
+        clock.AdvanceNanoseconds(50);
+        Assert.IsTrue(detector.IsAvailable());
+
+        // Also verify 100 us intervals preserve exact sub-millisecond TimeSpan.Mean across TFMs.
+        detector.Reset();
+        detector.RecordHeartbeat();
+        clock.AdvanceNanoseconds(100_000); // 100 us = 1000 TimeSpan ticks
+        detector.RecordHeartbeat();
+
+        Assert.AreEqual(TimeSpan.FromTicks(1_000), detector.Evaluate().Statistics.Mean);
+    }
+
+    [TestMethod]
+    public void Constructor_InvalidOptionsOrTimeProvider_ThrowsArgumentOutOfRangeException()
+    {
+        PhiAccrualFailureDetectorOptions[] invalidCases =
+        [
+            new() { Threshold = 0.0 },
+            new() { Threshold = -1.0 },
+            new() { Threshold = 1000.01 },
+            new() { Threshold = double.NaN },
+            new() { Threshold = double.PositiveInfinity },
+            new() { MaxSampleSize = 0 },
+            new() { MinStandardDeviation = TimeSpan.Zero },
+            new() { MinStandardDeviation = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
+            new() { MinStandardDeviation = TimeSpan.MaxValue },
+            new() { AcceptableHeartbeatPause = TimeSpan.FromTicks(-1) },
+            new() { AcceptableHeartbeatPause = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
+            new() { AcceptableHeartbeatPause = TimeSpan.MaxValue },
+            new() { InitialHeartbeatEstimate = TimeSpan.Zero },
+            new() { InitialHeartbeatEstimate = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
+            new() { InitialHeartbeatEstimate = TimeSpan.MaxValue },
+            new() { Distribution = (PhiDistribution)99 },
+        ];
+
+        foreach (var invalid in invalidCases)
+        {
+            var ex = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+                () => _ = new PhiAccrualFailureDetector(invalid));
+            Assert.AreEqual("options", ex.ParamName);
+        }
+
+        var providerEx = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => _ = new PhiAccrualFailureDetector(timeProvider: new ZeroFrequencyTimeProvider()));
+        Assert.AreEqual("timeProvider", providerEx.ParamName);
+    }
+
+    private async Task RunConcurrentBatches(
+        Action<int> write,
+        Action<bool> read,
         Action? reset = null)
     {
         const int workerCount = 5;
@@ -503,7 +571,9 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 {
                     read(reset is not null);
                     int heartbeats = Volatile.Read(ref completedHeartbeats) - previousHeartbeats;
-                    Assert.AreEqual(midpoint, heartbeats,
+                    Assert.AreEqual(
+                        midpoint,
+                        heartbeats,
                         $"Reader {worker} saw unexpected heartbeat progress in batch {batch}.");
                 }
 
@@ -570,7 +640,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
         try
         {
             await FinishWorkersAsync(completion)
-                .WaitAsync(deadline + deadline + TimeSpan.FromSeconds(5),
+                .WaitAsync(
+                    deadline + deadline + TimeSpan.FromSeconds(5),
                     testContext.CancellationToken)
                 .ConfigureAwait(false);
         }
@@ -581,78 +652,6 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 $"Concurrent scenario failed. Worker progress: {Progress()}",
                 completion.Exception ?? exception);
         }
-    }
-
-    [TestMethod]
-    public void SubHundredNanosecondClockAndSubMsStats_PreserveProgressAndPrecision()
-    {
-        var clock = new NanosecondTimeProvider();
-        var detector = new PhiAccrualFailureDetector(
-            new PhiAccrualFailureDetectorOptions
-            {
-                Threshold = 8.0,
-                MinStandardDeviation = TimeSpan.FromTicks(100), // 10 us
-                InitialHeartbeatEstimate = TimeSpan.FromTicks(1_000), // 100 us
-            },
-            clock);
-
-        detector.RecordHeartbeat();
-
-        // Advance in 50 ns steps (< 100 ns TimeSpan tick): each RecordHeartbeat must still
-        // advance lastTimestamp rather than letting sub-100 ns deltas accumulate stale drift,
-        // and GetPhi() evaluates against the unrounded 50 ns double mean in WindowMoments.
-        for (var i = 0; i < 10; i++)
-        {
-            clock.AdvanceNanoseconds(50);
-            detector.RecordHeartbeat();
-        }
-
-        Assert.AreEqual(10, detector.Evaluate().Statistics.SampleCount);
-        clock.AdvanceNanoseconds(50);
-        Assert.IsTrue(detector.IsAvailable());
-
-        // Also verify 100 us intervals preserve exact sub-millisecond TimeSpan.Mean across TFMs.
-        detector.Reset();
-        detector.RecordHeartbeat();
-        clock.AdvanceNanoseconds(100_000); // 100 us = 1000 TimeSpan ticks
-        detector.RecordHeartbeat();
-
-        Assert.AreEqual(TimeSpan.FromTicks(1_000), detector.Evaluate().Statistics.Mean);
-    }
-
-    [TestMethod]
-    public void Constructor_InvalidOptionsOrTimeProvider_ThrowsArgumentOutOfRangeException()
-    {
-        PhiAccrualFailureDetectorOptions[] invalidCases =
-        [
-            new() { Threshold = 0.0 },
-            new() { Threshold = -1.0 },
-            new() { Threshold = 1000.01 },
-            new() { Threshold = double.NaN },
-            new() { Threshold = double.PositiveInfinity },
-            new() { MaxSampleSize = 0 },
-            new() { MinStandardDeviation = TimeSpan.Zero },
-            new() { MinStandardDeviation = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
-            new() { MinStandardDeviation = TimeSpan.MaxValue },
-            new() { AcceptableHeartbeatPause = TimeSpan.FromTicks(-1) },
-            new() { AcceptableHeartbeatPause = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
-            new() { AcceptableHeartbeatPause = TimeSpan.MaxValue },
-            new() { InitialHeartbeatEstimate = TimeSpan.Zero },
-            new() { InitialHeartbeatEstimate = TimeSpan.FromDays(1) + TimeSpan.FromTicks(1) },
-            new() { InitialHeartbeatEstimate = TimeSpan.MaxValue },
-            new() { Distribution = (PhiDistribution)99 },
-        ];
-
-        foreach (var invalid in invalidCases)
-        {
-            var ex = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-                () => _ = new PhiAccrualFailureDetector(invalid));
-            Assert.AreEqual("options", ex.ParamName);
-        }
-
-        var providerEx = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-            () => _ = new PhiAccrualFailureDetector(timeProvider: new ZeroFrequencyTimeProvider()));
-        Assert.AreEqual("timeProvider", providerEx.ParamName);
     }
 
     private sealed class ZeroFrequencyTimeProvider : TimeProvider

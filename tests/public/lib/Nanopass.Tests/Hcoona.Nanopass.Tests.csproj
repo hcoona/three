@@ -1,6 +1,13 @@
 <Project Sdk="MSTest.Sdk">
 
+  <!-- The completed Nanopass suite needs a separate StyleCop migration. -->
+  <ItemGroup>
+    <GlobalPackageReference Remove="StyleCop.Analyzers" />
+  </ItemGroup>
+
   <PropertyGroup>
+    <!-- Test names use underscores to separate the scenario and expected behavior. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
