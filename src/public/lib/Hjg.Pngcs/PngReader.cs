@@ -1047,9 +1047,9 @@ namespace Hjg.Pngcs
         }
 
         /// <summary>
-        /// Disables CRC verification for ancillary chunks, and for <c>IDAT</c> chunks when called
-        /// before <c>IDAT</c> initialization. Critical non-<c>IDAT</c> chunks remain checked, and an
-        /// already-initialized <c>IDAT</c> stream keeps its current checking behavior.
+        /// Disables CRC verification for ancillary chunks and for <c>IDAT</c> chunks when
+        /// called before <c>IDAT</c> initialization. Critical non-<c>IDAT</c> chunks remain
+        /// checked, and an already-initialized <c>IDAT</c> stream keeps its checking behavior.
         /// </summary>
         public void SetCrcCheckDisabled()
         {
