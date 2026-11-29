@@ -146,13 +146,41 @@ retirement (ledger and run-directory retention follow
   `e2120f815812a8ac181fc671cef40af1446f2cc27688aa0244282d2c70dc9004`, `0`
   `TEST` touches), and `56,639,196,692` unique-inode bytes across
   `runs/w6-slice-a-*`.
-- **Active W6 GPU Slice B (`#1498` / `#1491` on local RTX 4090 `24 GB`):**
-  follow the ordered accepted-protocol and CUDA/`.safetensors` lock
-  prerequisites, persistent ledger/import bounds, offline fixture-smoke
-  exemption, and pre-read `w2-touch-log.jsonl` + `w6-slice-b-run-ledger.jsonl`
-  frozen-`TEST` touch governance owned by the active
+- **W6 GPU Slice B (`#1498` / `#1491` on local RTX 4090 `24 GiB`, completed through `w6-slice-b-pilot-final-1` at `661eabea`, awaiting owner disposition):**
+  empirical report in
+  [#1498 comment 7250903040](https://github.com/hcoona/three/issues/1498#issuecomment-7250903040)
+  with independent `research-evidence-review` receipt
+  [`7250903346`](https://github.com/hcoona/three/issues/1498#issuecomment-7250903346),
+  [#1491 comment 7250903588](https://github.com/hcoona/three/issues/1491#issuecomment-7250903588),
+  and [#686 comment 7250903863](https://github.com/hcoona/three/issues/686#issuecomment-7250903863)
+  (including the two explicit owner-disposition disclosures covering line `7`
+  `w2-touch-log.jsonl`'s cross-bound `OMR-REQ-019` provenance and Batch 2's `3`
+  Arm B `20k` screening runs prior to `50k` / `detector-cv` scope). Key artifact
+  `SHA-256` digests: `pilot-final-preregistration.json`
+  `521a776483129966cd0eb5f32867a3ac0688b71560a3e13f721121eefdfed2af`,
+  `production-calibrator.json`
+  `69905da5309990e163a10e59ccac844dd0a96ec824b6aba1e10d44127135e9ac`,
+  `replay-ablation.json`
+  `5c2089768fd85ca2fbb17eb6ecf61d9518616c8646b17822f40efcc01a955d3f`, and
+  `w6-pilot-final.json`
+  `b5f9cc3351487b0a46bdc8808207e6a374bd391ad4c0d3d0d699843ee093a982`. Settled
+  Slice B ledgers: `w6-slice-b-download-ledger.json` at `22,944,716,843 /
+60,000,000,000` bytes across `32` entries (`SHA-256`
+  `2e5d03f6fe08a62f201a8f2c5d67f9791ea07186f2d7b1c912c636d485b6931d`),
+  `w6-slice-b-run-ledger.jsonl` (`115` lines, `SHA-256`
+  `c63692c184cb6b2286b991ade9caab12ab0294162a978e9c9d2619e463274945`) at
+  `28 / 40` `train_gpu` starts (`27` completed, `1` failed pre-`#2012` OOM),
+  `28 / 30` `eval_traindev` starts (`27` completed, `1` failed pre-`#1946`
+  worker import), `1 / 1` `pilot_final_test` pass (`100%` spent — no further
+  Slice B `TEST` pass is permitted), `0 / 5,000` `render_diag` pages (`1,334`
+  evaluation pages charged separately), and `2,779,718,291 / 150,000,000,000`
+  bytes across Slice B run directories, plus `w2-touch-log.jsonl` (`7` lines,
+  `SHA-256`
+  `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`) at
+  `1 / 3` cumulative pilot `TEST` touches (`2 / 3` retained for future
+  authorized workstreams). The
   [W6 Slice B Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-omr-gpu-training-and-evaluation-on-local-rtx-4090-w6-slice-b)
-  and the [training, bulk-packaging and page-detector protocol](training-protocol.md).
+  remains pending repository-owner acceptance disposition and Wave retirement.
 
 ## External state, privacy and protocol execution boundaries
 
@@ -162,8 +190,8 @@ retirement (ledger and run-directory retention follow
   reset or deletion (updating active download ledgers only through their owning
   protocol's reservation/settlement flow, while Slice B imports W1–Slice A
   ledgers read-only), and never delete, reset, or overwrite prior `formal-*`,
-  `w2-s0-*`, `w4-w5-*`, or `w6-slice-a-*` run directories without explicit owner
-  deletion after closure.
+  `w2-s0-*`, `w4-w5-*`, `w6-slice-a-*`, or `w6-slice-b-*` run directories
+  without explicit owner deletion after closure.
 - **Privacy (`OMR-REQ-015`):** Access private gold inputs locally and read-only,
   confine `RUN/gold/mapping.json` to external run state, and never commit, log,
   or publish private paths, piece/book identities, or score content (report only
