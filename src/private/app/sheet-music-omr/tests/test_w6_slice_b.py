@@ -1267,7 +1267,20 @@ def test_locate_private_xml_stat_only_rebases_cross_host_roots(
     drf = drf_dir / "score.musicxml"
     drf.write_text("<draft/>", encoding="utf-8")
 
+    stale_acc = tmp_path / "stale-accepted.musicxml"
+    stale_acc.write_text("<stale/>", encoding="utf-8")
+
     got_acc = slice_b_runner._locate_private_xml_stat_only(
+        str(stale_acc),
+        "gold-01",
+        "accepted",
+        base=base,
+        gold_cache_dir=base / "gold-cache",
+        immich_dir=imm,
+        ws_map={1: "ws-01"},
+    )
+    # Also verify gold-cache prefix rebasing when recorded path does not exist:
+    got_rebased = slice_b_runner._locate_private_xml_stat_only(
         "/oldhost/user/data/w1/gold-cache/ws-01/build-53/score.musicxml",
         "gold-01",
         "accepted",
@@ -1286,5 +1299,28 @@ def test_locate_private_xml_stat_only_rebases_cross_host_roots(
         immich_dir=imm,
         ws_map={1: "ws-01"},
     )
-    assert got_acc == acc
-    assert got_drf == drf
+    assert got_rebased == [acc]
+    assert got_drf == [drf]
+    # Post-reservation SHA-256 selection skips stale first candidate:
+    ws_acc_dir = imm / "ws-01"
+    ws_acc_dir.mkdir(parents=True, exist_ok=True)
+    ws_acc = ws_acc_dir / "accepted.musicxml"
+    ws_acc.write_text("<score/>", encoding="utf-8")
+    got_acc_with_fallback = slice_b_runner._locate_private_xml_stat_only(
+        str(stale_acc),
+        "gold-01",
+        "accepted",
+        base=base,
+        gold_cache_dir=base / "gold-cache",
+        immich_dir=imm,
+        ws_map={1: "ws-01"},
+    )
+    assert got_acc_with_fallback == [stale_acc, ws_acc]
+    selected = slice_b_runner._select_matching_xml(
+        got_acc_with_fallback,
+        hashlib.sha256(b"<score/>").hexdigest(),
+        gid="gold-01",
+        kind="accepted",
+    )
+    assert selected == ws_acc
+    _ = got_acc
