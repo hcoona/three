@@ -5,12 +5,6 @@ id = ""
 
 [mcp_servers.playwright.env]
 
-[mcp_servers.context7]
-command = "mise"
-args = ["run", "--raw", "--quiet", "context7-mcp"]
-
-[mcp_servers.context7.env]
-
 [mcp_servers.microsoft-learn]
 url = "https://learn.microsoft.com/api/mcp"
 id = ""
