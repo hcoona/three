@@ -312,7 +312,7 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 clock.Advance(TimeSpan.FromMilliseconds(10 + (step % 5)));
                 detector.RecordHeartbeat();
             },
-            read: () =>
+            read: _ =>
             {
                 var snapshot = detector.Evaluate();
                 Assert.IsTrue(snapshot.IsMonitoring);
@@ -346,9 +346,15 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                     detector.Reset();
                 }
             },
-            read: () =>
+            reset: detector.Reset,
+            read: expectReset =>
             {
                 var snapshot = detector.Evaluate();
+                if (expectReset)
+                {
+                    Assert.IsFalse(snapshot.IsMonitoring, $"Expected reset snapshot: {snapshot}");
+                }
+
                 Assert.IsTrue(!double.IsNaN(snapshot.Phi) && snapshot.Phi >= 0.0,
                     $"Unexpected phi: {snapshot}");
                 Assert.AreEqual(snapshot.Phi < detector.Threshold, snapshot.IsAvailable);
@@ -370,11 +376,14 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
             });
     }
 
-    private async Task RunConcurrentBatches(Action<int> write, Action read)
+    private async Task RunConcurrentBatches(Action<int> write, Action<bool> read,
+        Action? reset = null)
     {
         const int workerCount = 5;
         const int batchCount = 20;
         const int operationsPerBatch = 100;
+        const int midpoint = operationsPerBatch / 2;
+        var completedHeartbeats = 0;
         var deadline = TimeSpan.FromSeconds(15);
         var stages = new string?[workerCount];
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
@@ -402,30 +411,61 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
 
         void RunWorker(int worker)
         {
-            Action<int> runOperation = worker == 0 ? write : _ => read();
+            bool isWriter = worker == 0;
+
+            void RunOperations(int firstStep, int endStep)
+            {
+                for (var step = firstStep; step < endStep; step++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (isWriter)
+                    {
+                        write(step);
+                        Volatile.Write(ref completedHeartbeats, step);
+                    }
+                    else
+                    {
+                        read(false);
+                    }
+                }
+            }
+
             WaitAtBarrier(worker, "waiting for workers");
             for (var batch = 1; batch <= batchCount; batch++)
             {
-                // Each reader observes the detector on both sides of every write batch.
-                // The work between the gates is free to interleave on the dedicated workers.
-                if (worker != 0)
+                int firstStep = ((batch - 1) * operationsPerBatch) + 1;
+                int checkpointStep = firstStep + midpoint;
+                int endStep = firstStep + operationsPerBatch;
+                int previousHeartbeats = 0;
+                if (!isWriter)
                 {
-                    read();
+                    previousHeartbeats = Volatile.Read(ref completedHeartbeats);
+                    read(false);
                 }
 
                 WaitAtBarrier(worker, $"batch {batch}: ready");
-                Volatile.Write(ref stages[worker], $"batch {batch}: working");
-                for (var operation = 1; operation <= operationsPerBatch; operation++)
+                Volatile.Write(ref stages[worker], $"batch {batch}: first half");
+                RunOperations(firstStep, checkpointStep);
+                if (isWriter)
                 {
-                    token.ThrowIfCancellationRequested();
-                    runOperation(((batch - 1) * operationsPerBatch) + operation);
+                    reset?.Invoke();
                 }
 
-                WaitAtBarrier(worker, $"batch {batch}: finished");
-                if (worker != 0)
+                // Both halves allow concurrent operations. The writer waits at the
+                // checkpoint until every reader has observed progress inside this batch.
+                WaitAtBarrier(worker, $"batch {batch}: checkpoint reached");
+                if (!isWriter)
                 {
-                    read();
+                    read(reset is not null);
+                    int heartbeats = Volatile.Read(ref completedHeartbeats) - previousHeartbeats;
+                    Assert.AreEqual(midpoint, heartbeats,
+                        $"Reader {worker} saw unexpected heartbeat progress in batch {batch}.");
                 }
+
+                WaitAtBarrier(worker, $"batch {batch}: checkpoint observed");
+                Volatile.Write(ref stages[worker], $"batch {batch}: second half");
+                RunOperations(checkpointStep, endStep);
+                WaitAtBarrier(worker, $"batch {batch}: finished");
             }
 
             Volatile.Write(ref stages[worker], "done");
