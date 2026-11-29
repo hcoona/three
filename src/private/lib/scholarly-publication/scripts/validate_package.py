@@ -14,6 +14,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import stat
 import sys
 from pathlib import Path, PurePosixPath
@@ -364,6 +365,14 @@ def _lock_dependency(
         "source": "local",
         "version": package.version,
     }
+    if lock.get("lockfile_version") == "4":
+        expected["package_targets"] = ["copilot"]
+        content_hash = record.get("content_hash")
+        if not isinstance(content_hash, str) or not re.fullmatch(
+            r"sha256:[0-9a-f]{64}", content_hash
+        ):
+            fail("apm.lock.yaml scholarly dependency must have a content hash")
+        expected["content_hash"] = content_hash
     keys = set(expected) | {"deployed_files", "deployed_file_hashes"}
     if set(record) != keys or any(
         record[key] != value for key, value in expected.items()
@@ -397,11 +406,12 @@ def _check_deployments(
     ]
     if extras:
         fail(f"apm.lock.yaml has extra scholarly deployments: {extras}")
+    target = "codex" if lock.get("lockfile_version") == "4" else "copilot"
     for path in sorted(paths):
         matches = [item for item in relevant if item.get("value") == path]
         expected = {
             "kind": "project-relative",
-            "target": "copilot",
+            "target": target,
             "value": path,
             "runtime": None,
             "scope": "project",
@@ -469,8 +479,8 @@ def validate_runtime(  # noqa: C901
         )
 
     lock = _mapping(_yaml(repository_root / "apm.lock.yaml"), "apm.lock.yaml")
-    if lock.get("lockfile_version") != "1":
-        fail("apm.lock.yaml lockfile_version must be '1'")
+    if lock.get("lockfile_version") not in ("1", "4"):
+        fail("apm.lock.yaml lockfile_version must be '1' or '4'")
     dependency = _lock_dependency(lock, package, local_path)
     deployed_files = _strings(
         dependency["deployed_files"],

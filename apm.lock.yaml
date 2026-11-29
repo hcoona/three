@@ -223,7 +223,7 @@ dependencies:
     .agents/skills/scholarly-render-qa/scripts/audit_publication.py: sha256:3572300c31e8456a8268162c4b8692150ba82e33aac29bba7cbc3756a2df2c84
   source: local
   local_path: ./src/private/lib/scholarly-publication
-  content_hash: sha256:c9dc590674388878b4a84335c3a374b43d5aed393ffd346d7d1b903dec4fffab
+  content_hash: sha256:b513ac608236a147d328db7efb151aee0e66f804b9c543c96d435dea0716f930
   package_targets:
   - copilot
   declared_license: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception

@@ -229,7 +229,10 @@ internal static partial class CiScope
             bool pythonInput = python.Length != 0 || PythonResponsibility(path);
             // A standalone PEP 723 script has no Python group consumer; HK's fixed ruff copy
             // owns it instead.
-            if (recordTasks.Length == 0 && !pythonInput &&
+            if (Under(path, ".agents/plugins") || Under(path, ".agents/skills"))
+                Add("conformance", ".github/workflows/ci.yml#conformance",
+                    "apm-deployment", ".github/workflows/ci.yml", "apm.lock.yaml");
+            else if (recordTasks.Length == 0 && !pythonInput &&
                 path.EndsWith(".py", StringComparison.Ordinal) &&
                 (inlineScripts ?? []).Contains(path, StringComparer.Ordinal) &&
                 LintedStandalonePython(path) && Regular(HkConfiguration) &&
