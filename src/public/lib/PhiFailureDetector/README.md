@@ -1,5 +1,7 @@
 # Phi Failure Detector
 
+[![NuGet](https://img.shields.io/nuget/v/PhiFailureDetector.svg)](https://www.nuget.org/packages/PhiFailureDetector/)
+
 A formally specified, numerically stable implementation of the
 $\varphi$ accrual failure detector for distributed systems in .NET.
 
@@ -36,9 +38,9 @@ $10^{-12.2}$):
   seconds avoids subtracting squared sums, preventing 64-bit integer tick-squaring
   overflow, low-jitter cancellation, and post-outlier variance collapse upon eviction.
 - **Formal Specification & Verification**: Backed by Z3 real-arithmetic / IEEE-754
-  `Float64` proofs ([`scripts/verify_formal_spec.py`](scripts/verify_formal_spec.py)), a
+  `Float64` proofs ([`scripts/verify_formal_spec.py`](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/scripts/verify_formal_spec.py)), a
   TLC-checked TLA+ state-machine & concurrency model
-  ([`docs/models/PhiAccrualFailureDetector.tla`](docs/models/PhiAccrualFailureDetector.tla)),
+  ([`docs/models/PhiAccrualFailureDetector.tla`](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailureDetector.tla)),
   and `CsCheck` property-based tests.
 - **Multi-Framework & AOT Ready**: Targets `netstandard2.0`, `netstandard2.1`, `net462`,
   `net10.0`, and `net11.0` with zero reflection and native AOT compatibility on modern .NET.
@@ -126,7 +128,7 @@ mise run tla:tlc src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailure
   -config src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailureDetector.cfg
 ```
 
-The [snapshot history model](docs/models/PhiSnapshotHistory.tla) checks that
+The [snapshot history model](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/docs/models/PhiSnapshotHistory.tla) checks that
 each returned snapshot matches a legal state between invocation and return.
 It models monitoring, elapsed time, and sample count for a single reader.
 The two negative configurations inject split state/clock capture and retained
@@ -151,16 +153,11 @@ by N. Hayashibara, X. Défago, R. Yared, and T. Katayama, _Proceedings of the 23
 International Symposium on Reliable Distributed Systems (SRDS 2004)_, pp. 66–78
 ([open PDF](https://dspace.jaist.ac.jp/dspace/bitstream/10119/4784/1/IS-RR-2004-010.pdf)).
 
-## Releasing
+## Links
 
-Workflow Delivery releases the `PhiFailureDetector` package through the manually
-dispatched `.github/workflows/workflow-delivery-v3-nuget-release.yml` caller with `unit:
-phi-failure-detector`, as declared by `workflow-delivery.release-unit.yml`. Use
-`registry: github-packages` for GitHub Packages (Buddy) from any branch, or `registry:
-nugetorg` for nuget.org (Official) from `main` only. The package version is the NBGV
-projection of this directory's `version.json` at the selected revision. Preparation
-packs every target framework, checks the native package contents and consumes the
-original package in a clean project before any publication.
+- [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/PhiFailureDetector)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/CHANGELOG.md)
+- [Issue Tracker](https://github.com/hcoona/three/issues)
 
 ## License
 

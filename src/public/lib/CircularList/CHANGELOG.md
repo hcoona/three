@@ -1,27 +1,38 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Breaking Changes
+
+- Enforce positive capacity (`capacity >= 1`) in `CircularList<T>(int capacity)` by throwing `ArgumentOutOfRangeException` when `capacity <= 0`.
+- Reject `Insert`, `Remove`, and `RemoveAt` consistently with `NotSupportedException`.
+- Raise `OnOverflow` after the ring buffer state transition completes, and invalidate active enumerators on indexer `set` as well as `Add` and `Clear`.
+
+### Added
+
+- Zero-allocation `GetSegments()` returning `CircularList<T>.Segments` (`First` and `Second` `ReadOnlySpan<T>`), `CopyTo(Span<T>)`, and `ReadOnlySpan<T> AsSpan()`.
+- Value-type `CircularList<T>.Enumerator` with fail-fast version checks.
+- Embedded Portable PDBs and SourceLink metadata, bounded package release notes, and shared license payloads.
+
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Fixed `<PackageDescription>` and consumer documentation to accurately describe fixed-capacity ring-buffer semantics.
+
 ## [1.1.1]
 
-- Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
 
-## [1.0.2] (Initial Release)
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
-### Features
+## [1.0.2]
 
-- High-performance circular list implementation
-- Multi-framework support (.NET Standard 2.0/2.1, .NET Framework 4.6.2, .NET 8.0/9.0)
-- O(1) insertion and removal operations
-- Efficient buffer management for queue operations
-- Support for cyclic data structures
-- Comprehensive API documentation
+### Added
 
-### Performance
-
-- Optimized for high-throughput scenarios
-- Memory-efficient implementation
-- Support for `Span<T>` and `Memory<T>` on modern platforms
-
-### Compatibility
-
-- Full compatibility with .NET Standard 2.0+ and .NET Framework 4.6.2+
-- Tested on multiple target frameworks
+- Initial NuGet release of `IO.Github.Hcoona.Collections.CircularList` implementing `IList<T>` and `IReadOnlyList<T>` over a fixed-capacity cyclic array with `OnOverflow` notifications.
+- Multi-targeting for `netstandard2.0`, `netstandard2.1`, and `net462`.

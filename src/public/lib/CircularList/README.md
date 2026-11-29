@@ -1,13 +1,15 @@
 # CircularList
 
-A high-performance, generic circular buffer (circular list) library for .NET, supporting multiple target frameworks. Compatible with .NET Framework 4.6.1+, .NET Core 2.0+, .NET 6/8/9+, and modern .NET platforms.
+[![NuGet](https://img.shields.io/nuget/v/IO.Github.Hcoona.Collections.CircularList.svg)](https://www.nuget.org/packages/IO.Github.Hcoona.Collections.CircularList/)
+
+A high-performance, generic fixed-capacity circular buffer (ring buffer) library for .NET. Automatically overwrites the oldest element when full and supports `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 
 ## Features
 
 - Fixed positive capacity (`capacity >= 1`), automatically overwriting the oldest element on overflow
 - Generic, implementing `IList<T>` and `IReadOnlyList<T>`
 - Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, `net11.0`
-- Zero-allocation dual-segment `GetSegments()` and `CopyTo(Span<T>)`, plus `AsSpan()` contiguous view/snapshot
+- Zero-allocation dual-segment `GetSegments()` and `CopyTo(Span<T>)`, plus `AsSpan()` contiguous view (zero-allocation when contiguous, allocated snapshot when wrapped)
 - Overflow event notification (`OnOverflow`) invoked after ring state transitions complete
 - Value-type enumerator with modification-version (`InvalidOperationException`) checks
 - Not thread-safe (add external synchronization for concurrent callers)
@@ -60,43 +62,31 @@ var (first, second) = list.GetSegments();
 
 ## Verification
 
-Contract and invariant verification coverage is recorded in [`docs/validation.md`](docs/validation.md).
+Contract and invariant verification coverage is recorded in [`docs/validation.md`](https://github.com/hcoona/three/blob/main/src/public/lib/CircularList/docs/validation.md).
 
 ## Multi-target Framework Support
 
-| Target Framework | Compatible Platforms  | Modern Features       |
-| ---------------- | --------------------- | --------------------- |
-| netstandard2.0   | .NET Framework 4.6.1+ | Basic functionality   |
-| netstandard2.1   | .NET Core 3.0+/Mono   | Span&lt;T&gt; support |
-| net462           | .NET Framework 4.6.2+ | Basic functionality   |
-| net10.0          | .NET 10               | All features          |
-| net11.0          | .NET 11               | All features          |
-
-> **Note:** On netstandard2.0, System.Memory is referenced automatically to provide Span&lt;T&gt; compatible APIs.
+| Target Framework | Compatible Platforms  | Notes                |
+| ---------------- | --------------------- | -------------------- |
+| netstandard2.0   | .NET Framework 4.6.1+ | Uses `System.Memory` |
+| netstandard2.1   | .NET Core 3.0+        | Built-in `Span<T>`   |
+| net462           | .NET Framework 4.6.2+ | Uses `System.Memory` |
+| net10.0          | .NET 10               | All features         |
+| net11.0          | .NET 11               | All features         |
 
 ## Performance & Use Cases
 
-- Ideal for logs, caches, sliding windows, and any fixed-capacity, cyclic-overwrite scenario
-- Backed by an array, O(1) for indexing and adding
-- Remove/RemoveAt/Insert operations are not supported (throw NotSupportedException)
-- CopyTo/IndexOf/Contains are fully supported for read operations
+- Ideal for logs, sliding windows, and any fixed-capacity, cyclic-overwrite scenario
+- Backed by a single array with O(1) indexing and `Add`
+- `Insert`, `Remove`, and `RemoveAt` are not supported and throw `NotSupportedException`
+- `CopyTo`, `IndexOf`, and `Contains` operate in logical oldest-to-newest order
 
-## Releasing
+## Links
 
-Workflow Delivery releases the `IO.Github.Hcoona.Collections.CircularList` package
-through the manually dispatched
-`.github/workflows/workflow-delivery-v3-nuget-release.yml` caller with `unit:
-circular-list`, as declared by `workflow-delivery.release-unit.yml`. Use `registry:
-github-packages` for GitHub Packages (Buddy) from any branch, or `registry: nugetorg`
-for nuget.org (Official) from `main` only. The package version is the NBGV projection of
-this directory's `version.json` at the selected revision. Preparation packs every target
-framework, checks the native package contents and consumes the original package in a
-clean project before any publication.
+- [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/CircularList)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/CircularList/CHANGELOG.md)
+- [Issue Tracker](https://github.com/hcoona/three/issues)
 
 ## License
 
-LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
-
----
-
-Feedback and contributions are welcome! Open an issue or PR.
+`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`
