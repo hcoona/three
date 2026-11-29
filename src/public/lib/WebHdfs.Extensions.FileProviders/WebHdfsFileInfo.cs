@@ -124,6 +124,8 @@ namespace WebHdfs.Extensions.FileProviders
 
         internal HttpClient HttpClient => this.httpClient;
 
+        internal bool OwnsHttpClient => this.ownsHttpClient;
+
         /// <inheritdoc/>
         public Stream CreateReadStream()
         {

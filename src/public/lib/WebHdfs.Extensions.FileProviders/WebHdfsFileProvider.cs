@@ -89,7 +89,7 @@ namespace WebHdfs.Extensions.FileProviders
         /// <param name="disposeClient">
         /// <see langword="true"/> to dispose <paramref name="httpClient"/> when this provider is
         /// disposed; <see langword="false"/> if the caller retains ownership of
-        /// <paramref name="httpClient"/>. Defaults to <see langword="false"/>.
+        /// <paramref name="httpClient"/>.
         /// </param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="httpClient"/> is <see langword="null"/>.
@@ -97,7 +97,7 @@ namespace WebHdfs.Extensions.FileProviders
         public WebHdfsFileProvider(
             Uri nameNodeUri,
             HttpClient httpClient,
-            bool disposeClient = false)
+            bool disposeClient)
             : this(nameNodeUri, TimeSpan.FromSeconds(5), httpClient, disposeClient)
         {
         }
@@ -151,7 +151,7 @@ namespace WebHdfs.Extensions.FileProviders
         /// <param name="disposeHandler">
         /// <see langword="true"/> to dispose <paramref name="handler"/> when this provider is
         /// disposed; <see langword="false"/> if the caller retains ownership of
-        /// <paramref name="handler"/>. Defaults to <see langword="true"/>.
+        /// <paramref name="handler"/>.
         /// </param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="handler"/> is <see langword="null"/>.
@@ -159,7 +159,7 @@ namespace WebHdfs.Extensions.FileProviders
         public WebHdfsFileProvider(
             Uri nameNodeUri,
             HttpMessageHandler handler,
-            bool disposeHandler = true)
+            bool disposeHandler)
             : this(nameNodeUri, TimeSpan.FromSeconds(5), handler, disposeHandler)
         {
         }

@@ -189,16 +189,81 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
         public void ProviderConstructorsValidateNullHttpClientAndHandler()
         {
             Assert.Throws<ArgumentNullException>(() =>
-                new WebHdfsFileProvider(NameNodeUri, (HttpClient)null!));
+                new WebHdfsFileProvider(NameNodeUri, (HttpClient)null!, disposeClient: false));
             Assert.Throws<ArgumentNullException>(() =>
                 new WebHdfsFileProvider(NameNodeUri, TimeSpan.FromSeconds(1), (HttpClient)null!));
             Assert.Throws<ArgumentNullException>(() =>
-                new WebHdfsFileProvider(NameNodeUri, (HttpMessageHandler)null!));
+                new WebHdfsFileProvider(
+                    NameNodeUri,
+                    (HttpMessageHandler)null!,
+                    disposeHandler: true));
             Assert.Throws<ArgumentNullException>(() =>
                 new WebHdfsFileProvider(
                     NameNodeUri,
                     TimeSpan.FromSeconds(1),
                     (HttpMessageHandler)null!));
+        }
+
+        [Fact]
+        public void ProviderDefaultSecondArgumentResolvesUnambiguouslyToTimeSpan()
+        {
+            using var provider = new WebHdfsFileProvider(NameNodeUri, default);
+            Assert.Equal(TimeSpan.Zero, provider.DefaultPollingInterval);
+        }
+
+        [Fact]
+        public void StandaloneDirectoryContentsGivesChildrenIndependentHttpClients()
+        {
+            using var handler = new StubWebHdfsHandler();
+            var standaloneClient = new HttpClient(handler, disposeHandler: true);
+            var directoryInfo = new WebHdfsFileInfo(
+                NameNodeUri,
+                "/data",
+                standaloneClient,
+                ownsHttpClient: true);
+
+            var contents = new WebHdfsDirectoryContents(directoryInfo);
+            var entries = contents.Cast<WebHdfsFileInfo>().ToList();
+            Assert.Equal(2, entries.Count);
+
+            // Disposing the standalone listing disposes the parent's HttpClient.
+            contents.Dispose();
+            Assert.True(handler.IsDisposed);
+
+            // Standalone children must own independent HttpClients so they are not invalidated.
+            foreach (var child in entries)
+            {
+                Assert.True(child.OwnsHttpClient);
+                Assert.NotSame(standaloneClient, child.HttpClient);
+                child.Dispose();
+            }
+        }
+
+        [Fact]
+        public void ProviderBackedDirectoryContentsSharesHttpClientAfterListingDispose()
+        {
+            using var handler = new StubWebHdfsHandler();
+            using var provider = new WebHdfsFileProvider(
+                NameNodeUri,
+                handler,
+                disposeHandler: false);
+
+            var contents = (WebHdfsDirectoryContents)provider.GetDirectoryContents("/data");
+            var entries = contents.Cast<WebHdfsFileInfo>().ToList();
+            contents.Dispose();
+
+            Assert.False(handler.IsDisposed);
+
+            var childFile = entries.Single(e => e.Name == "a.txt");
+            Assert.False(childFile.OwnsHttpClient);
+            using (var stream = childFile.CreateReadStream())
+            using (var reader = new StreamReader(stream))
+            {
+                Assert.Equal("hello world", reader.ReadToEnd());
+            }
+
+            childFile.Dispose();
+            Assert.False(handler.IsDisposed);
         }
 
         [Fact]
