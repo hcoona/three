@@ -19,7 +19,7 @@ dev = [
   "PyYAML>=6.0.2",
   "ruff==0.17.6",
 ]
-workflow-delivery-python = ["build==1.6.1", "nbgv-python", "packaging==26.3"]
+workflow-delivery-python = ["build==1.6.1", "nbgv-python", "packaging==26.4"]
 
 [tool.uv]
 exclude-newer = "3 days"
