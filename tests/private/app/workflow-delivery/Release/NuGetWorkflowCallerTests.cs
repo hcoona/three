@@ -269,26 +269,37 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
         // shell and typed application state/phase/completion commands run unchanged.
         const string shim = """
             $ErrorActionPreference = 'Stop'
-            [Console]::Error.WriteLine('NuGet caller: script entered.')
+            $callerClock = [System.Diagnostics.Stopwatch]::StartNew()
+            function Write-NuGetCallerTrace([string] $stage) {
+              $elapsed = $callerClock.ElapsedMilliseconds
+              [Console]::Error.WriteLine("NuGet caller (+$elapsed ms): $stage")
+            }
+            Write-NuGetCallerTrace 'script entered'
             function mise {
-              $operation = @($args | Select-Object -Skip 4)
+              Write-NuGetCallerTrace 'mise shim entered'
+              # PowerShell consumes the standalone --. The remaining prefix is
+              # exec, tool selection, dotnet, and the workflow DLL path.
+              if ($args.Count -lt 6) { throw 'Expected a Workflow Delivery command.' }
+              $operation = $args[4..($args.Count - 1)]
               switch ($operation[1]) {
                 'observe-nuget' {
                   $observed = "$env:RUNNER_TEMP/observation/observation.json"
                   if ($env:CONTROLLED_OBSERVATION) { $observed = $env:CONTROLLED_OBSERVATION }
+                  Write-NuGetCallerTrace 'controlled observation read started'
                   if (Test-Path -LiteralPath $observed -PathType Leaf) {
                     Get-Content -LiteralPath $observed -Raw
                   }
+                  Write-NuGetCallerTrace 'controlled observation read finished'
                   $global:LASTEXITCODE = 0
                   if ($env:CONTROLLED_OBSERVATION_EXIT) {
                     $global:LASTEXITCODE = [int]$env:CONTROLLED_OBSERVATION_EXIT
                   }
                 }
                 default {
-                  [Console]::Error.WriteLine('NuGet caller: invocation attempted.')
+                  Write-NuGetCallerTrace 'dotnet invocation started'
                   & $env:WORKFLOW_DOTNET $env:WORKFLOW_APP @operation
                   $exitCode = $LASTEXITCODE
-                  [Console]::Error.WriteLine("NuGet caller: invocation returned; exit $exitCode.")
+                  Write-NuGetCallerTrace "dotnet invocation finished (exit $exitCode)"
                   $global:LASTEXITCODE = $exitCode
                 }
               }
@@ -314,13 +325,10 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
             ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand",
                 Convert.ToBase64String(Encoding.Unicode.GetBytes(script))], 30, environment),
             context.CancellationToken);
-        // Fixture disposal can otherwise replace the original command failure.
-        context.WriteLine($"Workflow step '{job}/{name}': {result.Termination}, "
-            + $"exit {result.ExitCode}, duration {result.DurationSeconds}s; error: {result.Error}");
-        context.WriteLine($"stdout (last 4096 characters): "
-            + result.Stdout[^Math.Min(result.Stdout.Length, 4096)..]);
-        context.WriteLine($"stderr (last 4096 characters): "
-            + result.Stderr[^Math.Min(result.Stderr.Length, 4096)..]);
+        string diagnostic = $"Workflow step '{job}/{name}' after {result.DurationSeconds:F3}s: "
+            + NativeDiagnostic.Describe(result, includeStdout: true);
+        context.WriteLine(diagnostic);
+        Assert.AreEqual(NativeTermination.Exited, result.Termination, diagnostic);
         return result;
     }
 }
