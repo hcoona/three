@@ -2342,8 +2342,8 @@ def _locate_private_xml_stat_only(  # noqa: C901, PLR0913
     gold_cache_dir: Path | None,
     immich_dir: Path,
     ws_map: Mapping[int, str],
-) -> Path:
-    """Locate a relocated private XML via stat-only checks (zero file reads)."""
+) -> list[Path]:
+    """Collect existing relocated XML candidates via stat-only checks."""
     raw_p = Path(recorded)
     candidates: list[Path] = [raw_p]
     parts = raw_p.parts
@@ -2386,10 +2386,30 @@ def _locate_private_xml_stat_only(  # noqa: C901, PLR0913
         ):
             for sub_rel in sub_rels:
                 candidates.append(imm_sub / sub_rel)
+    found: list[Path] = []
+    seen: set[Path] = set()
     for p_try in candidates:
-        if p_try.is_file():
-            return p_try
+        if p_try not in seen and p_try.is_file():
+            seen.add(p_try)
+            found.append(p_try)
+    if found:
+        return found
     msg = f"missing relocated {kind} XML before TEST reservation for {gid}"
+    raise StopConditionError(msg)
+
+
+def _select_matching_xml(
+    candidates: Sequence[Path],
+    expected_sha256: str,
+    *,
+    gid: str,
+    kind: str,
+) -> Path:
+    """Select the post-reservation XML candidate matching expected_sha256."""
+    for p_try in candidates:
+        if sha256_file(p_try) == expected_sha256:
+            return p_try
+    msg = f"{gid} {kind} XML SHA-256 mismatch before TEST run"
     raise StopConditionError(msg)
 
 
@@ -2483,8 +2503,8 @@ def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     # Stat-only existence check on all 7 TEST XML pairs & 23 page PNGs BEFORE
     # reserving (zero TEST file reads!)
     base_dir = downloads.parent
-    stat_accepted: dict[str, Path] = {}
-    stat_draft: dict[str, Path] = {}
+    stat_accepted: dict[str, list[Path]] = {}
+    stat_draft: dict[str, list[Path]] = {}
     for pm in sorted(test_pieces, key=lambda x: str(x["gold_id"])):
         gid = str(pm["gold_id"])
         stat_accepted[gid] = _locate_private_xml_stat_only(
@@ -2576,14 +2596,18 @@ def run_w6_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         page_items: list[tuple[str, int, bytes]] = []
         for pm in sorted(test_pieces, key=lambda x: str(x["gold_id"])):
             gid = str(pm["gold_id"])
-            acc_p = stat_accepted[gid]
-            drf_p = stat_draft[gid]
-            if sha256_file(acc_p) != pm["accepted_xml_sha256"]:
-                msg = f"{gid} accepted XML SHA-256 mismatch before TEST run"
-                raise StopConditionError(msg)
-            if sha256_file(drf_p) != pm["initial_draft_sha256"]:
-                msg = f"{gid} initial draft SHA-256 mismatch before TEST run"
-                raise StopConditionError(msg)
+            acc_p = _select_matching_xml(
+                stat_accepted[gid],
+                str(pm["accepted_xml_sha256"]),
+                gid=gid,
+                kind="accepted",
+            )
+            drf_p = _select_matching_xml(
+                stat_draft[gid],
+                str(pm["initial_draft_sha256"]),
+                gid=gid,
+                kind="initial draft",
+            )
             accepted_paths[gid] = acc_p
             draft_paths[gid] = drf_p
             for pg_rec in pm["pages"]:
