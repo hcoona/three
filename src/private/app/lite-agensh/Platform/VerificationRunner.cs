@@ -40,7 +40,10 @@ internal sealed class VerificationRunnerFactory(RunContext run) : IVerificationR
         return 0;
     }
 
-    private static async Task<VerificationResult> ExecuteAsync(LaunchRequest runner, Request request)
+    private static async Task<VerificationResult> ExecuteAsync(
+        LaunchRequest runner,
+        Request request
+    )
     {
         var commandRequest = runner with
         {
