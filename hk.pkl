@@ -49,18 +49,8 @@ local general_linters = new Mapping<String, Step> {
 
   ["reuse-license-check"] {
     profiles = List("small")
-    glob =
-      List(
-        ".github/workflows/release-triage.yml",
-        "src/public/lib/nbgv-python/pyproject.toml",
-        "src/public/lib/nbgv-python/**/*.py",
-        "src/public/lib/hexo-renderer-asciidoc/package.json",
-        "src/public/lib/hexo-renderer-asciidoc/src/**/*.ts",
-        "src/public/lib/asciidoctor-latexmath/asciidoctor-latexmath.gemspec",
-        "src/public/lib/asciidoctor-latexmath/lib/**/*.rb",
-      )
     check = new Command {
-      argv = List("uvx", "--from", "reuse==6.3.0", "reuse", "lint-file", "--", "{{files}}")
+      argv = List("python", "eng/scripts/check_reuse_licenses.py")
     }
   }
 
