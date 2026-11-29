@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added a `notnull` constraint and a nullable return annotation to `XunitLogger.BeginScope<TState>` on `net11.0`. Nullable state arguments or dereferencing the return value can produce compiler warnings when consumers rebuild.
 - Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 - Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
 - Clarified xUnit v2 (`Xunit.Abstractions.ITestOutputHelper`) scope in `<PackageDescription>` and `README.md`, and fixed the NuGet package ID in installation instructions.
