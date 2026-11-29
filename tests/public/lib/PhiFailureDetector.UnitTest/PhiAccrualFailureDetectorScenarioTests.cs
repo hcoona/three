@@ -377,7 +377,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
         const int operationsPerBatch = 100;
         var deadline = TimeSpan.FromSeconds(15);
         var stages = new string?[workerCount];
-        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(testContext.CancellationToken);
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            testContext.CancellationToken);
         var token = cancellation.Token;
         var barrier = new Barrier(workerCount, phase =>
         {
@@ -394,7 +395,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
         }
 
         string Progress() => string.Join(", ", Enumerable.Range(0, workerCount)
-            .Select(worker => $"{WorkerName(worker)}: {Volatile.Read(ref stages[worker]) ?? "queued"}"));
+            .Select(worker =>
+                $"{WorkerName(worker)}: {Volatile.Read(ref stages[worker]) ?? "queued"}"));
 
         static string WorkerName(int worker) => worker == 0 ? "writer" : $"reader {worker}";
 
@@ -431,7 +433,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
 
         Task StartWorker(int worker)
         {
-            var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var result = new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously);
             var thread = new Thread(() =>
             {
                 try
@@ -478,7 +481,8 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
         try
         {
             await FinishWorkersAsync(completion)
-                .WaitAsync(deadline + deadline + TimeSpan.FromSeconds(5), testContext.CancellationToken)
+                .WaitAsync(deadline + deadline + TimeSpan.FromSeconds(5),
+                    testContext.CancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception)
