@@ -7,8 +7,8 @@ An xUnit v2 (`xunit.abstractions`) integration library for `Microsoft.Extensions
 ## Scope
 
 - Targets **xUnit v2** (`Xunit.Abstractions.ITestOutputHelper` from `xunit.abstractions` 2.0.3), which is distinct from xUnit v3's `Xunit.ITestOutputHelper`.
-- Implements `ILoggerProvider` (`XunitLoggerProvider`) and `ILogger` (`XunitLogger`) with formatted log levels, category names, event IDs, and exception stack traces.
-- `BeginScope<TState>` delegates to `NullLogger.Instance.BeginScope(state)` (scopes are not attached to test output).
+- Implements `ILoggerProvider`, `ISupportExternalScope` (`XunitLoggerProvider`), and `ILogger` (`XunitLogger`) with formatted log levels, category names, event IDs, optional scopes, filtering, and exception stack traces.
+- Supports `ILoggingBuilder` registration via `AddXunit(...)` extensions and configuration via `XunitLoggerOptions` (`IncludeScopes`, `MinLevel`, `Filter`).
 - Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
 
 ## Installation
@@ -36,7 +36,11 @@ public class SampleTests
     {
         _loggerFactory = LoggerFactory.Create(builder =>
         {
-            builder.AddProvider(new XunitLoggerProvider(testOutputHelper));
+            builder.AddXunit(testOutputHelper, options =>
+            {
+                options.IncludeScopes = true;
+                options.MinLevel = LogLevel.Debug;
+            });
         });
     }
 
@@ -68,7 +72,7 @@ public class ServiceTests
         var services = new ServiceCollection();
         services.AddLogging(builder =>
         {
-            builder.AddProvider(new XunitLoggerProvider(testOutputHelper));
+            builder.AddXunit(testOutputHelper);
         });
         services.AddTransient<MyService>();
 

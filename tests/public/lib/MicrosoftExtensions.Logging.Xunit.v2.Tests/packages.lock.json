@@ -184,6 +184,7 @@
       "microsoftextensions.logging.xunit": {
         "type": "Project",
         "dependencies": {
+          "Microsoft.Extensions.Logging": "[2.1.0, )",
           "Microsoft.Extensions.Logging.Abstractions": "[2.1.0, )",
           "xunit.abstractions": "[2.0.1, )"
         }

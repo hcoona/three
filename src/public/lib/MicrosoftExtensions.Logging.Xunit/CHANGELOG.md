@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Added `XunitLoggerOptions` (`IncludeScopes`, `MinLevel`, `Filter`) and new constructor overloads on `XunitLoggerProvider` and `XunitLogger` while preserving backward-compatible defaults.
+- Implemented `ISupportExternalScope` on `XunitLoggerProvider` and wired `XunitLogger.BeginScope<TState>` with optional scope rendering (`IncludeScopes = true`).
+- Added `XunitLoggerExtensions.AddXunit` extension methods for `ILoggingBuilder` dependency-injection registration.
+
 ### Changed
 
 - Added a `notnull` constraint and a nullable return annotation to `XunitLogger.BeginScope<TState>` on `net11.0`. Nullable state arguments or dereferencing the return value can produce compiler warnings when consumers rebuild.
