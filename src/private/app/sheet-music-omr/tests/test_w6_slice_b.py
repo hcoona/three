@@ -1250,3 +1250,41 @@ def test_slice_b_monkeyocrv2_arm_b_beam_generation() -> None:
     assert x_ref.grad is not None
     assert x_chk.grad is not None
     assert torch_mod.allclose(x_ref.grad, x_chk.grad, atol=1e-5)
+
+
+def test_locate_private_xml_stat_only_rebases_cross_host_roots(
+    tmp_path: Path,
+) -> None:
+    """Rebase relocated gold-cache and immich paths via stat-only checks."""
+    base = tmp_path / "w1"
+    gc_sub = base / "gold-cache" / "ws-01" / "build-53"
+    gc_sub.mkdir(parents=True)
+    acc = gc_sub / "score.musicxml"
+    acc.write_text("<score/>", encoding="utf-8")
+    imm = base / "immich-20261031" / "score-transcription-immich-20261031"
+    drf_dir = imm / "ws-01" / "build-01"
+    drf_dir.mkdir(parents=True)
+    drf = drf_dir / "score.musicxml"
+    drf.write_text("<draft/>", encoding="utf-8")
+
+    got_acc = slice_b_runner._locate_private_xml_stat_only(
+        "/oldhost/user/data/w1/gold-cache/ws-01/build-53/score.musicxml",
+        "gold-01",
+        "accepted",
+        base=base,
+        gold_cache_dir=base / "gold-cache",
+        immich_dir=imm,
+        ws_map={1: "ws-01"},
+    )
+    got_drf = slice_b_runner._locate_private_xml_stat_only(
+        "/oldhost/user/data/w1/immich-20261031/"
+        "score-transcription-immich-20261031/ws-01/build-01/score.musicxml",
+        "gold-01",
+        "draft",
+        base=base,
+        gold_cache_dir=base / "gold-cache",
+        immich_dir=imm,
+        ws_map={1: "ws-01"},
+    )
+    assert got_acc == acc
+    assert got_drf == drf
