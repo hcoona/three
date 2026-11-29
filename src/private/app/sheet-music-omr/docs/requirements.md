@@ -470,8 +470,9 @@ without downloading multi-gigabyte foundation weights on the CPU host.
 Blind held-out recognizer inference shall propagate predicted `carry_out` and
 end `(key, meter, clefs)` header state sequentially from system `0` (failing
 remaining systems of a piece closed with `"upstream_carry_gap"` after an
-abstention rather than guessing unreprinted meter, key, clef or bar-number state
-across a gap), enforce both an online
+abstention in W6 prefix-only mode, unless opt-in W7 segment resumption under
+[OMR-REQ-032](#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery)
+is enabled), enforce both an online
 **per-measure** token cap and a system-total token cap, and validate candidate
 `Text Score 2` system outputs through the parser, semantic validator,
 measure-duration check and a shared `assembly.py` prefix validator within a
@@ -584,7 +585,11 @@ reserving and `fsync`ing both `w6-slice-b-run-ledger.jsonl` and line `7` of
 To prevent single-system validation failures from blacking out downstream
 systems while preserving TLA+-modeled soundness invariants (`ScoreObservations`,
 `ScoreMeaning`, `OMR`, `Evaluation`, `Pilot` under `docs/models/`), the
-recognition, revision and ledger stack shall: (a) support pure-blind
+recognition, revision and ledger stack shall: (a) as an opt-in W7 exception to
+[OMR-REQ-028](#omr-req-028-constrained-decoding-4-fold-real-validation-and-w7-sidecar)'s
+default `upstream_carry_gap` cascade (preserving its historical W6 default and
+all other token-cap, beam-budget, segment-prefix validation, sidecar, and
+calibration constraints), support pure-blind
 segment-resumed system decoding (`P0` independent of `draft.musicxml` and gold)
 that continues decoding post-failure systems as fresh validated local segments
 tagged with explicit upstream-gap provenance while keeping whole-score
