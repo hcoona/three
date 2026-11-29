@@ -53,6 +53,11 @@ from sheet_music_omr.training.slice_b_runner import (
     run_w6_traindev_eval,
     run_w6_traindev_replay_and_preregister,
 )
+from sheet_music_omr.training.w7_ledgers import (
+    W7_TRAINDEV_RUN_LEDGER_NAME,
+    reconcile_run_ledger,
+)
+from sheet_music_omr.training.w7_runner import run_w7_traindev_eval
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -311,6 +316,35 @@ def _add_slice_b_subparsers(  # noqa: PLR0915
     sb_final.add_argument("--req012-manifest", type=Path, required=True)
     sb_final.add_argument("--gold-cache-dir", type=Path, default=None)
 
+    w7_eval = sub.add_parser(
+        "run-w7-traindev",
+        help="Run offline W7 carry-decoupled evaluation on TRAIN_DEV.",
+    )
+    w7_eval.add_argument("--downloads", type=Path, required=True)
+    w7_eval.add_argument("--run-dir", type=Path, required=True)
+    w7_eval.add_argument("--traindev-root", type=Path, required=True)
+    w7_eval.add_argument("--arma-checkpoint", type=Path, required=True)
+    w7_eval.add_argument("--armb-checkpoint", type=Path, required=True)
+    w7_eval.add_argument(
+        "--mode", choices=("both", "arma", "armb"), default="both"
+    )
+    w7_eval.add_argument(
+        "--max-new-tokens", type=_max_system_tokens_int, default=1536
+    )
+    w7_eval.add_argument("--num-beams", type=int, choices=(1, 2, 3), default=3)
+    w7_eval.add_argument(
+        "--formal",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+    )
+
+    rec_led = sub.add_parser(
+        "reconcile-omr-ledger",
+        help="Execute Pilot.Recover on an unsettled run-fence ledger.",
+    )
+    rec_led.add_argument("--downloads", type=Path, required=True)
+    rec_led.add_argument("--run-ledger", type=Path, default=None)
+
 
 def _prepare_packaging_context(
     args: argparse.Namespace,
@@ -425,7 +459,7 @@ def _execute_packaging_command(args: argparse.Namespace) -> dict[str, object]:
     )
 
 
-def _run_command(args: argparse.Namespace) -> dict[str, object]:
+def _run_command(args: argparse.Namespace) -> dict[str, object]:  # noqa: PLR0911
     if args.command == "setup-w6-slice-a":
         downloads = args.downloads.absolute()
         check_outside_repository(downloads)
@@ -469,6 +503,27 @@ def _run_command(args: argparse.Namespace) -> dict[str, object]:
         text = args.report.read_text(encoding="utf-8")
         scan_public_report(text, args.mapping_json)
         return {"status": "clean", "bytes_scanned": len(text.encode("utf-8"))}
+    if args.command == "run-w7-traindev":
+        return run_w7_traindev_eval(
+            args.downloads,
+            args.run_dir,
+            traindev_root=args.traindev_root,
+            arma_checkpoint=args.arma_checkpoint,
+            armb_checkpoint=args.armb_checkpoint,
+            mode=args.mode,
+            max_new_tokens=args.max_new_tokens,
+            num_beams=args.num_beams,
+            formal=args.formal,
+        )
+    if args.command == "reconcile-omr-ledger":
+        dl = args.downloads.absolute()
+        check_outside_repository(dl)
+        rl_p = (
+            args.run_ledger.absolute()
+            if args.run_ledger is not None
+            else dl / W7_TRAINDEV_RUN_LEDGER_NAME
+        )
+        return reconcile_run_ledger(dl, run_ledger_path=rl_p)
     if args.command in {
         "setup-w6-slice-b",
         "train-w6-gpu",

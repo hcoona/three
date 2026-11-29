@@ -573,7 +573,7 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
             ):
                 break
     return sorted([*completed, *cap_pruned[:1]], key=lambda c: -c.raw_logprob)[
-        : max(beam_width, BEAM_SIZE)
+        : max(1, beam_width)
     ]
 
 
@@ -1243,7 +1243,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                 carry_measure_tokens=carry_toks,
                 zero_shot_e0=zero_shot,
                 max_new_tokens=max_new,
-                num_beams=beams,
+                num_beams=max(1, min(beams, prompt.max_candidates)),
             )
 
         gen_fn_for_crop = gen_arm_a
@@ -1270,7 +1270,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                 pad_multiple=pad_mult,
                 carry_measure_tokens=carry_toks,
                 max_new_tokens=max_new,
-                beam_width=beams,
+                beam_width=max(1, min(beams, prompt.max_candidates)),
             )
 
         gen_fn_for_crop = gen_arm_b
@@ -1331,19 +1331,13 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                     page_counter += 1
             with Image.open(_paths[sys_i]) as raw_im:
                 rgb = raw_im.convert("RGB")
-            cands = gen_fn_for_crop(rgb, prompt, carry_toks)
-            is_last_on_pg = (
-                sys_i + 1 == len(_coords) or _coords[sys_i + 1][0] != pg
-            )
-            if is_last_on_pg and pg not in _emitted:
-                _emitted.add(pg)
-                if heartbeat_fd is not None:
-                    os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
-                page_counter += 1
-            return cands
+            return gen_fn_for_crop(rgb, prompt, carry_toks)
 
         decoded = decode_piece_systems_blind(
-            coords, _generate_step, expected_systems=len(coords)
+            coords,
+            _generate_step,
+            expected_systems=len(coords),
+            resume_after_gap=bool(cfg.get("resume_after_gap", False)),
         )
         # Emit heartbeats for remaining pages skipped on upstream_carry_gap
         for pg in pages_in_piece:
@@ -1366,6 +1360,8 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                     "abstention_reason": sys_res.abstention_reason,
                     "needs_person": sys_res.needs_person,
                     "carry_out_text": sys_res.carry_out_text,
+                    "segment_id": sys_res.segment_id,
+                    "preceded_by_gap": sys_res.preceded_by_gap,
                 }
                 for i, sys_res in enumerate(decoded.systems)
             ],
@@ -1378,9 +1374,21 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
         "zero_shot_e0": zero_shot,
         "pieces": pieces_out,
     }
-    Path(str(cfg["output_json"])).write_text(
-        json.dumps(out_payload, indent=2) + "\n", encoding="utf-8"
-    )
+    serialized = (json.dumps(out_payload, indent=2) + "\n").encode("utf-8")
+    max_out = cfg.get("max_output_bytes")
+    if isinstance(max_out, int) and len(serialized) > max_out:
+        msg = (
+            f"worker output ({len(serialized)} B) exceeds remaining write "
+            f"allowance ({max_out} B)"
+        )
+        raise ValueError(msg)
+    out_p = Path(str(cfg["output_json"]))
+    tmp_p = out_p.with_name(f".{out_p.name}.tmp.{os.getpid()}")
+    with tmp_p.open("wb") as stream:
+        stream.write(serialized)
+        stream.flush()
+        os.fsync(stream.fileno())
+    tmp_p.replace(out_p)
     return out_payload
 
 

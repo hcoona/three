@@ -19,17 +19,18 @@ from sheet_music_omr.assembly import (
     validate_system_prefix,
 )
 from sheet_music_omr.diagnostics import TextScoreError
+from sheet_music_omr.edition import rebase_segment_to_origin
 from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import carry_out, validate_document
 from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.training.models import TextScore2DomainTokenizer
-from sheet_music_omr.writer import write_carry_state
+from sheet_music_omr.writer import write_carry_state, write_document
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
 
-    from sheet_music_omr.model import Clef
+    from sheet_music_omr.model import Clef, Meter
     from sheet_music_omr.training.models import Box
 
 MAX_MEASURE_TOKENS = 192
@@ -62,6 +63,7 @@ class SystemPromptState:
     page_system_tuple: tuple[int, int]
     carry_in_text: str
     incoming_header_state_text: str
+    max_candidates: int = BEAM_SIZE
 
 
 def _format_clef(clef: Clef) -> str:
@@ -126,6 +128,8 @@ class SystemDecodeResult:
     carry_out_text: str | None = None
     carry_measure_tokens: int = 0
     rejections: tuple[BeamRejection, ...] = ()
+    segment_id: int | None = None
+    preceded_by_gap: bool = False
 
 
 class _LengthCapError(Exception):
@@ -387,7 +391,285 @@ def _budgeted_generator(
     return lambda _index, prompt, _carry: prompt_only(prompt)
 
 
-def decode_piece_systems_blind(
+def _build_resumed_barline_prompt(
+    coords: tuple[int, int],
+    header: tuple[int, Meter, tuple[Clef, Clef]],
+    est_measure: int,
+) -> SystemPromptState:
+    key, meter, clefs = header
+    clef_text = " ".join(map(_format_clef, clefs))
+    carry_txt = (
+        f'{{"measure":{max(1, est_measure)},"offset":"0","event_counts":{{}},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}'
+    )
+    return SystemPromptState(
+        coords,
+        carry_txt,
+        f"key: {key}\ntime: {meter.numerator}/{meter.denominator}\n"
+        f"clefs: {clef_text}",
+    )
+
+
+def _evaluate_segment_beam(  # noqa: C901, PLR0911, PLR0912, PLR0913
+    candidate: BeamCandidate,
+    segment_systems: Sequence[SystemDocument],
+    *,
+    expected_page_system: tuple[int, int],
+    is_final_system: bool,
+    carry_measure_tokens: int,
+    allow_self_header_restamp: bool = False,
+) -> SystemDecodeResult | BeamRejection:
+    if candidate.length_capped:
+        return BeamRejection(candidate.raw_logprob, "length_cap")
+    reader = _CandidateReader(carry_measure_tokens)
+    try:
+        text = reader.consume(candidate.tokens)
+        document = parse_document(text)
+    except _LengthCapError:
+        return BeamRejection(candidate.raw_logprob, "length_cap")
+    except TextScoreError as exc:
+        return _parse_rejection(
+            candidate, tuple(d.code for d in exc.diagnostics)
+        )
+    except UnicodeError, ValueError:
+        return _parse_rejection(candidate)
+    if not isinstance(document, SystemDocument):
+        return _parse_rejection(candidate)
+    if allow_self_header_restamp and (document.page, document.system) == (
+        1,
+        1,
+    ):
+        document = replace(
+            document,
+            page=expected_page_system[0],
+            system=expected_page_system[1],
+        )
+        text = write_document(document)
+    if (document.page, document.system) != expected_page_system:
+        return BeamRejection(
+            candidate.raw_logprob,
+            "assembly_prefix_invalid",
+            ("assembly/order",),
+        )
+    if segment_systems:
+        prev = segment_systems[-1]
+        if (document.page, document.system) <= (prev.page, prev.system):
+            return BeamRejection(
+                candidate.raw_logprob,
+                "assembly_prefix_invalid",
+                ("assembly/order",),
+            )
+    else:
+        # Fresh segment root must start cleanly at a barline (offset 0, no open)
+        cin = document.carry_in
+        if (
+            not document.blocks
+            or cin.measure != document.blocks[0].number
+            or cin.offset != 0
+            or cin.event_counts
+            or cin.accidentals
+            or cin.open
+        ):
+            return BeamRejection(
+                candidate.raw_logprob,
+                "assembly_prefix_invalid",
+                ("assembly/initial_carry",),
+            )
+    if findings := validate_document(document):
+        return _parse_rejection(candidate, tuple(d.code for d in findings))
+    rebased = rebase_segment_to_origin((*segment_systems, document))
+    prefix = validate_system_prefix(
+        rebased[:-1],
+        rebased[-1],
+        expected_page_system=(1, len(rebased)),
+        is_final_system=is_final_system,
+    )
+    if prefix.status not in {
+        AssemblyStatus.SUCCESS,
+        AssemblyStatus.NEEDS_PERSON,
+    }:
+        return BeamRejection(
+            candidate.raw_logprob,
+            "assembly_prefix_invalid",
+            tuple(d.diagnostic.code for d in prefix.diagnostics),
+        )
+    return SystemDecodeResult(
+        valid=True,
+        document=document,
+        text=text,
+        raw_logprob=candidate.raw_logprob,
+        needs_person=prefix.status == AssemblyStatus.NEEDS_PERSON,
+        carry_out_text=write_carry_state(carry_out(document)),
+        carry_measure_tokens=(
+            0
+            if build_timeline(document).frames[-1].owns_end
+            else reader.budget.count
+        ),
+    )
+
+
+def _decode_segment_step(  # noqa: PLR0913
+    candidates: Iterable[BeamCandidate],
+    segment_systems: Sequence[SystemDocument],
+    *,
+    expected_page_system: tuple[int, int],
+    is_final_system: bool,
+    carry_measure_tokens: int,
+    allow_self_header_restamp: bool = False,
+    max_attempts: int = BEAM_SIZE,
+) -> SystemDecodeResult:
+    ranked = list(candidates)
+    if any(not math.isfinite(c.raw_logprob) for c in ranked):
+        msg = "candidate log probabilities must be finite"
+        raise ValueError(msg)
+    rejections: list[BeamRejection] = []
+    for cand in sorted(ranked, key=lambda c: -c.raw_logprob)[:max_attempts]:
+        res = _evaluate_segment_beam(
+            cand,
+            segment_systems,
+            expected_page_system=expected_page_system,
+            is_final_system=is_final_system,
+            carry_measure_tokens=carry_measure_tokens,
+            allow_self_header_restamp=allow_self_header_restamp,
+        )
+        if isinstance(res, BeamRejection):
+            rejections.append(res)
+        else:
+            return replace(res, rejections=tuple(rejections))
+    first = rejections[0] if rejections else None
+    return SystemDecodeResult(
+        valid=False,
+        raw_logprob=first.raw_logprob if first else None,
+        abstention_reason=first.reason if first else "parse_invalid",
+        rejections=tuple(rejections),
+    )
+
+
+def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
+    page_systems: Sequence[tuple[int, int]],
+    generate: _BudgetedGenerator,
+) -> PieceDecodeResult:
+    results: list[SystemDecodeResult] = []
+    seg_docs: list[SystemDocument] = []
+    last_header: tuple[int, Meter, tuple[Clef, Clef]] | None = None
+    last_end_m = 0
+    gap_systems = 0
+    seg_id = 0
+    carry_tokens = 0
+    saw_gap = False
+    for i, coords in enumerate(page_systems):
+        is_final = i == len(page_systems) - 1
+        if seg_docs:
+            prompt = build_system_prompt_state(coords, seg_docs[-1])
+            res = _decode_segment_step(
+                generate(i, prompt, carry_tokens),
+                seg_docs,
+                expected_page_system=coords,
+                is_final_system=is_final,
+                carry_measure_tokens=carry_tokens,
+            )
+            if res.valid and res.document is not None:
+                seg_docs.append(res.document)
+                last_header = header_state_after(res.document)
+                last_end_m = res.document.blocks[-1].number
+                carry_tokens = res.carry_measure_tokens
+                results.append(
+                    replace(res, segment_id=seg_id, preceded_by_gap=False)
+                )
+            else:
+                seg_docs = []
+                carry_tokens = 0
+                gap_systems = 1
+                saw_gap = True
+                results.append(res)
+            continue
+
+        if i == 0:
+            res0 = decode_system_constrained(
+                generate(0, SystemPromptState(coords, "", ""), 0),
+                (),
+                expected_page_system=coords,
+                is_final_system=is_final,
+                carry_measure_tokens=0,
+            )
+            if res0.valid and res0.document is not None:
+                seg_docs = [res0.document]
+                last_header = header_state_after(res0.document)
+                last_end_m = res0.document.blocks[-1].number
+                carry_tokens = res0.carry_measure_tokens
+                results.append(
+                    replace(res0, segment_id=0, preceded_by_gap=False)
+                )
+            else:
+                gap_systems = 1
+                saw_gap = True
+                results.append(res0)
+            continue
+
+        # Resuming after abstained system(s) within <= 3 total attempts
+        res_try: SystemDecodeResult | None = None
+        remaining = BEAM_SIZE
+        if last_header is not None:
+            p1_budget = max(1, BEAM_SIZE - 1)
+            p1 = replace(
+                _build_resumed_barline_prompt(
+                    coords, last_header, last_end_m + gap_systems * 4 + 1
+                ),
+                max_candidates=p1_budget,
+            )
+            cands_1 = tuple(generate(i, p1, 0))[:p1_budget]
+            res_try = _decode_segment_step(
+                cands_1,
+                (),
+                expected_page_system=coords,
+                is_final_system=is_final,
+                carry_measure_tokens=0,
+                max_attempts=p1_budget,
+            )
+            remaining -= max(1, len(cands_1))
+        if (res_try is None or not res_try.valid) and remaining > 0:
+            p2 = SystemPromptState((1, 1), "", "", max_candidates=remaining)
+            cands_2 = tuple(generate(i, p2, 0))[:remaining]
+            res_fb = _decode_segment_step(
+                cands_2,
+                (),
+                expected_page_system=coords,
+                is_final_system=is_final,
+                carry_measure_tokens=0,
+                allow_self_header_restamp=True,
+                max_attempts=remaining,
+            )
+            if res_fb.valid or res_try is None:
+                prior_rejs = res_try.rejections if res_try is not None else ()
+                res_try = replace(
+                    res_fb, rejections=(*prior_rejs, *res_fb.rejections)
+                )
+            else:
+                res_try = replace(
+                    res_try,
+                    rejections=(*res_try.rejections, *res_fb.rejections),
+                )
+        assert res_try is not None  # noqa: S101
+        if res_try.valid and res_try.document is not None:
+            seg_id += 1
+            seg_docs = [res_try.document]
+            last_header = header_state_after(res_try.document)
+            last_end_m = res_try.document.blocks[-1].number
+            carry_tokens = res_try.carry_measure_tokens
+            gap_systems = 0
+            results.append(
+                replace(res_try, segment_id=seg_id, preceded_by_gap=saw_gap)
+            )
+        else:
+            gap_systems += 1
+            saw_gap = True
+            results.append(res_try)
+    return PieceDecodeResult(
+        tuple(results), conditioning="blind", gate_eligible=True
+    )
+
+
+def decode_piece_systems_blind(  # noqa: PLR0913
     page_systems: Sequence[tuple[int, int]],
     generate_candidates: _PromptGenerator
     | _IndexedGenerator
@@ -396,6 +678,7 @@ def decode_piece_systems_blind(
     expected_systems: int | None = None,
     use_oracle_carry: bool = False,
     oracle_prompts: Sequence[SystemPromptState] | None = None,
+    resume_after_gap: bool = False,
 ) -> PieceDecodeResult:
     """Decode in order, passing the zero-based index and open-measure budget.
 
@@ -426,6 +709,8 @@ def decode_piece_systems_blind(
     accepted: list[SystemDocument] = []
     carry_tokens = 0
     generate = _budgeted_generator(generate_candidates)
+    if resume_after_gap and not use_oracle_carry:
+        return _decode_piece_resumed(page_systems, generate)
     for i, coords in enumerate(page_systems):
         if results and not results[-1].valid:
             results.append(
