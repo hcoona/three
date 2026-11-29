@@ -96,6 +96,23 @@ for when a grant is needed and how it ends.
   presentation, qualification, and dry-run acceptance; version transition and
   Official dispatch remain owner directed. Retain reviews, `GOV-011`, and `Validate`.
 
+### Complete the Release Plan 2A GitHub release records
+
+- **Work carrier:** [Issue #1807](https://github.com/hcoona/three/issues/1807)
+  under [Issue #1978](https://github.com/hcoona/three/issues/1978).
+- **Accepted inputs and outcome:** use the nine verified stable NuGet versions
+  and their actual publication commit `3879700a8d0e1e8ec1ac9b64971915036637190a`.
+  Use that commit's version declarations for tag names and changelogs for
+  release notes. Each tag must resolve to that exact commit. Each corresponding
+  public stable GitHub Release links to the verified NuGet package.
+- **Permitted external effects:** create at most nine missing Git tags and nine
+  matching GitHub Releases. Check existing state before each write, retain
+  matching records, and stop on conflicting or uncertain state.
+- **Exclusions and closure:** no NuGet uploads, GitHub Release asset uploads,
+  workflow dispatch, permission changes, or workflow or contract redesign.
+  Verify all nine tag targets and Releases, record evidence in #1807, and retire
+  this entry. Retain applicable reviews, `GOV-011`, and `Validate`.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
