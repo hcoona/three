@@ -53,12 +53,12 @@ from sheet_music_omr.harness.records import (
 )
 from sheet_music_omr.harness.stops import StopConditionError
 from sheet_music_omr.harness.systems import SystemStart, split_score
-from sheet_music_omr.model import AssembledScore, SystemDocument
+from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.musicxml_forward import (
     ReviewRequiredError,
     to_musicxml_text,
 )
-from sheet_music_omr.musicxml_reverse import from_musicxml_text
+from sheet_music_omr.musicxml_reverse import from_musicxml
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.training.asset_locks import (
     TRAINDEV_GOLD_IDS,
@@ -262,6 +262,7 @@ def _run_gpu_worker_heartbeat(  # noqa: PLR0913
     page_count: int,
     page_timeout: float = W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
     namespace_prefix: Sequence[str] = ("unshare", "-rn", "--"),
+    pass_fds: Sequence[int] = (),
 ) -> int:
     scratch.mkdir(parents=True, exist_ok=True)
     job_path = scratch / "heartbeat_job.json"
@@ -284,6 +285,7 @@ def _run_gpu_worker_heartbeat(  # noqa: PLR0913
         env=env,
         namespace_prefix=namespace_prefix,
         clean_scratch=False,
+        pass_fds=pass_fds,
     )
     if outcome.returncode != 0 or outcome.completed_pages != page_count:
         msg = (
@@ -1616,11 +1618,7 @@ def _build_real_train_rows(
         xml_txt = td_root.read_verified_leaf_bytes(
             f"gold/{gid}/accepted.musicxml"
         ).decode("utf-8")
-        v2_full = from_musicxml_text(xml_txt)
-        parsed_full = parse_document(v2_full)
-        if not isinstance(parsed_full, AssembledScore):
-            msg = f"TRAIN_DEV {gid} did not reverse to AssembledScore"
-            raise StopConditionError(msg)
+        parsed_full = from_musicxml(xml_txt, training_voices=True)
         systems_meta = cast("list[dict[str, Any]]", pm["systems"])
         starts = [
             SystemStart(
