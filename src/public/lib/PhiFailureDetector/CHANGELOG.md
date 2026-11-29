@@ -1,6 +1,11 @@
 # Changelog
 
-## [3.0.0]
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
 
 ### Breaking Changes
 
@@ -32,35 +37,38 @@
   under a single lock (`System.Threading.Lock` on .NET 9+).
 - Added TLA+/TLC and Z3 formal specifications plus `CsCheck` property-based verification.
 
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+
 ## [2.1.1]
 
-- Relicense: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
+
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
 ## [2.0.2]
 
-### Features
+### Changed
 
-- Initial release of the Phi Failure Detector implementation
-- Support for .NET Standard 2.0, 2.1, .NET Framework 4.6.2, .NET 8.0, and .NET 9.0
-- Adaptive failure detection algorithm based on statistical analysis
-- Configurable phi thresholds for different reliability requirements
-- High-performance implementation optimized for distributed systems
-- Comprehensive unit tests and documentation
+- Updated `PhiFailureDetector` to use `TimeProvider` (with `Microsoft.Bcl.TimeProvider` on `netstandard2.0`, `netstandard2.1`, and `net462`), exposing `Report()`, `Phi()`, `IWithStatistics`, `LongIntervalHistoryCollection`, and `Exponential` / `Normal` distribution delegates.
+- Multi-targeted `netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0` with nullable reference type annotations and XML documentation.
 
-### API
+## [1.0.0]
 
-- `PhiFailureDetector` class for failure detection
-- `Heartbeat()` method to record node activity
-- `IsAvailable()` method to check node availability
-- `Phi()` method to get current suspicion level
-- `IWithStatistics` interface for statistical monitoring
+### Changed
 
-### Dependencies
+- Stabilized the initial `PhiFailureDetector` public API (`Report()`, `Phi()`, `LongIntervalHistoryCollection`, and `IWithStatistics`).
 
-- Microsoft.Bcl.TimeProvider is required only for .NET Standard 2.0, .NET Standard 2.1, and .NET Framework 4.6.2. For .NET 8.0 and .NET 9.0, TimeProvider is built into the runtime and no package reference is needed.
+## [0.1.1]
 
-### Documentation
+### Fixed
 
-- Complete API documentation
-- Usage examples and best practices
-- Algorithm explanation and references
+- Package metadata and documentation updates following the initial release.
+
+## [0.1.0]
+
+### Added
+
+- Initial NuGet release of `PhiFailureDetector` implementing the $\varphi$ accrual failure detector with configurable interval history and `Exponential` / `Normal` distributions.

@@ -1,30 +1,43 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Fixed
+
+- Scope cache keys per returned memoized delegate so distinct functions sharing an `IMemoryCache` do not collide on identical arguments.
+- Apply `MemoryCacheEntryOptions` directly to the cache entry inside `GetOrCreate` without disrupting `TrackLinkedCacheEntries` expiration propagation on exceptions.
+
+### Changed
+
+- Aligned target frameworks to `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
+- Added embedded Portable PDBs, SourceLink metadata, bounded package release notes, and shared license payloads.
+
 ## [1.2.1]
 
-- **Chore**: Replace T4 templates with source generators.
-- **Relicense**: Re-licensed NuGet package to LGPL-3.0-or-later WITH LGPL-3.0-linking-exception.
+### Changed
+
+- Replaced T4 templates with the `Memoization.Generators` Roslyn incremental source generator.
+- Re-licensed NuGet package to `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`.
 
 ## [1.1.1]
 
-- **Breaking**: Multi-framework targeting - now supports .NET Standard 2.0/2.1, .NET Framework 4.6.2, .NET 8.0, and .NET 9.0
-- **Feature**: Added nullable reference types support for modern .NET versions
-- **Improvement**: Enhanced package metadata with better description and tags
-- **Improvement**: Added comprehensive documentation generation
-- **Improvement**: Improved NuGet package configuration following modern best practices
+### Changed
 
-## [1.1.0-beta.1] (August 17, 2022)
+- Added multi-framework targeting (`netstandard2.0`, `netstandard2.1`, `net462`, `net8.0`, and `net9.0`), nullable reference type annotations, and XML documentation generation.
 
-- **Feature**: Migrated project to OneDotNet monorepo structure
-- **Improvement**: Updated build configuration and dependency management
-- **Improvement**: Enhanced package versioning with Nerdbank.GitVersioning
-- **Fix**: Updated dependencies and resolved compatibility issues
+## [1.1.0-beta.1]
 
-## [1.0.0] (Initial Release)
+### Changed
 
-- **Feature**: Initial release with core memoization functionality
-- **Feature**: Support for Microsoft.Extensions.Caching.Abstractions integration
-- **Feature**: Text template-based code generation for multiple function signatures
-- **Feature**: High-performance function result caching
-- **Feature**: Efficient memory management for cached results
-- **Target**: .NET Standard 2.0 support for broad compatibility
+- Migrated project to the `OneDotNet` monorepo layout with Nerdbank.GitVersioning.
+
+## [1.0.0]
+
+### Added
+
+- Initial NuGet release of `Memoization.Net` (`Memoization.Create` overloads for 1–16 parameters backed by `IMemoryCache` and `MemoryCacheEntryOptions`, targeting `netstandard2.0`).
