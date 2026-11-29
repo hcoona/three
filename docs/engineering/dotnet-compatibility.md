@@ -19,14 +19,25 @@ and use the shared analyzer configuration without XML documentation output.
 The upstream `Hjg.Pngcs` manual samples and the completed Nanopass tests
 retain project-level StyleCop opt-outs.
 
+## Public NuGet package validation
+
+The public library build enables SDK Package Validation when packing. Each
+published package opts into historical comparison by pinning one stable NuGet
+version in its project. A new major line, or a package awaiting its first
+compatible release, can use package validation without a historical baseline.
+
+Historical comparisons exclude the retired `net8.0` and `net9.0` assets.
+`IO.Github.Hcoona.Pngcs` compares to its own published `1.3.1` package.
+`Memoization.Net` retains its `1.0.0` baseline. The MSTest and xUnit logging
+packages scope their `CP0021` suppressions to the approved `BeginScope`
+nullable constraints and exact framework pairs.
+
 ## Pre-existing before the root-layout migration
 
 | Scope                                                     | Exact files/settings                                                                                                                                                                                                                             | Rationale                                                                                                                                                                           | Expected exit path                                                                                                                          |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Hjg.Pngcs` library                                       | `src/public/lib/Hjg.Pngcs/Hjg.Pngcs.csproj`: `AnalysisMode=Minimum`, `NoWarn+=CS1591`, `GlobalPackageReference Remove="StyleCop.Analyzers"`                                                                                                      | Upstream-style maintenance code was already being kept on a lighter analyzer profile before the monorepo move.                                                                      | Re-enable the default analyzer profile and StyleCop only after a dedicated cleanup pass over the imported source and documentation surface. |
 | `Hjg.Pngcs` manual tests                                  | `tests/public/lib/Hjg.Pngcs.ManualTests/Hjg.Pngcs.ManualTests.csproj`: `AnalysisMode=Minimum`, `GlobalPackageReference Remove="StyleCop.Analyzers"`                                                                                              | The upstream manual samples use their original headers and formatting.                                                                                                              | Normalize or retire the upstream manual samples as part of [#1821](https://github.com/hcoona/three/issues/1821).                            |
-| `Hjg.Pngcs` package validation                            | `src/public/lib/Hjg.Pngcs/Hjg.Pngcs.csproj`: `EnablePackageValidation=true`, `PackageValidationBaselineName=Hjg.Pngcs`, `PackageValidationBaselineVersion=1.1.4`; `src/public/lib/Hjg.Pngcs/CompatibilitySuppressions.xml`                       | The package was already preserving compatibility against the previously shipped `Hjg.Pngcs` surface.                                                                                | Refresh or remove the baseline only as part of an intentional compatibility-change release.                                                 |
-| `Memoization` package validation                          | `src/public/lib/Memoization/Memoization.csproj`: `EnablePackageValidation=true`, `PackageValidationBaselineVersion=1.0.0`                                                                                                                        | This baseline also predates the migration and protects an already-published package contract.                                                                                       | Refresh the baseline when the next planned compatibility boundary changes.                                                                  |
 | `DedupChangeExtensions` compatibility warning suppression | `src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/MicrosoftExtensions.Options.DedupChangeExtensions.csproj`: `NoWarn+=SYSLIB0011` for targets compatible with `net9.0`                                                           | The library depends on the out-of-band formatter for those targets. A .NET 10 or .NET 11 consumer must opt in at the application level to call the current serialization-based API. | Replace the serialization path in [#1793](https://github.com/hcoona/three/issues/1793).                                                     |
 | Public library test analyzer suppressions                 | Three logging test files suppress `CA1848` while exercising the logging extension methods. Four test projects suppress `CA1707` for their existing underscore-delimited test names. The xUnit v2 logging project sets `MSTestAnalysisMode=None`. | Keep analyzer exceptions with the tests that use those conventions or APIs.                                                                                                         | Remove each exception when its local test convention or analyzer requirement changes.                                                       |
 
@@ -58,7 +69,7 @@ The retained project exceptions include:
 - `Hjg.Pngcs` and its manual test app keep `AnalysisMode=Minimum` and remove `StyleCop.Analyzers`. Its distinct GPL source, Apache upstream, and LGPL package notices are recorded in [NOTICE](../../src/public/lib/Hjg.Pngcs/NOTICE).
 - `Memoization.Generators` still keeps `NoWarn+=SA0001`.
 - `MicrosoftExtensions.Options.DedupChangeExtensions` still keeps `NoWarn+=SYSLIB0011` on `net10.0`/`net11.0` while its BinaryFormatter replacement is tracked in #1793.
-- Package-validation baselines and the tracked `.editorconfig-checker.json` / `.typos.toml` carve-outs remain local until their dedicated cleanup work lands.
+- The tracked `.editorconfig-checker.json` / `.typos.toml` carve-outs remain local until their dedicated cleanup work lands.
 
 ## Project-local API design suppressions (`Hcoona.Nanopass`)
 

@@ -8,9 +8,7 @@
 
     <IsAotCompatible Condition="$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</IsAotCompatible>
 
-    <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineName>Hjg.Pngcs</PackageValidationBaselineName>
-    <PackageValidationBaselineVersion>1.1.4</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>1.3.1</PackageValidationBaselineVersion>
 
     <!-- Downgrade Analysis Mode for Maintenance Project -->
     <AnalysisMode>Minimum</AnalysisMode>
