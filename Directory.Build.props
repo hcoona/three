@@ -7,8 +7,6 @@
     <TestingPlatformShowTestsFailure Condition="'$(TestingPlatformShowTestsFailure)' == ''">true</TestingPlatformShowTestsFailure>
     <ProduceReferenceAssembly Condition="'$(MSBuildProjectExtension)' == '.csproj'">true</ProduceReferenceAssembly>
     <Deterministic>true</Deterministic>
-    <!-- GitHub Actions parallel builds share one environment file. -->
-    <NBGV_SetCloudBuildVersionVars Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(NBGV_SetCloudBuildVersionVars)' == ''">false</NBGV_SetCloudBuildVersionVars>
     <RestorePackagesWithLockFile Condition="'$(RestorePackagesWithLockFile)' == '' and '$(MSBuildProjectExtension)' != '.proj'">true</RestorePackagesWithLockFile>
     <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' and ('$(TF_BUILD)' == 'true' or '$(ContinuousIntegrationBuild)' == 'true')">true</RestoreLockedMode>
     <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
@@ -33,7 +31,7 @@
 
   <ItemGroup>
     <GlobalPackageReference Include="DotNet.ReproducibleBuilds" Version="2.0.5" />
-    <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.10.94" />
+    <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.11.202-beta" />
     <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" />
   </ItemGroup>
 
