@@ -57,7 +57,10 @@ def test_package_manifest_uses_repository_nbgv_hatch_pattern() -> None:
     assert "version" not in manifest["project"]
     assert manifest["tool"]["hatch"]["version"] == {
         "source": "nbgv",
-        "nbgv": {"version-field": "SemVer2"},
+        "nbgv": {
+            "command": ["dotnet", "tool", "run", "nbgv"],
+            "version-field": "SemVer2",
+        },
     }
     assert manifest["tool"]["uv"]["sources"]["nbgv-python"] == {
         "workspace": True,
@@ -78,16 +81,13 @@ def test_built_wheel_uses_nbgv_version_metadata_not_fallback(
 ) -> None:
     """The actual wheel carries one valid NBGV version in name and metadata."""
     version_data = _get_version(PACKAGE_ROOT)
-    source_revision = version_data["GitCommitIdShort"]
     wheel_path = _build_wheel(WORKSPACE_ROOT, tmp_path)
     metadata = _read_wheel_metadata(wheel_path)
     metadata_version = metadata["Version"]
 
     assert metadata["Name"] == "azureauth-credprovider-keyring"
     assert metadata_version == wheel_path.name.split("-")[1]
-    assert metadata_version.startswith(version_data["SimpleVersion"])
-    if not version_data["PublicRelease"]:
-        assert f"g{source_revision}" in metadata_version
+    assert metadata_version == _wheel_version(version_data["SemVer2"])
     assert metadata_version != "0.0.0.dev0"
 
 

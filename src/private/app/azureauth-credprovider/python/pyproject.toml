@@ -29,6 +29,7 @@ packages = ["src/azureauth_credprovider_keyring"]
 source = "nbgv"
 
 [tool.hatch.version.nbgv]
+command = ["dotnet", "tool", "run", "nbgv"]
 version-field = "SemVer2"
 
 [tool.ruff]
