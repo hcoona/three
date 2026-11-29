@@ -17,7 +17,7 @@
 // OneDotNet. If not, see <https://www.gnu.org/licenses/>.
 
 using System;
-using System.Collections.Concurrent;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -292,12 +292,10 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
     }
 
     [TestMethod]
-    public async Task ConcurrentHeartbeatsQueriesAndResets_MaintainLinearizabilityAndAvailability()
+    public Task ConcurrentHeartbeatsAndQueries_PreserveAvailability()
     {
-        // Phase 1: Under steady healthy heartbeats without resets, concurrent readers
-        // synchronized via a Barrier must never observe torn state or false unavailability.
-        var healthyClock = new FakeTimeProvider();
-        var healthyDetector = new PhiAccrualFailureDetector(
+        var clock = new FakeTimeProvider();
+        var detector = new PhiAccrualFailureDetector(
             new PhiAccrualFailureDetectorOptions
             {
                 Threshold = 8.0,
@@ -305,263 +303,191 @@ public sealed class PhiAccrualFailureDetectorScenarioTests(TestContext testConte
                 MinStandardDeviation = TimeSpan.FromMilliseconds(20),
                 InitialHeartbeatEstimate = TimeSpan.FromMilliseconds(50),
             },
-            healthyClock);
-        healthyDetector.RecordHeartbeat();
+            clock);
+        detector.RecordHeartbeat();
 
-        var failures = new ConcurrentQueue<string>();
-        const int readerCount = 4;
-        using var healthyCts = CancellationTokenSource.CreateLinkedTokenSource(
-            testContext.CancellationToken);
-        healthyCts.CancelAfter(TimeSpan.FromSeconds(15));
-        var healthyToken = healthyCts.Token;
+        return RunConcurrentBatches(
+            write: step =>
+            {
+                clock.Advance(TimeSpan.FromMilliseconds(10 + (step % 5)));
+                detector.RecordHeartbeat();
+            },
+            read: () =>
+            {
+                var snapshot = detector.Evaluate();
+                Assert.IsTrue(snapshot.IsMonitoring);
+                Assert.IsTrue(snapshot.Elapsed >= TimeSpan.Zero);
+                Assert.IsTrue(double.IsFinite(snapshot.Phi) && snapshot.Phi >= 0.0
+                    && snapshot.Phi < detector.Threshold, $"Unexpected snapshot: {snapshot}");
+                Assert.IsTrue(snapshot.IsAvailable);
 
-        using var startBarrier = new Barrier(readerCount + 1);
-        var healthyWriteSeq = 0;
-        var healthyOverlappedReaders = 0;
-        var healthyReads = 0L;
-        var healthyDone = 0;
+                var phi = detector.GetPhi();
+                Assert.IsTrue(double.IsFinite(phi) && phi >= 0.0 && phi < detector.Threshold,
+                    $"Unexpected scalar phi: {phi}");
+                Assert.IsTrue(detector.IsAvailable());
+            });
+    }
 
-        var healthyWriter = Task.Run(
-            () =>
+    [TestMethod]
+    public Task ConcurrentHeartbeatsResetsAndQueries_PreserveSnapshotInvariants()
+    {
+        var clock = new FakeTimeProvider();
+        var detector = new PhiAccrualFailureDetector(
+            new PhiAccrualFailureDetectorOptions { Threshold = 8.0, MaxSampleSize = 32 },
+            clock);
+
+        return RunConcurrentBatches(
+            write: step =>
+            {
+                clock.Advance(TimeSpan.FromMilliseconds(10 + (step % 7)));
+                detector.RecordHeartbeat();
+                if (step % 37 == 0)
+                {
+                    detector.Reset();
+                }
+            },
+            read: () =>
+            {
+                var snapshot = detector.Evaluate();
+                Assert.IsTrue(!double.IsNaN(snapshot.Phi) && snapshot.Phi >= 0.0,
+                    $"Unexpected phi: {snapshot}");
+                Assert.AreEqual(snapshot.Phi < detector.Threshold, snapshot.IsAvailable);
+                Assert.AreEqual(snapshot.Elapsed.HasValue, snapshot.IsMonitoring);
+                if (snapshot.IsMonitoring)
+                {
+                    Assert.IsTrue(snapshot.Elapsed >= TimeSpan.Zero);
+                }
+                else
+                {
+                    Assert.AreEqual(0.0, snapshot.Phi);
+                    Assert.AreEqual(default, snapshot.Statistics);
+                }
+
+                var stats = snapshot.Statistics;
+                Assert.IsTrue(stats.SampleCount is >= 0 and <= 32
+                    && stats.Mean >= TimeSpan.Zero && stats.StandardDeviation >= TimeSpan.Zero,
+                    $"Invalid statistics: {stats}");
+            });
+    }
+
+    private async Task RunConcurrentBatches(Action<int> write, Action read)
+    {
+        const int workerCount = 5;
+        const int batchCount = 20;
+        const int operationsPerBatch = 100;
+        var deadline = TimeSpan.FromSeconds(15);
+        var stages = new string?[workerCount];
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(testContext.CancellationToken);
+        var token = cancellation.Token;
+        var barrier = new Barrier(workerCount, phase =>
+        {
+            if (phase.CurrentPhaseNumber == 0)
+            {
+                cancellation.CancelAfter(deadline);
+            }
+        });
+
+        void WaitAtBarrier(int worker, string stage)
+        {
+            Volatile.Write(ref stages[worker], stage);
+            barrier.SignalAndWait(token);
+        }
+
+        string Progress() => string.Join(", ", Enumerable.Range(0, workerCount)
+            .Select(worker => $"{WorkerName(worker)}: {Volatile.Read(ref stages[worker]) ?? "queued"}"));
+
+        static string WorkerName(int worker) => worker == 0 ? "writer" : $"reader {worker}";
+
+        void RunWorker(int worker)
+        {
+            Action<int> runOperation = worker == 0 ? write : _ => read();
+            WaitAtBarrier(worker, "waiting for workers");
+            for (var batch = 1; batch <= batchCount; batch++)
+            {
+                // Each reader observes the detector on both sides of every write batch.
+                // The work between the gates is free to interleave on the dedicated workers.
+                if (worker != 0)
+                {
+                    read();
+                }
+
+                WaitAtBarrier(worker, $"batch {batch}: ready");
+                Volatile.Write(ref stages[worker], $"batch {batch}: working");
+                for (var operation = 1; operation <= operationsPerBatch; operation++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    runOperation(((batch - 1) * operationsPerBatch) + operation);
+                }
+
+                WaitAtBarrier(worker, $"batch {batch}: finished");
+                if (worker != 0)
+                {
+                    read();
+                }
+            }
+
+            Volatile.Write(ref stages[worker], "done");
+        }
+
+        Task StartWorker(int worker)
+        {
+            var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var thread = new Thread(() =>
             {
                 try
                 {
-                    startBarrier.SignalAndWait(healthyToken);
-                    var step = 0;
-                    while (step < 2_000
-                        || Volatile.Read(ref healthyOverlappedReaders) < readerCount)
-                    {
-                        healthyToken.ThrowIfCancellationRequested();
-                        healthyClock.Advance(TimeSpan.FromMilliseconds(10 + (step % 5)));
-                        healthyDetector.RecordHeartbeat();
-                        step++;
-                        Volatile.Write(ref healthyWriteSeq, step);
-                    }
+                    RunWorker(worker);
+                    result.SetResult();
                 }
-                catch
+                catch (Exception exception)
                 {
-                    healthyCts.Cancel();
-                    throw;
+                    cancellation.Cancel();
+                    result.SetException(new InvalidOperationException(
+                        $"{WorkerName(worker)} failed. Worker progress: {Progress()}", exception));
                 }
-                finally
-                {
-                    Volatile.Write(ref healthyDone, 1);
-                }
-            },
-            healthyToken);
+            })
+            {
+                IsBackground = true,
+                Name = $"Phi scenario {WorkerName(worker)}",
+            };
+            try
+            {
+                thread.Start();
+            }
+            catch (Exception exception)
+            {
+                cancellation.Cancel();
+                result.SetException(new InvalidOperationException(
+                    $"Could not start {WorkerName(worker)}.", exception));
+            }
 
-        var healthyReaders = new Task[readerCount];
-        for (var r = 0; r < healthyReaders.Length; r++)
-        {
-            healthyReaders[r] = Task.Run(
-                () =>
-                {
-                    try
-                    {
-                        startBarrier.SignalAndWait(healthyToken);
-                        var firstObservedWrite = 0;
-                        var overlappedReads = 0L;
-                        var markedOverlapped = false;
-                        while (Volatile.Read(ref healthyDone) == 0 || !markedOverlapped)
-                        {
-                            healthyToken.ThrowIfCancellationRequested();
-                            var observedWrite = Volatile.Read(ref healthyWriteSeq);
-                            var snapshot = healthyDetector.Evaluate();
-                            var phi = healthyDetector.GetPhi();
-                            var available = healthyDetector.IsAvailable();
-                            if (!snapshot.IsMonitoring
-                                || snapshot.Elapsed is not { } elapsed
-                                || elapsed < TimeSpan.Zero
-                                || !double.IsFinite(snapshot.Phi)
-                                || snapshot.Phi < 0.0
-                                || snapshot.Phi >= 8.0
-                                || !snapshot.IsAvailable
-                                || !double.IsFinite(phi)
-                                || phi < 0.0
-                                || phi >= 8.0
-                                || !available)
-                            {
-                                failures.Enqueue(
-                                    $"Healthy read failed: snapshot={snapshot}, "
-                                    + $"phi={phi}, available={available}");
-                            }
-
-                            if (observedWrite >= 1)
-                            {
-                                if (firstObservedWrite == 0)
-                                {
-                                    firstObservedWrite = observedWrite;
-                                }
-
-                                overlappedReads++;
-                                if (!markedOverlapped
-                                    && overlappedReads >= 200
-                                    && Volatile.Read(ref healthyWriteSeq) > firstObservedWrite)
-                                {
-                                    markedOverlapped = true;
-                                    _ = Interlocked.Increment(ref healthyOverlappedReaders);
-                                }
-                            }
-                        }
-
-                        _ = Interlocked.Add(ref healthyReads, overlappedReads);
-                    }
-                    catch
-                    {
-                        healthyCts.Cancel();
-                        throw;
-                    }
-                },
-                healthyToken);
+            return result.Task;
         }
 
-        await Task.WhenAll(healthyWriter, Task.WhenAll(healthyReaders)).ConfigureAwait(false);
-        Assert.AreEqual(readerCount, healthyOverlappedReaders);
-        Assert.IsGreaterThanOrEqualTo(readerCount * 200L, healthyReads);
-
-        // Phase 2: Concurrent RecordHeartbeat + Reset + Evaluate never tear cross-field invariants.
-        var resetClock = new FakeTimeProvider();
-        var resetDetector = new PhiAccrualFailureDetector(
-            new PhiAccrualFailureDetectorOptions
-            {
-                Threshold = 8.0,
-                MaxSampleSize = 32,
-            },
-            resetClock);
-
-        using var resetCts = CancellationTokenSource.CreateLinkedTokenSource(
-            testContext.CancellationToken);
-        resetCts.CancelAfter(TimeSpan.FromSeconds(15));
-        var resetToken = resetCts.Token;
-
-        using var resetBarrier = new Barrier(readerCount + 1);
-        var resetWriteSeq = 0;
-        var resetEpochSeq = 0;
-        var resetOverlappedReaders = 0;
-        var resetReads = 0L;
-        var resetDone = 0;
-
-        var resetWriter = Task.Run(
-            () =>
-            {
-                try
-                {
-                    resetBarrier.SignalAndWait(resetToken);
-                    var step = 1;
-                    while (step <= 2_000
-                        || Volatile.Read(ref resetEpochSeq) < 20
-                        || Volatile.Read(ref resetOverlappedReaders) < readerCount)
-                    {
-                        resetToken.ThrowIfCancellationRequested();
-                        resetClock.Advance(TimeSpan.FromMilliseconds(10 + (step % 7)));
-                        resetDetector.RecordHeartbeat();
-                        Volatile.Write(ref resetWriteSeq, step);
-                        if (step % 37 == 0)
-                        {
-                            resetDetector.Reset();
-                            _ = Interlocked.Increment(ref resetEpochSeq);
-                        }
-
-                        step++;
-                    }
-                }
-                catch
-                {
-                    resetCts.Cancel();
-                    throw;
-                }
-                finally
-                {
-                    Volatile.Write(ref resetDone, 1);
-                }
-            },
-            resetToken);
-
-        var resetReaders = new Task[readerCount];
-        for (var r = 0; r < resetReaders.Length; r++)
+        async Task FinishWorkersAsync(Task workers)
         {
-            resetReaders[r] = Task.Run(
-                () =>
-                {
-                    try
-                    {
-                        resetBarrier.SignalAndWait(resetToken);
-                        var firstObservedWrite = 0;
-                        var firstObservedReset = -1;
-                        var overlappedReads = 0L;
-                        var markedOverlapped = false;
-                        while (Volatile.Read(ref resetDone) == 0 || !markedOverlapped)
-                        {
-                            resetToken.ThrowIfCancellationRequested();
-                            var observedWrite = Volatile.Read(ref resetWriteSeq);
-                            var observedReset = Volatile.Read(ref resetEpochSeq);
-                            var snapshot = resetDetector.Evaluate();
-
-                            if (double.IsNaN(snapshot.Phi)
-                                || snapshot.Phi < 0.0
-                                || snapshot.IsAvailable != (snapshot.Phi < resetDetector.Threshold)
-                                || snapshot.IsMonitoring != snapshot.Elapsed.HasValue)
-                            {
-                                failures.Enqueue($"Torn snapshot observed: {snapshot}");
-                            }
-
-                            if (!snapshot.IsMonitoring
-                                && (snapshot.Phi != 0.0
-                                    || !snapshot.IsAvailable
-                                    || snapshot.Statistics != default))
-                            {
-                                failures.Enqueue($"Non-zero idle snapshot observed: {snapshot}");
-                            }
-
-                            if (snapshot.IsMonitoring && snapshot.Elapsed!.Value < TimeSpan.Zero)
-                            {
-                                failures.Enqueue($"Negative elapsed observed: {snapshot}");
-                            }
-
-                            var stats = snapshot.Statistics;
-                            if (stats.SampleCount < 0
-                                || stats.SampleCount > 32
-                                || stats.Mean < TimeSpan.Zero
-                                || stats.StandardDeviation < TimeSpan.Zero)
-                            {
-                                failures.Enqueue($"Invalid statistics observed: {stats}");
-                            }
-
-                            if (observedWrite >= 1)
-                            {
-                                if (firstObservedWrite == 0)
-                                {
-                                    firstObservedWrite = observedWrite;
-                                    firstObservedReset = observedReset;
-                                }
-
-                                overlappedReads++;
-                                if (!markedOverlapped
-                                    && overlappedReads >= 200
-                                    && Volatile.Read(ref resetWriteSeq) > firstObservedWrite
-                                    && Volatile.Read(ref resetEpochSeq) > firstObservedReset)
-                                {
-                                    markedOverlapped = true;
-                                    _ = Interlocked.Increment(ref resetOverlappedReaders);
-                                }
-                            }
-                        }
-
-                        _ = Interlocked.Add(ref resetReads, overlappedReads);
-                    }
-                    catch
-                    {
-                        resetCts.Cancel();
-                        throw;
-                    }
-                },
-                resetToken);
+            using (cancellation)
+            using (barrier)
+            {
+                await workers.ConfigureAwait(false);
+            }
         }
 
-        await Task.WhenAll(resetWriter, Task.WhenAll(resetReaders)).ConfigureAwait(false);
-        Assert.AreEqual(readerCount, resetOverlappedReaders);
-        Assert.IsGreaterThanOrEqualTo(readerCount * 200L, resetReads);
-        Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
+        cancellation.CancelAfter(deadline);
+        var completion = Task.WhenAll(Enumerable.Range(0, workerCount).Select(StartWorker));
+        try
+        {
+            await FinishWorkersAsync(completion)
+                .WaitAsync(deadline + deadline + TimeSpan.FromSeconds(5), testContext.CancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            // Keep every worker failure, including the original fault that canceled its peers.
+            throw new InvalidOperationException(
+                $"Concurrent scenario failed. Worker progress: {Progress()}",
+                completion.Exception ?? exception);
+        }
     }
 
     [TestMethod]
