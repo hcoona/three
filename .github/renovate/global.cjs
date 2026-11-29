@@ -7,6 +7,7 @@ module.exports = {
   allowedCommands: [
     String.raw`^pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts\.ps1$`,
     String.raw`^pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor\.ps1 -RefreshPinnedIntegrity$`,
+    String.raw`^pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/script/New-ThirdPartyNotices\.ps1 -SvgEditOnly$`,
     String.raw`^mise -C eng/dotnet-frameworks lock --platform linux-x64,windows-x64 dotnet$`,
     String.raw`^mise install --locked pnpm$`,
     String.raw`^mise run --skip-tools --force update-pnpm-lockfiles$`,

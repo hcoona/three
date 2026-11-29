@@ -123,15 +123,20 @@
       "automerge": true
     },
     {
-      "description": "Refresh the bundled svgedit integrity when its pinned version changes.",
+      "description": "Refresh the bundled svgedit integrity and attribution for manual review when its pinned version changes.",
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1"],
       "matchDepNames": ["svgedit"],
+      "automerge": false,
       "postUpgradeTasks": {
         "commands": [
-          "pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1 -RefreshPinnedIntegrity"
+          "pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1 -RefreshPinnedIntegrity",
+          "pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/script/New-ThirdPartyNotices.ps1 -SvgEditOnly"
         ],
-        "fileFilters": ["src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1"],
+        "fileFilters": [
+          "src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1",
+          "src/public/app/ImageOcclusionEditor/THIRD-PARTY-NOTICES.TXT"
+        ],
         "executionMode": "branch"
       }
     },
