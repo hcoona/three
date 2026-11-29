@@ -22,23 +22,20 @@ for when a grant is needed and how it ends.
   [architecture](../src/private/app/lite-agensh/docs/architecture.md),
   [implementation contracts](../src/private/app/lite-agensh/docs/implementation-contracts.md),
   [migration map](../src/private/app/lite-agensh/docs/upstream-migration.md),
-  and [validation basis](../src/private/app/lite-agensh/docs/validation.md):
-  (1) specify and `TLC`-verify LiteAgensh's concurrent kernel in TLA+
-  (`src/private/app/lite-agensh/specs/`) across per-worker event dispatch and
-  tool-boundary notice piggybacking, optimistic Git worktree CAS integration,
-  and single-coordinator run/cohort lifecycle; (2) contract LiteAgensh's CLI,
-  configuration schema, and owning records onto equal-peer core primitives
-  (`Tasks`, `Messages`, `Typed Shared Board`, and `Git Worktree CAS Integration`
-  with configured checks and optional peer/protected-path review) plus per-run
-  wall-clock and native SDK soft-credit guardrails—retiring `campaignLedgerPath`,
-  `calibrate`, `reconcile`, pre-dispatch cancellation proofs, compaction-fenced
-  credit windows, SQLite contention sidecars, `planningSeconds`, `HealthGate`,
-  and superseded operational protocols; and (3) rewrite the C# runtime and
-  controlled scenario/invariant suite from the verified model across
-  self-consistent stacked pull requests.
+  and [validation basis](../src/private/app/lite-agensh/docs/validation.md),
+  replace the v1 executable, configuration and tests together with the v2
+  equal-peer runtime. Derive the implementation from the TLA+ organization,
+  causal stream, Git integration and epoch/scope protocols. Check finite
+  configurations with TLC, prove refinement obligations with TLAPS, and
+  connect the concrete state transitions to C# contracts checked through
+  PAL-CS and Pulse/F*. Record the scope and assumptions of each proof.
+- **Permitted effects:** Routine local and CI builds, model checking, proofs
+  and controlled scenarios. The verification toolchain may use pinned public
+  TLAPS, PAL-CS and F*/Pulse tools and their build prerequisites, including
+  the C# annotations required for the verified components.
 - **Exclusions and closure:** No paid native model calls, live audit execution
   under [Issue #1552](https://github.com/hcoona/three/issues/1552), reopening or
-  deletion of retained historical ledgers, new external dependencies, central
+  deletion of retained historical ledgers, other new external dependencies, central
   task schedulers, alternate agent backends, or release/credential/access
   changes. Merge this authorization before substantive contract or code pull
   requests; retain applicable independent reviews, `GOV-011` disposition,
