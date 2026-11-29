@@ -31,21 +31,30 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkOFFS : PngChunkSingle
     {
+        /// <summary>
+        /// Chunk type identifier (<c>oFFs</c>).
+        /// </summary>
         public const string ID = "oFFs";
 
         private long posX;
         private long posY;
         private int units; // 0: pixel 1:micrometer
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkOFFS"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkOFFS(ImageInfo info)
             : base(ID, info) { }
 
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(9, true);
@@ -55,6 +64,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 9)
@@ -68,6 +78,7 @@ namespace Hjg.Pngcs.Chunks
             units = PngHelperInternal.ReadInt1fromByte(c.Data, 8);
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkOFFS otherx = (PngChunkOFFS)other;
@@ -77,38 +88,54 @@ namespace Hjg.Pngcs.Chunks
         }
 
         /// <summary>
-        /// 0: pixel, 1:micrometer
+        /// Gets the unit specifier (0: pixel, 1: micrometer).
         /// </summary>
-        /// <returns></returns>
+        /// <returns>The unit specifier.</returns>
         public int GetUnits()
         {
             return units;
         }
 
         /// <summary>
-        /// 0: pixel, 1:micrometer
+        /// Sets the unit specifier (0: pixel, 1: micrometer).
         /// </summary>
-        /// <param name="units"></param>
+        /// <param name="units">The unit specifier.</param>
         public void SetUnits(int units)
         {
             this.units = units;
         }
 
+        /// <summary>
+        /// Gets the X position offset.
+        /// </summary>
+        /// <returns>The X offset.</returns>
         public long GetPosX()
         {
             return posX;
         }
 
+        /// <summary>
+        /// Sets the X position offset.
+        /// </summary>
+        /// <param name="posX">The X offset.</param>
         public void SetPosX(long posX)
         {
             this.posX = posX;
         }
 
+        /// <summary>
+        /// Gets the Y position offset.
+        /// </summary>
+        /// <returns>The Y offset.</returns>
         public long GetPosY()
         {
             return posY;
         }
 
+        /// <summary>
+        /// Sets the Y position offset.
+        /// </summary>
+        /// <param name="posY">The Y offset.</param>
         public void SetPosY(long posY)
         {
             this.posY = posY;

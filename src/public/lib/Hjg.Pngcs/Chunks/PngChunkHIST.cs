@@ -35,18 +35,27 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkHIST : PngChunkSingle
     {
+        /// <summary>
+        /// Chunk type identifier (<c>hIST</c>).
+        /// </summary>
         public readonly static string ID = ChunkHelper.hIST;
 
         private int[] hist = Array.Empty<int>(); // should have same lenght as palette
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkHIST"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkHIST(ImageInfo info)
             : base(ID, info) { }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.AFTER_PLTE_BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -61,6 +70,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (!ImgInfo.Indexed)
@@ -73,6 +83,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkHIST otherx = (PngChunkHIST)other;
@@ -80,14 +91,21 @@ namespace Hjg.Pngcs.Chunks
             Array.Copy((Array)(otherx.hist), 0, (Array)(this.hist), 0, otherx.hist.Length);
         }
 
+        /// <summary>
+        /// Gets the histogram frequencies for each palette entry.
+        /// </summary>
+        /// <returns>An array of usage frequencies corresponding to palette entries.</returns>
         public int[] GetHist()
         {
             return hist;
         }
+
         /// <summary>
-        /// should have same length as palette
+        /// Sets the histogram frequencies; should have the same length as the palette.
         /// </summary>
-        /// <param name="hist"></param>
+        /// <param name="hist">
+        /// An array of usage frequencies corresponding to palette entries.
+        /// </param>
         public void SetHist(int[] hist)
         {
             this.hist = hist;

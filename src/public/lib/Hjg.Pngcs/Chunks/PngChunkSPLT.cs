@@ -34,6 +34,9 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkSPLT : PngChunkMultiple
     {
+        /// <summary>
+        /// Chunk type identifier (<c>sPLT</c>).
+        /// </summary>
         public const string ID = ChunkHelper.sPLT;
         /// <summary>
         /// Must be unique in image
@@ -48,6 +51,10 @@ namespace Hjg.Pngcs.Chunks
         /// </summary>
         public int[] Palette { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkSPLT"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkSPLT(ImageInfo info)
             : base(ID, info)
         {
@@ -55,10 +62,12 @@ namespace Hjg.Pngcs.Chunks
         }
 
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_IDAT;
         }
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             MemoryStream ba = new MemoryStream();
@@ -83,6 +92,7 @@ namespace Hjg.Pngcs.Chunks
             return chunk;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             int t = -1;
@@ -133,6 +143,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkSPLT otherx = (PngChunkSPLT)other;
@@ -143,6 +154,10 @@ namespace Hjg.Pngcs.Chunks
 
         }
 
+        /// <summary>
+        /// Gets the number of palette entries.
+        /// </summary>
+        /// <returns>The number of entries in <see cref="Palette"/>.</returns>
         public int GetNentries()
         {
             return Palette.Length / 5;

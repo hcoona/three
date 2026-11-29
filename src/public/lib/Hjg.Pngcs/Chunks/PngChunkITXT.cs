@@ -32,17 +32,25 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkITXT : PngChunkTextVar
     {
+        /// <summary>
+        /// Chunk type identifier (<c>iTXt</c>).
+        /// </summary>
         public const string ID = ChunkHelper.iTXt;
 
         private bool compressed = false;
         private string langTag = "";
         private string translatedTag = "";
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkITXT"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkITXT(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             if (key.Length == 0)
@@ -68,6 +76,7 @@ namespace Hjg.Pngcs.Chunks
             return chunk;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             int nullsFound = 0;
@@ -105,6 +114,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkITXT otherx = (PngChunkITXT)other;
@@ -115,31 +125,56 @@ namespace Hjg.Pngcs.Chunks
             translatedTag = otherx.translatedTag;
         }
 
+        /// <summary>
+        /// Gets whether the text payload is compressed.
+        /// </summary>
+        /// <returns><c>true</c> if compressed; otherwise, <c>false</c>.</returns>
         public bool IsCompressed()
         {
             return compressed;
         }
 
+        /// <summary>
+        /// Sets whether the text payload is compressed.
+        /// </summary>
+        /// <param name="compressed"><c>true</c> to compress the text payload; otherwise,
+        /// <c>false</c>.</param>
         public void SetCompressed(bool compressed)
         {
             this.compressed = compressed;
         }
 
+        /// <summary>
+        /// Gets the language tag for the text.
+        /// </summary>
+        /// <returns>The language tag string.</returns>
         public string GetLangtag()
         {
             return langTag;
         }
 
+        /// <summary>
+        /// Sets the language tag for the text.
+        /// </summary>
+        /// <param name="langtag">The language tag string.</param>
         public void SetLangtag(string langtag)
         {
             this.langTag = langtag;
         }
 
+        /// <summary>
+        /// Gets the translated keyword.
+        /// </summary>
+        /// <returns>The translated keyword string.</returns>
         public string GetTranslatedTag()
         {
             return translatedTag;
         }
 
+        /// <summary>
+        /// Sets the translated keyword.
+        /// </summary>
+        /// <param name="translatedTag">The translated keyword string.</param>
         public void SetTranslatedTag(string translatedTag)
         {
             this.translatedTag = translatedTag;

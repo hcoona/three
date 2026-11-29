@@ -31,6 +31,9 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkSTER : PngChunkSingle
     {
+        /// <summary>
+        /// Chunk type identifier (<c>sTER</c>).
+        /// </summary>
         public const string ID = "sTER";
 
         /// <summary>
@@ -38,15 +41,21 @@ namespace Hjg.Pngcs.Chunks
         /// </summary>
         public byte Mode { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkSTER"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkSTER(ImageInfo info)
             : base(ID, info) { }
 
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(1, true);
@@ -54,6 +63,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 1)
@@ -61,6 +71,7 @@ namespace Hjg.Pngcs.Chunks
             Mode = c.Data[0];
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkSTER otherx = (PngChunkSTER)other;

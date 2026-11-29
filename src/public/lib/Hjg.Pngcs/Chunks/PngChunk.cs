@@ -77,7 +77,15 @@ namespace Hjg.Pngcs.Chunks
         /// </summary>
         public int ChunkGroup { get; set; }
 
+        /// <summary>
+        /// Gets or sets the chunk data length in bytes (informational, for read chunks).
+        /// </summary>
         public int Length { get; set; } // merely informational, for read chunks
+
+        /// <summary>
+        /// Gets or sets the byte offset of the chunk in the stream (informational, for read
+        /// chunks).
+        /// </summary>
         public long Offset { get; set; } // merely informational, for read chunks
 
         /// <summary>
@@ -263,13 +271,27 @@ namespace Hjg.Pngcs.Chunks
             return chunk;
         }
 
+        /// <summary>
+        /// Creates an empty <see cref="ChunkRaw"/> with this chunk's identifier and the specified
+        /// length.
+        /// </summary>
+        /// <param name="len">The data length in bytes.</param>
+        /// <param name="alloc"><c>true</c> to allocate the data buffer immediately; otherwise,
+        /// <c>false</c>.</param>
+        /// <returns>A new <see cref="ChunkRaw"/> instance.</returns>
         public ChunkRaw createEmptyChunk(int len, bool alloc)
         {
             ChunkRaw c = new ChunkRaw(len, ChunkHelper.ToBytes(Id), alloc);
             return c;
         }
 
-        /* @SuppressWarnings("unchecked")*/
+        /// <summary>
+        /// Creates a copy of the specified chunk for the given image information.
+        /// </summary>
+        /// <typeparam name="T">The chunk type.</typeparam>
+        /// <param name="chunk">The source chunk to clone.</param>
+        /// <param name="info">The target image information.</param>
+        /// <returns>A cloned instance of <typeparamref name="T"/>.</returns>
         public static T CloneChunk<T>(T chunk, ImageInfo info) where T : PngChunk
         {
             PngChunk cn = FactoryFromId(chunk.Id, info);

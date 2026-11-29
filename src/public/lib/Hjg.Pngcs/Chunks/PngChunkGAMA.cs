@@ -31,20 +31,27 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkGAMA : PngChunkSingle
     {
+        /// <summary>Chunk ID ("gAMA").</summary>
         public const string ID = ChunkHelper.gAMA;
 
         private double gamma;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkGAMA"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkGAMA(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_PLTE_AND_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(4, true);
@@ -53,6 +60,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 4)
@@ -61,16 +69,25 @@ namespace Hjg.Pngcs.Chunks
             gamma = ((double)g) / 100000.0d;
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             gamma = ((PngChunkGAMA)other).gamma;
         }
 
+        /// <summary>
+        /// Gets the image gamma value.
+        /// </summary>
+        /// <returns>The gamma value.</returns>
         public double GetGamma()
         {
             return gamma;
         }
 
+        /// <summary>
+        /// Sets the image gamma value.
+        /// </summary>
+        /// <param name="gamma">The gamma value.</param>
         public void SetGamma(double gamma)
         {
             this.gamma = gamma;

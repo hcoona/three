@@ -31,6 +31,7 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkBKGD : PngChunkSingle
     {
+        /// <summary>Chunk ID ("bKGD").</summary>
         public const string ID = ChunkHelper.bKGD;
 
         // this chunk structure depends on the image type
@@ -39,15 +40,22 @@ namespace Hjg.Pngcs.Chunks
         private int red, green, blue;
         private int paletteIndex;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkBKGD"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkBKGD(ImageInfo info)
             : base(ID, info)
         {
         }
+
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.AFTER_PLTE_BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -71,6 +79,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (ImgInfo.Greyscale)
@@ -89,6 +98,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkBKGD otherx = (PngChunkBKGD)other;

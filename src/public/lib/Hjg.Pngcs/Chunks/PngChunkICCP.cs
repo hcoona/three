@@ -34,23 +34,30 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkICCP : PngChunkSingle
     {
+        /// <summary>Chunk ID ("iCCP").</summary>
         public const string ID = ChunkHelper.iCCP;
 
         private string profileName;
 
         private byte[] compressedProfile;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkICCP"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkICCP(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_PLTE_AND_IDAT;
         }
 
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(profileName.Length + compressedProfile.Length + 2, true);
@@ -61,6 +68,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             int pos0 = ChunkHelper.PosNullByte(c.Data);
@@ -73,6 +81,7 @@ namespace Hjg.Pngcs.Chunks
             Array.Copy((Array)(c.Data), pos0 + 2, (Array)(compressedProfile), 0, compdatasize);
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkICCP otherx = (PngChunkICCP)other;
@@ -104,6 +113,10 @@ namespace Hjg.Pngcs.Chunks
         }
 
 
+        /// <summary>
+        /// Gets the ICC profile name.
+        /// </summary>
+        /// <returns>The profile name.</returns>
         public string GetProfileName()
         {
             return profileName;
@@ -118,6 +131,10 @@ namespace Hjg.Pngcs.Chunks
             return ChunkHelper.compressBytes(compressedProfile, false);
         }
 
+        /// <summary>
+        /// Gets the uncompressed ICC profile decoded as a Latin-1 string.
+        /// </summary>
+        /// <returns>The profile as a string.</returns>
         public string GetProfileAsString()
         {
             return ChunkHelper.ToString(GetProfile());

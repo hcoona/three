@@ -31,29 +31,44 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkSRGB : PngChunkSingle
     {
+        /// <summary>Chunk ID ("sRGB").</summary>
         public const string ID = ChunkHelper.sRGB;
 
         // CA1707: Identifiers should not contain underscores
         // Justification: Keep Public API compatibility
 #pragma warning disable CA1707
+        /// <summary>Perceptual rendering intent (0).</summary>
         public const int RENDER_INTENT_Perceptual = 0;
+
+        /// <summary>Relative colorimetric rendering intent (1).</summary>
         public const int RENDER_INTENT_Relative_colorimetric = 1;
+
+        /// <summary>Saturation rendering intent (2).</summary>
         public const int RENDER_INTENT_Saturation = 2;
+
+        /// <summary>Absolute colorimetric rendering intent (3).</summary>
         public const int RENDER_INTENT_Absolute_colorimetric = 3;
 #pragma warning restore CA1707
 
+        /// <summary>Gets or sets the sRGB rendering intent.</summary>
         public int Intent { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkSRGB"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkSRGB(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_PLTE_AND_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -62,6 +77,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 1)
@@ -70,6 +86,7 @@ namespace Hjg.Pngcs.Chunks
         }
 
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkSRGB otherx = (PngChunkSRGB)other;

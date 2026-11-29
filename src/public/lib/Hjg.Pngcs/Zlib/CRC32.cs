@@ -25,6 +25,9 @@
 namespace Hjg.Pngcs.Zlib
 {
 
+    /// <summary>
+    /// Computes CRC-32 checksums incrementally.
+    /// </summary>
     public class CRC32
     { // based on http://damieng.com/blog/2006/08/08/calculating_crc32_in_c_and_net
 
@@ -36,11 +39,21 @@ namespace Hjg.Pngcs.Zlib
         private uint seed;
         private uint[] table;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="CRC32"/> class
+        /// using the default polynomial and seed.
+        /// </summary>
         public CRC32()
             : this(defaultPolynomial, defaultSeed)
         {
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="CRC32"/> class
+        /// with the specified polynomial and seed.
+        /// </summary>
+        /// <param name="polynomial">The CRC-32 polynomial.</param>
+        /// <param name="seed">The initial hash seed value.</param>
         public CRC32(uint polynomial, uint seed)
         {
             table = InitializeTable(polynomial);
@@ -48,11 +61,21 @@ namespace Hjg.Pngcs.Zlib
             this.hash = seed;
         }
 
+        /// <summary>
+        /// Updates the checksum with all bytes from the specified buffer.
+        /// </summary>
+        /// <param name="buffer">The input byte array.</param>
         public void Update(byte[] buffer)
         {
             Update(buffer, 0, buffer.Length);
         }
 
+        /// <summary>
+        /// Updates the checksum with a range of bytes from the specified buffer.
+        /// </summary>
+        /// <param name="buffer">The input byte array.</param>
+        /// <param name="start">The zero-based starting index in <paramref name="buffer"/>.</param>
+        /// <param name="length">The number of bytes to process.</param>
         public void Update(byte[] buffer, int start, int length)
         {
             for (int i = 0, j = start; i < length; i++, j++)
@@ -64,11 +87,18 @@ namespace Hjg.Pngcs.Zlib
             }
         }
 
+        /// <summary>
+        /// Returns the computed CRC-32 checksum value.
+        /// </summary>
+        /// <returns>The 32-bit CRC checksum.</returns>
         public uint GetValue()
         {
             return ~hash;
         }
 
+        /// <summary>
+        /// Resets the checksum calculation to its initial seed state.
+        /// </summary>
         public void Reset()
         {
             this.hash = seed;

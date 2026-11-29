@@ -30,29 +30,38 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkIEND : PngChunkSingle
     {
+        /// <summary>Chunk ID ("IEND").</summary>
         public const string ID = ChunkHelper.IEND;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkIEND"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkIEND(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NA;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = new ChunkRaw(0, ChunkHelper.b_IEND, false);
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             // this is not used
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
         }

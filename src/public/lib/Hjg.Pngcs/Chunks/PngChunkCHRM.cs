@@ -31,6 +31,7 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkCHRM : PngChunkSingle
     {
+        /// <summary>Chunk ID ("cHRM").</summary>
         public const string ID = ChunkHelper.cHRM;
 
         private double whitex, whitey;
@@ -38,16 +39,22 @@ namespace Hjg.Pngcs.Chunks
         private double greenx, greeny;
         private double bluex, bluey;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkCHRM"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkCHRM(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.AFTER_PLTE_BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -63,6 +70,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 32)
@@ -77,6 +85,7 @@ namespace Hjg.Pngcs.Chunks
             bluey = PngHelperInternal.IntToDouble100000(PngHelperInternal.ReadInt4fromBytes(c.Data, 28));
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkCHRM otherx = (PngChunkCHRM)other;
@@ -90,6 +99,17 @@ namespace Hjg.Pngcs.Chunks
             bluey = otherx.bluey;
         }
 
+        /// <summary>
+        /// Sets the white point and primary chromaticity coordinates.
+        /// </summary>
+        /// <param name="whitex">The white point x coordinate.</param>
+        /// <param name="whitey">The white point y coordinate.</param>
+        /// <param name="redx">The red primary x coordinate.</param>
+        /// <param name="redy">The red primary y coordinate.</param>
+        /// <param name="greenx">The green primary x coordinate.</param>
+        /// <param name="greeny">The green primary y coordinate.</param>
+        /// <param name="bluex">The blue primary x coordinate.</param>
+        /// <param name="bluey">The blue primary y coordinate.</param>
         public void SetChromaticities(double whitex, double whitey, double redx, double redy, double greenx, double greeny,
                 double bluex, double bluey)
         {
@@ -103,6 +123,11 @@ namespace Hjg.Pngcs.Chunks
             this.bluey = bluey;
         }
 
+        /// <summary>
+        /// Gets the white point and primary chromaticity coordinates.
+        /// </summary>
+        /// <returns>An array of 8 values: [whitex, whitey, redx, redy, greenx, greeny, bluex,
+        /// bluey].</returns>
         public double[] GetChromaticities()
         {
             return new double[] { whitex, whitey, redx, redy, greenx, greeny, bluex, bluey };

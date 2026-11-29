@@ -35,6 +35,11 @@ namespace Hjg.Pngcs.Chunks
 
         private byte[] data;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkUNKNOWN"/> class.
+        /// </summary>
+        /// <param name="id">The four-character chunk type identifier.</param>
+        /// <param name="info">The image information.</param>
         public PngChunkUNKNOWN(string id, ImageInfo info)
             : base(id, info)
         {
@@ -46,12 +51,14 @@ namespace Hjg.Pngcs.Chunks
             Array.Copy(c.data, 0, data, 0, c.data.Length);
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NONE;
         }
 
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw p = createEmptyChunk(data.Length, false);
@@ -59,23 +66,31 @@ namespace Hjg.Pngcs.Chunks
             return p;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             data = c.Data;
         }
 
-        /* does not copy! */
+        /// <summary>
+        /// Gets the raw chunk data without copying.
+        /// </summary>
+        /// <returns>The raw chunk data bytes.</returns>
         public byte[] GetData()
         {
             return data;
         }
 
-        /* does not copy! */
+        /// <summary>
+        /// Sets the raw chunk data without copying.
+        /// </summary>
+        /// <param name="data0">The raw chunk data bytes.</param>
         public void SetData(byte[] data0)
         {
             this.data = data0;
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             // THIS SHOULD NOT BE CALLED IF ALREADY CLONED WITH COPY CONSTRUCTOR

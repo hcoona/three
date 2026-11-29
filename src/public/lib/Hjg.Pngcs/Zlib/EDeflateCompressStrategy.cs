@@ -24,11 +24,24 @@
 
 namespace Hjg.Pngcs.Zlib
 {
-    // DEFLATE compression strategy
+    /// <summary>
+    /// DEFLATE compression strategy options.
+    /// </summary>
     public enum EDeflateCompressStrategy
     {
+        /// <summary>
+        /// Strategy optimized for data produced by a PNG filter or predictor.
+        /// </summary>
         Filtered,
+
+        /// <summary>
+        /// Strategy that forces Huffman encoding only, without string matching.
+        /// </summary>
         Huffman,
+
+        /// <summary>
+        /// Default DEFLATE compression strategy.
+        /// </summary>
         Default
     }
 }

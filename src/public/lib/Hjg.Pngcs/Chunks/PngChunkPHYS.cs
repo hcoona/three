@@ -30,25 +30,42 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkPHYS : PngChunkSingle
     {
+        /// <summary>
+        /// Chunk type identifier (<c>pHYs</c>).
+        /// </summary>
         public const string ID = ChunkHelper.pHYs;
 
-        public long PixelsxUnitX { get; set; }
-        public long PixelsxUnitY { get; set; }
         /// <summary>
-        /// 0: unknown 1:metre
+        /// Gets or sets the pixels per unit on the X axis.
+        /// </summary>
+        public long PixelsxUnitX { get; set; }
+
+        /// <summary>
+        /// Gets or sets the pixels per unit on the Y axis.
+        /// </summary>
+        public long PixelsxUnitY { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unit specifier (0: unknown, 1: meter).
         /// </summary>
         public int Units { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkPHYS"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkPHYS(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_IDAT;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(9, true);
@@ -58,6 +75,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkPHYS otherx = (PngChunkPHYS)other;
@@ -66,6 +84,7 @@ namespace Hjg.Pngcs.Chunks
             this.Units = otherx.Units;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 9)
@@ -80,9 +99,10 @@ namespace Hjg.Pngcs.Chunks
         }
 
         /// <summary>
-        /// returns -1 if not in meters, or not equal
+        /// Gets the resolution in dots per inch (DPI), or -1 if units are not meters or X and Y
+        /// differ.
         /// </summary>
-        /// <returns></returns>
+        /// <returns>The DPI value, or -1 if unavailable or asymmetric.</returns>
         public double GetAsDpi()
         {
             if (Units != 1 || PixelsxUnitX != PixelsxUnitY)
@@ -91,9 +111,10 @@ namespace Hjg.Pngcs.Chunks
         }
 
         /// <summary>
-        /// returns -1 if the physicial unit is unknown
+        /// Gets the X and Y resolutions in dots per inch (DPI), or <c>{ -1, -1 }</c> if the
+        /// physical unit is unknown.
         /// </summary>
-        /// <returns></returns>
+        /// <returns>A two-element array containing the X and Y DPI values.</returns>
         public double[] GetAsDpi2()
         {
             if (Units != 1)
@@ -102,9 +123,9 @@ namespace Hjg.Pngcs.Chunks
         }
 
         /// <summary>
-        /// same in both directions
+        /// Sets the resolution in dots per inch (DPI) equally for both X and Y axes.
         /// </summary>
-        /// <param name="dpi"></param>
+        /// <param name="dpi">The resolution in dots per inch.</param>
         public void SetAsDpi(double dpi)
         {
             Units = 1;
@@ -112,6 +133,11 @@ namespace Hjg.Pngcs.Chunks
             PixelsxUnitY = PixelsxUnitX;
         }
 
+        /// <summary>
+        /// Sets the X and Y resolutions in dots per inch (DPI).
+        /// </summary>
+        /// <param name="dpix">The horizontal resolution in dots per inch.</param>
+        /// <param name="dpiy">The vertical resolution in dots per inch.</param>
         public void SetAsDpi2(double dpix, double dpiy)
         {
             Units = 1;

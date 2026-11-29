@@ -32,25 +32,46 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkIHDR : PngChunkSingle
     {
+        /// <summary>Chunk ID ("IHDR").</summary>
         public const string ID = ChunkHelper.IHDR;
+
+        /// <summary>Gets or sets the image width in pixels.</summary>
         public int Cols { get; set; }
+
+        /// <summary>Gets or sets the image height in pixels.</summary>
         public int Rows { get; set; }
+
+        /// <summary>Gets or sets the bit depth per channel.</summary>
         public int Bitspc { get; set; }
+
+        /// <summary>Gets or sets the PNG color type.</summary>
         public int Colormodel { get; set; }
+
+        /// <summary>Gets or sets the compression method.</summary>
         public int Compmeth { get; set; }
+
+        /// <summary>Gets or sets the filter method.</summary>
         public int Filmeth { get; set; }
+
+        /// <summary>Gets or sets the interlace method.</summary>
         public int Interlaced { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkIHDR"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkIHDR(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NA;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = new ChunkRaw(13, ChunkHelper.b_IHDR, true);
@@ -67,6 +88,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 13)
@@ -82,6 +104,7 @@ namespace Hjg.Pngcs.Chunks
             Interlaced = PngHelperInternal.ReadByte(st);
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkIHDR otherx = (PngChunkIHDR)other;

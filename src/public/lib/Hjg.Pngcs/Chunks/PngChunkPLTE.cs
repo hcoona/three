@@ -35,6 +35,7 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkPLTE : PngChunkSingle
     {
+        /// <summary>Chunk ID ("PLTE").</summary>
         public const string ID = ChunkHelper.PLTE;
 
         private int nentries = 0;
@@ -44,6 +45,10 @@ namespace Hjg.Pngcs.Chunks
         /// </summary>
         private int[] entries;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkPLTE"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkPLTE(ImageInfo info)
             : base(ID, info)
         {
@@ -51,11 +56,13 @@ namespace Hjg.Pngcs.Chunks
         }
 
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NA;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             int len = 3 * nentries;
@@ -71,6 +78,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             SetNentries(c.Len / 3);
@@ -81,6 +89,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkPLTE otherx = (PngChunkPLTE)other;
@@ -103,11 +112,22 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <summary>
+        /// Gets the number of palette entries.
+        /// </summary>
+        /// <returns>The number of palette entries.</returns>
         public int GetNentries()
         {
             return nentries;
         }
 
+        /// <summary>
+        /// Sets the RGB color for the palette entry at the specified index.
+        /// </summary>
+        /// <param name="n">The zero-based palette entry index.</param>
+        /// <param name="r">The red component (0-255).</param>
+        /// <param name="g">The green component (0-255).</param>
+        /// <param name="b">The blue component (0-255).</param>
         public void SetEntry(int n, int r, int g, int b)
         {
             entries[n] = ((r << 16) | (g << 8) | b);

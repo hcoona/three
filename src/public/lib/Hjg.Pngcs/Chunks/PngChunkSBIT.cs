@@ -33,27 +33,42 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkSBIT : PngChunkSingle
     {
+        /// <summary>Chunk ID ("sBIT").</summary>
         public const string ID = ChunkHelper.sBIT;
 
-        //	significant bits
+        /// <summary>Gets or sets the significant bits for the grayscale channel.</summary>
         public int Graysb { get; set; }
+
+        /// <summary>Gets or sets the significant bits for the alpha channel.</summary>
         public int Alphasb { get; set; }
+
+        /// <summary>Gets or sets the significant bits for the red channel.</summary>
         public int Redsb { get; set; }
+
+        /// <summary>Gets or sets the significant bits for the green channel.</summary>
         public int Greensb { get; set; }
+
+        /// <summary>Gets or sets the significant bits for the blue channel.</summary>
         public int Bluesb { get; set; }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkSBIT"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkSBIT(ImageInfo info)
             : base(ID, info)
         {
         }
 
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.BEFORE_PLTE_AND_IDAT;
         }
 
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != GetLen())
@@ -74,6 +89,7 @@ namespace Hjg.Pngcs.Chunks
             }
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = null;
@@ -96,6 +112,7 @@ namespace Hjg.Pngcs.Chunks
         }
 
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkSBIT otherx = (PngChunkSBIT)other;

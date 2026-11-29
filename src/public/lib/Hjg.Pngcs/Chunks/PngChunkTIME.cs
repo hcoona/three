@@ -33,20 +33,29 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public class PngChunkTIME : PngChunkSingle
     {
+        /// <summary>
+        /// Chunk type identifier (<c>tIME</c>).
+        /// </summary>
         public const string ID = ChunkHelper.tIME;
 
         private int year, mon, day, hour, min, sec;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkTIME"/> class.
+        /// </summary>
+        /// <param name="info">The image information.</param>
         public PngChunkTIME(ImageInfo info)
             : base(ID, info)
         {
         }
 
+        /// <inheritdoc/>
         public override ChunkOrderingConstraint GetOrderingConstraint()
         {
             return ChunkOrderingConstraint.NONE;
         }
 
+        /// <inheritdoc/>
         public override ChunkRaw CreateRawChunk()
         {
             ChunkRaw c = createEmptyChunk(7, true);
@@ -59,6 +68,7 @@ namespace Hjg.Pngcs.Chunks
             return c;
         }
 
+        /// <inheritdoc/>
         public override void ParseFromRaw(ChunkRaw c)
         {
             if (c.Len != 7)
@@ -71,6 +81,7 @@ namespace Hjg.Pngcs.Chunks
             sec = PngHelperInternal.ReadInt1fromByte(c.Data, 6);
         }
 
+        /// <inheritdoc/>
         public override void CloneDataFromRead(PngChunk other)
         {
             PngChunkTIME x = (PngChunkTIME)other;
@@ -82,6 +93,10 @@ namespace Hjg.Pngcs.Chunks
             sec = x.sec;
         }
 
+        /// <summary>
+        /// Sets the timestamp to the current local date and time.
+        /// </summary>
+        /// <param name="secsAgo">Unused offset parameter kept for API compatibility.</param>
         public void SetNow(int secsAgo)
         {
             DateTime d1 = DateTime.Now;
@@ -103,12 +118,20 @@ namespace Hjg.Pngcs.Chunks
             sec = secx;
         }
 
+        /// <summary>
+        /// Gets the timestamp components as an array of six integers: year, month, day, hour,
+        /// minute, second.
+        /// </summary>
+        /// <returns>An array containing <c>[year, month, day, hour, minute, second]</c>.</returns>
         public int[] GetYMDHMS()
         {
             return new int[] { year, mon, day, hour, min, sec };
         }
 
-        /** format YYYY/MM/DD HH:mm:SS */
+        /// <summary>
+        /// Formats the timestamp as <c>YYYY/MM/DD HH:mm:SS</c>.
+        /// </summary>
+        /// <returns>The formatted date and time string.</returns>
         public string GetAsString()
         {
             return string.Format(

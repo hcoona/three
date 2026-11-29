@@ -31,16 +31,30 @@ namespace Hjg.Pngcs.Chunks
     /// </summary>
     public abstract class PngChunkSingle : PngChunk
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngChunkSingle"/> class.
+        /// </summary>
+        /// <param name="id">The 4-character chunk type identifier.</param>
+        /// <param name="imgInfo">The image information.</param>
         public PngChunkSingle(string id, ImageInfo imgInfo)
             : base(id, imgInfo)
         {
         }
 
+        /// <summary>
+        /// Returns <c>false</c> because this chunk type does not allow multiple instances in a PNG
+        /// image.
+        /// </summary>
+        /// <returns>Always <c>false</c>.</returns>
         public sealed override bool AllowsMultiple()
         {
             return false;
         }
 
+        /// <summary>
+        /// Returns a hash code based on the chunk identifier.
+        /// </summary>
+        /// <returns>A hash code for the current chunk.</returns>
         public override int GetHashCode()
         {
             int prime = 31;
@@ -49,6 +63,13 @@ namespace Hjg.Pngcs.Chunks
             return result;
         }
 
+        /// <summary>
+        /// Determines whether the specified object is a <see cref="PngChunkSingle"/> with the same
+        /// chunk identifier.
+        /// </summary>
+        /// <param name="obj">The object to compare with the current chunk.</param>
+        /// <returns><c>true</c> if <paramref name="obj"/> is a <see cref="PngChunkSingle"/> with an
+        /// equal <see cref="PngChunk.Id"/>; otherwise, <c>false</c>.</returns>
         public override bool Equals(object obj)
         {
             return (obj is PngChunkSingle && Id != null && Id.Equals(((PngChunkSingle)obj).Id, StringComparison.Ordinal));

@@ -263,11 +263,19 @@ namespace Hjg.Pngcs.Chunks
             return t.Trim();
         }
 
+        /// <summary>
+        /// Returns the PLTE (palette) chunk if present.
+        /// </summary>
+        /// <returns>The <see cref="PngChunkPLTE"/> chunk, or <c>null</c> if not present.</returns>
         public PngChunkPLTE GetPLTE()
         {
             return (PngChunkPLTE)chunkList.GetById1(PngChunkPLTE.ID);
         }
 
+        /// <summary>
+        /// Creates a new PLTE (palette) chunk, queues it in the chunk list, and returns it.
+        /// </summary>
+        /// <returns>The newly created <see cref="PngChunkPLTE"/> chunk.</returns>
         public PngChunkPLTE CreatePLTEChunk()
         {
             PngChunkPLTE plte = new PngChunkPLTE(chunkList.imageInfo);

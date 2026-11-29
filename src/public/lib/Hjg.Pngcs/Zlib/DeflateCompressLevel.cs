@@ -26,16 +26,33 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Hjg.Pngcs.Zlib
 {
-    // DEFLATE compression levels 0-9
+    /// <summary>
+    /// Standard DEFLATE compression levels (0-9).
+    /// </summary>
     public class DeflateCompressLevel
     {
+        /// <summary>
+        /// No compression (level 0).
+        /// </summary>
         [SuppressMessage(
             "Naming",
             "CA1707:Identifiers should not contain underscores",
             Justification = "Keep Public API compatibility")]
         public const int NO_COMPRESSION = 0;
+
+        /// <summary>
+        /// Fastest compression (level 3).
+        /// </summary>
         public const int FASTEST = 3;
+
+        /// <summary>
+        /// Default compression (level 6).
+        /// </summary>
         public const int DEFAULT = 6;
+
+        /// <summary>
+        /// Optimal compression (level 9).
+        /// </summary>
         public const int OPTIMAL = 9;
     }
 }

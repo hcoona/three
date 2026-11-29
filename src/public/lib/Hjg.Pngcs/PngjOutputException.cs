@@ -35,16 +35,32 @@ namespace Hjg.Pngcs
     {
         private const long serialVersionUID = 1L;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngjOutputException"/> class with a
+        /// specified error message and inner exception.
+        /// </summary>
+        /// <param name="message">The error message.</param>
+        /// <param name="cause">The inner exception that caused this error.</param>
         public PngjOutputException(string message, Exception cause)
             : base(message, cause)
         {
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngjOutputException"/> class with a
+        /// specified error message.
+        /// </summary>
+        /// <param name="message">The error message.</param>
         public PngjOutputException(string message)
             : base(message)
         {
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="PngjOutputException"/> class with an inner
+        /// exception.
+        /// </summary>
+        /// <param name="cause">The inner exception that caused this error.</param>
         public PngjOutputException(Exception cause)
             : base(cause)
         {

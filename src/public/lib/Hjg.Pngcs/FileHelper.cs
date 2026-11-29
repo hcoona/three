@@ -33,6 +33,11 @@ namespace Hjg.Pngcs
     public class FileHelper
     {
 
+        /// <summary>
+        /// Opens an existing file for reading.
+        /// </summary>
+        /// <param name="file">Path of the file to open.</param>
+        /// <returns>A readable stream for the specified file.</returns>
         public static Stream OpenFileForReading(string file)
         {
             Stream isx = null;
@@ -42,6 +47,13 @@ namespace Hjg.Pngcs
             return isx;
         }
 
+        /// <summary>
+        /// Opens or creates a file for writing.
+        /// </summary>
+        /// <param name="file">Path of the file to write.</param>
+        /// <param name="allowOverwrite">If false and the file already exists, a
+        /// <see cref="PngjOutputException"/> is thrown.</param>
+        /// <returns>A writable stream for the specified file.</returns>
         public static Stream OpenFileForWriting(string file, bool allowOverwrite)
         {
             Stream osx = null;
