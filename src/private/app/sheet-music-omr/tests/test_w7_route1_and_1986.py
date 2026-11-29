@@ -770,6 +770,19 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
         )
     )
     r_fd, w_fd = os.pipe()
+    os.set_blocking(r_fd, False)
+    seen_before_crop2: list[bytes] = []
+    calls = 0
+
+    def _fake_gen(*_args: object, **_kwargs: object) -> list[BeamCandidate]:
+        nonlocal calls
+        calls += 1
+        # Crop 0 fails 1 attempt, then Crop 1 starts on call 2: unit "0\n"
+        # MUST already be readable in the pipe before Crop 1 generates!
+        if calls == 2:  # noqa: PLR2004
+            seen_before_crop2.append(os.read(r_fd, 64))
+        return [BeamCandidate(-1.0, ["invalid"])]
+
     try:
         with (
             patch.object(
@@ -783,7 +796,7 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
             patch.object(
                 slice_b_worker,
                 "_generate_arm_a_beams",
-                return_value=[BeamCandidate(-1.0, ["invalid"])],
+                side_effect=_fake_gen,
             ),
         ):
             slice_b_worker._run_infer_recognizer(  # noqa: SLF001
@@ -823,7 +836,8 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
     finally:
         os.close(w_fd)
     try:
-        hb = os.read(r_fd, 256).decode("ascii")
+        rem = os.read(r_fd, 256).decode("ascii")
     finally:
         os.close(r_fd)
-    assert hb == "0\n1\n2\n"
+    assert seen_before_crop2 == [b"0\n"]
+    assert rem == "1\n2\n"
