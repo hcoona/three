@@ -92,14 +92,15 @@ Licensing and notices:
 
 - Project license: see `LICENSE` and `LICENSE.GPL3.txt` (GPL-3.0-or-later).
 - Attribution for derived MIT code: see `LICENSE.MIT.txt` and in-file notices.
-- Aggregated third-party notices: see `THIRD-PARTY-NOTICES.TXT`.
+- Dependency licenses and attribution: see [third-party notices](THIRD-PARTY-NOTICES.TXT).
 
 If you believe a required notice is missing or incomplete, please open an issue so we can correct it.
 
 ## Packaging Maintenance
 
 See [publish and installer responsibilities](docs/packaging.md) for the existing
-script boundaries and their source observations.
+script boundaries, and [refresh third-party notices](docs/packaging.md#refresh-third-party-notices)
+for dependency updates.
 
 ## Release
 

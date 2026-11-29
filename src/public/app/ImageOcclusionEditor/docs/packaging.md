@@ -28,6 +28,27 @@ observations from the [publish digest][publish], [installer digest][installer]
 and [project digest][project] at the accepted repository baseline. The scripts
 were inspected for this record; no packaging or publication was run.
 
+## Refresh Third-Party Notices
+
+The installer and portable ZIP include the checked-in
+[third-party notices](../THIRD-PARTY-NOTICES.TXT). After a change to the editor's
+locked NuGet dependencies, regenerate the full notice from the repository root
+and review the diff alongside the dependency change. The generator uses locked
+restore and CycloneDX for the NuGet inventory. It identifies PNGCS as a library
+maintained in this repository and includes the upstream notices from the
+resolved PNGCS package.
+
+```powershell
+dotnet tool restore
+pwsh -NoLogo -NoProfile -NonInteractive -File src/public/app/ImageOcclusionEditor/script/New-ThirdPartyNotices.ps1
+```
+
+For `svgedit` upgrades, Renovate refreshes the pinned SHA-512 integrity value
+and regenerates the SVG-Edit section in the same pull request. This operation
+reads the license and attribution from the integrity-verified npm package and
+leaves the NuGet inventory untouched. These upgrades require a manual merge.
+Review the attribution diff before merging.
+
 [publish]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-dotnet-publish-script.md
 [installer]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-inno-installer-script.md
 [project]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-winui3-csproj.md
