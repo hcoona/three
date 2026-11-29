@@ -10,9 +10,9 @@
       },
       "Nerdbank.GitVersioning": {
         "type": "Direct",
-        "requested": "[3.10.94, )",
-        "resolved": "3.10.94",
-        "contentHash": "sn6gFIx6bwFj3Me0XGmek3gLZi/MZC8C4tRLwslXGeBcXcVxvFpZyDrQA93G8TiYgxTS7J7triKB7hj5wXzSxA=="
+        "requested": "[3.11.202-beta, )",
+        "resolved": "3.11.202-beta",
+        "contentHash": "Ct6A3e4T3gbaOOf+06AD2h6UH+DaSC7UwobSRhTJN8ZAP7tWPyuJTFnf68gf0w5LMSbtjSS8sJLFzUs2S6z+/g=="
       },
       "NETStandard.Library": {
         "type": "Direct",
@@ -38,9 +38,9 @@
       },
       "Nerdbank.GitVersioning": {
         "type": "Direct",
-        "requested": "[3.10.94, )",
-        "resolved": "3.10.94",
-        "contentHash": "sn6gFIx6bwFj3Me0XGmek3gLZi/MZC8C4tRLwslXGeBcXcVxvFpZyDrQA93G8TiYgxTS7J7triKB7hj5wXzSxA=="
+        "requested": "[3.11.202-beta, )",
+        "resolved": "3.11.202-beta",
+        "contentHash": "Ct6A3e4T3gbaOOf+06AD2h6UH+DaSC7UwobSRhTJN8ZAP7tWPyuJTFnf68gf0w5LMSbtjSS8sJLFzUs2S6z+/g=="
       }
     },
     "net10.0": {
@@ -58,9 +58,9 @@
       },
       "Nerdbank.GitVersioning": {
         "type": "Direct",
-        "requested": "[3.10.94, )",
-        "resolved": "3.10.94",
-        "contentHash": "sn6gFIx6bwFj3Me0XGmek3gLZi/MZC8C4tRLwslXGeBcXcVxvFpZyDrQA93G8TiYgxTS7J7triKB7hj5wXzSxA=="
+        "requested": "[3.11.202-beta, )",
+        "resolved": "3.11.202-beta",
+        "contentHash": "Ct6A3e4T3gbaOOf+06AD2h6UH+DaSC7UwobSRhTJN8ZAP7tWPyuJTFnf68gf0w5LMSbtjSS8sJLFzUs2S6z+/g=="
       }
     },
     "net11.0": {
@@ -78,9 +78,9 @@
       },
       "Nerdbank.GitVersioning": {
         "type": "Direct",
-        "requested": "[3.10.94, )",
-        "resolved": "3.10.94",
-        "contentHash": "sn6gFIx6bwFj3Me0XGmek3gLZi/MZC8C4tRLwslXGeBcXcVxvFpZyDrQA93G8TiYgxTS7J7triKB7hj5wXzSxA=="
+        "requested": "[3.11.202-beta, )",
+        "resolved": "3.11.202-beta",
+        "contentHash": "Ct6A3e4T3gbaOOf+06AD2h6UH+DaSC7UwobSRhTJN8ZAP7tWPyuJTFnf68gf0w5LMSbtjSS8sJLFzUs2S6z+/g=="
       }
     }
   }

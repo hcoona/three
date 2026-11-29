@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "eng/scripts/check_supply_chain_policy.py"
@@ -31,6 +32,9 @@ def _load_checker():
 CHECKER = _load_checker()
 
 FIXTURE_PATHS = (
+    ".config/dotnet-tools.json",
+    "Directory.Build.props",
+    "pnpm-lock.yaml",
     "mise.toml",
     "pnpm-workspace.yaml",
     "eng/renovate/.npmrc",
@@ -131,6 +135,37 @@ def test_missing_ruby_executable_fails_closed() -> None:
             "and .gemspec contracts."
         ),
     ]
+
+
+def test_detects_nbgv_pin_drift(tmp_path: Path) -> None:
+    """Reject a stale CLI pin and a stale npm importer resolution."""
+    ws = _seed_workspace(tmp_path)
+    manifest_path = ws / ".config/dotnet-tools.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["tools"]["nbgv"]["version"] = "0.0.1"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    # The catalog remains aligned while one importer drifts.
+    lock_path = ws / "pnpm-lock.yaml"
+    lock = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
+    npm = "nerdbank-gitversioning"
+    importer = next(
+        entry["devDependencies"][npm]
+        for entry in lock["importers"].values()
+        if npm in entry.get("devDependencies", {})
+    )
+    importer["version"] = "0.0.2"
+    lock_path.write_text(yaml.safe_dump(lock), encoding="utf-8")
+
+    errors = CHECKER.check_repository(ws, ruby_inspector=_active_inspector())
+    assert any(
+        ".config/dotnet-tools.json: tools.nbgv.version" in error
+        for error in errors
+    )
+    assert any(
+        "pnpm-lock.yaml: importers." in error and "0.0.2" in error
+        for error in errors
+    )
 
 
 def test_detects_cross_ecosystem_release_age_drift(tmp_path: Path) -> None:

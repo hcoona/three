@@ -16,7 +16,7 @@ public sealed class NbgvCliContractTests(TestContext context)
     private const string Project = "product";
     private const string Main = "refs/heads/main";
     private const string Tag = "refs/tags/release/product/v1.2.3";
-    // The variables NBGV 3.10.94 reads to detect a cloud-build context, override public
+    // The variables NBGV reads to detect a cloud-build context, override public
     // release or select its git engine (NBGV_GitEngine, and DEPENDABOT or a GITHUB_ACTOR
     // naming a bot, which disable it). The CI job itself runs under GitHub Actions, so each
     // row starts from none of them and adds only its own. A provider's other variables matter
@@ -75,7 +75,9 @@ public sealed class NbgvCliContractTests(TestContext context)
         await repo.SetAsync("unrelated/source.txt");
         string unrelated = await repo.CommitAsync(first);
         await repo.SetAsync(Project + "/source.txt", "second");
-        string commit = await repo.CommitAsync(unrelated);
+        string versionCommit = await repo.CommitAsync(unrelated);
+        await repo.SetAsync("unrelated/source.txt", "after the last product change");
+        string commit = await repo.CommitAsync(versionCommit);
         await repo.GitAsync("reset", "--hard", commit);
         string? cloudRef = null;
         switch (row)
@@ -134,9 +136,9 @@ public sealed class NbgvCliContractTests(TestContext context)
             Assert.AreEqual(publicRelease, library.PublicRelease);
             Assert.AreEqual(2, library.VersionHeight);
             // The fixture's own answer: version 1.2-beta at height 2 is 1.2.2-beta on a
-            // public release, with the commit suffix otherwise.
+            // public release, with the last product commit suffix otherwise.
             Assert.AreEqual(publicRelease ? "1.2.2-beta" : "1.2.2-beta.g" +
-                commit[..10], cli.RootElement.GetProperty("SemVer2").GetString());
+                versionCommit[..10], cli.RootElement.GetProperty("SemVer2").GetString());
             context.WriteLine(row + " SemVer2=" + library.SemVer2);
         }
     }

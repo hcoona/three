@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = ["packaging==26.4", "PyYAML==6.0.4"]
 # ///
-"""Enforce repository release-age cooldown and public-library floor policies."""
+"""Check dependency pins, release-age cooldowns, and public-library floors."""
 
 from __future__ import annotations
 
@@ -905,13 +905,65 @@ def _check_public_nuget_floors(root: Path, errors: list[str]) -> None:
                 )
 
 
+def _check_nbgv_pins(root: Path, errors: list[str]) -> None:
+    props = ET.parse(root / "Directory.Build.props").getroot()  # noqa: S314
+    package = props.find(
+        "./ItemGroup/GlobalPackageReference[@Include='Nerdbank.GitVersioning']"
+    )
+    expected = package.get("Version") if package is not None else None
+    if not expected or not SEMVER_RE.fullmatch(expected):
+        errors.append(
+            "Directory.Build.props: expected an exact NBGV package version."
+        )
+        return
+
+    tool_path = ".config/dotnet-tools.json"
+    tools = json.loads((root / tool_path).read_text(encoding="utf-8"))
+    cli = tools.get("tools", {}).get("nbgv", {}).get("version")
+
+    lock_path = "pnpm-lock.yaml"
+    lock = yaml.safe_load((root / lock_path).read_text(encoding="utf-8"))
+    npm = "nerdbank-gitversioning"
+    catalog = lock.get("catalogs", {}).get("default", {}).get(npm, {})
+    consumers = {
+        f"{lock_path}: importers.{importer}.{section}.{npm}": dependency.get(
+            "version"
+        )
+        for importer, sections in lock.get("importers", {}).items()
+        for section in (
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+        )
+        for name, dependency in sections.get(section, {}).items()
+        if name == npm
+    }
+    if not consumers:
+        errors.append(
+            f"{lock_path}: expected a resolved {npm} workspace importer."
+        )
+
+    pins = {
+        f"{tool_path}: tools.nbgv.version": cli,
+        f"{lock_path}: catalogs.default.{npm}.version": catalog.get("version"),
+        **consumers,
+    }
+    for location, actual in pins.items():
+        if actual != expected:
+            errors.append(
+                f"{location}: NBGV version {actual!r} must match "
+                f"Directory.Build.props ({expected}).",
+            )
+
+
 def check_repository(
     root: Path,
     *,
     ruby_inspector: RubyInspector = run_ruby_inspector,
 ) -> list[str]:
-    """Validate release-age alignment and public-library floor invariants."""
+    """Validate repository dependency policy."""
     errors: list[str] = []
+    _check_nbgv_pins(root, errors)
     _check_mise(root, errors)
     _check_pnpm_workspaces(root, errors)
     _check_renovate_cli_npmrc(root, errors)
