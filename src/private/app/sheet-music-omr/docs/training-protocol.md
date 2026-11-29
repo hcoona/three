@@ -1032,10 +1032,10 @@ page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
       run, and `fsync`s `started` in `DOWNLOADS/w7-traindev-run-ledger.jsonl`
       within **`<= 15` total starts** before opening `--traindev-root`.
     - Workers execute offline inside `unshare -rn` (`HF_HUB_OFFLINE=1`,
-      `TRANSFORMERS_OFFLINE=1`) under a `300 s`/page heartbeat supervisor that
-      kills the worker process group on timeout; `finally:` deletes `scratch/`
-      and `fsync`s `settled` (`completed` / `failed` / `aborted`) with zero
-      start refunds.
+      `TRANSFORMERS_OFFLINE=1`) under a `300 s`/system-crop heartbeat supervisor
+      that kills the worker process group on timeout; `finally:` deletes
+      `scratch/` and `fsync`s `settled` (`completed` / `failed` / `aborted`)
+      with zero start refunds.
     - Stops immediately (exit `2`) on dirty git tree (when `--formal` is set),
       ledger/checkpoint/`traindev-root` `SHA-256` drift, any `TEST` or
       `w2-touch-log.jsonl` write attempt, worker timeout, or budget exhaustion.
