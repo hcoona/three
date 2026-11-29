@@ -212,10 +212,12 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   retained), `0 / 5,000` `render_diag` pages, and `2,779,718,291 /
 150,000,000,000` Slice B disk bytes. With the W1, W2/W3, W4/W5, W6 Slice A and
   W6 Slice B execution [Delivery Wave](../../../../docs/delivery-wave.md)
-  entries retired on acceptance and next-phase design routed to carry-decoupled
-  blind segment decoding, page/system-bounded second-reader alignment, and
-  TLA+-aligned whole-edition rebinding / single-authority lease reconciliation
-  ([#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
+  entries retired on acceptance and the
+  [W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
+  active for carry-decoupled blind segment decoding, page/system-bounded
+  second-reader alignment, and TLA+-aligned whole-edition rebinding /
+  single-authority lease reconciliation (`0` `TEST` touches;
+  [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
   [Issue #1499](https://github.com/hcoona/three/issues/1499),
   [Issue #1986](https://github.com/hcoona/three/issues/1986)), current work
   authorization and routine-maintenance boundaries follow the

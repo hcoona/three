@@ -258,9 +258,13 @@ budget, error-correlation rate, per-measure confidence calibration (`AUROC`,
 ### OMR-REQ-019: Test-set touch governance and Stage S0 baselines
 
 Every evaluation run that reads or scores `TEST` predictions shall append an
-immutable record to a local touch ledger (`w2-touch-log.jsonl`) naming the UTC
-timestamp, code commit and tree digest, reader and weight SHA-256 digests,
-split subset and command; training pilots shall touch `TEST` at most `3` times
+immutable record to the sole authoritative `TEST`-touch lease ledger
+(`w2-touch-log.jsonl`) before reading any `TEST` input, naming the UTC
+timestamp, `reservation_id` (for pilot touches `2..3`), code commit and tree
+digest, reader and weight SHA-256 digests, split subset and command (with
+historical lines `1..7` preserved bit-identical per
+[OMR-REQ-032](#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery));
+training pilots shall touch `TEST` at most `3` times
 with all touches reported, and Stage S0 baselines shall perform zero parameter
 or threshold tuning on `TEST` within a finite cumulative S0 `TEST`-touch fuse.
 Stage S0 shall measure and report (a) the initial agent drafts (`build-01` or
@@ -574,6 +578,43 @@ reserving and `fsync`ing both `w6-slice-b-run-ledger.jsonl` and line `7` of
 `w2-touch-log.jsonl` (`1 / 3` cumulative pilot `TEST` touches under
 [OMR-REQ-019](#omr-req-019-test-set-touch-governance-and-stage-s0-baselines))
 **before** opening any `TEST` file.
+
+### OMR-REQ-032: Segment decoding, whole-edition rebinding and lease recovery
+
+To prevent single-system validation failures from blacking out downstream
+systems while preserving TLA+-modeled soundness invariants (`ScoreObservations`,
+`ScoreMeaning`, `OMR`, `Evaluation`, `Pilot` under `docs/models/`), the
+recognition, revision and ledger stack shall: (a) support pure-blind
+segment-resumed system decoding (`P0` independent of `draft.musicxml` and gold)
+that continues decoding post-failure systems as fresh validated local segments
+tagged with explicit upstream-gap provenance while keeping whole-score
+`Complete` delivery blocked (`needs-person`) whenever any system abstains; (b)
+align surviving blind segments to `draft.musicxml` within blind-only
+page/system measure windows (freezing optional `<= 10%` / `<= 20%`
+draft-measure flags on `(P0, D, calibrator)` before consulting any held-out
+oracle/gold input, supporting single-reader and multi-reader
+`Qwen/Qwen3.5-2B` + `MonkeyOCRv2-S` routing while reporting mandatory system
+abstentions separately); (c) keep `P0` immutable and require any review-marker
+(`?`) resolution or system-slice replacement to produce a separate
+`WorkingEdition` that recomputes downstream `carry-in`/`carry-out` and
+`key`/`time`/`clefs` headers and re-runs whole-score `assemble` plus
+semantic/MusicXML validation (`{tie-in}`, `arc` typing, cross-bar accidentals),
+alongside `training_voices` stem-order parity for training-only `REAL_TRAIN`
+slices; and (d) make `w2-touch-log.jsonl` the sole authoritative `TEST`-touch
+lease write (`Pilot.Issue`) for future pilot `TEST` touches (`2..3`), writing
+the complete
+[OMR-REQ-019](#omr-req-019-test-set-touch-governance-and-stage-s0-baselines)
+field set plus `reader_id` and `preregistration_sha256` atomically to
+`w2-touch-log.jsonl` before any `TEST` read or campaign run-fence entry while
+keeping historical lines `1..7`
+(`f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`)
+bit-identical, and providing governed `reservation_id` reconciliation (`aborted`)
+of campaign run-fence ledgers after verified lock/worker stoppage without
+refunding any `w2-touch-log.jsonl` touch or run start. Offline `TRAIN_DEV` evaluation under the
+[W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol)
+shall charge every private-input start in `DOWNLOADS/w7-traindev-run-ledger.jsonl`
+under `unshare -rn` with `0` `TEST` touches, `0` downloads, and `0` GPU
+training runs.
 
 ## Evidence and boundaries
 

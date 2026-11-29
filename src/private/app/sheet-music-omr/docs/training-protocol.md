@@ -928,3 +928,118 @@ GB`) artifact-payload ceiling, reserving `expected_bytes` before transfer
       dispatch and settled serially before the next campaign run starts. All W1
       through W6 Slice A and Slice B ledgers and `w2-touch-log.jsonl` are
       retained permanently without reset or deletion.
+
+## W7 carry-decoupled segment decoding, second-reader alignment and TRAIN_DEV protocol
+
+Under the active
+[W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
+and
+[OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery),
+`sheet_music_omr` evaluates carry-decoupled blind segment decoding and
+page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
+`TEST` touches, `0` downloads, `0` GPU training):
+
+1. **Subject, confinement and reproducible starting state:**
+    - Enforce `check_outside_repository` on disjoint `DOWNLOADS` and
+      `RUNS/w7-*` roots, reject symlinks under `RUNS/w7-*`, and access private
+      `TRAIN_DEV` inputs **exclusively** through `open_verified_traindev_root`
+      (`102`-leaf `EXPECTED_TRAINDEV_PORTABLE_SHA256` allowlist covering the
+      `16` `TRAIN_DEV` pieces, `69` pages, `323` oracle systems, and `1,601`
+      measures — never opening mixed `23`-piece directories).
+    - Verify read-only by full `SHA-256` all `9` settled W1–W6 campaign ledgers
+      (`PRIOR_CAMPAIGN_LEDGER_SHA256S` in `training/ledgers.py` for the `5`
+      W1–W5 ledgers, `7`-line `w2-touch-log.jsonl`
+      `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf` at
+      `1 / 3` pilot touches, `w6-slice-a-download-ledger.json`
+      `9a4c84f60f73155a4f5169f367e8a5ebca51cf5c0c2ab0758c6c7b37a6331711`,
+      `w6-slice-a-run-ledger.jsonl`
+      `e2120f815812a8ac181fc671cef40af1446f2cc27688aa0244282d2c70dc9004`,
+      `w6-slice-b-download-ledger.json`
+      `2e5d03f6fe08a62f201a8f2c5d67f9791ea07186f2d7b1c912c636d485b6931d`, and
+      `w6-slice-b-run-ledger.jsonl`
+      `c63692c184cb6b2286b991ade9caab12ab0294162a978e9c9d2619e463274945`), the
+      locked WSL2 RTX 4090 (`24 GiB`) `w6-gpu-venv` (`CUDA 13.2` wheel lock
+      `758a63819881aa687e9e6e969f454055f5c4559458d87a6d4b98502d757e273e`,
+      metadata lock
+      `4ae3c88d9040430d4d9558ba923916bfc2f259b5ea213eadf2d453f406c4972d`, base
+      weight lock
+      `f2a251b6f035fc12f3d6a18ab0fd04cb7a0fca796908f597df26cda6dfca6669`,
+      `trust_remote_code=False`), and the two frozen `50k` checkpoints:
+      `w6-slice-b-arma-top2b-50k/checkpoints/best` (`Qwen/Qwen3.5-2B` LoRA:
+      `adapter_model.safetensors`
+      `44a2b28acfc6f8a3fbb8c24a60a643a65a68fe471e2d53e9d00cbe6f2fa8917f`,
+      `adapter_config.json`
+      `af983320d5f0425dbe938dff464b2a071ba2887e4ee092359431ebde9eb3cdb9`) and
+      `w6-slice-b-armb-top-50k/checkpoints/best` (`zenosai/MonkeyOCRv2-S`:
+      `model.safetensors`
+      `176c872b3b84ba4831a3ed55223b5932511ea01ad10d136911adde5caf1ceed1`,
+      `arm_b_config.json`
+      `820185f724091e91e1b7a31505ffc5cfdc6552f8a4b36f1f2dd2cbead1d90d4f`).
+      Published `w6-slice-a-copista-formal-2`
+      (`copista-per-system-traindev.json`
+      `fb804747aebc0e591fa04672e9f6361f6d06578834cb843e43c1795912a1ea74`) and
+      Stage S0 (`s0-public.json`
+      `371e0a851dbfd64ef2ec95a3d91b5afaa22044d3bf7a455134b991970206a6a9`) serve
+      as read-only aggregate comparison summaries (`0` Copista reruns).
+2. **Decoding, blind flag-freeze order and contract obligations:**
+    - **Pure-blind segment-resumed decoding (`resume_after_gap=True`):** when a
+      system fails constrained validation, `decode_piece_systems_blind` records
+      the direct `abstention_reason` on that system only, resets the local
+      segment accumulator, and prompts the next crop as a fresh blind segment
+      root (first using a clean barline-reset prompt seeded only from the last
+      accepted model system's `(key, meter, clefs)` header when available, with
+      standalone header-discovery fallback reading clefs/key/meter directly from
+      the crop if rejected or when `(1, 1)` failed), consulting zero `draft` or
+      gold inputs (`P0` blindness). Surviving segments convert to MusicXML via
+      standalone segment normalization and `concat_system_predictions` while
+      preserving `failed_crops` so whole-piece `Complete` delivery remains
+      blocked (`needs-person`) whenever any system abstains (distinct from
+      paper-to-reading `NoSilentLoss`, which is evaluated post-freeze against
+      oracle `Y_gold`).
+    - **Blind-only window alignment & `FreezeFlags` before `Reveal`:** page and
+      system measure windows for `P0 <-> D` alignment are derived **strictly
+      from blind inputs** (`comb_dp_blind` `(page_index, page_system_index)`
+      crop coordinates on `P0` and `<print>` page/system tags or proportional
+      `1..M_draft` measure-index scaling on `draft.musicxml` `D` alone — zero
+      oracle `traindev-manifest.json` or `accepted.musicxml` consultation).
+      Optional `<= 10%` and `<= 20%` (`floor(M_draft / 5)`) draft-measure flags
+      are computed and frozen from `(P0, D, out_of_fold_calibrator)` **before**
+      revealing `accepted.musicxml`, oracle system boxes, or
+      `open_reading_masks`, reporting mandatory system abstentions separately
+      alongside single-reader (`Qwen/Qwen3.5-2B 50k`, `MonkeyOCRv2-S 50k`) and
+      two-architecture multi-reader (`Qwen/Qwen3.5-2B 50k` +
+      `MonkeyOCRv2-S 50k` within the same `<= 20%` budget) `TRAIN_DEV`
+      development/ablation recalls.
+    - **`#1986` & `#2004` contracts:** enforces immutable `P0` (`FirstReading`)
+      vs. whole-score rebound `WorkingEdition` (`rebind_score_edition`), makes
+      `w2-touch-log.jsonl` the sole authoritative `TEST`-touch lease write
+      (`Pilot.Issue`, carrying inline `OMR-REQ-019` fields before any future
+      `TEST` read or run-fence entry while keeping lines `1..7` bit-identical)
+      paired with `reconcile_run_ledger` (`Pilot.Recover` settling orphaned
+      run-fence `"started"` entries as `"aborted"` after verified lock/worker
+      stoppage with zero refunds), and uses `training_voices=True` on
+      training-only `REAL_TRAIN` slice extraction.
+3. **Bounds, hard disk allowance, stop conditions and privacy:**
+    - **Every** `run-w7-traindev` invocation that accesses `--traindev-root`
+      (including smoke/debug, failed, or aborted starts; only synthetic-fixture
+      tests that never open `--traindev-root` are exempt) acquires
+      `.w7-traindev-disk.lock` and `.w7-traindev-run-ledger.lock`, reserves a
+      per-run write allowance of `1,000,000,000` bytes (`1 GB`) by verifying
+      `w7_disk_bytes(RUNS) + 1,000,000,000 <= 20,000,000,000` (`20 GB` hard
+      ceiling) and no unsettled `"started"` entry (unless reconciled via
+      `Pilot.Recover` after verified stoppage), enforces that `1 GB` per-run
+      write budget across all `scratch/` and retained output writes during the
+      run, and `fsync`s `started` in `DOWNLOADS/w7-traindev-run-ledger.jsonl`
+      within **`<= 15` total starts** before opening `--traindev-root`.
+    - Workers execute offline inside `unshare -rn` (`HF_HUB_OFFLINE=1`,
+      `TRANSFORMERS_OFFLINE=1`) under a `300 s`/page heartbeat supervisor that
+      kills the worker process group on timeout; `finally:` deletes `scratch/`
+      and `fsync`s `settled` (`completed` / `failed` / `aborted`) with zero
+      start refunds.
+    - Stops immediately (exit `2`) on dirty git tree (when `--formal` is set),
+      ledger/checkpoint/`traindev-root` `SHA-256` drift, any `TEST` or
+      `w2-touch-log.jsonl` write attempt, worker timeout, or budget exhaustion.
+      Raw diagnostics remain local; local outputs scrub paths, and only
+      sanitized aggregate Markdown/JSON reports are passed to standalone
+      `scan-public-report` (`OMR-REQ-015`). All W1–W7 ledgers and `RUNS/w7-*`
+      reports are retained without reset or deletion.

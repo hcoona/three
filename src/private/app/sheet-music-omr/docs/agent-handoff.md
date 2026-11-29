@@ -8,8 +8,10 @@ measurement, evaluation, synthetic, or training harnesses. The
 routing; [`record-system.md`](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
 and [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) govern work
 authorization ([Issue #686](https://github.com/hcoona/three/issues/686) covers
-design and planning alongside next-phase planning for W7
-[Issue #1499](https://github.com/hcoona/three/issues/1499) and
+design and planning, and the active
+[W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
+governs carry-decoupled decoding, `#1986` contracts, and offline `TRAIN_DEV`
+evaluation for W7 [Issue #1499](https://github.com/hcoona/three/issues/1499) and
 [Issue #1986](https://github.com/hcoona/three/issues/1986), while the earlier
 W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5 `#1491`/`#1497`, W6 CPU Slice A
 `#1766`/`#1769`, and W6 GPU Slice B `#1906`/`#1498` execution Wave grants are
@@ -43,6 +45,7 @@ for architecture, abstraction, security/recovery, or test-strategy decisions:
 | Recognizer scorer, Stage S0 baselines, touch log, or `copista`       | [OMR-REQ-018 through OMR-REQ-020](requirements.md#real-data-splits-and-recognizer-evaluation), [Evaluation and real-data alignment protocol](evaluation-protocol.md) ([Recognizer comparison and B-normalization](evaluation-protocol.md#recognizer-comparison-and-b-normalization), [Stage S0 baselines and isolated copista-28m execution](evaluation-protocol.md#stage-s0-baselines-and-isolated-copista-28m-execution), [Discrepancy and round-logging schema](evaluation-protocol.md#discrepancy-and-round-logging-schema)); `src/sheet_music_omr/evaluation/` |
 | Synthetic data engine, Stage S3 proof, W5 detectors, or W5 assembly  | [OMR-REQ-021 through OMR-REQ-025](requirements.md#synthetic-training-data-engine-and-system-detection-benchmark), [Synthetic data and system-detection protocol](synthetic-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/w5_detectors.py`, `tests/test_synthetic_intake_injector.py`, `tests/test_w5_and_degrade.py`, `tests/test_synthetic_ledgers_cli.py`                                                                                               |
 | W6 bulk crop packaging, training stack, detector, or Slice B GPU run | [OMR-REQ-026 through OMR-REQ-031](requirements.md#pilot-dataset-packaging-clean-training-stack-and-per-system-baseline), [Training, bulk-packaging and page-detector protocol](training-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/training/`, `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/`, `tests/test_w6_packaging_ledgers_copista.py`, `tests/test_w6_models_decoding_calibration.py`, `tests/test_w6_slice_b.py`                                                        |
+| W7 carry-decoupled decoding, second-reader alignment, or `#1986`     | [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery), [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol), [OMR models](models/README.md); `src/sheet_music_omr/review.py`, `src/sheet_music_omr/assembly.py`, `src/sheet_music_omr/training/`, `src/sheet_music_omr/evaluation/`                                                                                                                                  |
 | Project records or navigation only                                   | [Project portal](../README.md), [record policy](../../../../../docs/governance/record-system.md), [record bindings](../../../../../docs/governance/record-families.yaml), [record-system review](../../../../../.github/skills/record-system-review/SKILL.md)                                                                                                                                                                                                                                                                                                       |
 
 Run local package checks from the repository root (always include `--group dev`
@@ -182,12 +185,13 @@ retirement (ledger and run-directory retention follow
   [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
   [#1499 comment 7252157105](https://github.com/hcoona/three/issues/1499#issuecomment-7252157105),
   and
-  [#1986 comment 7252156849](https://github.com/hcoona/three/issues/1986#issuecomment-7252156849)
-  as design-only inputs; because `#686`'s standing grant permits design and
-  planning only, any new workstream implementation (including synthetic-fixture
-  W7 / Route 1 implementation) as well as any private `TRAIN_DEV` or `TEST`
-  model execution requires its own accepted
-  [Delivery Wave](../../../../../docs/delivery-wave.md) entry on `main`.
+  [#1986 comment 7252156849](https://github.com/hcoona/three/issues/1986#issuecomment-7252156849),
+  and governed by the active
+  [W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
+  and
+  [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol)
+  (`0` `TEST` touches; any private `TEST` execution requires a separate accepted
+  [Delivery Wave](../../../../../docs/delivery-wave.md) entry on `main`).
 
 ## External state, privacy and protocol execution boundaries
 
