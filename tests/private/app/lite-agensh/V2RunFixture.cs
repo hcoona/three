@@ -66,6 +66,7 @@ internal sealed class V2RunFixture : IDisposable
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        GitWorkspace.ClearRepositoryOverrides(start);
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
         start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(_root, "gitconfig");
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";

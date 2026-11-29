@@ -26,28 +26,27 @@ internal sealed class VerificationRunnerFactory(RunContext run) : IVerificationR
     internal static async Task<int> ServeAsync(
         StreamReader requests,
         StreamWriter responses,
-        string directory
+        LaunchRequest runner
     )
     {
         while (await requests.ReadLineAsync().ConfigureAwait(false) is { } line)
         {
             var request = JsonSerializer.Deserialize<Request>(line)
                 ?? throw new InvalidDataException("Missing verification request.");
-            var result = await ExecuteAsync(directory, request).ConfigureAwait(false);
+            var result = await ExecuteAsync(runner, request).ConfigureAwait(false);
             await responses.WriteLineAsync(JsonSerializer.Serialize(result)).ConfigureAwait(false);
         }
 
         return 0;
     }
 
-    private static async Task<VerificationResult> ExecuteAsync(string directory, Request request)
+    private static async Task<VerificationResult> ExecuteAsync(LaunchRequest runner, Request request)
     {
-        var start = new LaunchRequest(
-            request.Command.Executable,
-            request.Command.Arguments,
-            directory,
-            new ProcessStartInfo().Environment.ToDictionary()
-        ).ToStartInfo();
+        var commandRequest = runner with
+        {
+            Executable = request.Command.Executable,
+            Arguments = request.Command.Arguments,
+        };
         using var deadline = new CancellationTokenSource(
             TimeSpan.FromSeconds(request.Command.TimeoutSeconds)
         );
@@ -68,7 +67,7 @@ internal sealed class VerificationRunnerFactory(RunContext run) : IVerificationR
             {
                 await using var command = new ScopedProcess();
                 await command
-                    .StartAsync(LaunchRequest.From(start), (_, _) => { }, deadline.Token)
+                    .StartAsync(commandRequest, (_, _) => { }, deadline.Token)
                     .ConfigureAwait(false);
                 command.StandardInput.Close();
                 var capture = Task.WhenAll(
@@ -87,7 +86,8 @@ internal sealed class VerificationRunnerFactory(RunContext run) : IVerificationR
                 }
             }
 
-            return await ExecutePosixAsync(start, log, deadline.Token).ConfigureAwait(false);
+            return await ExecutePosixAsync(commandRequest.ToStartInfo(), log, deadline.Token)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {

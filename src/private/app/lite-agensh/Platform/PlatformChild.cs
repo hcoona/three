@@ -82,7 +82,7 @@ internal static class PlatformChild
             {
                 await output.WriteAsync(new byte[] { 1 }).ConfigureAwait(false);
                 return await VerificationRunnerFactory
-                    .ServeAsync(stdin, stdout, command.Directory)
+                    .ServeAsync(stdin, stdout, command)
                     .ConfigureAwait(false);
             }
 

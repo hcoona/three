@@ -39,6 +39,9 @@ public sealed class VerificationProcessTests
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        start.Environment["GIT_DIR"] = Path.Combine(fixture.State, "unrelated.git");
+        start.Environment["GIT_WORK_TREE"] = fixture.State;
+        start.Environment["GIT_INDEX_FILE"] = Path.Combine(fixture.State, "unrelated.index");
         start.ArgumentList.Add(typeof(Application).Assembly.Location);
         start.ArgumentList.Add("finalize");
         start.ArgumentList.Add("--state");

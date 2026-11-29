@@ -666,24 +666,9 @@ internal sealed class GitWorkspace(string repositoryPath)
             PathComparison
         );
 
-    private Process Start(string directory, bool redirectInput, params string[] arguments)
+    internal static void ClearRepositoryOverrides(ProcessStartInfo start)
     {
-        var info = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = directory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = redirectInput,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            CreateNoWindow = true,
-        };
-        if (redirectInput)
-        {
-            info.StandardInputEncoding = new UTF8Encoding(false);
-        }
-
+        // Git honors the caller's repository and index even with an explicit working directory.
         foreach (
             var variable in new[]
             {
@@ -702,9 +687,29 @@ internal sealed class GitWorkspace(string repositoryPath)
             }
         )
         {
-            info.Environment.Remove(variable);
+            start.Environment.Remove(variable);
+        }
+    }
+
+    private Process Start(string directory, bool redirectInput, params string[] arguments)
+    {
+        var info = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            RedirectStandardInput = redirectInput,
+            UseShellExecute = false,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            CreateNoWindow = true,
+        };
+        if (redirectInput)
+        {
+            info.StandardInputEncoding = new UTF8Encoding(false);
         }
 
+        ClearRepositoryOverrides(info);
         info.Environment["LC_ALL"] = "C";
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         info.Environment["GIT_NO_REPLACE_OBJECTS"] = "1";

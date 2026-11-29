@@ -19,6 +19,7 @@ internal static class EffectScopes
             throw new ArgumentOutOfRangeException(nameof(kind));
         }
 
+        GitWorkspace.ClearRepositoryOverrides(start);
         var request = LaunchRequest.From(start);
         cancellationToken.ThrowIfCancellationRequested();
         var child = new ScopedProcess();
