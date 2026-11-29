@@ -53,7 +53,8 @@ namespace Microsoft.Extensions.Logging.MSTest
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="MsTestLogger"/> class that writes to a test context.
+        /// Initializes a new instance of the <see cref="MsTestLogger"/> class
+        /// that writes to a test context.
         /// </summary>
         /// <param name="name">The category name for the logger.</param>
         /// <param name="testContext">The test context that receives log messages.</param>

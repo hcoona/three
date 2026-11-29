@@ -18,7 +18,8 @@ namespace Microsoft.Extensions.Logging.MSTest
         /// <param name="builder">The logging builder to configure.</param>
         /// <param name="testContext">The test context that receives log messages.</param>
         /// <returns>The logging builder.</returns>
-        public static ILoggingBuilder AddMSTest(this ILoggingBuilder builder, TestContext testContext)
+        public static ILoggingBuilder AddMSTest(
+            this ILoggingBuilder builder, TestContext testContext)
         {
             return builder.AddProvider(new MsTestLoggerProvider(testContext));
         }
