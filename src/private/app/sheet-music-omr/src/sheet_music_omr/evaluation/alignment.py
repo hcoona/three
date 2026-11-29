@@ -1742,6 +1742,16 @@ def _resolve_finding_gold_ordinals(  # noqa: C901, PLR0912
     return dedup_anchors, sorted(spans)
 
 
+def extract_training_system_slices(
+    raw_xml: bytes | str,
+    starts: Sequence[SystemStart],
+) -> tuple[str, ...]:
+    """Slice ``raw_xml`` into ``training_voices=True`` canonical targets."""
+    whole_score = from_musicxml(raw_xml, training_voices=True)
+    docs = split_score(whole_score, tuple(starts))
+    return tuple(write_document(doc) for doc in docs)
+
+
 def verify_and_write_printed_system_slices(
     gold_id: str,
     gold_xml_path: Path,

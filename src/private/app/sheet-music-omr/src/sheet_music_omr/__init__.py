@@ -23,6 +23,11 @@ from sheet_music_omr.diagnostics import (
     RuleClass,
     TextScoreError,
 )
+from sheet_music_omr.edition import (
+    FirstReading,
+    WorkingEdition,
+    rebind_score_edition,
+)
 from sheet_music_omr.lexical import decode_source
 from sheet_music_omr.musicxml_forward import (
     ReviewRequiredError,
@@ -48,6 +53,7 @@ __all__ = [
     "AssemblyResult",
     "AssemblyStatus",
     "Diagnostic",
+    "FirstReading",
     "Location",
     "MarkerReview",
     "MusicXmlDiagnostic",
@@ -59,6 +65,7 @@ __all__ = [
     "SourceLocation",
     "TextScoreError",
     "TrillReview",
+    "WorkingEdition",
     "assemble",
     "carry_out",
     "check_document",
@@ -66,6 +73,7 @@ __all__ = [
     "from_musicxml",
     "from_musicxml_text",
     "parse_document",
+    "rebind_score_edition",
     "review_markers",
     "to_musicxml",
     "to_musicxml_text",
