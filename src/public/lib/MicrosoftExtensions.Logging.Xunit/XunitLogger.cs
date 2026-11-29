@@ -33,6 +33,11 @@ namespace Microsoft.Extensions.Logging.Xunit
 #endif
 
         private readonly ITestOutputHelper testOutputHelper;
+#if !NETSTANDARD2_0 && !NET462
+        private readonly XunitLoggerOptions? options;
+#else
+        private readonly XunitLoggerOptions options;
+#endif
 
         /// <summary>
         /// Initializes a new instance of the <see cref="XunitLogger"/> class.
@@ -50,32 +55,120 @@ namespace Microsoft.Extensions.Logging.Xunit
         }
 
         /// <summary>
+        /// Initializes a new instance of the <see cref="XunitLogger"/> class
+        /// with the specified options.
+        /// </summary>
+        /// <param name="testOutputHelper">The test output helper to write log messages to.</param>
+        /// <param name="name">The name of the logger category.</param>
+        /// <param name="options">The options used to configure this logger.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="testOutputHelper"/>, <paramref name="name"/>,
+        /// or <paramref name="options"/> is null.
+        /// </exception>
+        public XunitLogger(
+            ITestOutputHelper testOutputHelper,
+            string name,
+            XunitLoggerOptions options)
+            : this(testOutputHelper, name, options, scopeProvider: null)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="XunitLogger"/> class
+        /// with the specified options and external scope provider.
+        /// </summary>
+        /// <param name="testOutputHelper">The test output helper to write log messages to.</param>
+        /// <param name="name">The name of the logger category.</param>
+        /// <param name="options">The options used to configure this logger.</param>
+        /// <param name="scopeProvider">
+        /// An optional external scope provider. When <see langword="null"/> and
+        /// <see cref="XunitLoggerOptions.IncludeScopes"/> is <see langword="true"/>,
+        /// a default <see cref="LoggerExternalScopeProvider"/> is created.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="testOutputHelper"/>, <paramref name="name"/>,
+        /// or <paramref name="options"/> is null.
+        /// </exception>
+        public XunitLogger(
+            ITestOutputHelper testOutputHelper,
+            string name,
+            XunitLoggerOptions options,
+#if !NETSTANDARD2_0 && !NET462
+            IExternalScopeProvider? scopeProvider)
+#else
+            IExternalScopeProvider scopeProvider)
+#endif
+            : this(testOutputHelper, name)
+        {
+            this.options = options ?? throw new ArgumentNullException(nameof(options));
+            this.ScopeProvider = scopeProvider
+                ?? (options.IncludeScopes ? new LoggerExternalScopeProvider() : null);
+        }
+
+        /// <summary>
         /// Gets the name of the logger category.
         /// </summary>
         public string Name { get; }
+
+        /// <summary>
+        /// Gets or sets the external scope provider associated with this logger.
+        /// </summary>
+#if !NETSTANDARD2_0 && !NET462
+        internal IExternalScopeProvider? ScopeProvider { get; set; }
+#else
+        internal IExternalScopeProvider ScopeProvider { get; set; }
+#endif
 
         /// <summary>
         /// Begins a logical operation scope for the logger.
         /// </summary>
         /// <typeparam name="TState">The type of state to begin scope with.</typeparam>
         /// <param name="state">The state to begin scope with.</param>
-        /// <returns>A disposable scope object. Always returns NullLogger's scope.</returns>
-#if NET11_0_OR_GREATER
+        /// <returns>
+        /// A disposable scope object from the configured <see cref="IExternalScopeProvider"/>,
+        /// or <see cref="NullLogger.Instance"/>'s scope when no scope provider is configured.
+        /// </returns>
+#if !NETSTANDARD2_0 && !NET462
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull
 #else
         public IDisposable BeginScope<TState>(TState state)
 #endif
         {
-            return NullLogger.Instance.BeginScope(state);
+            return this.ScopeProvider?.Push(state) ?? NullLogger.Instance.BeginScope(state);
         }
 
         /// <summary>
         /// Checks if the given log level is enabled for this logger.
         /// </summary>
         /// <param name="logLevel">The log level to check.</param>
-        /// <returns>Always returns true as all log levels are enabled for Xunit output.</returns>
-        public bool IsEnabled(LogLevel logLevel) => true;
+        /// <returns>
+        /// <see langword="true"/> if the log level is enabled; otherwise, <see langword="false"/>.
+        /// </returns>
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            if (this.options is null)
+            {
+                return true;
+            }
+
+            if (logLevel == LogLevel.None)
+            {
+                return false;
+            }
+
+            if (logLevel < this.options.MinLevel)
+            {
+                return false;
+            }
+
+            if (this.options.Filter != null)
+            {
+                return this.options.Filter(this.Name, logLevel);
+            }
+
+            return true;
+        }
 
         /// <summary>
         /// Writes a log entry to the test output.
@@ -93,7 +186,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             LogLevel logLevel,
             EventId eventId,
             TState state,
-#if NET11_0_OR_GREATER
+#if !NETSTANDARD2_0 && !NET462
             Exception? exception,
             Func<TState, Exception?, string> formatter)
 #else
@@ -101,6 +194,11 @@ namespace Microsoft.Extensions.Logging.Xunit
             Func<TState, Exception, string> formatter)
 #endif
         {
+            if (!this.IsEnabled(logLevel))
+            {
+                return;
+            }
+
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(formatter);
 #else
@@ -132,7 +230,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             string logName,
             int eventId,
             string message,
-#if NET11_0_OR_GREATER
+#if !NETSTANDARD2_0 && !NET462
             Exception? exception)
 #else
             Exception exception)
@@ -156,7 +254,8 @@ namespace Microsoft.Extensions.Logging.Xunit
             }
 
             // Example:
-            // INFO: ConsoleApp.Program[10]
+            // info: ConsoleApp.Program[10]
+            //       => Scope1 => Scope2
             //       Request received
             var logLevelString = GetLogLevelString(logLevel);
 
@@ -166,6 +265,8 @@ namespace Microsoft.Extensions.Logging.Xunit
             logBuilder.Append('[');
             logBuilder.Append(eventId);
             logBuilder.AppendLine("]");
+
+            this.AppendScopeInformation(logBuilder);
 
             if (!string.IsNullOrEmpty(message))
             {
@@ -236,6 +337,42 @@ namespace Microsoft.Extensions.Logging.Xunit
                 default:
                     throw new ArgumentOutOfRangeException(nameof(logLevel));
             }
+        }
+
+        private void AppendScopeInformation(StringBuilder stringBuilder)
+        {
+            if (this.options?.IncludeScopes != true || this.ScopeProvider == null)
+            {
+                return;
+            }
+
+            var initialLength = stringBuilder.Length;
+
+            this.ScopeProvider.ForEachScope(
+                (scope, state) =>
+                {
+                    var isFirst = state.InitialLength == state.Builder.Length;
+                    state.Builder.Append(isFirst ? MessagePadding + "=> " : " => ").Append(scope);
+                },
+                new ScopeFormatState(stringBuilder, initialLength));
+
+            if (stringBuilder.Length > initialLength)
+            {
+                stringBuilder.AppendLine();
+            }
+        }
+
+        private readonly struct ScopeFormatState
+        {
+            public ScopeFormatState(StringBuilder builder, int initialLength)
+            {
+                this.Builder = builder;
+                this.InitialLength = initialLength;
+            }
+
+            public StringBuilder Builder { get; }
+
+            public int InitialLength { get; }
         }
     }
 }

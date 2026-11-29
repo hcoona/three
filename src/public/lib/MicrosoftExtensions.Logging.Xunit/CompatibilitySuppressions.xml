@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
-<!-- BeginScope keeps its runtime behavior across target frameworks. Accept the target-specific nullable constraint. -->
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0021</DiagnosticId>
     <Target>M:Microsoft.Extensions.Logging.Xunit.XunitLogger.BeginScope``1(``0)``0:notnull</Target>
-    <Left>lib/net10.0/MicrosoftExtensions.Logging.Xunit.dll</Left>
-    <Right>lib/net11.0/MicrosoftExtensions.Logging.Xunit.dll</Right>
+    <Left>lib/netstandard2.0/MicrosoftExtensions.Logging.Xunit.dll</Left>
+    <Right>lib/netstandard2.1/MicrosoftExtensions.Logging.Xunit.dll</Right>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0021</DiagnosticId>
+    <Target>M:Microsoft.Extensions.Logging.Xunit.XunitLogger.BeginScope``1(``0)``0:notnull</Target>
+    <Left>lib/netstandard2.1/MicrosoftExtensions.Logging.Xunit.dll</Left>
+    <Right>lib/netstandard2.1/MicrosoftExtensions.Logging.Xunit.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
   </Suppression>
 </Suppressions>
