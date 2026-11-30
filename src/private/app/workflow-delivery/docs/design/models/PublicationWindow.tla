@@ -9,7 +9,8 @@ Order == CASE Surface = "python" -> <<"wheel", "sdist">>
            [] OTHER -> <<"create-release", "installer", "portable">>
 Ops == {Order[i] : i \in 1..Len(Order)}
 Blank(value) == [op \in Ops |-> value]
-PortablePartial == [Blank("exact") EXCEPT !["osx-arm64"] = "missing"]
+PortablePartial == [op \in Ops |->
+    IF op = "osx-arm64" THEN "missing" ELSE "exact"]
 Reads ==
     IF Surface = "github-portable"
     THEN {Blank("missing"), Blank("exact"), Blank("unknown"), Blank("conflict"), PortablePartial}
