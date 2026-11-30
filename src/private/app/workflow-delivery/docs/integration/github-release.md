@@ -228,13 +228,13 @@ GitHub behavior or the Environments' configuration.
 ### GitHub Release Destination Completion
 
 The MLD's [post-publication completion](../design/release.md#post-publication-completion)
-contract applies to this destination; this table owns its concrete conditions
-and observation.
+contract applies when GitHub Release is the primary destination.
 
 Buddy prereleases and Official releases require a lightweight tag at the
 selected revision and one non-draft Release with the expected prerelease flag.
-When prepared, the Release body must match the Official notes or the portable
-recipe's digest-bound notes in either channel. The uploaded asset set must
+Portable releases in both channels require a body matching the digest-bound
+notes. Official Windows releases require a body matching the prepared notes
+when present. The uploaded asset set must
 match the qualified preparation, including the size and the bytes served for
 each asset. The Windows recipe supplies an installer and a portable ZIP. The
 portable NativeAOT recipe supplies one archive per declared target.
