@@ -10,8 +10,11 @@ portable ZIP.
 [Publish-ImageOcclusionEditor.ps1](../script/Publish-ImageOcclusionEditor.ps1)
 publishes into `out/ImageOcclusionEditor/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/`.
 It selects locked restore when the package lock exists and invokes CycloneDX
-for an SBOM after publishing. Its parameters and error handling remain the
-executable contract.
+for an SBOM after publishing. It copies `README.md`, `CHANGELOG.md`, `LICENSE`,
+`LICENSE.GPL3.txt`, `LICENSE.MIT.txt`, and `THIRD-PARTY-NOTICES.TXT` to the
+publish root. The portable ZIP uses that root, and the installer consumes the
+same staged files. Missing source documents fail publishing. Its parameters and
+error handling remain the executable contract.
 
 [Build-InnoInstaller.ps1](../script/Build-InnoInstaller.ps1) consumes the existing
 publish output, stages the Inno Setup inputs, and invokes ISCC. It does not run
@@ -26,11 +29,11 @@ and license/notice files retain their user and attribution interfaces.
 This routing preserves the distinct publish, installer and project-setting
 observations from the [publish digest][publish], [installer digest][installer]
 and [project digest][project] at the accepted repository baseline. The scripts
-were inspected for this record; no packaging or publication was run.
+describe the earlier baseline; the scripts are the current source of packaging behavior.
 
 ## Refresh Third-Party Notices
 
-The installer includes the checked-in [third-party notices](../THIRD-PARTY-NOTICES.TXT).
+Both packages include the checked-in [third-party notices](../THIRD-PARTY-NOTICES.TXT).
 After a change to the editor's
 locked NuGet dependencies, regenerate the full notice from the repository root
 and review the diff alongside the dependency change. The generator uses locked
@@ -52,3 +55,14 @@ Review the attribution diff before merging.
 [publish]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-dotnet-publish-script.md
 [installer]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-inno-installer-script.md
 [project]: https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/docs/wiki/sources/2026-04-21-image-occlusion-editor-winui3-csproj.md
+
+## Verify package documents
+
+On Windows, run the normal publish and installer scripts, then create the
+portable ZIP from the publish directory. Extract the ZIP and install the setup
+into a fresh directory. Compare the six files listed above at the root of each
+package with the source files (for example, using `Get-FileHash`), and open the
+README links from each package. The existing release qualification checks the
+installer and portable executable/editor paths; it does not check document
+parity. A local staging check alone does not establish that a Windows installer
+was built or installed successfully.

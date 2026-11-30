@@ -1,117 +1,56 @@
 # Image Occlusion Editor
 
-_Image Occlusion Editor_ is companion software to _SuperMemo_. It is meant as an **alternative** to the **built-in Image Occlusion** template, with the advantage of supporting multiple screen resolutions.
+Image Occlusion Editor is a Windows application for editing image occlusions for
+SuperMemo. It uses a WinUI 3 window and an SVG editor to draw an overlay over a
+background image. The overlay is saved as a PNG with embedded SVG data so it can
+be edited again.
 
-![warning](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/warning_24.png) This software works in tandem with **SuperMemo Assistant**, found [on this same GitHub profile](https://github.com/supermemo/SuperMemoAssistant)
+## Get the application
 
-## Table of Content
+See the [hcoona/three releases](https://github.com/hcoona/three/releases) for
+available Image Occlusion Editor releases and their Windows x64 installer or
+portable ZIP. Prereleases may be listed separately. Extract the portable ZIP
+before running the application.
 
-- [Image Occlusion Editor](#image-occlusion-editor)
-    - [Table of Content](#table-of-content)
-    - [Screenshots](#screenshots)
-    - [Downloads](#downloads)
-    - [Information](#information)
-    - [Demonstration video](#demonstration-video)
-    - [Additional Templates](#additional-templates)
-    - [Configuration (Optional)](#configuration-optional)
-    - [Special thanks, Credits, Licenses](#special-thanks-credits-licenses)
+## Use the editor
 
-## Screenshots
+Launch the executable with two existing image paths, for example:
 
-|                                                          Occlusion Editor                                                           |                                                Occlusion in SuperMemo                                                 |
-| :---------------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------------------: |
-| ![v1.0 screenshot](https://raw.githubusercontent.com/SuperMemo/ImageOcclusionEditor/master/Resources/ImageOcclusionEditor-v1.0.png) | ![SuperMemo element window](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/ElementWindow.png) |
-
-### Downloads
-
-[**All releases**](https://github.com/supermemo/ImageOcclusionEditor/releases)
-
-[**Latest version (installer)**](https://github.com/supermemo/ImageOcclusionEditor/releases/download/1.0/ImageOcclusionEditor_v1.0_Setup.msi)
-
-### Information
-
-**Usage**: `ImageOcclusionEditor.exe <BackgroundFile> <OcclusionFile>`
-
-**Editing occlusions**: The SVG code is embedded inside the PNG Occlusion file, enabling edition of existing occlusions. Simply open them again with Image Occlusion Editing like you normally would.
-
-### Demonstration video
-
-[![Image Occlusion Editor Demonstration](https://img.youtube.com/vi/BJ1ZAYSGJ4M/0.jpg)](https://youtu.be/BJ1ZAYSGJ4M)
-
-### Additional Templates
-
-|                                             Occlusion + 1 HTML                                             |                                              Occlusion + 2 HTML                                              |
-| :--------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: |
-| [Download link](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/Template_IIOT.txt)  |  [Download link](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/Template_IIOTT.txt)  |
-| ![Template_IIOT](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/Template_IIOT.png) | ![Template_IIOTT](https://github.com/supermemo/ImageOcclusionEditor/raw/master/Resources/Template_IIOTT.png) |
-
-**How to** apply:
-
-1. Copy the template in your Clipboard (Ctrl+C)
-2. Open SuperMemo
-3. Paste (Ctrl+V) the template
-4. Save as Template (Alt+F10 > Template > Save as Template)
-5. Apply the template (Ctrl+Shift+M) to your Occlusion Items
-
-### Configuration (Optional)
-
-In **ImageOcclusionEditor.exe.config**:
-
-```xml
-<setting name="StrokeColor" serializeAs="String">
-    <value>2D2D2D</value>
-</setting>
-<setting name="StrokeWidth" serializeAs="String">
-    <value>2</value>
-</setting>
-<setting name="FillColor" serializeAs="String">
-    <value>FFEBA2</value>
-</setting>
+```powershell
+.\ImageOcclusionEditor.exe "C:\images\background.png" "C:\images\occlusion.png"
 ```
 
-- **StrokeColor**: Default occlusion border color
-- **StrokeWidth**: Default occlusion border width
-- **FillColor**: Default occlusion background color
+The background must be a PNG; the occlusion should be a PNG. The editor loads
+any embedded SVG from the occlusion image. Draw or edit the overlay, then use:
 
-### Special thanks, Credits, Licenses
+- **Save** (Ctrl+Shift+S) to write the occlusion PNG and continue editing.
+- **Save & Exit** (Ctrl+S) to write the occlusion PNG and close the editor.
+- **Cancel** (Esc) to close without saving the current changes.
 
-This repository currently distributes ImageOcclusionEditorWinUI3 under the GPL-3.0-or-later license. Some files contain code derived from the original ImageOcclusionEditor by the SuperMemo Community (MIT). Attribution is preserved in-file and below.
+Saving replaces the supplied occlusion file. Reopen it with the same background
+to edit the embedded SVG. The application requires both paths at startup; it
+does not provide a file picker for choosing them.
 
-Credits and acknowledgements (non-exhaustive):
+## Templates
 
-- SuperMemo Community — authors of ImageOcclusionEditor (MIT), from which parts of this project are derived.
+The legacy SuperMemo template text files are available in the
+[repository](https://github.com/hcoona/three/tree/main/src/public/app/ImageOcclusionEditor/Resources).
+The installer also includes them in its `Templates` folder. Copy a template's
+text, paste it into SuperMemo, save it using Alt+F10 > Template > Save as
+Template, and apply it to occlusion items with Ctrl+Shift+M.
 
-Additional acknowledgements (legacy and related work):
+## Licenses and credits
 
-- The people of the _SVG-Edit_ group for their [SVG editor](https://github.com/SVG-Edit/svgedit) (central piece of ImageOcclusionEditor)
-- The people of the _vvvv_ group for their [SVG library](https://github.com/vvvv/SVG)
-- _Neil Harvey_ for his [FileSignature library](https://github.com/neilharvey/FileSignatures)
-- _Aristotelis P._ and predecessors for [the original idea](https://github.com/glutanimate/image-occlusion-enhanced), and years of using their Occlusion Addon in the past
+Image Occlusion Editor is distributed under GPL-3.0-or-later; see [LICENSE](LICENSE)
+and [LICENSE.GPL3.txt](LICENSE.GPL3.txt). Parts derive from the SuperMemo
+Community's MIT-licensed ImageOcclusionEditor; see [LICENSE.MIT.txt](LICENSE.MIT.txt)
+and in-file attribution. Dependency licenses and notices are in
+[THIRD-PARTY-NOTICES.TXT](THIRD-PARTY-NOTICES.TXT).
 
-Licensing and notices:
-
-- Project license: see `LICENSE` and `LICENSE.GPL3.txt` (GPL-3.0-or-later).
-- Attribution for derived MIT code: see `LICENSE.MIT.txt` and in-file notices.
-- Dependency licenses and attribution: see [third-party notices](THIRD-PARTY-NOTICES.TXT).
-
-If you believe a required notice is missing or incomplete, please open an issue so we can correct it.
-
-## Packaging Maintenance
-
-See [publish and installer responsibilities](docs/packaging.md) for the existing
-script boundaries, and [refresh third-party notices](docs/packaging.md#refresh-third-party-notices)
-for dependency updates.
-
-## Release
-
-This repository releases the editor as the `image-occlusion-editor` release unit
-([declaration](workflow-delivery.release-unit.yml)) through the
-[Workflow Delivery GitHub Release caller](../../../../.github/workflows/workflow-delivery-v3-github-release.yml).
-Each release carries the Inno Setup installer
-`ImageOcclusionEditor-<version>-win-x64-setup.exe` and the portable
-`ImageOcclusionEditor-<version>-win-x64-portable.zip`. The NBGV version comes
-from [version.json](version.json). Buddy releases are GitHub prereleases under
-the tag `buddy/image-occlusion-editor/v<version>`; Official releases come only
-from `main`, under the tag `release/image-occlusion-editor/v<version>`. The
-[GitHub Release integration contract](../../../private/app/workflow-delivery/docs/integration/github-release.md)
-owns the build, qualification and publication conditions.
+The project also acknowledges [SVG-Edit](https://github.com/SVG-Edit/svgedit),
+[vvvv SVG](https://github.com/vvvv/SVG),
+[FileSignatures](https://github.com/neilharvey/FileSignatures), and
+[Image Occlusion Enhanced](https://github.com/glutanimate/image-occlusion-enhanced).
+See the [changelog](CHANGELOG.md) for release changes and the
+[packaging guide](https://github.com/hcoona/three/blob/main/src/public/app/ImageOcclusionEditor/docs/packaging.md)
+for maintainer instructions.
