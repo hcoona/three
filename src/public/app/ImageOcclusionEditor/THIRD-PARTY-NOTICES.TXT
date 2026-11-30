@@ -2669,11 +2669,11 @@ your state or country may not allow the exclusion or limitation of incidental,
 consequential or other damages.
 
 BEGIN SVGEDIT NOTICE
-License notice for svgedit@7.3.8
+License notice for svgedit@7.4.2
 -------------------------------
 
-npm package: https://registry.npmjs.org/svgedit/-/svgedit-7.3.8.tgz
-Integrity: sha512-+miJUrUabSZCIscDsyZHRpg+EmVcMUOP11mPSgH4bh768bGmE43CdHuB5uYAWDulb5E7zuq+UTJIjjKG3tiHhA==
+npm package: https://registry.npmjs.org/svgedit/-/svgedit-7.4.2.tgz
+Integrity: sha512-/Y0lxyfeFpA3cVU54Nj1GNEDGc6c52ztMuorgsNYLxXOVzWCGbNJweOvOrMoMnHvx9zfSd97O+OKe62/rI6GnQ==
 
 The following files are from the integrity-verified npm package:
 

@@ -96,8 +96,8 @@ if (-not $ScriptRoot) {
 Write-Verbose "Script running directory: $ScriptRoot"
 
 # Define variables
-$PinnedVersion = "7.3.8"
-$PinnedIntegrity = "sha512-+miJUrUabSZCIscDsyZHRpg+EmVcMUOP11mPSgH4bh768bGmE43CdHuB5uYAWDulb5E7zuq+UTJIjjKG3tiHhA=="
+$PinnedVersion = "7.4.2"
+$PinnedIntegrity = "sha512-/Y0lxyfeFpA3cVU54Nj1GNEDGc6c52ztMuorgsNYLxXOVzWCGbNJweOvOrMoMnHvx9zfSd97O+OKe62/rI6GnQ=="
 
 if ($RefreshPinnedIntegrity) {
     $ScriptPath = $MyInvocation.MyCommand.Path
