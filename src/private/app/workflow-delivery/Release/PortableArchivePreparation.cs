@@ -101,6 +101,7 @@ internal static class PortableArchivePreparation
                          line.Contains("Killed", StringComparison.OrdinalIgnoreCase)).TakeLast(20))
                 Console.Error.WriteLine(line);
         }
+        string product = Path.Combine(checkout, unit.ProductDirectory);
         string published = Directory.CreateDirectory(Path.Combine(scratch, "publish")).FullName;
         string stage = Directory.CreateDirectory(Path.Combine(scratch, "stage")).FullName;
         string archive = Path.Combine(originals, output.Name);
