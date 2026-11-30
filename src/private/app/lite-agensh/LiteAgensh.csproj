@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LiteAgensh.Tests" />
+    <!-- Share the test host when a second trace driver needs internals (#2079). -->
     <InternalsVisibleTo Include="LiteAgensh.WorkspaceTrace" />
     <PackageReference Include="GitHub.Copilot.SDK" />
     <PackageReference Include="Microsoft.Data.Sqlite" />

@@ -71,6 +71,8 @@ def _records(trace: Path) -> list[dict]:
     _require(bool(rows), "Empty trace")
     run = rows[0]["run"]
     _require(isinstance(run, str) and bool(ATOM.fullmatch(run)), "Invalid run")
+    # These fixtures first observe OIDs in WorkspaceCas allocation order.
+    # For divergent, concurrent or partially observed histories, see #2078.
     identities: dict[str, int] = {}
 
     def oid(value: object) -> int:

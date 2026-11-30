@@ -148,6 +148,16 @@ a lost competing update, incorrect recovery status and a recovery write.
 To inspect one trace, run `mise exec -- python3 "$app/verification/workspace/replay.py" "$traces/before_cas.ndjson"`.
 [Controls](../verification/workspace/check_suite.py)
 
+#### Extending trace coverage
+
+- When capturing a divergent candidate (`C != H`), peer-side `PeerSyncMerge`,
+  concurrent authors or proposals, or a parent first observed after its child,
+  revisit how replay binds Git OIDs to model commits.
+  [Commit graph and replay cases (#2078)](https://github.com/hcoona/three/issues/2078)
+- When adding a second runtime trace driver, for example for `CausalStream` or
+  `EpochLifecycle`, consolidate the C# driver under `tests/private/app/lite-agensh/`.
+  [Shared test host and subprocess checks (#2079)](https://github.com/hcoona/three/issues/2079)
+
 ### Scope and trusted operations
 
 The abstract model uses bounded histories, unit cost observations and explicit
