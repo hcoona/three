@@ -139,21 +139,8 @@ jobs:
           done
 
       - name: Verify NBGV metadata in full clone
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-
-          $repositoryPath = Join-Path $env:RENOVATE_BASE_DIR "repos/github/$env:GITHUB_REPOSITORY"
-          Push-Location $repositoryPath
-          try {
-            uv lock --upgrade --dry-run
-            if ($LASTEXITCODE -ne 0) {
-              throw "NBGV metadata smoke test failed with exit code $LASTEXITCODE."
-            }
-          }
-          finally {
-            Pop-Location
-          }
+        working-directory: ${{ env.RENOVATE_BASE_DIR }}/repos/github/${{ github.repository }}
+        run: bash eng/renovate/verify-nbgv-python.sh --upgrade
 
       - name: Create Renovate GitHub App token
         id: renovate-app-token

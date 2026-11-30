@@ -1566,6 +1566,32 @@ def test_renovate_compat_shares_the_credential_free_runtime(
     }
 
 
+def test_renovate_compat_checks_locked_metadata_without_upgrading(workflow):
+    """PR CI validates the candidate SDK against the committed Python lock."""
+    job = workflow["jobs"]["renovate-compat"]
+    scheduled = _workflow("renovate")["jobs"]["renovate"]
+    name = "Verify NBGV metadata in full clone"
+    check = next(step for step in job["steps"] if step["name"] == name)
+    preflight = next(
+        step for step in scheduled["steps"] if step["name"] == name
+    )
+    command = "bash eng/renovate/verify-nbgv-python.sh"
+    assert check["run"] == f"{command} --locked"
+    assert preflight["run"] == f"{command} --upgrade"
+    _assert_checkout(job, full_history=True)
+    assert _action(job, "actions/setup-dotnet")["with"] == {
+        "global-json-file": "global.json",
+        "dotnet-version": "${{ needs.scope.outputs.dotnet_frameworks }}",
+    }
+    native_uv = _action(workflow["jobs"]["python-tests"], "astral-sh/setup-uv")
+    assert _action(job, "astral-sh/setup-uv")["with"] == native_uv["with"]
+    assert preflight["working-directory"] == (
+        "${{ env.RENOVATE_BASE_DIR }}/repos/github/${{ github.repository }}"
+    )
+    token = _action(scheduled, "actions/create-github-app-token")
+    assert scheduled["steps"].index(preflight) < scheduled["steps"].index(token)
+
+
 @pytest.mark.parametrize(
     ("engine", "succeeds"),
     [

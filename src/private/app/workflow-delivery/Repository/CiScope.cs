@@ -413,6 +413,15 @@ internal static partial class CiScope
         Under(path, ".github/renovate") || Under(path, ".github/actions/setup-renovate") ||
         Under(path, "eng/renovate");
 
+    // The compatibility gate checks NBGV-backed Python workspace versions and the uv lock.
+    private static bool RenovateMetadataInput(string path) =>
+        path is "global.json" or ".config/dotnet-tools.json" or "nuget.config" or
+            "uv.lock" or ".python-version" or "version.json" or Azure + "/version.json" or
+            "src/sample/nbgv-hatch-demo/version.json" or
+            FixtureProductsRoot + "/hcoona-release-smoke-python/version.json" ||
+        Name(path) is "pyproject.toml" or "uv.toml" ||
+        Under(path, "src/public/lib/nbgv-python/src");
+
     internal static ModelChecks DeliveryModelInput(string path)
     {
         if (path is ModelRunner or "eng/scripts/tla.py" or ".github/workflows/ci.yml" or
@@ -459,7 +468,7 @@ internal static partial class CiScope
         if (Under(path, Scholarly) ||
             path.StartsWith(".agents/skills/scholarly-", StringComparison.Ordinal) ||
             path is "apm.yml" or "apm.lock.yaml") jobs.Add("scholarly");
-        if (RenovateInput(path)) jobs.Add("renovate");
+        if (RenovateInput(path) || RenovateMetadataInput(path)) jobs.Add("renovate");
         return jobs.ToArray();
     }
 

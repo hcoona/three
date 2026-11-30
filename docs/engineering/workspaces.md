@@ -26,8 +26,12 @@ the committed tree without resolving new versions. The shared
 [Actions setup](../../.github/actions/setup-renovate/action.yml) selects the
 CLI's Node runtime from the lock and verifies it against the installed package.
 Repository tools continue to use the Node version from `mise.lock`. The
-`renovate-compat` CI job checks installation, startup and configuration without
-Renovate App credentials.
+`renovate-compat` CI job checks installation, startup and configuration. It
+restores the local .NET tools, verifies NBGV version metadata for Python
+workspace packages with the candidate SDK, and checks the committed uv lock
+without upgrading dependencies. This check gates Renovate SDK pull requests
+through `Validate`. The scheduled Renovate workflow restores the same local
+tools before running the Python lock upgrade in dry-run mode.
 
 ## Python
 
