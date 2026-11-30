@@ -1148,14 +1148,17 @@ public sealed class GithubReleaseTests(TestContext context)
             }
             """);
             string originals = Path.Combine(files.Root, "joined");
-            Assert.ThrowsExactly<InvalidDataException>(() => (source with { RunId = "11" })
-                .Bind(live, runMetadata, artifactMetadata, GithubReleaseDestination.Repository,
-                    originals));
-            retained = source.Bind(live, runMetadata, artifactMetadata,
-                GithubReleaseDestination.Repository, originals);
-            Assert.AreEqual(source, retained.RecoverySource);
-
+            retained = BindRecoveryThroughCaller(files.Root, originals, live, source,
+                runMetadata, artifactMetadata);
             ReleaseObservationResult beforeDeletion = await ObserveAsync(retained);
+            string observation = Path.Combine(files.Root, "observation", "observation.json");
+            File.WriteAllText(observation, JsonSerializer.Serialize(beforeDeletion,
+                TransferJson.Default.ReleaseObservationResult));
+            Assert.AreEqual(0, ReleaseJobInputs.Run(
+                ["release", "job-inputs", "github-release", "state"], name =>
+                    RecoveryEnvironment(files.Root, source).GetValueOrDefault(name)));
+            Assert.AreEqual("write-needed=true", File.ReadAllText(
+                Path.Combine(files.Root, "outputs")).Trim());
             using var deleted = new FakeGithub();
             ReleaseObservationResult absent = await deleted.Destination().ObserveAsync(
                 DestinationBindings.GithubRelease(retained.Prepared, requireExisting: true),
@@ -1193,6 +1196,64 @@ public sealed class GithubReleaseTests(TestContext context)
                 portable, prepared, Path.Combine(files.Root, "joined"), observed, destination,
                 null, context.CancellationToken);
     }
+
+    private static ReleasePreparationResult BindRecoveryThroughCaller(string root, string originals,
+        ReleasePreparationResult live, PortableRecoverySource source, byte[] runMetadata,
+        byte[] artifactMetadata)
+    {
+        string prepared = Directory.CreateDirectory(Path.Combine(root, "prepared")).FullName;
+        foreach (ReleaseFile file in live.Prepared.Files)
+            File.Copy(Path.Combine(originals, file.Path), Path.Combine(prepared, file.Path));
+        string manifest = Path.Combine(prepared, "preparation.json");
+        File.WriteAllText(manifest, JsonSerializer.Serialize(live,
+            TransferJson.Default.ReleasePreparationResult));
+        File.WriteAllBytes(Path.Combine(root, "original-run.json"), runMetadata);
+        File.WriteAllBytes(Path.Combine(root, "original-artifact.json"), artifactMetadata);
+
+        Dictionary<string, string> env = RecoveryEnvironment(root, source);
+        Refuse("RECOVERY_RUN_ID", "11", "portable-recover");
+        Refuse("GITHUB_REF", "refs/heads/development", "portable-recover");
+        Refuse("GITHUB_RUN_ATTEMPT", "2", "portable-recover");
+        Assert.AreEqual(0, Run("portable-recover"));
+        ReleasePreparationResult bound = ReleaseCli.Read(manifest,
+            TransferJson.Default.ReleasePreparationResult);
+        Assert.AreEqual(live.Prepared.Subject, bound.Prepared.Subject);
+        Assert.AreEqual(source, bound.RecoverySource);
+        Refuse("RECOVERY_ARTIFACT_ID", "21", "receive", "observation");
+        Refuse("DESTINATION", GithubReleaseUnit.BuddyDestination, "receive", "observation");
+        Assert.AreEqual(0, Run("receive", "observation"));
+        return bound;
+
+        int? Run(params string[] operation) =>
+            ReleaseJobInputs.Run(["release", "job-inputs", "github-release", .. operation],
+                env.GetValueOrDefault);
+
+        void Refuse(string key, string wrongValue, params string[] operation)
+        {
+            string originalValue = env[key];
+            env[key] = wrongValue;
+            Assert.ThrowsExactly<InvalidDataException>(() => Run(operation));
+            env[key] = originalValue;
+        }
+    }
+
+    private static Dictionary<string, string> RecoveryEnvironment(string root,
+        PortableRecoverySource source) => new(StringComparer.Ordinal)
+        {
+            ["RUNNER_TEMP"] = root,
+            ["GITHUB_REPOSITORY"] = GithubReleaseDestination.Repository,
+            ["GITHUB_REF"] = "refs/heads/main",
+            ["GITHUB_SHA"] = new string('a', 40),
+            ["GITHUB_RUN_ID"] = "12",
+            ["GITHUB_RUN_ATTEMPT"] = "1",
+            ["RECOVERY_RUN_ID"] = source.RunId,
+            ["RECOVERY_ARTIFACT_ID"] = source.ArtifactId,
+            ["DESTINATION"] = GithubReleaseUnit.OfficialDestination,
+            ["DRY_RUN"] = "false",
+            ["UNIT"] = "cf-ddns-updater",
+            ["GITHUB_OUTPUT"] = Path.Combine(root, "outputs"),
+            ["GITHUB_STEP_SUMMARY"] = Path.Combine(root, "summary"),
+        };
 
     private async Task<ReleasePreparationResult> JoinedPortableFixtureAsync(string root,
         bool official)

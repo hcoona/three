@@ -73,6 +73,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Read committed tool versions
         id: tools
@@ -130,6 +131,7 @@ jobs:
           PREPARATION_ID: ${{ needs.prepare.outputs.preparation-id || needs.recover.outputs.preparation-id }}
         run: '[[ "$PREPARATION_ID" =~ ^[1-9][0-9]*$ ]]'
   observe:
+    if: always() && !cancelled() && needs.prepared.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -245,7 +247,10 @@ jobs:
     needs:
       - prepared
       - observe
-    if: inputs.dry-run == false && needs.observe.outputs.write-needed == 'true'
+    if: >-
+      always() && !cancelled() && needs.prepared.result == 'success' &&
+      needs.observe.result == 'success' && inputs.dry-run == false &&
+      needs.observe.outputs.write-needed == 'true'
     environment:
       name: ${{ inputs.destination == 'github-release' && 'workflow-delivery-v3-github-release' || 'workflow-delivery-v3-github-release-prerelease' }}
     outputs:
