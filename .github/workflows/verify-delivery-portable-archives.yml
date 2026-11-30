@@ -21,3 +21,4 @@ jobs:
       destination: github-release
       unit: workflow-delivery-portable-fixture
       dry-run: true
+      verify-join: true

@@ -159,6 +159,7 @@ internal static class PortableArchivePreparation
             ["global.json", ".config/dotnet-tools.json", unit.Declaration,
                 unit.ProductDirectory + "/" + unit.EntryPoint,
                 unit.ProductDirectory + "/version.json",
+                unit.ProductDirectory + "/packages.lock.json",
                 .. recipe.Payload.Concat(recipe.LinuxPayload)
                     .Select(path => unit.ProductDirectory + "/" + path)], token);
     }
@@ -167,6 +168,8 @@ internal static class PortableArchivePreparation
         string scratch) => ReleasePreparationContext.CreateHomeEnvironment([], [
             ("GITHUB_TOKEN", null), ("GH_TOKEN", null), ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", null),
             ("ACTIONS_ID_TOKEN_REQUEST_URL", null), ("GITHUB_ACTIONS", "true"),
+            ("ACTIONS_RUNTIME_TOKEN", null), ("GITHUB_OUTPUT", null), ("GITHUB_PATH", null),
+            ("GITHUB_STEP_SUMMARY", null), ("GITHUB_STATE", null),
             ("GITHUB_REF", subject.SelectedRef), ("GITHUB_SHA", subject.Revision),
             ("GITHUB_ENV", Path.Combine(scratch, "nbgv-environment")),
             ("DOTNET_CLI_TELEMETRY_OPTOUT", "1")], home: null);

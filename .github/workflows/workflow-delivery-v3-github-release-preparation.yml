@@ -11,6 +11,9 @@ name: Workflow Delivery v3 GitHub Release Preparation
       dry-run:
         type: boolean
         required: true
+      verify-join:
+        type: boolean
+        default: false
     outputs:
       control-id:
         value: ${{ jobs.prepare.outputs.control-id }}
@@ -294,6 +297,35 @@ jobs:
             printf 'DOTNET_EXECUTABLE=%s\n' "$(mise which --tool "dotnet@$DOTNET_VERSION" dotnet)"
           } >> "$GITHUB_ENV"
         working-directory: ${{ runner.temp }}
+      - name: Check refusal of substituted evidence and changed originals
+        if: inputs.verify-join && inputs.dry-run && inputs.unit == 'workflow-delivery-portable-fixture'
+        env:
+          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
+          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
+          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
+          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
+          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
+        run: |
+          set -Eeuo pipefail
+          control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
+          for fault in substituted-origins changed-bytes; do
+            probe="$(mktemp -d "$RUNNER_TEMP/portable-probe.XXXXXXXX")"
+            cp -R "$RUNNER_TEMP/portable-plan" "$RUNNER_TEMP/portable-parts" "$probe"
+            if [ "$fault" = substituted-origins ]; then
+              cp "$probe/portable-parts/linux-x64/part.json" "$probe/portable-parts/win-x64/part.json"
+              expected='Portable producer result does not match its request.'
+            else
+              for archive in "$probe"/portable-parts/win-x64/originals/*; do
+                printf 'changed archive bytes' >> "$archive"
+              done
+              expected='Transferred portable original changed.'
+            fi
+            status=0
+            RUNNER_TEMP="$probe" "$DOTNET_EXECUTABLE" "$control" release job-inputs github-release portable-join > "$probe/result" 2>&1 || status=$?
+            test "$status" = 2
+            grep -F "$expected" "$probe/result"
+            test ! -e "$probe/prepared/preparation.json"
+          done
       - name: Join and qualify all five originals
         env:
           PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}

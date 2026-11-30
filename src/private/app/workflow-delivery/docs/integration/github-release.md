@@ -130,7 +130,8 @@ the resulting complete preparation.
 
 Ordinary PR CI runs a dry-run-only executable fixture through this same
 preparation workflow. Each smoke result applies to its runner and tested
-artifact. The fixture path has no destination access or publication capability.
+artifact. This CI workflow exercises only preparation, with no destination
+access or publication capability.
 
 ### Observation and Publication
 
@@ -184,9 +185,10 @@ overwritten, and the owner decides the next step.
 
 ### Caller
 
-The caller uses `prepare` on `windows-latest` (PowerShell), then `observe`,
-gated `publish` and `verify-result` on Linux. Control, preparation and originals
-move between jobs by same-run artifact ID with the native digest check.
+The caller uses the read-only preparation workflow for either recipe. It then
+runs `observe`, gated `publish` and `verify-result` on Linux. Control,
+preparation and originals move between jobs by same-run artifact ID with the
+native digest check.
 `job-inputs github-release receive <phase>` binds the received preparation's
 subject to the request. One concurrency group per unit serializes both
 channels through verification, because they share one product version stream.
