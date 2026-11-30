@@ -131,6 +131,10 @@ preparation requires committed release notes. The GitHub Release observer,
 native gate, tag conventions, per-asset upload and byte-exact readback consume
 the resulting complete preparation.
 
+For a failed live portable release, use a fresh dispatch under the
+[Release attempt and recovery rules](../design/release.md#request-and-preparation).
+This starts the complete preparation again with a new run identity.
+
 For this recipe, GitHub Release creation appends the five original SHA-256
 digests to the prepared notes before any upload. Both channels compare that
 body on observation and after the native gate. This commits to the whole set,
