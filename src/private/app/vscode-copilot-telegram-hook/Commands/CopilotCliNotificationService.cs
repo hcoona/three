@@ -68,7 +68,8 @@ internal sealed class CopilotCliNotificationService(
             DeleteEventFiles(readyPath, workingPath, cancellationPath);
             AppLog.InvalidCopilotCliEventFile(logger, ex);
             await Console.Error.WriteLineAsync(
-                $"Copilot CLI session event warning: {ex.Message}".AsMemory(), CancellationToken.None);
+                $"Copilot CLI session event warning: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
         catch (Exception ex)
@@ -76,7 +77,8 @@ internal sealed class CopilotCliNotificationService(
             RestoreReadyFile(readyPath, workingPath, cancellationPath);
             AppLog.CopilotCliNotificationFailed(logger, ex);
             await Console.Error.WriteLineAsync(
-                $"Copilot CLI session event warning: {ex.Message}".AsMemory(), CancellationToken.None);
+                $"Copilot CLI session event warning: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }

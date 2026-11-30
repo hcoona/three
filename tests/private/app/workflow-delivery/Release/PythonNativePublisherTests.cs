@@ -246,7 +246,8 @@ public sealed class PythonNativePublisherTests(TestContext context)
 
     private sealed class FailedWriter : StringWriter
     {
-        public override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default) =>
+        public override Task WriteLineAsync(
+            ReadOnlyMemory<char> buffer, CancellationToken cancellationToken = default) =>
             throw new IOException("controlled " + Secret);
     }
 
