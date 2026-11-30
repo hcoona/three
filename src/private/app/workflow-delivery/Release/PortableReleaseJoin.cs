@@ -5,7 +5,8 @@ namespace WorkflowDelivery.Release;
 internal sealed record PortableReleaseSubject(string RunId, string Attempt, string Revision,
     string SelectedRef, string Unit, string Declaration, string Channel, bool DryRun)
 {
-    internal static PortableReleaseSubject From(ReleaseSubject subject, string runId, string attempt) =>
+    internal static PortableReleaseSubject From(ReleaseSubject subject,
+        string runId, string attempt) =>
         new(runId, attempt, subject.Revision, subject.SelectedRef, subject.Unit,
             subject.Declaration, subject.Channel, subject.DryRun);
 }
@@ -22,14 +23,16 @@ internal static class PortableReleaseJoin
     internal static readonly string[] RequiredChecks = ["publish", "contents", "clean-consumer"];
 
     internal static async Task<ReleaseFile[]> JoinAsync(PortableReleaseSubject subject,
-        IReadOnlyDictionary<string, ReleaseFile> expected, IReadOnlyList<PortableReleaseDelivery> deliveries,
-        string originals, CancellationToken cancellationToken)
+        IReadOnlyDictionary<string, ReleaseFile> expected,
+        IReadOnlyList<PortableReleaseDelivery> deliveries, string originals,
+        CancellationToken cancellationToken)
     {
         if (expected.Count == 0 || deliveries.Count != expected.Count ||
             expected.Values.Select(file => file.Name).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Count() != expected.Count ||
             Directory.EnumerateFileSystemEntries(originals).Any())
-            throw new InvalidDataException("Incomplete roster or nonempty portable Release output.");
+            throw new InvalidDataException(
+                "Incomplete roster or nonempty portable Release output.");
 
         var artifacts = new HashSet<string>(StringComparer.Ordinal);
         var parts = new Dictionary<string, PortableReleaseDelivery>(StringComparer.Ordinal);
@@ -38,13 +41,15 @@ internal static class PortableReleaseJoin
             if (!ValidArtifactId(delivery.ArtifactId) || !artifacts.Add(delivery.ArtifactId) ||
                 !expected.TryGetValue(delivery.Producer, out ReleaseFile? output) ||
                 !parts.TryAdd(delivery.Producer, delivery))
-                throw new InvalidDataException("Unexpected, duplicate or unidentified portable producer.");
+                throw new InvalidDataException(
+                    "Unexpected, duplicate or unidentified portable producer.");
             PortableReleasePart part = delivery.Part;
             if (part.Subject != subject || part.Producer != delivery.Producer ||
                 (part.File with { Size = output.Size, Sha256 = output.Sha256 }) != output ||
                 part.File.Size <= 0 || part.File.Path != part.File.Name ||
                 !ChecksPassed(part.Checks))
-                throw new InvalidDataException("Portable producer result does not match its request.");
+                throw new InvalidDataException(
+                    "Portable producer result does not match its request.");
             string source = Resolve(delivery.Directory, part.File.Name);
             if (!Directory.EnumerateFileSystemEntries(delivery.Directory).SequenceEqual([source],
                     StringComparer.Ordinal))

@@ -14,14 +14,16 @@ public sealed class PortableReleaseJoinTests(TestContext context)
     {
         using var fixture = new JoinFixture();
         ReleaseFile[] files = await PortableReleaseJoin.JoinAsync(fixture.Subject, fixture.Expected,
-            fixture.Deliveries.AsEnumerable().Reverse().ToArray(), fixture.Output, context.CancellationToken);
+            fixture.Deliveries.AsEnumerable().Reverse().ToArray(), fixture.Output,
+            context.CancellationToken);
 
         CollectionAssert.AreEqual(Roster, files.Select(file => file.Output).ToArray());
         foreach (ReleaseFile file in files)
         {
             string extracted = Path.Combine(fixture.Output, file.Name);
             Assert.AreEqual((file.Size, file.Sha256), OwnedFile.Measure(extracted));
-            Assert.AreEqual(file.Output, await File.ReadAllTextAsync(extracted, context.CancellationToken));
+            Assert.AreEqual(file.Output,
+                await File.ReadAllTextAsync(extracted, context.CancellationToken));
         }
     }
 
@@ -53,6 +55,8 @@ public sealed class PortableReleaseJoinTests(TestContext context)
         PortableReleasePart part = last.Part;
         ReleaseFile file = part.File;
         string source = Path.Combine(last.Directory, file.Name);
+        void ReplaceSubject(PortableReleaseSubject subject) =>
+            deliveries[^1] = last with { Part = part with { Subject = subject } };
         switch (fault)
         {
             case "missing producer":
@@ -71,28 +75,31 @@ public sealed class PortableReleaseJoinTests(TestContext context)
                 deliveries[^1] = last with { ArtifactId = deliveries[0].ArtifactId };
                 break;
             case "previous run":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { RunId = "7" } } };
+                ReplaceSubject(part.Subject with { RunId = "7" });
                 break;
             case "previous attempt":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { Attempt = "2" } } };
+                ReplaceSubject(part.Subject with { Attempt = "2" });
                 break;
             case "other revision":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { Revision = "other" } } };
+                ReplaceSubject(part.Subject with { Revision = "other" });
                 break;
             case "other ref":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { SelectedRef = "other" } } };
+                ReplaceSubject(part.Subject with { SelectedRef = "other" });
                 break;
             case "other unit":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { Unit = "other" } } };
+                ReplaceSubject(part.Subject with { Unit = "other" });
                 break;
             case "other channel":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { Channel = "buddy" } } };
+                ReplaceSubject(part.Subject with { Channel = "buddy" });
                 break;
             case "other mode":
-                deliveries[^1] = last with { Part = part with { Subject = part.Subject with { DryRun = false } } };
+                ReplaceSubject(part.Subject with { DryRun = false });
                 break;
             case "other version":
-                deliveries[^1] = last with { Part = part with { File = file with { Version = "2.0.0" } } };
+                deliveries[^1] = last with
+                {
+                    Part = part with { File = file with { Version = "2.0.0" } }
+                };
                 break;
             case "failed check":
                 deliveries[^1] = last with
@@ -125,16 +132,19 @@ public sealed class PortableReleaseJoinTests(TestContext context)
         }
 
         await Assert.ThrowsExactlyAsync<InvalidDataException>(() => PortableReleaseJoin.JoinAsync(
-            fixture.Subject, fixture.Expected, deliveries, fixture.Output, context.CancellationToken));
+            fixture.Subject, fixture.Expected, deliveries, fixture.Output,
+            context.CancellationToken));
         Assert.IsEmpty(Directory.EnumerateFileSystemEntries(fixture.Output).ToArray());
     }
 
     private sealed class JoinFixture : IDisposable
     {
-        private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("portable-release-join-");
+        private readonly DirectoryInfo root =
+            Directory.CreateTempSubdirectory("portable-release-join-");
 
         internal PortableReleaseSubject Subject { get; } =
-            new("8", "1", "revision", "refs/heads/main", "portable-fixture", "decl.yml", "official", true);
+            new("8", "1", "revision", "refs/heads/main", "portable-fixture", "decl.yml",
+                "official", true);
         internal Dictionary<string, ReleaseFile> Expected { get; } = new(StringComparer.Ordinal);
         internal List<PortableReleaseDelivery> Deliveries { get; } = [];
         internal string Output { get; }
@@ -150,14 +160,17 @@ public sealed class PortableReleaseJoinTests(TestContext context)
                 string dir = root.CreateSubdirectory(rid).FullName;
                 string original = Path.Combine(dir, name);
                 File.WriteAllText(original, rid);
-                var expected = new ReleaseFile("portable-assets", rid, kind, name, "1.0.0", name, 0, "");
+                var expected = new ReleaseFile("portable-assets", rid, kind, name, "1.0.0",
+                    name, 0, "");
                 Expected.Add(rid, expected);
                 (long size, string hash) = OwnedFile.Measure(original);
                 var file = expected with { Size = size, Sha256 = hash };
                 ReleaseCheck[] checks =
-                    [new("publish", ReleaseCheckStatus.Passed), new("contents", ReleaseCheckStatus.Passed),
+                    [new("publish", ReleaseCheckStatus.Passed),
+                        new("contents", ReleaseCheckStatus.Passed),
                         new("clean-consumer", ReleaseCheckStatus.Passed)];
-                Deliveries.Add(new(rid, $"1{Deliveries.Count}", dir, new(Subject, rid, file, checks)));
+                Deliveries.Add(new(rid, $"1{Deliveries.Count}", dir,
+                    new(Subject, rid, file, checks)));
             }
         }
 

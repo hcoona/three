@@ -22,15 +22,16 @@ internal static class PortableArchivePreparation
     internal static async Task<PortableReleasePlan> PlanAsync(PortableReleaseSubject subject,
         GithubReleaseUnit unit, string checkout, string scratch, CancellationToken token)
     {
-        GitMaterialization bound = await GitMaterialization.BindAsync(checkout, subject.Revision, token);
+        GitMaterialization bound = await GitMaterialization.BindAsync(
+            checkout, subject.Revision, token);
         await RequireInputsAsync(bound, unit, token);
         var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
         Dictionary<string, string?> environment = NativeEnvironment(subject, scratch);
         Task<NativeCommandResult> Run(NativeCommand command) =>
             qualification.RunAsync(command with { Environment = environment });
         await ReleasePreparationContext.RequireCompleteHistoryAsync(checkout, Run);
-        string sdk = await ReleasePreparationContext.RequirePinnedSdkAsync(bound, checkout, "dotnet",
-            Run, token);
+        string sdk = await ReleasePreparationContext.RequirePinnedSdkAsync(
+            bound, checkout, "dotnet", Run, token);
         await Run(new("dotnet", checkout, ["tool", "restore"], 300));
         string product = Path.Combine(checkout, unit.ProductDirectory);
         using JsonDocument json = JsonDocument.Parse((await Run(new("dotnet", product,
@@ -58,7 +59,8 @@ internal static class PortableArchivePreparation
         RequireRunner(rid);
         PortableReleasePlan actual = await PlanAsync(plan.Subject, unit, checkout, scratch, token);
         if (actual != plan)
-            throw new InvalidDataException("Portable producer projection differs from the release plan.");
+            throw new InvalidDataException(
+                "Portable producer projection differs from the release plan.");
         ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
         string product = Path.Combine(checkout, unit.ProductDirectory);
@@ -102,7 +104,8 @@ internal static class PortableArchivePreparation
             if (!RelativeFiles(consumer).SequenceEqual(expected) ||
                 expected.Any(path => OwnedFile.Measure(Path.Combine(stage, path)) !=
                     OwnedFile.Measure(Path.Combine(consumer, path))))
-                throw new InvalidDataException("Portable archive differs from its qualified payload.");
+                throw new InvalidDataException(
+                    "Portable archive differs from its qualified payload.");
             facts = await OwnedFile.MeasureAsync(archive, token);
         });
         await qualification.CheckAsync("clean-consumer", async () =>
@@ -118,7 +121,8 @@ internal static class PortableArchivePreparation
                 [], 30, permitted, InheritEnvironment: false, CloseStandardInput: true), token);
             if (result.Termination != NativeTermination.Exited ||
                 result.ExitCode != recipe.SmokeExitCode || result.Error is not null)
-                throw new InvalidDataException("Extracted portable program did not pass its smoke run.");
+                throw new InvalidDataException(
+                    "Extracted portable program did not pass its smoke run.");
             await OwnedFile.VerifyAsync(archive, facts.Size, facts.Sha256,
                 "Portable original changed after clean consumption.", token);
         });
@@ -129,8 +133,8 @@ internal static class PortableArchivePreparation
     }
 
     internal static async Task<ReleasePreparationResult> JoinAsync(ReleaseSubject subject,
-        PortableReleasePlan plan, GithubReleaseUnit unit, IReadOnlyList<PortableReleaseDelivery> parts,
-        string originals, CancellationToken token)
+        PortableReleasePlan plan, GithubReleaseUnit unit,
+        IReadOnlyList<PortableReleaseDelivery> parts, string originals, CancellationToken token)
     {
         var expected = GithubReleaseUnit.PortableRids.ToDictionary(rid => rid,
             rid => unit.PortableOutput(rid, plan.Version), StringComparer.Ordinal);
