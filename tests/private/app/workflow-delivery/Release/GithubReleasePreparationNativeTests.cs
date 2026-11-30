@@ -86,7 +86,11 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                         File.ReadAllBytes(Path.Combine(directory, document)),
                         $"{consumer}: {document}");
 
-                foreach (string input in new[] { "Update-LocalSvgEditor.ps1", "packages.lock.json" })
+                foreach (string input in new[]
+                {
+                    "ImageOcclusionEditor.exe.config", "Update-LocalSvgEditor.ps1",
+                    "packages.lock.json",
+                })
                     Assert.IsFalse(File.Exists(Path.Combine(directory, input)),
                         $"{consumer} contains build input {input}.");
             }
