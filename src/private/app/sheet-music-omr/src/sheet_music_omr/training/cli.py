@@ -24,6 +24,7 @@ from sheet_music_omr.harness.musescore import (
 from sheet_music_omr.harness.privacy import scrub_paths
 from sheet_music_omr.harness.records import (
     check_outside_repository,
+    run_git,
     source_state,
 )
 from sheet_music_omr.harness.stops import StopConditionError
@@ -58,6 +59,19 @@ from sheet_music_omr.training.w7_ledgers import (
     reconcile_run_ledger,
 )
 from sheet_music_omr.training.w7_runner import run_w7_traindev_eval
+from sheet_music_omr.training.w8_ledgers import (
+    W8_MAX_MEASURE_TOKENS,
+    W8_MAX_SYSTEM_TOKENS,
+    setup_w8_gpu_venv,
+)
+from sheet_music_omr.training.w8_runner import (
+    run_w8_flywheel_train,
+    run_w8_grpo_train,
+    run_w8_pilot_final_test,
+    run_w8_reward_benchmark,
+    run_w8_traindev_eval,
+    write_w8_pilot_final_preregistration,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -344,6 +358,126 @@ def _add_slice_b_subparsers(  # noqa: PLR0915
     )
     rec_led.add_argument("--downloads", type=Path, required=True)
     rec_led.add_argument("--run-ledger", type=Path, default=None)
+    _add_w8_subparsers(sub)
+
+
+def _add_w8_subparsers(sub: Any) -> None:  # noqa: ANN401, PLR0915
+    w8_setup = sub.add_parser(
+        "setup-w8-gpu-venv",
+        help="Provision w8-gpu-venv with FLA + causal-conv1d and audit caps.",
+    )
+    w8_setup.add_argument("--downloads", type=Path, required=True)
+    w8_setup.add_argument("--run-dir", type=Path, required=True)
+    w8_setup.add_argument("--dataset-dir", type=Path, required=True)
+    w8_setup.add_argument(
+        "--cuda-home", type=Path, default=Path("/usr/local/cuda-13.2")
+    )
+
+    w8_bench = sub.add_parser(
+        "benchmark-w8-reward",
+        help="Benchmark 100 verifiable system-level reward calls.",
+    )
+    w8_bench.add_argument("--downloads", type=Path, required=True)
+    w8_bench.add_argument("--run-dir", type=Path, required=True)
+    w8_bench.add_argument("--synth-dataset-dir", type=Path, required=True)
+    w8_bench.add_argument("--num-calls", type=_positive_int, default=100)
+
+    w8_fw = sub.add_parser(
+        "train-w8-flywheel",
+        help="Run W8 3:1 synth:real flywheel fold or production SFT.",
+    )
+    w8_fw.add_argument("--downloads", type=Path, required=True)
+    w8_fw.add_argument("--run-dir", type=Path, required=True)
+    w8_fw.add_argument("--traindev-root", type=Path, required=True)
+    w8_fw.add_argument("--synth-dataset-dir", type=Path, required=True)
+    w8_fw.add_argument("--parent-checkpoint", type=Path, required=True)
+    w8_fw.add_argument("--arm", choices=("arm-a", "arm-b"), default="arm-a")
+    w8_fw.add_argument("--held-out-fold", type=int, default=0)
+    w8_fw.add_argument("--real-fraction", type=float, default=1.0)
+    w8_fw.add_argument("--include-gated-silver", action="store_true")
+    w8_fw.add_argument("--w8-0-eval-dir", type=Path, default=None)
+    w8_fw.add_argument("--max-steps", type=_positive_int, default=120)
+    w8_fw.add_argument("--grad-accum", type=_positive_int, default=8)
+    w8_fw.add_argument("--lr", type=_positive_float, default=1.5e-5)
+    w8_fw.add_argument("--seed", type=int, default=42)
+
+    w8_rl = sub.add_parser(
+        "train-w8-grpo",
+        help="Run 200-prompt GRPO variance probe and gated DAPO/GRPO.",
+    )
+    w8_rl.add_argument("--downloads", type=Path, required=True)
+    w8_rl.add_argument("--run-dir", type=Path, required=True)
+    w8_rl.add_argument("--synth-dataset-dir", type=Path, required=True)
+    w8_rl.add_argument("--parent-checkpoint", type=Path, required=True)
+    w8_rl.add_argument("--probe-prompts", type=_positive_int, default=200)
+    w8_rl.add_argument("--group-size", type=_positive_int, default=4)
+    w8_rl.add_argument("--temperature", type=_positive_float, default=0.8)
+    w8_rl.add_argument(
+        "--min-variance-fraction", type=_positive_float, default=0.10
+    )
+    w8_rl.add_argument("--max-rl-steps", type=_positive_int, default=60)
+    w8_rl.add_argument("--beta-kl", type=_positive_float, default=0.01)
+    w8_rl.add_argument("--lr", type=_positive_float, default=5e-6)
+    w8_rl.add_argument("--seed", type=int, default=42)
+
+    w8_ev = sub.add_parser(
+        "eval-w8-traindev",
+        help="Evaluate single or 4-fold W8 checkpoints on TRAIN_DEV.",
+    )
+    w8_ev.add_argument("--downloads", type=Path, required=True)
+    w8_ev.add_argument("--run-dir", type=Path, required=True)
+    w8_ev.add_argument("--traindev-root", type=Path, required=True)
+    w8_ev.add_argument("--arma-checkpoint", type=Path, default=None)
+    w8_ev.add_argument(
+        "--arma-fold-checkpoints", type=Path, nargs=4, default=None
+    )
+    w8_ev.add_argument("--armb-checkpoint", type=Path, default=None)
+    w8_ev.add_argument("--reuse-armb-eval-dir", type=Path, default=None)
+    w8_ev.add_argument("--arma-oof-calibrators-json", type=Path, default=None)
+    w8_ev.add_argument("--parent-eval-dir", type=Path, default=None)
+    w8_ev.add_argument("--train-run-dirs", type=Path, nargs="+", default=None)
+    w8_ev.add_argument(
+        "--is-synthetic-only",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
+    w8_ev.add_argument(
+        "--max-measure-tokens",
+        type=_positive_int,
+        default=W8_MAX_MEASURE_TOKENS,
+    )
+    w8_ev.add_argument(
+        "--max-system-tokens", type=_positive_int, default=W8_MAX_SYSTEM_TOKENS
+    )
+    w8_ev.add_argument("--num-beams", type=int, choices=(1, 2, 3), default=3)
+    w8_ev.add_argument("--purpose", type=str, default="w8_traindev_eval")
+
+    w8_pre = sub.add_parser(
+        "preregister-w8-pilot-final",
+        help="Write immutable W8-pilot-final preregistration after gates pass.",
+    )
+    w8_pre.add_argument("--output", type=Path, required=True)
+    w8_pre.add_argument("--qualifying-eval-dir", type=Path, required=True)
+    w8_pre.add_argument(
+        "--arma-production-checkpoint", type=Path, required=True
+    )
+    w8_pre.add_argument("--armb-production-checkpoint", type=Path, default=None)
+    w8_pre.add_argument("--production-train-dir", type=Path, default=None)
+    w8_pre.add_argument("--req012-manifest", type=Path, required=True)
+    w8_pre.add_argument("--s0-overlay-qa", type=Path, required=True)
+
+    w8_fin = sub.add_parser(
+        "run-w8-pilot-final",
+        help="Execute single gated W8-pilot-final TEST pass (touch 2/3).",
+    )
+    w8_fin.add_argument("--downloads", type=Path, required=True)
+    w8_fin.add_argument("--run-dir", type=Path, required=True)
+    w8_fin.add_argument("--preregistration", type=Path, required=True)
+    w8_fin.add_argument("--w2-s0-run-dir", type=Path, required=True)
+    w8_fin.add_argument("--immich-dir", type=Path, required=True)
+    w8_fin.add_argument("--desk-study-dir", type=Path, required=True)
+    w8_fin.add_argument("--req012-manifest", type=Path, required=True)
+    w8_fin.add_argument("--gold-cache-dir", type=Path, default=None)
 
 
 def _prepare_packaging_context(
@@ -459,7 +593,9 @@ def _execute_packaging_command(args: argparse.Namespace) -> dict[str, object]:
     )
 
 
-def _run_command(args: argparse.Namespace) -> dict[str, object]:  # noqa: PLR0911
+def _run_command(  # noqa: C901, PLR0911
+    args: argparse.Namespace,
+) -> dict[str, object]:
     if args.command == "setup-w6-slice-a":
         downloads = args.downloads.absolute()
         check_outside_repository(downloads)
@@ -532,7 +668,112 @@ def _run_command(args: argparse.Namespace) -> dict[str, object]:  # noqa: PLR091
         "run-w6-pilot-final",
     }:
         return _run_slice_b_command(args)
+    if args.command in {
+        "setup-w8-gpu-venv",
+        "benchmark-w8-reward",
+        "train-w8-flywheel",
+        "train-w8-grpo",
+        "eval-w8-traindev",
+        "preregister-w8-pilot-final",
+        "run-w8-pilot-final",
+    }:
+        return _run_w8_command(args)
     msg = f"unknown W6 command: {args.command}"
+    raise StopConditionError(msg)
+
+
+def _run_w8_command(  # noqa: PLR0911
+    args: argparse.Namespace,
+) -> dict[str, object]:
+    src = source_state(run_git)
+    if args.command == "setup-w8-gpu-venv":
+        return setup_w8_gpu_venv(
+            args.downloads,
+            args.run_dir,
+            dataset_dir=args.dataset_dir,
+            cuda_home=args.cuda_home,
+            git_commit=str(src["commit"]),
+            clean_tree=not bool(src["dirty"]),
+        )
+    if args.command == "benchmark-w8-reward":
+        return run_w8_reward_benchmark(
+            args.downloads,
+            args.run_dir,
+            synth_dataset_dir=args.synth_dataset_dir,
+            num_calls=args.num_calls,
+        )
+    if args.command == "train-w8-flywheel":
+        return run_w8_flywheel_train(
+            args.downloads,
+            args.run_dir,
+            traindev_root=args.traindev_root,
+            synth_dataset_dir=args.synth_dataset_dir,
+            parent_checkpoint=args.parent_checkpoint,
+            arm=args.arm,
+            held_out_fold=args.held_out_fold,
+            real_fraction=args.real_fraction,
+            include_gated_silver=args.include_gated_silver,
+            w8_0_eval_dir=args.w8_0_eval_dir,
+            max_steps=args.max_steps,
+            grad_accum=args.grad_accum,
+            lr=args.lr,
+            seed=args.seed,
+        )
+    if args.command == "train-w8-grpo":
+        return run_w8_grpo_train(
+            args.downloads,
+            args.run_dir,
+            synth_dataset_dir=args.synth_dataset_dir,
+            parent_checkpoint=args.parent_checkpoint,
+            probe_prompts=args.probe_prompts,
+            group_size=args.group_size,
+            temperature=args.temperature,
+            min_variance_fraction=args.min_variance_fraction,
+            max_rl_steps=args.max_rl_steps,
+            beta_kl=args.beta_kl,
+            lr=args.lr,
+            seed=args.seed,
+        )
+    if args.command == "eval-w8-traindev":
+        return run_w8_traindev_eval(
+            args.downloads,
+            args.run_dir,
+            traindev_root=args.traindev_root,
+            arma_checkpoint=args.arma_checkpoint,
+            arma_fold_checkpoints=args.arma_fold_checkpoints,
+            armb_checkpoint=args.armb_checkpoint,
+            reuse_armb_eval_dir=args.reuse_armb_eval_dir,
+            arma_oof_calibrators_json=args.arma_oof_calibrators_json,
+            parent_eval_dir=args.parent_eval_dir,
+            train_run_dirs=args.train_run_dirs,
+            is_synthetic_only=args.is_synthetic_only,
+            max_measure_tokens=args.max_measure_tokens,
+            max_system_tokens=args.max_system_tokens,
+            num_beams=args.num_beams,
+            purpose=args.purpose,
+        )
+    if args.command == "preregister-w8-pilot-final":
+        return write_w8_pilot_final_preregistration(
+            args.output,
+            qualifying_eval_dir=args.qualifying_eval_dir,
+            arma_production_checkpoint=args.arma_production_checkpoint,
+            armb_production_checkpoint=args.armb_production_checkpoint,
+            production_train_dir=args.production_train_dir,
+            req012_manifest_path=args.req012_manifest,
+            s0_overlay_qa_path=args.s0_overlay_qa,
+        )
+    if args.command == "run-w8-pilot-final":
+        return run_w8_pilot_final_test(
+            args.downloads,
+            args.run_dir,
+            preregistration_path=args.preregistration,
+            w2_s0_run_dir=args.w2_s0_run_dir,
+            immich_dir=args.immich_dir,
+            desk_study_dir=args.desk_study_dir,
+            req012_manifest_path=args.req012_manifest,
+            gold_cache_dir=args.gold_cache_dir,
+        )
+    msg = f"unknown W8 command: {args.command}"
     raise StopConditionError(msg)
 
 

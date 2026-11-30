@@ -139,8 +139,16 @@ class _LengthCapError(Exception):
 class _TokenBudget:
     """Recognize measure starts across token boundaries without reparsing."""
 
-    def __init__(self, carry_measure_tokens: int) -> None:
+    def __init__(
+        self,
+        carry_measure_tokens: int,
+        *,
+        max_measure_tokens: int = MAX_MEASURE_TOKENS,
+        max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    ) -> None:
         self.seed = carry_measure_tokens
+        self.max_measure_tokens = max_measure_tokens
+        self.max_system_tokens = max_system_tokens
         self.count = 0
         self.steps = 0
         self.in_measure = False
@@ -158,7 +166,7 @@ class _TokenBudget:
             return
         self.last_charged = step
         self.count += 1
-        if self.count > MAX_MEASURE_TOKENS:
+        if self.count > self.max_measure_tokens:
             self._overflow()
 
     def _char(self, char: str) -> None:
@@ -183,7 +191,7 @@ class _TokenBudget:
 
     def feed(self, piece: str, *, control_token: bool = False) -> None:
         self.steps += 1
-        if self.steps > MAX_SYSTEM_TOKENS or self.exceeded:
+        if self.steps > self.max_system_tokens or self.exceeded:
             self._overflow()
         if control_token:
             return
@@ -200,8 +208,19 @@ class _TokenBudget:
 
 
 class _CandidateReader:
-    def __init__(self, carry_measure_tokens: int) -> None:
-        self.budget = _TokenBudget(carry_measure_tokens)
+    def __init__(
+        self,
+        carry_measure_tokens: int,
+        *,
+        max_measure_tokens: int = MAX_MEASURE_TOKENS,
+        max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    ) -> None:
+        self.budget = _TokenBudget(
+            carry_measure_tokens,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
+        )
+        self.max_system_tokens = max_system_tokens
         self.decoder = codecs.getincrementaldecoder("utf-8")()
         self.tokenizer = TextScore2DomainTokenizer()
         self.pieces: list[str] = []
@@ -222,7 +241,7 @@ class _CandidateReader:
 
     def consume(self, tokens: Iterable[Token] | TokenStream) -> str:
         stream = (
-            tokens(MAX_SYSTEM_TOKENS, self.validate)
+            tokens(self.max_system_tokens, self.validate)
             if callable(tokens)
             else tokens
         )
@@ -257,17 +276,23 @@ def _parse_rejection(
     return BeamRejection(candidate.raw_logprob, reason, codes)
 
 
-def _evaluate_beam(  # noqa: PLR0911
+def _evaluate_beam(  # noqa: PLR0911, PLR0913
     candidate: BeamCandidate,
     prior_systems: Sequence[SystemDocument],
     *,
     expected_page_system: tuple[int, int],
     is_final_system: bool,
     carry_measure_tokens: int,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> SystemDecodeResult | BeamRejection:
     if candidate.length_capped:
         return BeamRejection(candidate.raw_logprob, "length_cap")
-    reader = _CandidateReader(carry_measure_tokens)
+    reader = _CandidateReader(
+        carry_measure_tokens,
+        max_measure_tokens=max_measure_tokens,
+        max_system_tokens=max_system_tokens,
+    )
     try:
         text = reader.consume(candidate.tokens)
         document = parse_document(text)
@@ -313,16 +338,18 @@ def _evaluate_beam(  # noqa: PLR0911
     )
 
 
-def decode_system_constrained(
+def decode_system_constrained(  # noqa: PLR0913
     candidates: Iterable[BeamCandidate],
     prior_systems: Sequence[SystemDocument] = (),
     *,
     expected_page_system: tuple[int, int],
     is_final_system: bool = False,
     carry_measure_tokens: int = 0,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> SystemDecodeResult:
     """Try three beams in score order and accept the first valid one."""
-    if not 0 <= carry_measure_tokens <= MAX_MEASURE_TOKENS:
+    if not 0 <= carry_measure_tokens <= max_measure_tokens:
         msg = "invalid incoming measure token count"
         raise ValueError(msg)
     ranked = list(candidates)
@@ -337,6 +364,8 @@ def decode_system_constrained(
             expected_page_system=expected_page_system,
             is_final_system=is_final_system,
             carry_measure_tokens=carry_measure_tokens,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
         )
         if isinstance(result, BeamRejection):
             rejections.append(result)
@@ -418,10 +447,16 @@ def _evaluate_segment_beam(  # noqa: C901, PLR0911, PLR0912, PLR0913
     is_final_system: bool,
     carry_measure_tokens: int,
     allow_self_header_restamp: bool = False,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> SystemDecodeResult | BeamRejection:
     if candidate.length_capped:
         return BeamRejection(candidate.raw_logprob, "length_cap")
-    reader = _CandidateReader(carry_measure_tokens)
+    reader = _CandidateReader(
+        carry_measure_tokens,
+        max_measure_tokens=max_measure_tokens,
+        max_system_tokens=max_system_tokens,
+    )
     try:
         text = reader.consume(candidate.tokens)
         document = parse_document(text)
@@ -517,6 +552,8 @@ def _decode_segment_step(  # noqa: PLR0913
     carry_measure_tokens: int,
     allow_self_header_restamp: bool = False,
     max_attempts: int = BEAM_SIZE,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> SystemDecodeResult:
     ranked = list(candidates)
     if any(not math.isfinite(c.raw_logprob) for c in ranked):
@@ -531,6 +568,8 @@ def _decode_segment_step(  # noqa: PLR0913
             is_final_system=is_final_system,
             carry_measure_tokens=carry_measure_tokens,
             allow_self_header_restamp=allow_self_header_restamp,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
         )
         if isinstance(res, BeamRejection):
             rejections.append(res)
@@ -548,6 +587,9 @@ def _decode_segment_step(  # noqa: PLR0913
 def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
     page_systems: Sequence[tuple[int, int]],
     generate: _BudgetedGenerator,
+    *,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> PieceDecodeResult:
     results: list[SystemDecodeResult] = []
     seg_docs: list[SystemDocument] = []
@@ -567,6 +609,8 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 expected_page_system=coords,
                 is_final_system=is_final,
                 carry_measure_tokens=carry_tokens,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
             )
             if res.valid and res.document is not None:
                 seg_docs.append(res.document)
@@ -591,6 +635,8 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 expected_page_system=coords,
                 is_final_system=is_final,
                 carry_measure_tokens=0,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
             )
             if res0.valid and res0.document is not None:
                 seg_docs = [res0.document]
@@ -625,6 +671,8 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 is_final_system=is_final,
                 carry_measure_tokens=0,
                 max_attempts=p1_budget,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
             )
             remaining -= max(1, len(cands_1))
         if (res_try is None or not res_try.valid) and remaining > 0:
@@ -638,6 +686,8 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 carry_measure_tokens=0,
                 allow_self_header_restamp=True,
                 max_attempts=remaining,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
             )
             if res_fb.valid or res_try is None:
                 prior_rejs = res_try.rejections if res_try is not None else ()
@@ -679,6 +729,8 @@ def decode_piece_systems_blind(  # noqa: PLR0913
     use_oracle_carry: bool = False,
     oracle_prompts: Sequence[SystemPromptState] | None = None,
     resume_after_gap: bool = False,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> PieceDecodeResult:
     """Decode in order, passing the zero-based index and open-measure budget.
 
@@ -710,7 +762,12 @@ def decode_piece_systems_blind(  # noqa: PLR0913
     carry_tokens = 0
     generate = _budgeted_generator(generate_candidates)
     if resume_after_gap and not use_oracle_carry:
-        return _decode_piece_resumed(page_systems, generate)
+        return _decode_piece_resumed(
+            page_systems,
+            generate,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
+        )
     for i, coords in enumerate(page_systems):
         if results and not results[-1].valid:
             results.append(
@@ -732,6 +789,8 @@ def decode_piece_systems_blind(  # noqa: PLR0913
             expected_page_system=coords,
             is_final_system=i == len(page_systems) - 1,
             carry_measure_tokens=carry_tokens,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
         )
         results.append(result)
         if result.document is not None:

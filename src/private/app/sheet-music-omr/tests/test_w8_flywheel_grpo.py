@@ -1,0 +1,519 @@
+"""Scenario and contract tests for W8 flywheel, token caps, GRPO and ledgers."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import TYPE_CHECKING
+
+import pytest
+
+from sheet_music_omr.evaluation import copista, stats
+from sheet_music_omr.harness.stops import StopConditionError
+from sheet_music_omr.training import asset_locks, w7_ledgers, w8_ledgers
+from sheet_music_omr.training import ledgers as base_ledgers
+from sheet_music_omr.training.decoding import (
+    MAX_MEASURE_TOKENS,
+    BeamCandidate,
+    decode_piece_systems_blind,
+)
+from sheet_music_omr.training.models import TextScore2DomainTokenizer
+from sheet_music_omr.training.w7_ledgers import (
+    issue_authoritative_pilot_test_lease,
+    reconcile_run_ledger,
+)
+from sheet_music_omr.training.w8_ledgers import (
+    W8_MAX_MEASURE_TOKENS,
+    W8_MAX_SYSTEM_TOKENS,
+    W8_RUN_LEDGER_NAME,
+    compute_two_stage_token_cap_audit,
+    reserve_w8_run,
+    settle_w8_run,
+    verify_all_ten_w1_to_w7_ledgers,
+)
+from sheet_music_omr.training.w8_runner import (
+    _load_provenance_checked_calibrator_table,
+    _rank_flags_per_fold_disjoint,
+    _write_once_json,
+    write_w8_pilot_final_preregistration,
+)
+from sheet_music_omr.training.w8_worker import (
+    _build_3_to_1_schedule,
+    compute_verifiable_system_reward,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+def _dense_system_text(note_count: int = 64) -> str:
+    # Build a valid 4/4 measure with 64 sixty-fourth notes (~384 domain tokens)
+    events = " ".join("C4/64[up]" for _ in range(note_count))
+    return (
+        "format: text-score/2\n"
+        "key: 0\n"
+        "time: 4/4\n"
+        "clefs: G2 F4\n"
+        "carry: octave\n"
+        "page: 1\n"
+        "system: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1 right=final\n"
+        f"1.1: {events}\n"
+        "2.1: C3/1\n"
+    )
+
+
+def test_w8_extension_locks_and_two_stage_token_caps(tmp_path: Path) -> None:
+    """Dense measure (>192 tokens) fails W6 cap and passes W8 (768, 3072)."""
+    sha = asset_locks.compute_w8_extension_lock_sha256()
+    assert len(sha) == 64  # noqa: PLR2004
+    assert len(asset_locks.W8_EXTRA_GPU_WHEELS) == 5  # noqa: PLR2004
+    assert asset_locks.W8_CAUSAL_CONV1D_SDIST_LOCK.version == "1.7.0"
+
+    dense_txt = _dense_system_text()
+    tok = TextScore2DomainTokenizer()
+    pieces = list(tok.pieces(tok.encode(dense_txt)))
+    assert MAX_MEASURE_TOKENS < len(pieces) < W8_MAX_MEASURE_TOKENS
+
+    # Default (192, 1536) caps reject with length_cap
+    res_192 = decode_piece_systems_blind(
+        [(1, 1)],
+        lambda _i, _p, _c: [BeamCandidate(-1.0, tuple(pieces))],
+        expected_systems=1,
+        resume_after_gap=True,
+    )
+    assert not res_192.systems[0].valid
+    assert res_192.systems[0].abstention_reason == "length_cap"
+
+    # Opt-in W8 (768, 3072) caps accept cleanly
+    res_768 = decode_piece_systems_blind(
+        [(1, 1)],
+        lambda _i, _p, _c: [BeamCandidate(-1.0, tuple(pieces))],
+        expected_systems=1,
+        resume_after_gap=True,
+        max_measure_tokens=W8_MAX_MEASURE_TOKENS,
+        max_system_tokens=W8_MAX_SYSTEM_TOKENS,
+    )
+    assert res_768.systems[0].valid
+    assert res_768.systems[0].document is not None
+
+    crops_jsonl = tmp_path / "crops.jsonl"
+    crops_jsonl.write_text(
+        json.dumps(
+            {
+                "variant_id": "v1",
+                "system_index": 0,
+                "is_final_system": True,
+                "page_system_tuple": [1, 1],
+                "target_text_v2": dense_txt,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    audit = compute_two_stage_token_cap_audit(
+        crops_jsonl, verify_synth_val_sha256=False
+    )
+    assert audit["domain_tokenizer"]["two_stage_pass_rate"] == 1.0
+
+
+def test_w8_verifiable_reward_and_3_to_1_schedule() -> None:
+    """Reward scores exact, perturbed, duration-invalid and truncated text."""
+    ref = (
+        "format: text-score/2\n"
+        "key: 0\n"
+        "time: 4/4\n"
+        "clefs: G2 F4\n"
+        "carry: octave\n"
+        "page: 1\n"
+        "system: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1\n"
+        "1.1: C4/4 D4/4 E4/2\n"
+        "2.1: C3/1\n"
+    )
+    exact = compute_verifiable_system_reward(
+        ref, ref, expected_page_system=(1, 1), clean_eos=True
+    )
+    assert exact["reward"] == 1.0
+    assert exact["d_norm"] == 0.0
+
+    perturbed = compute_verifiable_system_reward(
+        ref.replace("C4/4", "G4/4"),
+        ref,
+        expected_page_system=(1, 1),
+        clean_eos=True,
+    )
+    assert 0.70 <= perturbed["reward"] < 1.0  # noqa: PLR2004
+    assert 0.0 < perturbed["d_norm"] <= 1.0
+
+    dur_bad = compute_verifiable_system_reward(
+        ref.replace("E4/2", "E4/4"),
+        ref,
+        expected_page_system=(1, 1),
+        clean_eos=True,
+    )
+    assert dur_bad["parse_valid"] == 1.0
+    assert dur_bad["duration_valid"] == 0.0
+    assert dur_bad["reward"] == pytest.approx(0.40)
+
+    trunc = compute_verifiable_system_reward(
+        ref[:40], ref, expected_page_system=(1, 1), clean_eos=False
+    )
+    assert trunc["reward"] == 0.0
+
+    synth = [{"variant_id": f"s{i}", "engine": "verovio"} for i in range(6)]
+    real = [{"variant_id": f"r{i}"} for i in range(2)]
+    sched = _build_3_to_1_schedule(synth, real, seed=7)
+    kinds = [k for _, k in sched]
+    assert kinds == [
+        "synth",
+        "synth",
+        "synth",
+        "real",
+        "synth",
+        "synth",
+        "synth",
+        "real",
+    ]
+
+
+def test_w8_ledgers_and_single_pilot_touch_gate(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """W8 enforces 10-ledger preservation, Pilot.Issue touch 2/3, and gate."""
+    base = tmp_path / "ext"
+    downloads = base / "downloads"
+    runs = base / "runs"
+    downloads.mkdir(parents=True)
+    runs.mkdir(parents=True)
+
+    # Seed synthetic W1-W7 ledgers matching monkeypatched expected digests
+    touch_lines = []
+    for i in range(6):
+        touch_lines.append(
+            json.dumps(
+                {
+                    "run_id": f"s0-{i // 2}",
+                    "utc": "2026-04-01T00:00:00+00:00",
+                    "git_commit": "0" * 40,
+                    "code_tree_sha256": "1" * 64,
+                    "reader_id": (
+                        "agent-build-01"
+                        if i % 2 == 0
+                        else "copista-28m@44464d1"
+                    ),
+                    "reader_sha256": "2" * 64,
+                    "weights_sha256": "3" * 64,
+                    "split": "TEST",
+                    "piece_count": 7,
+                    "command": ["s0"],
+                }
+            )
+            + "\n"
+        )
+    line7 = (
+        json.dumps(
+            {
+                "purpose": "W6-pilot-final",
+                "reservation_id": "w6-res-1",
+                "run_id": "w6-pilot-final-1",
+                "split": "TEST",
+                "pilot_touch_index": 1,
+                "preregistration_sha256": "4" * 64,
+                "utc": "2026-04-10T00:00:00+00:00",
+            }
+        )
+        + "\n"
+    )
+    sha6 = hashlib.sha256("".join(touch_lines).encode("utf-8")).hexdigest()
+    raw7 = "".join([*touch_lines, line7]).encode("utf-8")
+    (downloads / "w2-touch-log.jsonl").write_bytes(raw7)
+    sha7 = hashlib.sha256(raw7).hexdigest()
+    monkeypatch.setattr(copista, "PRESERVED_W2_S0_TOUCH_LOG_SHA256", sha6)
+
+    sb_rl_bytes = (
+        json.dumps(
+            {
+                "event": "started",
+                "status": "started",
+                "reservation_id": "w6-res-1",
+                "kind": "pilot_final_test",
+                "purpose": "W6-pilot-final",
+                "run_id": "w6-pilot-final-1",
+                "git_commit": "a" * 40,
+                "command": "run-w6-pilot-final",
+            }
+        )
+        + "\n"
+        + json.dumps(
+            {
+                "event": "settled",
+                "reservation_id": "w6-res-1",
+                "status": "completed",
+            }
+        )
+        + "\n"
+    ).encode("utf-8")
+    (downloads / "w6-slice-b-run-ledger.jsonl").write_bytes(sb_rl_bytes)
+
+    monkeypatch.setattr(
+        base_ledgers, "verify_prior_campaign_ledgers", lambda _d: {}
+    )
+    monkeypatch.setattr(
+        w8_ledgers, "verify_prior_campaign_ledgers", lambda _d: {}
+    )
+    monkeypatch.setattr(w7_ledgers, "PRESERVED_W2_TOUCH_LOG_7LINE_SHA256", sha7)
+    monkeypatch.setattr(w8_ledgers, "PRESERVED_W2_TOUCH_LOG_7LINE_SHA256", sha7)
+
+    for fname in (
+        "w6-slice-a-download-ledger.json",
+        "w6-slice-a-run-ledger.jsonl",
+    ):
+        b = f'{{"file":"{fname}"}}\n'.encode()
+        (downloads / fname).write_bytes(b)
+        monkeypatch.setitem(
+            w8_ledgers.PRESERVED_SLICE_A_LEDGER_SHA256S,
+            fname,
+            hashlib.sha256(b).hexdigest(),
+        )
+    for fname, attr in (
+        (
+            "w6-slice-b-download-ledger.json",
+            "PRESERVED_W6_SLICE_B_DOWNLOAD_LEDGER_SHA256",
+        ),
+        (
+            "w7-traindev-run-ledger.jsonl",
+            "PRESERVED_W7_TRAINDEV_RUN_LEDGER_SHA256",
+        ),
+    ):
+        b = f'{{"file":"{fname}"}}\n'.encode()
+        (downloads / fname).write_bytes(b)
+        monkeypatch.setattr(w8_ledgers, attr, hashlib.sha256(b).hexdigest())
+    monkeypatch.setattr(
+        w8_ledgers,
+        "PRESERVED_W6_SLICE_B_RUN_LEDGER_SHA256",
+        hashlib.sha256(sb_rl_bytes).hexdigest(),
+    )
+
+    verified = verify_all_ten_w1_to_w7_ledgers(downloads)
+    assert len(verified) == 6  # noqa: PLR2004
+
+    res_id, idx = reserve_w8_run(
+        downloads,
+        runs,
+        kind="setup_venv",
+        run_id="w8-setup-1",
+        git_commit="b" * 40,
+        clean_tree=True,
+        command="setup-w8-gpu-venv",
+        purpose="setup_w8_gpu_venv",
+    )
+    assert idx == 1
+    settle_w8_run(
+        downloads, reservation_id=res_id, status="completed", runs_parent=runs
+    )
+
+    # Preregistration gate rejects non-qualifying eval
+    bad_eval = runs / "w8-eval-bad"
+    (bad_eval / "report").mkdir(parents=True)
+    (bad_eval / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {"qualifies_for_w8_pilot_final": False, "passes_g2_all_ok": True}
+        ),
+        encoding="utf-8",
+    )
+    (bad_eval / "report" / "oof-calibrators.json").write_text(
+        "{}", encoding="utf-8"
+    )
+    dummy_ckpt = runs / "w8-ckpt"
+    dummy_ckpt.mkdir()
+    (dummy_ckpt / "adapter.safetensors").write_bytes(b"ok")
+    req_p = base / "req.json"
+    req_p.write_text("{}", encoding="utf-8")
+    with pytest.raises(StopConditionError, match="failed TRAIN_DEV/G2 gate"):
+        write_w8_pilot_final_preregistration(
+            base / "prereg.json",
+            qualifying_eval_dir=bad_eval,
+            arma_production_checkpoint=dummy_ckpt,
+            armb_production_checkpoint=None,
+            req012_manifest_path=req_p,
+            s0_overlay_qa_path=req_p,
+        )
+
+    # Pilot.Issue records pilot_touch_index == 2 and blocks a 2nd start
+    pilot_rid = issue_authoritative_pilot_test_lease(
+        downloads,
+        run_ledger_path=downloads / W8_RUN_LEDGER_NAME,
+        run_id="w8-pilot-final-1",
+        git_commit="c" * 40,
+        code_tree_sha256="d" * 64,
+        reader_id="w8-reader",
+        reader_sha256="e" * 64,
+        weights_sha256="f" * 64,
+        command=["run-w8-pilot-final"],
+        purpose="W8-pilot-final",
+        preregistration_sha256="9" * 64,
+        expected_spent_pilot=1,
+        max_target_pilot_starts=1,
+    )
+    assert len(pilot_rid) == 32  # noqa: PLR2004
+    line8 = json.loads(
+        (downloads / "w2-touch-log.jsonl").read_text("utf-8").splitlines()[-1]
+    )
+    assert line8["pilot_touch_index"] == 2  # noqa: PLR2004
+    # Crash recovery settles unsettled W8 pilot start with zero touch refund
+    rec = reconcile_run_ledger(
+        downloads, run_ledger_path=downloads / W8_RUN_LEDGER_NAME
+    )
+    assert rec["reconciled_aborted_reservations"] == [pilot_rid]
+    assert verify_all_ten_w1_to_w7_ledgers(downloads, allow_w8_pilot_touch=True)
+
+    with pytest.raises(StopConditionError, match="expected 1 prior pilot"):
+        issue_authoritative_pilot_test_lease(
+            downloads,
+            run_ledger_path=downloads / W8_RUN_LEDGER_NAME,
+            run_id="w8-pilot-final-2",
+            git_commit="c" * 40,
+            code_tree_sha256="d" * 64,
+            reader_id="w8-reader",
+            reader_sha256="e" * 64,
+            weights_sha256="f" * 64,
+            command=["run-w8-pilot-final"],
+            purpose="W8-pilot-final-retry",
+            preregistration_sha256="9" * 64,
+            expected_spent_pilot=1,
+            max_target_pilot_starts=1,
+        )
+
+
+def test_w8_per_fold_disjoint_ranking_and_calibrator_provenance(
+    tmp_path: Path,
+) -> None:
+    """Fold-disjoint ranking isolates folds; adapted cals are rejected."""
+    # Fold 0 (gold-07: 5 measures -> 1 slot) vs Fold 1 (gold-16: 5 -> 1 slot)
+    measures = [
+        *[stats.BlindDraftMeasure("gold-07", m, 1, 0.2) for m in range(1, 6)],
+        *[stats.BlindDraftMeasure("gold-16", m, 9, 0.9) for m in range(1, 6)],
+    ]
+    disjoint = _rank_flags_per_fold_disjoint(measures)
+    assert any(g == "gold-07" for g, _ in disjoint["at_20pct"])
+    assert any(g == "gold-16" for g, _ in disjoint["at_20pct"])
+
+    # Adapted-branch calibrator JSON is rejected for pre-Reveal fold calibration
+    bad_cal = tmp_path / "adapted-cal.json"
+    bad_cal.write_text(
+        json.dumps(
+            {
+                "schema": "omr-w8-oof-calibrators-v1",
+                "source_branch_kind": "real_train_adapted",
+                "fold_calibrators": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(StopConditionError, match="w8_0_zero_retrain"):
+        _load_provenance_checked_calibrator_table(
+            bad_cal, require_w8_0_binding=True
+        )
+    with pytest.raises(StopConditionError, match="requires an explicit"):
+        _load_provenance_checked_calibrator_table(
+            None, require_w8_0_binding=True
+        )
+
+    # Atomic O_CREAT | O_EXCL write-once refuses overwrite
+    wo_path = tmp_path / "write_once.json"
+    _write_once_json(wo_path, {"ok": True})
+    with pytest.raises(StopConditionError, match="already exists"):
+        _write_once_json(wo_path, {"ok": False})
+
+    # Split-measure carry propagation in compute_two_stage_token_cap_audit
+    s1 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1 to=1/2\n"
+        "1.1: " + " ".join("C4/64[up]" for _ in range(32)) + "\n2.1: C3/2[up]\n"
+    )
+    s2 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 2\n"
+        'carry-in: {"measure":1,"offset":"1/2",'
+        '"event_counts":{"1.1":32,"2.1":1},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1 from=1/2 right=final\n"
+        "1.1: " + " ".join("D4/64[up]" for _ in range(32)) + "\n2.1: G2/2[up]\n"
+    )
+    split_crops = tmp_path / "split_crops.jsonl"
+    split_crops.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "variant_id": "vsplit",
+                        "system_index": 0,
+                        "is_final_system": False,
+                        "page_system_tuple": [1, 1],
+                        "target_text_v2": s1,
+                    }
+                ),
+                json.dumps(
+                    {
+                        "variant_id": "vsplit",
+                        "system_index": 1,
+                        "is_final_system": True,
+                        "page_system_tuple": [1, 2],
+                        "target_text_v2": s2,
+                    }
+                ),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    # Each half ~200 tokens; combined > 380 -> fails at 250, passes at 768
+    aud_250 = compute_two_stage_token_cap_audit(
+        split_crops,
+        max_measure_tokens=250,
+        max_system_tokens=3072,
+        verify_synth_val_sha256=False,
+    )
+    assert aud_250["domain_tokenizer"]["passed_both_stages"] == 1
+    aud_768 = compute_two_stage_token_cap_audit(
+        split_crops,
+        max_measure_tokens=768,
+        max_system_tokens=3072,
+        verify_synth_val_sha256=False,
+    )
+    assert aud_768["domain_tokenizer"]["passed_both_stages"] == 2  # noqa: PLR2004
+    # Exact EOS slot boundary: if system token cap equals exact len(pieces),
+    # Stage 1 fails because 1 slot is reserved for EOS!
+    tok = TextScore2DomainTokenizer()
+    max_len = max(
+        len(list(tok.pieces(tok.encode(s1)))),
+        len(list(tok.pieces(tok.encode(s2)))),
+    )
+    aud_exact_no_eos = compute_two_stage_token_cap_audit(
+        split_crops,
+        max_measure_tokens=768,
+        max_system_tokens=max_len,
+        verify_synth_val_sha256=False,
+    )
+    assert (
+        aud_exact_no_eos["domain_tokenizer"]["stage1_measure_budget_failures"]
+        >= 1
+    )
+    aud_exact_with_eos = compute_two_stage_token_cap_audit(
+        split_crops,
+        max_measure_tokens=768,
+        max_system_tokens=max_len + 1,
+        verify_synth_val_sha256=False,
+    )
+    assert (
+        aud_exact_with_eos["domain_tokenizer"]["stage1_measure_budget_failures"]
+        == 0
+    )

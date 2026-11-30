@@ -189,6 +189,28 @@ def _build_arm_b_model(
     return model, pad_mult
 
 
+def _install_w8_fallback_guard() -> None:
+    import warnings  # noqa: PLC0415
+
+    warnings.filterwarnings("error", message=".*fast path is not available.*")
+    warnings.filterwarnings("error", message=".*falling back.*")
+    hf_log = import_module("transformers.utils.logging")
+    py_log = import_module("logging")
+
+    class _FailOnFallbackHandler(py_log.Handler):
+        def emit(self, record: Any) -> None:  # noqa: ANN401
+            txt = str(record.getMessage()).lower()
+            if "fast path" in txt or "falling back" in txt or "fallback" in txt:
+                msg = f"W8 CUDA fallback forbidden: {record.getMessage()}"
+                raise RuntimeError(msg)
+
+    for log_name in (
+        "transformers.integrations.hub_kernels",
+        "transformers.models.qwen3_5.modeling_qwen3_5",
+    ):
+        hf_log.get_logger(log_name).addHandler(_FailOnFallbackHandler())
+
+
 def _load_arm_a_for_worker(
     cfg: Mapping[str, Any],
     *,
@@ -246,6 +268,8 @@ def _load_arm_a_for_worker(
     if weights_dir_raw is None:
         msg = "non-fixture Arm A worker requires weights_dir"
         raise ValueError(msg)
+    if bool(cfg.get("require_w8_cuda_kernels", False)):
+        _install_w8_fallback_guard()
     weights_dir = Path(str(weights_dir_raw))
     use_lora = bool(cfg.get("lora", True)) and adapter_dir_raw is None
     model, proc = load_pretrained_arm_a_and_processor(
@@ -317,6 +341,8 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
     carry_measure_tokens: int,
     zero_shot_e0: bool = False,
     max_new_tokens: int = MAX_SYSTEM_TOKENS,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
     num_beams: int = BEAM_SIZE,
 ) -> list[BeamCandidate]:
     torch = import_module("torch")
@@ -379,7 +405,7 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
     with torch.inference_mode():
         gen = model.generate(
             **inputs,
-            max_new_tokens=min(max_new_tokens, MAX_SYSTEM_TOKENS),
+            max_new_tokens=min(max_new_tokens, max_system_tokens),
             num_beams=num_beams,
             num_return_sequences=num_beams,
             do_sample=False,
@@ -413,22 +439,22 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 hit_eos = True
                 if pieces and (rem := inc_dec.flush_remainder()):
                     pieces[-1] += rem
-                if not mb.can_end(MAX_MEASURE_TOKENS):
+                if not mb.can_end(max_measure_tokens):
                     capped = True
                 break
             if tid == pad_id and step_i > 0:
                 continue
             piece = inc_dec.push(tid)
             pieces.append(piece)
-            if len(pieces) > MAX_SYSTEM_TOKENS or not mb.advance(
-                piece, len(pieces), MAX_MEASURE_TOKENS
+            if len(pieces) > max_system_tokens or not mb.advance(
+                piece, len(pieces), max_measure_tokens
             ):
                 capped = True
                 break
         if not hit_eos:
             if pieces and (rem := inc_dec.flush_remainder()):
                 pieces[-1] += rem
-            if len(pieces) >= min(max_new_tokens, MAX_SYSTEM_TOKENS):
+            if len(pieces) >= min(max_new_tokens, max_system_tokens):
                 capped = True
         if zero_shot_e0 and pieces and not capped:
             cleaned = _strip_markdown_fences("".join(pieces))
@@ -464,6 +490,8 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
     pad_multiple: int,
     carry_measure_tokens: int,
     max_new_tokens: int = MAX_SYSTEM_TOKENS,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
     beam_width: int = BEAM_SIZE,
 ) -> list[BeamCandidate]:
     torch = import_module("torch")
@@ -489,7 +517,7 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
         ] = [(prefix_ids, [], 0.0, _MeasureBudget(carry_measure_tokens))]
         completed: list[BeamCandidate] = []
         cap_pruned: list[BeamCandidate] = []
-        limit_steps = min(max_new_tokens, MAX_SYSTEM_TOKENS)
+        limit_steps = min(max_new_tokens, max_system_tokens)
         for _ in range(limit_steps + 1):
             if not active:
                 break
@@ -528,7 +556,7 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
                                     new_score,
                                     gen_ids,
                                     length_capped=not mb.can_end(
-                                        MAX_MEASURE_TOKENS
+                                        max_measure_tokens
                                     ),
                                 )
                             )
@@ -550,8 +578,8 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
                         mb.last_charged,
                     )
                     piece_str = tb.decode("latin-1")
-                    if next_step > MAX_SYSTEM_TOKENS or not mb_copy.advance(
-                        piece_str, next_step, MAX_MEASURE_TOKENS
+                    if next_step > max_system_tokens or not mb_copy.advance(
+                        piece_str, next_step, max_measure_tokens
                     ):
                         cap_pruned.append(
                             BeamCandidate(new_score, (), length_capped=True)
@@ -1223,7 +1251,9 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
     torch = import_module("torch")
     arm = str(cfg["arm"])
     zero_shot = bool(cfg.get("zero_shot_e0", False))
-    max_new = int(cfg.get("max_new_tokens", MAX_SYSTEM_TOKENS))
+    max_meas = int(cfg.get("max_measure_tokens", MAX_MEASURE_TOKENS))
+    max_sys = int(cfg.get("max_system_tokens", MAX_SYSTEM_TOKENS))
+    max_new = int(cfg.get("max_new_tokens", max_sys))
     beams = int(cfg.get("num_beams", BEAM_SIZE))
     gen_fn_for_crop: Callable[
         [Image.Image, SystemPromptState, int], list[BeamCandidate]
@@ -1243,6 +1273,8 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                 carry_measure_tokens=carry_toks,
                 zero_shot_e0=zero_shot,
                 max_new_tokens=max_new,
+                max_measure_tokens=max_meas,
+                max_system_tokens=max_sys,
                 num_beams=max(1, min(beams, prompt.max_candidates)),
             )
 
@@ -1270,6 +1302,8 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                 pad_multiple=pad_mult,
                 carry_measure_tokens=carry_toks,
                 max_new_tokens=max_new,
+                max_measure_tokens=max_meas,
+                max_system_tokens=max_sys,
                 beam_width=max(1, min(beams, prompt.max_candidates)),
             )
 
@@ -1365,6 +1399,8 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             _generate_step,
             expected_systems=len(coords),
             resume_after_gap=bool(cfg.get("resume_after_gap", False)),
+            max_measure_tokens=max_meas,
+            max_system_tokens=max_sys,
         )
         tail_units = (
             list(range(len(coords))) if per_system_hb else pages_in_piece

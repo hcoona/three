@@ -496,11 +496,19 @@ def _verify_prior_pilot_leases_settled(
     rl_abs: Path,
     lines: Sequence[bytes],
     purpose: str,
+    *,
+    max_target_pilot_starts: int | None = None,
 ) -> None:
     raw_rl = rl_abs.read_bytes() if rl_abs.is_file() else b""
     starts, settlements = _parse_run_ledger_state(raw_rl)
     if any(rid not in settlements for rid in starts):
         _stop("unsettled run-ledger fence; reconcile before issuing TEST")
+    if max_target_pilot_starts is not None:
+        prior_pilot_starts = sum(
+            1 for s in starts.values() if s.get("kind") == "pilot_test"
+        )
+        if prior_pilot_starts >= max_target_pilot_starts:
+            _stop("target run ledger pilot_test start cap exhausted")
     for prev_ln in lines[7:]:
         prev_rec = json.loads(prev_ln.decode("utf-8"))
         prev_target = downloads / str(prev_rec["target_run_ledger"])
@@ -532,6 +540,8 @@ def issue_authoritative_pilot_test_lease(  # noqa: PLR0913
     purpose: str,
     preregistration_sha256: str,
     piece_count: int = 7,
+    expected_spent_pilot: int | None = None,
+    max_target_pilot_starts: int | None = None,
     simulate_crash_before_run_fence: bool = False,
 ) -> str:
     """Write sole authoritative TEST lease to ``w2-touch-log.jsonl`` first."""
@@ -559,7 +569,21 @@ def issue_authoritative_pilot_test_lease(  # noqa: PLR0913
         )
         if spent_pilot >= 3:  # noqa: PLR2004
             _stop("cumulative 3-touch pilot TEST cap exhausted")
-        _verify_prior_pilot_leases_settled(downloads, rl_abs, lines, purpose)
+        if (
+            expected_spent_pilot is not None
+            and spent_pilot != expected_spent_pilot
+        ):
+            _stop(
+                f"expected {expected_spent_pilot} prior pilot TEST touches, "
+                f"observed {spent_pilot}"
+            )
+        _verify_prior_pilot_leases_settled(
+            downloads,
+            rl_abs,
+            lines,
+            purpose,
+            max_target_pilot_starts=max_target_pilot_starts,
+        )
 
         next_idx = spent_pilot + 1
         token = uuid.uuid4().hex

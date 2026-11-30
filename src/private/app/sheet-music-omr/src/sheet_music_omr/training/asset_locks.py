@@ -1452,6 +1452,107 @@ def compute_w6_metadata_lock_sha256() -> str:
     return _compute_repo_locks_sha256(W6_MODEL_METADATA_LOCKS)
 
 
+@dataclass(frozen=True, slots=True)
+class LockedSdist:
+    """Pinned source distribution built offline inside ``unshare -rn``."""
+
+    name: str
+    version: str
+    url: str
+    size: int
+    sha256: str
+    license_id: str
+
+
+W8_EXTRA_GPU_WHEELS: tuple[LockedWheel, ...] = (
+    LockedWheel(
+        name="einops",
+        version="0.8.2",
+        url="https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl",
+        size=65638,
+        sha256="54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+        license_id="MIT",
+    ),
+    LockedWheel(
+        name="fla-core",
+        version="0.6.0",
+        url="https://files.pythonhosted.org/packages/23/08/a1a16725117cddded90bb11afed4b31f23d97f7f554775e66af998818ef9/fla_core-0.6.0-py3-none-any.whl",
+        size=1085221,
+        sha256="b0708b70e0b119cd58a0a5146ea56cb175cef6ed969d8ac60267e3e077ce3ebd",
+        license_id="MIT",
+    ),
+    LockedWheel(
+        name="flash-linear-attention",
+        version="0.6.0",
+        url="https://files.pythonhosted.org/packages/3c/c1/ad271e49528b06c7032c35e6dca85592f96ef8390e6ce1b803d6b23eae0a/flash_linear_attention-0.6.0-py3-none-any.whl",
+        size=403549,
+        sha256="6dec9735f8454523c13553622e98aff30152dde6586b4ac7d88010fbb7a06b5f",
+        license_id="MIT",
+    ),
+    LockedWheel(
+        name="ninja",
+        version="1.13.2",
+        url="https://files.pythonhosted.org/packages/6e/53/ebfed7b689c338dd8ebeec9c0730c8d56821292f14e2536e5f3ef1a05744/ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        size=183365,
+        sha256="65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c",
+        license_id="Apache-2.0",
+    ),
+    LockedWheel(
+        name="wheel",
+        version="0.46.3",
+        url="https://files.pythonhosted.org/packages/87/22/b76d483683216dde3d67cba61fb2444be8d5be289bf628c13fc0fd90e5f9/wheel-0.46.3-py3-none-any.whl",
+        size=30557,
+        sha256="4b399d56c9d9338230118d705d9737a2a468ccca63d5e813e2a4fc7815d8bc4d",
+        license_id="MIT",
+    ),
+)
+
+W8_CAUSAL_CONV1D_SDIST_LOCK = LockedSdist(
+    name="causal-conv1d",
+    version="1.7.0",
+    url="https://files.pythonhosted.org/packages/f4/d1/eba27735f31bd5527d39a3c7f693e6ded7b844cab275db719a15ad37b6cd/causal_conv1d-1.7.0.tar.gz",
+    size=30328,
+    sha256="3202758494eaa7b597ce1c282dfa188889506bfcb92cad3c407d26736bfcd32b",
+    license_id="BSD-3-Clause",
+)
+
+
+def resolve_host_w8_extra_gpu_wheels() -> tuple[LockedWheel, ...]:
+    """Return W8's additive GPU extension wheels for Python 3.14 x86_64."""
+    _check_host_python_linux_x86_64()
+    _verify_wheel_table(W8_EXTRA_GPU_WHEELS, allow_local_cuda_runtime=False)
+    if W8_CAUSAL_CONV1D_SDIST_LOCK.license_id not in ALLOWED_WHEEL_LICENSES:
+        msg = "unpermitted license on W8 causal-conv1d sdist lock"
+        raise StopConditionError(msg)
+    return W8_EXTRA_GPU_WHEELS
+
+
+def compute_w8_extension_lock_sha256() -> str:
+    """Deterministic digest over W8's additive wheels and sdist lock."""
+    payload = {
+        "extra_wheels": [
+            {
+                "name": w.name,
+                "version": w.version,
+                "size": w.size,
+                "sha256": w.sha256,
+            }
+            for w in resolve_host_w8_extra_gpu_wheels()
+        ],
+        "sdist": {
+            "name": W8_CAUSAL_CONV1D_SDIST_LOCK.name,
+            "version": W8_CAUSAL_CONV1D_SDIST_LOCK.version,
+            "size": W8_CAUSAL_CONV1D_SDIST_LOCK.size,
+            "sha256": W8_CAUSAL_CONV1D_SDIST_LOCK.sha256,
+            "license_id": W8_CAUSAL_CONV1D_SDIST_LOCK.license_id,
+        },
+    }
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode(
+        "utf-8"
+    )
+    return hashlib.sha256(raw).hexdigest()
+
+
 def compute_w6_weight_lock_sha256() -> str:
     """Deterministic digest over all pinned Hugging Face weight files."""
     return _compute_repo_locks_sha256(W6_MODEL_WEIGHT_LOCKS)
