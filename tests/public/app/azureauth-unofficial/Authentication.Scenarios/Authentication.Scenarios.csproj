@@ -1,6 +1,6 @@
 <Project Sdk="MSTest.Sdk">
   <PropertyGroup>
-    <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ResultValidation/*.cs" Link="ResultValidation/%(Filename)%(Extension)" />

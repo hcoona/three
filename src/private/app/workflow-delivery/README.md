@@ -15,10 +15,10 @@ Use the repository-pinned SDK from the repository root:
 
 ```powershell
 dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj
-dotnet src/private/app/workflow-delivery/bin/Debug/net10.0/WorkflowDelivery.dll `
+dotnet src/private/app/workflow-delivery/bin/Debug/net11.0/WorkflowDelivery.dll `
   ci caller-control prepare "<root>" "<fresh-state-directory>" workflow_dispatch `
   native-event.json "<tested-commit>"
-dotnet src/private/app/workflow-delivery/bin/Debug/net10.0/WorkflowDelivery.dll `
+dotnet src/private/app/workflow-delivery/bin/Debug/net11.0/WorkflowDelivery.dll `
   native-message-schemas "<schema-directory>"
 ```
 

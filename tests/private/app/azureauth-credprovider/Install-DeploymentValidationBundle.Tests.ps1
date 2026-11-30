@@ -795,7 +795,7 @@ function Invoke-ActualUninstallRegression {
     if ($runningOnWindows) {
         $testApphostPath = Join-Path $repoRoot (
             'tests/private/app/azureauth-credprovider/' +
-            'Hcoona.AzureAuth.CredProvider.Platform.Tests/bin/Release/net10.0/' +
+            'Hcoona.AzureAuth.CredProvider.Platform.Tests/bin/Release/net11.0/' +
             'Hcoona.AzureAuth.CredProvider.Platform.Tests.exe'
         )
         $realUserProfile = [Environment]::GetFolderPath(

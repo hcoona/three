@@ -56,7 +56,7 @@ internal sealed class HookCommandService(
                     ("session_id", string.IsNullOrWhiteSpace(hookInput?.SessionId))
                 );
                 AppLog.IgnoringInvalidHookInput(logger, "SessionStart", reason);
-                await Console.Error.WriteLineAsync($"SessionStart hook warning: {reason}");
+                await Console.Error.WriteLineAsync($"SessionStart hook warning: {reason}".AsMemory(), CancellationToken.None);
                 return 0;
             }
 
@@ -85,7 +85,7 @@ internal sealed class HookCommandService(
         catch (Exception ex)
         {
             AppLog.SessionStartFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"SessionStart hook warning: {ex.Message}");
+            await Console.Error.WriteLineAsync($"SessionStart hook warning: {ex.Message}".AsMemory(), CancellationToken.None);
         }
         finally
         {
@@ -125,7 +125,7 @@ internal sealed class HookCommandService(
                     ("session_id", string.IsNullOrWhiteSpace(hookInput?.SessionId))
                 );
                 AppLog.IgnoringInvalidHookInput(logger, "UserPromptSubmit", reason);
-                await Console.Error.WriteLineAsync($"UserPromptSubmit hook warning: {reason}");
+                await Console.Error.WriteLineAsync($"UserPromptSubmit hook warning: {reason}".AsMemory(), CancellationToken.None);
                 return 0;
             }
 
@@ -173,7 +173,7 @@ internal sealed class HookCommandService(
         catch (Exception ex)
         {
             AppLog.UserPromptSubmitFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"UserPromptSubmit hook warning: {ex.Message}");
+            await Console.Error.WriteLineAsync($"UserPromptSubmit hook warning: {ex.Message}".AsMemory(), CancellationToken.None);
         }
         finally
         {
@@ -223,7 +223,7 @@ internal sealed class HookCommandService(
                     ("tool_use_id", string.IsNullOrWhiteSpace(hookInput.ToolUseId))
                 );
                 AppLog.IgnoringInvalidHookInput(logger, "PreToolUse", reason);
-                await Console.Error.WriteLineAsync($"PreToolUse hook warning: {reason}");
+                await Console.Error.WriteLineAsync($"PreToolUse hook warning: {reason}".AsMemory(), CancellationToken.None);
                 return 0;
             }
 
@@ -245,7 +245,7 @@ internal sealed class HookCommandService(
         catch (Exception ex)
         {
             AppLog.PreToolUseHookFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"PreToolUse hook warning: {ex.Message}");
+            await Console.Error.WriteLineAsync($"PreToolUse hook warning: {ex.Message}".AsMemory(), CancellationToken.None);
         }
         finally
         {
@@ -479,7 +479,7 @@ internal sealed class HookCommandService(
                     ("timestamp", string.IsNullOrWhiteSpace(hookInput?.Timestamp))
                 );
                 AppLog.IgnoringInvalidHookInput(logger, "Stop", reason);
-                await Console.Error.WriteLineAsync($"Stop hook warning: {reason}");
+                await Console.Error.WriteLineAsync($"Stop hook warning: {reason}".AsMemory(), CancellationToken.None);
                 return 0;
             }
 
@@ -1153,7 +1153,7 @@ internal sealed class HookCommandService(
         catch (Exception ex)
         {
             AppLog.StopHookFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Stop hook warning: {ex.Message}");
+            await Console.Error.WriteLineAsync($"Stop hook warning: {ex.Message}".AsMemory(), CancellationToken.None);
         }
         finally
         {

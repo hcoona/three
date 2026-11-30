@@ -61,7 +61,7 @@ Then install it for the current user:
 
 ```bash
 app=./src/private/app/vscode-copilot-telegram-hook
-binary="$app/bin/Release/net10.0/linux-x64/publish/vscode-copilot-telegram-hook"
+binary="$app/bin/Release/net11.0/linux-x64/publish/vscode-copilot-telegram-hook"
 
 "$binary" \
   user install \
@@ -73,7 +73,7 @@ through environment variables:
 
 ```bash
 app=./src/private/app/vscode-copilot-telegram-hook
-binary="$app/bin/Release/net10.0/linux-x64/publish/vscode-copilot-telegram-hook"
+binary="$app/bin/Release/net11.0/linux-x64/publish/vscode-copilot-telegram-hook"
 
 "$binary" \
   user install \
@@ -160,7 +160,7 @@ use the dedicated secret-management command:
 
 ```bash
 app=./src/private/app/vscode-copilot-telegram-hook
-binary="$app/bin/Release/net10.0/linux-x64/publish/vscode-copilot-telegram-hook"
+binary="$app/bin/Release/net11.0/linux-x64/publish/vscode-copilot-telegram-hook"
 
 "$binary" user secret
 "$binary" user secret --telegram-bot-token '<bot-token>' --telegram-chat-id '<chat-id>'
@@ -292,7 +292,7 @@ tests=./tests/private/app/vscode-copilot-telegram-hook/Hcoona.VsCodeCopilotTeleg
 
 dotnet build "$project"
 dotnet build "$tests"
-dotnet vstest ./tests/private/app/vscode-copilot-telegram-hook/bin/Debug/net10.0/Hcoona.VsCodeCopilotTelegramHook.Tests.dll
+dotnet vstest ./tests/private/app/vscode-copilot-telegram-hook/bin/Debug/net11.0/Hcoona.VsCodeCopilotTelegramHook.Tests.dll
 dotnet publish "$project" -c Release -r linux-x64
 ```
 
