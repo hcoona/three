@@ -409,15 +409,16 @@ internal static partial class CiScope
     // Renovate's configuration, runtime and dedicated workflow.
     private static bool RenovateInput(string path) =>
         path == RenovateConfiguration || path == RenovateWorkflow ||
-        path is "eng/scripts/locked_tool_versions.py" or
-            "eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1" ||
+        path == "eng/scripts/locked_tool_versions.py" ||
         Under(path, ".github/renovate") || Under(path, ".github/actions/setup-renovate") ||
         Under(path, "eng/renovate");
 
-    // The compatibility gate resolves Python workspace metadata with the selected SDK.
+    // The compatibility gate checks NBGV-backed Python workspace versions and the uv lock.
     private static bool RenovateMetadataInput(string path) =>
         path is "global.json" or ".config/dotnet-tools.json" or "nuget.config" or
-            "uv.lock" or ".python-version" or "version.json" or Azure + "/version.json" ||
+            "uv.lock" or ".python-version" or "version.json" or Azure + "/version.json" or
+            "src/sample/nbgv-hatch-demo/version.json" or
+            FixtureProductsRoot + "/hcoona-release-smoke-python/version.json" ||
         Name(path) is "pyproject.toml" or "uv.toml" ||
         Under(path, "src/public/lib/nbgv-python/src");
 

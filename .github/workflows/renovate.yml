@@ -140,7 +140,7 @@ jobs:
 
       - name: Verify NBGV metadata in full clone
         working-directory: ${{ env.RENOVATE_BASE_DIR }}/repos/github/${{ github.repository }}
-        run: bash eng/renovate/verify-nbgv-python.sh
+        run: bash eng/renovate/verify-nbgv-python.sh --upgrade
 
       - name: Create Renovate GitHub App token
         id: renovate-app-token
