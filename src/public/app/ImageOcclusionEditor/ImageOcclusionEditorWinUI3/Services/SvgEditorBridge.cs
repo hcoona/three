@@ -21,19 +21,17 @@
 
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
+using Windows.Storage.Streams;
 
 namespace ImageOcclusionEditorWinUI3.Services
 {
     internal sealed class SvgEditorBridge : IDisposable
     {
-        private const string AdditionalBrowserArguments =
-            "--disable-features=msSmartScreenProtection " +
-            "--allow-file-access-from-files";
-
         private const string KeyboardShortcutScript = @"
                 (function() {
                     if (window.imageOcclusionKeyHandler) {
@@ -106,6 +104,9 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         private readonly WebView2 _webView;
         private bool _isReady;
+        private string? _editorUri;
+        private byte[]? _backgroundBytes;
+        private readonly List<IRandomAccessStream> _responseStreams = new();
 
         public SvgEditorBridge(WebView2 webView)
         {
@@ -121,7 +122,7 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public bool IsReady => _isReady;
 
-        public async Task InitializeAsync(string userDataFolder, Uri targetUri)
+        public async Task InitializeAsync(string userDataFolder, Uri targetUri, string backgroundFilePath)
         {
             if (string.IsNullOrWhiteSpace(userDataFolder))
             {
@@ -132,15 +133,15 @@ namespace ImageOcclusionEditorWinUI3.Services
 
             ArgumentNullException.ThrowIfNull(targetUri);
 
+            ArgumentException.ThrowIfNullOrWhiteSpace(backgroundFilePath);
+            _backgroundBytes = await File.ReadAllBytesAsync(backgroundFilePath);
+            _editorUri = targetUri.AbsoluteUri;
             Directory.CreateDirectory(userDataFolder);
 
             var environment = await CoreWebView2Environment.CreateWithOptionsAsync(
                 browserExecutableFolder: null,
                 userDataFolder: userDataFolder,
-                options: new CoreWebView2EnvironmentOptions
-                {
-                    AdditionalBrowserArguments = AdditionalBrowserArguments,
-                });
+                options: null);
 
             await _webView.EnsureCoreWebView2Async(environment);
             ConfigureWebView();
@@ -199,22 +200,45 @@ namespace ImageOcclusionEditorWinUI3.Services
         {
             _webView.NavigationCompleted -= HandleNavigationCompleted;
             _webView.WebMessageReceived -= HandleWebMessageReceived;
+            if (_webView.CoreWebView2 is { } core)
+            {
+                core.NavigationStarting -= HandleNavigationStarting;
+                core.NewWindowRequested -= HandleNewWindowRequested;
+                core.WebResourceRequested -= HandleWebResourceRequested;
+            }
+
+            foreach (var stream in _responseStreams)
+            {
+                stream.Dispose();
+            }
+            _responseStreams.Clear();
         }
 
         private void ConfigureWebView()
         {
             var settings = _webView.CoreWebView2.Settings;
-            settings.AreHostObjectsAllowed = true;
+            settings.AreHostObjectsAllowed = false;
             settings.IsWebMessageEnabled = true;
             settings.AreDevToolsEnabled = false;
             settings.IsGeneralAutofillEnabled = false;
+
+            var core = _webView.CoreWebView2;
+            core.SetVirtualHostNameToFolderMapping(
+                SvgEditorNavigationBuilder.EditorHost,
+                Path.Combine(AppContext.BaseDirectory, "svg-edit"),
+                CoreWebView2HostResourceAccessKind.Deny);
+            core.AddWebResourceRequestedFilter(
+                "https://image-occlusion-background.invalid/*", CoreWebView2WebResourceContext.All);
+            core.WebResourceRequested += HandleWebResourceRequested;
+            core.NavigationStarting += HandleNavigationStarting;
+            core.NewWindowRequested += HandleNewWindowRequested;
         }
 
         private void HandleNavigationCompleted(
             object? sender,
             CoreWebView2NavigationCompletedEventArgs e)
         {
-            if (!e.IsSuccess)
+            if (!e.IsSuccess || !IsEditorUri(_webView.CoreWebView2.Source))
             {
                 return;
             }
@@ -232,6 +256,11 @@ namespace ImageOcclusionEditorWinUI3.Services
             object? sender,
             CoreWebView2WebMessageReceivedEventArgs e)
         {
+            if (!IsEditorUri(e.Source) || !IsEditorUri(_webView.CoreWebView2.Source))
+            {
+                return;
+            }
+
             string message = e.TryGetWebMessageAsString();
 
             switch (message?.ToLowerInvariant())
@@ -248,9 +277,47 @@ namespace ImageOcclusionEditorWinUI3.Services
             }
         }
 
+        private bool IsEditorUri(string uri) =>
+            string.Equals(uri, _editorUri, StringComparison.Ordinal);
+
+        private void HandleNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs e)
+        {
+            if (!IsEditorUri(e.Uri))
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            _isReady = false;
+        }
+
+        private void HandleNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private void HandleWebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            var environment = sender.Environment;
+            e.Response = environment.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store");
+            if (!string.Equals(e.Request.Uri, SvgEditorNavigationBuilder.BackgroundUrl, StringComparison.Ordinal) ||
+                !string.Equals(e.Request.Method, "GET", StringComparison.Ordinal) ||
+                e.ResourceContext != CoreWebView2WebResourceContext.Image || _backgroundBytes is null)
+            {
+                return;
+            }
+
+            // WebView2 consumes response streams asynchronously. Keep each stream alive
+            // until the bridge is disposed, without holding an open file handle.
+            var stream = new MemoryStream(_backgroundBytes, writable: false).AsRandomAccessStream();
+            _responseStreams.Add(stream);
+            e.Response = environment.CreateWebResourceResponse(
+                stream, 200, "OK", "Content-Type: image/png\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store");
+        }
+
         private void EnsureReady()
         {
-            if (!_isReady || _webView.CoreWebView2 is null)
+            if (!_isReady || _webView.CoreWebView2 is null || !IsEditorUri(_webView.CoreWebView2.Source))
             {
                 throw new InvalidOperationException("WebView2 is not ready.");
             }

@@ -70,7 +70,7 @@ namespace ImageOcclusionEditorWinUI3
                     width,
                     height);
 
-                await _svgEditorBridge.InitializeAsync(userDataFolder, targetUri);
+                await _svgEditorBridge.InitializeAsync(userDataFolder, targetUri, _backgroundFilePath);
             }
             catch (Exception ex)
             {
@@ -82,7 +82,7 @@ namespace ImageOcclusionEditorWinUI3
         {
             try
             {
-                Uri backgroundUri = new(Path.GetFullPath(_backgroundFilePath));
+                Uri backgroundUri = new(SvgEditorNavigationBuilder.BackgroundUrl);
                 await _svgEditorBridge.SetBackgroundAsync(backgroundUri);
 
                 string svg = OcclusionFileService.GetSvgOverlay(_occlusionFilePath);
