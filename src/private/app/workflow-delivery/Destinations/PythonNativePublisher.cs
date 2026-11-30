@@ -102,7 +102,7 @@ internal static class PythonNativePublisher
                 start = end + 1;
                 if (!line.StartsWith("::add-mask::", StringComparison.Ordinal) ||
                     line.Length == "::add-mask::".Length || line.Contains('\r')) continue;
-                try { await masking.WriteLineAsync(line); }
+                try { await masking.WriteLineAsync(line.AsMemory(), CancellationToken.None); }
                 catch (Exception error) when (error is IOException or ObjectDisposedException)
                 { failed = true; }
             }

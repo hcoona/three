@@ -84,7 +84,7 @@ From the repository root:
 
 ```powershell
 dotnet build .\src\private\app\qidian-novel-downloader\QidianNovelDownloader.csproj
-pwsh .\src\private\app\qidian-novel-downloader\bin\Debug\net10.0\playwright.ps1 install chromium
+pwsh .\src\private\app\qidian-novel-downloader\bin\Debug\net11.0\playwright.ps1 install chromium
 ```
 
 ## Validation

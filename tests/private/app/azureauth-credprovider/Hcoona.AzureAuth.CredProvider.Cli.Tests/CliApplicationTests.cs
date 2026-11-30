@@ -7382,7 +7382,7 @@ public sealed class CliApplicationTests
             if (streamPrompt)
             {
                 TextWriter writer = Assert.IsAssignableFrom<TextWriter>(startSpec.StandardErrorTee);
-                await writer.WriteAsync(Prompt);
+                await writer.WriteAsync(Prompt.AsMemory(), cancellationToken);
                 await writer.FlushAsync(cancellationToken);
             }
 
@@ -7417,7 +7417,7 @@ public sealed class CliApplicationTests
             InvocationCount++;
             StartSpec = startSpec;
             TextWriter writer = Assert.IsAssignableFrom<TextWriter>(startSpec.StandardErrorTee);
-            await writer.WriteAsync(Prompt);
+            await writer.WriteAsync(Prompt.AsMemory(), cancellationToken);
             await writer.FlushAsync(cancellationToken);
             PromptWritten.TrySetResult(true);
             await release.Task.WaitAsync(cancellationToken);

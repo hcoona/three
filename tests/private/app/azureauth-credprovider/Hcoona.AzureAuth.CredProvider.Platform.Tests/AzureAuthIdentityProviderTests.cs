@@ -1100,7 +1100,7 @@ public sealed class AzureAuthIdentityProviderTests
             TextWriter promptWriter = Assert.IsAssignableFrom<TextWriter>(
                 startSpec.StandardErrorTee
             );
-            await promptWriter.WriteAsync(Prompt);
+            await promptWriter.WriteAsync(Prompt.AsMemory(), cancellationToken);
             await promptWriter.FlushAsync(cancellationToken);
             PromptWritten.TrySetResult(true);
             await Task.Delay(Timeout.Infinite, cancellationToken);

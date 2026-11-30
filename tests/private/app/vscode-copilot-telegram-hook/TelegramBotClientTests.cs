@@ -163,13 +163,13 @@ public sealed class TelegramBotClientTests
         {
             if (requestCount++ == 0)
             {
-                cancellation.Cancel();
                 return Task.FromResult(
                     RecordingHttpMessageHandler.CreateJsonResponse(
                         HttpStatusCode.OK,
                         """{"ok":true}"""));
             }
 
+            cancellation.Cancel();
             cancellationToken.ThrowIfCancellationRequested();
             throw new InvalidOperationException("Expected caller cancellation.");
         }

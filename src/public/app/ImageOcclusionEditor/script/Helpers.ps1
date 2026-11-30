@@ -70,9 +70,13 @@ function Get-ProjectInfo {
         throw "Project file not found: $CsprojPath"
     }
     [xml]$projXml = Get-Content -LiteralPath $CsprojPath -Raw
-    $tfmNode = $projXml.SelectSingleNode('/Project/PropertyGroup/TargetFramework')
-    $tfm = if ($tfmNode) { $tfmNode.InnerText } else { $null }
-    if ([string]::IsNullOrWhiteSpace($tfm)) { throw 'TargetFramework not found in csproj.' }
+    $msbuildArguments = @('msbuild', $CsprojPath, '-nologo', '-getProperty:TargetFramework')
+    if (-not $IsWindows) { $msbuildArguments += '-p:EnableWindowsTargeting=true' }
+    $tfm = & dotnet @msbuildArguments
+    if ($LASTEXITCODE -ne 0 -or $tfm -isnot [string] -or [string]::IsNullOrWhiteSpace($tfm)) {
+        throw "Could not evaluate TargetFramework for $CsprojPath."
+    }
+    $tfm = $tfm.Trim()
 
     $asmNode = $projXml.SelectSingleNode('/Project/PropertyGroup/AssemblyName')
     $asm = if ($asmNode) { $asmNode.InnerText } else { $null }

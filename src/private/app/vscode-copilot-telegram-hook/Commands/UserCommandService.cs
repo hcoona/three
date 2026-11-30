@@ -27,7 +27,9 @@ internal sealed class UserCommandService(
                 CopilotCliExtensionManager.PreflightInstall(copilotCliExtensionFilePath);
             if (extensionPreflightResult is not null)
             {
-                await Console.Out.WriteLineAsync(extensionPreflightResult.Message);
+                await Console.Out.WriteLineAsync(
+                    extensionPreflightResult.Message.AsMemory(),
+                    CancellationToken.None);
                 return 1;
             }
 
@@ -55,9 +57,9 @@ internal sealed class UserCommandService(
                     out string? hookPathErrorMessage))
             {
                 await Console.Error.WriteLineAsync(
-                    hookPathErrorMessage
+                    (hookPathErrorMessage
                     ?? "The managed hook file path could not be converted into a supported "
-                    + "VS Code hook location entry.");
+                    + "VS Code hook location entry.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -69,8 +71,9 @@ internal sealed class UserCommandService(
             if (registrationTargets.Count == 0)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped user installation because no applicable VS Code "
-                    + "settings targets were detected on this host.");
+                    ("Skipped user installation because no applicable VS Code "
+                    + "settings targets were detected on this host.").AsMemory(),
+                    CancellationToken.None);
                 AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -86,8 +89,8 @@ internal sealed class UserCommandService(
             if (!registrationPlans.All(static item => item.Plan.Applied))
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped user installation because one or more VS Code settings "
-                    + "registrations could not be prepared.");
+                    ("Skipped user installation because one or more VS Code settings "
+                    + "registrations could not be prepared.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -128,23 +131,34 @@ internal sealed class UserCommandService(
                 throw;
             }
 
-            await Console.Out.WriteLineAsync($"Installed binary: {userPaths.InstalledBinaryPath}");
-            await Console.Out.WriteLineAsync(hookFileResult.Message);
-            await Console.Out.WriteLineAsync(extensionResult.Message);
-            await Console.Out.WriteLineAsync(legacyCopilotCliHookCleanupResult.Message);
+            await Console.Out.WriteLineAsync(
+                $"Installed binary: {userPaths.InstalledBinaryPath}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                hookFileResult.Message.AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                extensionResult.Message.AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                legacyCopilotCliHookCleanupResult.Message.AsMemory(),
+                CancellationToken.None);
 
             foreach (string secretMessage in secretMessages)
             {
-                await Console.Out.WriteLineAsync(secretMessage);
+                await Console.Out.WriteLineAsync(secretMessage.AsMemory(), CancellationToken.None);
             }
 
             await Console.Out.WriteLineAsync(
-                $"Telegram credentials are ready in gopass under '{AppConstants.SecretPrefix}'.");
+                $"Telegram credentials are ready in gopass under '{AppConstants.SecretPrefix}'."
+                    .AsMemory(),
+                CancellationToken.None);
 
             if (hookFileResult.CandidatePath is not null)
             {
                 await Console.Error.WriteLineAsync(
-                    $"Managed hook file candidate: {hookFileResult.CandidatePath}");
+                    $"Managed hook file candidate: {hookFileResult.CandidatePath}".AsMemory(),
+                    CancellationToken.None);
             }
 
             if (!hookFileResult.Applied
@@ -152,8 +166,9 @@ internal sealed class UserCommandService(
                 || !legacyCopilotCliHookCleanupResult.Applied)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped VS Code settings registration because the managed hook, "
-                    + "Copilot CLI extension, or legacy hook cleanup was not updated.");
+                    ("Skipped VS Code settings registration because the managed hook, "
+                    + "Copilot CLI extension, or legacy hook cleanup was not updated.").AsMemory(),
+                    CancellationToken.None);
                 await CleanupFailedInstallArtifactsAsync(
                     userPaths,
                     preserveManagedArtifacts: hadInstalledBinary);
@@ -175,8 +190,9 @@ internal sealed class UserCommandService(
             if (!registrationsApplied)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped user installation because one or more VS Code "
-                    + "settings registrations were not updated.");
+                    ("Skipped user installation because one or more VS Code "
+                    + "settings registrations were not updated.").AsMemory(),
+                    CancellationToken.None);
                 await CleanupFailedInstallArtifactsAsync(
                     userPaths,
                     preserveManagedArtifacts: hadInstalledBinary || hasRollbackFailures);
@@ -193,7 +209,9 @@ internal sealed class UserCommandService(
         catch (Exception ex)
         {
             AppLog.UserInstallFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Install failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Install failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
@@ -217,13 +235,15 @@ internal sealed class UserCommandService(
             ConfigurationApplyResult copilotCliHookFileResult =
                 UserHookConfigurationManager.UninstallManagedCopilotCliHookFile(
                     userPaths.CopilotCliHookFilePath);
-            await Console.Out.WriteLineAsync(copilotCliHookFileResult.Message);
+            await Console.Out.WriteLineAsync(
+                copilotCliHookFileResult.Message.AsMemory(),
+                CancellationToken.None);
             if (!copilotCliHookFileResult.Applied)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped uninstall cleanup because the Copilot CLI hook file "
+                    ("Skipped uninstall cleanup because the Copilot CLI hook file "
                     + "could not be updated. Remove its managed entries manually, "
-                    + "then run uninstall again.");
+                    + "then run uninstall again.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -231,7 +251,9 @@ internal sealed class UserCommandService(
                 userPaths.CopilotCliHookFilePath);
             ConfigurationApplyResult extensionResult =
                 CopilotCliExtensionManager.Uninstall(copilotCliExtensionFilePath);
-            await Console.Out.WriteLineAsync(extensionResult.Message);
+            await Console.Out.WriteLineAsync(
+                extensionResult.Message.AsMemory(),
+                CancellationToken.None);
             if (!extensionResult.Applied)
             {
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
@@ -251,8 +273,9 @@ internal sealed class UserCommandService(
             if (!registrationPlans.All(static item => item.Plan.Applied))
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations could not be prepared for removal.");
+                    ("Skipped uninstall cleanup because one or more VS Code settings "
+                    + "registrations could not be prepared for removal.").AsMemory(),
+                    CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -272,8 +295,8 @@ internal sealed class UserCommandService(
             if (!registrationsApplied)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations were not removed.");
+                    ("Skipped uninstall cleanup because one or more VS Code settings "
+                    + "registrations were not removed.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -282,13 +305,15 @@ internal sealed class UserCommandService(
                 UserHookConfigurationManager.UninstallManagedHookFile(
                     userPaths.ManagedHookFilePath);
 
-            await Console.Out.WriteLineAsync(hookFileResult.Message);
+            await Console.Out.WriteLineAsync(
+                hookFileResult.Message.AsMemory(),
+                CancellationToken.None);
             if (!hookFileResult.Applied)
             {
                 await Console.Out.WriteLineAsync(
-                    "Skipped uninstall cleanup because the VS Code managed hook file "
+                    ("Skipped uninstall cleanup because the VS Code managed hook file "
                     + "could not be updated. Remove its managed entries manually, "
-                    + "then run uninstall again.");
+                    + "then run uninstall again.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -300,14 +325,17 @@ internal sealed class UserCommandService(
                 || await telegramCredentialProvider.RemoveStoredSecretsAsync(cancellationToken);
 
             await Console.Out.WriteLineAsync(
-                $"Removed installed binary if it existed: {userPaths.InstalledBinaryPath}");
+                $"Removed installed binary if it existed: {userPaths.InstalledBinaryPath}"
+                    .AsMemory(),
+                CancellationToken.None);
 
             if (options.RemoveSecrets)
             {
                 await Console.Out.WriteLineAsync(
-                    secretsRemoved
+                    (secretsRemoved
                         ? "Removed stored Telegram secrets from gopass when present."
-                        : "Could not remove stored Telegram secrets from gopass.");
+                        : "Could not remove stored Telegram secrets from gopass.").AsMemory(),
+                        CancellationToken.None);
             }
 
             bool succeeded = registrationsApplied
@@ -321,7 +349,9 @@ internal sealed class UserCommandService(
         catch (Exception ex)
         {
             AppLog.UserUninstallFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Uninstall failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Uninstall failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
@@ -360,33 +390,40 @@ internal sealed class UserCommandService(
                 userPaths.ManagedHookFilePath);
 
             await Console.Out.WriteLineAsync(
-                FormatCheck("Installed binary", binaryInstalled, userPaths.InstalledBinaryPath));
+                FormatCheck("Installed binary", binaryInstalled, userPaths.InstalledBinaryPath)
+                    .AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                FormatCheck(
+                (FormatCheck(
                     "Managed hook file",
                     managedHookFileInstalled,
-                    userPaths.ManagedHookFilePath));
+                    userPaths.ManagedHookFilePath)).AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                FormatCheck(
+                (FormatCheck(
                     "Legacy Copilot CLI hooks absent",
                     !copilotCliHookFileInstalled,
-                    userPaths.CopilotCliHookFilePath));
+                    userPaths.CopilotCliHookFilePath)).AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                FormatCheck(
+                (FormatCheck(
                     "Copilot CLI extension",
                     copilotCliExtensionInstalled,
-                    copilotCliExtensionFilePath));
+                    copilotCliExtensionFilePath)).AsMemory(), CancellationToken.None);
             foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
             {
-                await Console.Out.WriteLineAsync(FormatVsCodeSettingsCheck(status));
+                await Console.Out.WriteLineAsync(
+                    FormatVsCodeSettingsCheck(status).AsMemory(),
+                    CancellationToken.None);
             }
             await Console.Out.WriteLineAsync(
-                FormatCheck("gopass available", secretStoreAvailable, "PATH lookup"));
+                FormatCheck("gopass available", secretStoreAvailable, "PATH lookup").AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                FormatCheck(
+                (FormatCheck(
                     "Telegram credentials",
                     credentialsAvailable,
-                    secretStoreAvailable ? "environment or gopass" : "environment only"));
+                    secretStoreAvailable ? "environment or gopass" : "environment only"))
+                        .AsMemory(),
+                    CancellationToken.None);
 
             bool isHealthy = binaryInstalled
                 && managedHookFileInstalled
@@ -402,7 +439,9 @@ internal sealed class UserCommandService(
         catch (Exception ex)
         {
             AppLog.UserHealthFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Health check failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Health check failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
@@ -449,42 +488,66 @@ internal sealed class UserCommandService(
             string workspaceFallbackLogPath = AppPaths.GetWorkspaceLogPath(
                 Environment.CurrentDirectory);
 
-            await Console.Out.WriteLineAsync($"Current executable : {currentProcessPath}");
             await Console.Out.WriteLineAsync(
-                $"Current executable looks Native AOT : {currentBinaryLooksAot}");
-            await Console.Out.WriteLineAsync($"Install root : {userPaths.InstallRoot}");
-            await Console.Out.WriteLineAsync($"Installed binary : {userPaths.InstalledBinaryPath}");
+                $"Current executable : {currentProcessPath}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Installed binary looks Native AOT : {installedBinaryLooksAot}");
+                $"Current executable looks Native AOT : {currentBinaryLooksAot}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Managed hook file path : {userPaths.ManagedHookFilePath}");
+                $"Install root : {userPaths.InstallRoot}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Copilot CLI hook file path : {userPaths.CopilotCliHookFilePath}");
+                $"Installed binary : {userPaths.InstalledBinaryPath}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Copilot CLI extension path : {copilotCliExtensionFilePath}");
-            await Console.Out.WriteLineAsync("VS Code settings targets :");
+                $"Installed binary looks Native AOT : {installedBinaryLooksAot}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                $"Managed hook file path : {userPaths.ManagedHookFilePath}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                $"Copilot CLI hook file path : {userPaths.CopilotCliHookFilePath}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                $"Copilot CLI extension path : {copilotCliExtensionFilePath}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                "VS Code settings targets :".AsMemory(),
+                CancellationToken.None);
             foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
             {
-                await Console.Out.WriteLineAsync(FormatVsCodeSettingsDiagnoseLine(status));
+                await Console.Out.WriteLineAsync(
+                    FormatVsCodeSettingsDiagnoseLine(status).AsMemory(),
+                    CancellationToken.None);
             }
             await Console.Out.WriteLineAsync(
-                $"Managed hook file installed : "
-                + $"{managedHookFileInstalled}");
+                ($"Managed hook file installed : "
+                + $"{managedHookFileInstalled}").AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Legacy Copilot CLI hooks absent : {!copilotCliHookFileInstalled}");
+                $"Legacy Copilot CLI hooks absent : {!copilotCliHookFileInstalled}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Copilot CLI extension installed : {copilotCliExtensionInstalled}");
-            await Console.Out.WriteLineAsync($"gopass available : {secretStoreAvailable}");
+                $"Copilot CLI extension installed : {copilotCliExtensionInstalled}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Telegram credentials resolvable : {credentialsAvailable}");
+                $"gopass available : {secretStoreAvailable}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Execution environment : {executionEnvironment}");
+                $"Telegram credentials resolvable : {credentialsAvailable}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"User command log file : {userPaths.UserLogFilePath}");
+                $"Execution environment : {executionEnvironment}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Workspace session log pattern : {workspaceLogPathPattern}");
+                $"User command log file : {userPaths.UserLogFilePath}".AsMemory(),
+                CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Workspace fallback hook log : {workspaceFallbackLogPath}");
+                $"Workspace session log pattern : {workspaceLogPathPattern}".AsMemory(),
+                CancellationToken.None);
+            await Console.Out.WriteLineAsync(
+                $"Workspace fallback hook log : {workspaceFallbackLogPath}".AsMemory(),
+                CancellationToken.None);
 
             AppLog.CompletedUserDiagnose(logger, userPaths.InstallRoot);
             return 0;
@@ -492,7 +555,9 @@ internal sealed class UserCommandService(
         catch (Exception ex)
         {
             AppLog.UserDiagnoseFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Diagnose failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Diagnose failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
@@ -523,7 +588,7 @@ internal sealed class UserCommandService(
 
                 foreach (string message in messages)
                 {
-                    await Console.Out.WriteLineAsync(message);
+                    await Console.Out.WriteLineAsync(message.AsMemory(), CancellationToken.None);
                 }
             }
             else
@@ -531,9 +596,13 @@ internal sealed class UserCommandService(
                 StoredTelegramSecrets storedSecrets = await telegramCredentialProvider
                     .ReadStoredSecretsAsync(cancellationToken);
                 await Console.Out.WriteLineAsync(
-                    $"Stored Telegram bot token: {FormatSecretValue(storedSecrets.BotToken)}");
+                    $"Stored Telegram bot token: {FormatSecretValue(storedSecrets.BotToken)}"
+                        .AsMemory(),
+                    CancellationToken.None);
                 await Console.Out.WriteLineAsync(
-                    $"Stored Telegram chat id: {FormatSecretValue(storedSecrets.ChatId)}");
+                    $"Stored Telegram chat id: {FormatSecretValue(storedSecrets.ChatId)}"
+                        .AsMemory(),
+                    CancellationToken.None);
             }
 
             AppLog.CompletedUserSecret(logger, userPaths.InstallRoot, isUpdate);
@@ -542,7 +611,9 @@ internal sealed class UserCommandService(
         catch (Exception ex)
         {
             AppLog.UserSecretFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Secret command failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Secret command failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
@@ -588,14 +659,18 @@ internal sealed class UserCommandService(
 
             IReadOnlyList<string> messages = NotificationComposer.Compose(context, summaryRecord);
             await telegramBotClient.SendMessagesAsync(credentials, messages, cancellationToken);
-            await Console.Out.WriteLineAsync("Sent a test Telegram notification successfully.");
+            await Console.Out.WriteLineAsync(
+                "Sent a test Telegram notification successfully.".AsMemory(),
+                CancellationToken.None);
             AppLog.CompletedTestNotification(logger);
             return 0;
         }
         catch (Exception ex)
         {
             AppLog.TestNotificationFailed(logger, ex);
-            await Console.Error.WriteLineAsync($"Test notification failed: {ex.Message}");
+            await Console.Error.WriteLineAsync(
+                $"Test notification failed: {ex.Message}".AsMemory(),
+                CancellationToken.None);
             return 1;
         }
     }
