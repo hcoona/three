@@ -365,6 +365,7 @@ jobs:
           printf 'preparation-id=%s\n' "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
   require-preparation:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     needs: qualified
     if: always()
     steps:

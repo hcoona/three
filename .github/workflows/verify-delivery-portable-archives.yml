@@ -3,8 +3,11 @@ name: Verify Delivery V3 portable archives
   pull_request:
     branches: [main]
     paths:
+      - '.config/dotnet-tools.json'
       - '.github/workflows/workflow-delivery-v3-github-*.yml'
       - '.github/workflows/verify-delivery-portable-archives.yml'
+      - 'eng/dotnet-frameworks/**'
+      - 'eng/scripts/locked_tool_versions.py'
       - 'src/private/app/workflow-delivery/**'
       - 'tests/private/app/workflow-delivery/fixtures/products/workflow-delivery-portable-fixture/**'
       - 'Directory.Build.*'
@@ -12,6 +15,9 @@ name: Verify Delivery V3 portable archives
       - 'global.json'
       - 'mise.lock'
       - 'mise.toml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
