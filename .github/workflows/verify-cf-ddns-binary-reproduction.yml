@@ -8,16 +8,20 @@ permissions:
   contents: read
 jobs:
   build:
-    name: ${{ matrix.rid }} sample ${{ matrix.sample }}
+    name: ${{ matrix.rid }} ${{ matrix.mode }} sample ${{ matrix.sample }}
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, rid: win-x64, sample: a }
-          - { runner: windows-latest, rid: win-x64, sample: b }
-          - { runner: macos-15-intel, rid: osx-x64, sample: a }
-          - { runner: macos-15-intel, rid: osx-x64, sample: b }
+          - { runner: windows-latest, rid: win-x64, sample: a, mode: controlled }
+          - { runner: windows-latest, rid: win-x64, sample: b, mode: controlled }
+          - { runner: macos-15-intel, rid: osx-x64, sample: a, mode: controlled }
+          - { runner: macos-15-intel, rid: osx-x64, sample: b, mode: controlled }
+          - { runner: windows-latest, rid: win-x64, sample: a, mode: baseline }
+          - { runner: windows-latest, rid: win-x64, sample: b, mode: baseline }
+          - { runner: macos-15-intel, rid: osx-x64, sample: a, mode: baseline }
+          - { runner: macos-15-intel, rid: osx-x64, sample: b, mode: baseline }
     defaults:
       run:
         shell: pwsh
@@ -35,6 +39,7 @@ jobs:
       - name: Build once and retain the native inputs and output
         env:
           TARGET_RID: ${{ matrix.rid }}
+          BUILD_MODE: ${{ matrix.mode }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
@@ -44,11 +49,11 @@ jobs:
           $projectDirectory = 'src/public/app/cf-ddns-updater'
           $project = Join-Path $projectDirectory 'CfDdnsUpdater.csproj'
           if ($env:TARGET_RID -eq 'win-x64') {
-            $env:LINK = '/Brepro /PDBALTPATH:%_PDB%'
+            if ($env:BUILD_MODE -eq 'controlled') { $env:LINK = '/Brepro /PDBALTPATH:%_PDB%' }
             $executable = 'cf-ddns-updater.exe'
             $extension = 'obj'
           } else {
-            $env:ZERO_AR_DATE = '1'
+            if ($env:BUILD_MODE -eq 'controlled') { $env:ZERO_AR_DATE = '1' }
             $executable = 'cf-ddns-updater'
             $extension = 'o'
             xcodebuild -version
@@ -56,7 +61,8 @@ jobs:
             xcrun ld -help 2>&1 | Select-String 'reproducible|uuid|debug_snapshot|oso_prefix'
           }
           dotnet --version
-          dotnet publish $project -c Release -r $env:TARGET_RID --self-contained true -p:PublishAot=true -p:RestoreLockedMode=true -p:ContinuousIntegrationBuild=true "-p:GitVersionBaseDirectory=$((Resolve-Path $projectDirectory).Path)" -getProperty:AssemblyInformationalVersion,GitCommitId -o $publish
+          $ciBuild = if ($env:BUILD_MODE -eq 'controlled') { @('-p:ContinuousIntegrationBuild=true') } else { @() }
+          dotnet publish $project -c Release -r $env:TARGET_RID --self-contained true -p:PublishAot=true -p:RestoreLockedMode=true @ciBuild "-p:GitVersionBaseDirectory=$((Resolve-Path $projectDirectory).Path)" -getProperty:AssemblyInformationalVersion,GitCommitId -o $publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $binary = Join-Path $publish $executable
           $object = Get-ChildItem (Join-Path $projectDirectory "obj/Release/net11.0/$env:TARGET_RID/native") -Filter "cf-ddns-updater.$extension" -File
@@ -74,6 +80,7 @@ jobs:
           $metadata = [ordered]@{
             revision = $env:GITHUB_SHA
             rid = $env:TARGET_RID
+            mode = $env:BUILD_MODE
             sdk = (dotnet --version | Select-Object -First 1)
             image = $env:ImageOS
             imageVersion = $env:ImageVersion
@@ -82,10 +89,11 @@ jobs:
           }
           $metadata | ConvertTo-Json | Set-Content (Join-Path $root 'result.json')
           $metadata | ConvertTo-Json
+          exit 0
       - name: Retain sample
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: binary-${{ matrix.rid }}-${{ matrix.sample }}
+          name: binary-${{ matrix.rid }}-${{ matrix.mode }}-${{ matrix.sample }}
           path: ${{ runner.temp }}/binary-repro
           if-no-files-found: error
           retention-days: 7
