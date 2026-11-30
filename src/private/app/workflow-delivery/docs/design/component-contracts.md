@@ -225,6 +225,39 @@ nodeChecks, advisoryChecks, baselineGroups)`. `Core` verifies that the
    and partition-scoped check membership before `ValidRequiredCheckJoin`
    evaluates per-check `passed` receipts.
 
+## Release preparation from multiple producers
+
+The [Release preparation join](build-and-qualification.md#release-preparation-across-native-runners)
+is inside the unprivileged realization of `LeftPort`. The committed partition
+roster specifies the expected producers, the required checks, and the output
+identities each producer owns. The join retains delivery multiplicity until
+it verifies exactly one result per expected producer. A union of output names
+alone can hide duplicate producer results and detached qualification evidence.
+The execution identity includes the native workflow run and attempt where the
+caller uses GitHub Actions. Artifact identity and digest verification follow
+the [execution transfer rules](execution-boundaries.md#data-crossing-boundaries).
+
+On success, the join supplies the same destination-blind `LeftPrepEnvelope`
+as single-runner preparation. Destination, remote state, and publisher access
+remain outside that envelope. Failed or incomplete preparation cannot bind a
+target or enter the publication gate.
+
+[`ReleasePreparationJoin`](models/ReleasePreparationJoin.tla)
+([positive configuration](models/ReleasePreparationJoin.cfg),
+[negative control](models/ReleasePreparationJoinCounterexample.cfg)) checks
+the join against the existing Release qualification and routing predicates.
+Its bounded 400 cases cover five producer slots, two channels, two modes,
+and 20 input scenarios, including two complete delivery orders and
+single-result faults in each slot. It also checks a served-byte destination
+profile with five upload operations and a shared container, partial
+observation, changed originals, and readback completion. It treats native
+transport and digests as abstract observations. It does not establish runner
+availability, native binary behavior, or the implementation's conformance.
+The implementation evidence must exercise the production join with the modeled
+input classes and a native fixture through the actual producer and transfer
+boundaries. Confirm that a substituted delivery and a changed downloaded
+original fail before destination routing.
+
 ## Minimal narrow-waist envelopes
 
 | Boundary                              | Envelope              | Required mathematical components                                                                                                                                                                 | Explicitly excluded                                                        |
