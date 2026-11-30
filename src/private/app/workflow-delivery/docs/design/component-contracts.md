@@ -285,10 +285,18 @@ The Linux Workflow Delivery verification job runs
 on explicit full validation and changes to the models, their runner or locked
 toolchain. Changes confined to the control application and its tests rerun the
 TLC-to-caller comparisons below without rechecking unchanged temporal models.
-The full lane checks all five positive configurations above. It also exercises
-the CI and operation-count shortcuts and the two version-only availability
-witnesses. Each expected counterexample must fail on its specified invariant.
-HK checks TLA+ syntax with SANY.
+The full lane checks all five positive configurations above, all thirteen
+component and Official-anchor counterexamples and non-vacuity witnesses listed
+above, and `OperationCountCounterexample` (`PublicationWindow`), enforcing an
+explicit per-check TLC timeout. Each expected counterexample must fail on its
+specified invariant. HK checks TLA+ syntax with SANY. The eight standalone
+business-level configurations from [business decisions](business-semantics.md)
+not listed in the runner (`CandidateQualification`,
+`CandidateQualificationCounterexample`, `ReleaseDecisions`, `PublicationWindow`,
+`ReleaseAssets`, `FreshRecovery`, `FreshRecoveryCounterexample`, and
+`SubsetRecoveryWitness`) remain SANY-checked in HK and reproducible on demand
+with `tla:tlc`; their core laws are covered in CI by `CiComponentComposition`,
+`ReleaseSystemRefinement`, and `OperationCountCounterexample`.
 [`PublicationWindowOracle`](models/PublicationWindowOracle.tla) then drives the
 unchanged `Grant`, `Invoke`, `LoseResult`, and `Verify` actions on fixed port
 responses. The managed test issues the same responses to the real Python
@@ -306,6 +314,12 @@ and matching bytes without a positive availability observation. The logical
 execution in the model maps to same-run artifact delivery in the caller.
 The compiled comparison checks the serialized request identity and package
 coordinate.
+[`OfficialAnchorCompletionOracle`](models/OfficialAnchorCompletionOracle.tla)
+exports 42 valid primary and GitHub Release anchor combinations from
+`CompleteFromEnvelopes` and `CombinePrimaryAndAnchor` (covering preexisting,
+published, failed, lost-receipt, missing-read, pre-gate refusal, and
+`known-nonstart` pairings) and compares `ReleaseEngine.Complete`'s combined
+outcome, anchor outcome, and `MutationAttempted` flag against TLC.
 [`CiJoinOracle`](models/CiJoinOracle.tla) supplies the component specification's
 verdict for sixteen receipt conditions at the two-partition CI join.
 [`CiSelectionOracle`](models/CiSelectionOracle.tla) exports sixteen selective
