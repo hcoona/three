@@ -1070,20 +1070,20 @@ public sealed class GithubReleaseTests(TestContext context)
         using var github = new FakeGithub { RejectWrite = interruptedWrite };
         GithubReleaseDestination destination = github.Destination();
         ReleasePreparationResult dry = await JoinedPortableFixtureAsync(files.Root, official);
-        var portable = new PortableFixturePublication();
+        IDestinationAdapter portable = official
+            ? ReleaseAdapters.GithubRelease : new PortableFixturePublication();
         ReleasePreparationResult live = dry with
         {
             Prepared = dry.Prepared with { Subject = dry.Prepared.Subject with { DryRun = false } },
         };
         string[] roster = GithubReleaseUnit.PortableRids;
         ReleaseObservationResult dryInitial = await ObserveAsync(dry);
-        ReleaseDryRun plan = ReleaseEngine.Describe(ReleaseAdapters.GithubRelease, dry, dryInitial);
+        ReleaseDryRun plan = ReleaseEngine.Describe(portable, dry, dryInitial);
         Assert.IsTrue(plan.Ready);
         CollectionAssert.AreEqual(roster, plan.HypotheticalWrites);
         Assert.IsEmpty(github.Requests
             .Where(request => request.Method == HttpMethod.Post).ToArray());
-        Assert.ThrowsExactly<InvalidDataException>(() =>
-            ReleaseAdapters.GithubRelease.ValidatePreparation(live));
+        portable.ValidatePreparation(live);
 
         ReleaseObservationResult initial = await ObserveAsync(live);
         ReleasePublicationResult interrupted = await UploadAsync(live, initial);
@@ -1125,14 +1125,54 @@ public sealed class GithubReleaseTests(TestContext context)
             request => request.Method == HttpMethod.Post));
 
         github.Release.Assets[0] = original;
-        ReleaseObservationResult recoveryInitial = await ObserveAsync(live);
-        ReleasePublicationResult recovery = await UploadAsync(live, recoveryInitial);
+        ReleasePreparationResult retained = live;
+        if (official)
+        {
+            var source = new PortableRecoverySource("10", "20");
+            string branch = live.Prepared.Subject.SelectedRef["refs/heads/".Length..];
+            byte[] runMetadata = Encoding.UTF8.GetBytes($$"""
+            {
+              "id": 10, "run_attempt": 1, "status": "completed", "event": "workflow_dispatch",
+              "path": ".github/workflows/workflow-delivery-v3-github-release.yml",
+              "head_sha": "{{Revision}}", "head_branch": "{{branch}}",
+              "repository": { "id": 30, "full_name": "hcoona/three" },
+              "head_repository": { "id": 30 }
+            }
+            """);
+            byte[] artifactMetadata = Encoding.UTF8.GetBytes($$"""
+            {
+              "id": 20, "name": "github-release-prepared-10-1", "expired": false,
+              "workflow_run": { "id": 10, "repository_id": 30, "head_repository_id": 30,
+                "head_branch": "{{branch}}", "head_sha": "{{Revision}}" }
+            }
+            """);
+            string originals = Path.Combine(files.Root, "joined");
+            Assert.ThrowsExactly<InvalidDataException>(() => (source with { RunId = "11" })
+                .Bind(live, runMetadata, artifactMetadata, GithubReleaseDestination.Repository,
+                    originals));
+            retained = source.Bind(live, runMetadata, artifactMetadata,
+                GithubReleaseDestination.Repository, originals);
+            Assert.AreEqual(source, retained.RecoverySource);
+
+            ReleaseObservationResult beforeDeletion = await ObserveAsync(retained);
+            using var deleted = new FakeGithub();
+            ReleaseObservationResult absent = await deleted.Destination().ObserveAsync(
+                DestinationBindings.GithubRelease(retained.Prepared, requireExisting: true),
+                context.CancellationToken);
+            Assert.IsFalse(ReleaseEngine.MayEnterPublisher(portable, retained, absent));
+            ReleasePublicationResult refused = await ReleaseAdapters.GithubRelease.PublishAsync(retained, originals,
+                beforeDeletion, deleted.Destination(), context.CancellationToken);
+            Assert.IsNotEmpty(refused.Errors);
+            Assert.IsFalse(deleted.Requests.Any(request => request.Method == HttpMethod.Post));
+        }
+        ReleaseObservationResult recoveryInitial = await ObserveAsync(retained);
+        ReleasePublicationResult recovery = await UploadAsync(retained, recoveryInitial);
         Assert.IsEmpty(recovery.Errors);
         CollectionAssert.AreEqual(roster[retainedCount..],
             recovery.Uploads.Select(upload => upload.Output).ToArray());
-        ReleaseObservationResult final = await ObserveAsync(live);
+        ReleaseObservationResult final = await ObserveAsync(retained);
         Assert.AreEqual(ReleaseBusinessState.Satisfied,
-            ReleaseEngine.Complete(portable, live, recoveryInitial, final, recovery).Outcome.State);
+            ReleaseEngine.Complete(portable, retained, recoveryInitial, final, recovery).Outcome.State);
         Assert.HasCount(7, github.Requests.Where(request => request.Method == HttpMethod.Post));
         CollectionAssert.AreEqual(live.Prepared.Files.Select(file => file.Name).ToArray(),
             github.Release.Assets.Select(asset => asset.Name).ToArray());
@@ -1143,8 +1183,8 @@ public sealed class GithubReleaseTests(TestContext context)
                 asset.Name)), asset.Bytes);
 
         Task<ReleaseObservationResult> ObserveAsync(ReleasePreparationResult prepared) =>
-            destination.ObserveAsync(DestinationBindings.GithubRelease(prepared.Prepared),
-                context.CancellationToken);
+            destination.ObserveAsync(DestinationBindings.GithubRelease(prepared.Prepared,
+                requireExisting: prepared.RecoverySource is not null), context.CancellationToken);
         Task<ReleasePublicationResult> UploadAsync(ReleasePreparationResult prepared,
             ReleaseObservationResult observed) => ReleaseAdapters.PublishGithubAsync(
                 portable, prepared, Path.Combine(files.Root, "joined"), observed, destination,
@@ -1154,8 +1194,8 @@ public sealed class GithubReleaseTests(TestContext context)
     private async Task<ReleasePreparationResult> JoinedPortableFixtureAsync(string root,
         bool official)
     {
-        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(
-            "workflow-delivery-portable-fixture");
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(official ? "cf-ddns-updater"
+            : "workflow-delivery-portable-fixture");
         var subject = new ReleaseSubject(Revision,
             official ? "refs/heads/main" : "refs/heads/development", unit.Id, unit.Declaration,
             official ? "official" : "buddy",

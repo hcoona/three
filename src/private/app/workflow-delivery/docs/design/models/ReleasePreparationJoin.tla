@@ -63,6 +63,19 @@ FreshDispatch ==
     /\ failed' = FALSE /\ duplicate' = FALSE /\ decision' = "pending"
     /\ UNCHANGED fixed
 
+InterruptPublication ==
+    /\ run = 1 /\ mode = "live" /\ layout = "portable" /\ decision = "accepted"
+    /\ decision' = "partial"
+    /\ UNCHANGED <<fixed, run, attempt, receipts, failed, duplicate>>
+
+RecoverRetained(intact) ==
+    /\ decision = "partial"
+    /\ run' = 2 /\ attempt' = 1
+    /\ decision' = IF intact /\ ~duplicate /\ attempt = 1 /\
+                       \A p \in Rids : receipts[p] = Receipt(p)
+                   THEN "recovered" ELSE "refused"
+    /\ UNCHANGED <<fixed, receipts, failed, duplicate>>
+
 DuplicateDelivery ==
     /\ CanCollect /\ Settled /\ DOMAIN receipts = Rids /\ ~duplicate
     /\ duplicate' = TRUE
@@ -107,6 +120,8 @@ Next ==
     \/ FailProducer
     \/ \E keepSuccessful \in BOOLEAN : Rerun(keepSuccessful)
     \/ FreshDispatch
+    \/ InterruptPublication
+    \/ \E intact \in BOOLEAN : RecoverRetained(intact)
     \/ DuplicateDelivery
     \/ \E removeFile \in BOOLEAN : DamageTransfer(removeFile)
     \/ Decide
@@ -119,7 +134,8 @@ Request == [execution |-> Execution, unit |-> "portable-fixture",
             coordinate |-> [version |-> "1.0.0"], files |-> Files,
             channel |-> channel, destination |-> "originals", mode |-> mode,
             clearance |-> "first"]
-Accepted == decision = "accepted"
+Accepted == decision \in {"accepted", "recovered"}
+OriginalExecution == IF decision = "recovered" THEN <<1, 1>> ELSE Execution
 LeftJoined == [unitSubject |-> Ports!LeftUnitSubject(Request),
                origin |-> "release", complete |-> Accepted, clean |-> Accepted,
                nativeIdentity |-> [pkgName |-> "portable-fixture",
@@ -147,7 +163,7 @@ OneOwnerPerFile == TargetBound =>
     \A f \in Files : \E p \in Rids :
         f \in DOMAIN receipts[p].files /\
         \A q \in Rids \ {p} : f \notin DOMAIN receipts[q].files
-NoMixedAttempts == TargetBound => Cardinality({Execution} \cup
+NoMixedAttempts == TargetBound => Cardinality({OriginalExecution} \cup
     {receipts[p].execution : p \in DOMAIN receipts}) = 1
 ExactOriginals == TargetBound => Target(LeftJoined).selectedOriginals = Originals
 NoLiveRerun == LiveRerun => ~TargetBound
@@ -168,5 +184,6 @@ BoundaryAgreement ==
 
 \* A fresh run can finish a valid multi-file join after a refused run.
 NoFreshMultiFileSuccess == ~(run = 2 /\ layout = "multi-file" /\ mode = "live" /\ TargetBound)
+NoRetainedRecoverySuccess == ~(decision = "recovered" /\ TargetBound)
 NoDryFullRerunSuccess == ~(mode = "dry" /\ attempt = 2 /\ TargetBound)
 =============================================================================

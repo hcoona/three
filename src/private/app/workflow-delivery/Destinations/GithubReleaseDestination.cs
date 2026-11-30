@@ -8,7 +8,8 @@ namespace WorkflowDelivery.Destinations;
 
 internal sealed record GithubReleaseTarget(ReleaseSubject Subject, ReleaseFile[] Files,
     string Tag, string Title, string? ReleaseNotes,
-    IReadOnlyCollection<string>? AllowedSiblingAssets, bool RequireReleaseBodyMatch = false);
+    IReadOnlyCollection<string>? AllowedSiblingAssets, bool RequireReleaseBodyMatch = false,
+    bool RequireExisting = false);
 
 // The repository's GitHub Release for one tag. GitHub owns tags, releases and asset
 // storage; the application reads the tag's commit, the release's channel and every served
@@ -57,8 +58,10 @@ internal sealed class GithubReleaseDestination(HttpClient client, string credent
             (status, body) = await github.MetadataAsync("release",
                 new(Api + "/releases/tags/" + Escape(tag)));
             if (status == 404)
-                return Result(ReleaseFileState.Absent, ReleaseCheckStatus.Passed,
-                    ContainerPresence.Missing);
+                return prepared.RequireExisting
+                    ? Result(ReleaseFileState.Conflict, ReleaseCheckStatus.Failed)
+                    : Result(ReleaseFileState.Absent, ReleaseCheckStatus.Passed,
+                        ContainerPresence.Missing);
             DestinationHttpSession.RequireOk(status);
             using JsonDocument releaseDocument = StrictJson.Parse(body);
             JsonElement release = releaseDocument.RootElement;

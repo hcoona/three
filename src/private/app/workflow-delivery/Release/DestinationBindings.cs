@@ -62,7 +62,7 @@ internal static class DestinationBindings
     }
 
     internal static GithubReleaseTarget GithubRelease(PreparedRelease prepared,
-        IReadOnlyCollection<string>? allowedSiblingAssets = null)
+        IReadOnlyCollection<string>? allowedSiblingAssets = null, bool requireExisting = false)
     {
         if (prepared.Files.Length == 0)
             throw new InvalidDataException("A GitHub Release requires prepared assets.");
@@ -81,6 +81,7 @@ internal static class DestinationBindings
         }
         return new(prepared.Subject, prepared.Files, GithubReleaseUnit.Tag(prepared.Subject,
             version), GithubReleaseUnit.Title(prepared.Subject.Unit, version),
-            body, allowedSiblingAssets, RequireReleaseBodyMatch: portable);
+            body, allowedSiblingAssets, RequireReleaseBodyMatch: portable,
+            RequireExisting: requireExisting);
     }
 }

@@ -52,7 +52,9 @@ internal sealed record ReleasePreparationResult(
     ReleaseCommand[] Commands,
     string[] Errors,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    BrowserStoreTarget? Target = null);
+    BrowserStoreTarget? Target = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    PortableRecoverySource? RecoverySource = null);
 
 internal sealed record ReleasePublicationResult(
     ReleaseSubject Subject,

@@ -458,7 +458,8 @@ internal static class ReleaseCli
         ReleaseEngine.VerifyOriginals(preparation.Prepared, originals);
         ReleaseObservationResult result = WithGithubReleaseDestination(overrides, write: false,
             destination => destination.ObserveAsync(DestinationBindings.GithubRelease(
-                preparation.Prepared), CancellationToken.None));
+                preparation.Prepared, requireExisting: preparation.RecoverySource is not null),
+                CancellationToken.None));
         return EmitObservation(ReleaseAdapters.GithubRelease, preparation, result, output);
     }
 

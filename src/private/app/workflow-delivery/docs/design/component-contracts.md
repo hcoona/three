@@ -260,7 +260,12 @@ plan bound to that attempt.
 The modeled rosters cover five archives, a partition owning an additional file,
 and two partitions claiming that same file. In a bound target, each planned
 producer delivered once, each file has exactly one owner, all receipts belong to
-the current execution, and the selected originals match the qualified set.
+one original execution, and the selected originals match the qualified set.
+An ordinary join requires the current execution. The
+[retained recovery witness](models/ReleasePreparationJoinRetainedWitness.cfg)
+starts a fresh run after an interrupted portable publication and binds the
+complete verified originals from the first attempt. The model abstracts the
+remote partial state and the concrete artifact and destination reads.
 The [delivery count](models/ReleasePreparationJoinCounterexample.cfg),
 [ownership](models/ReleasePreparationJoinOverlapCounterexample.cfg),
 [attempt binding](models/ReleasePreparationJoinAttemptCounterexample.cfg),

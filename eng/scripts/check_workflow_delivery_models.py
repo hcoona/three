@@ -68,6 +68,11 @@ CHECKS = (
     ),
     (
         "ReleasePreparationJoin",
+        "ReleasePreparationJoinRetainedWitness",
+        "NoRetainedRecoverySuccess",
+    ),
+    (
+        "ReleasePreparationJoin",
         "ReleasePreparationJoinDryRerunWitness",
         "NoDryFullRerunSuccess",
     ),
