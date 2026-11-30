@@ -6,6 +6,22 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Recover partial portable GitHub Releases from qualified originals
+
+- **Work carrier:** [#2132](https://github.com/hcoona/three/pull/2132) and its
+  linked implementation PR.
+- **Accepted inputs:** the [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md)
+  and [Release recovery requirements](../src/private/app/workflow-delivery/docs/requirements.md#observation-retry-and-recovery).
+- **Advancement:** allow a fresh owner dispatch for the admitted portable
+  NativeAOT recipe to recover a partial GitHub Release from one intact,
+  retained Release preparation bound to the original target and artifact
+  digests. Update the requirements, protocol model, workflow and validation.
+  Require a fresh observation and current Environment approval for writes.
+- **Effects and closure:** allow local and ordinary PR CI validation. Exclude
+  live or dry-run Release dispatches, publication, Environment approval,
+  access changes and external proving under this grant. Close after the
+  recovery contract and implementation merge with validation.
+
 ### Promote and release cf-ddns-updater as portable archives
 
 - **Work carrier:** [#1859](https://github.com/hcoona/three/issues/1859) and its
