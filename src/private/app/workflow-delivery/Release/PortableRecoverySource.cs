@@ -39,7 +39,8 @@ internal sealed record PortableRecoverySource(string RunId, string ArtifactId)
             artifact.GetProperty("name").GetString() != $"github-release-prepared-{RunId}-1" ||
             artifact.GetProperty("expired").GetBoolean() ||
             digest is not { Length: 71 } ||
-            !digest.StartsWith("sha256:", StringComparison.Ordinal) || !digest[7..].All(Uri.IsHexDigit) ||
+            !digest.StartsWith("sha256:", StringComparison.Ordinal) ||
+            !digest[7..].All(Uri.IsHexDigit) ||
             origin.GetProperty("id").GetRawText() != RunId ||
             origin.GetProperty("repository_id").GetRawText() != repositoryId ||
             origin.GetProperty("head_repository_id").GetRawText() != repositoryId ||
