@@ -59,11 +59,11 @@ internal static class ReleaseEngine
     }
 
     internal static bool IsSatisfiedState(DestinationProfile profile, ReleaseFileState state) =>
-        state == ReleaseFileState.Exact ||
-        profile.Verification == DestinationVerificationMode.VersionAvailable &&
-            state == ReleaseFileState.Available ||
-        profile.Verification == DestinationVerificationMode.StoreAccepted &&
-            state == ReleaseFileState.Accepted;
+        profile.Verification == DestinationVerificationMode.VersionAvailable
+            ? state == ReleaseFileState.Available
+            : state == ReleaseFileState.Exact ||
+                profile.Verification == DestinationVerificationMode.StoreAccepted &&
+                    state == ReleaseFileState.Accepted;
 
     internal static bool AllSatisfied(DestinationProfile profile, ReleaseObservation observation) =>
         ReleasePolicy.Qualified(observation.RequiredChecks, observation.Checks) &&

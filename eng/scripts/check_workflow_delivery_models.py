@@ -20,6 +20,16 @@ CHECKS = (
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
     ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     (
+        "OfficialAnchorComposition",
+        "AnchorAvailabilityWaitWitness",
+        "NoAcknowledgedUploadWaitsForAvailability",
+    ),
+    (
+        "OfficialAnchorComposition",
+        "AnchorVersionOnlyRecoveryWitness",
+        "NoVersionOnlyAnchorRecovery",
+    ),
+    (
         "CiComponentComposition",
         "CiBridgeClosureCounterexample",
         "EndpointLocalRunnableClosureSuffices",
@@ -85,6 +95,7 @@ def compare_callers(root: Path) -> int:
     for module, prefix, minimum_cases in (
         ("PublicationWindowOracle", "WD-WINDOW", 10),
         ("VerifierReadGateOracle", "WD-GATE", 6),
+        ("AnchorAvailabilityOracle", "WD-AVAIL", 35),
         ("CiJoinOracle", "WD-CI", 16),
         ("CiSelectionOracle", "WD-SELECT", 16),
     ):
@@ -115,7 +126,7 @@ def compare_callers(root: Path) -> int:
             "--filter",
             "TestCategory=DeliveryTlcConformance",
             "--minimum-expected-tests",
-            "4",
+            "5",
         ],
         cwd=ROOT,
         env={**os.environ, "WORKFLOW_DELIVERY_TLC_ORACLES": str(root)},

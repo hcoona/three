@@ -8,7 +8,7 @@
 \*    congruence quotients (QuotientObsMaps, QuotientPubReceipts), proved at
 \*    startup by ASSUME QuotientBisimulationSound against full ValidObsMaps.
 \* 3. Verifies disjoint write capabilities, post-gate refresh & post-ambiguous
-\*    PrimaryPermitsAnchor, independent multi-job receipt loss, role-prefixed
+\*    PrimaryPermitsAnchor, an optional bound gate read, independent receipt loss, role-prefixed
 \*    operation namespaces (<<"primary", op>> vs <<"anchor", op>>), and 2-run
 \*    recovery across canonical non-satisfied Official executions.
 EXTENDS DeliveryPortAlgebra
@@ -16,6 +16,7 @@ EXTENDS DeliveryPortAlgebra
 UnitArtifacts == {"art1", "art2", "art3"}
 
 ByteSingleRegistry    == SingleOpProfile(Channels, Channels, "unpriv-always", "served-bytes", "op1", {"art1"})
+VersionOnlyRegistry   == SingleOpProfile({"official"}, {"official"}, "unpriv-always", "version-available", "op1", {"art1"})
 LiveReadStoreSubset   == SingleOpProfile({"official"}, Channels, "unpriv-live-only", "store-accepted", "op1", {"art1"})
 GatedReadBundledStore == SingleOpProfile({"official"}, Channels, "publisher-only", "store-accepted", "op1", {"art2", "art3"})
 BlindReceiptStore     == SingleOpProfile({"official"}, Channels, "blind-receipt", "store-accepted", "op1", {"art3"})
@@ -26,7 +27,10 @@ ByteOrderedPair ==
                      {{"op1"}, {"op2"}, {"op1", "op2"}})
 
 OfficialAnchorPrimaryProfiles ==
-    {ByteSingleRegistry, ByteOrderedPair, LiveReadStoreSubset, GatedReadBundledStore, BlindReceiptStore}
+    {ByteSingleRegistry, ByteOrderedPair, VersionOnlyRegistry, LiveReadStoreSubset, GatedReadBundledStore, BlindReceiptStore}
+
+\* This is a composition policy, independent of the port's completion reader.
+RequiresAnchorRead(p) == p = VersionOnlyRegistry
 
 \* Anchor RightPort reuses local IDs "op0", "op1", "op2" (overlapping primary
 \* "op1"/"op2") to check role-scoped namespace disjointness on every state.
@@ -104,20 +108,22 @@ ASSUME QuotientBisimulationSound
 VARIABLES profile, channel, mode, notesReady, refEligible, clearance, retained,
           ctx, preObs, anchorPreObs,
           primaryStatus, primaryRefreshed, primaryCommands, primaryFinalObs,
-          primaryAtAnchorStatus,
+          primaryAtAnchorStatus, primaryAtAnchorRead,
           anchorStatus, anchorRefreshed, anchorCommands,
           primaryAtVerifyStatus, anchorAtVerifyStatus,
           primaryVerifyObs, anchorVerifyObs, history
 
 reqVars         == <<profile, channel, mode, notesReady, refEligible>>
 primaryExecVars == <<primaryStatus, primaryRefreshed, primaryCommands, primaryFinalObs>>
+gateVars        == <<primaryAtAnchorStatus, primaryAtAnchorRead>>
 anchorExecVars  == <<anchorStatus, anchorRefreshed, anchorCommands>>
 verifyVars      == <<primaryAtVerifyStatus, anchorAtVerifyStatus, primaryVerifyObs, anchorVerifyObs>>
 vars            == <<reqVars, clearance, retained, ctx, preObs, anchorPreObs,
-                     primaryExecVars, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+                     primaryExecVars, gateVars, anchorExecVars, verifyVars, history>>
 
 AnchorProf   == AnchorProfileFor(profile)
 AnchorActive == (channel = "official")
+VersionOnlyCase == profile = VersionOnlyRegistry
 
 CurrentRequest ==
     [execution |-> Len(history) + 1, unit |-> "unit-a", revision |-> "commit-a",
@@ -153,12 +159,18 @@ BuildReceiptEnv(req, coord, deliv, refMap, cmds, fObs) ==
     THEN [status |-> "present", subject |-> req, coordinate |-> coord, refreshed |-> refMap, commands |-> cmds, pubFinalObs |-> fObs]
     ELSE [status |-> IF deliv = "none" THEN "lost" ELSE deliv, subject |-> req, coordinate |-> coord]
 
-PrimaryReceiptAtAnchor == BuildReceiptEnv(CurrentRequest, PrimaryTargetEnv.coordinate, primaryAtAnchorStatus, primaryRefreshed, primaryCommands, primaryFinalObs)
+PrimaryReceiptDelivered(deliv) ==
+    BuildReceiptEnv(CurrentRequest, PrimaryTargetEnv.coordinate, deliv, primaryRefreshed, primaryCommands, primaryFinalObs)
+PrimaryReceiptAtAnchor == PrimaryReceiptDelivered(primaryAtAnchorStatus)
 PrimaryReceiptAtVerify == BuildReceiptEnv(CurrentRequest, PrimaryTargetEnv.coordinate, primaryAtVerifyStatus, primaryRefreshed, primaryCommands, primaryFinalObs)
 AnchorReceiptAtVerify  == BuildReceiptEnv(AnchorRequest, AnchorTargetEnv.coordinate, anchorAtVerifyStatus, anchorRefreshed, anchorCommands, UnobservedMap(AnchorProf))
 
 PrimaryVerifyObsEnv == [present |-> ~IsUnobservedMap(profile, primaryVerifyObs), subject |-> CurrentRequest, coordinate |-> PrimaryTargetEnv.coordinate, obs |-> primaryVerifyObs]
 AnchorVerifyObsEnv  == [present |-> ~IsUnobservedMap(AnchorProf, anchorVerifyObs), subject |-> AnchorRequest, coordinate |-> AnchorTargetEnv.coordinate, obs |-> anchorVerifyObs]
+
+NoAnchorRead ==
+    [present |-> FALSE, subject |-> CurrentRequest, coordinate |-> PrimaryTargetEnv.coordinate,
+     obs |-> UnobservedMap(profile)]
 
 PrimaryReport == CompleteFromEnvelopes(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv, PrimaryReceiptAtVerify, PrimaryVerifyObsEnv, retained)
 AnchorReport  == CompleteFromEnvelopes(AnchorProf, AnchorRequest, AnchorTargetEnv, AnchorRouteEnv, AnchorReceiptAtVerify, AnchorVerifyObsEnv, retained)
@@ -182,7 +194,8 @@ Init ==
                          THEN QuotientObsMaps(AnchorProf) ELSE {UnobservedMap(AnchorProf)})
     /\ primaryStatus = (IF SelectedPrimaryRoute = "publisher" THEN "awaited" ELSE "not-required")
     /\ primaryRefreshed = BlankObs(profile, "unknown") /\ primaryCommands = <<>>
-    /\ primaryFinalObs = UnobservedMap(profile) /\ primaryAtAnchorStatus = "none"
+    /\ primaryFinalObs = UnobservedMap(profile)
+    /\ primaryAtAnchorStatus = "none" /\ primaryAtAnchorRead = NoAnchorRead
     /\ anchorStatus = (IF AnchorActive /\ SelectedAnchorRoute = "publisher" THEN "awaited" ELSE "not-required")
     /\ anchorRefreshed = BlankObs(AnchorProf, "unknown") /\ anchorCommands = <<>>
     /\ primaryAtVerifyStatus = "none" /\ anchorAtVerifyStatus = "none"
@@ -192,29 +205,30 @@ AfterPrimaryCtx == IF AnchorActive THEN "anchor-gate" ELSE "verify"
 
 BypassPrimaryGate ==
     /\ ctx = "unpriv" /\ PrimaryRouteEnv.route # "publisher" /\ ctx' = AfterPrimaryCtx
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, gateVars, anchorExecVars, verifyVars, history>>
 
 PrimaryGateNoStart ==
     /\ ctx = "unpriv" /\ PrimaryRouteEnv.route = "publisher"
     /\ primaryStatus' = "known-nonstart" /\ ctx' = AfterPrimaryCtx
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryRefreshed, primaryCommands, primaryFinalObs, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryRefreshed, primaryCommands, primaryFinalObs, gateVars, anchorExecVars, verifyVars, history>>
 
 EnterIsolatedPrimary ==
     /\ ctx = "unpriv" /\ PrimaryRouteEnv.route = "publisher"
+    /\ (~AnchorActive \/ AnchorRouteEnv.route \in {"publisher", "verify-without-write"})
     /\ HasPublisherAccess(profile, CurrentRequest, PrimaryRouteEnv.route, PrimaryTargetEnv.bound,
                           EligibleChannels, TRUE, PrimaryWriteCapIn("isolated-pub-primary"), "isolated-pub-primary")
     /\ ctx' = "isolated-pub-primary"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, gateVars, anchorExecVars, verifyVars, history>>
 
 CrashIsolatedPrimary ==
     /\ ctx = "isolated-pub-primary" /\ primaryStatus' = "crashed" /\ ctx' = AfterPrimaryCtx
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryRefreshed, primaryCommands, primaryFinalObs, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryRefreshed, primaryCommands, primaryFinalObs, gateVars, anchorExecVars, verifyVars, history>>
 
 CompleteIsolatedPrimary(rec) ==
     /\ ctx = "isolated-pub-primary"
     /\ primaryStatus' = "present" /\ primaryRefreshed' = rec.refreshed
     /\ primaryCommands' = rec.commands /\ primaryFinalObs' = rec.pubFinalObs /\ ctx' = AfterPrimaryCtx
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryAtAnchorStatus, anchorExecVars, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, gateVars, anchorExecVars, verifyVars, history>>
 
 AnchorDeliveryChoices ==
     CASE primaryStatus = "not-required"   -> {"not-required"}
@@ -222,37 +236,42 @@ AnchorDeliveryChoices ==
       [] primaryStatus = "known-nonstart" -> {"known-nonstart", "lost"}
       [] OTHER                            -> {"present", "lost"}
 
-AnchorPermittedUnder(deliv) ==
-    PrimaryPermitsAnchor(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv,
-                         BuildReceiptEnv(CurrentRequest, PrimaryTargetEnv.coordinate, deliv, primaryRefreshed, primaryCommands, primaryFinalObs))
+AnchorReadChoices(deliv) ==
+    \* One class each for loss, a non-positive read, a bound positive read, and
+    \* a positive read with either binding wrong. Polling time is abstracted away.
+    IF RequiresAnchorRead(profile) /\ AnchorRouteEnv.route = "publisher" /\
+       PrimaryPermitsAnchor(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv,
+                            PrimaryReceiptDelivered(deliv))
+    THEN LET available == [NoAnchorRead EXCEPT !.present = TRUE, !.obs = BlankObs(profile, "established")]
+         IN  {NoAnchorRead,
+              [available EXCEPT !.obs = BlankObs(profile, "missing")],
+              available,
+              [available EXCEPT !.subject.execution = @ - 1],
+              [available EXCEPT !.coordinate.version = "foreign-version"]}
+    ELSE {NoAnchorRead}
 
-SkipIsolatedAnchor(deliv) ==
-    /\ ctx = "anchor-gate" /\ ~(AnchorPermittedUnder(deliv) /\ AnchorRouteEnv.route = "publisher")
-    /\ primaryAtAnchorStatus' = deliv
-    /\ anchorStatus' = IF AnchorRouteEnv.route # "publisher" THEN "not-required" ELSE "known-nonstart"
-    /\ ctx' = "verify"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, anchorRefreshed, anchorCommands, verifyVars, history>>
-
-AnchorGateNoStart(deliv) ==
-    /\ ctx = "anchor-gate" /\ AnchorPermittedUnder(deliv) /\ AnchorRouteEnv.route = "publisher"
-    /\ primaryAtAnchorStatus' = deliv /\ anchorStatus' = "known-nonstart" /\ ctx' = "verify"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, anchorRefreshed, anchorCommands, verifyVars, history>>
-
-EnterIsolatedAnchor(deliv) ==
-    /\ ctx = "anchor-gate" /\ AnchorPermittedUnder(deliv) /\ AnchorRouteEnv.route = "publisher"
-    /\ HasPublisherAccess(AnchorProf, AnchorRequest, AnchorRouteEnv.route, AnchorTargetEnv.bound,
-                          AnchorEligibleChannels, TRUE, AnchorWriteCapIn("isolated-pub-anchor"), "isolated-pub-anchor")
-    /\ primaryAtAnchorStatus' = deliv /\ ctx' = "isolated-pub-anchor"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, anchorExecVars, verifyVars, history>>
+AnchorGateStep(deliv, read) ==
+    LET permitted == AnchorGatePermits(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv,
+                                       PrimaryReceiptDelivered(deliv), RequiresAnchorRead(profile), read)
+    IN  /\ ctx = "anchor-gate"
+        /\ primaryAtAnchorStatus' = deliv /\ primaryAtAnchorRead' = read
+        /\ \/ /\ ctx' = "verify"
+              /\ anchorStatus' = IF AnchorRouteEnv.route = "publisher" THEN "known-nonstart" ELSE "not-required"
+           \/ /\ permitted
+              /\ HasPublisherAccess(AnchorProf, AnchorRequest, AnchorRouteEnv.route, AnchorTargetEnv.bound,
+                                    AnchorEligibleChannels, TRUE, AnchorWriteCapIn("isolated-pub-anchor"), "isolated-pub-anchor")
+              /\ ctx' = "isolated-pub-anchor" /\ UNCHANGED anchorStatus
+        /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars,
+                       anchorRefreshed, anchorCommands, verifyVars, history>>
 
 CrashIsolatedAnchor ==
     /\ ctx = "isolated-pub-anchor" /\ anchorStatus' = "crashed" /\ ctx' = "verify"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, primaryAtAnchorStatus, anchorRefreshed, anchorCommands, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, gateVars, anchorRefreshed, anchorCommands, verifyVars, history>>
 
 CompleteIsolatedAnchor(arec) ==
     /\ ctx = "isolated-pub-anchor"
     /\ anchorStatus' = "present" /\ anchorRefreshed' = arec.refreshed /\ anchorCommands' = arec.commands /\ ctx' = "verify"
-    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, primaryAtAnchorStatus, verifyVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, retained, preObs, anchorPreObs, primaryExecVars, gateVars, verifyVars, history>>
 
 CanInjectVerifyFaults == Len(history) = 0 /\ mode = "live" /\ PrimaryTargetEnv.bound /\ refEligible
 
@@ -278,7 +297,7 @@ VerifyStep(pDeliv, aDeliv, pObs, aObs, retFlag) ==
     /\ retFlag \in (IF CanInjectVerifyFaults /\ pDeliv # "lost" /\ aDeliv # "lost" THEN BOOLEAN ELSE {TRUE})
     /\ primaryAtVerifyStatus' = pDeliv /\ anchorAtVerifyStatus' = aDeliv
     /\ primaryVerifyObs' = pObs /\ anchorVerifyObs' = aObs /\ retained' = retFlag /\ ctx' = "done"
-    /\ UNCHANGED <<reqVars, clearance, preObs, anchorPreObs, primaryExecVars, primaryAtAnchorStatus, anchorExecVars, history>>
+    /\ UNCHANGED <<reqVars, clearance, preObs, anchorPreObs, primaryExecVars, gateVars, anchorExecVars, history>>
 
 \* ---------------------------------------------------------------------------
 \* Bipartite 2-run recovery hub (collapses M x N fan-in into M + K*N edges
@@ -309,16 +328,16 @@ StageRecovery ==
                 primaryWasSatisfied |-> (pRep.satisfaction = "satisfied" \/ BlindPrimaryConfirmedInPub),
                 hadRetainedNonStart |-> (profile = BlindReceiptStore =>
                                          (retained /\ pRep.attempted = "no")),
-                leftOnlyOp2OnAnchor |-> (~IsUnobservedMap(AnchorProf, cRep.anchorObserved) /\
-                                         AggregateObsState(AnchorProf, cRep.anchorObserved) = "missing" /\
-                                         MissingOps(AnchorProf, cRep.anchorObserved) = {"op2"}),
+                leftLastAnchorOp    |-> (AggregateObsState(AnchorProf, cRep.anchorObserved) = "missing" /\
+                                         MissingOps(AnchorProf, cRep.anchorObserved) =
+                                             {AnchorProf.ops[Len(AnchorProf.ops)]}),
                 allowedClearances   |-> nextClrChoices]
        IN  /\ history' = <<summary>>
            /\ retained' = TRUE /\ ctx' = "recover"
            /\ preObs' = UnobservedMap(profile) /\ anchorPreObs' = UnobservedMap(AnchorProf)
            /\ primaryStatus' = "not-required" /\ primaryRefreshed' = BlankObs(profile, "unknown")
            /\ primaryCommands' = <<>> /\ primaryFinalObs' = UnobservedMap(profile)
-           /\ primaryAtAnchorStatus' = "none"
+           /\ primaryAtAnchorStatus' = "none" /\ primaryAtAnchorRead' = NoAnchorRead
            /\ anchorStatus' = "not-required" /\ anchorRefreshed' = BlankObs(AnchorProf, "unknown")
            /\ anchorCommands' = <<>>
            /\ primaryAtVerifyStatus' = "none" /\ anchorAtVerifyStatus' = "none"
@@ -342,7 +361,7 @@ DispatchRecovery(reproducesAll, nextClearance, nextPreObs, nextAnchorObs) ==
                   /\ primaryStatus' = (IF nextPRoute = "publisher" THEN "awaited" ELSE "not-required")
                   /\ anchorStatus' = (IF nextARoute = "publisher" THEN "awaited" ELSE "not-required")
     /\ UNCHANGED <<reqVars, retained, primaryRefreshed, primaryCommands, primaryFinalObs,
-                   primaryAtAnchorStatus, anchorRefreshed, anchorCommands, verifyVars, history>>
+                   gateVars, anchorRefreshed, anchorCommands, verifyVars, history>>
 
 Next ==
     \/ (ctx = "unpriv" /\ (BypassPrimaryGate \/ PrimaryGateNoStart \/ EnterIsolatedPrimary))
@@ -352,7 +371,7 @@ Next ==
                CompleteIsolatedPrimary(rec) ))
     \/ (ctx = "anchor-gate" /\
         \E deliv \in AnchorDeliveryChoices :
-          SkipIsolatedAnchor(deliv) \/ AnchorGateNoStart(deliv) \/ EnterIsolatedAnchor(deliv))
+          \E read \in AnchorReadChoices(deliv) : AnchorGateStep(deliv, read))
     \/ (ctx = "isolated-pub-anchor" /\
         ( CrashIsolatedAnchor
           \/ \E arec \in QuotientPubReceipts(AnchorProf, AnchorRequest, AnchorTargetEnv, AnchorRouteEnv) :
@@ -379,6 +398,8 @@ CapabilityAndBoundaryIsolation ==
     /\ (~AnchorActive =>
           ctx \notin {"anchor-gate", "isolated-pub-anchor"} /\ anchorCommands = <<>> /\
           (ctx = "done" => CurrentReport.anchorSatisfaction = "not-applicable" /\ CurrentReport.anchorAttempted = "no"))
+    /\ ((AnchorActive /\ AnchorRouteEnv.route \in {"blocked", "unresolved"}) =>
+          ~AnyWriteCapIn(ctx) /\ primaryCommands = <<>> /\ anchorCommands = <<>>)
     /\ (AnchorActive /\ ~notesReady =>
           ~PrimaryTargetEnv.bound /\ ~AnchorTargetEnv.bound /\ primaryCommands = <<>> /\ anchorCommands = <<>> /\
           (ctx = "done" => CurrentReport.satisfaction = "unsatisfied"))
@@ -389,8 +410,10 @@ CapabilityAndBoundaryIsolation ==
           PrimaryRouteEnv.route = "unresolved" /\ ctx \notin {"isolated-pub-primary", "isolated-pub-anchor"} /\
           primaryCommands = <<>> /\ anchorCommands = <<>>)
 
+AnchorEntered == ctx = "isolated-pub-anchor" \/ anchorStatus \in {"present", "crashed"}
+
 AnchorGateAndZeroWriteDiscipline ==
-    /\ ((ctx = "isolated-pub-anchor" \/ anchorStatus \in {"present", "crashed"} \/ anchorCommands # <<>>) =>
+    /\ (AnchorEntered =>
           AnchorActive /\ AnchorRouteEnv.route = "publisher" /\
           PrimaryPermitsAnchor(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv, PrimaryReceiptAtAnchor))
     /\ ((AnchorActive /\ PrimaryRouteEnv.route = "publisher" /\ CompletionReader(profile) = "verifier" /\
@@ -408,6 +431,13 @@ AnchorGateAndZeroWriteDiscipline ==
          (primaryStatus = "present" /\ AggregateObsState(profile, primaryRefreshed) = ProofToken(profile.proofMode))) =>
           primaryCommands = <<>> /\
           (ctx = "done" /\ retained /\ primaryAtVerifyStatus # "lost" => CurrentReport.primaryAttempted = "no"))
+
+VersionAvailabilityBeforeAnchor ==
+    (profile = VersionOnlyRegistry /\ AnchorEntered) =>
+      /\ primaryAtAnchorRead.present
+      /\ primaryAtAnchorRead.subject = CurrentRequest
+      /\ primaryAtAnchorRead.coordinate = PrimaryTargetEnv.coordinate
+      /\ AggregateObsState(profile, primaryAtAnchorRead.obs) = "version-available"
 
 IndependentLossAndNamespaceDiscipline ==
     ctx = "done" =>
@@ -465,7 +495,7 @@ NoReadablePrimarySkipAnchorRecovery ==
     ctx = "done" =>
       LET cRep == CurrentReport
       IN  ~(AnchorActive /\ Len(history) = 1 /\ retained /\ profile = GatedReadBundledStore /\
-            history[1].primaryWasSatisfied /\ history[1].leftOnlyOp2OnAnchor /\ ~history[1].wasSatisfied /\
+            history[1].primaryWasSatisfied /\ history[1].leftLastAnchorOp /\ ~history[1].wasSatisfied /\
             primaryCommands = <<>> /\ cRep.primaryAttempted = "no" /\
             anchorCommands = <<<<"op2", "acknowledged">>>> /\
             cRep.anchorAttempted = "yes" /\ cRep.attempted = "yes" /\ cRep.satisfaction = "satisfied")
@@ -477,4 +507,30 @@ NoBlindPostReceiptAnchorFailureBlocksRedispatch ==
             history[1].primaryWasSatisfied /\ ~history[1].wasSatisfied /\
             CurrentRequest.clearance = "unresolved" /\ PrimaryRouteEnv.route = "unresolved" /\
             primaryCommands = <<>> /\ anchorCommands = <<>> /\ cRep.attempted = "no")
+
+NoAcknowledgedUploadWaitsForAvailability ==
+    ~(ctx = "verify" /\ profile = VersionOnlyRegistry /\ Len(history) = 0 /\
+      primaryAtAnchorStatus = "present" /\ primaryCommands = <<<<"op1", "acknowledged">>>> /\
+      AnchorRouteEnv.route = "publisher" /\ anchorStatus = "known-nonstart" /\
+      ObservationBinds(CurrentRequest, PrimaryTargetEnv, primaryAtAnchorRead) /\
+      AggregateObsState(profile, primaryAtAnchorRead.obs) = "missing")
+
+\* Restrict only the recovery witness to an acknowledged primary push and a
+\* created anchor with an unfinished asset in Run 1.
+VersionOnlyPartialRecoveryCase ==
+    /\ VersionOnlyCase
+    /\ ((ctx = "done" /\ Len(history) = 0) =>
+          /\ OpsWithOutcome(primaryCommands, "acknowledged") = OpsOf(profile)
+          /\ OpsWithOutcome(anchorCommands, "acknowledged") = {"op0"})
+
+NoVersionOnlyAnchorRecovery ==
+    ctx = "done" =>
+      LET cRep == CurrentReport
+      IN  ~(profile = VersionOnlyRegistry /\ Len(history) = 1 /\
+            history[1].primaryWasSatisfied /\ history[1].leftLastAnchorOp /\
+            PrimaryRouteEnv.route = "verify-without-write" /\ primaryCommands = <<>> /\
+            primaryAtAnchorStatus = "not-required" /\ cRep.primaryAttempted = "no" /\
+            MissingOps(AnchorProf, anchorPreObs) = {"op1"} /\
+            anchorCommands = <<<<"op1", "acknowledged">>>> /\
+            cRep.anchorAttempted = "yes" /\ cRep.satisfaction = "satisfied")
 =============================================================================

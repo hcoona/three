@@ -298,6 +298,9 @@ EvaluateAttempted(route, receiptStatus, returnedCmds) ==
            [] receiptStatus = "present"        -> IF returnedCmds = <<>> THEN "no" ELSE "yes"
            [] OTHER                            -> "unknown"
 
+ObservationBinds(req, targetEnv, obsEnv) ==
+    /\ obsEnv.present /\ obsEnv.subject = req /\ obsEnv.coordinate = targetEnv.coordinate
+
 CompleteFromEnvelopes(p, req, targetEnv, routeEnv, pubReceiptEnv, verifyObsEnv, retained) ==
     LET tBound  == targetEnv.subject = req
         rtBound == tBound /\ routeEnv.subject = req /\ routeEnv.coordinate = targetEnv.coordinate
@@ -307,8 +310,7 @@ CompleteFromEnvelopes(p, req, targetEnv, routeEnv, pubReceiptEnv, verifyObsEnv, 
         recSt   == IF tBound /\ pubReceiptEnv.subject = req /\
                       pubReceiptEnv.coordinate = targetEnv.coordinate
                    THEN pubReceiptEnv.status ELSE "lost"
-        vBound  == tBound /\ verifyObsEnv.present /\ verifyObsEnv.subject = req /\
-                   verifyObsEnv.coordinate = targetEnv.coordinate
+        vBound  == tBound /\ ObservationBinds(req, targetEnv, verifyObsEnv)
         cmds    == IF recSt = "present" THEN pubReceiptEnv.commands ELSE <<>>
         att     == IF rtBound /\ retained THEN EvaluateAttempted(route, recSt, cmds)
                    ELSE CASE recSt = "present" /\ cmds # <<>> -> "yes"
@@ -423,6 +425,13 @@ PrimaryPermitsAnchor(p, req, primaryTargetEnv, primaryRouteEnv, primaryPubReceip
                           primaryPubReceiptEnv.commands[i][2] = "acknowledged"
                      /\ OpsWithOutcome(primaryPubReceiptEnv.commands, "acknowledged") =
                           MissingOps(p, primaryPubReceiptEnv.refreshed)
+
+\* Some hosts also require positive evidence produced in the read-only anchor gate.
+\* The gate read is distinct from the publisher receipt and later completion read.
+AnchorGatePermits(p, req, targetEnv, routeEnv, receiptEnv, requiresRead, readEnv) ==
+    /\ PrimaryPermitsAnchor(p, req, targetEnv, routeEnv, receiptEnv)
+    /\ (~requiresRead \/ (ObservationBinds(req, targetEnv, readEnv) /\
+                         AggregateObsState(p, readEnv.obs) = ProofToken(p.proofMode)))
 
 \* Exact behavioral congruence kernel of a sealed publisher receipt.
 ReceiptKernel(p, req, targetEnv, routeEnv, rec) ==

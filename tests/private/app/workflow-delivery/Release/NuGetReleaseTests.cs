@@ -11,6 +11,70 @@ namespace WorkflowDelivery.Tests.Release;
 public sealed class NuGetReleaseTests(TestContext context)
 {
     [TestMethod]
+    [TestCategory("DeliveryTlcConformance")]
+    public void OfficialNuGetAnchorGateAgreesWithIndependentAvailabilityModel()
+    {
+        using var fixture = new NuGetReleaseTestFixture(official: true);
+        ReleaseSubject subject = fixture.Prepared.Subject;
+        ReleaseObservationResult available = fixture.Observe(ReleaseFileState.Available);
+        ReleaseObservationResult absent = fixture.Observe(ReleaseFileState.Absent);
+        string output = Assert.ContainsSingle(fixture.Prepared.Files).Output;
+        foreach (string[] row in DeliveryModelOracle.Rows("AnchorAvailabilityOracle"))
+        {
+            if (row is not [var name, var primaryCase, var readCase, var gate])
+                throw new AssertFailedException("Incomplete anchor availability observation.");
+            ReleaseObservationResult initial = primaryCase == "preexisting" ? available : absent;
+            ReleasePublicationResult? receipt = primaryCase switch
+            {
+                "preexisting" or "lost" => null,
+                "refreshed" => new(subject, available, [], available, []),
+                "acknowledged" => new(subject, absent,
+                    [ReleaseWriteStep.FromPush(output, new(true, false, null, 1))], available, []),
+                "failed" => new(subject, absent,
+                    [ReleaseWriteStep.FromPush(output, new(false, false, "Controlled failure", 1))],
+                    available, []),
+                _ => throw new AssertFailedException(name),
+            };
+            ReleaseObservationResult? proof = readCase switch
+            {
+                "available" => available,
+                "not-indexed" => absent,
+                "unknown" => fixture.Observe(ReleaseFileState.Unknown),
+                "no-read" => null,
+                "other-request" => available with
+                {
+                    Observation = available.Observation with
+                    {
+                        Subject = subject with { Revision = new string('b', 40) },
+                    },
+                },
+                "other-version" => available with
+                {
+                    Observation = available.Observation with
+                    {
+                        Files = [Assert.ContainsSingle(available.Observation.Files) with
+                            { Version = "2.0.0" }],
+                    },
+                },
+                "bytes-only" => fixture.Observe(ReleaseFileState.Exact),
+                _ => throw new AssertFailedException(name),
+            };
+            bool allowed;
+            try
+            {
+                allowed = ReleaseEngine.AnchorAllowed(ReleaseAdapters.NuGet, fixture.Preparation,
+                    initial, receipt, proof);
+            }
+            catch (InvalidDataException) when (readCase is
+                "other-request" or "other-version" or "bytes-only")
+            {
+                allowed = false;
+            }
+            Assert.AreEqual(gate == "allow", allowed, name);
+        }
+    }
+
+    [TestMethod]
     public async Task PublishAsyncTransfersTheLibraryOutcomeWithoutInventingAnUploadCommand()
     {
         using var fixture = new NuGetReleaseTestFixture();
