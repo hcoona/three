@@ -182,7 +182,7 @@ def _write_once_json(path: Path, payload: Mapping[str, Any]) -> None:
     )
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
     try:
-        fd = os.open(path, flags, 0o444)
+        fd = os.open(path, flags, 0o400)
     except FileExistsError as exc:
         msg = f"W8 preregistration already exists: {path.name}"
         raise StopConditionError(msg) from exc
