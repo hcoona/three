@@ -157,6 +157,7 @@ def test_typed_refusal_reaches_only_live_verifier(caller):
             "needs.anchor-gate.result": "skipped",
             "needs.anchor-gate.outputs.permitted": "",
             "needs.publish.result": "skipped",
+            "needs.publish-nugetorg.result": "skipped",
             "needs.publish-npmjs.result": "skipped",
             "needs.publish-ruby-rubygems.result": "skipped",
         }

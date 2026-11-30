@@ -19,6 +19,7 @@ local apm_generated_output_list =
   List(
     ".agents/**",
     ".vscode/mcp.json",
+    ".mcp.json",
     "apm.lock.yaml",
     "**/apm.lock.yaml",
   )

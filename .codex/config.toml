@@ -1,9 +1,3 @@
-[mcp_servers.playwright]
-command = "mise"
-args = ["run", "--raw", "--quiet", "playwright-mcp"]
-
-[mcp_servers.playwright.env]
-
 [mcp_servers.microsoft-learn]
 url = "https://learn.microsoft.com/api/mcp"
 
