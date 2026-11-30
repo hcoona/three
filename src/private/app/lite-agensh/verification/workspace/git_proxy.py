@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pause the real Git ref protocol at observable transaction boundaries on Linux."""
+"""Pause real Git ref updates at observable transaction boundaries on Linux."""
 
 import json
 import os
@@ -8,8 +8,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+_REPLY_COMMANDS = {"start", "prepare", "commit", "abort"}
 
-def checkpoint(event: str, replacement: str | None = None, expected: str | None = None) -> bool:
+
+class _ProtocolError(RuntimeError):
+    """Report a Git reply the capture cannot interpret."""
+
+
+def _checkpoint(
+    event: str, replacement: str | None = None, expected: str | None = None
+) -> bool:
     with socket.socket(socket.AF_UNIX) as conn:
         conn.settimeout(30)
         conn.connect(os.environ["WORKSPACE_TRACE_SOCKET"])
@@ -18,70 +26,103 @@ def checkpoint(event: str, replacement: str | None = None, expected: str | None 
         return conn.recv(1) == b"+"
 
 
-def audit_update() -> None:
+def _audit_update() -> None:
     audit = os.environ.get("WORKSPACE_TRACE_RECOVERY")
     if audit:
         with Path(audit).open("a") as attempts:
             attempts.write("target mutation\n")
 
 
-def forward(args: list[str], real: str, target: str) -> int:
-    observed = False
-    replacement = expected = None
+def _reply_event(command: str, reply: bytes) -> str:
+    if command == "prepare" and reply == b"prepare: ok\n":
+        return "prepared"
+    if command == "prepare" and not reply:
+        return "prepare_failed"
+    if command == "commit" and reply == b"commit: ok\n":
+        return "cas"
+    message = f"Unexpected Git {command} reply {reply!r}"
+    raise _ProtocolError(message)
+
+
+def _relay_protocol(git: subprocess.Popen, target: str) -> None:
+    if git.stdin is None or git.stdout is None:
+        message = "Git was started without protocol pipes"
+        raise _ProtocolError(message)
+
+    update = None
     gates = "WORKSPACE_TRACE_RECOVERY" not in os.environ
-    with subprocess.Popen([real, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as git:
-        assert git.stdin is not None and git.stdout is not None
+    for line in sys.stdin.buffer:
+        command, *operands = line.decode("ascii").split()
+        if operands[:1] == [target] and command in {
+            "update",
+            "create",
+            "delete",
+        }:
+            _audit_update()
+            replacement, expected = [*operands[1:], None, None][:2]
+            update = (replacement, expected)
+
+        if (
+            update is not None
+            and gates
+            and command == "commit"
+            and not _checkpoint("precommit", *update)
+        ):
+            break
+
+        git.stdin.write(line)
+        git.stdin.flush()
+        if command not in _REPLY_COMMANDS:
+            continue
+        reply = git.stdout.readline()
+        if (
+            update is not None
+            and gates
+            and command in {"prepare", "commit"}
+            and not _checkpoint(_reply_event(command, reply), *update)
+        ):
+            break
+        if not reply:
+            break
+        sys.stdout.buffer.write(reply)
+        sys.stdout.buffer.flush()
+        if command in {"start", "commit", "abort"}:
+            update = None
+
+
+def _forward(args: list[str], real: str, target: str) -> int:
+    with subprocess.Popen(  # noqa: S603 (proxy launches the resolved Git binary)
+        [real, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as git:
         try:
-            for line in sys.stdin.buffer:
-                fields = line.decode("ascii").split()
-                command = fields[0]
-                if fields[1:2] == [target] and command in {"update", "create", "delete"}:
-                    audit_update()
-                    observed = True
-                    replacement = fields[2] if len(fields) > 2 else None
-                    expected = fields[3] if len(fields) > 3 else None
-                if observed and gates and command == "commit":
-                    if not checkpoint("precommit", replacement, expected):
-                        break
-                git.stdin.write(line)
-                git.stdin.flush()
-                if command not in {"start", "prepare", "commit", "abort"}:
-                    continue
-                reply = git.stdout.readline()
-                if observed and gates and command in {"prepare", "commit"}:
-                    if reply == b"prepare: ok\n":
-                        event = "prepared"
-                    elif reply == b"commit: ok\n":
-                        event = "cas"
-                    elif command == "prepare" and not reply:
-                        event = "prepare_failed"
-                    else:
-                        raise RuntimeError(f"Unexpected Git {command} reply {reply!r}")
-                    if not checkpoint(event, replacement, expected):
-                        break
-                if not reply:
-                    break
-                sys.stdout.buffer.write(reply)
-                sys.stdout.buffer.flush()
+            _relay_protocol(git, target)
         finally:
-            # EOF cancels a prepared transaction when its coordinator has died.
-            git.stdin.close()
-        return git.wait(timeout=10)
+            # EOF lets Git cancel a prepared transaction and release its lock.
+            if git.stdin is not None:
+                git.stdin.close()
+            try:
+                git.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                git.kill()
+                raise
+        return git.returncode
 
 
 def main() -> int:
+    """Relay fixture Git commands and checkpoint the target transaction."""
     args = sys.argv[1:]
     real = os.environ["WORKSPACE_TRACE_GIT"]
     if args == ["--candidate-check"]:
-        if not checkpoint("checking"):
+        if not _checkpoint("checking"):
             return 1
-        os.execv(real, [real, "rev-parse", "--verify", "HEAD"])
-    target = os.environ["WORKSPACE_TRACE_TARGET"]
-    if "update-ref" in args and "--stdin" in args:
-        return forward(args, real, target)
-    if "update-ref" in args and target in args:
-        audit_update()
-    os.execv(real, [real, *args])
+        args = ["rev-parse", "--verify", "HEAD"]
+    else:
+        target = os.environ["WORKSPACE_TRACE_TARGET"]
+        if "update-ref" in args and "--stdin" in args:
+            return _forward(args, real, target)
+        if "update-ref" in args and target in args:
+            _audit_update()
+    return os.execv(real, [real, *args])  # noqa: S606 (resolved Git binary)
 
 
 if __name__ == "__main__":
