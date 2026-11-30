@@ -8,7 +8,8 @@ for when a grant is needed and how it ends.
 
 ### Recover partial portable GitHub Releases from qualified originals
 
-- **Work carrier:** this authorization PR and the linked implementation PR.
+- **Work carrier:** [#2132](https://github.com/hcoona/three/pull/2132) and its
+  linked implementation PR.
 - **Accepted inputs:** the [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md)
   and [Release recovery requirements](../src/private/app/workflow-delivery/docs/requirements.md#observation-retry-and-recovery).
 - **Advancement:** allow a fresh owner dispatch for the admitted portable
