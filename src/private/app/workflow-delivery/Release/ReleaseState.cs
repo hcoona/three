@@ -335,6 +335,9 @@ internal static class ReleaseCompletion
             switch (actual.State)
             {
                 case ReleaseFileState.Exact:
+                    if (allowVersion)
+                        throw new InvalidDataException(
+                            "A version-only destination requires availability evidence.");
                     if (actual.Size != file.Size || actual.Sha256 != file.Sha256)
                         throw new InvalidDataException("Exact state differs from original bytes.");
                     break;

@@ -133,14 +133,15 @@ while startup `ASSUME QuotientBisimulationSound` mechanically proves exact
 preservation of `PrimaryPermitsAnchor`, `satisfaction`, `attempted`,
 `outcomesAvailable`, `uncertainCalls`, and `IsDefinitiveUnsatisfied` for every
 full-space `ValidObsMaps` observation and sealed publisher receipt across all
-five primary profiles and their `AnchorProfileFor` descriptors):
+six primary profiles and their `AnchorProfileFor` descriptors):
 
 1. `unpriv` prepares once, requires `notesReady = TRUE` on Official requests
    (failing closed before any gate or write when `CHANGELOG.md` notes are
    missing), and observes primary (where readable) plus the anchor `RightPort`
    (`AnchorProfileFor` creates/adopts `"op0"` and models one upload operation
    per target artifact using local IDs `"op1"` / `"op2"` that intentionally
-   overlap primary operation IDs).
+   overlap primary operation IDs). An initial Official anchor observation that
+   blocks or cannot resolve the anchor route withholds both write capabilities.
 2. `isolated-pub-primary` holds only primary destination write capability
    (`AnchorWriteCap = FALSE`); if `primaryRoute = "verify-without-write"`, this
    context is bypassed completely.
@@ -158,6 +159,13 @@ five primary profiles and their `AnchorProfileFor` descriptors):
    first abnormal outcome per `WD-OPS-002`. The
    [Release completion contract](release.md#post-publication-completion)
    distinguishes this permission to open the anchor from final satisfaction.
+   The version-only registry profile adds an independent gate read to the
+   same receipt rule. `AnchorGatePermits` requires positive availability bound
+   to the current execution and exact coordinate even when the initial read
+   already established availability. The bounded model represents a missing
+   read, a non-positive bound read, positive reads for a foreign execution or
+   coordinate, and a positive bound read. The gate read is independent of
+   the later completion read, and polling delays collapse into its result.
 4. `verify` receives `PrimaryReceiptAtVerify` and `AnchorReceiptAtVerify`
    independently of `anchor-gate` (so `verify` may lose the primary receipt even
    after `anchor-gate` received it and mutated GitHub, yielding
@@ -244,14 +252,14 @@ anchor model checks composition and capability isolation across two ports.
 | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------: |
 | [`CiComponentComposition`](models/CiComponentComposition.tla) ([configuration](models/CiComponentComposition.cfg))         | Two `LeftPort` providers with roster validation (omitted and substituted provider faults), asymmetric path ownership, inert and unclaimed paths, cross-provider check-partition conflict, surviving input-only `bridge`, two partitions, and `unpriv -> verify` delivery across sixteen boundary/receipt faults. Checks `ComposeCiPlan` self-sufficiency, two-level join and `CandidateQualification` refinement.                                                     |         130,176 |
 | [`ReleaseComponentProtocol`](models/ReleaseComponentProtocol.tla) ([single-port](models/ReleaseComponentProtocol.cfg))     | Startup `ASSUME` over `BoundedValidProfiles` (general 1–3-op posets, raw-evidence classification, `PrimaryPermitsAnchor`, `SealedPubReceiptsFromPool`, tampering, and expiry), plus exhaustive `ValidObsMaps` temporal runs across ten poset/capability profiles, `PubReceiptGuarantee` (`IsValidSealedPubReceipt`), receipt & `VerifyObs` loss, `retained` expiry, and 4-family 2-run recovery.                                                                      |         207,929 |
-| [`OfficialAnchorComposition`](models/OfficialAnchorComposition.tla) ([official-anchor](models/OfficialAnchorProtocol.cfg)) | Congruence-quotient (`ASSUME QuotientBisimulationSound`) dual-`RightPort` `WD-RET-004` composition across Buddy/Official and five primary profiles + overlapping-ID 2–3-op `AnchorProf`, verifying `notesReady`, disjoint write capabilities, post-gate refresh & post-ambiguous `PrimaryPermitsAnchor`, independent multi-job receipt loss, role-tagged namespaces, and bipartite 2-run recovery.                                                                    |         279,738 |
+| [`OfficialAnchorComposition`](models/OfficialAnchorComposition.tla) ([official-anchor](models/OfficialAnchorProtocol.cfg)) | Congruence-quotient (`ASSUME QuotientBisimulationSound`) dual-`RightPort` `WD-RET-004` composition across Buddy/Official and six primary profiles + overlapping-ID 2–3-op `AnchorProf`, verifying `notesReady`, disjoint write capabilities, post-gate refresh & post-ambiguous `PrimaryPermitsAnchor`, bound version availability before anchor access, independent receipt loss, role-tagged namespaces, and bipartite 2-run recovery.                              |         291,349 |
 | [`ReleaseSystemRefinement`](models/ReleaseSystemRefinement.tla) ([ordered-pair](models/ReleaseRefinementPython.cfg))       | Startup `ASSUME` comparing `AdmittedRequest`, `ProofToken`, `CompletionReader`, `BeforeGateMode`, `ValidRecoveryDispatch`, `SelectRoute` (noting the intentional pre-gate `unresolved` stop on Edge `unresolved` clearance, which yields the same terminal `"unknown"` / `"no"` verdict), `HasPublisherAccess`, `MayMutatePostGate`, `EvaluatePositiveProof`, `EvaluateConclusion`, and `EvaluateAttempted` against `ReleaseRules`, plus `PROPERTY PWSpecRefinement`. |           4,992 |
 | [`ReleaseSystemRefinement`](models/ReleaseSystemRefinement.tla) ([container-assets](models/ReleaseRefinementAssets.cfg))   | Temporal `PROPERTY PWSpecRefinement` (`PublicationWindow!Spec`), general `pluginSession` prerequisite-set binding and context wiping, and terminal `Report` projection equality on the three-operation container-plus-assets surface.                                                                                                                                                                                                                                 |          25,584 |
 
 Universal safety, isolation, and completion invariants are verified across every
 reachable state in the five configurations above (with enabled-progress
 additionally verified by `PermittedProgress` in `ReleaseComponentProtocol`).
-Eleven additional
+Thirteen additional
 configurations deliberately negate a shortcut or a target scenario to produce a
 concrete counterexample or non-vacuity witness trace (TLC exit code 12 on the
 named invariant):
@@ -269,18 +277,18 @@ named invariant):
 | [`AnchorIndependentLossWitness`](models/AnchorIndependentLossWitness.cfg)                   | `OfficialAnchorComposition` | `NoIndependentVerifyLossPreservesAnchorAttempt`: existential witness that when `anchor-gate` receives primary receipt and mutates GitHub while `verify` loses primary receipt, `primaryAttempted = "unknown"`, `attempted = "yes"`, and `<<"primary","op2">>` / `<<"anchor","op2">>` stay distinct.                                                                                                              |
 | [`AnchorReadableRecoveryWitness`](models/AnchorReadableRecoveryWitness.cfg)                 | `OfficialAnchorComposition` | `NoReadablePrimarySkipAnchorRecovery`: existential witness on two-archive `GatedReadBundledStore` that after Run 1 satisfies primary and leaves `"op2"` missing on the anchor, Run 2 performs zero primary writes, uploads only `"op2"` (`attempted = "yes"`), and satisfies.                                                                                                                                    |
 | [`AnchorBlindPostReceiptWitness`](models/AnchorBlindPostReceiptWitness.cfg)                 | `OfficialAnchorComposition` | `NoBlindPostReceiptAnchorFailureBlocksRedispatch`: existential witness that after Run 1 satisfies `BlindReceiptStore` primary (`received`) and fails on the Official anchor, Run 2 has `clearance = "unresolved"` and blocks before `isolated-pub-primary` with zero writes.                                                                                                                                     |
+| [`AnchorAvailabilityWaitWitness`](models/AnchorAvailabilityWaitWitness.cfg)                 | `OfficialAnchorComposition` | `NoAcknowledgedUploadWaitsForAvailability`: an acknowledged version-only upload with a bound read still reporting absence reaches verification with the anchor publisher withheld.                                                                                                                                                                                                                               |
+| [`AnchorVersionOnlyRecoveryWitness`](models/AnchorVersionOnlyRecoveryWitness.cfg)           | `OfficialAnchorComposition` | `NoVersionOnlyAnchorRecovery`: an acknowledged upload and a created anchor leave one asset missing. An original-revision recovery reobserves the available package without a push, obtains a bound gate read, uploads only the missing asset, and satisfies the request.                                                                                                                                         |
 
 The Linux Workflow Delivery verification job runs
 [`check_workflow_delivery_models.py`](../../../../../../eng/scripts/check_workflow_delivery_models.py)
 on explicit full validation and changes to the models, their runner or locked
 toolchain. Changes confined to the control application and its tests rerun the
 TLC-to-caller comparisons below without rechecking unchanged temporal models.
-The full lane checks
-all five positive configurations above and three shortcuts: filtering an
-input-only bridge before closure, joining checks without their partitions, and
-authorizing a refreshed operation set by count alone. Each shortcut must fail
-on its specified invariant;
-a different failure is not a witness. HK still checks TLA+ syntax with SANY.
+The full lane checks all five positive configurations above. It also exercises
+the CI and operation-count shortcuts and the two version-only availability
+witnesses. Each expected counterexample must fail on its specified invariant.
+HK checks TLA+ syntax with SANY.
 [`PublicationWindowOracle`](models/PublicationWindowOracle.tla) then drives the
 unchanged `Grant`, `Invoke`, `LoseResult`, and `Verify` actions on fixed port
 responses. The managed test issues the same responses to the real Python
@@ -291,6 +299,13 @@ six sealed receipts for one initially missing operation on a verifier-read
 port. The Ruby publisher sees matching bytes on its diagnostic readback;
 the actual Official gate must still agree with `PrimaryPermitsAnchor`,
 including when the native upload times out.
+[`AnchorAvailabilityOracle`](models/AnchorAvailabilityOracle.tla) compares
+35 receipt/read combinations with the compiled NuGet anchor decision, including
+a lost receipt, an unindexed version, foreign request or version evidence,
+and matching bytes without a positive availability observation. The logical
+execution in the model maps to same-run artifact delivery in the caller.
+The compiled comparison checks the serialized request identity and package
+coordinate.
 [`CiJoinOracle`](models/CiJoinOracle.tla) supplies the component specification's
 verdict for sixteen receipt conditions at the two-partition CI join.
 [`CiSelectionOracle`](models/CiSelectionOracle.tla) exports sixteen selective
