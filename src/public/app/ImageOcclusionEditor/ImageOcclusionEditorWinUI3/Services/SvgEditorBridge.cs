@@ -120,7 +120,10 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public bool IsReady => _isReady;
 
-        public async Task InitializeAsync(string userDataFolder, Uri targetUri, string backgroundFilePath)
+        public async Task InitializeAsync(
+            string userDataFolder,
+            Uri targetUri,
+            string backgroundFilePath)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (string.IsNullOrWhiteSpace(userDataFolder))
@@ -296,10 +299,23 @@ namespace ImageOcclusionEditorWinUI3.Services
             }
         }
 
-        private bool IsEditorUri(string uri) =>
-            string.Equals(uri, _editorUri, StringComparison.Ordinal);
+        private bool IsEditorUri(string uri)
+        {
+            if (_editorUri is null)
+            {
+                return false;
+            }
 
-        private void HandleNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs e)
+            int fragmentIndex = uri.IndexOf('#');
+            ReadOnlySpan<char> documentUri = fragmentIndex < 0
+                ? uri.AsSpan()
+                : uri.AsSpan(0, fragmentIndex);
+            return documentUri.Equals(_editorUri.AsSpan(), StringComparison.Ordinal);
+        }
+
+        private void HandleNavigationStarting(
+            CoreWebView2 sender,
+            CoreWebView2NavigationStartingEventArgs e)
         {
             if (!IsEditorUri(e.Uri))
             {
@@ -310,17 +326,25 @@ namespace ImageOcclusionEditorWinUI3.Services
             _isReady = false;
         }
 
-        private void HandleNewWindowRequested(CoreWebView2 sender, CoreWebView2NewWindowRequestedEventArgs e)
+        private void HandleNewWindowRequested(
+            CoreWebView2 sender,
+            CoreWebView2NewWindowRequestedEventArgs e)
         {
             e.Handled = true;
         }
 
-        private void HandleWebResourceRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
+        private void HandleWebResourceRequested(
+            CoreWebView2 sender,
+            CoreWebView2WebResourceRequestedEventArgs e)
         {
             var environment = sender.Environment;
-            if (!string.Equals(e.Request.Uri, SvgEditorNavigationBuilder.BackgroundUrl, StringComparison.Ordinal) ||
+            if (!string.Equals(
+                    e.Request.Uri,
+                    SvgEditorNavigationBuilder.BackgroundUrl,
+                    StringComparison.Ordinal) ||
                 !string.Equals(e.Request.Method, "GET", StringComparison.Ordinal) ||
-                e.ResourceContext != CoreWebView2WebResourceContext.Image || _backgroundBytes is null)
+                e.ResourceContext != CoreWebView2WebResourceContext.Image ||
+                _backgroundBytes is null)
             {
                 e.Response = environment.CreateWebResourceResponse(
                     null, 404, "Not Found", "Cache-Control: no-store");
@@ -329,14 +353,20 @@ namespace ImageOcclusionEditorWinUI3.Services
 
             // WebView2 retains the stream for asynchronous consumption. The stream
             // holds only managed memory and no open file handle.
-            var stream = new MemoryStream(_backgroundBytes, writable: false).AsRandomAccessStream();
+            var stream = new MemoryStream(_backgroundBytes, writable: false)
+                .AsRandomAccessStream();
             e.Response = environment.CreateWebResourceResponse(
-                stream, 200, "OK", "Content-Type: image/png\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store");
+                stream,
+                200,
+                "OK",
+                "Content-Type: image/png\r\nX-Content-Type-Options: nosniff\r\n" +
+                "Cache-Control: no-store");
         }
 
         private void EnsureReady()
         {
-            if (!_isReady || _webView.CoreWebView2 is null || !IsEditorUri(_webView.CoreWebView2.Source))
+            if (!_isReady || _webView.CoreWebView2 is null ||
+                !IsEditorUri(_webView.CoreWebView2.Source))
             {
                 throw new InvalidOperationException("WebView2 is not ready.");
             }

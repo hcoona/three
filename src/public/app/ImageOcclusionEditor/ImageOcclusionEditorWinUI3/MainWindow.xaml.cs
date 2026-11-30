@@ -67,7 +67,8 @@ namespace ImageOcclusionEditorWinUI3
                 var (width, height) = OcclusionFileService.GetImageDimensions(_backgroundFilePath);
                 Uri targetUri = SvgEditorNavigationBuilder.Build(width, height);
 
-                await _svgEditorBridge.InitializeAsync(userDataFolder, targetUri, _backgroundFilePath);
+                await _svgEditorBridge.InitializeAsync(
+                    userDataFolder, targetUri, _backgroundFilePath);
             }
             catch (Exception ex)
             {
