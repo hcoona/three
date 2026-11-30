@@ -19,7 +19,7 @@
     "@commitlint/config-conventional": "^21.0.0",
     "@commitlint/format": "^21.0.0",
     "@commitlint/types": "^21.0.0",
-    "@upstash/context7-mcp": "4.8.0",
+    "@upstash/context7-mcp": "4.9.0",
     "ap-style-title-case": "^2.0.0",
     "markdownlint-cli2": "catalog:",
     "prettier": "catalog:"

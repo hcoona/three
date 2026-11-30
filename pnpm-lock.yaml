@@ -54,8 +54,8 @@ importers:
         specifier: ^21.0.0
         version: 21.2.3
       '@upstash/context7-mcp':
-        specifier: 4.8.0
-        version: 4.8.0
+        specifier: 4.9.0
+        version: 4.9.0
       ap-style-title-case:
         specifier: ^2.0.0
         version: 2.0.0
@@ -972,8 +972,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@upstash/context7-mcp@4.8.0':
-    resolution: {integrity: sha512-84fDM1FVIOyBSyVCZbSdlIfVr+F9JDMD+V03XjwzXj9II/cjzk6IqGFBmuCc2ksYpqGMDEb/7WcE+LaQHCSERw==}
+  '@upstash/context7-mcp@4.9.0':
+    resolution: {integrity: sha512-sVVQvttD8lXVvcVivrHRB/DZIplxk/ItqF6/QGSYJEQBRaIKyX78MFyDosM0h76NRxvYQ4rRT8bAYrOr9bIn7w==}
     engines: {node: '>=20.18.1'}
     hasBin: true
 
@@ -3545,7 +3545,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@upstash/context7-mcp@4.8.0':
+  '@upstash/context7-mcp@4.9.0':
     dependencies:
       '@modelcontextprotocol/node': 2.1.2(@modelcontextprotocol/server@2.4.0)
       '@modelcontextprotocol/server': 2.4.0
