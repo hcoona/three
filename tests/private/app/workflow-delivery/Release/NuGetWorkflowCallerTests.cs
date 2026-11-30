@@ -250,7 +250,8 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
             Assert.AreEqual(2, verified.ExitCode, verified.Stderr);
             Assert.Contains("Verification excluded failed receipt downloads.", verified.Stderr);
             Assert.IsTrue(File.Exists(Path.Combine(fixture.Root, "verification/final.json")));
-            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root, "verification/anchor-final.json")));
+            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root,
+                "verification/anchor-final.json")));
             ReleaseCompletionResult report = ReleaseCli.Read(
                 Path.Combine(fixture.Root, "verification/outcome.json"),
                 TransferJson.Default.ReleaseCompletionResult);
