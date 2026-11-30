@@ -129,16 +129,7 @@ internal sealed class WorkspaceIntegrator(
                     Passed(db, attempt, candidateStage) && Passed(db, attempt, integrationStage);
                 bool stopped =
                     db.Text("SELECT state FROM effect_scopes WHERE scope_id='verify'") == "Stopped";
-                if (
-                    Transitions.CanPrecommit(
-                        requested,
-                        accepts,
-                        requiresApproval,
-                        approved,
-                        passed,
-                        stopped
-                    )
-                )
+                if (requested && accepts && (!requiresApproval || approved) && passed && stopped)
                 {
                     return ChangeProposal(db, proposalId, head, "open", "committing", "committing");
                 }
@@ -233,13 +224,9 @@ internal sealed class WorkspaceIntegrator(
                 db.Number("SELECT COUNT(*) FROM session_meters WHERE exec_state <> 'Idle'") == 0;
             var stop = db.Text("SELECT stop_reason FROM epochs WHERE epoch = $1", epoch);
             bool scopesStopped = AllScopesStopped(db);
-            var verdict = Transitions.CanPublishSuccess(
-                failed is null && Passed(db, attempt, stage),
-                scopesStopped,
-                idle,
-                exact,
-                stop is not null and not "FaultedClosed"
-            )
+            var checksPassed = failed is null && Passed(db, attempt, stage);
+            var cleanStop = stop is not null and not "FaultedClosed";
+            var verdict = checksPassed && scopesStopped && idle && exact && cleanStop
                 ? "Passed"
                 : "Failed";
             db.SetMeta("final_verdict", verdict);

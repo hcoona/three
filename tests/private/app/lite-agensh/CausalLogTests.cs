@@ -14,6 +14,65 @@ public sealed class CausalLogTests
     ];
 
     [TestMethod]
+    public async Task FenceAllRewindsProvisionalDeliveryAcrossSignedChannelTokens()
+    {
+        using var fixture = new V2RunFixture();
+        await fixture.PrepareAsync("workerCount: 3\n").ConfigureAwait(false);
+        var initialized = await fixture.InitAsync().ConfigureAwait(false);
+        Assert.IsTrue(initialized.Ok, initialized.Message);
+        var run = RunContext.Open(fixture.State);
+
+        run.Store.Write(db =>
+        {
+            db.Execute(
+                """
+                UPDATE peers SET chan_token=$1,base_cursor=2,imm_cursor=4,turn_snap=6,inflight_imm=8
+                    WHERE peer='worker1'
+                """,
+                long.MaxValue
+            );
+            db.Execute(
+                """
+                UPDATE peers SET chan_token=$1,base_cursor=1,imm_cursor=3,turn_snap=7,inflight_imm=9
+                    WHERE peer='worker2'
+                """,
+                long.MinValue
+            );
+            db.Execute("UPDATE peers SET turn_snap=5,inflight_imm=5 WHERE peer='worker3'");
+            CausalLog.FenceAll(db);
+        });
+
+        var fenced = run.Store.Read(db =>
+            db.Rows(
+                    """
+                    SELECT peer,chan_token,base_cursor,imm_cursor,turn_snap,inflight_imm
+                    FROM peers ORDER BY peer
+                    """
+                )
+                .Select(row =>
+                    (
+                        row.Require("peer"),
+                        row.Num("chan_token")!.Value,
+                        row.Num("base_cursor")!.Value,
+                        row.Num("imm_cursor")!.Value,
+                        row.Num("turn_snap")!.Value,
+                        row.Num("inflight_imm")!.Value
+                    )
+                )
+                .ToArray()
+        );
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                ("worker1", -long.MaxValue, 2L, 4L, -1L, 4L),
+                ("worker2", long.MinValue, 1L, 3L, -1L, 3L),
+                ("worker3", 0L, 0L, 0L, -1L, 0L),
+            },
+            fenced
+        );
+    }
+
+    [TestMethod]
     public async Task UnreadFoldsAcrossImmediateCursorAndPreservesUnkeyedRows()
     {
         using var fixture = new V2RunFixture();

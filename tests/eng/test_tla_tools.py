@@ -192,6 +192,27 @@ def test_tlc_uses_isolated_metadir_without_deleting_working_tree_states(
     assert args[-3:] == ["-config", "Spec.cfg", "Spec.tla"]
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Uses a POSIX test executable")
+def test_tlc_timeout_reaps_the_checker(tmp_path, monkeypatch):
+    """A timed-out Java child has exited when the launcher returns."""
+    tla = _load_tla()
+    pid_file = tmp_path / "checker.pid"
+    java = tmp_path / "java"
+    java.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$$" > "$TLC_TEST_PID"\nexec sleep 30\n',
+        encoding="utf-8",
+    )
+    java.chmod(0o700)
+    monkeypatch.setenv("TLC_TEST_PID", str(pid_file))
+    monkeypatch.setattr(
+        tla, "_require_runtime", lambda: (java, tmp_path / "jar")
+    )
+
+    assert tla.main(["tlc", "--timeout-seconds", "1", "Spec.tla"]) == 124
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text()), 0)
+
+
 def test_tlc_preserves_explicit_caller_metadir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

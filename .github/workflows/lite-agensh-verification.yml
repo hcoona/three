@@ -35,8 +35,50 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Prove the coordination kernel and run Linux scenarios
+  model-proofs:
+    name: Prove TLA+ model properties
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
+      - name: Install pinned TLAPS
+        run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools" model
+      - name: Check model proofs with SANY and strict TLAPS
+        run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools" model
+
+  scalar-proofs:
+    name: Prove the compiled C# scalar transitions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Read the locked .NET frameworks
+        id: tools
+        run: python3 eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
+      - name: Install pinned PAL-CS and Pulse tools
+        run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools" scalar
+      - name: Verify Account and Reserve
+        run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools" scalar
+
+  controlled-scenarios:
+    name: Run controlled Linux scenarios
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -53,20 +95,25 @@ jobs:
         with:
           global-json-file: global.json
           dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: '2026.11.14'
-          experimental: true
-          install_args: --locked java github:tlaplus/tlaplus
-      - name: Install pinned verification tools
-        run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools"
-      - name: Verify temporal refinements and compiled C# transitions
-        run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools"
       - name: Run controlled Linux scenarios
         run: |
           project=tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
           dotnet restore --locked-mode "$project"
           dotnet test --no-restore --project "$project"
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
+      - name: Capture and replay Git and SQLite boundary traces
+        run: bash src/private/app/lite-agensh/verification/workspace/verify.sh "$RUNNER_TEMP/workspace-traces"
+      - name: Preserve workspace observations, controls and TLC results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lite-agensh-workspace-traces
+          path: ${{ runner.temp }}/workspace-traces
+          retention-days: 7
 
   model-check:
     name: TLC ${{ matrix.suite }}

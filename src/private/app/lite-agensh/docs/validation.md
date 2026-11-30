@@ -8,10 +8,11 @@ for [requirements](requirements.md), [architecture](architecture.md), and
 ## Layered verification strategy
 
 The [verification map and reproduction commands](verification.md)
-identify the strict TLAPS proofs, the relation between PAL annotations and
-TLA+ actions, and the Pulse checks on the executable's own transition methods.
-The finite configurations below cover progress and combined behavior. Controlled
-Git, SQLite and process scenarios exercise the adapter assumptions.
+identify the twelve strict TLAPS model proofs and the two arithmetic C# contracts
+checked by Pulse. The seven finite configurations below cover progress and combined
+behavior. Linux workspace traces check observed Git and SQLite steps against
+`WorkspaceCas`. Controlled scenarios also exercise SQL rollback, signed peer
+fencing and native process containment.
 
 1. **Formal TLA+ refinement lattice (`specs/*.tla`):**
     - HK `tla-sany` checks syntax, semantics, and level rules on every commit.

@@ -1,8 +1,9 @@
 # Verify LiteAgensh
 
-The executable compiles the [annotated transitions](../Kernel/Transitions.cs)
-as ordinary C#. The proofs and the controlled scenarios exercise different
-boundaries of the same runtime. CI runs the proofs, all seven model configurations and the controlled Linux scenarios. The Windows .NET job exercises the same runtime against Git for Windows, SQLite and native process containment.
+CI checks twelve model-level TLAPS proofs, seven finite TLC configurations and
+two signed-arithmetic C# contracts. Controlled tests exercise the deployed
+adapters on Linux and Windows. A Linux trace suite additionally checks real
+Git and SQLite observations against the same workspace model used in the proofs.
 
 ## Reproduce
 
@@ -13,19 +14,20 @@ and the .NET 10 runtime installed:
 app=src/private/app/lite-agensh
 tools="$HOME/.cache/lite-agensh-proof"
 mise install --locked java github:tlaplus/tlaplus
-bash "$app/verification/install.sh" "$tools"
-mise exec -- bash "$app/verification/verify.sh" "$tools"
+bash "$app/verification/install.sh" "$tools" model
+mise exec -- bash "$app/verification/verify.sh" "$tools" model
+bash "$app/verification/install.sh" "$tools" scalar
+mise exec -- bash "$app/verification/verify.sh" "$tools" scalar
 dotnet test --project tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
+traces=$(mktemp -d)
+mise exec -- bash "$app/verification/workspace/verify.sh" "$traces"
 ```
 
-The installer verifies SHA-256 digests of the TLAPS and F\*/Pulse releases and
-builds PAL-CS from a fixed Git commit. The runner translates the production
-file, checks translation diagnostics, enumerates its methods, and asks F\* to
-verify each generated Pulse implementation. In a separate temporary directory
-it materializes the `.tlaps` proof modules with their TLA+ module names and
-runs SANY on the entire proof set, then TLAPS in strict mode with a fresh proof cache. This gives proofs access
-to the prover's standard library. The six executable model modules continue
-to use the repository's locked SANY and TLC toolchain.
+The model job installs pinned TLAPS, runs SANY on the proof modules and uses a
+fresh strict proof cache. The scalar job builds PAL-CS from a fixed commit,
+checks translation diagnostics and verifies exactly the two expected generated
+modules with the pinned F\*/Pulse release. Either job can run on its own.
+The trace suite needs Git, .NET, Python 3.11 or newer, Java and the repository's locked TLC.
 
 To rerun the seven finite safety and liveness configurations:
 
@@ -59,7 +61,7 @@ done
   visible indices to the abstract acknowledgment set, including immediate
   messages received after the turn started.
   [Stream safety theorem](../verification/CausalStreamProof.tlaps)
-- **Workspace.** The prepared Git update is the integration commit point.
+- **Workspace.** Committing the expected-old Git ref update linearizes integration.
   The invariants cover changes to the target, both crash windows and the
   ancestry test that determines the recovered proposal status.
   [CAS and recovery actions](../verification/WorkspaceCasProof.tlaps) ·
@@ -70,12 +72,10 @@ done
   published scope-name assumptions.
   [Epoch safety](../verification/EpochLifecycleRefinementProof.tlaps) ·
   [Process-scope safety](../verification/OsScopeRefinementProof.tlaps)
-- **C# component contracts.** The bridge reads PAL postconditions from the
-  shipping class. TLAPS relates its channel tokens, cursor decisions,
-  metering, admission, Git precommit and final verdict to TLA+ actions.
-  Pulse checks the translation of the eight methods compiled into the
-  executable, including their signed 64-bit arithmetic.
-  [Contract bridge](../verification/KernelRefinementProof.tlaps) ·
+- **C# arithmetic contracts.** Pulse checks that `Reserve` produces a fresh
+  positive channel within its input bounds and that `Account` applies the
+  cumulative delta or returns the indeterminate sentinel for invalid readings
+  and overflow. These contracts apply to the source compiled into the executable.
   [Shipping transitions](../Kernel/Transitions.cs)
 - **Adapter execution.** Controlled scenarios exercise real WAL transactions,
   Git ref locks and ancestry, the CLI, stdio MCP, process containment and
@@ -93,8 +93,8 @@ notification. The peer's helper launch identity and current `turn_snap`
 gate delivery. A qualified turn completion installs the cursor pair and
 updates the saved session's meter in the same commit. An abort discards
 provisional delivery. When the soft limit is reached, the same transaction
-fences all peer tokens. SQLite invokes the C# cursor and fence functions
-registered on the connection.
+fences all peer tokens. SQL constraint-failure tests independently regress
+each cursor and check rollback of the charge, session and both cursors.
 
 Git and SQLite have distinct commit points. The coordinator prepares a Git
 transaction against the observed target, then verifies the current proposal
@@ -104,6 +104,60 @@ when the target contains the proposal head. Recovery reads that relation and
 never replays the ref update. The receipt for a completed native dispatch
 likewise belongs to its original session and dispatch nonce.
 
+### Workspace trace replay
+
+The driver opens a fresh public `init` run, supplies two controlled peer
+channels, and submits the proposal, exact-head approval and integration request
+through the runtime's collaboration entry point. The production evaluator
+runs both configured check commands in its verification process. An external
+observer pauses the Git protocol before or after an acknowledgment, reads
+SQLite over a separate read-only connection, resolves refs and asks real Git
+whether the target contains the proposal head. Each NDJSON row carries the run
+identity, sequence, ref OIDs, linked review, request and verification attempts.
+Each completed check supplies both its intended SQLite commit and the actual
+HEAD that Git printed from the command's working directory.
+The old and new OIDs in a ref command come directly from its stdin.
+The shipping runtime has no trace hook. [Capture driver](../verification/workspace/capture.py)
+
+| Linux scenario          | Observation checked against the model                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Normal integration      | Exact-head checks pass in one attempt, SQLite enters `committing`, Git commits the expected-old update, then metadata settles.       |
+| Death before Git commit | The evaluator is killed as it sends `commit`, before Git receives it. Public `finalize` reopens the proposal.                        |
+| Death after Git commit  | The evaluator is killed after Git commits and before it sees Git's reply. Public `finalize` marks the proposal integrated.           |
+| Competing target writer | A separate writer advances the target during verification. Git rejects the stale expected-old OID and the competing commit survives. |
+| Approved head replaced  | A peer updates the proposal during verification. The old review and request clear, and the evaluator releases its prepared update.   |
+
+Replay assigns small integers to observed OIDs while preserving identity. The
+TLA+ wrapper calls the existing workspace actions and checks the observed
+post-state on every row. Git prepare acknowledgments constrain a stuttering
+step. Both crash cases require a target guard observed through Git's ref-update
+interface during public recovery and count mutations on that same interface.
+A calibration moves a separate disposable ref through the observer and checks
+that the new OID and the mutation record are both visible.
+CI retains the NDJSON, its controls and TLC
+logs in the `lite-agensh-workspace-traces` artifact.
+[TraceSpec](../specs/WorkspaceTrace.tla) · [Replay](../verification/workspace/replay.py)
+
+A trace is accepted only when TLC reaches its explicit final observation.
+Exhausting the finite search yields a rejection. Truncated input, mixed run
+identities, a missing recovery guard and tool errors yield an incomplete result. The suite exercises
+these distinctions with altered copies, including early ref publication, a
+missing expected-old OID, mixed verification attempts, wrong check worktrees,
+failed checks becoming successful, extra checks, retained stale approval,
+a lost competing update, incorrect recovery status and a recovery write.
+To inspect one trace, run `mise exec -- python3 "$app/verification/workspace/replay.py" "$traces/before_cas.ndjson"`.
+[Controls](../verification/workspace/check_suite.py)
+
+#### Extending trace coverage
+
+- When capturing a divergent candidate (`C != H`), peer-side `PeerSyncMerge`,
+  concurrent authors or proposals, or a parent first observed after its child,
+  revisit how replay binds Git OIDs to model commits.
+  [Commit graph and replay cases (#2078)](https://github.com/hcoona/three/issues/2078)
+- When adding a second runtime trace driver, for example for `CausalStream` or
+  `EpochLifecycle`, consolidate the C# driver under `tests/private/app/lite-agensh/`.
+  [Shared test host and subprocess checks (#2079)](https://github.com/hcoona/three/issues/2079)
+
 ### Scope and trusted operations
 
 The abstract model uses bounded histories, unit cost observations and explicit
@@ -112,16 +166,22 @@ nano-AIU deltas within its representation and preserves indeterminate spend.
 The TLAPS safety theorems quantify over their stated parameters. The temporal
 progress results run under the finite TLC configurations. The SQLite adapter,
 Git, OS kernel, native SDK, compiler, PAL translation and proof backends lie
-in the trusted boundary for their respective results. The SQL projections
-and protocol-to-adapter correspondence above are supported by code review
-and executable scenarios. Live native evidence belongs to the separate
+in the trusted boundary for their respective results. The five traces sample
+one fast-forward proposal, two controlled peers and a killed evaluator on
+Linux. Divergent merges, arbitrary interleavings, power loss, Windows process
+death and cross-component liveness need their own evidence. Live native
+evidence belongs to the separate
 [operational audit](https://github.com/hcoona/three/issues/1552).
 
-The SDK's Roslyn parser supplies the C# syntax tree. The bridge accepts the scalar Boolean, comparison and
-integer operations used in the PAL predicates and emits the corresponding
-TLA+ relations. It rejects unknown syntax. Review it together with the
-[PAL-CS translation](https://github.com/FStarLang/pal-csharp/blob/68787f0d828dea85434e6ff75eab0c19f3fa17dc/doc/translation.md)
-when extending the kernel beyond this fragment. The selected F\* release
-includes Pulse. The compiled scalar fragment uses its standard integer and
-Boolean operations. PAL's full upstream suite, including features that require
-its source-built F\* configuration, is outside the application proof run.
+The previous generated scalar-to-model lemmas have been retired. The twelve
+TLAPS modules establish model-level safety and refinement. SQLite transactions
+and runtime admission and publication predicates are covered by the scenarios
+and, for the workspace paths above, finite trace witnesses. A proof covering
+every execution of the C# runtime remains open.
+
+The replay consumes independent observations from multiple processes. We tried
+the same NDJSON with the pinned TlaLink document reader. It requires its own
+trace envelope; a semantic comparison in TlaLink would also need a binding and
+capture integration. Reusing the locked TLC and workspace actions keeps that
+additional integration outside the application.
+[TlaLink trace document](https://github.com/microsoft/tlalink/blob/22d301426a5feb3ff53e47445dc669e1853345ea/src/tlalink/Common/TraceContracts.cs#L16-L28)

@@ -260,15 +260,14 @@ internal sealed class EpochState(RunContext run)
                 ) == 1;
             bool costsKnown =
                 db.Number("SELECT count(*) FROM session_meters WHERE exec_state='Unmeasured'") == 0;
+            var meter = ReadMeter(db);
             if (
-                !Transitions.CanDispatch(
-                    state.Phase == "Open",
-                    run.Now < state.Deadline,
-                    channelReady,
-                    costsKnown,
-                    ReadMeter(db),
-                    run.Config.AllowanceNano
-                )
+                state.Phase != "Open"
+                || run.Now >= state.Deadline
+                || !channelReady
+                || !costsKnown
+                || meter < 0
+                || meter >= run.Config.AllowanceNano
             )
                 return null;
             var high = db.Number("SELECT MAX(seq) FROM causal_log");
@@ -367,8 +366,11 @@ internal sealed class EpochState(RunContext run)
                 if (Charge(db, turn.Session, reading))
                     db.Execute(
                         """
-                        UPDATE peers SET base_cursor=delivered_through(base_cursor,turn_snap,1),
-                            imm_cursor=delivered_through(imm_cursor,inflight_imm,1),
+                        UPDATE peers SET
+                            base_cursor=CASE WHEN base_cursor>=0 AND turn_snap>=base_cursor
+                                             THEN turn_snap ELSE -1 END,
+                            imm_cursor=CASE WHEN imm_cursor>=0 AND inflight_imm>=imm_cursor
+                                            THEN inflight_imm ELSE -1 END,
                             turn_snap=-1,needs_bootstrap=0 WHERE peer=$1
                         """,
                         peer
