@@ -395,7 +395,7 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
-    [DataRow("eng/scripts/check_workflow_delivery_models.py", false)]
+    [DataRow("eng/scripts/check_workflow_delivery_models.py", true)]
     [DataRow("eng/scripts/tla.py", true)]
     public void ModelRunnerAndSharedLauncherKeepTheirActualConsumers(string path, bool python)
     {

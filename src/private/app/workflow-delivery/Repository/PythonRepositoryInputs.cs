@@ -179,7 +179,11 @@ internal static class PythonRepositoryInputs
             path is "eng/scripts/tla.py" or "eng/linter/TlaSanyCheck.java" or
                 "renovate.json") ||
         (target == "tests/eng/test_check_workflow_delivery_models.py" &&
-            path == "eng/scripts/check_workflow_delivery_models.py") ||
+            (path == "eng/scripts/check_workflow_delivery_models.py" ||
+                path.StartsWith("src/private/app/workflow-delivery/docs/design/models/",
+                    StringComparison.Ordinal) &&
+                (path.EndsWith(".tla", StringComparison.Ordinal) ||
+                    path.EndsWith(".cfg", StringComparison.Ordinal)))) ||
         (target == "tests/eng/test_alloy_tools.py" && path == "eng/scripts/alloy.py") ||
         (target == "tests/eng/test_release_triage.py" &&
             (path is "eng/scripts/release_triage.py" or ".github/workflows/release-triage.yml" or

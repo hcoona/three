@@ -63,21 +63,83 @@ def test_configured_models_and_documented_controls_exist():
 
 
 def test_run_tlc_forwards_explicit_timeout(monkeypatch: pytest.MonkeyPatch):
-    """run_tlc passes timeout=timeout_seconds to subprocess.run."""
+    """run_tlc starts an isolated session and forwards timeout to Popen."""
     checker = _load_checker()
     recorded: dict[str, object] = {}
 
-    def fake_run(cmd, **kwargs):
-        recorded["cmd"] = cmd
-        recorded["cwd"] = kwargs["cwd"]
-        recorded["timeout"] = kwargs["timeout"]
-        return subprocess.CompletedProcess(cmd, 0, stdout="")
+    class FakePopen:
+        pid = 4242
+        returncode = 0
 
-    monkeypatch.setattr(checker.subprocess, "run", fake_run)
+        def __init__(self, cmd, **kwargs):
+            recorded["cmd"] = cmd
+            recorded["cwd"] = kwargs["cwd"]
+            recorded["start_new_session"] = kwargs["start_new_session"]
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def communicate(self, timeout=None):
+            recorded["timeout"] = timeout
+            return ("Verified.", None)
+
+    monkeypatch.setattr(checker.subprocess, "Popen", FakePopen)
     result = checker.run_tlc("ReleaseComponentProtocol", "Release", 42.5)
     assert result.returncode == 0
+    assert result.stdout == "Verified."
     assert recorded["cwd"] == MODELS
     assert recorded["timeout"] == 42.5
+
+
+def test_run_tlc_terminates_and_reaps_process_tree_on_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """run_tlc kills the process group and reaps child output on timeout."""
+    checker = _load_checker()
+    events: list[tuple[object, ...]] = []
+
+    class FakePopen:
+        pid = 9876
+        returncode = -9
+
+        def __init__(self, cmd, **_kwargs):
+            self.cmd = cmd
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def communicate(self, timeout=None):
+            events.append(("communicate", timeout))
+            if timeout is not None:
+                raise subprocess.TimeoutExpired(self.cmd, timeout)
+            return ("", None)
+
+        def kill(self):
+            events.append(("kill",))
+
+    monkeypatch.setattr(checker.subprocess, "Popen", FakePopen)
+    if checker.os.name == "posix":
+        monkeypatch.setattr(
+            checker.os,
+            "killpg",
+            lambda pid, sig: events.append(("killpg", pid, sig)),
+        )
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        checker.run_tlc("ReleaseComponentProtocol", "Release", 1.5)
+
+    assert events[0] == ("communicate", 1.5)
+    if checker.os.name == "posix":
+        assert events[1] == ("killpg", 9876, checker.signal.SIGKILL)
+    else:
+        assert events[1] == ("kill",)
+    assert events[2] == ("communicate", None)
 
 
 def test_check_models_accepts_positive_and_named_negative_controls(

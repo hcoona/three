@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -108,30 +110,45 @@ def default_jobs() -> int:
     return min(DEFAULT_MAX_JOBS, max(1, os.cpu_count() or 1))
 
 
+def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
+    if os.name == "posix":
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    else:
+        proc.kill()
+
+
 def run_tlc(
     module: str,
     config: str,
     timeout_seconds: float = DEFAULT_TLC_TIMEOUT_SECONDS,
 ) -> subprocess.CompletedProcess[str]:
     """Run one isolated single-worker TLC invocation."""
-    return subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "eng/scripts/tla.py"),
-            "tlc",
-            "-workers",
-            "1",
-            "-config",
-            f"{config}.cfg",
-            f"{module}.tla",
-        ],
+    cmd = [
+        sys.executable,
+        str(ROOT / "eng/scripts/tla.py"),
+        "tlc",
+        "-workers",
+        "1",
+        "-config",
+        f"{config}.cfg",
+        f"{module}.tla",
+    ]
+    with subprocess.Popen(
+        cmd,
         cwd=MODELS,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        check=False,
-        timeout=timeout_seconds,
-    )
+        start_new_session=(os.name == "posix"),
+    ) as proc:
+        try:
+            stdout, _ = proc.communicate(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            _terminate_process_tree(proc)
+            proc.communicate()
+            raise
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout=stdout)
 
 
 def _evaluate_check(

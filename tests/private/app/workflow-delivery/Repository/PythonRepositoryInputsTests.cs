@@ -259,6 +259,8 @@ public sealed class PythonRepositoryInputsTests
     [DataRow("tests/eng/test_tla_tools.py", "eng/scripts/tla.py")]
     [DataRow("tests/eng/test_check_workflow_delivery_models.py",
         "eng/scripts/check_workflow_delivery_models.py")]
+    [DataRow("tests/eng/test_check_workflow_delivery_models.py",
+        "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorCompletionOracle.cfg")]
     [DataRow("tests/eng/test_alloy_tools.py", "eng/scripts/alloy.py")]
     [DataRow("tests/eng/test_tla_tools.py", "eng/linter/TlaSanyCheck.java")]
     [DataRow("tests/eng/test_tla_tools.py", "renovate.json")]

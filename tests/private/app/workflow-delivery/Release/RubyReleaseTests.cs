@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.Json;
+using WorkflowDelivery.Core;
 using WorkflowDelivery.Destinations;
+using WorkflowDelivery.Engine.Release;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
 
@@ -165,25 +167,41 @@ public sealed class RubyReleaseTests(TestContext context)
             _ => throw new AssertFailedException(value),
         };
 
+        PublicationBinding primaryBinding =
+            ((IDestinationAdapter)ReleaseAdapters.Ruby).BindPublication(preparation);
         int count = 0;
         foreach (string[] row in DeliveryModelOracle.Rows("OfficialAnchorCompletionOracle"))
         {
             if (row is not [var name, var primaryCase, var anchorCase, var combinedSat,
-                var _, var anchorSat, var attempted])
+                var primarySat, var anchorSat, var attempted])
                 throw new AssertFailedException("Incomplete official anchor completion row.");
             count++;
             ReleaseObservationResult primaryInitial = PrimaryInitial(primaryCase);
+            ReleaseObservationResult? primaryFinal = PrimaryFinal(primaryCase);
+            ReleasePublicationResult? primaryPub = PrimaryPublication(primaryCase, primaryInitial);
             ReleaseObservationResult anchorInitial = AnchorInitial(anchorCase);
             ReleaseCompletionResult report = ReleaseEngine.Complete(
                 ReleaseAdapters.Ruby,
                 preparation,
                 primaryInitial,
-                PrimaryFinal(primaryCase),
-                PrimaryPublication(primaryCase, primaryInitial),
+                primaryFinal,
+                primaryPub,
                 anchorInitial,
                 AnchorFinal(anchorCase),
                 AnchorPublication(anchorCase, anchorInitial));
 
+            PublicationContext primaryContext = PublicationWindow.Bind(
+                primaryBinding.Profile,
+                primaryBinding.Project(primaryInitial),
+                primaryPub is null ? null : primaryBinding.Record(primaryPub, false));
+            PublicationVerdict primaryVerdict = PublicationWindow.Complete(
+                primaryContext,
+                primaryFinal is null ? null : primaryBinding.Project(primaryFinal),
+                knownNonStart: !ReleaseEngine.AnchorObservationProceeds(
+                    primarySubject, anchorInitial));
+
+            Assert.AreEqual(ExpectedState(primarySat),
+                ReleaseCompletion.Wire(primaryVerdict.State), name);
             Assert.AreEqual(ExpectedState(combinedSat), report.Outcome.State, name);
             Assert.AreEqual(ExpectedState(anchorSat), report.AnchorOutcome!.State, name);
             Assert.AreEqual(ExpectedAttempted(attempted), report.MutationAttempted, name);
