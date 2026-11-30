@@ -322,7 +322,8 @@ qualified packages and request/results, matching the existing workflow setting.
 This is a workflow default, not a new policy expiry or platform-retention proof.
 If required inputs expire or the effective platform limit cannot cover the chosen
 operation, that operation cannot continue. Optional diagnostics may expire sooner.
-A fresh original-revision recovery rebuilds; it does not need a permanent ledger.
+Rebuild-based recovery does not need a permanent ledger. Retained portable
+recovery requires the original qualified artifact to remain available.
 Keep registry/package serialization over required verification jobs, with native
 concurrency and without automatic live cancellation.
 

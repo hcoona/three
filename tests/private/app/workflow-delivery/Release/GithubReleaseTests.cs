@@ -1160,8 +1160,8 @@ public sealed class GithubReleaseTests(TestContext context)
                 DestinationBindings.GithubRelease(retained.Prepared, requireExisting: true),
                 context.CancellationToken);
             Assert.IsFalse(ReleaseEngine.MayEnterPublisher(portable, retained, absent));
-            ReleasePublicationResult refused = await ReleaseAdapters.GithubRelease.PublishAsync(retained, originals,
-                beforeDeletion, deleted.Destination(), context.CancellationToken);
+            ReleasePublicationResult refused = await ReleaseAdapters.GithubRelease.PublishAsync(
+                retained, originals, beforeDeletion, deleted.Destination(), context.CancellationToken);
             Assert.IsNotEmpty(refused.Errors);
             Assert.IsFalse(deleted.Requests.Any(request => request.Method == HttpMethod.Post));
         }
@@ -1172,7 +1172,8 @@ public sealed class GithubReleaseTests(TestContext context)
             recovery.Uploads.Select(upload => upload.Output).ToArray());
         ReleaseObservationResult final = await ObserveAsync(retained);
         Assert.AreEqual(ReleaseBusinessState.Satisfied,
-            ReleaseEngine.Complete(portable, retained, recoveryInitial, final, recovery).Outcome.State);
+            ReleaseEngine.Complete(portable, retained, recoveryInitial, final, recovery)
+                .Outcome.State);
         Assert.HasCount(7, github.Requests.Where(request => request.Method == HttpMethod.Post));
         CollectionAssert.AreEqual(live.Prepared.Files.Select(file => file.Name).ToArray(),
             github.Release.Assets.Select(asset => asset.Name).ToArray());

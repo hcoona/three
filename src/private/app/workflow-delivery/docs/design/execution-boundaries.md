@@ -130,6 +130,9 @@ are not identity. Trust successful native upload; the actual receiving consumer
 validates its download. Do not upload/download/re-admit every producer intermediate
 just to prove the platform accepted it. Package byte identity remains necessary
 for qualification and remote comparison even when native transport owns integrity.
+The [portable recovery ingress](release.md#recovery) checks an immutable artifact
+ID against its producing run and verifies the original byte set. Subsequent
+transfers use same-run IDs for the bound preparation and current control.
 
 Retain qualified files and required request/results for approval waits and the
 supported operation window within platform limits. Concrete durations are workflow

@@ -45,9 +45,9 @@ operation; no fallback version or execution suffix is invented. The
 static native version in place of the NBGV projection under the same rules.
 
 Use native deterministic build configuration, stable paths/timestamps and locked
-dependencies. Routine publication does not require a duplicate build. Same-input
-recovery must reproduce original bytes; different commits need not produce equal
-bytes merely because their product version is equal. Python source distributions
+dependencies. Routine publication does not require a duplicate build. A
+same-input recovery rebuild must reproduce the original bytes. Different commits
+need not produce equal bytes merely because their product version is equal. Python source distributions
 may need native static version materialization for Git-free downstream builds.
 
 Inspect normal native package output with maintained ecosystem tools/libraries.
