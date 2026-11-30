@@ -299,7 +299,27 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
+    public void CfDdnsUpdaterRequestUsesTheOfficialPortableDeclaration()
+    {
+        using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
+        fixture.Env["DRY_RUN"] = "false";
+        fixture.Env["GITHUB_RUN_ATTEMPT"] = "1";
+        fixture.Env["GITHUB_REF"] = "refs/heads/main";
+        fixture.Env["UNIT"] = "cf-ddns-updater";
+
+        fixture.Run("request");
+
+        ReleaseSubject subject = fixture.Subject();
+        Assert.AreEqual("src/public/app/cf-ddns-updater/workflow-delivery.release-unit.yml",
+            subject.Declaration);
+        Assert.AreEqual("official", subject.Channel);
+        Assert.IsNotNull(ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit.Portable);
+    }
+
+    [TestMethod]
     [DataRow("github-release", "refs/heads/feature", "image-occlusion-editor")]
+    [DataRow("github-release", "refs/heads/feature", "cf-ddns-updater")]
+    [DataRow("github-release-prerelease", "refs/heads/main", "cf-ddns-updater")]
     [DataRow("github-release-prerelease", "refs/tags/v1", "image-occlusion-editor")]
     [DataRow("github-release-prerelease", "refs/heads/feature", "another-app")]
     [DataRow("github-packages", "refs/heads/main", "image-occlusion-editor")]

@@ -19,7 +19,7 @@ is not an Official route.
 | Ruby            | RubyGems.org         | Smoke unit and `asciidoctor-latexmath`; live publication only from `refs/heads/main`         |
 | npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                              |
 | NuGet           | nuget.org            | The nine library product units only; live publication only from `refs/heads/main`            |
-| GitHub Releases | GitHub release       | `image-occlusion-editor` only; live publication only from `refs/heads/main`                  |
+| GitHub Releases | GitHub release       | `image-occlusion-editor` and `cf-ddns-updater`; live publication only from `refs/heads/main` |
 | Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
 | Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
 | Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
@@ -40,7 +40,7 @@ declared units, npm Official accepts only `hexo-renderer-asciidoc` live (leaving
 only the library units [registered for the product
 recipe](dotnet.md#concrete-nuget-release-integration) (rejecting Buddy-only
 `hcoona-release-smoke-github-packages`), GitHub Releases accepts
-`image-occlusion-editor` ([GitHub Release integration](github-release.md)), and
+`image-occlusion-editor` and `cf-ddns-updater` ([GitHub Release integration](github-release.md)), and
 browser stores accept Buddy only as `buddy-dry-run`. Adding another Official ref
 or Ruby, Python, npm, NuGet or GitHub Releases Official unit, another NuGet
 Official destination, or another browser-extension product or store updates the

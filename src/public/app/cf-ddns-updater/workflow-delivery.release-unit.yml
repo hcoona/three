@@ -1,5 +1,6 @@
 schema: workflow-delivery/v3/release-unit
 release-unit: cf-ddns-updater
+channels: [official]
 builds:
   - id: portable
     definition: dotnet/github-release-portable-aot-v1
