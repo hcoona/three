@@ -123,7 +123,7 @@ def test_gate_receives_only_these_same_run_artifacts():
 
 
 @pytest.mark.parametrize(
-    "caller", ["browser-store", "github", "npm", "nuget", "python", "ruby"]
+    "caller", ["browser-store", "npm", "nuget", "python", "ruby"]
 )
 def test_typed_refusal_reaches_only_live_verifier(caller):
     """Route live typed refusals only to verification."""
@@ -169,6 +169,63 @@ def test_typed_refusal_reaches_only_live_verifier(caller):
                 assert not condition(
                     job["if"], values, success=preflight == "success"
                 )
+
+
+@pytest.mark.parametrize(
+    ("job_results", "dry_run", "cancelled", "write_needed", "expected"),
+    [
+        (
+            ("success", "success"),
+            False,
+            False,
+            "false",
+            {"observe", "verify-result"},
+        ),
+        (
+            ("success", "success"),
+            False,
+            False,
+            "true",
+            {"observe", "publish", "verify-result"},
+        ),
+        (("failure", "skipped"), False, False, "", set()),
+        (("skipped", "skipped"), False, False, "", set()),
+        (("success", "failure"), False, False, "", {"observe"}),
+        (("success", "success"), True, False, "true", {"observe"}),
+        (("success", "success"), False, True, "true", set()),
+    ],
+    ids=[
+        "existing-release-is-exact",
+        "missing-assets",
+        "preparation-failed",
+        "preparation-skipped",
+        "observation-failed",
+        "dry-run",
+        "cancelled",
+    ],
+)
+def test_github_release_routes_prepared_result(
+    job_results, dry_run, cancelled, write_needed, expected
+):
+    """Gate GitHub Release jobs on the shared fresh or recovered preparation."""
+    jobs = yaml.safe_load(
+        (WORKFLOWS / "workflow-delivery-v3-github-release.yml").read_text()
+    )["jobs"]
+    prepared, observe = job_results
+    values = {
+        "cancelled": cancelled,
+        "inputs.dry-run": dry_run,
+        "needs.prepared.result": prepared,
+        "needs.observe.result": observe,
+        "needs.observe.outputs.write-needed": write_needed,
+    }
+    enabled = set()
+    for name in ("observe", "publish", "verify-result"):
+        job = jobs[name]
+        assert "prepared" in dependencies(job)
+        if condition(job["if"], values, success=False):
+            enabled.add(name)
+    assert enabled == expected
 
 
 @pytest.mark.parametrize("caller", ["browser-store", "npm", "python", "ruby"])

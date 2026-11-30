@@ -150,7 +150,9 @@ internal static class PythonRepositoryInputs
                  "hcoona-release-smoke-python"))) ||
         (target.StartsWith(AzureRoots[0] + "/", StringComparison.Ordinal) && Azure(path)) ||
         (target == "tests/eng/test_general_ci_workflow.py" &&
-            (path == ".github/workflows/workflow-delivery-v3-nuget-reproducibility.yml" ||
+            (path is ".github/workflows/workflow-delivery-v3-nuget-reproducibility.yml" or
+                ".github/workflows/renovate.yml" or ".github/actions/setup-renovate/action.yml" or
+                "eng/renovate/.npmrc" ||
              BuddyGuardInputs.Contains(path, StringComparer.Ordinal))) ||
         (target == "tests/eng/test_typos_config.py" && path == ".typos.toml") ||
         (target == "tests/eng/test_node_release_schedule.py" &&
@@ -163,11 +165,8 @@ internal static class PythonRepositoryInputs
             path is ".github/workflows/workflow-delivery-v3-browser-store-release.yml" or
                 "global.json") ||
         (target == "tests/eng/test_official_anchor_gate.py" &&
-            path is ".github/workflows/workflow-delivery-v3-anchor-gate.yml" or
-                ".github/workflows/workflow-delivery-v3-npm-release.yml" or
-                ".github/workflows/workflow-delivery-v3-python-release.yml" or
-                ".github/workflows/workflow-delivery-v3-ruby-release.yml" or
-                ".github/workflows/workflow-delivery-v3-browser-store-release.yml") ||
+            (path == ".github/workflows/workflow-delivery-v3-anchor-gate.yml" ||
+             IsReleaseCallerWorkflow(path))) ||
         (target == "tests/eng/test_release_batch_dispatch.py" &&
             (path == "eng/scripts/release_batch_dispatch.py" || IsReleaseCallerWorkflow(path) ||
              IsReleaseUnitDeclaration(path))) ||
