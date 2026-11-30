@@ -58,10 +58,9 @@ internal sealed class GithubReleaseDestination(HttpClient client, string credent
             (status, body) = await github.MetadataAsync("release",
                 new(Api + "/releases/tags/" + Escape(tag)));
             if (status == 404)
-                return prepared.RequireExisting
-                    ? Result(ReleaseFileState.Conflict, ReleaseCheckStatus.Failed)
-                    : Result(ReleaseFileState.Absent, ReleaseCheckStatus.Passed,
-                        ContainerPresence.Missing);
+                return Result(ReleaseFileState.Absent, prepared.RequireExisting
+                    ? ReleaseCheckStatus.Failed : ReleaseCheckStatus.Passed,
+                    ContainerPresence.Missing);
             DestinationHttpSession.RequireOk(status);
             using JsonDocument releaseDocument = StrictJson.Parse(body);
             JsonElement release = releaseDocument.RootElement;
