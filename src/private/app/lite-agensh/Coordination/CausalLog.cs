@@ -80,8 +80,8 @@ internal static class CausalLog
     internal static void FenceAll(Db db) =>
         db.Execute(
             """
-            UPDATE peers SET chan_token=fence_channel(chan_token),turn_snap=-1,
-                inflight_imm=delivered_through(imm_cursor,inflight_imm,0)
+            UPDATE peers SET chan_token=CASE WHEN chan_token>0 THEN -chan_token ELSE chan_token END,
+                turn_snap=-1, inflight_imm=CASE WHEN imm_cursor>=0 THEN imm_cursor ELSE -1 END
             """
         );
 }

@@ -68,16 +68,6 @@ internal sealed class RunStore(string directory, string runId)
         try
         {
             connection.Open();
-            connection.CreateFunction<long, long>(
-                "fence_channel",
-                Transitions.Fence,
-                isDeterministic: true
-            );
-            connection.CreateFunction<long, long, bool, long>(
-                "delivered_through",
-                Transitions.DeliveredThrough,
-                isDeterministic: true
-            );
             return connection;
         }
         catch

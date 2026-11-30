@@ -23,7 +23,7 @@ internal sealed class Collaboration(RunContext run)
                     "SELECT chan_token FROM peers WHERE peer=$1 AND turn_snap>=0",
                     actor
                 );
-                if (!Transitions.CanDeliver(expected > 0, expected, token))
+                if (expected <= 0 || expected != token)
                     throw new RunError("stale", "This helper has no active turn.");
             }
             else
