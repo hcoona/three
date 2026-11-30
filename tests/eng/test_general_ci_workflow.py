@@ -1566,6 +1566,49 @@ def test_renovate_compat_shares_the_credential_free_runtime(
     }
 
 
+def test_renovate_compat_runs_the_scheduled_nbgv_preflight(workflow):
+    """CI exercises the full-history metadata preflight before merge."""
+    job = workflow["jobs"]["renovate-compat"]
+    scheduled = _workflow("renovate")["jobs"]["renovate"]
+    name = "Verify NBGV metadata in full clone"
+    check = next(step for step in job["steps"] if step["name"] == name)
+    preflight = next(
+        step for step in scheduled["steps"] if step["name"] == name
+    )
+    command = "bash eng/renovate/verify-nbgv-python.sh"
+    assert check["run"] == preflight["run"] == command
+    _assert_checkout(job, full_history=True)
+    assert _action(job, "actions/setup-dotnet")["with"]["global-json-file"] == (
+        "global.json"
+    )
+    assert _action(job, "astral-sh/setup-uv")["with"]["version"] == (
+        "${{ steps.tools.outputs.uv }}"
+    )
+    assert preflight["working-directory"] == (
+        "${{ env.RENOVATE_BASE_DIR }}/repos/github/${{ github.repository }}"
+    )
+    token = _action(scheduled, "actions/create-github-app-token")
+    assert scheduled["steps"].index(preflight) < scheduled["steps"].index(token)
+
+
+def test_renovate_verifies_python_metadata_after_dotnet_sdk_bumps():
+    """Only root compiler SDK upgrades opt in to the Python metadata check."""
+    config = json.loads((REPO_ROOT / "renovate.json").read_text())
+    tasks = [
+        rule
+        for rule in config["packageRules"]
+        if any(
+            command.endswith(" -VerifyPythonMetadata")
+            for command in rule.get("postUpgradeTasks", {}).get("commands", [])
+        )
+    ]
+    (sdk_rule,) = tasks
+    assert sdk_rule["matchManagers"] == ["nuget"]
+    assert sdk_rule["matchFileNames"] == ["global.json"]
+    assert sdk_rule["matchDepTypes"] == ["dotnet-sdk"]
+    assert sdk_rule["postUpgradeTasks"]["executionMode"] == "branch"
+
+
 @pytest.mark.parametrize(
     ("engine", "succeeds"),
     [

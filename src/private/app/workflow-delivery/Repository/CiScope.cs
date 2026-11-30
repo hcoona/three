@@ -409,9 +409,17 @@ internal static partial class CiScope
     // Renovate's configuration, runtime and dedicated workflow.
     private static bool RenovateInput(string path) =>
         path == RenovateConfiguration || path == RenovateWorkflow ||
-        path == "eng/scripts/locked_tool_versions.py" ||
+        path is "eng/scripts/locked_tool_versions.py" or
+            "eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1" ||
         Under(path, ".github/renovate") || Under(path, ".github/actions/setup-renovate") ||
         Under(path, "eng/renovate");
+
+    // The compatibility gate resolves Python workspace metadata with the selected SDK.
+    private static bool RenovateMetadataInput(string path) =>
+        path is "global.json" or ".config/dotnet-tools.json" or "nuget.config" or
+            "uv.lock" or ".python-version" or "version.json" or Azure + "/version.json" ||
+        Name(path) is "pyproject.toml" or "uv.toml" ||
+        Under(path, "src/public/lib/nbgv-python/src");
 
     internal static ModelChecks DeliveryModelInput(string path)
     {
@@ -459,7 +467,7 @@ internal static partial class CiScope
         if (Under(path, Scholarly) ||
             path.StartsWith(".agents/skills/scholarly-", StringComparison.Ordinal) ||
             path is "apm.yml" or "apm.lock.yaml") jobs.Add("scholarly");
-        if (RenovateInput(path)) jobs.Add("renovate");
+        if (RenovateInput(path) || RenovateMetadataInput(path)) jobs.Add("renovate");
         return jobs.ToArray();
     }
 

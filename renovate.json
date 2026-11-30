@@ -169,14 +169,14 @@
       "automerge": true
     },
     {
-      "description": "global.json is the .NET SDK authority. Skip the native NuGet restore, which would run with the old SDK under rollForward disable; the post-upgrade task installs the new SDK, refreshes mise.lock and restores .NET lockfiles.",
+      "description": "global.json is the .NET SDK authority. Skip the native NuGet restore, which would run with the old SDK under rollForward disable. The post-upgrade task installs the new SDK, verifies NBGV-backed Python metadata, and refreshes mise.lock and .NET lockfiles.",
       "matchManagers": ["nuget"],
       "matchFileNames": ["global.json"],
       "matchDepTypes": ["dotnet-sdk"],
       "skipArtifactsUpdate": true,
       "postUpgradeTasks": {
         "commands": [
-          "pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1"
+          "pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1 -VerifyPythonMetadata"
         ],
         "fileFilters": ["mise.lock", "global.json", "**/packages.lock.json"],
         "executionMode": "branch"

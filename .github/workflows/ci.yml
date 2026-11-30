@@ -282,18 +282,36 @@ jobs:
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
 
-      - name: Read committed Node version
+      - name: Read committed Node and uv versions
         id: tools
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        run: python3 eng/scripts/locked_tool_versions.py node >> "$GITHUB_OUTPUT"
+        run: python3 eng/scripts/locked_tool_versions.py node uv >> "$GITHUB_OUTPUT"
 
       - name: Set up and validate Renovate
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: ./.github/actions/setup-renovate
         with:
           repository-node: ${{ steps.tools.outputs.node }}
+
+      - name: Set up .NET SDK
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Set up uv
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ steps.tools.outputs.uv }}
+          enable-cache: false
+
+      - name: Verify NBGV metadata in full clone
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        run: bash eng/renovate/verify-nbgv-python.sh
 
       - name: Reject canceled validation
         if: cancelled()

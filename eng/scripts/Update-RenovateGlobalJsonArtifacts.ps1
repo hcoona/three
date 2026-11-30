@@ -10,6 +10,7 @@
     SDK selection as an idiomatic version file. After Renovate's native NuGet
     manager updates global.json, this script refreshes the mise.lock .NET SDK
     entry through 'mise lock dotnet' and refreshes the .NET package lock files.
+    For SDK upgrades it also verifies Python workspace metadata with the new SDK.
 #>
 
 [CmdletBinding()]
@@ -20,7 +21,9 @@ param(
 
     [string]$RestoreProject = "dirs.proj",
 
-    [switch]$SkipRestore
+    [switch]$SkipRestore,
+
+    [switch]$VerifyPythonMetadata
 )
 
 Set-StrictMode -Version Latest
@@ -72,7 +75,9 @@ function Invoke-DotNetRestoreWithoutSensitiveEnvironment {
         [string]$MiseLockPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$ExpectedMiseLockContent
+        [string]$ExpectedMiseLockContent,
+
+        [switch]$VerifyPythonMetadata
     )
 
     $sensitiveNames = Get-ChildItem Env: |
@@ -96,10 +101,15 @@ function Invoke-DotNetRestoreWithoutSensitiveEnvironment {
         throw "Expected dotnet SDK version '$ExpectedSdkVersion', but found '$actualSdkVersion'."
     }
 
+    if ($VerifyPythonMetadata) {
+        mise install --locked uv
+        mise exec --locked dotnet uv -- bash eng/renovate/verify-nbgv-python.sh
+    }
+
     & mise exec --locked dotnet -- dotnet restore $Project --force-evaluate -p:RestoreLockedMode=false
     $miseLockContentAfterRestore = Get-Content -Path $MiseLockPath -Raw
     if ($miseLockContentAfterRestore -ne $ExpectedMiseLockContent) {
-        throw "dotnet restore changed '$MiseLockPath' after installing exact .NET SDK '$ExpectedSdkVersion'."
+        throw "Artifact preparation changed '$MiseLockPath' after installing exact .NET SDK '$ExpectedSdkVersion'."
     }
 }
 
@@ -134,5 +144,5 @@ mise lock dotnet
 
 if (-not $SkipRestore) {
     $expectedMiseLockContent = Get-Content -Path $MiseLockPath -Raw
-    Invoke-DotNetRestoreWithoutSensitiveEnvironment -Project $RestoreProject -ExpectedSdkVersion $dotNetSdkVersion -MiseLockPath $MiseLockPath -ExpectedMiseLockContent $expectedMiseLockContent
+    Invoke-DotNetRestoreWithoutSensitiveEnvironment -Project $RestoreProject -ExpectedSdkVersion $dotNetSdkVersion -MiseLockPath $MiseLockPath -ExpectedMiseLockContent $expectedMiseLockContent -VerifyPythonMetadata:$VerifyPythonMetadata
 }
