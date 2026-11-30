@@ -106,7 +106,8 @@ internal static class ReleaseJobInputs
             ReleaseSubject original = retained.Prepared.Subject;
             subject = subject with
             {
-                Revision = original.Revision, SelectedRef = original.SelectedRef,
+                Revision = original.Revision,
+                SelectedRef = original.SelectedRef,
             };
             if (subject != original || retained.RecoverySource != (intake ? null : recovery))
                 throw new InvalidDataException("Transferred portable recovery subject mismatch.");
