@@ -53,6 +53,7 @@ internal static class DestinationBindings
             {
                 "npmjs" => $"{NpmReleaseUnit.UnscopedName(file.Name)}-{file.Version}.tgz",
                 "pypi" => Path.GetFileName(file.Path),
+                "nugetorg" => Path.GetFileName(file.Path),
                 "rubygems" => $"{file.Name}-{file.Version}.gem",
                 _ => throw new InvalidDataException(
                     "This destination has no GitHub Release anchor."),

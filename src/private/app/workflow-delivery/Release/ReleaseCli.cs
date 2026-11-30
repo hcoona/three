@@ -56,8 +56,8 @@ internal static class ReleaseCli
             if (result.Errors.Length != 0 || result.Prepared.Files.Length == 0) return 1;
             adapter.ValidatePreparation(result);
             if (overrides?.Prepare is null &&
-                action is "prepare-npm" or "prepare-python" or "prepare-ruby" or
-                    "prepare-browser-store" &&
+                (action is "prepare-npm" or "prepare-python" or "prepare-ruby" or
+                    "prepare-browser-store" || result.Prepared.Subject.Destination == "nugetorg") &&
                 result.Prepared.Subject.Channel == "official" &&
                 result.Prepared.Anchor is null)
                 throw new InvalidDataException(
@@ -144,13 +144,13 @@ internal static class ReleaseCli
             ("observe-github-anchor", [var prepPath, var originals, var anchorOutputPath]) =>
                 ObserveGithubAnchor(prepPath, originals, anchorOutputPath, overrides),
             ("may-publish-github-anchor", [var prepPath, var primaryObsPath, var anchorObsPath,
-                var primaryPubPath]) =>
+                var primaryPubPath, .. var verified]) when verified.Length <= 1 =>
                 MayPublishGithubAnchor(
-                    prepPath, primaryObsPath, anchorObsPath, primaryPubPath, output),
+                    prepPath, primaryObsPath, anchorObsPath, primaryPubPath, verified, output),
             ("publish-github-anchor", [var prepPath, var originals, var primaryObsPath,
-                var anchorObsPath, var primaryPubPath]) =>
-                PublishGithubAnchor(prepPath, originals, primaryObsPath, anchorObsPath,
-                    primaryPubPath, output, overrides),
+                var anchorObsPath, var primaryPubPath, .. var verified])
+                when verified.Length <= 1 => PublishGithubAnchor(prepPath, originals,
+                    primaryObsPath, anchorObsPath, primaryPubPath, verified, output, overrides),
             ("observe-browser-store", [var prepPath, var originals]) =>
                 ObserveBrowserStore(prepPath, originals, output, overrides),
             ("publish-browser-store", [var prepPath, var originals, var initialObsPath]) =>
@@ -492,7 +492,7 @@ internal static class ReleaseCli
     }
 
     private static int MayPublishGithubAnchor(string preparationPath, string primaryObsPath,
-        string anchorObsPath, string primaryPubPath, TextWriter output)
+        string anchorObsPath, string primaryPubPath, string[] verified, TextWriter output)
     {
         ReleasePreparationResult preparation = Preparation(preparationPath);
         ReleaseSubject subject = preparation.Prepared.Subject;
@@ -504,13 +504,15 @@ internal static class ReleaseCli
             Observation(anchorObsPath));
         bool permitted = missing && ReleaseEngine.AnchorAllowed(PrimaryAdapterFor(subject),
             preparation, Observation(primaryObsPath),
-            ReadOptional(primaryPubPath, TransferJson.Default.ReleasePublicationResult));
+            ReadOptional(primaryPubPath, TransferJson.Default.ReleasePublicationResult),
+            ReadOptional(verified.SingleOrDefault() ?? "-",
+                TransferJson.Default.ReleaseObservationResult));
         output.WriteLine(permitted ? "true" : "false");
         return 0;
     }
 
     private static int PublishGithubAnchor(string preparationPath, string originals,
-        string primaryObsPath, string anchorObsPath, string primaryPubPath,
+        string primaryObsPath, string anchorObsPath, string primaryPubPath, string[] verified,
         TextWriter output, ReleaseCliOverrides? overrides)
     {
         ReleasePreparationResult preparation = Preparation(preparationPath);
@@ -519,7 +521,8 @@ internal static class ReleaseCli
         ReleasePublicationResult? primaryPublication = ReadOptional(primaryPubPath,
             TransferJson.Default.ReleasePublicationResult);
         ReleaseEngine.RequireAnchorAllowed(primaryAdapter, preparation, primaryInitial,
-            primaryPublication);
+            primaryPublication, ReadOptional(verified.SingleOrDefault() ?? "-",
+                TransferJson.Default.ReleaseObservationResult));
         PreparedGithubAnchor anchor = preparation.Prepared.Anchor!;
         ReleasePreparationResult anchorPrep = ReleaseAdapters.AnchorPreparation(preparation);
         ReleaseObservationResult anchorInitial = Observation(anchorObsPath);

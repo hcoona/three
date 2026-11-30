@@ -107,6 +107,7 @@ jobs:
       packages: read
     outputs:
       write-needed: ${{ steps.state.outputs.write-needed }}
+      anchor-write-needed: ${{ steps.state.outputs.anchor-write-needed }}
       observation-id: ${{ steps.retain.outputs.artifact-id }}
     steps:
       - &control
@@ -152,13 +153,24 @@ jobs:
           if ($LASTEXITCODE -notin @(0, 1) -or ($LASTEXITCODE -eq 1 -and $env:DRY_RUN -eq 'true')) { exit $LASTEXITCODE }
           if ($LASTEXITCODE -eq 1) { Set-Content -LiteralPath "$env:RUNNER_TEMP/primary-observation-refused" -Value '1' }
           exit 0
+      - name: Observe GitHub Release anchor
+        if: inputs.registry == 'nugetorg'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" "$env:RUNNER_TEMP/observation/anchor-observation.json"
+          if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
+          if ($LASTEXITCODE -eq 1) { Set-Content -LiteralPath "$env:RUNNER_TEMP/anchor-observation-refused" -Value '1' }
+          exit 0
       - name: Describe native state and dry-run writes
         id: state
         run: |
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs nuget state
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($env:DRY_RUN -eq 'true') {
-            mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release describe-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" > "$env:RUNNER_TEMP/observation/dry-run.json"
+            $anchor = "$env:RUNNER_TEMP/observation/anchor-observation.json"
+            if (-not (Test-Path -LiteralPath $anchor)) { $anchor = '-' }
+            mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release describe-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" $anchor > "$env:RUNNER_TEMP/observation/dry-run.json"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
             Get-Content -LiteralPath "$env:RUNNER_TEMP/observation/dry-run.json" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
@@ -261,6 +273,103 @@ jobs:
           if-no-files-found: error
           retention-days: 45
           overwrite: false
+  anchor-gate:
+    needs: [prepare, observe, publish-nugetorg]
+    if: >-
+      always() && !cancelled() && inputs.registry == 'nugetorg' && inputs.dry-run == false &&
+      needs.prepare.result == 'success' && needs.observe.result == 'success' &&
+      needs.publish-nugetorg.result != 'cancelled' && needs.observe.outputs.anchor-write-needed == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      permitted: ${{ steps.gate.outputs.permitted }}
+      proof-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - *control
+      - *prepared
+      - *initial-observation
+      - &nugetorg-publication
+        name: Download nuget.org publication by immutable artifact ID
+        if: needs.publish-nugetorg.outputs.publication-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.publish-nugetorg.outputs.publication-id }}
+          path: ${{ runner.temp }}/publication
+          digest-mismatch: error
+      - *runtime
+      - *install
+      - name: Verify the nuget.org coordinate before granting repository write access
+        id: gate
+        run: |
+          $publication = "$env:RUNNER_TEMP/publication/publication.json"
+          if (-not (Test-Path -LiteralPath $publication)) { $publication = '-' }
+          $proof = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/anchor-proof"
+          $verified = Join-Path $proof.FullName 'nugetorg.json'
+          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $publication > $verified
+          if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
+
+          $permitted = mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release may-publish-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/observation/anchor-observation.json" $publication $verified
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "permitted=$permitted" | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
+      - name: Retain request-bound nuget.org verification
+        id: retain
+        if: steps.gate.outputs.permitted == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nuget-anchor-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/anchor-proof
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+  publish-github-anchor:
+    needs: [prepare, observe, publish-nugetorg, anchor-gate]
+    if: always() && !cancelled() && needs.anchor-gate.result == 'success' && needs.anchor-gate.outputs.permitted == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    concurrency:
+      group: ${{ format('workflow-delivery-github-release-{0}', inputs.unit) }}
+      cancel-in-progress: false
+    outputs:
+      anchor-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - *control
+      - *prepared
+      - *initial-observation
+      - *nugetorg-publication
+      - name: Download nuget.org verification by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.anchor-gate.outputs.proof-id }}
+          path: ${{ runner.temp }}/anchor-proof
+          digest-mismatch: error
+      - *runtime
+      - *install
+      - name: Receive transferred preparation
+        run: |
+          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs nuget receive anchor-publication
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish GitHub Release anchor after nuget.org verification
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $publication = "$env:RUNNER_TEMP/publication/publication.json"
+          if (-not (Test-Path -LiteralPath $publication)) { $publication = '-' }
+          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release publish-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/observation/anchor-observation.json" $publication "$env:RUNNER_TEMP/anchor-proof/nugetorg.json" > "$env:RUNNER_TEMP/anchor-publication/publication.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain actual anchor publication results
+        id: retain
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: nuget-anchor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/anchor-publication
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
   verify-result:
     if: always() && !cancelled() && inputs.dry-run == false && needs.prepare.result == 'success' && needs.observe.result == 'success'
     needs:
@@ -268,9 +377,10 @@ jobs:
       - observe
       - publish-github-packages
       - publish-nugetorg
+      - publish-github-anchor
     runs-on: windows-2022
     # nuget.org validation can delay visibility of an accepted upload for several minutes.
-    timeout-minutes: 35
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
@@ -291,6 +401,13 @@ jobs:
           artifact-ids: ${{ needs.publish-github-packages.outputs.publication-id || needs.publish-nugetorg.outputs.publication-id }}
           path: ${{ runner.temp }}/publication
           digest-mismatch: error
+      - name: Download anchor publication by immutable artifact ID
+        if: needs.publish-github-anchor.outputs.anchor-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.publish-github-anchor.outputs.anchor-id }}
+          path: ${{ runner.temp }}/anchor-publication
+          digest-mismatch: error
       - name: Verify registry coordinate and original bytes
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -301,7 +418,16 @@ jobs:
           # A handled conflicting or unknown observation remains typed completion input.
           if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
 
-          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release complete-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/verification/final.json" $publication > "$env:RUNNER_TEMP/verification/outcome.json"
+          $anchorArguments = @()
+          if ($env:DESTINATION -eq 'nugetorg') {
+            $anchorFinal = "$env:RUNNER_TEMP/verification/anchor-final.json"
+            mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $anchorFinal
+            if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
+            $anchorReceipt = "$env:RUNNER_TEMP/anchor-publication/publication.json"
+            if (-not (Test-Path -LiteralPath $anchorReceipt)) { $anchorReceipt = '-' }
+            $anchorArguments = @("$env:RUNNER_TEMP/observation/anchor-observation.json", $anchorFinal, $anchorReceipt)
+          }
+          mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release complete-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/verification/final.json" $publication @anchorArguments > "$env:RUNNER_TEMP/verification/outcome.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Show actual available business results
         if: always()

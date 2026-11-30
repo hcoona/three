@@ -9,7 +9,7 @@ namespace WorkflowDelivery.Release;
 internal static partial class ReleaseChangelog
 {
     internal static string Extract(string markdown, string version, string revision,
-        string repositoryPath)
+        string repositoryPath, bool allowLatestForPrerelease = false)
     {
         if (string.IsNullOrWhiteSpace(version))
             throw new InvalidDataException("Missing release changelog version.");
@@ -23,6 +23,8 @@ internal static partial class ReleaseChangelog
             string.Equals(section.Id, version, StringComparison.Ordinal));
         if (targetIndex < 0 && !stable)
             targetIndex = sections.FindIndex(section => IsUnreleased(section.Id));
+        if (targetIndex < 0 && !stable && allowLatestForPrerelease)
+            targetIndex = sections.FindIndex(section => section.Id is not null);
         if (targetIndex < 0)
             throw new InvalidDataException(
                 $"Missing required CHANGELOG.md section for {version} in {repositoryPath}.");

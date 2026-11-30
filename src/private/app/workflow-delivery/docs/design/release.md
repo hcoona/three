@@ -113,7 +113,7 @@ Stable versions require an explicit non-empty `## [<version>]` section;
 prereleases accept `## [<version>]` and fall back to a non-empty
 `## [Unreleased]` section, appending at most one immediately preceding released
 version section when present. Across the adopted Official package and
-browser-store ecosystems (`Python`, `npm`, `Ruby` and `BrowserStore`), Official
+browser-store ecosystems (`NuGet`, `Python`, `npm`, `Ruby` and `BrowserStore`), Official
 preparation (including `dry-run`) fails closed when a public product's
 `CHANGELOG.md` is missing or lacks the required section, and binds a
 `PreparedGithubAnchor` (`release/<unit>/v<version>` at the selected commit,
@@ -124,8 +124,9 @@ Buddy package and browser-store preparations keep `Anchor` null. On
 `GithubReleaseDestination`, both Official and Buddy extract the same bounded
 `CHANGELOG.md` body when `CHANGELOG.md` is present and retain the deterministic
 summary fallback while `image-occlusion-editor`'s `CHANGELOG.md` remains
-scheduled for Release Plan 2 (`#1818`). `.NET` `NuGet` units likewise retain
-their existing Official flow until Release Plan 2 (`#1811`, `#1867`).
+scheduled for Release Plan 2 (`#1818`). The
+[NuGet integration](../integration/dotnet.md#official-nuget-github-release-anchor)
+owns its package-version link and prerelease changelog fallback.
 
 Inside one invocation these are ordinary values. Persist preparation only for its
 actual review, job transfer and operation-window consumers. Separate Execution,
@@ -339,7 +340,7 @@ source mapping or dependency resolution select and install the published
 package; Release does not claim those properties. The observation remains
 bounded, and unknown or conflicting state blocks completion.
 
-For Official `Python`, `npm`, `Ruby` and `BrowserStore` requests carrying a
+For Official `NuGet`, `Python`, `npm`, `Ruby` and `BrowserStore` requests carrying a
 `PreparedGithubAnchor`, completion requires both the primary destination's
 completion predicate above and observation of the `release/<unit>/v<version>`
 tag at the selected commit and its non-draft, non-prerelease GitHub Release
@@ -354,9 +355,12 @@ submission. For an independently readable primary, the publisher must find
 the target already satisfied on refresh or receive acknowledgments for every
 still-needed, reviewed operation. A later diagnostic read by that publisher
 cannot turn an ambiguous upload into permission to write to the anchor.
-The verifier still reads both destinations for final completion.
+For NuGet the read-only gate additionally checks the exact coordinate is
+available after its bounded observation, and the anchor writer validates the
+same request-bound proof. The verifier still reads both destinations for
+final completion.
 
-For destinations that can reobserve satisfaction (`Python`, `npm`, `Ruby`, Chrome Web Store and
+For destinations that can reobserve satisfaction (`NuGet`, `Python`, `npm`, `Ruby`, Chrome Web Store and
 Firefox AMO), if primary publication succeeded and anchor creation or asset
 upload failed, a fresh same-revision dispatch observes the satisfied primary
 destination without repeating primary writes and completes the missing tag,

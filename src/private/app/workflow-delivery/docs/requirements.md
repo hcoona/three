@@ -231,8 +231,10 @@ application must not claim isolation beyond that scope.
   immutable; for nuget.org completion is instead the nuget.org API reporting
   the exact package ID and normalized version as available, observed within a
   bounded indexing wait. A version already available before the upload
-  satisfies the request by observation, without content proof. Otherwise,
-  version-label equality or a successful command alone is insufficient.
+  satisfies the primary destination by observation, without content proof.
+  Official request completion also requires its GitHub Release anchor under
+  WD-RET-004. Outside the stated exceptions, version-label equality or a
+  successful command alone is insufficient.
   Completion by observed state must not claim that this invocation created the
   remote objects.
 - **WD-REL-009A:** Report whether the request is satisfied, whether mutation was
@@ -417,15 +419,15 @@ application must not claim isolation beyond that scope.
 - **WD-RET-004:** No permanent external release ledger or global
   product-to-target binding index is required. A GitHub Release that is a unit's
   selected destination is ordinary publication. For adopted Official package and
-  browser-store units (`Python`, `npm`, `Ruby` and `BrowserStore`; `.NET`
-  `NuGet` retains its existing Official flow until Release Plan 2), Official
-  completion creates and verifies the `release/<unit>/v<version>` Git tag at the
-  selected commit and its corresponding GitHub Release page (using GitHub's
-  default latest-release selection), populated with the bounded 1–2 version
-  `CHANGELOG.md` release body and the request's prepared original files, only
-  after primary destination upload or submission is acknowledged or observed
-  satisfied. Buddy package and browser-store runs create neither tag nor GitHub
-  Release.
+  browser-store units (`NuGet`, `Python`, `npm`, `Ruby` and `BrowserStore`),
+  Official completion creates and verifies the `release/<unit>/v<version>` Git
+  tag at the selected commit and its corresponding GitHub Release page,
+  populated with the bounded 1–2 version `CHANGELOG.md` release body and the
+  request's prepared original files, only after primary destination upload or
+  submission is acknowledged or observed satisfied. NuGet requires positive
+  availability observation before the GitHub write and opts out of GitHub Latest
+  on creation. Other anchors use GitHub's default latest-release selection.
+  Buddy package and browser-store runs create neither tag nor GitHub Release.
 - **WD-RET-005:** If required state cannot be established after record expiry,
   report that limitation and block the affected operation. Native current-state
   observation may suffice where its contract allows it; absent active state

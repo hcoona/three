@@ -605,6 +605,129 @@ public sealed class GithubReleaseTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow("FreshUpload")]
+    [DataRow("AlreadyAvailable")]
+    [DataRow("MatchingTagOnly")]
+    [DataRow("PartialAssetUpload")]
+    [DataRow("ConflictingTag")]
+    public void OfficialNuGetAnchorUsesVerifiedCoordinateAndSelectedCommit(string scenario)
+    {
+        using var fixture = new NuGetReleaseTestFixture(official: true);
+        using var github = new FakeGithub
+        {
+            RejectWrite = scenario == "PartialAssetUpload" ? 2 : null,
+        };
+        PreparedRelease prepared = fixture.Prepared;
+        ReleaseFile package = Assert.ContainsSingle(prepared.Files);
+        string tag = GithubReleaseUnit.Tag(prepared.Subject, package.Version);
+        const string notes = "Commit-bound package notes.";
+        if (scenario == "ConflictingTag") github.SetTag(tag, new string('b', 40));
+        if (scenario == "MatchingTagOnly") github.SetTag(tag, prepared.Subject.Revision);
+        string preparation = fixture.Write("preparation.json", fixture.Preparation with
+        {
+            Prepared = prepared with
+            {
+                Anchor = DestinationBindings.GithubAnchor(prepared.Subject, prepared.Files, notes),
+            },
+        }, TransferJson.Default.ReleasePreparationResult);
+        ReleaseObservationResult available = fixture.Observe(ReleaseFileState.Available);
+        ReleaseObservationResult absent = fixture.Observe(ReleaseFileState.Absent);
+        string verified = fixture.Write("verified.json", available,
+            TransferJson.Default.ReleaseObservationResult);
+        string absentPath = fixture.Write("absent.json", absent,
+            TransferJson.Default.ReleaseObservationResult);
+        string receipt = "-";
+        string initial = verified;
+        if (scenario == "FreshUpload")
+        {
+            initial = absentPath;
+            receipt = fixture.Write("nuget-receipt.json",
+                new ReleasePublicationResult(prepared.Subject, absent,
+                    [ReleaseWriteStep.FromPush(package.Output, new(true, false, null, 1))],
+                    absent, []), TransferJson.Default.ReleasePublicationResult);
+        }
+
+        string anchorInitial = Path.Combine(fixture.Root, "anchor-initial.json");
+        bool conflict = scenario == "ConflictingTag";
+        Run(conflict ? 1 : 0, "observe-github-anchor", preparation, fixture.Root, anchorInitial);
+        Gate("-", false);
+        Gate(absentPath, false);
+        Assert.ThrowsExactly<InvalidDataException>(() => Run(1, "publish-github-anchor",
+            preparation, fixture.Root, initial, anchorInitial, receipt, absentPath));
+        Gate(verified, !conflict);
+
+        if (conflict)
+        {
+            Complete(anchorInitial, anchorInitial, "-", 1, ReleaseBusinessState.Unsatisfied);
+            Assert.IsFalse(github.Requests.Any(request => request.Method == HttpMethod.Post));
+            return;
+        }
+
+        bool partial = scenario == "PartialAssetUpload";
+        string anchorReceipt = Publish(partial ? 1 : 0, anchorInitial);
+        string anchorFinal = Path.Combine(fixture.Root, "anchor-final.json");
+        Run(0, "observe-github-anchor", preparation, fixture.Root, anchorFinal);
+        if (partial)
+        {
+            Complete(anchorInitial, anchorFinal, anchorReceipt, 1,
+                ReleaseBusinessState.Unknown);
+            // A fresh same-revision request uploads only the missing asset.
+            anchorInitial = anchorFinal;
+            anchorFinal = Path.Combine(fixture.Root, "recovered.json");
+            Gate(verified, true);
+            anchorReceipt = Publish(0, anchorInitial);
+            Run(0, "observe-github-anchor", preparation, fixture.Root, anchorFinal);
+        }
+        Complete(anchorInitial, anchorFinal, anchorReceipt, 0, ReleaseBusinessState.Satisfied);
+        Assert.AreEqual(tag, github.Release!.Tag);
+        Assert.AreEqual(prepared.Subject.Revision, github.TagCommit);
+        Assert.AreEqual(notes, github.Release.Body);
+        Assert.AreEqual("false", github.Release.MakeLatest);
+        Assert.IsFalse(github.Release.Prerelease);
+        FakeGithub.Asset asset = Assert.ContainsSingle(github.Release.Assets);
+        Assert.AreEqual(Path.GetFileName(package.Path), asset.Name);
+        CollectionAssert.AreEqual(File.ReadAllBytes(fixture.Archive), asset.Bytes);
+        Assert.HasCount(partial ? 3 : 2, github.Requests.Where(request =>
+            request.Method == HttpMethod.Post));
+
+        // A subsequent live request observes both destinations exact and performs no writes.
+        initial = verified;
+        receipt = "-";
+        anchorInitial = anchorFinal;
+        Gate(verified, false);
+        Assert.AreEqual(false, Complete(anchorFinal, anchorFinal, "-", 0,
+            ReleaseBusinessState.Satisfied).MutationAttempted);
+
+        void Gate(string proof, bool allowed) =>
+            Assert.AreEqual(allowed ? "true" : "false", Run(0, "may-publish-github-anchor",
+                preparation, initial, anchorInitial, receipt, proof).Trim());
+
+        string Publish(int status, string anchor) => fixture.WriteText("anchor-receipt.json",
+            Run(status, "publish-github-anchor", preparation, fixture.Root, initial,
+                anchor, receipt, verified));
+
+        ReleaseCompletionResult Complete(string before, string after, string publication,
+            int exit, ReleaseBusinessState state)
+        {
+            ReleaseCompletionResult result = JsonSerializer.Deserialize(
+                Run(exit, "complete-nuget", preparation, initial, verified, receipt,
+                    before, after, publication), TransferJson.Default.ReleaseCompletionResult)!;
+            Assert.AreEqual(state, result.Outcome.State);
+            Assert.AreEqual(state, result.AnchorOutcome!.State);
+            return result;
+        }
+
+        string Run(int expectedExit, params string[] arguments)
+        {
+            using var output = new StringWriter();
+            Assert.AreEqual(expectedExit, ReleaseCli.Run(["release", .. arguments], output,
+                new(HttpClientFactory: github.CreateClient, Environment: name =>
+                    name == "GITHUB_TOKEN" ? "controlled-token" : null)), output.ToString());
+            return output.ToString();
+        }
+    }
+
+    [TestMethod]
     [DataRow("MZ controlled setuq")]
     [DataRow("MZ other")]
     public async Task ExistingDifferentOriginalIsNeverOverwritten(string bytes) =>
@@ -1056,6 +1179,8 @@ public sealed class GithubReleaseTests(TestContext context)
                 AddAsset(Name(kind == "setup" ? "inno-installer" : "portable-zip"), "uploaded",
                     bytes);
         }
+
+        internal void SetTag(string tag, string commit) => tags[tag] = commit;
 
         internal void DeleteTag() => tags.Remove(Release!.Tag);
 

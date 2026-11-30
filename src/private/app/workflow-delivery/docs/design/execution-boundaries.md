@@ -138,13 +138,15 @@ Fresh same-revision recovery may use current native state under its destination
 contract without requiring a permanent application record store. Optional
 telemetry failure does not undo an established result; missing required
 completion evidence leaves uncertainty. No permanent external release ledger is
-added; Official `Python`, `npm`, `Ruby` and `BrowserStore` requests record their
+added; Official `NuGet`, `Python`, `npm`, `Ruby` and `BrowserStore` requests record their
 tag and GitHub Release anchor as part of same-request completion under
 [WD-RET-004](../requirements.md#retention-and-platform-state).
 
-For these four callers, an Official request enters the repository
-`contents: write` job only after the [read-only gate](../../../../../../.github/workflows/workflow-delivery-v3-anchor-gate.yml)
-validates the primary evidence delivered to it. The gate has no product
+An Official request enters the repository `contents: write` job only after
+its read-only gate validates the primary evidence. NuGet runs a bounded
+availability observation in its own gate and transfers the result to its writer.
+The other callers use the [shared gate](../../../../../../.github/workflows/workflow-delivery-v3-anchor-gate.yml).
+The gate has no product
 checkout, destination credential or write token. A missing required receipt
 does not grant access. The writer still checks the bound inputs and refreshes
 the anchor before mutating; verification reads its own transfers.

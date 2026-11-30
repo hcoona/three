@@ -127,8 +127,8 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
             NativeCommandResult state = await Step(fixture, "observe",
                 "Describe native state and dry-run writes", environment);
             Assert.IsTrue(state.Succeeded, state.Stderr);
-            Assert.AreEqual("write-needed=false\n",
-                File.ReadAllText(environment["GITHUB_OUTPUT"]!));
+            Assert.AreEqual(official ? "write-needed=false\nanchor-write-needed=false\n"
+                : "write-needed=false\n", File.ReadAllText(environment["GITHUB_OUTPUT"]!));
 
             environment["CONTROLLED_OBSERVATION"] = fixture.Write("controlled-final.json",
                 fixture.Observe(Enum.Parse<ReleaseFileState>(finalState)),
@@ -187,13 +187,32 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
         Dictionary<string, string?> environment)
     {
         Directory.CreateDirectory(Path.Combine(fixture.Root, "prepared"));
-        fixture.Write("prepared/preparation.json", fixture.Preparation,
+        ReleasePreparationResult preparation = fixture.Preparation;
+        if (preparation.Prepared.Subject.Destination == "nugetorg")
+        {
+            PreparedRelease prepared = preparation.Prepared;
+            PreparedGithubAnchor anchor = DestinationBindings.GithubAnchor(prepared.Subject,
+                prepared.Files, "Controlled release notes.");
+            preparation = preparation with { Prepared = prepared with { Anchor = anchor } };
+            ReleaseFile asset = Assert.ContainsSingle(anchor.Assets);
+            fixture.Write("controlled-anchor-observation.json", new ReleaseObservationResult(
+                new(prepared.Subject,
+                    [new(asset.Output, asset.Name, asset.Version, ReleaseFileState.Exact,
+                        asset.Size, asset.Sha256)], ["release-identity"],
+                    [new("release-identity", ReleaseCheckStatus.Passed)]), [],
+                Container: ContainerPresence.Present),
+                TransferJson.Default.ReleaseObservationResult);
+        }
+        fixture.Write("prepared/preparation.json", preparation,
             TransferJson.Default.ReleasePreparationResult);
         NativeCommandResult received = await Step(fixture, "observe",
             "Receive transferred preparation", environment);
         Assert.IsTrue(received.Succeeded, received.Stderr);
-        return await Step(fixture, "observe", "Observe native destination and original bytes",
-            environment);
+        NativeCommandResult observed = await Step(fixture, "observe",
+            "Observe native destination and original bytes", environment);
+        if (observed.Succeeded && preparation.Prepared.Anchor is not null)
+            return await Step(fixture, "observe", "Observe GitHub Release anchor", environment);
+        return observed;
     }
 
     [TestMethod]
@@ -294,6 +313,11 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
                   if ($env:CONTROLLED_OBSERVATION_EXIT) {
                     $global:LASTEXITCODE = [int]$env:CONTROLLED_OBSERVATION_EXIT
                   }
+                }
+                'observe-github-anchor' {
+                  $anchor = "$env:RUNNER_TEMP/controlled-anchor-observation.json"
+                  Copy-Item -LiteralPath $anchor -Destination $operation[4]
+                  $global:LASTEXITCODE = 0
                 }
                 default {
                   Write-NuGetCallerTrace 'dotnet invocation started'
