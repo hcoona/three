@@ -243,28 +243,44 @@ remain outside that envelope. Failed or incomplete preparation cannot bind a
 target or enter the publication gate.
 
 [`ReleasePreparationJoin`](models/ReleasePreparationJoin.tla)
-([positive configuration](models/ReleasePreparationJoin.cfg),
-[negative control](models/ReleasePreparationJoinCounterexample.cfg)) checks
-the join against the existing Release qualification and routing predicates.
-TLC enumerates 840 initial input combinations across five producer slots,
-two channels, two modes, two request versions and 21 scenarios. These include
-two complete delivery orders, single-result faults in each slot and unanimous
-wrong versions. Each execution keeps its initial values, so the checks cover
-Join results and their routing without exploring runner scheduling or retries.
-The roster assigns one distinct archive to each producer by construction. The
-wrong-output case checks a result claiming another producer's archive. Rosters
-with multi-file partitions or overlapping ownership are outside this check's
-scope.
+([configuration](models/ReleasePreparationJoin.cfg)) explores independent
+producer deliveries, a producer failure, partial and full reruns, and a fresh
+dispatch. The five-producer bound includes both channels and modes, at most two
+attempts in the original run, and one fresh run. When
+[GitHub reruns a subset of jobs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs),
+untouched jobs retain their earlier outputs. The model passes retained receipts
+to the join to check its execution guard independently. The concrete portable
+workflow can refuse earlier at the
+[attempt-bound plan handoff](../../Release/ReleaseJobInputs.cs). The modeled
+join refuses mixed attempts, and the live entry guard refuses any later
+attempt. A [dry full-rerun witness](models/ReleasePreparationJoinDryRerunWitness.cfg)
+reaches a join whose inputs all belong to the second attempt, abstracting a
+plan bound to that attempt.
 
-The check also applies the existing predicates to a served-byte destination
-profile with five upload operations and a shared container, partial observation,
-changed originals, and readback completion. Native transport and digests are
-abstract observations. Runner availability, native binary behavior and
-implementation conformance require separate evidence.
-The implementation evidence must exercise the production join with the modeled
-input classes and a native fixture through the actual producer and transfer
-boundaries. Confirm that a substituted delivery and a changed downloaded
-original fail before destination routing.
+The modeled rosters cover five archives, a partition owning an additional file,
+and two partitions claiming that same file. In a bound target, each planned
+producer delivered once, each file has exactly one owner, all receipts belong to
+the current execution, and the selected originals match the qualified set.
+The [delivery count](models/ReleasePreparationJoinCounterexample.cfg),
+[ownership](models/ReleasePreparationJoinOverlapCounterexample.cfg),
+[attempt binding](models/ReleasePreparationJoinAttemptCounterexample.cfg),
+[original bytes](models/ReleasePreparationJoinBytesCounterexample.cfg) and
+[live entry](models/ReleasePreparationJoinLiveRerunCounterexample.cfg) controls
+each weaken one guard and reach a violation through the join and target binding.
+The [fresh-dispatch witness](models/ReleasePreparationJoinRecoveryWitness.cfg)
+reaches a valid multi-file join after a refused run.
+
+The join result is checked against the existing Release qualification,
+target-binding and routing predicates for served-byte destinations. Digests and
+delivery are abstract. The additional-file roster exercises the partition contract;
+the portable NativeAOT recipe implements one archive per producer. The model
+checks reachable states and records successful witnesses. Runner availability
+and eventual delivery require separate evidence. Implementation evidence must
+exercise the production join with the supported input classes, including producer
+identities, versions, required checks, unexpected or substituted deliveries,
+and missing or changed originals, and run a native fixture through the actual
+producer and transfer boundaries. A substituted delivery and a changed downloaded
+original must fail before destination routing.
 
 The [five-asset publication configuration](models/PortableAssetWindow.cfg)
 of [PublicationWindow](models/PublicationWindow.tla) models interruption

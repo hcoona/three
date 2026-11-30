@@ -39,7 +39,37 @@ CHECKS = (
     (
         "ReleasePreparationJoin",
         "ReleasePreparationJoinCounterexample",
-        "OutputUnionSuffices",
+        "ExactlyOnce",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinOverlapCounterexample",
+        "OneOwnerPerFile",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinAttemptCounterexample",
+        "NoMixedAttempts",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinBytesCounterexample",
+        "ExactOriginals",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinLiveRerunCounterexample",
+        "NoLiveRerun",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinRecoveryWitness",
+        "NoFreshMultiFileSuccess",
+    ),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinDryRerunWitness",
+        "NoDryFullRerunSuccess",
     ),
     (
         "OfficialAnchorComposition",
