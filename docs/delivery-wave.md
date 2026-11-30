@@ -27,31 +27,6 @@ for when a grant is needed and how it ends.
   credential or access changes, and new paid or external proving campaigns.
   Retire after the first release is verified and the next prerelease is accepted.
 
-### Reconcile Workflow V1, V2 and V3 documentation
-
-- **Work carrier:** [Issue #1406](https://github.com/hcoona/three/issues/1406)
-  and its linked documentation pull requests.
-- **Accepted inputs:** repository governance/record policies,
-  [documentation portal](README.md), and Workflow Delivery's
-  [portal](../src/private/app/workflow-delivery/docs/README.md),
-  [requirements](../src/private/app/workflow-delivery/docs/requirements.md),
-  [MLD](../src/private/app/workflow-delivery/docs/middle-level-design.md#integration-mapping),
-  [handoff](../src/private/app/workflow-delivery/docs/agent-handoff.md), and
-  [historical readers](../src/private/app/workflow-delivery/docs/validation/historical-readers.md).
-- **Advancement and outcome:** audit and reconcile Workflow V1, V2, and V3
-  documentation and directly affected routing bindings against current
-  implementation and accepted authorities; delete superseded records atomically
-  after migrating consumers, links, and unique current rationale/evidence, using
-  immutable Git references for historical bodies while preserving native
-  findings, rechecks, provenance, evidence limits, requirement IDs, legal
-  notices, and human-source inputs.
-- **Exclusions and closure:** no runtime, dependency, workflow-execution, or
-  product-behavior change; no new empirical experiments, support claims,
-  release/proving dispatch, publication, or credential/Environment/access
-  change; closed-campaign limits remain unchanged. Retain applicable independent
-  reviews and `GOV-011` disposition; close only on an explicit further
-  repository-owner request.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
