@@ -157,6 +157,11 @@ namespace ImageOcclusionEditorWinUI3
 
         private async Task ShowErrorAsync(string message)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             try
             {
                 var dialog = new ContentDialog

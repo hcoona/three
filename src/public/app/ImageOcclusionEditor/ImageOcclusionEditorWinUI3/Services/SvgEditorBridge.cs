@@ -102,6 +102,7 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         private readonly WebView2 _webView;
         private bool _isReady;
+        private bool _disposed;
         private string? _editorUri;
         private byte[]? _backgroundBytes;
 
@@ -121,6 +122,7 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public async Task InitializeAsync(string userDataFolder, Uri targetUri, string backgroundFilePath)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (string.IsNullOrWhiteSpace(userDataFolder))
             {
                 throw new ArgumentException(
@@ -131,7 +133,13 @@ namespace ImageOcclusionEditorWinUI3.Services
             ArgumentNullException.ThrowIfNull(targetUri);
 
             ArgumentException.ThrowIfNullOrWhiteSpace(backgroundFilePath);
-            _backgroundBytes = await File.ReadAllBytesAsync(backgroundFilePath);
+            byte[] backgroundBytes = await File.ReadAllBytesAsync(backgroundFilePath);
+            if (_disposed)
+            {
+                return;
+            }
+
+            _backgroundBytes = backgroundBytes;
             _editorUri = targetUri.AbsoluteUri;
             Directory.CreateDirectory(userDataFolder);
 
@@ -139,8 +147,17 @@ namespace ImageOcclusionEditorWinUI3.Services
                 browserExecutableFolder: null,
                 userDataFolder: userDataFolder,
                 options: null);
+            if (_disposed)
+            {
+                return;
+            }
 
             await _webView.EnsureCoreWebView2Async(environment);
+            if (_disposed)
+            {
+                return;
+            }
+
             ConfigureWebView();
 
             _isReady = false;
@@ -195,6 +212,15 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _isReady = false;
+            _backgroundBytes = null;
+            _editorUri = null;
             _webView.NavigationCompleted -= HandleNavigationCompleted;
             _webView.WebMessageReceived -= HandleWebMessageReceived;
             if (_webView.CoreWebView2 is { } core)
