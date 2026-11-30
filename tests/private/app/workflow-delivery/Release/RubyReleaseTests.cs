@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.Json;
+using WorkflowDelivery.Core;
 using WorkflowDelivery.Destinations;
+using WorkflowDelivery.Engine.Release;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
 
@@ -43,6 +45,168 @@ public sealed class RubyReleaseTests(TestContext context)
             Assert.AreEqual(gate == "allow", ReleaseEngine.AnchorAllowed(ReleaseAdapters.Ruby,
                 fixture.Preparation, absent, receipt), name);
         }
+    }
+
+    [TestMethod]
+    [TestCategory("DeliveryTlcConformance")]
+    public void OfficialAnchorCompletionAgreesWithDualPortModel()
+    {
+        using var fixture = new RubyCallerFixture("official");
+        const string Notes = "### Added\n\n- Official anchor.";
+        PreparedGithubAnchor anchor = DestinationBindings.GithubAnchor(
+            fixture.Prepared.Subject, fixture.Prepared.Files, Notes);
+        ReleasePreparationResult preparation = fixture.Preparation with
+        {
+            Prepared = fixture.Prepared with { ReleaseNotes = Notes, Anchor = anchor },
+        };
+        ReleasePreparationResult anchorPrep = ReleaseAdapters.AnchorPreparation(preparation);
+        ReleaseSubject primarySubject = preparation.Prepared.Subject;
+        ReleaseSubject anchorSubject = anchorPrep.Prepared.Subject;
+        ReleaseFile anchorAsset = Assert.ContainsSingle(anchorPrep.Prepared.Files);
+
+        ReleaseObservationResult ObservePrimary(ReleaseFileState state) => fixture.Observe(state);
+
+        ReleaseObservationResult ObserveAnchor(
+            ContainerPresence container, ReleaseFileState state) =>
+            new(new(anchorSubject,
+                    [new(anchorAsset.Output, anchorAsset.Name, anchorAsset.Version, state,
+                        state == ReleaseFileState.Exact ? anchorAsset.Size : null,
+                        state == ReleaseFileState.Exact ? anchorAsset.Sha256 : null)],
+                    [GithubReleaseDestination.Check],
+                    [new(GithubReleaseDestination.Check,
+                        state is ReleaseFileState.Exact or ReleaseFileState.Absent
+                            ? ReleaseCheckStatus.Passed
+                            : ReleaseCheckStatus.Failed)]),
+                [new("github-release", null, state.ToString())],
+                container);
+
+        ReleaseObservationResult PrimaryInitial(string primaryCase) => primaryCase switch
+        {
+            "preexisting-satisfied" => ObservePrimary(ReleaseFileState.Exact),
+            "pre-blocked" => ObservePrimary(ReleaseFileState.Conflict),
+            "pre-unknown" => ObservePrimary(ReleaseFileState.Unknown),
+            _ => ObservePrimary(ReleaseFileState.Absent),
+        };
+
+        ReleasePublicationResult? PrimaryPublication(string primaryCase,
+            ReleaseObservationResult initial) => primaryCase switch
+            {
+                "published-satisfied" or "missing-read" => new(primarySubject, initial,
+                    [ReleaseWriteStep.FromUpload(new(fixture.Original.Output,
+                        RubyCallerFixture.Command()))],
+                    null, []),
+                "failed-unsatisfied" => new(primarySubject, initial,
+                    [ReleaseWriteStep.FromUpload(new(fixture.Original.Output,
+                        RubyCallerFixture.Command(code: 17)))],
+                    null, []),
+                _ => null,
+            };
+
+        ReleaseObservationResult? PrimaryFinal(string primaryCase) => primaryCase switch
+        {
+            "preexisting-satisfied" or "published-satisfied" or "lost-established" =>
+                ObservePrimary(ReleaseFileState.Exact),
+            "lost-conflict" or "pre-blocked" => ObservePrimary(ReleaseFileState.Conflict),
+            "pre-unknown" => ObservePrimary(ReleaseFileState.Unknown),
+            "failed-unsatisfied" or "known-nonstart" => ObservePrimary(ReleaseFileState.Absent),
+            "missing-read" => null,
+            _ => throw new AssertFailedException(primaryCase),
+        };
+
+        ReleaseObservationResult AnchorInitial(string anchorCase) => anchorCase switch
+        {
+            "preexisting-satisfied" => ObserveAnchor(ContainerPresence.Present,
+                ReleaseFileState.Exact),
+            "pre-blocked" => ObserveAnchor(ContainerPresence.Present, ReleaseFileState.Conflict),
+            "pre-unknown" => ObserveAnchor(ContainerPresence.Unknown, ReleaseFileState.Unknown),
+            _ => ObserveAnchor(ContainerPresence.Missing, ReleaseFileState.Absent),
+        };
+
+        ReleasePublicationResult? AnchorPublication(string anchorCase,
+            ReleaseObservationResult initial) => anchorCase switch
+            {
+                "published-satisfied" => new(anchorSubject, initial,
+                    [ReleaseWriteStep.FromContainer(RubyCallerFixture.Command(), true),
+                        ReleaseWriteStep.FromUpload(new(anchorAsset.Output,
+                            RubyCallerFixture.Command()))],
+                    null, []),
+                "failed-unsatisfied" => new(anchorSubject, initial,
+                    [ReleaseWriteStep.FromContainer(RubyCallerFixture.Command(), true),
+                        ReleaseWriteStep.FromUpload(new(anchorAsset.Output,
+                            RubyCallerFixture.Command(code: 17)))],
+                    null, []),
+                _ => null,
+            };
+
+        ReleaseObservationResult AnchorFinal(string anchorCase) => anchorCase switch
+        {
+            "preexisting-satisfied" or "published-satisfied" or "lost-established" =>
+                ObserveAnchor(ContainerPresence.Present, ReleaseFileState.Exact),
+            "lost-conflict" or "pre-blocked" =>
+                ObserveAnchor(ContainerPresence.Present, ReleaseFileState.Conflict),
+            "pre-unknown" => ObserveAnchor(ContainerPresence.Unknown, ReleaseFileState.Unknown),
+            "failed-unsatisfied" =>
+                ObserveAnchor(ContainerPresence.Present, ReleaseFileState.Absent),
+            "known-nonstart" => ObserveAnchor(ContainerPresence.Missing, ReleaseFileState.Absent),
+            _ => throw new AssertFailedException(anchorCase),
+        };
+
+        static ReleaseBusinessState ExpectedState(string value) => value switch
+        {
+            "satisfied" => ReleaseBusinessState.Satisfied,
+            "unsatisfied" => ReleaseBusinessState.Unsatisfied,
+            "unknown" => ReleaseBusinessState.Unknown,
+            _ => throw new AssertFailedException(value),
+        };
+
+        static bool? ExpectedAttempted(string value) => value switch
+        {
+            "yes" => true,
+            "no" => false,
+            "unknown" => null,
+            _ => throw new AssertFailedException(value),
+        };
+
+        PublicationBinding primaryBinding =
+            ((IDestinationAdapter)ReleaseAdapters.Ruby).BindPublication(preparation);
+        int count = 0;
+        foreach (string[] row in DeliveryModelOracle.Rows("OfficialAnchorCompletionOracle"))
+        {
+            if (row is not [var name, var primaryCase, var anchorCase, var combinedSat,
+                var primarySat, var anchorSat, var attempted])
+                throw new AssertFailedException("Incomplete official anchor completion row.");
+            count++;
+            ReleaseObservationResult primaryInitial = PrimaryInitial(primaryCase);
+            ReleaseObservationResult? primaryFinal = PrimaryFinal(primaryCase);
+            ReleasePublicationResult? primaryPub = PrimaryPublication(primaryCase, primaryInitial);
+            ReleaseObservationResult anchorInitial = AnchorInitial(anchorCase);
+            ReleaseCompletionResult report = ReleaseEngine.Complete(
+                ReleaseAdapters.Ruby,
+                preparation,
+                primaryInitial,
+                primaryFinal,
+                primaryPub,
+                anchorInitial,
+                AnchorFinal(anchorCase),
+                AnchorPublication(anchorCase, anchorInitial));
+
+            PublicationContext primaryContext = PublicationWindow.Bind(
+                primaryBinding.Profile,
+                primaryBinding.Project(primaryInitial),
+                primaryPub is null ? null : primaryBinding.Record(primaryPub, false));
+            PublicationVerdict primaryVerdict = PublicationWindow.Complete(
+                primaryContext,
+                primaryFinal is null ? null : primaryBinding.Project(primaryFinal),
+                knownNonStart: !ReleaseEngine.AnchorObservationProceeds(
+                    primarySubject, anchorInitial));
+
+            Assert.AreEqual(ExpectedState(primarySat),
+                ReleaseCompletion.Wire(primaryVerdict.State), name);
+            Assert.AreEqual(ExpectedState(combinedSat), report.Outcome.State, name);
+            Assert.AreEqual(ExpectedState(anchorSat), report.AnchorOutcome!.State, name);
+            Assert.AreEqual(ExpectedAttempted(attempted), report.MutationAttempted, name);
+        }
+        Assert.IsGreaterThanOrEqualTo(42, count);
     }
 
     [TestMethod]

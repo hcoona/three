@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
+import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,12 +16,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "src/private/app/workflow-delivery/docs/design/models"
 TLC_INVARIANT_VIOLATED = 12
+DEFAULT_TLC_TIMEOUT_SECONDS = 900.0
+DEFAULT_MAX_JOBS = 4
 CHECKS = (
+    ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     ("CiComponentComposition", "CiComponentComposition", None),
     ("ReleaseComponentProtocol", "ReleaseComponentProtocol", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
-    ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     (
         "OfficialAnchorComposition",
         "AnchorAvailabilityWaitWitness",
@@ -28,6 +33,51 @@ CHECKS = (
         "OfficialAnchorComposition",
         "AnchorVersionOnlyRecoveryWitness",
         "NoVersionOnlyAnchorRecovery",
+    ),
+    (
+        "OfficialAnchorComposition",
+        "AnchorPostGateSatisfiedWitness",
+        "NoPostGateObservedPrimaryPermitsAnchor",
+    ),
+    (
+        "OfficialAnchorComposition",
+        "AnchorIndependentLossWitness",
+        "NoIndependentVerifyLossPreservesAnchorAttempt",
+    ),
+    (
+        "OfficialAnchorComposition",
+        "AnchorReadableRecoveryWitness",
+        "NoReadablePrimarySkipAnchorRecovery",
+    ),
+    (
+        "OfficialAnchorComposition",
+        "AnchorBlindPostReceiptWitness",
+        "NoBlindPostReceiptAnchorFailureBlocksRedispatch",
+    ),
+    (
+        "ReleaseComponentProtocol",
+        "ConflatedReadWriteTraitCounterexample",
+        "GatedReadAloneImpliesUnobservedWriteSafe",
+    ),
+    (
+        "ReleaseComponentProtocol",
+        "DroppedSessionRefreshCounterexample",
+        "PreGateObservationSufficesWithoutRefresh",
+    ),
+    (
+        "ReleaseComponentProtocol",
+        "GatedZeroWriteWitness",
+        "NoGatedStoreZeroWriteSatisfaction",
+    ),
+    (
+        "ReleaseComponentProtocol",
+        "BlindOwnerCheckedRecoveryWitness",
+        "NoBlindOwnerCheckedRecovery",
+    ),
+    (
+        "ReleaseComponentProtocol",
+        "ContainerRebuildConflictWitness",
+        "NoContainerRebuildByteConflictBlocksRecovery",
     ),
     (
         "CiComponentComposition",
@@ -45,72 +95,160 @@ CHECKS = (
         "CountBoundsAuthority",
     ),
 )
+ORACLES = (
+    ("PublicationWindowOracle", "WD-WINDOW", 10),
+    ("VerifierReadGateOracle", "WD-GATE", 6),
+    ("AnchorAvailabilityOracle", "WD-AVAIL", 35),
+    ("OfficialAnchorCompletionOracle", "WD-ANCHOR-COMPLETE", 42),
+    ("CiJoinOracle", "WD-CI", 16),
+    ("CiSelectionOracle", "WD-SELECT", 16),
+)
 
 
-def _tlc(module: str, config: str) -> subprocess.CompletedProcess[str]:
-    print(f"Checking {config} ({module})", flush=True)
-    return subprocess.run(
-        [
-            sys.executable,
-            str(ROOT / "eng/scripts/tla.py"),
-            "tlc",
-            "-workers",
-            "1",
-            "-config",
-            f"{config}.cfg",
-            f"{module}.tla",
-        ],
+def default_jobs() -> int:
+    """Return bounded default parallel TLC worker count."""
+    return min(DEFAULT_MAX_JOBS, max(1, os.cpu_count() or 1))
+
+
+def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
+    if os.name == "posix":
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(proc.pid, signal.SIGKILL)
+    else:
+        proc.kill()
+
+
+def run_tlc(
+    module: str,
+    config: str,
+    timeout_seconds: float = DEFAULT_TLC_TIMEOUT_SECONDS,
+) -> subprocess.CompletedProcess[str]:
+    """Run one isolated single-worker TLC invocation."""
+    cmd = [
+        sys.executable,
+        str(ROOT / "eng/scripts/tla.py"),
+        "tlc",
+        "-workers",
+        "1",
+        "-config",
+        f"{config}.cfg",
+        f"{module}.tla",
+    ]
+    with subprocess.Popen(
+        cmd,
         cwd=MODELS,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        check=False,
+        start_new_session=(os.name == "posix"),
+    ) as proc:
+        try:
+            stdout, _ = proc.communicate(timeout=timeout_seconds)
+        except subprocess.TimeoutExpired:
+            _terminate_process_tree(proc)
+            proc.communicate()
+            raise
+        return subprocess.CompletedProcess(cmd, proc.returncode, stdout=stdout)
+
+
+def _evaluate_check(
+    item: tuple[str, str, str | None],
+    timeout_seconds: float,
+) -> tuple[bool, str, str]:
+    module, config, rejected = item
+    try:
+        run = run_tlc(module, config, timeout_seconds=timeout_seconds)
+    except subprocess.TimeoutExpired as exc:
+        return (
+            False,
+            f"Checking {config} ({module})",
+            f"TLC timed out after {timeout_seconds}s for {config}: {exc}",
+        )
+    if rejected is None:
+        if run.returncode == 0:
+            return True, f"Checking {config} ({module})\nVerified.", ""
+    elif (
+        run.returncode == TLC_INVARIANT_VIOLATED
+        and f"Invariant {rejected} is violated" in run.stdout
+    ):
+        return (
+            True,
+            (f"Checking {config} ({module})\nRejected {rejected} as expected."),
+            "",
+        )
+    return (
+        False,
+        f"Checking {config} ({module})",
+        f"{run.stdout}\nUnexpected TLC result for {config}: {run.returncode}",
     )
 
 
-def _check_models() -> bool:
-    for module, config, rejected in CHECKS:
-        run = _tlc(module, config)
-        if rejected is None:
-            if run.returncode == 0:
-                print("Verified.", flush=True)
-                continue
-        elif (
-            run.returncode == TLC_INVARIANT_VIOLATED
-            and f"Invariant {rejected} is violated" in run.stdout
-        ):
-            print(f"Rejected {rejected} as expected.", flush=True)
-            continue
-        print(run.stdout, file=sys.stderr)
-        print(
-            f"Unexpected TLC result for {config}: {run.returncode}",
-            file=sys.stderr,
+def check_models(
+    timeout_seconds: float = DEFAULT_TLC_TIMEOUT_SECONDS,
+    jobs: int | None = None,
+) -> bool:
+    """Verify positive models and reject named negative controls."""
+    max_workers = max(1, default_jobs() if jobs is None else jobs)
+    ok = True
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=max_workers
+    ) as executor:
+        results = executor.map(
+            lambda item: _evaluate_check(item, timeout_seconds), CHECKS
         )
-        return False
-    return True
+        for passed, out_msg, err_msg in results:
+            print(out_msg, flush=True)
+            if not passed:
+                print(err_msg, file=sys.stderr)
+                ok = False
+    return ok
 
 
-def compare_callers(root: Path) -> int:
+def _evaluate_oracle(
+    item: tuple[str, str, int],
+    timeout_seconds: float,
+) -> tuple[bool, str, list[str], str]:
+    module, prefix, minimum_cases = item
+    try:
+        run = run_tlc(module, module, timeout_seconds=timeout_seconds)
+    except subprocess.TimeoutExpired as exc:
+        return (
+            False,
+            module,
+            [],
+            f"TLC timed out after {timeout_seconds}s for {module}: {exc}",
+        )
+    if run.returncode:
+        return False, module, [], run.stdout
+    rows = sorted(
+        json.loads(line).removeprefix(prefix + "|")
+        for line in run.stdout.splitlines()
+        if line.startswith(f'"{prefix}|')
+    )
+    cases = {row.partition("|")[0] for row in rows}
+    if len(cases) < minimum_cases or len(cases) != len(rows):
+        return False, module, [], f"{module}: missing or repeated TLC cases"
+    return True, module, rows, ""
+
+
+def compare_callers(
+    root: Path,
+    timeout_seconds: float = DEFAULT_TLC_TIMEOUT_SECONDS,
+    jobs: int | None = None,
+) -> int:
     """Compare controlled production calls against fresh TLC observations."""
-    for module, prefix, minimum_cases in (
-        ("PublicationWindowOracle", "WD-WINDOW", 10),
-        ("VerifierReadGateOracle", "WD-GATE", 6),
-        ("AnchorAvailabilityOracle", "WD-AVAIL", 35),
-        ("CiJoinOracle", "WD-CI", 16),
-        ("CiSelectionOracle", "WD-SELECT", 16),
-    ):
-        run = _tlc(module, module)
-        if run.returncode:
-            print(run.stdout, file=sys.stderr)
-            return 1
-        rows = sorted(
-            json.loads(line).removeprefix(prefix + "|")
-            for line in run.stdout.splitlines()
-            if line.startswith(f'"{prefix}|')
+    max_workers = max(1, default_jobs() if jobs is None else jobs)
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=max_workers
+    ) as executor:
+        results = list(
+            executor.map(
+                lambda item: _evaluate_oracle(item, timeout_seconds), ORACLES
+            )
         )
-        cases = {row.partition("|")[0] for row in rows}
-        if len(cases) < minimum_cases or len(cases) != len(rows):
-            print(f"{module}: missing or repeated TLC cases", file=sys.stderr)
+    for passed, module, rows, err_msg in results:
+        if not passed:
+            print(err_msg, file=sys.stderr)
             return 1
         (root / f"{module}.txt").write_text(
             "\n".join(rows) + "\n", encoding="utf-8"
@@ -126,7 +264,7 @@ def compare_callers(root: Path) -> int:
             "--filter",
             "TestCategory=DeliveryTlcConformance",
             "--minimum-expected-tests",
-            "5",
+            str(len(ORACLES)),
         ],
         cwd=ROOT,
         env={**os.environ, "WORKFLOW_DELIVERY_TLC_ORACLES": str(root)},
@@ -138,10 +276,31 @@ def main() -> int:
     """Run the locked checker, accepting only the intended counterexamples."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--conformance-only", action="store_true")
-    if not parser.parse_args().conformance_only and not _check_models():
+    parser.add_argument(
+        "--timeout-seconds",
+        type=float,
+        default=DEFAULT_TLC_TIMEOUT_SECONDS,
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=default_jobs(),
+    )
+    options = parser.parse_args()
+    if options.timeout_seconds <= 0:
+        parser.error("--timeout-seconds must be positive.")
+    if options.jobs <= 0:
+        parser.error("--jobs must be positive.")
+    if not options.conformance_only and not check_models(
+        timeout_seconds=options.timeout_seconds, jobs=options.jobs
+    ):
         return 1
     with tempfile.TemporaryDirectory(prefix="delivery-oracles-") as directory:
-        return compare_callers(Path(directory))
+        return compare_callers(
+            Path(directory),
+            timeout_seconds=options.timeout_seconds,
+            jobs=options.jobs,
+        )
 
 
 if __name__ == "__main__":
