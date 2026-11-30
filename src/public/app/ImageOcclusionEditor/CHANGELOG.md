@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Development previews at this revision contain the 2.0.0 changes below.
+The Windows x64 editor is in the 2.1 development cycle.
 
 ## [2.0.0] - 2026-11-30
 
