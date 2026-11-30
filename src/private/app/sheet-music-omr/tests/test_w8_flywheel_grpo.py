@@ -179,6 +179,22 @@ def test_w8_verifiable_reward_and_3_to_1_schedule() -> None:
     assert split_exact["duration_valid"] == 1.0
     assert split_exact["reward"] == 1.0
 
+    # Complete bar + wrong trailing split fragment must NOT be pruned to 1.0
+    mixed_ref = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        "m 2 to=1/2\n1.1: E4/2[up]\n2.1: G2/2[up]\n"
+    )
+    mixed_wrong_tail = mixed_ref.replace("E4/2[up]", "A4/2[up]")
+    mixed_rep = compute_verifiable_system_reward(
+        mixed_wrong_tail, mixed_ref, expected_page_system=(1, 1), clean_eos=True
+    )
+    assert mixed_rep["d_norm"] > 0.0
+    assert mixed_rep["reward"] < 1.0
+
     synth = [{"variant_id": f"s{i}", "engine": "verovio"} for i in range(6)]
     real = [{"variant_id": f"r{i}"} for i in range(2)]
     sched = _build_3_to_1_schedule(synth, real, seed=7)

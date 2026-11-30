@@ -678,7 +678,7 @@ def _run_command(  # noqa: C901, PLR0911
         "run-w8-pilot-final",
     }:
         return _run_w8_command(args)
-    msg = f"unknown W6 command: {args.command}"
+    msg = f"unknown training command: {args.command}"
     raise StopConditionError(msg)
 
 
