@@ -379,7 +379,7 @@ def _append_w8_ledger_line(
     flags = (
         os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
     )
-    fd = os.open(ledger_path, flags, 0o644)
+    fd = os.open(ledger_path, flags, 0o600)
     try:
         st = os.fstat(fd)
         if not stat_mod.S_ISREG(st.st_mode) or st.st_nlink > 1:
