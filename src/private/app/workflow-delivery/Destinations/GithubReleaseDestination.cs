@@ -8,7 +8,7 @@ namespace WorkflowDelivery.Destinations;
 
 internal sealed record GithubReleaseTarget(ReleaseSubject Subject, ReleaseFile[] Files,
     string Tag, string Title, string? ReleaseNotes,
-    IReadOnlyCollection<string>? AllowedSiblingAssets);
+    IReadOnlyCollection<string>? AllowedSiblingAssets, bool RequireReleaseBodyMatch = false);
 
 // The repository's GitHub Release for one tag. GitHub owns tags, releases and asset
 // storage; the application reads the tag's commit, the release's channel and every served
@@ -66,7 +66,8 @@ internal sealed class GithubReleaseDestination(HttpClient client, string credent
             // A release whose tag is gone is no longer bound to the prepared commit.
             if (!tagged || Text(release, "tag_name") != tag || Flag(release, "draft") ||
                 Flag(release, "prerelease") != buddy ||
-                (!buddy && prepared.ReleaseNotes is not null &&
+                ((prepared.RequireReleaseBodyMatch || !buddy) &&
+                    prepared.ReleaseNotes is not null &&
                     Body(release) != prepared.ReleaseNotes))
                 return Result(ReleaseFileState.Conflict, ReleaseCheckStatus.Failed);
             releaseId = id;

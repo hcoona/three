@@ -41,6 +41,7 @@ public sealed class PortableReleaseJoinTests(TestContext context)
     [DataRow("other channel")]
     [DataRow("other mode")]
     [DataRow("other version")]
+    [DataRow("unanimous other version")]
     [DataRow("failed check")]
     [DataRow("other archive")]
     [DataRow("missing original")]
@@ -100,6 +101,15 @@ public sealed class PortableReleaseJoinTests(TestContext context)
                 {
                     Part = part with { File = file with { Version = "2.0.0" } }
                 };
+                break;
+            case "unanimous other version":
+                deliveries = [.. deliveries.Select(delivery => delivery with
+                {
+                    Part = delivery.Part with
+                    {
+                        File = delivery.Part.File with { Version = "2.0.0" },
+                    },
+                })];
                 break;
             case "failed check":
                 deliveries[^1] = last with

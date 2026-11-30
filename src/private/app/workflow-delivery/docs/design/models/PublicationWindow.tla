@@ -2,13 +2,18 @@
 EXTENDS ReleaseRules, Naturals, Sequences, FiniteSets
 
 CONSTANT Surface
-ASSUME Surface \in {"python", "github-release"}
-Order == IF Surface = "python" THEN <<"wheel", "sdist">>
-         ELSE <<"create-release", "installer", "portable">>
+ASSUME Surface \in {"python", "github-release", "github-portable"}
+Order == CASE Surface = "python" -> <<"wheel", "sdist">>
+           [] Surface = "github-portable" ->
+                 <<"create-release", "linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64">>
+           [] OTHER -> <<"create-release", "installer", "portable">>
 Ops == {Order[i] : i \in 1..Len(Order)}
 Blank(value) == [op \in Ops |-> value]
+PortablePartial == [Blank("exact") EXCEPT !["osx-arm64"] = "missing"]
 Reads ==
-    {r \in [Ops -> {"missing", "exact", "conflict", "unknown"}] :
+    IF Surface = "github-portable"
+    THEN {Blank("missing"), Blank("exact"), Blank("unknown"), Blank("conflict"), PortablePartial}
+    ELSE {r \in [Ops -> {"missing", "exact", "conflict", "unknown"}] :
         IF Surface = "github-release" THEN
             r["create-release"] = "missing" => r = Blank("missing")
         ELSE TRUE}
@@ -38,6 +43,7 @@ Begin ==
     /\ phase = EntryPhase(before) /\ receipt = EntryReceipt(before)
     /\ pending = {} /\ commands = <<>>
 Init == previous = <<>> /\ Begin
+        /\ (Surface = "github-portable" => before = Blank("missing"))
 
 \* The two reads are separate inputs: approval does not freeze the registry.
 InsideCeiling(r) == Missing(r) \subseteq Reviewed
@@ -97,10 +103,24 @@ NewManualDispatch(reproducesSet) ==
     /\ phase' = EntryPhase(before') /\ receipt' = EntryReceipt(before')
     /\ refreshed' = Blank("unknown") /\ finalRead' = Blank("unknown")
     /\ pending' = {} /\ commands' = <<>>
+\* The release body was written when the container was created, before any
+\* asset upload. Its roster of digests also commits to the missing original.
+PortableFirstWrites == [i \in 1..Len(Order) |-> <<Order[i],
+    IF i = Len(Order) THEN "ambiguous" ELSE "acknowledged">>]
+PortableRedispatch(reproducesSet) ==
+    /\ Surface = "github-portable" /\ phase = "done" /\ previous = <<>>
+    /\ receipt = "present" /\ refreshed = before /\ before = Blank("missing")
+    /\ commands = PortableFirstWrites /\ finalRead = PortablePartial
+    /\ previous' = <<Report>>
+    /\ before' = IF reproducesSet THEN PortablePartial ELSE Blank("conflict")
+    /\ phase' = EntryPhase(before') /\ receipt' = EntryReceipt(before')
+    /\ refreshed' = Blank("unknown") /\ finalRead' = Blank("unknown")
+    /\ pending' = {} /\ commands' = <<>>
 Next == \/ \E r \in Reads : Grant(r) \/ Verify(r)
         \/ NoStart \/ LoseResult
         \/ \E outcome \in {"acknowledged", "failed", "ambiguous"} : Invoke(outcome)
         \/ \E reproducesSet \in BOOLEAN : NewManualDispatch(reproducesSet)
+        \/ \E reproducesSet \in BOOLEAN : PortableRedispatch(reproducesSet)
         \/ (phase = "done" /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 
@@ -145,11 +165,31 @@ EvidenceDiscipline ==
           Missing(finalRead) \cap WithResult(commands, "acknowledged") # {} =>
               Report.satisfaction = "unknown")
 HistoryDiscipline ==
-    Len(previous) = 1 =>
+    Surface = "python" /\ Len(previous) = 1 =>
       /\ previous[1].execution = 1 /\ previous[1].satisfaction = "unknown"
       /\ previous[1].observed = Blank("missing") /\ previous[1].attempted = "yes"
       /\ previous[1].outcomesAvailable /\ previous[1].outcomes = <<<<"wheel", "ambiguous">>>>
       /\ previous[1].uncertainCalls = {"wheel"} /\ Report.execution = 2
+
+PortableRecoveryDiscipline ==
+    Surface = "github-portable" /\ Len(previous) = 1 =>
+        /\ previous[1].outcomes = PortableFirstWrites
+        /\ previous[1].satisfaction = "unknown"
+        /\ IF before = Blank("conflict")
+           THEN RouteHere = "blocked" /\ commands = <<>> /\ Report.attempted = "no"
+           ELSE /\ before = PortablePartial /\ Reviewed = {"osx-arm64"}
+                /\ Issued(commands) \subseteq Reviewed
+
+\* If observation ignores the bundle commitment, the missing asset's changed
+\* bytes are invisible to comparison against the four available assets.
+VisibleAssetsSuffice ==
+    Surface = "github-portable" /\ Len(previous) = 1 /\ before = Blank("conflict")
+        => RouteFor(PortablePartial) = RouteHere
+
+NoPortableSubsetRecovery ==
+    ~(Surface = "github-portable" /\ Len(previous) = 1 /\ phase = "done"
+      /\ Report.outcomes = <<<<"osx-arm64", "acknowledged">>>>
+      /\ Report.satisfaction = "satisfied")
 
 \* Deliberately rejected alternatives in separate configurations.
 CountBoundsAuthority ==

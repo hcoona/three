@@ -117,6 +117,9 @@ project for its native architecture using locked restore and the committed
 SDK. It verifies the native executable format, packages the declared files in
 stable order with fixed archive timestamps, compares clean extraction against
 the staged payload, and runs the extracted executable in a scrubbed environment.
+The publish invocation reports the actual MSBuild informational version and
+Git commit, both of which must match the bound NBGV projection before any
+archive is produced.
 
 The read-only preparation workflow binds the revision and version before
 product execution. The five jobs receive the same immutable control and plan
@@ -127,6 +130,14 @@ identity, check coverage, size and digest before observation. Official portable
 preparation requires committed release notes. The GitHub Release observer,
 native gate, tag conventions, per-asset upload and byte-exact readback consume
 the resulting complete preparation.
+
+For this recipe, GitHub Release creation appends the five original SHA-256
+digests to the prepared notes before any upload. Both channels compare that
+body on observation and after the native gate. This commits to the whole set,
+including an original GitHub has yet to receive. A fresh same-revision build
+whose missing archive has changed sees a container conflict even when every
+served archive is byte-exact. No existing release body or asset is rewritten.
+The release body does not replace the required readback of each uploaded file.
 
 Ordinary PR CI runs a dry-run-only executable fixture through this same
 preparation workflow. Each smoke result applies to its runner and tested
@@ -146,9 +157,9 @@ required check `release-identity`.
   acceptable only then, because creation binds the tag to the selected
   revision. An existing release whose tag is missing is a conflict, even when
   its assets are exact, so it is neither satisfied nor extended.
-- An existing release must not be a draft, its prerelease flag must match the
-  channel, and when Official release notes are prepared its body must equal
-  them.
+- An existing release must not be a draft and its prerelease flag must match
+  the channel. Its body must equal the notes and archive digests for a portable
+  release, or the prepared notes for an Official installer release.
 - Every listed asset must be one of the prepared names in the `uploaded`
   state, with the prepared size (or an allowed same-version sibling store
   archive name when observing a shared browser-store Official anchor). Another

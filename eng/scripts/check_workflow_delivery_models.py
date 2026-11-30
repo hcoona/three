@@ -25,6 +25,17 @@ CHECKS = (
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
     ("ReleasePreparationJoin", "ReleasePreparationJoin", None),
+    ("PublicationWindow", "PortableAssetWindow", None),
+    (
+        "PublicationWindow",
+        "PortableAssetChangedOriginal",
+        "VisibleAssetsSuffice",
+    ),
+    (
+        "PublicationWindow",
+        "PortableAssetRecoveryWitness",
+        "NoPortableSubsetRecovery",
+    ),
     (
         "ReleasePreparationJoin",
         "ReleasePreparationJoinCounterexample",

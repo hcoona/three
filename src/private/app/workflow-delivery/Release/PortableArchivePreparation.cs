@@ -11,7 +11,7 @@ using WorkflowDelivery.Repository;
 namespace WorkflowDelivery.Release;
 
 internal sealed record PortableReleasePlan(PortableReleaseSubject Subject, string Version,
-    bool PublicRelease, string Sdk, string? Notes);
+    string InformationalVersion, bool PublicRelease, string Sdk, string? Notes);
 
 internal static class PortableArchivePreparation
 {
@@ -41,13 +41,17 @@ internal static class PortableArchivePreparation
         (string version, bool publicRelease) =
             GithubReleasePreparation.QualifyNative(versionSubject, subject.Channel == "official",
                 json.RootElement);
+        string informational = json.RootElement.GetProperty("AssemblyInformationalVersion")
+            .GetString() ?? throw new InvalidDataException("Missing native informational version.");
+        if (string.IsNullOrWhiteSpace(informational))
+            throw new InvalidDataException("Missing native informational version.");
         string changelog = unit.ProductDirectory + "/CHANGELOG.md";
         string? notes = await bound.ReadOptionalTextAsync(changelog, token) is { } content
             ? ReleaseChangelog.Extract(content, version, subject.Revision, changelog)
             : null;
         if (subject.Channel == "official" && notes is null)
             throw new InvalidDataException("Official portable preparation requires release notes.");
-        return new(subject, version, publicRelease, sdk, notes);
+        return new(subject, version, informational, publicRelease, sdk, notes);
     }
 
     internal static async Task<PortableReleasePart> PrepareAsync(PortableReleasePlan plan,
@@ -71,10 +75,15 @@ internal static class PortableArchivePreparation
         Dictionary<string, string?> environment = NativeEnvironment(plan.Subject, scratch);
         await qualification.CheckAsync("publish", async () =>
         {
-            await qualification.RunAsync(new("dotnet", product,
+            NativeCommandResult result = await qualification.RunAsync(new("dotnet", product,
                 ["publish", unit.EntryPoint, "-c", "Release", "-r", rid, "--self-contained", "true",
-                    "-p:PublishAot=true", "-p:RestoreLockedMode=true", "-o", published], 2400,
+                    "-p:PublishAot=true", "-p:RestoreLockedMode=true",
+                    "-p:GitVersionBaseDirectory=" + product,
+                    "-getProperty:AssemblyInformationalVersion,GitCommitId", "-o", published],
+                2400,
                 environment));
+            RequirePublishedVersion(result.Stdout, plan.InformationalVersion,
+                plan.Subject.Revision);
             string native = Path.Combine(published, executable);
             OwnedFile.RequireExists(native);
             RequireExecutable(native, rid);
@@ -166,6 +175,15 @@ internal static class PortableArchivePreparation
                 unit.ProductDirectory + "/packages.lock.json",
                 .. recipe.Payload.Concat(recipe.LinuxPayload)
                     .Select(path => unit.ProductDirectory + "/" + path)], token);
+    }
+
+    internal static void RequirePublishedVersion(string output, string expected, string revision)
+    {
+        using JsonDocument document = JsonDocument.Parse(output);
+        JsonElement properties = document.RootElement.GetProperty("Properties");
+        if (properties.GetProperty("AssemblyInformationalVersion").GetString() != expected ||
+            properties.GetProperty("GitCommitId").GetString() != revision)
+            throw new InvalidDataException("Native publish version differs from the Release plan.");
     }
 
     private static Dictionary<string, string?> NativeEnvironment(PortableReleaseSubject subject,

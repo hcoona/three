@@ -67,8 +67,20 @@ internal static class DestinationBindings
         if (prepared.Files.Length == 0)
             throw new InvalidDataException("A GitHub Release requires prepared assets.");
         string version = prepared.Files[0].Version;
+        bool portable = (prepared.Subject.Destination is GithubReleaseUnit.OfficialDestination or
+            GithubReleaseUnit.BuddyDestination) &&
+            ReleaseUnitCatalog.GithubRelease(prepared.Subject.Unit).Portable is not null;
+        string? body = prepared.ReleaseNotes;
+        if (portable)
+        {
+            // This body is created before any upload and binds even the originals absent from
+            // GitHub when a later request recovers an interrupted release.
+            string digests = string.Join("\n", prepared.Files.OrderBy(file => file.Name,
+                StringComparer.Ordinal).Select(file => $"- `{file.Sha256}` `{file.Name}`"));
+            body = (body is null ? "" : body + "\n\n") + "### Archive SHA-256\n\n" + digests;
+        }
         return new(prepared.Subject, prepared.Files, GithubReleaseUnit.Tag(prepared.Subject,
             version), GithubReleaseUnit.Title(prepared.Subject.Unit, version),
-            prepared.ReleaseNotes, allowedSiblingAssets);
+            body, allowedSiblingAssets, RequireReleaseBodyMatch: portable);
     }
 }
