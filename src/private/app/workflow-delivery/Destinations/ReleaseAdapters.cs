@@ -72,7 +72,8 @@ internal static class ReleaseAdapters
         CancellationToken token)
     {
         var publisher = destination.OpenPublisher(DestinationBindings.GithubRelease(
-            preparation.Prepared, allowedSiblingAssets), originals);
+            preparation.Prepared, allowedSiblingAssets,
+            requireExisting: preparation.RecoverySource is not null), originals);
         return ReleaseEngine.PublishAsync(adapter, preparation, originals, initial,
             DestinationPublishPlan.GithubRelease(preparation.Prepared, publisher), token);
     }
@@ -386,7 +387,8 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
             ? ValidPortableFiles(unit, prepared, version)
             : prepared.Files.Length == 2 && Kinds.All(kind => prepared.Files.Count(file =>
                 file.Kind == kind && file.Name == unit.Asset(kind, version)) == 1);
-        if (prepared.Anchor is not null || !validFiles ||
+        if (preparation.RecoverySource is not null && (!portable || subject.DryRun) ||
+            prepared.Anchor is not null || !validFiles ||
             prepared.Files.Any(file => file.Version != version) ||
             !prepared.RequiredChecks.SequenceEqual(portable ? PortableArchivePreparation.Required
                 : GithubReleasePreparation.Required) ||

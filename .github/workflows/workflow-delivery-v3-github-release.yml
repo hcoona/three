@@ -17,6 +17,12 @@ name: Workflow Delivery v3 GitHub Release
         description: Qualify and describe without publication
         type: boolean
         default: true
+      recovery-run-id:
+        description: Original portable Release run ID for partial recovery
+        type: string
+      recovery-artifact-id:
+        description: Original joined preparation artifact ID for partial recovery
+        type: string
 permissions: {}
 concurrency:
   group: ${{ format('workflow-delivery-github-release-{0}', inputs.unit) }}
@@ -28,8 +34,11 @@ env:
   DESTINATION: ${{ inputs.destination }}
   UNIT: ${{ inputs.unit }}
   DRY_RUN: ${{ inputs.dry-run }}
+  RECOVERY_RUN_ID: ${{ inputs.recovery-run-id }}
+  RECOVERY_ARTIFACT_ID: ${{ inputs.recovery-artifact-id }}
 jobs:
   prepare:
+    if: inputs.recovery-run-id == '' && inputs.recovery-artifact-id == ''
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-release-preparation.yml
@@ -37,7 +46,92 @@ jobs:
       destination: ${{ inputs.destination }}
       unit: ${{ inputs.unit }}
       dry-run: ${{ inputs.dry-run }}
+  recover:
+    if: inputs.recovery-run-id != '' || inputs.recovery-artifact-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      control-id: ${{ steps.control.outputs.artifact-id }}
+      preparation-id: ${{ steps.retain.outputs.artifact-id }}
+      dotnet: ${{ steps.tools.outputs.dotnet }}
+      dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
+    steps:
+      - name: Resolve original Release run and artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$DRY_RUN" == false && "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_REF" == refs/heads/main ]]
+          [[ "$RECOVERY_RUN_ID" =~ ^[1-9][0-9]*$ && "$RECOVERY_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          [[ "$RECOVERY_RUN_ID" != "$GITHUB_RUN_ID" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RECOVERY_RUN_ID/attempts/1" > "$RUNNER_TEMP/original-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$RECOVERY_ARTIFACT_ID" > "$RUNNER_TEMP/original-artifact.json"
+      - name: Check out current control without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read committed tool versions
+        id: tools
+        run: python eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks >> "$GITHUB_OUTPUT"
+      - name: Prepare recovery control SDK
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        with:
+          version: 2026.11.14
+          install_args: --jobs 1 dotnet
+      - name: Install required frameworks for recovery control
+        run: mise install --monorepo --locked --jobs 1 dotnet
+      - name: Build current control
+        run: dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$RUNNER_TEMP/control"
+      - name: Fetch the retained joined preparation by run and artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recovery-run-id }}
+          artifact-ids: ${{ inputs.recovery-artifact-id }}
+          path: ${{ runner.temp }}/prepared
+          digest-mismatch: error
+      - name: Verify and bind the retained preparation
+        run: dotnet "$RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-recover
+      - name: Retain current recovery control
+        id: control
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/control
+          if-no-files-found: error
+          retention-days: 45
+      - name: Retain bound recovery preparation
+        id: retain
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prepared
+          if-no-files-found: error
+          retention-days: 45
+  prepared:
+    needs: [prepare, recover]
+    if: >-
+      always() && !cancelled() &&
+      (needs.prepare.result == 'success' || needs.recover.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      control-id: ${{ needs.prepare.outputs.control-id || needs.recover.outputs.control-id }}
+      preparation-id: ${{ needs.prepare.outputs.preparation-id || needs.recover.outputs.preparation-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet || needs.recover.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks || needs.recover.outputs.dotnet-frameworks }}
+    steps:
+      - name: Require transferable preparation
+        env:
+          PREPARATION_ID: ${{ needs.prepare.outputs.preparation-id || needs.recover.outputs.preparation-id }}
+        run: '[[ "$PREPARATION_ID" =~ ^[1-9][0-9]*$ ]]'
   observe:
+    if: always() && !cancelled() && needs.prepared.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -47,14 +141,14 @@ jobs:
         name: Download control by immutable artifact ID
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: ${{ needs.prepare.outputs.control-id }}
+          artifact-ids: ${{ needs.prepared.outputs.control-id }}
           path: ${{ runner.temp }}/control
           digest-mismatch: error
       - &id002
         name: Download prepared by immutable artifact ID
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          artifact-ids: ${{ needs.prepare.outputs.preparation-id }}
+          artifact-ids: ${{ needs.prepared.outputs.preparation-id }}
           path: ${{ runner.temp }}/prepared
           digest-mismatch: error
       - &id003
@@ -67,8 +161,8 @@ jobs:
       - &id004
         name: Install selected runtime
         env:
-          DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
-          DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
+          DOTNET_VERSION: ${{ needs.prepared.outputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepared.outputs.dotnet-frameworks }}
         run: |
           set -Eeuo pipefail
           mise install --jobs 1 --yes "dotnet@$DOTNET_VERSION" "dotnet@$DOTNET_FRAMEWORKS_VERSION"
@@ -110,7 +204,7 @@ jobs:
           if-no-files-found: error
           retention-days: 45
           overwrite: false
-    needs: prepare
+    needs: prepared
     outputs:
       write-needed: ${{ steps.state.outputs.write-needed }}
       observation-id: ${{ steps.retain.outputs.artifact-id }}
@@ -151,9 +245,12 @@ jobs:
           retention-days: 45
           overwrite: false
     needs:
-      - prepare
+      - prepared
       - observe
-    if: inputs.dry-run == false && needs.observe.outputs.write-needed == 'true'
+    if: >-
+      always() && !cancelled() && needs.prepared.result == 'success' &&
+      needs.observe.result == 'success' && inputs.dry-run == false &&
+      needs.observe.outputs.write-needed == 'true'
     environment:
       name: ${{ inputs.destination == 'github-release' && 'workflow-delivery-v3-github-release' || 'workflow-delivery-v3-github-release-prerelease' }}
     outputs:
@@ -217,7 +314,7 @@ jobs:
           retention-days: 45
           overwrite: false
     needs:
-      - prepare
+      - prepared
       - observe
       - publish
-    if: always() && !cancelled() && inputs.dry-run == false && needs.prepare.result == 'success' && needs.observe.result == 'success'
+    if: always() && !cancelled() && inputs.dry-run == false && needs.prepared.result == 'success' && needs.observe.result == 'success'

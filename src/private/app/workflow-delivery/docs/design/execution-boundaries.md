@@ -103,14 +103,14 @@ writers remain governed by registry guarantees, not an application-wide lock.
 
 ### Data Crossing Boundaries
 
-| Transfer                                 | Minimum information                                                                                                                                 | Consumer validation                                                    |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Native facts from another runner/process | Revision, relevant entry points, facts, errors and coverage limitations                                                                             | Correct subject and required fact coverage                             |
-| CI plan and task results                 | Candidate/comparison, selected work/reasons, required checks, concrete result subjects and outcomes                                                 | Result corresponds to selected work; complete required closure         |
-| Release preparation                      | Source/control revision, unit/channel/destination/mode, native versions, complete original files, qualification results and maximum intended writes | Actual files and qualified subject match the reviewed request          |
-| Prepared CLI                             | Selected control revision and immutable output with its same-run artifact ID and native integrity                                                   | Publisher executes the intended control artifact without rebuilding it |
-| Publication and verification result      | Attempted operations, raw responses/outcomes, required observations/checks and unresolved effects                                                   | Completion is supported; missing data does not prove non-start         |
-| Operator                                 | Scope, outcome, diagnostic reasons and supported next action                                                                                        | Preserve terminal outcomes; later requests cannot rewrite them         |
+| Transfer                                 | Minimum information                                                                                                                                                    | Consumer validation                                                    |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Native facts from another runner/process | Revision, relevant entry points, facts, errors and coverage limitations                                                                                                | Correct subject and required fact coverage                             |
+| CI plan and task results                 | Candidate/comparison, selected work/reasons, required checks, concrete result subjects and outcomes                                                                    | Result corresponds to selected work; complete required closure         |
+| Release preparation                      | Source revision, selected control revision, unit/channel/destination/mode, native versions, complete original files, qualification results and maximum intended writes | Actual files and qualified subject match the reviewed request          |
+| Prepared CLI                             | Selected control revision and immutable output with its same-run artifact ID and native integrity                                                                      | Publisher executes the intended control artifact without rebuilding it |
+| Publication and verification result      | Attempted operations, raw responses/outcomes, required observations/checks and unresolved effects                                                                      | Completion is supported; missing data does not prove non-start         |
+| Operator                                 | Scope, outcome, diagnostic reasons and supported next action                                                                                                           | Preserve terminal outcomes; later requests cannot rewrite them         |
 
 These are consumer-specific typed contracts, not a universal envelope or one file
 per row, recursive digest chains, approval certificates, a durable attempt
@@ -130,6 +130,9 @@ are not identity. Trust successful native upload; the actual receiving consumer
 validates its download. Do not upload/download/re-admit every producer intermediate
 just to prove the platform accepted it. Package byte identity remains necessary
 for qualification and remote comparison even when native transport owns integrity.
+The [portable recovery ingress](release.md#recovery) checks an immutable artifact
+ID against its producing run and verifies the original byte set. Subsequent
+transfers use same-run IDs for the bound preparation and current control.
 
 Retain qualified files and required request/results for approval waits and the
 supported operation window within platform limits. Concrete durations are workflow

@@ -159,7 +159,9 @@ application must not claim isolation beyond that scope.
   dependency and version inputs. Missing history or native facts needed for a
   correct NBGV result block planning. Internal snapshot counts, record order and
   serialization boundaries are design choices.
-- **WD-REL-004:** Release builds and qualifies its own complete output set. CI
+- **WD-REL-004:** Release builds and qualifies its own complete output set.
+  WD-OPS-010 permits a portable recovery dispatch to reuse a previously
+  qualified Release set. CI
   artifacts, checks and verdicts do not substitute for Release qualification;
   cross-run CI artifact promotion is outside the initial scope.
 - **WD-REL-005:** CI and Release must use equivalent build definitions for the
@@ -291,9 +293,9 @@ application must not claim isolation beyond that scope.
 
 - **WD-AUTH-001:** CI control comes from the candidate revision; Release control
   and product source come from the selected release revision. Official uses
-  eligible reviewed official refs; Buddy uses its allowed refs; dry run uses the
-  selected simulation revision. Separate tooling-version compatibility is not
-  an initial requirement.
+  eligible reviewed official refs. Buddy uses its allowed refs. Dry run uses the
+  selected simulation revision. WD-OPS-010 uses current main control and binds
+  the product revision from the verified original preparation.
 - **WD-AUTH-002:** Control-code and configuration changes follow the repository's
   applicable review rules and the channel's native platform protections. These
   controls belong to those authorities, not a duplicate V3 runtime policy file.
@@ -349,7 +351,7 @@ application must not claim isolation beyond that scope.
   Incomplete or uncertain sets remain incomplete or unknown.
 - **WD-OPS-003:** Ordinary live recovery starts a new manual dispatch. GitHub job
   reruns are not a supported live recovery mechanism.
-- **WD-OPS-004:** A recovery dispatch targeting the original release uses its
+- **WD-OPS-004:** A rebuild-based recovery dispatch uses the release's
   original source/control revision and relevant inputs, rebuilds and qualifies
   its own complete set, reobserves the destination and obtains current native
   authorization when a write remains. It must not reuse prior approval or
@@ -378,6 +380,14 @@ application must not claim isolation beyond that scope.
   field across ecosystems, or a universal attestation service. Native metadata
   availability and assurance differ and must be stated by the adapter; none
   substitutes for checking the actual required artifact state.
+- **WD-OPS-010:** A live portable NativeAOT GitHub Release recovery may use one
+  intact qualified preparation from a completed prior live Release attempt.
+  A fresh main dispatch identifies the source run and immutable artifact.
+  Current control verifies the source and the full original set, observes the
+  existing tag, digest-bound Release body and served assets, and obtains current
+  authorization for missing uploads. A missing or conflicting Release blocks
+  writes, including after the gate. CI preparations and individual producer
+  artifacts cannot be used as recovery sources.
 
 ### Evidence, Decisions, and Explanation
 

@@ -88,6 +88,30 @@ internal static class ReleaseJobInputs
         var subject = new ReleaseSubject(Env("GITHUB_SHA"), Env("GITHUB_REF"), unit,
             route.Declaration(unit), buddy ? "buddy" : "official", selectedDestination,
             dry == "true", clearance);
+        string preparedPath = Path.Combine(root, "prepared", "preparation.json");
+        PortableRecoverySource? recovery = null;
+        ReleasePreparationResult? retained = null;
+        bool intake = operation is ["portable-recover"];
+        if (ecosystem == "github-release" &&
+            (intake || !string.IsNullOrEmpty(environment("RECOVERY_RUN_ID")) ||
+                !string.IsNullOrEmpty(environment("RECOVERY_ARTIFACT_ID"))))
+        {
+            recovery = new(Env("RECOVERY_RUN_ID"), Env("RECOVERY_ARTIFACT_ID"));
+            if (subject.DryRun || subject.SelectedRef != LiveReleaseRef.Official ||
+                Env("GITHUB_RUN_ATTEMPT") != "1" || recovery.RunId == Env("GITHUB_RUN_ID"))
+                throw new InvalidDataException(
+                    "Portable recovery requires a fresh live main dispatch.");
+
+            retained = Read(preparedPath, TransferJson.Default.ReleasePreparationResult);
+            ReleaseSubject original = retained.Prepared.Subject;
+            subject = subject with
+            {
+                Revision = original.Revision,
+                SelectedRef = original.SelectedRef,
+            };
+            if (subject != original || retained.RecoverySource != (intake ? null : recovery))
+                throw new InvalidDataException("Transferred portable recovery subject mismatch.");
+        }
         route.Admit?.Invoke(subject);
         BrowserStoreTarget? store = ecosystem == "browser-store" ? new(destination,
             Env("STORE_ITEM"), destination == BrowserStorePreparation.ChromeWebStore
@@ -119,10 +143,11 @@ internal static class ReleaseJobInputs
         }
         ReleasePreparationResult Preparation()
         {
-            ReleasePreparationResult preparation = Read(
-                Path.Combine(prepared, "preparation.json"),
-                TransferJson.Default.ReleasePreparationResult);
+            ReleasePreparationResult preparation = retained ??
+                Read(preparedPath, TransferJson.Default.ReleasePreparationResult);
             Same(preparation.Prepared.Subject);
+            if (preparation.RecoverySource != recovery)
+                throw new InvalidDataException("Transferred portable recovery source mismatch.");
             if (store is not null && preparation.Target != store)
                 throw new InvalidDataException("Transferred store target mismatch.");
             return preparation;
@@ -142,6 +167,15 @@ internal static class ReleaseJobInputs
 
         switch (operation)
         {
+            case ["portable-recover"] when retained is not null && recovery is not null:
+                {
+                    ReleasePreparationResult result = recovery.Bind(retained,
+                        File.ReadAllBytes(At("original-run.json")),
+                        File.ReadAllBytes(At("original-artifact.json")), Env("GITHUB_REPOSITORY"),
+                        prepared);
+                    Write(preparedPath, result, TransferJson.Default.ReleasePreparationResult);
+                    break;
+                }
             case ["portable-plan"] when ecosystem == "github-release":
                 {
                     GithubReleaseUnit githubUnit =
@@ -269,6 +303,20 @@ internal static class ReleaseJobInputs
                         (anchorNeeded && preflightProceeds ? "true" : "false") + "\n";
                 }
                 File.AppendAllText(Env("GITHUB_OUTPUT"), outputLines);
+                if (recovery is not null)
+                {
+                    string[] missing = needed && preflightProceeds
+                        ? ReleaseEngine.PlannedOutputs(route.Adapter, statePrep, observed,
+                            "Portable recovery preflight did not proceed.")
+                        : [];
+                    File.AppendAllLines(Env("GITHUB_STEP_SUMMARY"),
+                        ["## Portable Release recovery",
+                            $"Original run {recovery.RunId}, artifact {recovery.ArtifactId}",
+                            $"Revision `{subject.Revision}`, destination `{subject.Destination}`",
+                            .. statePrep.Prepared.Files.Select(file =>
+                                $"- `{file.Name}` — `{file.Sha256}`" +
+                                (missing.Contains(file.Output) ? " (upload planned)" : ""))]);
+                }
                 break;
             case ["source-config", var directory] when ecosystem == "ruby":
                 Write(At("source-tools.json"), new RubySourceTools(Env("RUBY_EXECUTABLE"),

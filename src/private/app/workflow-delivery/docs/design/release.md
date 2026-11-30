@@ -100,8 +100,8 @@ and has no write capability. Live GitHub Actions Release jobs accept only the
 first attempt of a workflow run. Both **Re-run failed jobs** and **Re-run all
 jobs** start a later attempt. Ordinary live recovery uses a fresh dispatch.
 
-Preparation builds and qualifies the complete set even when recovery may need to
-upload only a missing file. It exposes the qualified files, native coordinates,
+Preparation builds and qualifies the complete set for new and rebuild-based
+requests, including recovery that may only need to upload a missing file. It exposes the qualified files, native coordinates,
 destination and maximum intended operations before the native gate. The publisher
 can remove a now-unnecessary operation after observation but cannot enlarge that
 reviewed request.
@@ -247,7 +247,7 @@ A later request never changes it retrospectively.
 
 ### Recovery
 
-Fresh recovery uses the original source/control revision and relevant inputs,
+Rebuild-based recovery uses the original source/control revision and relevant inputs,
 rebuilds and qualifies its own complete set, and observes current destination state.
 It obtains current native authorization for remaining writes. A live AMO
 request enters its gate to read the version, even if it then issues no write.
@@ -256,6 +256,15 @@ recovery can enter its gate under [WD-REL-008](../requirements.md#release-delive
 Do not reuse old approval, old output files or a prior model as authority.
 A tooling fix is a new revision; it cannot silently be combined with the old
 source for recovery.
+
+Portable NativeAOT GitHub Releases also support the retained-original route
+defined by WD-OPS-010. The selected target stays bound to the prior preparation
+and current main supplies the recovery control. The recovery dispatch transfers
+one complete verified preparation and takes the ordinary observation, gate,
+publisher refresh and readback path. The destination refuses creation on this
+route. See the [GitHub Release contract](../integration/github-release.md#portable-nativeaot-preparation)
+for source selection and destination checks.
+
 For Edge, which cannot reobserve its version, a fresh request after an unknown
 outcome requires the owner check under
 [WD-REL-008](../requirements.md#release-delivery); no automatic resubmission is allowed.
@@ -313,7 +322,8 @@ qualified packages and request/results, matching the existing workflow setting.
 This is a workflow default, not a new policy expiry or platform-retention proof.
 If required inputs expire or the effective platform limit cannot cover the chosen
 operation, that operation cannot continue. Optional diagnostics may expire sooner.
-A fresh original-revision recovery rebuilds; it does not need a permanent ledger.
+Rebuild-based recovery does not need a permanent ledger. Retained portable
+recovery requires the original qualified artifact to remain available.
 Keep registry/package serialization over required verification jobs, with native
 concurrency and without automatic live cancellation.
 

@@ -118,9 +118,9 @@ this routing does not narrow the handoff's architecture or review obligations.
 | Release result          | Business satisfaction, attempted effects, command outcomes, verification and uncertainty                                                                                                                 |
 | Buddy channel           | Distributable previews from allowed development branches ([WD-CHN-001](requirements.md#buddy-and-official-channels))                                                                                     |
 | Official channel        | Canonical NBGV or WD-REL-001 static version from an eligible reviewed ref ([WD-CHN-002](requirements.md#buddy-and-official-channels)); [implemented scope](integration/common.md#official-channel-scope) |
-| Control                 | Application built from the candidate in CI or selected release revision in Release; transferred as a prepared CLI artifact                                                                               |
+| Control                 | Application built from the CI candidate, selected ordinary Release revision, or current main for retained portable recovery. Jobs receive it as a prepared CLI artifact.                                 |
 | Control distribution    | Complete prepared application output, transferred once to the CI jobs that run it                                                                                                                        |
-| Original                | Exact qualified package file of one request; no substitute or older artifact, and fresh recovery qualifies its own rebuilt set ([WD-OPS-004](requirements.md#observation-retry-and-recovery))            |
+| Original                | Exact qualified package file of a preparation. Recovery selects a rebuilt set or the retained portable set as specified by [WD-OPS-004 and WD-OPS-010](requirements.md#observation-retry-and-recovery).  |
 
 These are values, not required persistent aggregates. Historical terminology
 belongs to the [original records](validation/historical-readers.md#retired-campaign-records).
