@@ -149,7 +149,8 @@ public sealed class EpochScenarioTests
             );
             db.Execute(
                 """
-                INSERT INTO session_meters(session_id,peer,sdk_identity,cumulative_nano_aiu,exec_state)
+                INSERT INTO session_meters
+                    (session_id,peer,sdk_identity,cumulative_nano_aiu,exec_state)
                 VALUES($1,'worker1','fixture-sdk',10,'Running')
                 """,
                 session
@@ -157,8 +158,9 @@ public sealed class EpochScenarioTests
             db.SetMeta("meter", "10");
         });
 
+        var turn = new EpochState.Turn(session, channel, "");
         var failure = Assert.ThrowsExactly<SqliteException>(() =>
-            state.Complete("worker1", new EpochState.Turn(session, channel, ""), 25, acknowledged: true)
+            state.Complete("worker1", turn, 25, acknowledged: true)
         );
         const int sqliteConstraintCheck = 275;
         Assert.AreEqual(sqliteConstraintCheck, failure.SqliteExtendedErrorCode);

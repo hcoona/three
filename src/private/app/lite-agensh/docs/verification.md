@@ -117,13 +117,13 @@ identity, sequence, ref OIDs, linked review, request and verification attempts.
 The old and new OIDs in a ref command come directly from its stdin.
 The shipping runtime has no trace hook. [Capture driver](../verification/workspace/capture.py)
 
-| Linux scenario | Observation checked against the model |
-| --- | --- |
-| Normal integration | Exact-head checks pass in one attempt, SQLite enters `committing`, Git commits the expected-old update, then metadata settles. |
-| Death before Git commit | The evaluator is killed as it sends `commit`, before Git receives it. Public `finalize` reopens the proposal. |
-| Death after Git commit | The evaluator is killed after Git commits and before it sees Git's reply. Public `finalize` marks the proposal integrated. |
+| Linux scenario          | Observation checked against the model                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Normal integration      | Exact-head checks pass in one attempt, SQLite enters `committing`, Git commits the expected-old update, then metadata settles.       |
+| Death before Git commit | The evaluator is killed as it sends `commit`, before Git receives it. Public `finalize` reopens the proposal.                        |
+| Death after Git commit  | The evaluator is killed after Git commits and before it sees Git's reply. Public `finalize` marks the proposal integrated.           |
 | Competing target writer | A separate writer advances the target during verification. Git rejects the stale expected-old OID and the competing commit survives. |
-| Approved head replaced | A peer updates the proposal during verification. The old review and request clear, and the evaluator releases its prepared update. |
+| Approved head replaced  | A peer updates the proposal during verification. The old review and request clear, and the evaluator releases its prepared update.   |
 
 Replay assigns small integers to observed OIDs while preserving identity. The
 TLA+ wrapper calls the existing workspace actions and checks the observed

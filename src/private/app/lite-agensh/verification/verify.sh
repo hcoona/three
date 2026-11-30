@@ -7,8 +7,11 @@ app=$(dirname "$proofs")
 tools=$(realpath "${1:?Pass the installed proof tools directory}")
 mode=${2:-all}
 case "$mode" in
-  all|model|scalar) ;;
-  *) echo "Expected proof mode all, model or scalar" >&2; exit 2 ;;
+all | model | scalar) ;;
+*)
+  echo "Expected proof mode all, model or scalar" >&2
+  exit 2
+  ;;
 esac
 
 work=$(mktemp -d)
