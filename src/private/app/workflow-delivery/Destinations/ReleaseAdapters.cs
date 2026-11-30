@@ -122,6 +122,8 @@ internal sealed class NuGetDestinationAdapter : IDestinationAdapter
             file.Version != preparation.Native["NuGetPackageVersion"] ||
             file.Name != unit.PackageId)
             throw new InvalidDataException("NuGet file differs from native preparation.");
+        if (prepared.Subject.Destination == "nugetorg" && prepared.Anchor is null)
+            throw new InvalidDataException("Official NuGet preparation requires a GitHub anchor.");
         ReleaseAdapters.ValidateOptionalAnchor(preparation);
     }
 

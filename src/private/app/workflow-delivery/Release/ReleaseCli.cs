@@ -56,8 +56,8 @@ internal static class ReleaseCli
             if (result.Errors.Length != 0 || result.Prepared.Files.Length == 0) return 1;
             adapter.ValidatePreparation(result);
             if (overrides?.Prepare is null &&
-                (action is "prepare-npm" or "prepare-python" or "prepare-ruby" or
-                    "prepare-browser-store" || result.Prepared.Subject.Destination == "nugetorg") &&
+                action is "prepare-npm" or "prepare-python" or "prepare-ruby" or
+                    "prepare-browser-store" &&
                 result.Prepared.Subject.Channel == "official" &&
                 result.Prepared.Anchor is null)
                 throw new InvalidDataException(

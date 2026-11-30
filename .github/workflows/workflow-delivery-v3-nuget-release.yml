@@ -304,7 +304,7 @@ jobs:
         id: gate
         run: |
           $publication = "$env:RUNNER_TEMP/publication/publication.json"
-          if (-not (Test-Path -LiteralPath $publication)) { $publication = '-' }
+          if (-not ((Test-Path -LiteralPath $publication) -and (Get-Item -LiteralPath $publication).Length -gt 0)) { $publication = '-' }
           $proof = New-Item -ItemType Directory -Path "$env:RUNNER_TEMP/anchor-proof"
           $verified = Join-Path $proof.FullName 'nugetorg.json'
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $publication > $verified
@@ -357,7 +357,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           $publication = "$env:RUNNER_TEMP/publication/publication.json"
-          if (-not (Test-Path -LiteralPath $publication)) { $publication = '-' }
+          if (-not ((Test-Path -LiteralPath $publication) -and (Get-Item -LiteralPath $publication).Length -gt 0)) { $publication = '-' }
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release publish-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/observation/anchor-observation.json" $publication "$env:RUNNER_TEMP/anchor-proof/nugetorg.json" > "$env:RUNNER_TEMP/anchor-publication/publication.json"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Retain actual anchor publication results
@@ -424,7 +424,7 @@ jobs:
             mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $anchorFinal
             if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
             $anchorReceipt = "$env:RUNNER_TEMP/anchor-publication/publication.json"
-            if (-not (Test-Path -LiteralPath $anchorReceipt)) { $anchorReceipt = '-' }
+            if (-not ((Test-Path -LiteralPath $anchorReceipt) -and (Get-Item -LiteralPath $anchorReceipt).Length -gt 0)) { $anchorReceipt = '-' }
             $anchorArguments = @("$env:RUNNER_TEMP/observation/anchor-observation.json", $anchorFinal, $anchorReceipt)
           }
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release complete-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/verification/final.json" $publication @anchorArguments > "$env:RUNNER_TEMP/verification/outcome.json"

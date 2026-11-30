@@ -183,34 +183,73 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
         }, fixture.Dispose);
     }
 
+    [TestMethod]
+    public async Task ActualAnchorGateRequiresAvailabilityAndTransfersProofToWriter()
+    {
+        var fixture = new NuGetReleaseTestFixture(official: true);
+        await FixtureCleanup.RunAsync(async () =>
+        {
+            var environment = Environment(fixture);
+            string available = fixture.Write("available.json",
+                fixture.Observe(ReleaseFileState.Available),
+                TransferJson.Default.ReleaseObservationResult);
+            environment["CONTROLLED_OBSERVATION"] = available;
+            NativeCommandResult observation = await ObserveInitial(fixture, environment,
+                missingAnchor: true);
+            Assert.IsTrue(observation.Succeeded, observation.Stderr);
+
+            // A failed host can leave an empty redirected receipt. Initial availability is
+            // sufficient primary evidence when the fresh verification also finds it available.
+            Directory.CreateDirectory(Path.Combine(fixture.Root, "publication"));
+            fixture.WriteText("publication/publication.json", "");
+            NativeCommandResult gate = await Step(fixture, "anchor-gate",
+                "Verify the nuget.org coordinate before granting repository write access",
+                environment);
+            Assert.IsTrue(gate.Succeeded, gate.Stderr);
+            Assert.AreEqual("permitted=true", File.ReadAllText(environment["GITHUB_OUTPUT"]!)
+                .Trim());
+            string proof = Path.Combine(fixture.Root, "anchor-proof/nugetorg.json");
+            Assert.AreEqual(File.ReadAllText(available).Trim(), File.ReadAllText(proof).Trim());
+
+            NativeCommandResult received = await Step(fixture, "publish-github-anchor",
+                "Receive transferred preparation", environment);
+            Assert.IsTrue(received.Succeeded, received.Stderr);
+            NativeCommandResult writer = await Step(fixture, "publish-github-anchor",
+                "Publish GitHub Release anchor after nuget.org verification", environment);
+            Assert.IsTrue(writer.Succeeded, writer.Stderr);
+            Assert.AreEqual("Controlled anchor receipt.", File.ReadAllText(
+                Path.Combine(fixture.Root, "anchor-publication/publication.json")).Trim());
+        }, fixture.Dispose);
+    }
+
     private async Task<NativeCommandResult> ObserveInitial(NuGetReleaseTestFixture fixture,
-        Dictionary<string, string?> environment)
+        Dictionary<string, string?> environment, bool missingAnchor = false)
     {
         Directory.CreateDirectory(Path.Combine(fixture.Root, "prepared"));
-        ReleasePreparationResult preparation = fixture.Preparation;
-        if (preparation.Prepared.Subject.Destination == "nugetorg")
+        if (fixture.Prepared.Anchor is not null)
         {
-            PreparedRelease prepared = preparation.Prepared;
-            PreparedGithubAnchor anchor = DestinationBindings.GithubAnchor(prepared.Subject,
-                prepared.Files, "Controlled release notes.");
-            preparation = preparation with { Prepared = prepared with { Anchor = anchor } };
-            ReleaseFile asset = Assert.ContainsSingle(anchor.Assets);
-            fixture.Write("controlled-anchor-observation.json", new ReleaseObservationResult(
-                new(prepared.Subject,
-                    [new(asset.Output, asset.Name, asset.Version, ReleaseFileState.Exact,
-                        asset.Size, asset.Sha256)], ["release-identity"],
-                    [new("release-identity", ReleaseCheckStatus.Passed)]), [],
-                Container: ContainerPresence.Present),
+            ReleaseObservationResult anchor = NuGetReleaseTestFixture.ExactAnchor(fixture.Prepared);
+            if (missingAnchor)
+                anchor = anchor with
+                {
+                    Container = ContainerPresence.Missing,
+                    Observation = anchor.Observation with
+                    {
+                        Files = [Assert.ContainsSingle(anchor.Observation.Files) with
+                        { State = ReleaseFileState.Absent, Size = null, Sha256 = null }],
+                    },
+                };
+            fixture.Write("controlled-anchor-observation.json", anchor,
                 TransferJson.Default.ReleaseObservationResult);
         }
-        fixture.Write("prepared/preparation.json", preparation,
+        fixture.Write("prepared/preparation.json", fixture.Preparation,
             TransferJson.Default.ReleasePreparationResult);
         NativeCommandResult received = await Step(fixture, "observe",
             "Receive transferred preparation", environment);
         Assert.IsTrue(received.Succeeded, received.Stderr);
         NativeCommandResult observed = await Step(fixture, "observe",
             "Observe native destination and original bytes", environment);
-        if (observed.Succeeded && preparation.Prepared.Anchor is not null)
+        if (observed.Succeeded && fixture.Prepared.Anchor is not null)
             return await Step(fixture, "observe", "Observe GitHub Release anchor", environment);
         return observed;
     }
@@ -317,6 +356,17 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
                 'observe-github-anchor' {
                   $anchor = "$env:RUNNER_TEMP/controlled-anchor-observation.json"
                   Copy-Item -LiteralPath $anchor -Destination $operation[4]
+                  $global:LASTEXITCODE = 0
+                }
+                'publish-github-anchor' {
+                  if ($operation.Count -ne 8 -or $operation[6] -ne '-') {
+                    throw 'Expected the bound arguments and no NuGet receipt.'
+                  }
+                  if ($operation[7] -ne "$env:RUNNER_TEMP/anchor-proof/nugetorg.json" -or
+                      -not (Test-Path -LiteralPath $operation[7] -PathType Leaf)) {
+                    throw 'Expected transferred NuGet verification.'
+                  }
+                  'Controlled anchor receipt.'
                   $global:LASTEXITCODE = 0
                 }
                 default {

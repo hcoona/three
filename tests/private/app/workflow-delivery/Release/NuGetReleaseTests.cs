@@ -374,9 +374,12 @@ public sealed class NuGetReleaseTests(TestContext context)
             }, TimeSpan.FromMilliseconds(200),
             hangingRead ? TimeSpan.Zero : Timeout.InfiniteTimeSpan, context.CancellationToken);
 
+        ReleaseObservationResult anchor = NuGetReleaseTestFixture.ExactAnchor(
+            preparation.Prepared);
         ReleaseCompletionResult result = ReleaseEngine.Complete(ReleaseAdapters.NuGet,
             preparation, absent, final, new(prepared.Subject, absent,
-                [ReleaseWriteStep.FromPush(prepared.Files[0].Output, invocation)], absent, []));
+                [ReleaseWriteStep.FromPush(prepared.Files[0].Output, invocation)], absent, []),
+            anchor, anchor);
 
         Assert.AreEqual(TimeSpan.FromMinutes(15), ReleaseEngine.DefaultSettleDeadline);
         Assert.AreEqual(hangingRead ? 2 : 1, reads);
@@ -389,7 +392,7 @@ public sealed class NuGetReleaseTests(TestContext context)
         ReleaseObservationResult available = OfficialObservation(prepared,
             ReleaseFileState.Available);
         ReleaseCompletionResult redispatch = ReleaseEngine.Complete(ReleaseAdapters.NuGet,
-            preparation, available, available, null);
+            preparation, available, available, null, anchor, anchor);
         Assert.AreEqual(ReleaseBusinessState.Satisfied, redispatch.Outcome.State);
         Assert.AreEqual(false, redispatch.MutationAttempted);
     }
@@ -436,6 +439,24 @@ public sealed class NuGetReleaseTests(TestContext context)
             preparation, sized, sized, null));
     }
 
+    [TestMethod]
+    public void CompleteNuGetOrgRejectsMissingAnchorEvenWhenVersionIsAvailable()
+    {
+        using var fixture = new NuGetReleaseTestFixture(official: true);
+        string preparation = fixture.Write("anchorless.json", fixture.Preparation with
+        {
+            Prepared = fixture.Prepared with { Anchor = null },
+        }, TransferJson.Default.ReleasePreparationResult);
+        string available = Observation(fixture, "available.json", ReleaseFileState.Available);
+        using var output = new StringWriter();
+
+        InvalidDataException error = Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseCli.Run(["release", "complete-nuget", preparation, available, available, "-"],
+                output));
+        Assert.Contains("requires a GitHub anchor", error.Message);
+        Assert.AreEqual("", output.ToString());
+    }
+
     private static PreparedRelease Official() => new(
         new(new string('a', 40), "refs/heads/main", "phi-failure-detector",
             "src/public/lib/PhiFailureDetector/workflow-delivery.release-unit.yml", "official",
@@ -472,8 +493,11 @@ public sealed class NuGetReleaseTests(TestContext context)
         using var output = new StringWriter();
         using var error = new StringWriter();
 
+        string anchor = fixture.Write("anchor.json",
+            NuGetReleaseTestFixture.ExactAnchor(preparation.Prepared),
+            TransferJson.Default.ReleaseObservationResult);
         Assert.AreEqual(expectedExit, Program.Run(["release", "complete-nuget", input, before,
-            after, publisher], output, error), error.ToString());
+            after, publisher, anchor, anchor, "-"], output, error), error.ToString());
         Assert.IsEmpty(error.ToString());
         return JsonSerializer.Deserialize(output.ToString(),
             TransferJson.Default.ReleaseCompletionResult)!;
@@ -500,11 +524,11 @@ public sealed class NuGetReleaseTests(TestContext context)
         };
         return fixture.Preparation with
         {
-            Prepared = prepared with
+            Prepared = NuGetReleaseTestFixture.WithAnchor(prepared with
             {
                 Files = [file with { Size = new FileInfo(archive).Length,
                     Sha256 = WorkflowDelivery.Ecosystems.DotNetPackageArchive.Digest(archive) }]
-            },
+            }),
             Native = native,
         };
     }

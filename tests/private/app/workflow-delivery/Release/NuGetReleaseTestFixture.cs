@@ -52,11 +52,27 @@ internal sealed class NuGetReleaseTestFixture : IDisposable
                 DotNetPackageArchive.Digest(Archive))], [.. NuGetPreparation.Required],
             NuGetPreparation.Required.Select(id => new ReleaseCheck(id,
                 ReleaseCheckStatus.Passed)).ToArray());
-        Preparation = new(prepared, native,
+        Preparation = new(official ? WithAnchor(prepared) : prepared, native,
             [new("pack", new("dotnet", Root, ["pack"], 60),
                 new(NativeTermination.Exited, 0, "controlled native pack", "", 0.1, null))], []);
         // Do not bypass preparation or original archive validation in caller tests.
         _ = NuGetDestinationAdapter.Original(Preparation, Root);
+    }
+
+    internal static PreparedRelease WithAnchor(PreparedRelease prepared) => prepared with
+    {
+        Anchor = DestinationBindings.GithubAnchor(prepared.Subject, prepared.Files,
+            "Commit-bound package notes."),
+    };
+
+    internal static ReleaseObservationResult ExactAnchor(PreparedRelease prepared)
+    {
+        ReleaseFile asset = prepared.Anchor!.Assets.Single();
+        return new(new(prepared.Subject,
+            [new(asset.Output, asset.Name, asset.Version, ReleaseFileState.Exact,
+                asset.Size, asset.Sha256)], [GithubReleaseDestination.Check],
+            [new(GithubReleaseDestination.Check, ReleaseCheckStatus.Passed)]), [],
+            Container: ContainerPresence.Present);
     }
 
     internal ReleaseObservationResult Observe(ReleaseFileState state,

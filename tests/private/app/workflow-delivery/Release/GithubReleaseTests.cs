@@ -620,16 +620,10 @@ public sealed class GithubReleaseTests(TestContext context)
         PreparedRelease prepared = fixture.Prepared;
         ReleaseFile package = Assert.ContainsSingle(prepared.Files);
         string tag = GithubReleaseUnit.Tag(prepared.Subject, package.Version);
-        const string notes = "Commit-bound package notes.";
         if (scenario == "ConflictingTag") github.SetTag(tag, new string('b', 40));
         if (scenario == "MatchingTagOnly") github.SetTag(tag, prepared.Subject.Revision);
-        string preparation = fixture.Write("preparation.json", fixture.Preparation with
-        {
-            Prepared = prepared with
-            {
-                Anchor = DestinationBindings.GithubAnchor(prepared.Subject, prepared.Files, notes),
-            },
-        }, TransferJson.Default.ReleasePreparationResult);
+        string preparation = fixture.Write("preparation.json", fixture.Preparation,
+            TransferJson.Default.ReleasePreparationResult);
         ReleaseObservationResult available = fixture.Observe(ReleaseFileState.Available);
         ReleaseObservationResult absent = fixture.Observe(ReleaseFileState.Absent);
         string verified = fixture.Write("verified.json", available,
@@ -681,7 +675,7 @@ public sealed class GithubReleaseTests(TestContext context)
         Complete(anchorInitial, anchorFinal, anchorReceipt, 0, ReleaseBusinessState.Satisfied);
         Assert.AreEqual(tag, github.Release!.Tag);
         Assert.AreEqual(prepared.Subject.Revision, github.TagCommit);
-        Assert.AreEqual(notes, github.Release.Body);
+        Assert.AreEqual(prepared.Anchor!.ReleaseNotes, github.Release.Body);
         Assert.AreEqual("false", github.Release.MakeLatest);
         Assert.IsFalse(github.Release.Prerelease);
         FakeGithub.Asset asset = Assert.ContainsSingle(github.Release.Assets);

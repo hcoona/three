@@ -162,8 +162,7 @@ internal static class ReleaseJobInputs
                 "anchor-publication" or "verification":
                 ReleasePreparationResult transferred = Preparation();
                 route.Adapter.ValidatePreparation(transferred);
-                if ((phase == "anchor-publication" || selectedDestination == "nugetorg") &&
-                    transferred.Prepared.Anchor is null)
+                if (phase == "anchor-publication" && transferred.Prepared.Anchor is null)
                     throw new InvalidDataException(
                         "Release preparation carries no GitHub Release anchor.");
                 Fresh(phase);
