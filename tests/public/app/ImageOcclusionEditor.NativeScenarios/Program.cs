@@ -8,6 +8,7 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        Environment.ExitCode = 1;
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(args =>
         {

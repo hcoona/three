@@ -21,11 +21,11 @@ public partial class App : Application
         {
             await RunAsync(directory).WaitAsync(TimeSpan.FromSeconds(45));
             Console.WriteLine("PASS: bridge arguments and local resource isolation");
+            Environment.ExitCode = 0;
         }
         catch (Exception exception)
         {
             Console.Error.WriteLine(exception);
-            Environment.ExitCode = 1;
         }
         finally
         {
