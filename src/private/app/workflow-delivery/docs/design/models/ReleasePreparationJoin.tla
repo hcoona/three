@@ -3,8 +3,8 @@ EXTENDS Naturals, Sequences, FiniteSets, ReleaseRules
 
 Ports == INSTANCE DeliveryPortAlgebra
 
-VARIABLES scenario, slot, channel, mode
-vars == <<scenario, slot, channel, mode>>
+VARIABLES scenario, slot, channel, mode, requestVersion, producerVersion
+vars == <<scenario, slot, channel, mode, requestVersion, producerVersion>>
 
 Roster == <<"linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64">>
 Slots == 1..Len(Roster)
@@ -13,16 +13,16 @@ Archive(rid) == rid
 Files == {Archive(rid) : rid \in Rids}
 Request == [execution |-> <<"run", 1>>, unit |-> "portable-fixture",
             revision |-> "source-control", inputs |-> "frozen-inputs",
-            coordinate |-> [version |-> "1.0.0"], files |-> Files,
+            coordinate |-> [version |-> requestVersion], files |-> Files,
             channel |-> channel, destination |-> "originals", mode |-> mode,
             clearance |-> "first"]
 LeftSubject == Ports!LeftUnitSubject(Request)
-NativeIdentity == [pkgName |-> "portable-fixture", version |-> "1.0.0", notesReady |-> TRUE]
+NativeIdentity == [pkgName |-> "portable-fixture", version |-> requestVersion, notesReady |-> TRUE]
 
 CheckSet == {"publish", "contents", "clean-consumer"}
 Asset(k) == [length |-> k, digest |-> <<k, "qualified">>]
 Part(i) == [producer |-> Roster[i], delivery |-> Roster[i], subject |-> LeftSubject,
-            version |-> NativeIdentity.version, file |-> Archive(Roster[i]),
+            version |-> producerVersion, file |-> Archive(Roster[i]),
             passed |-> CheckSet, original |-> Asset(i), received |-> Asset(i),
             present |-> TRUE]
 Clean == [i \in Slots |-> Part(i)]
@@ -43,7 +43,9 @@ Faulted ==
       [] scenario = "wrong-unit" -> [Clean EXCEPT ![slot].subject.unit = "other-unit"]
       [] scenario = "wrong-channel" -> [Clean EXCEPT ![slot].subject.channel = "other-channel"]
       [] scenario = "wrong-mode" -> [Clean EXCEPT ![slot].subject.mode = "other-mode"]
-      [] scenario = "wrong-version" -> [Clean EXCEPT ![slot].version = "2.0.0"]
+      [] scenario = "wrong-version" -> [Clean EXCEPT ![slot].version =
+            IF requestVersion = "1.0.0" THEN "2.0.0" ELSE "1.0.0"]
+      [] scenario = "unanimous-wrong-version" -> Clean
       [] scenario = "failed-check" -> [Clean EXCEPT ![slot].passed = CheckSet \ {"clean-consumer"}]
       [] scenario = "wrong-output" -> [Clean EXCEPT ![slot].file = Clean[Other].file]
       [] scenario = "missing-original" -> [Clean EXCEPT ![slot].present = FALSE]
@@ -53,7 +55,8 @@ Faulted ==
 Positives == {"ordered", "reversed"}
 Scenarios == Positives \cup {"missing", "duplicate", "substituted", "unexpected", "wrong-delivery",
     "stale-run", "stale-attempt", "wrong-revision", "wrong-inputs", "wrong-unit",
-    "wrong-channel", "wrong-mode", "wrong-version", "failed-check", "wrong-output",
+    "wrong-channel", "wrong-mode", "wrong-version", "unanimous-wrong-version",
+    "failed-check", "wrong-output",
     "missing-original", "wrong-length", "wrong-bytes"}
 
 Seen(parts) == {parts[i].producer : i \in DOMAIN parts}
@@ -82,6 +85,8 @@ SelectedRoute == Route(Request, Bound, {channel}, "missing")
 
 Init == /\ scenario \in Scenarios /\ slot \in Slots
         /\ channel \in {"official", "buddy"} /\ mode \in {"live", "dry"}
+        /\ requestVersion \in {"1.0.0", "2.0.0"} /\ producerVersion \in {"1.0.0", "2.0.0"}
+        /\ (producerVersion # requestVersion) <=> (scenario = "unanimous-wrong-version")
 Spec == Init /\ [][UNCHANGED vars]_vars
 
 JoinRefinesPreparation ==

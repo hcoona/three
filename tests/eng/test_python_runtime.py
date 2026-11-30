@@ -341,17 +341,36 @@ def test_framework_provider_reaches_every_native_sdk_root(tmp_path):
             assert "global-json-file" in step["with"]
 
 
-def test_standalone_delivery_workflows_provision_framework_provider():
-    """Standalone Workflow Delivery v3 workflows provision locked .NET 10."""
-    sdk = locked.locked_version(ROOT, "dotnet")
-    provider = locked.locked_version(ROOT, "dotnet-frameworks")
-    bindings = {
-        "steps.tools.outputs.dotnet": sdk,
-        "steps.tools.outputs.dotnet-frameworks": provider,
-        "needs.prepare.outputs.dotnet": sdk,
-        "needs.prepare.outputs.dotnet-frameworks": provider,
-    }
-    workflows_dir = ROOT / ".github/workflows"
+def _portable_runtime_jobs(workflows_dir, preparation_call, bindings):
+    """Follow the checked-in reusable GitHub Release preparation jobs."""
+    preparations = workflows_dir / (
+        "workflow-delivery-v3-github-release-preparation.yml"
+    )
+    assert (
+        preparation_call["uses"] == f"./.github/workflows/{preparations.name}"
+    )
+    workflow = yaml.safe_load(preparations.read_text())
+    prepare = workflow["jobs"]["prepare"]
+    join = workflow["jobs"]["portable-join"]
+    jobs = [("prepare", workflow, prepare), ("portable-join", workflow, join)]
+    producer_path = workflows_dir / (
+        "workflow-delivery-v3-github-portable-producer.yml"
+    )
+    producer = yaml.safe_load(producer_path.read_text())
+    for name, job in workflow["jobs"].items():
+        if "uses" not in job:
+            continue
+        assert job["uses"] == f"./.github/workflows/{producer_path.name}"
+        for tool in ("dotnet", "dotnet-frameworks"):
+            actual = resolve(job["with"][tool], bindings)
+            assert actual == bindings[f"needs.prepare.outputs.{tool}"]
+            bindings[f"inputs.{tool}"] = actual
+        jobs.append((name, producer, producer["jobs"]["produce"]))
+    return prepare, jobs
+
+
+def _check_nuget_repro_runtime_provider(workflows_dir, provider, bindings):
+    """Check the reproducibility caller's separate framework provider."""
     repro_path = (
         workflows_dir / "workflow-delivery-v3-nuget-reproducibility.yml"
     )
@@ -371,6 +390,20 @@ def test_standalone_delivery_workflows_provision_framework_provider():
     assert resolve(setup_step["with"]["dotnet-version"], bindings) == provider
     assert setup_step["with"]["global-json-file"] == "global.json"
 
+
+def test_standalone_delivery_workflows_provision_framework_provider():
+    """Standalone Workflow Delivery v3 workflows provision locked .NET 10."""
+    sdk = locked.locked_version(ROOT, "dotnet")
+    provider = locked.locked_version(ROOT, "dotnet-frameworks")
+    bindings = {
+        "steps.tools.outputs.dotnet": sdk,
+        "steps.tools.outputs.dotnet-frameworks": provider,
+        "needs.prepare.outputs.dotnet": sdk,
+        "needs.prepare.outputs.dotnet-frameworks": provider,
+    }
+    workflows_dir = ROOT / ".github/workflows"
+    _check_nuget_repro_runtime_provider(workflows_dir, provider, bindings)
+
     release_workflows = sorted(
         workflows_dir.glob("workflow-delivery-v3-*-release.yml")
     )
@@ -378,6 +411,18 @@ def test_standalone_delivery_workflows_provision_framework_provider():
     for path in release_workflows:
         workflow = yaml.safe_load(path.read_text())
         prepare = workflow["jobs"]["prepare"]
+        jobs = [
+            (name, workflow, job)
+            for name, job in workflow["jobs"].items()
+            if name != "prepare"
+        ]
+        if "uses" in prepare:
+            prepare, preparation_jobs = _portable_runtime_jobs(
+                workflows_dir, prepare, bindings
+            )
+            jobs.extend(preparation_jobs)
+        else:
+            jobs.append(("prepare", workflow, prepare))
         reader = next(
             step for step in prepare["steps"] if step.get("id") == "tools"
         )
@@ -392,9 +437,9 @@ def test_standalone_delivery_workflows_provision_framework_provider():
             resolve(prepare["outputs"]["dotnet-frameworks"], bindings)
             == provider
         ), path
-        for job_name, declared in workflow["jobs"].items():
-            job = declared
-            if "uses" in declared:
+        for job_name, owner_workflow, declared_job in jobs:
+            job = declared_job
+            if "uses" in job:
                 gate = workflows_dir / "workflow-delivery-v3-anchor-gate.yml"
                 assert job["uses"] == f"./.github/workflows/{gate.name}"
                 for tool in ("dotnet", "dotnet-frameworks"):
@@ -420,7 +465,7 @@ def test_standalone_delivery_workflows_provision_framework_provider():
                 for step in job["steps"]
                 if "mise install" in step.get("run", "")
             )
-            merged_env = effective_env(workflow, job, install_step)
+            merged_env = effective_env(owner_workflow, job, install_step)
             assert (
                 resolve(str(merged_env["DOTNET_VERSION"]), bindings) == sdk
             ), (path, job_name)

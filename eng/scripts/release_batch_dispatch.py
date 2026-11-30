@@ -44,6 +44,7 @@ def discovered_units(root: Path = ROOT) -> dict[str, set[str]]:
     """Discover admitted release-unit IDs per caller from committed YAML."""
     by_caller: dict[str, set[str]] = {key: set() for key in CALLER_DEFINITIONS}
     inv = {v: k for k, v in CALLER_DEFINITIONS.items()}
+    inv["dotnet/github-release-portable-aot-v1"] = "github"
     for base in (
         root / "src/public",
         root / "tests/private/app/workflow-delivery/fixtures/products",

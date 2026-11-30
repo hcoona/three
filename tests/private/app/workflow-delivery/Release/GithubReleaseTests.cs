@@ -1058,6 +1058,177 @@ public sealed class GithubReleaseTests(TestContext context)
             preparation, initial, final, null).Outcome.State);
     }
 
+    [TestMethod]
+    [DataRow(true, 4, 2)]
+    [DataRow(true, 6, 4)]
+    [DataRow(false, 4, 2)]
+    [DataRow(false, 6, 4)]
+    public async Task PortableReleaseRecoversOnlyMissingOriginalsAfterInterruptedUpload(
+        bool official, int interruptedWrite, int retainedCount)
+    {
+        using var files = new Originals();
+        using var github = new FakeGithub { RejectWrite = interruptedWrite };
+        GithubReleaseDestination destination = github.Destination();
+        ReleasePreparationResult dry = await JoinedPortableFixtureAsync(files.Root, official);
+        var portable = new PortableFixturePublication();
+        ReleasePreparationResult live = dry with
+        {
+            Prepared = dry.Prepared with { Subject = dry.Prepared.Subject with { DryRun = false } },
+        };
+        string[] roster = GithubReleaseUnit.PortableRids;
+        ReleaseObservationResult dryInitial = await ObserveAsync(dry);
+        ReleaseDryRun plan = ReleaseEngine.Describe(ReleaseAdapters.GithubRelease, dry, dryInitial);
+        Assert.IsTrue(plan.Ready);
+        CollectionAssert.AreEqual(roster, plan.HypotheticalWrites);
+        Assert.IsEmpty(github.Requests
+            .Where(request => request.Method == HttpMethod.Post).ToArray());
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseAdapters.GithubRelease.ValidatePreparation(live));
+
+        ReleaseObservationResult initial = await ObserveAsync(live);
+        ReleasePublicationResult interrupted = await UploadAsync(live, initial);
+        Assert.IsNotEmpty(interrupted.Errors);
+        Assert.HasCount(interruptedWrite, github.Requests.Where(
+            request => request.Method == HttpMethod.Post));
+        Assert.HasCount(retainedCount, github.Release!.Assets);
+        ReleaseObservationResult partial = await ObserveAsync(live);
+        CollectionAssert.AreEqual(roster[retainedCount..], ReleaseEngine.PlannedOutputs(
+            portable, live, partial, "Exact subset should be recoverable."));
+        Assert.AreEqual(ReleaseBusinessState.Unknown,
+            ReleaseEngine.Complete(portable, live, initial, partial, interrupted).Outcome.State);
+
+        ReleaseFile missing = live.Prepared.Files[retainedCount];
+        string missingPath = Path.Combine(files.Root, "joined", missing.Path);
+        byte[] saved = File.ReadAllBytes(missingPath);
+        byte[] changed = saved.ToArray();
+        changed[0] ^= 0xff;
+        File.WriteAllBytes(missingPath, changed);
+        ReleaseFile[] rebuiltFiles = live.Prepared.Files.ToArray();
+        rebuiltFiles[retainedCount] = missing with { Sha256 = OwnedFile.Digest(missingPath) };
+        ReleasePreparationResult rebuilt = live with
+        {
+            Prepared = live.Prepared with { Files = rebuiltFiles },
+        };
+        ReleaseEngine.VerifyOriginals(rebuilt.Prepared, Path.Combine(files.Root, "joined"));
+        ReleaseObservationResult changedMissingOriginal = await ObserveAsync(rebuilt);
+        Assert.IsFalse(ReleaseEngine.MayEnterPublisher(portable, rebuilt, changedMissingOriginal));
+        Assert.IsTrue(changedMissingOriginal.Observation.HasConflict());
+        File.WriteAllBytes(missingPath, saved);
+
+        FakeGithub.Asset original = github.Release.Assets[0];
+        byte[] different = original.Bytes.ToArray();
+        different[0] ^= 0xff;
+        github.Release.Assets[0] = original with { Bytes = different };
+        ReleaseObservationResult conflict = await ObserveAsync(live);
+        Assert.IsFalse(ReleaseEngine.MayEnterPublisher(portable, live, conflict));
+        Assert.HasCount(interruptedWrite, github.Requests.Where(
+            request => request.Method == HttpMethod.Post));
+
+        github.Release.Assets[0] = original;
+        ReleaseObservationResult recoveryInitial = await ObserveAsync(live);
+        ReleasePublicationResult recovery = await UploadAsync(live, recoveryInitial);
+        Assert.IsEmpty(recovery.Errors);
+        CollectionAssert.AreEqual(roster[retainedCount..],
+            recovery.Uploads.Select(upload => upload.Output).ToArray());
+        ReleaseObservationResult final = await ObserveAsync(live);
+        Assert.AreEqual(ReleaseBusinessState.Satisfied,
+            ReleaseEngine.Complete(portable, live, recoveryInitial, final, recovery).Outcome.State);
+        Assert.HasCount(7, github.Requests.Where(request => request.Method == HttpMethod.Post));
+        CollectionAssert.AreEqual(live.Prepared.Files.Select(file => file.Name).ToArray(),
+            github.Release.Assets.Select(asset => asset.Name).ToArray());
+        foreach (ReleaseFile archive in live.Prepared.Files)
+            StringAssert.Contains(github.Release.Body!, archive.Sha256);
+        foreach (FakeGithub.Asset asset in github.Release.Assets)
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(files.Root, "joined",
+                asset.Name)), asset.Bytes);
+
+        Task<ReleaseObservationResult> ObserveAsync(ReleasePreparationResult prepared) =>
+            destination.ObserveAsync(DestinationBindings.GithubRelease(prepared.Prepared),
+                context.CancellationToken);
+        Task<ReleasePublicationResult> UploadAsync(ReleasePreparationResult prepared,
+            ReleaseObservationResult observed) => ReleaseAdapters.PublishGithubAsync(
+                portable, prepared, Path.Combine(files.Root, "joined"), observed, destination,
+                null, context.CancellationToken);
+    }
+
+    private async Task<ReleasePreparationResult> JoinedPortableFixtureAsync(string root,
+        bool official)
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(
+            "workflow-delivery-portable-fixture");
+        var subject = new ReleaseSubject(Revision,
+            official ? "refs/heads/main" : "refs/heads/development", unit.Id, unit.Declaration,
+            official ? "official" : "buddy",
+            official ? GithubReleaseUnit.OfficialDestination : GithubReleaseUnit.BuddyDestination,
+            true);
+        var plan = new PortableReleasePlan(PortableReleaseSubject.From(subject, "1", "1"), Version,
+            "2.0.0-beta.5+0123456789", true, PreviewSdk, "Portable release notes.");
+        var deliveries = new List<PortableReleaseDelivery>();
+        foreach (string rid in GithubReleaseUnit.PortableRids)
+        {
+            ReleaseFile output = unit.PortableOutput(rid, Version);
+            string directory = Directory.CreateDirectory(Path.Combine(root, rid)).FullName;
+            string path = Path.Combine(directory, output.Name);
+            File.WriteAllText(path, rid);
+            (long size, string digest) = OwnedFile.Measure(path);
+            ReleaseFile original = output with { Size = size, Sha256 = digest };
+            ReleaseCheck[] checks = [.. PortableReleaseJoin.RequiredChecks.Select(
+                check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))];
+            deliveries.Add(new(rid, $"1{deliveries.Count}", directory,
+                new(plan.Subject, rid, original, checks)));
+        }
+        return await PortableArchivePreparation.JoinAsync(subject, plan, unit, deliveries,
+            Directory.CreateDirectory(Path.Combine(root, "joined")).FullName,
+            context.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("2.0.0-beta.5+0123456789", Revision, true)]
+    [DataRow("2.1.0-beta.5+0123456789", Revision, false)]
+    [DataRow("2.0.0-beta.5+0123456789", "different-revision", false)]
+    public void PortablePublishVersionMustMatchPlan(string actualVersion, string actualRevision,
+        bool matches)
+    {
+        const string expected = "2.0.0-beta.5+0123456789";
+        string output = $$"""
+            {
+              "Properties": {
+                "AssemblyInformationalVersion": "{{actualVersion}}",
+                "GitCommitId": "{{actualRevision}}"
+              }
+            }
+            """;
+        if (matches)
+            PortableArchivePreparation.RequirePublishedVersion(output, expected, Revision);
+        else
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                PortableArchivePreparation.RequirePublishedVersion(output, expected, Revision));
+    }
+
+    // Only the test owns the live substitution. All production entry points still
+    // reject a live subject for the dry-run-only fixture.
+    private sealed class PortableFixturePublication : IDestinationAdapter
+    {
+        public DestinationProfile Profile(ReleaseSubject subject) =>
+            ReleaseAdapters.GithubRelease.Profile(subject);
+
+        public PublicationBinding BindPublication(ReleasePreparationResult preparation) =>
+            PublicationBinding.Files(this, preparation, createRelease: true);
+
+        public void ValidatePreparation(ReleasePreparationResult preparation) =>
+            ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+            {
+                Prepared = preparation.Prepared with
+                {
+                    Subject = preparation.Prepared.Subject with { DryRun = true },
+                },
+            });
+
+        public void ValidateObservation(ReleasePreparationResult preparation,
+            ReleaseObservationResult observed) =>
+            ReleaseAdapters.GithubRelease.ValidateObservation(preparation, observed);
+    }
+
     private static Task<ReleasePublicationResult> Publish(
         ReleasePreparationResult preparation, Originals originals,
         ReleaseObservationResult initial, GithubReleaseDestination destination) =>

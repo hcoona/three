@@ -37,6 +37,8 @@ namespace WorkflowDelivery;
 [JsonSerializable(typeof(PreparedGithubAnchor))]
 [JsonSerializable(typeof(ReleasePreparationRequest))]
 [JsonSerializable(typeof(ReleasePreparationResult))]
+[JsonSerializable(typeof(PortableReleasePlan))]
+[JsonSerializable(typeof(PortableReleasePart))]
 [JsonSerializable(typeof(ReleaseObservationResult))]
 [JsonSerializable(typeof(ReleasePublicationResult))]
 [JsonSerializable(typeof(ReleaseCompletionResult))]

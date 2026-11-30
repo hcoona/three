@@ -6,25 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Qualify multi-runner GitHub Release preparation in Delivery V3
-
-- **Work carrier:** [#2102](https://github.com/hcoona/three/issues/2102)
-  and [#2108](https://github.com/hcoona/three/issues/2108), the Delivery V3
-  slice of [#1859](https://github.com/hcoona/three/issues/1859).
-- **Accepted inputs:** Workflow Delivery V3
-  [requirements](../src/private/app/workflow-delivery/docs/requirements.md)
-  and [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md).
-- **Advancement and outcome:** review and model the release-preparation
-  contract before implementing it. Build and qualify the complete original
-  archive set from one bound request across Linux x64 and Arm64, Windows x64,
-  and macOS x64 and Arm64. Validate with credential-free fixtures and ordinary
-  CI, preserving existing GitHub Release and ImageOcclusionEditor behavior.
-- **Exclusions and closure:** no product changes, public promotion, product
-  release-unit admission, release workflow dispatch, publication, external
-  proving, or credential, access, or GitHub Environment changes. Retire this
-  entry when the reviewed contracts, model evidence, implementation, and
-  fixture and regression verification are accepted on `main`.
-
 ### Reconcile Workflow V1, V2 and V3 documentation
 
 - **Work carrier:** [Issue #1406](https://github.com/hcoona/three/issues/1406)

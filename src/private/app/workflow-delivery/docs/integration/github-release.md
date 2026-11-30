@@ -1,6 +1,6 @@
 # Workflow Delivery GitHub Release Integration Contract
 
-This integration contract owns the GitHub Release destination, its Windows
+This integration contract owns the GitHub Release destination, native
 application preparation and its Release caller. It refines the
 [MLD](../middle-level-design.md), whose [integration
 mapping](../middle-level-design.md#integration-mapping) states the shared scope
@@ -12,8 +12,8 @@ This contract selects one registered release unit, `image-occlusion-editor`
 ([declaration](../../../../../public/app/ImageOcclusionEditor/workflow-delivery.release-unit.yml)).
 Its one build `windows-app` (definition `dotnet/github-release-assets-v1`)
 declares two outputs: the `installer` primary package (`inno-installer`) and
-the `portable` package (`portable-zip`). Another unit, build definition or
-output kind is unsupported until its own integration is reviewed.
+the `portable` package (`portable-zip`). The [portable NativeAOT recipe](#portable-nativeaot-preparation) has a
+separate qualification path. Public unit admission requires its own review.
 
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:
@@ -55,7 +55,7 @@ latest.
 
 ### Preparation
 
-Preparation runs once on the supported Windows runner without write
+ImageOcclusionEditor preparation runs once on the supported Windows runner without write
 capability, with the job token and OIDC variables removed from every native
 command. It records these required checks in order and skips the rest after
 the first failure:
@@ -96,6 +96,54 @@ npm integrity (`sha512` SRI) and verifies the downloaded package before
 extraction; a mismatch deletes the package and fails preparation, and a
 different version without a supplied integrity fails before download.
 
+### Portable NativeAOT preparation
+
+The `dotnet/github-release-portable-aot-v1` recipe declares one project entry
+point and five output IDs. Their RIDs and kinds are fixed by the recipe.
+
+| Output ID     | Format | Native runner      |
+| ------------- | ------ | ------------------ |
+| `linux-x64`   | tar.gz | `ubuntu-24.04`     |
+| `linux-arm64` | tar.gz | `ubuntu-24.04-arm` |
+| `win-x64`     | ZIP    | `windows-latest`   |
+| `osx-x64`     | tar.gz | `macos-15-intel`   |
+| `osx-arm64`   | tar.gz | `macos-15`         |
+
+The release declaration specifies an asset prefix, executable stem, required
+common payload paths, optional Linux payload paths, and optional expected
+smoke exit code (default zero). Assets follow
+`<prefix>-<SemVer2>-<RID>.<extension>`. Each runner publishes the committed
+project for its native architecture using locked restore and the committed
+SDK. It verifies the native executable format, packages the declared files in
+stable order with fixed archive timestamps, compares clean extraction against
+the staged payload, and runs the extracted executable in a scrubbed environment.
+The publish invocation reports the actual MSBuild informational version and
+Git commit, both of which must match the bound NBGV projection before any
+archive is produced.
+
+The read-only preparation workflow binds the revision and version before
+product execution. The five jobs receive the same immutable control and plan
+artifacts, independently verify the native version, and each return one
+original and its checks. The join uses the artifact IDs returned by the
+expected jobs in that execution. It verifies run/attempt, subject, output
+identity, check coverage, size and digest before observation. Official portable
+preparation requires committed release notes. The GitHub Release observer,
+native gate, tag conventions, per-asset upload and byte-exact readback consume
+the resulting complete preparation.
+
+For this recipe, GitHub Release creation appends the five original SHA-256
+digests to the prepared notes before any upload. Both channels compare that
+body on observation and after the native gate. This commits to the whole set,
+including an original GitHub has yet to receive. A fresh same-revision build
+whose missing archive has changed sees a container conflict even when every
+served archive is byte-exact. No existing release body or asset is rewritten.
+The release body does not replace the required readback of each uploaded file.
+
+Ordinary PR CI runs a dry-run-only executable fixture through this same
+preparation workflow. Each smoke result applies to its runner and tested
+artifact. This CI workflow exercises only preparation, with no destination
+access or publication capability.
+
 ### Observation and Publication
 
 Observation reads `api.github.com` for `hcoona/three` with the job
@@ -109,9 +157,9 @@ required check `release-identity`.
   acceptable only then, because creation binds the tag to the selected
   revision. An existing release whose tag is missing is a conflict, even when
   its assets are exact, so it is neither satisfied nor extended.
-- An existing release must not be a draft, its prerelease flag must match the
-  channel, and when Official release notes are prepared its body must equal
-  them.
+- An existing release must not be a draft and its prerelease flag must match
+  the channel. Its body must equal the notes and archive digests for a portable
+  release, or the prepared notes for an Official installer release.
 - Every listed asset must be one of the prepared names in the `uploaded`
   state, with the prepared size (or an allowed same-version sibling store
   archive name when observing a shared browser-store Official anchor). Another
@@ -148,9 +196,10 @@ overwritten, and the owner decides the next step.
 
 ### Caller
 
-The caller uses `prepare` on `windows-latest` (PowerShell), then `observe`,
-gated `publish` and `verify-result` on Linux. Control, preparation and originals
-move between jobs by same-run artifact ID with the native digest check.
+The caller uses the read-only preparation workflow for either recipe. It then
+runs `observe`, gated `publish` and `verify-result` on Linux. Control,
+preparation and originals move between jobs by same-run artifact ID with the
+native digest check.
 `job-inputs github-release receive <phase>` binds the received preparation's
 subject to the request. One concurrency group per unit serializes both
 channels through verification, because they share one product version stream.

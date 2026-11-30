@@ -167,10 +167,11 @@ their already distributed candidate control. They do not carry a separate
 language-specific Release caller implementation. Actions retains job ordering,
 Environment, credentials, concurrency and immutable artifact transfer.
 
-Same-run
-immutable artifact IDs carry the producer run; each later job checks the received
-preparation once against the request subject rather than restating run and
-attempt in separate producer records. Live ref eligibility has one definition,
+Same-run immutable artifact IDs carry the producer run. Later jobs check the
+received preparation against the request subject. For multi-runner Release
+preparation, the join also checks that every partition result identifies that
+execution and attempt and was delivered by its expected producer. Only the
+joined preparation crosses into observation. Live ref eligibility has one definition,
 applied where the request is formed and again by the privileged publisher.
 Every `complete-*` command (npm, NuGet, Python and Ruby) consumes the retained
 initial observation to distinguish legitimate no-write completion from missing
@@ -228,8 +229,10 @@ or closed campaign operators as compatibility services.
 
 The Windows NuGet jobs' success cannot substitute for the complete ordinary CI
 gate. General C# checks use Windows; Python and Ruby callers use their supported
-Linux runner. The GitHub Release caller prepares on Windows and observes, publishes
-and verifies on Linux. Fixture and local successes do not establish live destination,
+Linux runner. The GitHub Release caller prepares the installer recipe on Windows
+and the portable NativeAOT recipe on Linux, Windows, and macOS. GitHub Release
+observation, publication, and verification run on Linux. Fixture and local
+successes do not establish live destination,
 authentication or publisher configuration. Closed bootstrap/acceptance workflows
 and exclusive setup/operation-record actions have no current execution consumer.
 Their actual historical producers remain recoverable through pinned readers.

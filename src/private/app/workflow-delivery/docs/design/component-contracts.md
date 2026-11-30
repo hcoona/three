@@ -246,9 +246,10 @@ target or enter the publication gate.
 ([positive configuration](models/ReleasePreparationJoin.cfg),
 [negative control](models/ReleasePreparationJoinCounterexample.cfg)) checks
 the join against the existing Release qualification and routing predicates.
-Its bounded 400 cases cover five producer slots, two channels, two modes,
-and 20 input scenarios, including two complete delivery orders and
-single-result faults in each slot. It also checks a served-byte destination
+Its bounded 840 cases cover five producer slots, two channels, two modes,
+two request versions and 21 input scenarios, including two complete delivery
+orders, single-result faults in each slot and unanimous wrong versions. It
+also checks a served-byte destination
 profile with five upload operations and a shared container, partial
 observation, changed originals, and readback completion. It treats native
 transport and digests as abstract observations. It does not establish runner
@@ -257,6 +258,17 @@ The implementation evidence must exercise the production join with the modeled
 input classes and a native fixture through the actual producer and transfer
 boundaries. Confirm that a substituted delivery and a changed downloaded
 original fail before destination routing.
+
+The [five-asset publication configuration](models/PortableAssetWindow.cfg)
+of [PublicationWindow](models/PublicationWindow.tla) models interruption
+after four successful uploads under the
+[portable release body commitment](../integration/github-release.md#portable-nativeaot-preparation).
+Its [recovery witness](models/PortableAssetRecoveryWitness.cfg) reaches a
+subsequent satisfied request by uploading only the fifth original. The
+[changed-original counterexample](models/PortableAssetChangedOriginal.cfg)
+rejects the alternative that compares only already-served bytes. The model
+abstracts the digest comparison as complete-set equality; the native build
+and transport have their own qualification evidence.
 
 ## Minimal narrow-waist envelopes
 
