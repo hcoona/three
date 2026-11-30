@@ -210,18 +210,38 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   `28 / 40` `train_gpu` starts, `28 / 30` `eval_traindev` starts, `1 / 1`
   `pilot_final_test` pass (`1 / 3` cumulative pilot `TEST` touches; `2 / 3`
   retained), `0 / 5,000` `render_diag` pages, and `2,779,718,291 /
-150,000,000,000` Slice B disk bytes. With the W1, W2/W3, W4/W5, W6 Slice A and
-  W6 Slice B execution [Delivery Wave](../../../../docs/delivery-wave.md)
-  entries retired on acceptance and the
-  [W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
-  active for carry-decoupled blind segment decoding, page/system-bounded
-  second-reader alignment, and TLA+-aligned whole-edition rebinding /
-  single-authority lease reconciliation (`0` `TEST` touches;
-  [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
-  [Issue #1499](https://github.com/hcoona/three/issues/1499),
-  [Issue #1986](https://github.com/hcoona/three/issues/1986)), current work
-  authorization and routine-maintenance boundaries follow the
-  [Delivery Wave](../../../../docs/delivery-wave.md) and
+150,000,000,000` Slice B disk bytes. Under the retired W7 `TRAIN_DEV` grant
+  ([PR #2047](https://github.com/hcoona/three/pull/2047), amended in
+  [PR #2056](https://github.com/hcoona/three/pull/2056); implemented in
+  `#2055`, `#2058`, `#2067` and `#2130`), W7
+  ([Issue #1499](https://github.com/hcoona/three/issues/1499)) and
+  [Issue #1986](https://github.com/hcoona/three/issues/1986) (verified and
+  closed) landed `OMR-REQ-032` (`FirstReading` / `rebind_score_edition`
+  whole-edition rebinding, single-authority `w2-touch-log.jsonl` `Pilot.Issue` /
+  `Pilot.Recover` lease recovery, `#2004` `REAL_TRAIN` `training_voices=True`
+  parity, and `<= 3`-beam carry-decoupled blind segment resumption) and
+  completed offline `TRAIN_DEV` development/ablation evaluation
+  `w7-traindev-formal-4` at `d706babc` (`0` `TEST` touches; `4 / 15` starts and
+  `4,292,793 / 20,000,000,000` disk bytes settled; results in
+  [#1499 comment 7279545287](https://github.com/hcoona/three/issues/1499#issuecomment-7279545287)
+  with receipt [`7279546044`](https://github.com/hcoona/three/issues/1499#issuecomment-7279546044),
+  [#1986 comment 7279546825](https://github.com/hcoona/three/issues/1986#issuecomment-7279546825)
+  with receipt [`7279547706`](https://github.com/hcoona/three/issues/1986#issuecomment-7279547706),
+  and [#686 comment 7279549984](https://github.com/hcoona/three/issues/686#issuecomment-7279549984)):
+  carry-decoupled decoding eliminated `upstream_carry_gap` (`286 -> 0` on
+  `Qwen/Qwen3.5-2B`, `249 -> 0` on `MonkeyOCRv2-S`), lifting `Qwen/Qwen3.5-2B`
+  valid blind systems `3.00x` (`16 -> 48 / 318`) and zero-error Layer-1 measures
+  to `98 / 882` converged (reducing converged Layer-1 error rate from `0.962585`
+  legacy prefix to `0.888889`) and `163 / 1,601` all (all-measure Layer-1 error
+  rate `0.898189`), while `<print>` system-windowed two-reader
+  routing (`multi_routed_arma_then_armb`, `841 / 1,602` union-aligned draft
+  measures, `FreezeFlags` sealed pre-`Reveal`) reached `0.202247` (`36 / 178`)
+  converged L1 recall at `10%` (`160` measures, surpassing `copista-28m`'s
+  `0.185393`) and `0.320225` L1 / `0.321918` L2 at `20%` (`320` measures,
+  below W7's `>= 0.50` `@ <= 20%` GO threshold). With all W1–W7 execution
+  [Delivery Wave](../../../../docs/delivery-wave.md) entries retired on
+  completion, current work authorization and routine-maintenance boundaries
+  follow the [Delivery Wave](../../../../docs/delivery-wave.md) and
   [record policy](../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
   ([Issue #686](https://github.com/hcoona/three/issues/686) is the overall
   planning work carrier; see [Agent handoff](docs/agent-handoff.md)). Local W6

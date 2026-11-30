@@ -8,14 +8,10 @@ measurement, evaluation, synthetic, or training harnesses. The
 routing; [`record-system.md`](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
 and [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) govern work
 authorization ([Issue #686](https://github.com/hcoona/three/issues/686) covers
-design and planning, and the active
-[W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
-governs carry-decoupled decoding, `#1986` contracts, and offline `TRAIN_DEV`
-evaluation for W7 [Issue #1499](https://github.com/hcoona/three/issues/1499) and
-[Issue #1986](https://github.com/hcoona/three/issues/1986), while the earlier
-W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5 `#1491`/`#1497`, W6 CPU Slice A
-`#1766`/`#1769`, and W6 GPU Slice B `#1906`/`#1498` execution Wave grants are
-retired on completion).
+design and planning, while the W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5
+`#1491`/`#1497`, W6 CPU Slice A `#1766`/`#1769`, W6 GPU Slice B `#1906`/`#1498`,
+and W7 `TRAIN_DEV` / `#1986` `#2047`/`#2056` execution Wave grants are retired
+on completion).
 
 Routine credential-free local development and debugging (`pytest`, `ruff`,
 `pyrefly`, `harness view` on scratch runs, and repository/synthetic-fixture
@@ -45,7 +41,7 @@ for architecture, abstraction, security/recovery, or test-strategy decisions:
 | Recognizer scorer, Stage S0 baselines, touch log, or `copista`       | [OMR-REQ-018 through OMR-REQ-020](requirements.md#real-data-splits-and-recognizer-evaluation), [Evaluation and real-data alignment protocol](evaluation-protocol.md) ([Recognizer comparison and B-normalization](evaluation-protocol.md#recognizer-comparison-and-b-normalization), [Stage S0 baselines and isolated copista-28m execution](evaluation-protocol.md#stage-s0-baselines-and-isolated-copista-28m-execution), [Discrepancy and round-logging schema](evaluation-protocol.md#discrepancy-and-round-logging-schema)); `src/sheet_music_omr/evaluation/` |
 | Synthetic data engine, Stage S3 proof, W5 detectors, or W5 assembly  | [OMR-REQ-021 through OMR-REQ-025](requirements.md#synthetic-training-data-engine-and-system-detection-benchmark), [Synthetic data and system-detection protocol](synthetic-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/w5_detectors.py`, `tests/test_synthetic_intake_injector.py`, `tests/test_w5_and_degrade.py`, `tests/test_synthetic_ledgers_cli.py`                                                                                               |
 | W6 bulk crop packaging, training stack, detector, or Slice B GPU run | [OMR-REQ-026 through OMR-REQ-031](requirements.md#pilot-dataset-packaging-clean-training-stack-and-per-system-baseline), [Training, bulk-packaging and page-detector protocol](training-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/training/`, `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/`, `tests/test_w6_packaging_ledgers_copista.py`, `tests/test_w6_models_decoding_calibration.py`, `tests/test_w6_slice_b.py`                                                        |
-| W7 carry-decoupled decoding, second-reader alignment, or `#1986`     | [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery), [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol), [OMR models](models/README.md); `src/sheet_music_omr/review.py`, `src/sheet_music_omr/assembly.py`, `src/sheet_music_omr/training/`, `src/sheet_music_omr/evaluation/`                                                                                                                                  |
+| W7 carry-decoupled decoding, second-reader alignment, or `#1986`     | [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery), [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol), [OMR models](models/README.md); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/review.py`, `src/sheet_music_omr/assembly.py`, `src/sheet_music_omr/training/w7_ledgers.py`, `src/sheet_music_omr/training/w7_runner.py`, `tests/test_w7_route1_and_1986.py`                                     |
 | Project records or navigation only                                   | [Project portal](../README.md), [record policy](../../../../../docs/governance/record-system.md), [record bindings](../../../../../docs/governance/record-families.yaml), [record-system review](../../../../../.github/skills/record-system-review/SKILL.md)                                                                                                                                                                                                                                                                                                       |
 
 Run local package checks from the repository root (always include `--group dev`
@@ -59,7 +55,7 @@ uv run ruff format --check src/private/app/sheet-music-omr
 uv run pyrefly check src/private/app/sheet-music-omr
 ```
 
-## Settled baselines, closed campaign ledgers and active W6 Slice B routing
+## Settled baselines, closed campaign ledgers and W8 handoff
 
 All completed formal baselines, stopped-run attributions, and review receipts
 are retained in GitHub Issues, and their former Wave allowances ended on
@@ -177,32 +173,60 @@ retirement (ledger and run-directory retention follow
   `2,779,718,291 / 150,000,000,000` bytes across Slice B run directories, plus
   `w2-touch-log.jsonl` (`7` lines, `SHA-256`
   `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`) at
-  `1 / 3` cumulative pilot `TEST` touches (`2 / 3` retained). Next-phase
-  design/planning inputs (carry-decoupled blind segment decoding, page/system
-  second-reader draft alignment, whole-edition rebinding & `P0` immutability,
-  and crash-safe single-authority lease reconciliation + inline `OMR-REQ-019`
-  touch fields) are recorded in
-  [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458),
-  [#1499 comment 7252157105](https://github.com/hcoona/three/issues/1499#issuecomment-7252157105),
-  and
-  [#1986 comment 7252156849](https://github.com/hcoona/three/issues/1986#issuecomment-7252156849),
-  and governed by the active
-  [W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
-  and
-  [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol)
-  (`0` `TEST` touches; any private `TEST` execution requires a separate accepted
-  [Delivery Wave](../../../../../docs/delivery-wave.md) entry on `main`).
+  `1 / 3` cumulative pilot `TEST` touches (`2 / 3` retained).
+- **W7 carry-decoupled `TRAIN_DEV` evaluation & `#1986` formal-contract closure (`#1499` open on `w7-traindev-formal-4` at `d706babc`; `#1986` closed via `tests/test_w7_route1_and_1986.py` fixture verification + `TRAIN_DEV` runtime observations, with `Pilot.Issue`/`Pilot.Recover` uninvoked on this `0`-`TEST`-touch run; `#2047`/`#2056` grant retired):**
+  plan in
+  [#686 comment 7252157458](https://github.com/hcoona/three/issues/686#issuecomment-7252157458)
+  ([#1499 comment 7252157105](https://github.com/hcoona/three/issues/1499#issuecomment-7252157105),
+  [#1986 comment 7252156849](https://github.com/hcoona/three/issues/1986#issuecomment-7252156849)),
+  protocol in
+  [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol),
+  implementation in `#2055`, `#2058`, `#2067` and `#2130`, and verified
+  empirical/closure reports in
+  [#1499 comment 7279545287](https://github.com/hcoona/three/issues/1499#issuecomment-7279545287)
+  with independent `research-evidence-review` receipt
+  [`7279546044`](https://github.com/hcoona/three/issues/1499#issuecomment-7279546044),
+  [#1986 comment 7279546825](https://github.com/hcoona/three/issues/1986#issuecomment-7279546825)
+  with receipt [`7279547706`](https://github.com/hcoona/three/issues/1986#issuecomment-7279547706),
+  and [#686 comment 7279549984](https://github.com/hcoona/three/issues/686#issuecomment-7279549984).
+  Key artifact `SHA-256` digests: `w7-traindev-eval.json`
+  `edb7880e1752e65965158011591b58f08d309094c8188b6dd3a34ec1c949db39`
+  (`frozen_flags_before_reveal_sha256`
+  `bd85a2ef7d15260773737115d291da28ffec98f6fa12f6faee783757e9ede446`),
+  `environment.json`
+  `958889c9802070dcbbcb48dadbc435a7590d3ada3b6318cb1cf136744c5eed26`,
+  `w7-sidecar.jsonl`
+  `1313521b78c4e3b761d8d43a06bfc22fe33197bb434ea11ee6dc72b4ecf9b9a9`, and
+  `discrepancy-log.jsonl`
+  `97e9c4a7f69d20d74569d0b7083c9d81e2cb053ee43498ab18ecba8524c4c300`. Settled
+  W7 ledger `w7-traindev-run-ledger.jsonl` (`8` lines, `SHA-256`
+  `1dc0788a5bee219aca246110a94833806de6ffa92f7800e2084e850ce7748f36`) recorded
+  `4 / 15` private `TRAIN_DEV` starts (`1` completed, `3` failed during bring-up),
+  `4,292,793 / 20,000,000,000` retained disk bytes, and `0` `TEST` touches
+  (`w2-touch-log.jsonl` preserved bit-identical at `f62dbb30...`, `2 / 3` pilot
+  touches remaining).
+- **W8 (`#1500`) handoff notes:** direct per-crop abstentions on `Qwen/Qwen3.5-2B`
+  (`115` `length_cap`, `93` `duration_invalid`, `61` `parse_invalid` out of
+  `318` `TRAIN_DEV` crops) alongside `MonkeyOCRv2-S`'s high raw disagreement
+  density are plausible contributors (`[Inference]`) to `multi_routed_arma_then_armb`
+  remaining below the `>= 0.50` `@ <= 20%` second-reader GO bar (`0.320225`
+  converged L1 / `0.321918` converged L2). During W7 handoff, `@hcoona`
+  confirmed readiness for future `TRAIN_DEV` / W8 waves to admit pinned
+  `flash-linear-attention` (`fla-core` + `einops`) and `causal-conv1d` CUDA
+  extensions (in a dedicated W8 wheel lock without mutating W6/W7's frozen
+  lock, requiring a supply-chain lock PR on `main` if those extensions are
+  used); any external download/build, private-input campaign run, or frozen-`TEST`
+  evaluation requires its own accepted
+  [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) entry on `main`.
 
 ## External state, privacy and protocol execution boundaries
 
 - **Out-of-worktree state & ledger preservation:** Keep `RUN` and `DOWNLOADS`
-  outside every Git worktree (`harness/records.py:check_outside_repository`).
-  Carry forward prior download, run, and `TEST`-touch ledger history without
-  reset or deletion (updating active download ledgers only through their owning
-  protocol's reservation/settlement flow, while Slice B imports W1–Slice A
-  ledgers read-only), and never delete, reset, or overwrite prior `formal-*`,
-  `w2-s0-*`, `w4-w5-*`, `w6-slice-a-*`, or `w6-slice-b-*` run directories
-  without explicit owner deletion after closure.
+  outside every Git worktree (`harness/records.py:check_outside_repository`),
+  and follow the ledger and run-directory retention rules in the owning
+  protocols ([comparison](comparison-protocol.md),
+  [evaluation](evaluation-protocol.md), [synthetic](synthetic-protocol.md), and
+  [training](training-protocol.md)).
 - **Privacy (`OMR-REQ-015`):** Access private gold inputs locally and read-only,
   confine `RUN/gold/mapping.json` to external run state, and never commit, log,
   or publish private paths, piece/book identities, or score content (report only

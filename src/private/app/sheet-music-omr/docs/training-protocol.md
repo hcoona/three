@@ -931,11 +931,11 @@ GB`) artifact-payload ceiling, reserving `expected_bytes` before transfer
 
 ## W7 carry-decoupled segment decoding, second-reader alignment and TRAIN_DEV protocol
 
-Under the active
-[W7 carry-decoupled `TRAIN_DEV` Delivery Wave entry](../../../../../docs/delivery-wave.md#implement-carry-decoupled-omr-decoding-1986-contracts-and-w7-train_dev-evaluation)
-and
+Under the retired W7 carry-decoupled `TRAIN_DEV` Delivery Wave grant
+([PR #2047](https://github.com/hcoona/three/pull/2047), amended in
+[PR #2056](https://github.com/hcoona/three/pull/2056)) and
 [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery),
-`sheet_music_omr` evaluates carry-decoupled blind segment decoding and
+`sheet_music_omr` evaluated carry-decoupled blind segment decoding and
 page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
 `TEST` touches, `0` downloads, `0` GPU training):
 
@@ -1041,5 +1041,12 @@ page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
       `w2-touch-log.jsonl` write attempt, worker timeout, or budget exhaustion.
       Raw diagnostics remain local; local outputs scrub paths, and only
       sanitized aggregate Markdown/JSON reports are passed to standalone
-      `scan-public-report` (`OMR-REQ-015`). All W1–W7 ledgers and `RUNS/w7-*`
-      reports are retained without reset or deletion.
+      `scan-public-report` (`OMR-REQ-015`). Prior W1–W6 ledgers follow
+      [W6 Slice B ledger retention](#w6-gpu-slice-b-execution-replay-pre-registration-and-single-pass-test-protocol),
+      settled `w7-traindev-run-ledger.jsonl` (`8` lines, `4 / 15` starts,
+      `SHA-256`
+      `1dc0788a5bee219aca246110a94833806de6ffa92f7800e2084e850ce7748f36`) is
+      retained permanently without reset or deletion, and `RUNS/w7-*` run
+      directories (`4,292,793` retained bytes across `RUNS/w7-*`) are retained
+      without reset or deletion unless explicitly deleted by the repository
+      owner after closure.
