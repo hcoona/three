@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ImageOcclusionEditorWinUI3.Services;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -8,11 +9,14 @@ namespace ImageOcclusionEditor.NativeScenarios;
 public partial class App : Application
 {
     private Window? _window;
+    private WebView2? _webView;
 
     public App() => InitializeComponent();
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
+        SynchronizationContext.SetSynchronizationContext(
+            new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
         string directory = Path.Combine(Path.GetTempPath(), "image-occlusion-scenarios-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
@@ -27,6 +31,7 @@ public partial class App : Application
         }
         finally
         {
+            _webView?.Close();
             _window?.Close();
             try { Directory.Delete(directory, recursive: true); }
             catch (IOException) { Console.Error.WriteLine("Could not remove temporary scenario directory: " + directory); }
@@ -44,6 +49,7 @@ public partial class App : Application
         await File.WriteAllBytesAsync(sibling, png);
 
         var webView = new WebView2();
+        _webView = webView;
         _window = new Window { Content = webView };
         _window.Activate();
         using var bridge = new SvgEditorBridge(webView);
