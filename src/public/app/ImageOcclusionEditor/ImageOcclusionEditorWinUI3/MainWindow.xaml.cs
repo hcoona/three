@@ -65,12 +65,10 @@ namespace ImageOcclusionEditorWinUI3
                     "WebView2UserData");
 
                 var (width, height) = OcclusionFileService.GetImageDimensions(_backgroundFilePath);
-                Uri targetUri = SvgEditorNavigationBuilder.Build(
-                    _backgroundFilePath,
-                    width,
-                    height);
+                Uri targetUri = SvgEditorNavigationBuilder.Build(width, height);
 
-                await _svgEditorBridge.InitializeAsync(userDataFolder, targetUri);
+                await _svgEditorBridge.InitializeAsync(
+                    userDataFolder, targetUri, _backgroundFilePath);
             }
             catch (Exception ex)
             {
@@ -82,7 +80,7 @@ namespace ImageOcclusionEditorWinUI3
         {
             try
             {
-                Uri backgroundUri = new(Path.GetFullPath(_backgroundFilePath));
+                Uri backgroundUri = new(SvgEditorNavigationBuilder.BackgroundUrl);
                 await _svgEditorBridge.SetBackgroundAsync(backgroundUri);
 
                 string svg = OcclusionFileService.GetSvgOverlay(_occlusionFilePath);
@@ -160,6 +158,11 @@ namespace ImageOcclusionEditorWinUI3
 
         private async Task ShowErrorAsync(string message)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             try
             {
                 var dialog = new ContentDialog

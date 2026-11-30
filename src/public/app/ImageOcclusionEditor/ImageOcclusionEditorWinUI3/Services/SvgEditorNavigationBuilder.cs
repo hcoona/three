@@ -20,35 +20,30 @@
  */
 
 using System;
-using System.IO;
 using System.Text;
 
 namespace ImageOcclusionEditorWinUI3.Services
 {
     internal static class SvgEditorNavigationBuilder
     {
-        private const string SvgEditorPath = "svg-edit/index.html";
+        public const string EditorHost = "image-occlusion-editor.invalid";
+        public const string BackgroundHost = "image-occlusion-background.invalid";
+        public const string BackgroundUrl = "https://" + BackgroundHost + "/background.png";
+        private const string EditorUrl = "https://" + EditorHost + "/index.html";
 
-        public static Uri Build(string backgroundFilePath, int width, int height)
+        public static Uri Build(int width, int height)
         {
-            if (string.IsNullOrWhiteSpace(backgroundFilePath))
-            {
-                throw new ArgumentException(
-                    "File path cannot be null or whitespace.",
-                    nameof(backgroundFilePath));
-            }
-
-            Uri baseUri = new Uri(Path.Combine(AppContext.BaseDirectory, SvgEditorPath));
-            string query = BuildQuery(backgroundFilePath, width, height);
+            Uri baseUri = new Uri(EditorUrl);
+            string query = BuildQuery(width, height);
 
             return string.IsNullOrEmpty(query) ? baseUri : new Uri($"{baseUri}?{query}");
         }
 
-        private static string BuildQuery(string backgroundFilePath, int width, int height)
+        private static string BuildQuery(int width, int height)
         {
             var builder = new StringBuilder();
 
-            AppendUrlParam(builder, "bkgd_url", backgroundFilePath);
+            AppendUrlParam(builder, "bkgd_url", BackgroundUrl);
             AppendUrlParam(builder, "dimensions", $"{width},{height}");
             AppendUrlParam(
                 builder,

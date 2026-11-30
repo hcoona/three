@@ -30,10 +30,6 @@ namespace ImageOcclusionEditorWinUI3.Services
 {
     internal sealed class SvgEditorBridge : IDisposable
     {
-        private const string AdditionalBrowserArguments =
-            "--disable-features=msSmartScreenProtection " +
-            "--allow-file-access-from-files";
-
         private const string KeyboardShortcutScript = @"
                 (function() {
                     if (window.imageOcclusionKeyHandler) {
@@ -106,6 +102,9 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         private readonly WebView2 _webView;
         private bool _isReady;
+        private bool _disposed;
+        private string? _editorUri;
+        private byte[]? _backgroundBytes;
 
         public SvgEditorBridge(WebView2 webView)
         {
@@ -121,8 +120,12 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public bool IsReady => _isReady;
 
-        public async Task InitializeAsync(string userDataFolder, Uri targetUri)
+        public async Task InitializeAsync(
+            string userDataFolder,
+            Uri targetUri,
+            string backgroundFilePath)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (string.IsNullOrWhiteSpace(userDataFolder))
             {
                 throw new ArgumentException(
@@ -132,21 +135,36 @@ namespace ImageOcclusionEditorWinUI3.Services
 
             ArgumentNullException.ThrowIfNull(targetUri);
 
+            ArgumentException.ThrowIfNullOrWhiteSpace(backgroundFilePath);
+            byte[] backgroundBytes = await File.ReadAllBytesAsync(backgroundFilePath);
+            if (_disposed)
+            {
+                return;
+            }
+
+            _backgroundBytes = backgroundBytes;
+            _editorUri = targetUri.AbsoluteUri;
             Directory.CreateDirectory(userDataFolder);
 
             var environment = await CoreWebView2Environment.CreateWithOptionsAsync(
                 browserExecutableFolder: null,
                 userDataFolder: userDataFolder,
-                options: new CoreWebView2EnvironmentOptions
-                {
-                    AdditionalBrowserArguments = AdditionalBrowserArguments,
-                });
+                options: null);
+            if (_disposed)
+            {
+                return;
+            }
 
             await _webView.EnsureCoreWebView2Async(environment);
+            if (_disposed)
+            {
+                return;
+            }
+
             ConfigureWebView();
 
             _isReady = false;
-            _webView.CoreWebView2.Navigate(targetUri.ToString());
+            _webView.CoreWebView2.Navigate(targetUri.AbsoluteUri);
         }
 
         public async Task InjectKeyboardShortcutsAsync()
@@ -197,24 +215,52 @@ namespace ImageOcclusionEditorWinUI3.Services
 
         public void Dispose()
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _isReady = false;
+            _backgroundBytes = null;
+            _editorUri = null;
             _webView.NavigationCompleted -= HandleNavigationCompleted;
             _webView.WebMessageReceived -= HandleWebMessageReceived;
+            if (_webView.CoreWebView2 is { } core)
+            {
+                core.NavigationStarting -= HandleNavigationStarting;
+                core.NewWindowRequested -= HandleNewWindowRequested;
+                core.WebResourceRequested -= HandleWebResourceRequested;
+            }
         }
 
         private void ConfigureWebView()
         {
             var settings = _webView.CoreWebView2.Settings;
-            settings.AreHostObjectsAllowed = true;
+            settings.AreHostObjectsAllowed = false;
             settings.IsWebMessageEnabled = true;
             settings.AreDevToolsEnabled = false;
             settings.IsGeneralAutofillEnabled = false;
+
+            var core = _webView.CoreWebView2;
+            core.SetVirtualHostNameToFolderMapping(
+                SvgEditorNavigationBuilder.EditorHost,
+                Path.Combine(AppContext.BaseDirectory, "svg-edit"),
+                CoreWebView2HostResourceAccessKind.Deny);
+            core.AddWebResourceRequestedFilter(
+                "https://" + SvgEditorNavigationBuilder.BackgroundHost + "/*",
+                CoreWebView2WebResourceContext.All,
+                CoreWebView2WebResourceRequestSourceKinds.Document);
+            core.WebResourceRequested += HandleWebResourceRequested;
+            core.NavigationStarting += HandleNavigationStarting;
+            core.NewWindowRequested += HandleNewWindowRequested;
         }
 
         private void HandleNavigationCompleted(
             object? sender,
             CoreWebView2NavigationCompletedEventArgs e)
         {
-            if (!e.IsSuccess)
+            if (!e.IsSuccess || !IsEditorUri(_webView.CoreWebView2.Source))
             {
                 return;
             }
@@ -232,6 +278,11 @@ namespace ImageOcclusionEditorWinUI3.Services
             object? sender,
             CoreWebView2WebMessageReceivedEventArgs e)
         {
+            if (!IsEditorUri(e.Source) || !IsEditorUri(_webView.CoreWebView2.Source))
+            {
+                return;
+            }
+
             string message = e.TryGetWebMessageAsString();
 
             switch (message?.ToLowerInvariant())
@@ -248,9 +299,74 @@ namespace ImageOcclusionEditorWinUI3.Services
             }
         }
 
+        private bool IsEditorUri(string uri)
+        {
+            if (_editorUri is null)
+            {
+                return false;
+            }
+
+            int fragmentIndex = uri.IndexOf('#');
+            ReadOnlySpan<char> documentUri = fragmentIndex < 0
+                ? uri.AsSpan()
+                : uri.AsSpan(0, fragmentIndex);
+            return documentUri.Equals(_editorUri.AsSpan(), StringComparison.Ordinal);
+        }
+
+        private void HandleNavigationStarting(
+            CoreWebView2 sender,
+            CoreWebView2NavigationStartingEventArgs e)
+        {
+            if (!IsEditorUri(e.Uri))
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            _isReady = false;
+        }
+
+        private void HandleNewWindowRequested(
+            CoreWebView2 sender,
+            CoreWebView2NewWindowRequestedEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        private void HandleWebResourceRequested(
+            CoreWebView2 sender,
+            CoreWebView2WebResourceRequestedEventArgs e)
+        {
+            var environment = sender.Environment;
+            if (!string.Equals(
+                    e.Request.Uri,
+                    SvgEditorNavigationBuilder.BackgroundUrl,
+                    StringComparison.Ordinal) ||
+                !string.Equals(e.Request.Method, "GET", StringComparison.Ordinal) ||
+                e.ResourceContext != CoreWebView2WebResourceContext.Image ||
+                _backgroundBytes is null)
+            {
+                e.Response = environment.CreateWebResourceResponse(
+                    null, 404, "Not Found", "Cache-Control: no-store");
+                return;
+            }
+
+            // WebView2 retains the stream for asynchronous consumption. The stream
+            // holds only managed memory and no open file handle.
+            var stream = new MemoryStream(_backgroundBytes, writable: false)
+                .AsRandomAccessStream();
+            e.Response = environment.CreateWebResourceResponse(
+                stream,
+                200,
+                "OK",
+                "Content-Type: image/png\r\nX-Content-Type-Options: nosniff\r\n" +
+                "Cache-Control: no-store");
+        }
+
         private void EnsureReady()
         {
-            if (!_isReady || _webView.CoreWebView2 is null)
+            if (!_isReady || _webView.CoreWebView2 is null ||
+                !IsEditorUri(_webView.CoreWebView2.Source))
             {
                 throw new InvalidOperationException("WebView2 is not ready.");
             }
