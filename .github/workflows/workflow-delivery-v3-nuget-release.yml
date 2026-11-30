@@ -395,7 +395,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - *initial-observation
       - name: Download publication by immutable artifact ID
+        id: primary-receipt
         if: needs.publish-github-packages.outputs.publication-id != '' || needs.publish-nugetorg.outputs.publication-id != ''
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.publish-github-packages.outputs.publication-id || needs.publish-nugetorg.outputs.publication-id }}
@@ -413,10 +415,13 @@ jobs:
       - name: Verify registry coordinate and original bytes
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PRIMARY_RECEIPT_OUTCOME: ${{ steps.primary-receipt.outcome }}
           ANCHOR_RECEIPT_OUTCOME: ${{ steps.anchor-receipt.outcome }}
         run: |
           $publication = "$env:RUNNER_TEMP/publication/publication.json"
-          if (-not ((Test-Path -LiteralPath $publication) -and (Get-Item -LiteralPath $publication).Length -gt 0)) { $publication = '-' }
+          if ($env:PRIMARY_RECEIPT_OUTCOME -ne 'success' -or -not ((Test-Path -LiteralPath $publication) -and (Get-Item -LiteralPath $publication).Length -gt 0)) {
+            $publication = '-'
+          }
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $publication > "$env:RUNNER_TEMP/verification/final.json"
           # A handled conflicting or unknown observation remains typed completion input.
           if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
@@ -433,7 +438,12 @@ jobs:
             $anchorArguments = @("$env:RUNNER_TEMP/observation/anchor-observation.json", $anchorFinal, $anchorReceipt)
           }
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release complete-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/verification/final.json" $publication @anchorArguments > "$env:RUNNER_TEMP/verification/outcome.json"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $completionExit = $LASTEXITCODE
+          if ($env:PRIMARY_RECEIPT_OUTCOME -eq 'failure' -or $env:ANCHOR_RECEIPT_OUTCOME -eq 'failure') {
+            [Console]::Error.WriteLine('Verification excluded failed receipt downloads.')
+            exit 2
+          }
+          exit $completionExit
       - name: Show actual available business results
         if: always()
         run: |

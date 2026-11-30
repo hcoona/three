@@ -222,6 +222,43 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
         }, fixture.Dispose);
     }
 
+    [TestMethod]
+    [DataRow("PRIMARY_RECEIPT_OUTCOME", "publication")]
+    [DataRow("ANCHOR_RECEIPT_OUTCOME", "anchor-publication")]
+    public async Task ActualVerificationRetainsBothReadbacksAfterReceiptTransferFailure(
+        string outcomeVariable, string receiptDirectory)
+    {
+        var fixture = new NuGetReleaseTestFixture(official: true);
+        await FixtureCleanup.RunAsync(async () =>
+        {
+            var environment = Environment(fixture);
+            environment["CONTROLLED_OBSERVATION"] = fixture.Write("available.json",
+                fixture.Observe(ReleaseFileState.Available),
+                TransferJson.Default.ReleaseObservationResult);
+            NativeCommandResult observed = await ObserveInitial(fixture, environment);
+            Assert.IsTrue(observed.Succeeded, observed.Stderr);
+
+            environment[outcomeVariable] = "failure";
+            Directory.CreateDirectory(Path.Combine(fixture.Root, receiptDirectory));
+            fixture.WriteText(receiptDirectory + "/publication.json", "Unreadable receipt");
+            NativeCommandResult received = await Step(fixture, "verify-result",
+                "Receive transferred preparation", environment);
+            Assert.IsTrue(received.Succeeded, received.Stderr);
+            NativeCommandResult verified = await Step(fixture, "verify-result",
+                "Verify registry coordinate and original bytes", environment);
+
+            Assert.AreEqual(2, verified.ExitCode, verified.Stderr);
+            Assert.Contains("Verification excluded failed receipt downloads.", verified.Stderr);
+            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root, "verification/final.json")));
+            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root, "verification/anchor-final.json")));
+            ReleaseCompletionResult report = ReleaseCli.Read(
+                Path.Combine(fixture.Root, "verification/outcome.json"),
+                TransferJson.Default.ReleaseCompletionResult);
+            Assert.AreEqual(ReleaseBusinessState.Satisfied, report.Outcome.State);
+            Assert.AreEqual(ReleaseBusinessState.Satisfied, report.AnchorOutcome!.State);
+        }, fixture.Dispose);
+    }
+
     private async Task<NativeCommandResult> ObserveInitial(NuGetReleaseTestFixture fixture,
         Dictionary<string, string?> environment, bool missingAnchor = false)
     {
