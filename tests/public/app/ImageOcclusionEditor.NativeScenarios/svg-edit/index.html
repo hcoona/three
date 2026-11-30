@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Image Occlusion Editor native scenarios</title>
+<script>
+  window.receivedBackground = null;
+  window.receivedSvg = null;
+  window.svgEditor = {
+    setBackground: (unused, url) => { window.receivedBackground = [unused, url]; },
+    loadSvgString: svg => { window.receivedSvg = svg; return true; },
+    svgCanvas: { svgCanvasToString: () => window.receivedSvg }
+  };
+  window.imageResult = null;
+  window.loadImage = url => {
+    window.imageResult = null;
+    const image = new Image();
+    image.onload = () => { window.imageResult = true; };
+    image.onerror = () => { window.imageResult = false; };
+    image.src = url;
+  };
+</script>

@@ -31,6 +31,22 @@ observations from the [publish digest][publish], [installer digest][installer]
 and [project digest][project] at the accepted repository baseline. The scripts
 describe the earlier baseline; the scripts are the current source of packaging behavior.
 
+## Run the Windows Bridge Scenarios
+
+Use an interactive Windows x64 desktop with the repository's pinned .NET SDK
+and the WebView2 runtime. Run these commands from the repository root.
+
+```powershell
+$project = "tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj"
+dotnet restore $project --locked-mode
+dotnet run --project $project --no-restore -c Release
+```
+
+The scenarios use temporary PNG fixtures, a controlled editor document, and a
+separate WebView2 profile. They verify argument round trips, selected-image
+access, and native save message delivery after a fragment change. The
+executable returns a nonzero exit code on failure or timeout.
+
 ## Refresh Third-Party Notices
 
 Both packages include the checked-in [third-party notices](../THIRD-PARTY-NOTICES.TXT).
