@@ -342,8 +342,11 @@ internal static class ReleaseUnitCatalog
     private static GithubReleaseUnit ToGithubRelease(ReleaseUnitDeclaration decl)
     {
         ReleaseBuild build = decl.Builds.Single();
-        if (build is { Definition: GithubReleaseUnit.PortableDefinition,
-                Qualification: PortableAssetsQualification portable })
+        if (build is
+            {
+                Definition: GithubReleaseUnit.PortableDefinition,
+                Qualification: PortableAssetsQualification portable
+            })
         {
             if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
                 build.Outputs.Length != GithubReleaseUnit.PortableRids.Length ||

@@ -142,50 +142,50 @@ internal static class ReleaseJobInputs
         switch (operation)
         {
             case ["portable-plan"] when ecosystem == "github-release":
-            {
-                GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
-                bool portable = githubUnit.Portable is not null;
-                if (portable)
                 {
-                    string target = Fresh("portable-plan");
-                    PortableReleasePlan plan = PortableArchivePreparation.PlanAsync(
-                        PortableSubject(), githubUnit, Env("GITHUB_WORKSPACE"), Fresh("portable-plan-scratch"),
-                        CancellationToken.None).GetAwaiter().GetResult();
-                    Write(Path.Combine(target, "plan.json"), plan,
-                        TransferJson.Default.PortableReleasePlan);
+                    GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
+                    bool portable = githubUnit.Portable is not null;
+                    if (portable)
+                    {
+                        string target = Fresh("portable-plan");
+                        PortableReleasePlan plan = PortableArchivePreparation.PlanAsync(
+                            PortableSubject(), githubUnit, Env("GITHUB_WORKSPACE"), Fresh("portable-plan-scratch"),
+                            CancellationToken.None).GetAwaiter().GetResult();
+                        Write(Path.Combine(target, "plan.json"), plan,
+                            TransferJson.Default.PortableReleasePlan);
+                    }
+                    File.AppendAllText(Env("GITHUB_OUTPUT"), portable ? "portable=true\n" : "portable=false\n");
+                    break;
                 }
-                File.AppendAllText(Env("GITHUB_OUTPUT"), portable ? "portable=true\n" : "portable=false\n");
-                break;
-            }
             case ["portable-produce", var rid] when ecosystem == "github-release":
-            {
-                GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
-                string target = Fresh("portable-part");
-                PortableReleasePart part = PortableArchivePreparation.PrepareAsync(PortablePlan(),
-                    githubUnit, rid, Env("GITHUB_WORKSPACE"), Fresh("portable-build-scratch"),
-                    Fresh("portable-part/originals"), CancellationToken.None).GetAwaiter().GetResult();
-                Write(Path.Combine(target, "part.json"), part, TransferJson.Default.PortableReleasePart);
-                break;
-            }
+                {
+                    GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
+                    string target = Fresh("portable-part");
+                    PortableReleasePart part = PortableArchivePreparation.PrepareAsync(PortablePlan(),
+                        githubUnit, rid, Env("GITHUB_WORKSPACE"), Fresh("portable-build-scratch"),
+                        Fresh("portable-part/originals"), CancellationToken.None).GetAwaiter().GetResult();
+                    Write(Path.Combine(target, "part.json"), part, TransferJson.Default.PortableReleasePart);
+                    break;
+                }
             case ["portable-join"] when ecosystem == "github-release":
-            {
-                GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
-                if (githubUnit.Portable is null)
-                    throw new InvalidDataException("Unsupported portable Release Unit.");
-                PortableReleaseDelivery[] deliveries = [.. GithubReleaseUnit.PortableRids.Select(rid =>
+                {
+                    GithubReleaseUnit githubUnit = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
+                    if (githubUnit.Portable is null)
+                        throw new InvalidDataException("Unsupported portable Release Unit.");
+                    PortableReleaseDelivery[] deliveries = [.. GithubReleaseUnit.PortableRids.Select(rid =>
                     new PortableReleaseDelivery(rid,
                         Env("PART_" + rid.ToUpperInvariant().Replace('-', '_')),
                         At("portable-parts/" + rid + "/originals"),
                         Read(At("portable-parts/" + rid + "/part.json"),
                             TransferJson.Default.PortableReleasePart)))];
-                ReleasePreparationResult result = PortableArchivePreparation.JoinAsync(subject,
-                    PortablePlan(), githubUnit, deliveries, Fresh("prepared"), CancellationToken.None)
-                    .GetAwaiter().GetResult();
-                route.Adapter.ValidatePreparation(result);
-                Write(At("prepared/preparation.json"), result,
-                    TransferJson.Default.ReleasePreparationResult);
-                break;
-            }
+                    ReleasePreparationResult result = PortableArchivePreparation.JoinAsync(subject,
+                        PortablePlan(), githubUnit, deliveries, Fresh("prepared"), CancellationToken.None)
+                        .GetAwaiter().GetResult();
+                    route.Adapter.ValidatePreparation(result);
+                    Write(At("prepared/preparation.json"), result,
+                        TransferJson.Default.ReleasePreparationResult);
+                    break;
+                }
             case ["request"]:
                 if (Env("GITHUB_REPOSITORY") != "hcoona/three")
                     throw new InvalidDataException("Unsupported Release repository.");

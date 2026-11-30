@@ -95,8 +95,14 @@ public sealed class PortableReleaseJoinTests(TestContext context)
                 deliveries[^1] = last with { Part = part with { File = file with { Version = "2.0.0" } } };
                 break;
             case "failed check":
-                deliveries[^1] = last with { Part = part with { Checks =
-                    [.. part.Checks[..^1], new("clean-consumer", ReleaseCheckStatus.Failed)] } };
+                deliveries[^1] = last with
+                {
+                    Part = part with
+                    {
+                        Checks =
+                    [.. part.Checks[..^1], new("clean-consumer", ReleaseCheckStatus.Failed)]
+                    }
+                };
                 break;
             case "other archive":
                 deliveries[^1] = last with { Part = part with { File = deliveries[0].Part.File } };
