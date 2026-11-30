@@ -474,6 +474,54 @@ def settle_w8_run(
         _append_w8_ledger_line(rl_path, payload)
 
 
+_BUILD_CC1D_SM89_SCRIPT: Final = """
+import os
+import runpy
+import sys
+import tarfile
+from pathlib import Path
+import torch.utils.cpp_extension as cpp_ext
+
+sdist_path = Path(sys.argv[1])
+work_dir = Path(sys.argv[2])
+wheel_out = Path(sys.argv[3])
+work_dir.mkdir(parents=True, exist_ok=True)
+wheel_out.mkdir(parents=True, exist_ok=True)
+with tarfile.open(sdist_path, "r:gz") as tf:
+    tf.extractall(work_dir, filter="data")
+
+src_dirs = [p for p in work_dir.iterdir() if p.is_dir()]
+if len(src_dirs) != 1:
+    raise RuntimeError(f"unexpected sdist layout: {src_dirs}")
+
+orig_cuda_ext = cpp_ext.CUDAExtension
+def _sm89_cuda_ext(*args, **kwargs):
+    eca = kwargs.get("extra_compile_args")
+    if isinstance(eca, dict) and "nvcc" in eca:
+        nvcc_flags = list(eca["nvcc"])
+        cleaned = []
+        skip = False
+        for fl in nvcc_flags:
+            if skip:
+                skip = False
+                continue
+            if fl == "-gencode":
+                skip = True
+                continue
+            cleaned.append(fl)
+        cleaned.extend(["-gencode", "arch=compute_89,code=sm_89"])
+        eca = dict(eca)
+        eca["nvcc"] = cleaned
+        kwargs["extra_compile_args"] = eca
+    return orig_cuda_ext(*args, **kwargs)
+
+cpp_ext.CUDAExtension = _sm89_cuda_ext
+os.chdir(src_dirs[0])
+sys.argv = ["setup.py", "bdist_wheel", "--dist-dir", str(wheel_out)]
+runpy.run_path("setup.py", run_name="__main__")
+"""
+
+
 _VERIFY_CUDA_DISPATCH_SCRIPT: Final = """
 import functools
 import json
@@ -794,7 +842,10 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 | {
                     "TMPDIR": str(scratch),
                     "CUDA_HOME": str(cuda_home),
-                    "PATH": f"{cuda_home / 'bin'}:{os.environ.get('PATH', '')}",
+                    "PATH": (
+                        f"{venv / 'bin'}:{cuda_home / 'bin'}:"
+                        f"{os.environ.get('PATH', '')}"
+                    ),
                 }
             )
             _run_setup_subprocess_bounded(
@@ -854,7 +905,10 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     timeout=min(30.0, _rem_timeout()),
                 ).strip()
                 wheel_out = scratch / "built_wheel"
-                wheel_out.mkdir(parents=True, exist_ok=True)
+                cc1d_build_script = scratch / "build_cc1d_sm89.py"
+                cc1d_build_script.write_text(
+                    _BUILD_CC1D_SM89_SCRIPT, encoding="utf-8"
+                )
                 build_env = base_env | {
                     "CAUSAL_CONV1D_FORCE_BUILD": "TRUE",
                     "TORCH_CUDA_ARCH_LIST": "8.9",
@@ -865,17 +919,11 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         *namespace_prefix,
                         str(py),
                         "-I",
-                        "-m",
-                        "pip",
-                        "--isolated",
-                        "wheel",
-                        "--no-index",
-                        "--no-build-isolation",
-                        "--no-deps",
-                        "--no-cache-dir",
-                        "--wheel-dir",
-                        str(wheel_out),
+                        "-B",
+                        str(cc1d_build_script),
                         str(sdist_path),
+                        str(scratch / "cc1d_src"),
+                        str(wheel_out),
                     ],
                     env=build_env,
                     cwd=scratch,
