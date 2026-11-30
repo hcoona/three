@@ -105,8 +105,10 @@ public sealed class NuGetReleaseTests(TestContext context)
         var final = state == ReleaseFileState.Unknown
             ? await Read(preparation.Prepared, "controlled-read", context.CancellationToken)
             : Observe(state);
+        ReleaseObservationResult? anchor = official
+            ? NuGetReleaseTestFixture.ExactAnchor(preparation.Prepared) : null;
         var completion = ReleaseEngine.Complete(
-            ReleaseAdapters.NuGet, preparation, initial, final, publication);
+            ReleaseAdapters.NuGet, preparation, initial, final, publication, anchor, anchor);
 
         Assert.IsEmpty(publication.Steps);
         Assert.IsFalse(completion.MutationAttempted);
