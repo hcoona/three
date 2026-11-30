@@ -157,11 +157,11 @@ owns the engine, Framework and Utilities assemblies. The inspected
 shares those well-known assemblies with the default load context rather than
 selecting their private application copies. Preserve native loading; do not
 replace it with an application resolver or infer runtime identity from a package
-version. Keep the existing application TFMs and ordinary SDK/runtime preparation.
+version. Use the shared application target framework and ordinary SDK/runtime preparation.
 
 Actions and the locked repository
 [framework profile](../../../../../../eng/dotnet-frameworks/mise.toml) provide
-the existing `net10.0` controller runtime and consumer targeting packs in the
+the `net11.0` controller runtime and consumer targeting packs in the
 same `DOTNET_ROOT` as the native SDK. Root `global.json` remains the only native
 compiler selection; the additional SDK supplies frameworks, not another check
 variant. The ordinary
