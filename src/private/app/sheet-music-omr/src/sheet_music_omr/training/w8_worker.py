@@ -303,20 +303,40 @@ def _system_doc_to_standalone_xml(doc: SystemDocument) -> str | None:
         return None
 
 
-def _is_duration_and_prefix_valid_slice(doc: SystemDocument) -> bool:
+def _is_duration_and_prefix_valid_slice(
+    doc: SystemDocument,
+    target_doc: SystemDocument | None,
+) -> bool:
     if validate_document(doc):
         return False
-    rebased0 = rebase_segment_to_origin([doc])[0]
-    pref = validate_system_prefix(
-        [],
-        rebased0,
-        expected_page_system=(rebased0.page, rebased0.system),
-        is_final_system=False,
-    )
-    return pref.status in {AssemblyStatus.SUCCESS, AssemblyStatus.NEEDS_PERSON}
+    if target_doc is not None and (
+        (doc.key, doc.time, doc.clefs)
+        != (target_doc.key, target_doc.time, target_doc.clefs)
+        or doc.carry_in != target_doc.carry_in
+    ):
+        return False
+    cin = doc.carry_in
+    if (
+        cin.offset == 0
+        and not cin.open
+        and not cin.accidentals
+        and not cin.event_counts
+    ):
+        rebased0 = rebase_segment_to_origin([doc])[0]
+        pref = validate_system_prefix(
+            [],
+            rebased0,
+            expected_page_system=(rebased0.page, rebased0.system),
+            is_final_system=False,
+        )
+        return pref.status in {
+            AssemblyStatus.SUCCESS,
+            AssemblyStatus.NEEDS_PERSON,
+        }
+    return True
 
 
-def compute_verifiable_system_reward(
+def compute_verifiable_system_reward(  # noqa: C901, PLR0912
     cand_text: str,
     target_text: str,
     *,
@@ -346,37 +366,47 @@ def compute_verifiable_system_reward(
     except TextScoreError:
         parsed = None
 
-    if parsed is not None and _is_duration_and_prefix_valid_slice(parsed):
+    target_doc: SystemDocument | None = None
+    try:
+        t_parsed = parse_document(target_text)
+        if isinstance(t_parsed, SystemDocument):
+            target_doc = t_parsed
+    except TextScoreError:
+        target_doc = None
+
+    if parsed is not None and _is_duration_and_prefix_valid_slice(
+        parsed, target_doc
+    ):
         dur_val = 1.0
 
     if dur_val > 0.0 and parsed is not None:
         if cand_text.strip() == target_text.strip():
             d_norm = 0.0
-        else:
-            try:
-                target_doc = parse_document(target_text)
-                if isinstance(target_doc, SystemDocument):
-                    cand_xml = _system_doc_to_standalone_xml(parsed)
-                    ref_xml = _system_doc_to_standalone_xml(target_doc)
-                    if cand_xml is not None and ref_xml is not None:
-                        scorer_mod = import_module(
-                            "sheet_music_omr.evaluation.scorer"
-                        )
-                        sc = scorer_mod.score_prediction(cand_xml, ref_xml)
-                        if sc.parse_valid and math.isfinite(sc.d_norm_whole):
-                            d_norm = min(1.0, max(0.0, float(sc.d_norm_whole)))
-                    else:
-                        tok = TextScore2DomainTokenizer()
-                        c_reb = rebase_segment_to_origin([parsed])[0]
-                        t_reb = rebase_segment_to_origin([target_doc])[0]
-                        c_ids = tok.encode(write_document(c_reb))
-                        t_ids = tok.encode(write_document(t_reb))
-                        ratio = difflib.SequenceMatcher(
-                            None, c_ids, t_ids
-                        ).ratio()
-                        d_norm = min(1.0, max(0.0, 1.0 - ratio))
-            except TextScoreError, MusicXmlError, Exception:  # noqa: BLE001
-                d_norm = 1.0
+        elif target_doc is not None:
+            cand_xml = _system_doc_to_standalone_xml(parsed)
+            ref_xml = _system_doc_to_standalone_xml(target_doc)
+            if cand_xml is not None and ref_xml is not None:
+                scorer_mod = import_module("sheet_music_omr.evaluation.scorer")
+                comp_mod = import_module("sheet_music_omr.comparison")
+                xml_mod = import_module("sheet_music_omr.evaluation.xml_merge")
+                try:
+                    sc = scorer_mod.score_prediction(cand_xml, ref_xml)
+                    if sc.parse_valid and math.isfinite(sc.d_norm_whole):
+                        d_norm = min(1.0, max(0.0, float(sc.d_norm_whole)))
+                except (
+                    TextScoreError,
+                    MusicXmlError,
+                    ValueError,
+                    comp_mod.ScoreParseError,
+                    xml_mod.CandidateNormalizationError,
+                ):
+                    d_norm = 1.0
+            else:
+                tok = TextScore2DomainTokenizer()
+                c_ids = tok.encode(write_document(parsed))
+                t_ids = tok.encode(write_document(target_doc))
+                ratio = difflib.SequenceMatcher(None, c_ids, t_ids).ratio()
+                d_norm = min(1.0, max(0.0, 1.0 - ratio))
 
     reward = (
         0.25 * parse_val
