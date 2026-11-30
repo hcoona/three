@@ -1142,6 +1142,7 @@ public sealed class GithubReleaseTests(TestContext context)
             byte[] artifactMetadata = Encoding.UTF8.GetBytes($$"""
             {
               "id": 20, "name": "github-release-prepared-10-1", "expired": false,
+              "digest": "sha256:{{new string('a', 64)}}",
               "workflow_run": { "id": 10, "repository_id": 30, "head_repository_id": 30,
                 "head_branch": "{{branch}}", "head_sha": "{{Revision}}" }
             }
@@ -1161,7 +1162,8 @@ public sealed class GithubReleaseTests(TestContext context)
                 context.CancellationToken);
             Assert.IsFalse(ReleaseEngine.MayEnterPublisher(portable, retained, absent));
             ReleasePublicationResult refused = await ReleaseAdapters.GithubRelease.PublishAsync(
-                retained, originals, beforeDeletion, deleted.Destination(), context.CancellationToken);
+                retained, originals, beforeDeletion, deleted.Destination(),
+                context.CancellationToken);
             Assert.IsNotEmpty(refused.Errors);
             Assert.IsFalse(deleted.Requests.Any(request => request.Method == HttpMethod.Post));
         }

@@ -21,6 +21,7 @@ internal sealed record PortableRecoverySource(string RunId, string ArtifactId)
         JsonElement run = runDocument.RootElement;
         JsonElement artifact = artifactDocument.RootElement;
         JsonElement origin = artifact.GetProperty("workflow_run");
+        string? digest = artifact.GetProperty("digest").GetString();
         JsonElement sourceRepository = run.GetProperty("repository");
         string repositoryId = sourceRepository.GetProperty("id").GetRawText();
         string branch = run.GetProperty("head_branch").GetString() ?? "";
@@ -37,6 +38,8 @@ internal sealed record PortableRecoverySource(string RunId, string ArtifactId)
             artifact.GetProperty("id").GetRawText() != ArtifactId ||
             artifact.GetProperty("name").GetString() != $"github-release-prepared-{RunId}-1" ||
             artifact.GetProperty("expired").GetBoolean() ||
+            digest is not { Length: 71 } ||
+            !digest.StartsWith("sha256:", StringComparison.Ordinal) || !digest[7..].All(Uri.IsHexDigit) ||
             origin.GetProperty("id").GetRawText() != RunId ||
             origin.GetProperty("repository_id").GetRawText() != repositoryId ||
             origin.GetProperty("head_repository_id").GetRawText() != repositoryId ||

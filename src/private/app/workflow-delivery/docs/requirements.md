@@ -293,9 +293,9 @@ application must not claim isolation beyond that scope.
 
 - **WD-AUTH-001:** CI control comes from the candidate revision; Release control
   and product source come from the selected release revision. Official uses
-  eligible reviewed official refs; Buddy uses its allowed refs; dry run uses the
-  selected simulation revision. Separate tooling-version compatibility is not
-  an initial requirement.
+  eligible reviewed official refs. Buddy uses its allowed refs. Dry run uses the
+  selected simulation revision. WD-OPS-010 uses current main control and binds
+  the product revision from the verified original preparation.
 - **WD-AUTH-002:** Control-code and configuration changes follow the repository's
   applicable review rules and the channel's native platform protections. These
   controls belong to those authorities, not a duplicate V3 runtime policy file.
