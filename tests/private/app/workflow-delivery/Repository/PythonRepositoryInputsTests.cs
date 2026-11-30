@@ -9,6 +9,8 @@ public sealed class PythonRepositoryInputsTests
     private const string AzureAuthPytest = "src/private/app/azureauth-credprovider/python/tests";
     private const string NbgvPytest = "src/public/lib/nbgv-python/tests";
     private const string RuntimePytest = "tests/eng/test_python_runtime.py";
+    private const string AnchorGatePytest = "tests/eng/test_official_anchor_gate.py";
+    private const string GeneralCiPytest = "tests/eng/test_general_ci_workflow.py";
     private static PythonProjectDependencies Member(string path) => new(path, path, [], []);
 
     private static (GitRevision Revision, PythonProjectDependencies[] Projects,
@@ -153,6 +155,33 @@ public sealed class PythonRepositoryInputsTests
     }
 
     [TestMethod]
+    [DataRow(".github/workflows/workflow-delivery-v3-anchor-gate.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-browser-store-release.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-github-release.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-npm-release.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-nuget-release.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-python-release.yml", AnchorGatePytest)]
+    [DataRow(".github/workflows/workflow-delivery-v3-ruby-release.yml", AnchorGatePytest)]
+    [DataRow(".github/actions/setup-renovate/action.yml", GeneralCiPytest)]
+    [DataRow(".github/workflows/renovate.yml", GeneralCiPytest)]
+    [DataRow("eng/renovate/.npmrc", GeneralCiPytest)]
+    public void EngineeringInputChangeSelectsRequiredContractCheck(string path, string target)
+    {
+        string[] targets = [target, RuntimePytest, "tests/eng/test_supply_chain_policy.py"];
+        CiPlan plan = Plan(Facts(Endpoint(targets, [path], "before")),
+            Facts(Endpoint(targets, [path], "after")), path);
+
+        string owner = "pytest:" + target;
+        PlannedCheck check = Assert.ContainsSingle(plan.Checks.Where(item =>
+            item.Work.Key.Target == owner));
+        Assert.AreEqual(new CheckKey(owner, "python/pytest-v1", "default"), check.Work.Key);
+        Assert.IsTrue(check.Work.Required);
+        CollectionAssert.AreEquivalent(
+            (SelectionReason[])[new(path, "before", owner), new(path, "after", owner)],
+            check.Reasons);
+    }
+
+    [TestMethod]
     public void UnknownDeletedProducerStillFailsPlanning()
     {
         const string path = "eng/scripts/unknown_producer.py";
@@ -293,6 +322,9 @@ public sealed class PythonRepositoryInputsTests
     [DataRow("tests/eng/test_python_runtime.py", ".github/workflows/nested/caller.yml")]
     [DataRow("tests/eng/test_general_ci_workflow.py",
         ".github/workflows/workflow-delivery-v3-nuget-release.yml")]
+    [DataRow(AnchorGatePytest, ".github/workflows/renovate.yml")]
+    [DataRow(AnchorGatePytest,
+        ".github/workflows/workflow-delivery-v3-github-release-preparation.yml")]
     [DataRow("tests/private/app/workflow-delivery/Native/Python",
         "src/public/lib/nbgv-python-other/source.py")]
     [DataRow("src/private/app/azureauth-credprovider/tests", "src/other/Directory.Build.props")]
