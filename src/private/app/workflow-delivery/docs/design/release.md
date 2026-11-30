@@ -95,9 +95,10 @@ destination and live/dry-run mode. Resolve the native version, complete output s
 and applicable quality conditions before execution. Live Official checks
 its eligible official ref under the
 [Official channel scope](../integration/common.md#official-channel-scope); Buddy
-permits configured development refs. Dry run
-can use development control code and has no write capability. Unsupported live job
-reruns are rejected; ordinary recovery uses a fresh dispatch.
+permits configured development refs. Dry run can use development control code
+and has no write capability. Live GitHub Actions Release jobs accept only the
+first attempt of a workflow run. Both **Re-run failed jobs** and **Re-run all
+jobs** start a later attempt. Ordinary live recovery uses a fresh dispatch.
 
 Preparation builds and qualifies the complete set even when recovery may need to
 upload only a missing file. It exposes the qualified files, native coordinates,

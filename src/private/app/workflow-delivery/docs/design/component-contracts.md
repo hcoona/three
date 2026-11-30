@@ -246,14 +246,21 @@ target or enter the publication gate.
 ([positive configuration](models/ReleasePreparationJoin.cfg),
 [negative control](models/ReleasePreparationJoinCounterexample.cfg)) checks
 the join against the existing Release qualification and routing predicates.
-Its bounded 840 cases cover five producer slots, two channels, two modes,
-two request versions and 21 input scenarios, including two complete delivery
-orders, single-result faults in each slot and unanimous wrong versions. It
-also checks a served-byte destination
-profile with five upload operations and a shared container, partial
-observation, changed originals, and readback completion. It treats native
-transport and digests as abstract observations. It does not establish runner
-availability, native binary behavior, or the implementation's conformance.
+TLC enumerates 840 initial input combinations across five producer slots,
+two channels, two modes, two request versions and 21 scenarios. These include
+two complete delivery orders, single-result faults in each slot and unanimous
+wrong versions. Each execution keeps its initial values, so the checks cover
+Join results and their routing without exploring runner scheduling or retries.
+The roster assigns one distinct archive to each producer by construction. The
+wrong-output case checks a result claiming another producer's archive. Rosters
+with multi-file partitions or overlapping ownership are outside this check's
+scope.
+
+The check also applies the existing predicates to a served-byte destination
+profile with five upload operations and a shared container, partial observation,
+changed originals, and readback completion. Native transport and digests are
+abstract observations. Runner availability, native binary behavior and
+implementation conformance require separate evidence.
 The implementation evidence must exercise the production join with the modeled
 input classes and a native fixture through the actual producer and transfer
 boundaries. Confirm that a substituted delivery and a changed downloaded
