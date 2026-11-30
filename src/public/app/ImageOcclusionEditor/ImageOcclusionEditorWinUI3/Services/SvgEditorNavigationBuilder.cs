@@ -27,18 +27,12 @@ namespace ImageOcclusionEditorWinUI3.Services
     internal static class SvgEditorNavigationBuilder
     {
         public const string EditorHost = "image-occlusion-editor.invalid";
-        public const string BackgroundUrl = "https://image-occlusion-background.invalid/background.png";
+        public const string BackgroundHost = "image-occlusion-background.invalid";
+        public const string BackgroundUrl = "https://" + BackgroundHost + "/background.png";
         private const string EditorUrl = "https://" + EditorHost + "/index.html";
 
-        public static Uri Build(string backgroundFilePath, int width, int height)
+        public static Uri Build(int width, int height)
         {
-            if (string.IsNullOrWhiteSpace(backgroundFilePath))
-            {
-                throw new ArgumentException(
-                    "File path cannot be null or whitespace.",
-                    nameof(backgroundFilePath));
-            }
-
             Uri baseUri = new Uri(EditorUrl);
             string query = BuildQuery(width, height);
 
