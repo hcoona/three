@@ -12,6 +12,9 @@
     <IsAotCompatible>true</IsAotCompatible>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
 
+    <!-- The classic Xcode linker rejects unaligned pointers in the .NET 11 x64 GSSAPI library. -->
+    <UseLdClassicXCodeLinker Condition="'$(RuntimeIdentifier)' == 'osx-x64' and '$(UseLdClassicXCodeLinker)' == ''">false</UseLdClassicXCodeLinker>
+
     <AssemblyName>cf-ddns-updater</AssemblyName>
     <RootNamespace>Hcoona.CfDdnsUpdater</RootNamespace>
   </PropertyGroup>
