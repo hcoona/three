@@ -82,6 +82,8 @@ jobs:
         with:
           version: 2026.11.14
           install_args: --jobs 1 dotnet
+      - name: Install required frameworks for recovery control
+        run: mise install --monorepo --locked --jobs 1 dotnet
       - name: Build current control
         run: dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$RUNNER_TEMP/control"
       - name: Fetch the retained joined preparation by run and artifact ID
@@ -110,16 +112,6 @@ jobs:
           path: ${{ runner.temp }}/prepared
           if-no-files-found: error
           retention-days: 45
-  require-preparation:
-    needs: prepared
-    if: always() && !cancelled()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Fail when preparation is unavailable
-        env:
-          PREPARED_RESULT: ${{ needs.prepared.result }}
-        run: test "$PREPARED_RESULT" = success
   prepared:
     needs: [prepare, recover]
     if: >-

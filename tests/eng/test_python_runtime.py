@@ -420,6 +420,30 @@ def test_standalone_delivery_workflows_provision_framework_provider():
             prepare, preparation_jobs = _portable_runtime_jobs(
                 workflows_dir, prepare, bindings
             )
+            recovery = workflow["jobs"]["recover"]
+            relay = workflow["jobs"]["prepared"]
+            assert relay["needs"] == ["prepare", "recover"]
+            recovery_reader = next(
+                step for step in recovery["steps"] if step.get("id") == "tools"
+            )
+            assert (
+                "locked_tool_versions.py dotnet dotnet-frameworks"
+                in recovery_reader["run"]
+            )
+            for tool, version in (
+                ("dotnet", sdk),
+                ("dotnet-frameworks", provider),
+            ):
+                assert resolve(recovery["outputs"][tool], bindings) == version
+                assert relay["outputs"][tool] == (
+                    "${{ needs.prepare.outputs."
+                    + tool
+                    + " || needs.recover.outputs."
+                    + tool
+                    + " }}"
+                )
+                bindings[f"needs.prepared.outputs.{tool}"] = version
+            jobs = [item for item in jobs if item[0] != "prepared"]
             jobs.extend(preparation_jobs)
         else:
             jobs.append(("prepare", workflow, prepare))
