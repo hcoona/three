@@ -1,15 +1,5 @@
 {
   "servers": {
-    "playwright": {
-      "type": "stdio",
-      "command": "mise",
-      "args": [
-        "run",
-        "--raw",
-        "--quiet",
-        "playwright-mcp"
-      ]
-    },
     "io.github.upstash/context7": {
       "type": "stdio",
       "command": "mise",
