@@ -195,6 +195,21 @@ def test_w8_verifiable_reward_and_3_to_1_schedule() -> None:
     assert mixed_rep["d_norm"] > 0.0
     assert mixed_rep["reward"] < 1.0
 
+    # Continuation crop with nonzero incoming offset (from=1/2) scores 1.0
+    cont_ref = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 2\n"
+        'carry-in: {"measure":1,"offset":"1/2",'
+        '"event_counts":{"1.1":2,"2.1":1},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1 from=1/2 right=final\n1.1: E4/4[up] F4/4[up]\n2.1: G2/2[up]\n"
+    )
+    cont_exact = compute_verifiable_system_reward(
+        cont_ref, cont_ref, expected_page_system=(1, 2), clean_eos=True
+    )
+    assert cont_exact["duration_valid"] == 1.0
+    assert cont_exact["reward"] == 1.0
+
     synth = [{"variant_id": f"s{i}", "engine": "verovio"} for i in range(6)]
     real = [{"variant_id": f"r{i}"} for i in range(2)]
     sched = _build_3_to_1_schedule(synth, real, seed=7)
