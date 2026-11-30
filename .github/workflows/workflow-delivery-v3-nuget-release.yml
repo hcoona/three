@@ -402,7 +402,9 @@ jobs:
           path: ${{ runner.temp }}/publication
           digest-mismatch: error
       - name: Download anchor publication by immutable artifact ID
+        id: anchor-receipt
         if: needs.publish-github-anchor.outputs.anchor-id != ''
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.publish-github-anchor.outputs.anchor-id }}
@@ -411,6 +413,7 @@ jobs:
       - name: Verify registry coordinate and original bytes
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ANCHOR_RECEIPT_OUTCOME: ${{ steps.anchor-receipt.outcome }}
         run: |
           $publication = "$env:RUNNER_TEMP/publication/publication.json"
           if (-not ((Test-Path -LiteralPath $publication) -and (Get-Item -LiteralPath $publication).Length -gt 0)) { $publication = '-' }
@@ -424,7 +427,9 @@ jobs:
             mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release observe-github-anchor "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/prepared" $anchorFinal
             if ($LASTEXITCODE -notin @(0, 1)) { exit $LASTEXITCODE }
             $anchorReceipt = "$env:RUNNER_TEMP/anchor-publication/publication.json"
-            if (-not ((Test-Path -LiteralPath $anchorReceipt) -and (Get-Item -LiteralPath $anchorReceipt).Length -gt 0)) { $anchorReceipt = '-' }
+            if ($env:ANCHOR_RECEIPT_OUTCOME -ne 'success' -or -not ((Test-Path -LiteralPath $anchorReceipt) -and (Get-Item -LiteralPath $anchorReceipt).Length -gt 0)) {
+              $anchorReceipt = '-'
+            }
             $anchorArguments = @("$env:RUNNER_TEMP/observation/anchor-observation.json", $anchorFinal, $anchorReceipt)
           }
           mise exec "dotnet@$env:DOTNET_VERSION" -- dotnet "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release complete-nuget "$env:RUNNER_TEMP/prepared/preparation.json" "$env:RUNNER_TEMP/observation/observation.json" "$env:RUNNER_TEMP/verification/final.json" $publication @anchorArguments > "$env:RUNNER_TEMP/verification/outcome.json"

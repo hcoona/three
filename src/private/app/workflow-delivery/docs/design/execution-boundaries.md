@@ -65,8 +65,8 @@ The native Environment gate belongs on the publisher job. Its effective settings
 are the policy; do not mirror reviewers, replay approval/deployment history or
 maintain a sentinel certificate. Destination-specific jobs remain appropriate for
 different permissions and runners. A common Release use case does not require a
-job with the union of every destination's privileges. For Official `Python`,
-`npm`, `Ruby` and `BrowserStore` callers, repository `contents: write` for the
+job with the union of every destination's privileges. For Official `NuGet`,
+`Python`, `npm`, `Ruby` and `BrowserStore` callers, repository `contents: write` for the
 `release/<unit>/v<version>` tag and GitHub Release anchor is scoped to a
 dedicated post-publisher `publish-github-anchor` job serialized by unit
 (`workflow-delivery-github-release-<unit>`, using `queue: max` when multiple
