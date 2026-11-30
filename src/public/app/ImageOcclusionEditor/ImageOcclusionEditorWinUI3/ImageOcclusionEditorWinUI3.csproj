@@ -61,6 +61,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- These are build inputs, not files for the published application. -->
+    <None Remove="Update-LocalSvgEditor.ps1;packages.lock.json" />
     <None Include="svg-edit\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

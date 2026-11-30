@@ -72,6 +72,28 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             Assert.IsNotNull(portable.GetEntry(unit.Executable));
             Assert.IsNotNull(portable.GetEntry(unit.Editor));
             Assert.IsTrue(result.Commands.Any(command => command.Check == "installer-consumer"));
+
+            string product = Path.Combine(checkout, unit.ProductDirectory);
+            foreach (string consumer in new[] { "installed", "portable" })
+            {
+                string directory = Path.Combine(scratch, "consumers", consumer);
+                foreach (string document in new[]
+                {
+                    "README.md", "CHANGELOG.md", "LICENSE", "LICENSE.GPL3.txt",
+                    "LICENSE.MIT.txt", "THIRD-PARTY-NOTICES.TXT",
+                })
+                    CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(product, document)),
+                        File.ReadAllBytes(Path.Combine(directory, document)),
+                        $"{consumer}: {document}");
+
+                foreach (string input in new[]
+                {
+                    "ImageOcclusionEditor.exe.config", "Update-LocalSvgEditor.ps1",
+                    "packages.lock.json",
+                })
+                    Assert.IsFalse(File.Exists(Path.Combine(directory, input)),
+                        $"{consumer} contains build input {input}.");
+            }
         }
         finally
         {

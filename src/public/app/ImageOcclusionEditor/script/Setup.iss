@@ -21,7 +21,7 @@
 #error PublishDir must be supplied by Build-InnoInstaller.ps1
 #endif
 #define MyAppPublisher "Shuai Zhang"
-#define MyAppURL "https://github.com/hcoona/ImageOcclusionEditor"
+#define MyAppURL "https://github.com/hcoona/three"
 #define MyAppExeName "ImageOcclusionEditor.exe"
 #define MyAppDescription "Application for creating image occlusion cards"
 #define PublishDirWithBackslash AddBackslash(PublishDir)
