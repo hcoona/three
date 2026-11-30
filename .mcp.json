@@ -3,7 +3,12 @@
     "io.github.upstash/context7": {
       "type": "stdio",
       "command": "mise",
-      "args": ["run", "--raw", "--quiet", "context7-mcp"]
+      "args": [
+        "run",
+        "--raw",
+        "--quiet",
+        "context7-mcp"
+      ]
     },
     "microsoft-learn": {
       "type": "http",
@@ -12,7 +17,14 @@
     "binlog": {
       "type": "stdio",
       "command": "mise",
-      "args": ["exec", "--", "dotnet", "dnx", "Microsoft.AITools.BinlogMcp", "--yes"]
+      "args": [
+        "exec",
+        "--",
+        "dotnet",
+        "dnx",
+        "Microsoft.AITools.BinlogMcp",
+        "--yes"
+      ]
     }
   }
 }
