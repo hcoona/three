@@ -25,6 +25,13 @@ ChecksPassed(r) ==
     /\ \A i \in 1..2 : /\ r.checks[i].status = "Passed" /\ r.checks[i].exit = 0
                          /\ r.checks[i].oid = eval.snapHead
 
+CheckHistory(previous, current) ==
+    /\ Len(previous) <= Len(current)
+    /\ \A i \in 1..Len(previous) :
+          /\ previous[i].attempt = current[i].attempt
+          /\ previous[i].stage = current[i].stage /\ previous[i].oid = current[i].oid
+          /\ (previous[i].status = "Passed" => previous[i] = current[i])
+
 \* These captures use fast-forward candidates. The old and new OIDs come
 \* from the wire; neither is inferred from a controller message.
 Wire(r) ==
@@ -62,14 +69,18 @@ Advance(r) ==
       [] r.event = "crash"            -> /\ Records[cursor].event \in {"precommit", "cas"}
                                          /\ CrashController
       [] r.event = "recover"          -> /\ r.recoveryWrites = 0 /\ RecoverAndReconcileStores
-      [] r.event = "end"              -> TerminalQuiescent
+      [] r.event = "end"              -> /\ Records[cursor].event \in {"settle", "recover", "rejected"}
+                                         /\ TerminalQuiescent
       [] OTHER                        -> FALSE
 
 TraceInit == Init /\ cursor = 0
 TraceNext ==
     /\ cursor < Len(Records)
-    /\ LET r == Records[cursor + 1] IN Advance(r) /\ Matches(r)'
+    /\ Advance(Records[cursor + 1])
+    /\ IF cursor = 0 THEN Records[1].checks = <<>>
+       ELSE CheckHistory(Records[cursor].checks, Records[cursor + 1].checks)
     /\ cursor' = cursor + 1
+    /\ Matches(Records[cursor])'
 
 \* A violation is a witness that every recorded step, including the final
 \* observation, occurred in one execution. An exhausted search has no witness.

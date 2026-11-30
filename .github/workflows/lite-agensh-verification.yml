@@ -100,6 +100,20 @@ jobs:
           project=tests/private/app/lite-agensh/LiteAgensh.Tests.csproj
           dotnet restore --locked-mode "$project"
           dotnet test --no-restore --project "$project"
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked java github:tlaplus/tlaplus
+      - name: Capture and replay Git and SQLite boundary traces
+        run: bash src/private/app/lite-agensh/verification/workspace/verify.sh "$RUNNER_TEMP/workspace-traces"
+      - name: Preserve workspace observations, controls and TLC results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lite-agensh-workspace-traces
+          path: ${{ runner.temp }}/workspace-traces
+          retention-days: 7
 
   model-check:
     name: TLC ${{ matrix.suite }}
