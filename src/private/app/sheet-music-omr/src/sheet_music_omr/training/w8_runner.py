@@ -854,8 +854,8 @@ def _extract_gated_silver_rows(  # noqa: C901, PLR0912, PLR0913, PLR0915
             continue
 
         try:
-            draft_score = from_musicxml(raw_d, training_voices=True)
-            lay = system_starts(raw_d)
+            draft_score = from_musicxml(draft_txt, training_voices=True)
+            lay = system_starts(draft_txt)
             draft_docs = split_score(draft_score, lay.starts)
         except Exception:  # noqa: BLE001, S112
             continue
@@ -1544,7 +1544,7 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
     if len(train_run_dirs) != 4:  # noqa: PLR2004
         msg = "--train-run-dirs must provide 1 (single) or 4 (fold) directories"
         raise StopConditionError(msg)
-    recipes: set[tuple[float, bool, str]] = set()
+    recipes: set[tuple[float, bool, float, int, int, str]] = set()
     for f in range(4):
         fw_p = train_run_dirs[f] / "flywheel-summary.json"
         fw = json.loads(fw_p.read_text(encoding="utf-8"))
@@ -1559,6 +1559,9 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
             (
                 float(fw["real_fraction"]),
                 bool(fw["include_gated_silver"]),
+                round(float(fw["lr"]), 12),
+                int(fw["grad_accum"]),
+                int(fw["steps"]),
                 json.dumps(
                     fw["parent_checkpoint_files_sha256"], sort_keys=True
                 ),
@@ -1567,7 +1570,7 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
     if len(recipes) != 1:
         msg = "4-fold flywheel summaries do not share one consistent recipe"
         raise StopConditionError(msg)
-    frac, silver, p_sha_json = next(iter(recipes))
+    frac, silver, r_lr, r_ga, r_steps, p_sha_json = next(iter(recipes))
     if frac <= 0.0 and not silver:
         msg = "0% synthetic control must use single-run --train-run-dirs"
         raise StopConditionError(msg)
@@ -1576,6 +1579,9 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
             "mode": "flywheel_4fold",
             "real_fraction": frac,
             "include_gated_silver": silver,
+            "lr": r_lr,
+            "grad_accum": r_ga,
+            "steps": r_steps,
             "parent_checkpoint_files_sha256": json.loads(p_sha_json),
         },
         False,
@@ -1590,9 +1596,8 @@ def _fit_own_fold_excluded_calibrators(
         str, Mapping[int, list[tuple[int, tuple[float, float, float, float]]]]
     ],
     assemblies: Mapping[str, SystemCropAssemblyResult],
-    raw_scores_by_gid: Mapping[str, Sequence[float]],
 ) -> dict[int, Calibrator]:
-    """Fit fold f calibrator strictly on other folds without reading f."""
+    """Fit fold f calibrator on other folds using clipped-conf logits."""
     l2_set = frozenset(stats.LAYER2_CATEGORIES)
     pm_by_g = {str(p["gold_id"]): p for p in manifest_pieces}
     out: dict[int, Calibrator] = {}
@@ -1628,25 +1633,26 @@ def _fit_own_fold_excluded_calibrators(
                     m_masks[int(ent["measure_ordinal"])].update(
                         str(c) for c in ent["categories"]
                     )
-                r_scores = raw_scores_by_gid[gid]
                 for ms in c_sc.measures:
                     m_o = ms.measure_ordinal
                     c_o = ms.aligned_cand_ordinal
                     if (
                         c_sc.parse_valid
                         and c_o is not None
-                        and 1 <= c_o <= len(r_scores)
+                        and 1 <= c_o <= len(asm.pred_measure_raw_conf)
                     ):
-                        rs = float(r_scores[c_o - 1])
+                        rc = float(asm.pred_measure_raw_conf[c_o - 1])
                     else:
-                        rs = -20.0
+                        rc = 0.0
+                    clipped = max(1e-6, min(1.0 - 1e-6, rc))
+                    sc_lg = math.log(clipped / (1.0 - clipped))
                     unm = l2_set - m_masks[m_o]
                     err = bool(
                         m_o in forbidden or (set(ms.layer2_counts.keys()) & unm)
                     )
                     fit_preds.append(
                         CalibrationPrediction(
-                            score=rs, has_error=err, supervised=bool(unm)
+                            score=sc_lg, has_error=err, supervised=bool(unm)
                         )
                     )
         out[excluded_f] = _fit_score_map(fit_preds, "platt")
@@ -1924,7 +1930,6 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     manifest_pieces=loaded_manifest["pieces"],
                     blind_by_gid=blind_by_gid,
                     assemblies=assemblies_by_arm["arma_resumed"],
-                    raw_scores_by_gid=raw_scores_by_arm["arma_resumed"],
                 )
                 cal_armb = (
                     _fit_own_fold_excluded_calibrators(
@@ -1932,7 +1937,6 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         manifest_pieces=loaded_manifest["pieces"],
                         blind_by_gid=blind_by_gid,
                         assemblies=assemblies_by_arm["armb_resumed"],
-                        raw_scores_by_gid=raw_scores_by_arm["armb_resumed"],
                     )
                     if "armb_resumed" in assemblies_by_arm
                     else dict(FROZEN_W6_ARMB_OOF_CALIBRATORS)
@@ -2512,6 +2516,14 @@ def _verify_production_refit_matches_recipe(
             rel_tol=0.0,
             abs_tol=1e-9,
         )
+        or not math.isclose(
+            float(fw_sum.get("lr", -1.0)),
+            float(recipe["lr"]),
+            rel_tol=0.0,
+            abs_tol=1e-12,
+        )
+        or int(fw_sum.get("grad_accum", -1)) != int(recipe["grad_accum"])
+        or int(fw_sum.get("steps", -1)) != int(recipe["steps"])
         or bool(fw_sum.get("include_gated_silver"))
         != bool(recipe["include_gated_silver"])
         or fw_sum.get("parent_checkpoint_files_sha256")

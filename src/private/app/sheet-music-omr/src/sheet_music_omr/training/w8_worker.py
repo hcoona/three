@@ -292,14 +292,14 @@ def _param_save_bytes(params: Sequence[Any]) -> int:
 def _system_doc_to_standalone_xml(doc: SystemDocument) -> str | None:
     rebased = rebase_segment_to_origin([doc])
     pruned = prune_segment_cut_tails(rebased)
-    if not pruned:
+    if not pruned or list(pruned) != list(rebased):
         return None
     joined = assemble(pruned)
     if joined.status is not AssemblyStatus.SUCCESS or joined.score is None:
         return None
     try:
         return to_musicxml_text(joined.score)
-    except TextScoreError, ReviewRequiredError, ValueError:
+    except (TextScoreError, ReviewRequiredError, ValueError):  # fmt: skip
         return None
 
 
@@ -492,6 +492,9 @@ def _build_3_to_1_schedule(
     real_rows: Sequence[Mapping[str, object]],
     seed: int,
 ) -> list[tuple[Mapping[str, object], str]]:
+    if not synth_rows:
+        msg = "empty synth_train manifest in _build_3_to_1_schedule"
+        raise ValueError(msg)
     rng = random.Random(seed)  # noqa: S311
     synth_dicts = [dict(r) for r in synth_rows]
     synth_interleaved = _interleave_musescore_rows(synth_dicts, seed)
@@ -532,6 +535,9 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     synth_root = synth_dir.parent
     synth_train = load_packaged_crop_manifest(synth_dir / "synth_train")
     synth_val = load_packaged_crop_manifest(synth_dir / "synth_val")
+    if not synth_train or not synth_val:
+        msg = "empty synthetic crop manifest in _run_w8_train_flywheel"
+        raise ValueError(msg)
 
     real_rows: list[dict[str, object]] = []
     real_root_raw = cfg.get("real_crops_root")
@@ -785,7 +791,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     return summary
 
 
-def _sample_arm_a_group(  # noqa: C901, PLR0913
+def _sample_arm_a_group(  # noqa: C901, PLR0913, PLR0915
     model: Any,  # noqa: ANN401
     proc: Any,  # noqa: ANN401
     family: ArmAFamily,
@@ -805,19 +811,25 @@ def _sample_arm_a_group(  # noqa: C901, PLR0913
     batch = _arm_a_batch(proc, crop, chat_text, model)
     prompt_len = int(batch["input_ids"].shape[-1])
     tok = getattr(proc, "tokenizer", proc)
-    pad_id = (
-        tok.pad_token_id
-        if getattr(tok, "pad_token_id", None) is not None
-        else int(tok.eos_token_id)
+    eos_id = (
+        int(tok.eos_token_id)
+        if getattr(tok, "eos_token_id", None) is not None
+        else int(getattr(proc, "eos_token_id", 2))
     )
-    eos_raw = getattr(model.generation_config, "eos_token_id", None)
-    if isinstance(eos_raw, list):
-        eos_list = [int(x) for x in eos_raw]
-    elif eos_raw is not None:
-        eos_list = [int(eos_raw)]
-    else:
-        eos_list = [int(tok.eos_token_id)]
-    eos_set = set(eos_list)
+    eos_set: set[int] = {eos_id}
+    eos_raw = getattr(
+        getattr(model, "generation_config", None), "eos_token_id", None
+    )
+    if isinstance(eos_raw, int):
+        eos_set.add(eos_raw)
+    elif isinstance(eos_raw, (list, tuple, set)):
+        eos_set.update(int(x) for x in eos_raw)
+    eos_list = sorted(eos_set)
+    pad_id = (
+        int(tok.pad_token_id)
+        if getattr(tok, "pad_token_id", None) is not None
+        else eos_id
+    )
 
     was_training = model.training
     model.eval()
@@ -866,6 +878,15 @@ def _sample_arm_a_group(  # noqa: C901, PLR0913
                 break
         if not hit_eos and pieces and (rem := inc_dec.flush_remainder()):
             pieces[-1] += rem
+        if (
+            family == "qwen3_5"
+            and hit_eos
+            and not capped
+            and pieces
+            and not "".join(pieces).endswith("\n")
+        ):
+            # Restore trailing LF stripped by Qwen3.5 chat_template `|trim`
+            pieces[-1] = f"{pieces[-1]}\n"
         samples.append(
             (kept_ids, "".join(pieces), bool(hit_eos and not capped))
         )
@@ -933,6 +954,9 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
         synth_digests = verify_frozen_w6_crops_50k(synth_dir)
     synth_root = synth_dir.parent
     synth_train = load_packaged_crop_manifest(synth_dir / "synth_train")
+    if not synth_train:
+        msg = "empty synth_train manifest in _run_w8_grpo_probe_and_train"
+        raise ValueError(msg)
     out_dir = Path(str(cfg["output_dir"]))
     out_dir.mkdir(parents=True, exist_ok=True)
 
