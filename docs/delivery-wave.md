@@ -6,6 +6,23 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Align application target frameworks to .NET 11
+
+- **Work carrier:** Authorization pull request and linked implementation pull
+  requests.
+- **Accepted inputs and scope:** Use the shared .NET 11 target framework for
+  repository applications and their supporting projects, retaining Windows
+  platform version qualifiers where required. Update affected build, test, and
+  packaging configuration and keep ordinary public libraries' existing .NET
+  10, .NET 11, and compatibility assets.
+- **Permitted effects:** Local implementation and verification, and ordinary
+  pull request CI, including Windows build and packaging verification.
+- **Exclusions and closure:** Preserve azureauth-unofficial and Nanopass
+  targets, both Roslyn generators' .NET Standard 2.0 targets, and unrelated
+  test fixture contracts. Exclude live release or publication, credential
+  changes, and public library support contract changes. Retire the entry
+  after the authorized alignment merges with its validation evidence.
+
 ### Reconcile Workflow V1, V2 and V3 documentation
 
 - **Work carrier:** [Issue #1406](https://github.com/hcoona/three/issues/1406)
