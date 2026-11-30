@@ -6,6 +6,27 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Promote and release cf-ddns-updater as portable archives
+
+- **Work carrier:** [#1859](https://github.com/hcoona/three/issues/1859) and its
+  linked product issues and pull requests.
+- **Accepted inputs:** the
+  product requirements routed by the [application portal](README.md#applications)
+  and the [Delivery V3 portable NativeAOT contract](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
+- **Advancement:** audit the public scope, then move the cleared product, tests,
+  and owning records to the public namespace. Admit the product to the existing
+  recipe and prepare its Official 1.0.0 portable release with versioning,
+  consumer documentation, licenses and notices. Retain product runtime and
+  deployment support for `linux-x64` and `win-x64`. Distribute
+  `linux-arm64`, `osx-arm64`, and `osx-x64` as build-only archives with
+  standard recipe qualification. Both Linux archives carry systemd examples.
+- **Effects and closure:** allow credential-free local and governed CI
+  validation. Each release dispatch requires a separate explicit owner
+  instruction. Official publication also requires existing Environment
+  approval. Exclude .deb/APT, live Cloudflare access, production deployment,
+  credential or access changes, and new paid or external proving campaigns.
+  Retire after the first release is verified and the next prerelease is accepted.
+
 ### Reconcile Workflow V1, V2 and V3 documentation
 
 - **Work carrier:** [Issue #1406](https://github.com/hcoona/three/issues/1406)
