@@ -6728,20 +6728,10 @@ deployments:
   - .
   active_owner: .
   content_hash: sha256:d2772832e36d4a259be991a0c9319f07f31f342e0bb8cbaf956538aff31ab6c4
-- kind: uri
-  target: mcp
-  value: playwright
-  runtime: copilot
-  scope: project
-  owners:
-  - .
-  active_owner: .
-  content_hash: sha256:0b4ec90b611db23f1c80d4c8306de1d61ba8fe91132f634f1f0aa1b84272e2b2
 mcp_servers:
 - binlog
 - io.github.upstash/context7
 - microsoft-learn
-- playwright
 mcp_configs:
   binlog:
     name: binlog
@@ -6770,16 +6760,6 @@ mcp_configs:
     transport: http
     registry: false
     url: https://learn.microsoft.com/api/mcp
-  playwright:
-    name: playwright
-    transport: stdio
-    args:
-    - run
-    - --raw
-    - --quiet
-    - playwright-mcp
-    registry: false
-    command: mise
 mcp_target_servers:
   codex:
   - io.github.upstash/context7
@@ -6787,7 +6767,6 @@ mcp_target_servers:
   - binlog
   - io.github.upstash/context7
   - microsoft-learn
-  - playwright
 local_deployed_files:
 - .agents/skills/migrate-xunit-to-mstest
 - .agents/skills/migrate-xunit-to-mstest/SKILL.md

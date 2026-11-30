@@ -1,19 +1,5 @@
 {
   "mcpServers": {
-    "playwright": {
-      "type": "local",
-      "tools": [
-        "*"
-      ],
-      "id": "",
-      "command": "mise",
-      "args": [
-        "run",
-        "--raw",
-        "--quiet",
-        "playwright-mcp"
-      ]
-    },
     "context7": {
       "type": "local",
       "tools": [
