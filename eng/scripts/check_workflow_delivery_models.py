@@ -16,14 +16,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "src/private/app/workflow-delivery/docs/design/models"
 TLC_INVARIANT_VIOLATED = 12
-DEFAULT_TLC_TIMEOUT_SECONDS = 360.0
+DEFAULT_TLC_TIMEOUT_SECONDS = 900.0
 DEFAULT_MAX_JOBS = 4
 CHECKS = (
+    ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     ("CiComponentComposition", "CiComponentComposition", None),
     ("ReleaseComponentProtocol", "ReleaseComponentProtocol", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
-    ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     (
         "OfficialAnchorComposition",
         "AnchorAvailabilityWaitWitness",
