@@ -33,9 +33,11 @@ does not provide a file picker for choosing them.
 
 ## Templates
 
-The legacy SuperMemo templates and instructions are available in the
+The legacy SuperMemo template text files are available in the
 [repository](https://github.com/hcoona/three/tree/main/src/public/app/ImageOcclusionEditor/Resources).
-The installer also includes the template text files in its `Templates` folder.
+The installer also includes them in its `Templates` folder. Copy a template's
+text, paste it into SuperMemo, save it using Alt+F10 > Template > Save as
+Template, and apply it to occlusion items with Ctrl+Shift+M.
 
 ## Licenses and credits
 

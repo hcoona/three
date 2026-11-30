@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
 
 Changes planned for the 2.0.0 release, including the current beta series:
 
