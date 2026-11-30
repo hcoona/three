@@ -850,3 +850,48 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
     assert seen_before_crop2 == [b"0\n"]
     assert seen_before_replace == [b"1\n"]
     assert rem == "2\n"
+
+
+def test_supervised_worker_exit_timeout_grace_and_reap(tmp_path: Path) -> None:
+    """Verify post-heartbeat exit_timeout allows grace and reaps on expiry."""
+    import sys  # noqa: PLC0415
+
+    from sheet_music_omr.training.copista_per_system import (  # noqa: PLC0415
+        run_supervised_worker,
+    )
+
+    pid_file = tmp_path / "child.pid"
+    script = (
+        "import os, sys, time\n"
+        "open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+        "sys.stdout.write('0\\n')\n"
+        "sys.stdout.flush()\n"
+        "time.sleep(float(sys.argv[2]))\n"
+    )
+    s_ok = tmp_path / "s_ok"
+    s_ok.mkdir()
+    ok = run_supervised_worker(
+        [sys.executable, "-c", script, str(pid_file), "0.2"],
+        scratch=s_ok,
+        page_count=1,
+        page_timeout=2.0,
+        exit_timeout=2.0,
+        namespace_prefix=(),
+    )
+    assert ok.returncode == 0
+    assert ok.completed_pages == 1
+
+    s_exp = tmp_path / "s_exp"
+    s_exp.mkdir()
+    exp = run_supervised_worker(
+        [sys.executable, "-c", script, str(pid_file), "10.0"],
+        scratch=s_exp,
+        page_count=1,
+        page_timeout=2.0,
+        exit_timeout=0.15,
+        namespace_prefix=(),
+    )
+    assert exp.returncode == 124  # noqa: PLR2004
+    assert exp.completed_pages == 1
+    with pytest.raises(ProcessLookupError):
+        os.kill(int(pid_file.read_text(encoding="utf-8")), 0)
