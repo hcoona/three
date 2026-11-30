@@ -32,6 +32,7 @@ FIELDS = {
     "replacement",
     "checks",
     "recoveryWrites",
+    "recoveryVerifies",
 }
 
 
@@ -99,13 +100,20 @@ def _records(trace: Path) -> list[dict]:
             "Missing ref OID",
         )
         writes = row["recoveryWrites"]
+        verifies = row["recoveryVerifies"]
         if event == "recover":
             _require(
                 type(writes) is int and writes >= 0,
                 "Invalid recovery write count",
             )
+            _require(
+                type(verifies) is int and verifies > 0,
+                "Missing recovery guard observation",
+            )
         else:
-            _require(writes is None, "Unexpected recovery write count")
+            _require(
+                writes is None and verifies is None, "Unexpected recovery audit"
+            )
 
         record = {
             k: row[k] for k in ("event", "status", "requested", "contains")
@@ -125,6 +133,7 @@ def _records(trace: Path) -> list[dict]:
             )
             record[key] = "" if row[key] is None else row[key]
         record["recoveryWrites"] = -1 if writes is None else writes
+        record["recoveryVerifies"] = -1 if verifies is None else verifies
         _require(isinstance(row["checks"], list), "Invalid check list")
         record["checks"] = []
         for check in row["checks"]:
@@ -133,6 +142,7 @@ def _records(trace: Path) -> list[dict]:
                 {
                     **check,
                     "oid": oid(check["oid"]),
+                    "checkout": oid(check["checkout"]),
                     "exit": -1 if check["exit"] is None else check["exit"],
                 }
             )
@@ -142,7 +152,7 @@ def _records(trace: Path) -> list[dict]:
 
 def _validate_check(check: dict) -> None:
     _require(
-        set(check) == {"stage", "oid", "attempt", "status", "exit"},
+        set(check) == {"stage", "oid", "attempt", "status", "exit", "checkout"},
         "Invalid check fields",
     )
     _require(

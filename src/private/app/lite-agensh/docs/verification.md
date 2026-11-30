@@ -114,6 +114,8 @@ observer pauses the Git protocol before or after an acknowledgment, reads
 SQLite over a separate read-only connection, resolves refs and asks real Git
 whether the target contains the proposal head. Each NDJSON row carries the run
 identity, sequence, ref OIDs, linked review, request and verification attempts.
+Each completed check supplies both its intended SQLite commit and the actual
+HEAD that Git printed from the command's working directory.
 The old and new OIDs in a ref command come directly from its stdin.
 The shipping runtime has no trace hook. [Capture driver](../verification/workspace/capture.py)
 
@@ -128,16 +130,20 @@ The shipping runtime has no trace hook. [Capture driver](../verification/workspa
 Replay assigns small integers to observed OIDs while preserving identity. The
 TLA+ wrapper calls the existing workspace actions and checks the observed
 post-state on every row. Git prepare acknowledgments constrain a stuttering
-step. Both crash cases count target mutations issued through Git's ref-update
-interface during public recovery. CI retains the NDJSON, its controls and TLC
+step. Both crash cases require a target guard observed through Git's ref-update
+interface during public recovery and count mutations on that same interface.
+A calibration moves a separate disposable ref through the observer and checks
+that the new OID and the mutation record are both visible.
+CI retains the NDJSON, its controls and TLC
 logs in the `lite-agensh-workspace-traces` artifact.
 [TraceSpec](../specs/WorkspaceTrace.tla) · [Replay](../verification/workspace/replay.py)
 
 A trace is accepted only when TLC reaches its explicit final observation.
 Exhausting the finite search yields a rejection. Truncated input, mixed run
-identities and tool errors yield an incomplete result. The suite exercises
+identities, a missing recovery guard and tool errors yield an incomplete result. The suite exercises
 these distinctions with altered copies, including early ref publication, a
-missing expected-old OID, mixed verification attempts, retained stale approval,
+missing expected-old OID, mixed verification attempts, wrong check worktrees,
+failed checks becoming successful, extra checks, retained stale approval,
 a lost competing update, incorrect recovery status and a recovery write.
 To inspect one trace, run `mise exec -- python3 "$app/verification/workspace/replay.py" "$traces/before_cas.ndjson"`.
 [Controls](../verification/workspace/check_suite.py)

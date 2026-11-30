@@ -25,12 +25,21 @@ ChecksPassed(r) ==
     /\ \A i \in 1..2 : /\ r.checks[i].status = "Passed" /\ r.checks[i].exit = 0
                          /\ r.checks[i].oid = eval.snapHead
 
+CheckResult(c) ==
+    CASE c.status = "Running" -> c.exit = -1 /\ c.checkout = 0
+      [] c.status = "Passed"  -> c.exit = 0 /\ c.checkout = c.oid /\ c.checkout # 0
+      [] c.status \in {"Failed", "TimedOut", "LaunchFailed"} -> c.exit # 0 /\ c.checkout = 0
+      [] OTHER -> FALSE
+
 CheckHistory(previous, current) ==
-    /\ Len(previous) <= Len(current)
+    /\ Len(previous) <= Len(current) /\ Len(current) <= 2
+    /\ \A i \in 1..Len(current) : CheckResult(current[i])
+    /\ Len(current) >= 1 => current[1].stage = "candidate"
+    /\ Len(current) = 2 => current[1].status = "Passed" /\ current[2].stage = "integration"
     /\ \A i \in 1..Len(previous) :
           /\ previous[i].attempt = current[i].attempt
           /\ previous[i].stage = current[i].stage /\ previous[i].oid = current[i].oid
-          /\ (previous[i].status = "Passed" => previous[i] = current[i])
+          /\ (previous[i].status # "Running" => previous[i] = current[i])
 
 \* These captures use fast-forward candidates. The old and new OIDs come
 \* from the wire; neither is inferred from a controller message.
@@ -68,7 +77,8 @@ Advance(r) ==
                                          /\ eval'.stage = "idle"
       [] r.event = "crash"            -> /\ Records[cursor].event \in {"precommit", "cas"}
                                          /\ CrashController
-      [] r.event = "recover"          -> /\ r.recoveryWrites = 0 /\ RecoverAndReconcileStores
+      [] r.event = "recover"          -> /\ r.recoveryVerifies > 0 /\ r.recoveryWrites = 0
+                                         /\ RecoverAndReconcileStores
       [] r.event = "end"              -> /\ Records[cursor].event \in {"settle", "recover", "rejected"}
                                          /\ TerminalQuiescent
       [] OTHER                        -> FALSE

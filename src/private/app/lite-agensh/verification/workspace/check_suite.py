@@ -16,13 +16,33 @@ def _change(name: str, rows: list[dict]) -> None:
     if name == "mixed_run":
         rows[-1]["run"] = "other"
         return
-    if name == "mixed_checks":
+    if name in {
+        "mixed_checks",
+        "wrong_checkout",
+        "failed_then_passed",
+        "extra_check",
+    }:
         for row in rows:
-            for check in row["checks"]:
-                if check["stage"] == "integration":
-                    check["attempt"] = "0" * 32
+            _change_checks(name, row, rows[0]["target"])
+        return
+    if name == "missing_guard":
+        next(row for row in rows if row["event"] == "recover")[
+            "recoveryVerifies"
+        ] = 0
         return
     _change_observations(name, rows)
+
+
+def _change_checks(name: str, row: dict, base: str) -> None:
+    if name == "extra_check" and row["event"] in {"settle", "end"}:
+        row["checks"].append(row["checks"][-1].copy())
+    for check in row["checks"]:
+        if name == "mixed_checks" and check["stage"] == "integration":
+            check["attempt"] = "0" * 32
+        if name == "wrong_checkout" and check["status"] == "Passed":
+            check["checkout"] = base
+        if name == "failed_then_passed" and row["event"] == "replace_head":
+            check.update(status="Failed", exit=1)
 
 
 def _change_observations(name: str, rows: list[dict]) -> None:
@@ -71,11 +91,15 @@ def main() -> None:
         ("missing_expected_old", "normal", "rejected"),
         ("early_publication", "normal", "rejected"),
         ("mixed_checks", "normal", "rejected"),
+        ("wrong_checkout", "normal", "rejected"),
+        ("failed_then_passed", "stale_approval", "rejected"),
+        ("extra_check", "normal", "rejected"),
         ("retained_review", "stale_approval", "rejected"),
         ("lost_competing_ref", "competing_target", "rejected"),
         ("replayed_update", "after_cas", "rejected"),
         ("truncated", "before_cas", "incomplete"),
         ("mixed_run", "normal", "incomplete"),
+        ("missing_guard", "before_cas", "incomplete"),
     ):
         original = (directory / (source + ".ndjson")).read_text()
         rows = [json.loads(line) for line in original.splitlines()]

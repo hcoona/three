@@ -26,11 +26,11 @@ def _checkpoint(
         return conn.recv(1) == b"+"
 
 
-def _audit_update() -> None:
+def _audit(kind: str) -> None:
     audit = os.environ.get("WORKSPACE_TRACE_RECOVERY")
     if audit:
         with Path(audit).open("a") as attempts:
-            attempts.write("target mutation\n")
+            attempts.write(kind + "\n")
 
 
 def _reply_event(command: str, reply: bytes) -> str:
@@ -53,12 +53,14 @@ def _relay_protocol(git: subprocess.Popen, target: str) -> None:
     gates = "WORKSPACE_TRACE_RECOVERY" not in os.environ
     for line in sys.stdin.buffer:
         command, *operands = line.decode("ascii").split()
+        if command == "verify" and operands[:1] == [target]:
+            _audit("verify")
         if operands[:1] == [target] and command in {
             "update",
             "create",
             "delete",
         }:
-            _audit_update()
+            _audit("mutation")
             replacement, expected = [*operands[1:], None, None][:2]
             update = (replacement, expected)
 
@@ -121,7 +123,7 @@ def main() -> int:
         if "update-ref" in args and "--stdin" in args:
             return _forward(args, real, target)
         if "update-ref" in args and target in args:
-            _audit_update()
+            _audit("mutation")
     return os.execv(real, [real, *args])  # noqa: S606 (resolved Git binary)
 
 

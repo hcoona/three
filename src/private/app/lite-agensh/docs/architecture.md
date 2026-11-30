@@ -405,15 +405,15 @@ traffic proxying.
 
 ## Implementation ownership
 
-| Boundary                         | Responsibilities                                                                                                                |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| [Storage](../Storage/)           | Initialize and open v2 run state, execute WAL transactions, snapshot status, retire run-owned state.                            |
-| [Coordination](../Coordination/) | Apply domain mutations, append causal events and return immediate delivery from the same transaction.                           |
-| [Runtime](../Runtime/)           | Admit and settle peer turns, enforce the deadline, enforce SDK session identity, reconcile original-session costs.              |
-| [Workspace](../Workspace/)       | Create isolated refs and worktrees, hold Git guards, run staged checks and reconcile committing rows against observed ancestry. |
-| [Platform](../Platform/)         | Own process creation, group containment, persisted process identity and verification subprocess I/O.                            |
-| [Transport](../Transport/)       | Serve actor-bound stdio MCP and hand Git operations to the coordinator-owned process.                                           |
-| [Kernel](../Kernel/)             | Implement the channel, accounting, admission and verdict predicates used at transaction boundaries.                             |
+| Boundary                         | Responsibilities                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [Storage](../Storage/)           | Initialize and open v2 run state, execute WAL transactions, snapshot status, retire run-owned state.               |
+| [Coordination](../Coordination/) | Apply domain mutations, append causal events and return immediate delivery from the same transaction.              |
+| [Runtime](../Runtime/)           | Admit and settle peer turns, enforce the deadline, enforce SDK session identity, reconcile original-session costs. |
+| [Workspace](../Workspace/)       | Own isolated refs, check execution, proposal precommit, ancestry reconciliation and final verdict publication.     |
+| [Platform](../Platform/)         | Own process creation, group containment, persisted process identity and verification subprocess I/O.               |
+| [Transport](../Transport/)       | Serve actor-bound stdio MCP and hand Git operations to the coordinator-owned process.                              |
+| [Kernel](../Kernel/)             | Reserve fresh channel tokens and calculate cumulative meter deltas within signed 64-bit bounds.                    |
 
 Read the [verification map](verification.md) when changing a state
 transition. A new OS, storage or SDK observation belongs at the boundary that

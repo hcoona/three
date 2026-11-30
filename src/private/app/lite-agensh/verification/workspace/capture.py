@@ -157,10 +157,12 @@ class _Run:
         expected: str | None = None,
         replacement: str | None = None,
         recovery_writes: int | None = None,
+        recovery_verifies: int | None = None,
     ) -> None:
         # Writers are paused at a checkpoint or have already exited.
         database = (self.state / "run.sqlite").as_uri() + "?mode=ro"
         with closing(sqlite3.connect(database, uri=True)) as db:
+            db.row_factory = sqlite3.Row
             db.execute("BEGIN")
             proposal = db.execute("""
                 SELECT p.head_oid, p.status, p.requested,
@@ -169,19 +171,21 @@ class _Run:
                   ON r.id = p.approval_review_id AND r.proposal_id = p.id
                 WHERE p.id = 1
             """).fetchone()
-            checks = [
-                dict(
-                    zip(
-                        ("stage", "oid", "attempt", "status", "exit"),
-                        row,
-                        strict=True,
-                    )
-                )
-                for row in db.execute("""
-                    SELECT stage, commit_oid, attempt_id, status, exit_code
+            checks = []
+            for result in db.execute("""
+                    SELECT stage, commit_oid AS oid, attempt_id AS attempt,
+                           status, exit_code AS exit, log_path
                     FROM verification_runs WHERE proposal_id = 1 ORDER BY id
-                """)
-            ]
+                """):
+                check = dict(result)
+                log = Path(check.pop("log_path"))
+                # Both fixture commands print Git's actual HEAD from their cwd.
+                check["checkout"] = (
+                    log.read_text().strip()
+                    if check["status"] == "Passed"
+                    else None
+                )
+                checks.append(check)
         head, status, requested, review, reviewer, decision = proposal or (
             None,
             "absent",
@@ -232,6 +236,7 @@ class _Run:
                 "expected": expected,
                 "replacement": replacement,
                 "recoveryWrites": recovery_writes,
+                "recoveryVerifies": recovery_verifies,
             }
         )
 
@@ -323,16 +328,52 @@ class _Run:
             time.sleep(0.02)
         self._observe("crash")
         audit = self.root / "recovery-updates"
-        audit.touch()
         self._cli(
             "finalize",
             "--state",
             str(self.state),
             env=dict(self.observed_env, WORKSPACE_TRACE_RECOVERY=str(audit)),
         )
+        records = audit.read_text().splitlines() if audit.exists() else []
+        if "verify" not in records:
+            message = "Recovery target guard was not observed"
+            raise _CaptureError(message)
         self._observe(
-            "recover", recovery_writes=len(audit.read_text().splitlines())
+            "recover",
+            recovery_writes=records.count("mutation"),
+            recovery_verifies=records.count("verify"),
         )
+
+    def calibrate_recovery_observer(self) -> None:
+        """Exercise the passive write observer on a separate disposable ref."""
+        reference = "refs/verification/probe"
+        old = self._git(self.repo, "rev-parse", self.target)
+        new = self._git(self.peer, "rev-parse", "HEAD")
+        self._git(self.repo, "update-ref", reference, old)
+        audit = self.root / "observer-calibration"
+        env = dict(
+            self.observed_env,
+            WORKSPACE_TRACE_TARGET=reference,
+            WORKSPACE_TRACE_RECOVERY=str(audit),
+        )
+        command = f"start\nupdate {reference} {new} {old}\nprepare\ncommit\n"
+        subprocess.run(  # noqa: S603 (the same proxy used during finalize)
+            [self.root / "bin" / "git", "update-ref", "--no-deref", "--stdin"],
+            cwd=self.repo,
+            env=env,
+            input=command,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        if (
+            old == new
+            or self._git(self.repo, "rev-parse", reference) != new
+            or audit.read_text().splitlines() != ["mutation"]
+        ):
+            message = "The passive recovery observer missed a real ref update"
+            raise _CaptureError(message)
 
     def capture(self, case: str) -> None:
         """Collect and validate the observations for one scenario."""
@@ -415,6 +456,8 @@ def main() -> None:
         with tempfile.TemporaryDirectory(prefix="workspace-trace-") as tmp:
             run = _Run(Path(tmp), args.driver.resolve(strict=True))
             run.capture(case)
+            if case == "before_cas":
+                run.calibrate_recovery_observer()
             with (args.output / (case + ".ndjson")).open("x") as dest:
                 for row in run.rows:
                     print(json.dumps(row, separators=(",", ":")), file=dest)
