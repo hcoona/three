@@ -1465,6 +1465,34 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     for g in sorted(pages_by_gid)
                 }
 
+            raw_export: dict[str, object] = {
+                ak: {
+                    g: [
+                        {
+                            "valid": sr.valid,
+                            "text": sr.text,
+                            "raw_logprob": sr.raw_logprob,
+                            "abstention_reason": sr.abstention_reason,
+                            "needs_person": sr.needs_person,
+                            "carry_out_text": sr.carry_out_text,
+                            "segment_id": sr.segment_id,
+                            "preceded_by_gap": sr.preceded_by_gap,
+                        }
+                        for sr in smap[g]
+                    ]
+                    for g in sorted(pages_by_gid)
+                }
+                for ak, smap in sorted(raw_sys_by_arm.items())
+                if ak.endswith("_resumed")
+            }
+            (run / "logs").mkdir(parents=True, exist_ok=True)
+            write_budget.write_text_atomic(
+                run / "logs" / "raw-system-predictions.json",
+                json.dumps(raw_export, sort_keys=True, separators=(",", ":"))
+                + "\n",
+                run,
+            )
+
             indep_draft_counts = {
                 gid: _inspect_draft_xml_text(draft_xml_by_gid[gid])[1]
                 for gid in sorted(pages_by_gid)
@@ -1565,7 +1593,10 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             if {str(p["gold_id"]) for p in pieces_meta} != TRAINDEV_GOLD_IDS:
                 msg = "traindev-manifest.json piece set mismatch"
                 raise StopConditionError(msg)
-            pm_by_gid = {str(p["gold_id"]): p for p in pieces_meta}
+            pm_by_gid = {str(p["gold_id"]): dict(p) for p in pieces_meta}
+            for pm in pm_by_gid.values():
+                pm.setdefault("split", "TRAIN_DEV")
+                pm.setdefault("book_cohort", "book1")
             oracle_by_gid = {
                 gid: _oracle_partition(
                     pm, {int(s["page_index"]) for s in pm["systems"]}

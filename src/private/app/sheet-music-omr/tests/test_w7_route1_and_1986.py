@@ -895,3 +895,120 @@ def test_supervised_worker_exit_timeout_grace_and_reap(tmp_path: Path) -> None:
     assert exp.completed_pages == 1
     with pytest.raises(ProcessLookupError):
         os.kill(int(pid_file.read_text(encoding="utf-8")), 0)
+
+
+def test_run_w7_traindev_eval_end_to_end_omitted_manifest_split(
+    tmp_path: Path,
+) -> None:
+    """Verify full run_w7_traindev_eval succeeds when manifest omits split."""
+    from PIL import Image  # noqa: PLC0415
+
+    from sheet_music_omr.training import w7_runner  # noqa: PLC0415
+    from sheet_music_omr.training.asset_locks import (  # noqa: PLC0415
+        TRAINDEV_GOLD_IDS,
+        TRAINDEV_PAGE_COUNTS,
+    )
+    from sheet_music_omr.training.ledgers import (  # noqa: PLC0415
+        VerifiedTrainDevRoot,
+        _discover_traindev_relpaths,
+    )
+
+    dl = tmp_path / "downloads"
+    runs = tmp_path / "runs"
+    td = tmp_path / "traindev"
+    (td / "pages").mkdir(parents=True)
+    dl.mkdir()
+    runs.mkdir()
+
+    xml = to_musicxml_text(
+        cast(
+            "AssembledScore",
+            parse_document(
+                "format: text-score/2\nkey: 0\ntime: 2/4\nclefs: G2 F4\n"
+                "carry: octave\n\nm 1 right=final\n1.1: C4/2[up]\n"
+                "2.1: C3/2[up]\n"
+            ),
+        )
+    )
+    pieces = []
+    for gid in sorted(TRAINDEV_GOLD_IDS):
+        gdir = td / "gold" / gid
+        gdir.mkdir(parents=True)
+        (gdir / "draft.musicxml").write_text(xml, encoding="utf-8")
+        (gdir / "accepted.musicxml").write_text(xml, encoding="utf-8")
+        for pg in range(1, TRAINDEV_PAGE_COUNTS[gid] + 1):
+            Image.new("L", (64, 64), 255).save(
+                td / "pages" / f"{gid}-p{pg:02d}.png"
+            )
+        # Intentionally omit "split" and "book_cohort" like real manifest!
+        pieces.append(
+            {
+                "gold_id": gid,
+                "group": "G5",
+                "measure_count": 1,
+                "converged_aspects": ["pitch", "rhythm"],
+                "open_reading_masks": [],
+                "systems": [
+                    {
+                        "page_index": 1,
+                        "system_index": 1,
+                        "facsimile_box_px": [4.0, 4.0, 60.0, 30.0],
+                        "ordinal_range": [1, 1],
+                    }
+                ],
+            }
+        )
+    (td / "traindev-manifest.json").write_text(
+        json.dumps({"pieces": pieces}), encoding="utf-8"
+    )
+    rels = _discover_traindev_relpaths(td)
+    digests = {
+        rel: hashlib.sha256((td / rel).read_bytes()).hexdigest()
+        for rel in ["traindev-manifest.json", *sorted(rels)]
+    }
+
+    def _fake_worker(
+        _py: Path, job_cfg: dict[str, object], **_kw: object
+    ) -> None:
+        out_p = tmp_path / "dummy"  # unused placeholder
+        _ = out_p
+        target = type(tmp_path)(str(job_cfg["output_json"]))
+        target.write_text(
+            json.dumps(
+                {
+                    "arm": job_cfg["arm"],
+                    "pieces": {
+                        g: {"systems": []} for g in sorted(TRAINDEV_GOLD_IDS)
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    with (
+        patch.object(w7_runner, "_run_w7_worker_budgeted", _fake_worker),
+        patch.object(
+            w7_runner,
+            "open_verified_traindev_root",
+            return_value=VerifiedTrainDevRoot(td, digests),
+        ),
+    ):
+        rep = w7_runner.run_w7_traindev_eval(
+            dl,
+            runs / "w7-e2e-1",
+            traindev_root=td,
+            arma_checkpoint=tmp_path / "ca",
+            armb_checkpoint=tmp_path / "cb",
+            mode="both",
+            formal=False,
+            tiny_fixture=True,
+            python_override=tmp_path / "py",
+            namespace_prefix=(),
+        )
+    assert rep["schema"] == "omr-w7-traindev-eval-v1"
+    assert (runs / "w7-e2e-1" / "report" / "w7-traindev-eval.json").is_file()
+    assert (runs / "w7-e2e-1" / "logs" / "discrepancy-log.jsonl").is_file()
+    assert (runs / "w7-e2e-1" / "logs" / "w7-sidecar.jsonl").is_file()
+    assert (
+        runs / "w7-e2e-1" / "logs" / "raw-system-predictions.json"
+    ).is_file()
