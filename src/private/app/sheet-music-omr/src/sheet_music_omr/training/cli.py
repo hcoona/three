@@ -59,11 +59,7 @@ from sheet_music_omr.training.w7_ledgers import (
     reconcile_run_ledger,
 )
 from sheet_music_omr.training.w7_runner import run_w7_traindev_eval
-from sheet_music_omr.training.w8_ledgers import (
-    W8_MAX_MEASURE_TOKENS,
-    W8_MAX_SYSTEM_TOKENS,
-    setup_w8_gpu_venv,
-)
+from sheet_music_omr.training.w8_ledgers import setup_w8_gpu_venv
 from sheet_music_omr.training.w8_runner import (
     run_w8_flywheel_train,
     run_w8_grpo_train,
@@ -71,6 +67,10 @@ from sheet_music_omr.training.w8_runner import (
     run_w8_reward_benchmark,
     run_w8_traindev_eval,
     write_w8_pilot_final_preregistration,
+)
+from sheet_music_omr.training.w8_worker import (
+    W8_MAX_MEASURE_TOKENS,
+    W8_MAX_SYSTEM_TOKENS,
 )
 
 if TYPE_CHECKING:

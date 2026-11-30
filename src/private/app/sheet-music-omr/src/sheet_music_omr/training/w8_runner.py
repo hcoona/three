@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -10,6 +11,8 @@ import os
 import random
 import shutil
 import subprocess
+import sys
+import threading
 from collections import Counter
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -101,8 +104,6 @@ from sheet_music_omr.training.w7_runner import (
 from sheet_music_omr.training.w8_ledgers import (
     W8_DISK_CAP_BYTES,
     W8_DISK_LOCK_NAME,
-    W8_MAX_MEASURE_TOKENS,
-    W8_MAX_SYSTEM_TOKENS,
     W8_RUN_LEDGER_NAME,
     W8_RUN_SCRATCH_HEADROOM_BYTES,
     W8_TRAIN_TIMEOUT_SECONDS,
@@ -111,6 +112,12 @@ from sheet_music_omr.training.w8_ledgers import (
     verify_all_ten_w1_to_w7_ledgers,
     verify_w8_gpu_venv_ready,
     w8_disk_bytes,
+)
+from sheet_music_omr.training.w8_worker import (
+    W8_MAX_MEASURE_TOKENS,
+    W8_MAX_SYSTEM_TOKENS,
+    compute_verifiable_system_reward,
+    verify_frozen_w6_crops_50k,
 )
 from sheet_music_omr.writer import write_document
 
@@ -195,10 +202,16 @@ def _write_once_json(path: Path, payload: Mapping[str, Any]) -> None:
 
 
 def _charge_and_promote_staged_dir(
-    staged_dir: Path, final_dir: Path, write_budget: W7WriteBudget
+    staged_dir: Path,
+    final_dir: Path,
+    write_budget: W7WriteBudget,
+    *,
+    worker_cumulative_bytes: int = 0,
 ) -> None:
-    """Charge staged directory bytes in scratch BEFORE promoting to run_dir."""
+    """Charge cumulative worker writes BEFORE promoting staged checkpoints."""
     if not staged_dir.exists():
+        if worker_cumulative_bytes > 0:
+            write_budget.charge(worker_cumulative_bytes)
         return
     total = 0
     for dirpath, _, filenames in os.walk(staged_dir, followlinks=False):
@@ -210,7 +223,7 @@ def _charge_and_promote_staged_dir(
                 raise StopConditionError(msg)
             if fp.is_file():
                 total += fp.stat().st_size
-    write_budget.charge(total)
+    write_budget.charge(max(total, worker_cumulative_bytes))
     final_dir.parent.mkdir(parents=True, exist_ok=True)
     staged_dir.replace(final_dir)
     _sync_parent(final_dir)
@@ -242,29 +255,19 @@ def _run_w8_bounded_worker(  # noqa: PLR0913
     write_budget: W7WriteBudget,
     timeout_seconds: float,
     worker_lock_fd: int,
+    extra_pass_fds: Sequence[int] = (),
     namespace_prefix: Sequence[str],
 ) -> dict[str, Any]:
     """Run W8 training/benchmark worker under whole-run monotonic timeout."""
     scratch.mkdir(parents=True, exist_ok=True)
-    probe = json.dumps(
-        {
-            **job_cfg,
-            "max_output_bytes": 10**12,
-            "max_checkpoint_bytes": 10**12,
-        },
-        indent=2,
-    )
+    probe = json.dumps({**job_cfg, "max_output_bytes": 10**12}, indent=2)
     budget_left = (
         write_budget.remaining_bytes - len((probe + "\n").encode("utf-8")) - 512
     )
     if budget_left <= 0:
         msg = "W8 2 GB per-run write allowance exhausted before worker launch"
         raise StopConditionError(msg)
-    full_cfg = {
-        **job_cfg,
-        "max_output_bytes": budget_left,
-        "max_checkpoint_bytes": max(0, budget_left - 2_000_000),
-    }
+    full_cfg = {**job_cfg, "max_output_bytes": budget_left}
     job_path = scratch / "w8_job.json"
     write_budget.write_text_atomic(
         job_path, json.dumps(full_cfg, indent=2) + "\n", run_root
@@ -287,7 +290,7 @@ def _run_w8_bounded_worker(  # noqa: PLR0913
                 cwd=scratch,
                 env=env,
                 close_fds=True,
-                pass_fds=(worker_lock_fd,),
+                pass_fds=(worker_lock_fd, *extra_pass_fds),
                 stdin=subprocess.DEVNULL,
                 stdout=err_fp,
                 stderr=err_fp,
@@ -729,11 +732,11 @@ def run_w8_reward_benchmark(  # noqa: PLR0913
         msg = "formal W8 reward benchmark requires a clean git tree"
         raise StopConditionError(msg)
     if not tiny_fixture:
+        verify_frozen_w6_crops_50k(synth_dataset_dir)
         verify_w8_gpu_venv_ready(downloads)
-    gpu_py = (
-        python_override
-        if python_override is not None
-        else venv_python_path(downloads / "w8-gpu-venv")
+    # Run musicdiff reward benchmark in workspace Python (has musicdiff==6.0)
+    bench_py = (
+        python_override if python_override is not None else Path(sys.executable)
     )
 
     with active_worker_lease_lock(downloads) as worker_lock_fd:
@@ -756,13 +759,14 @@ def run_w8_reward_benchmark(  # noqa: PLR0913
             run.mkdir(parents=True, exist_ok=False)
             out_json = scratch / "reward_bench.json"
             bench = _run_w8_bounded_worker(
-                gpu_py,
+                bench_py,
                 {
                     "mode": "benchmark-reward",
                     "synth_val_dir": str(
                         synth_dataset_dir.absolute() / "synth_val"
                     ),
                     "num_calls": num_calls,
+                    "tiny_fixture": tiny_fixture,
                     "output_json": str(out_json),
                 },
                 scratch=scratch / "work",
@@ -1013,6 +1017,7 @@ def run_w8_flywheel_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
         msg = "formal W8 flywheel training requires a clean git tree"
         raise StopConditionError(msg)
     if not tiny_fixture:
+        verify_frozen_w6_crops_50k(synth_dataset_dir)
         verify_w8_gpu_venv_ready(downloads)
     parent_sha_map = _checkpoint_files_sha256(parent_checkpoint.absolute())
     gpu_py = (
@@ -1130,7 +1135,12 @@ def run_w8_flywheel_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 namespace_prefix=namespace_prefix,
             )
             _charge_and_promote_staged_dir(
-                staged_ckpt, final_ckpt, write_budget
+                staged_ckpt,
+                final_ckpt,
+                write_budget,
+                worker_cumulative_bytes=int(
+                    summary.get("total_worker_written_bytes", 0)
+                ),
             )
             best_files_sha = _checkpoint_files_sha256(final_ckpt / "best")
             summary["held_out_fold"] = held_out_fold
@@ -1157,7 +1167,7 @@ def run_w8_flywheel_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
             )
 
 
-def run_w8_grpo_train(  # noqa: PLR0913
+def run_w8_grpo_train(  # noqa: C901, PLR0913, PLR0915
     downloads_dir: Path,
     run_dir: Path,
     *,
@@ -1210,6 +1220,7 @@ def run_w8_grpo_train(  # noqa: PLR0913
         msg = "formal W8 GRPO run requires a clean git tree"
         raise StopConditionError(msg)
     if not tiny_fixture:
+        verify_frozen_w6_crops_50k(synth_dataset_dir)
         verify_w8_gpu_venv_ready(downloads)
     parent_sha_map = _checkpoint_files_sha256(parent_checkpoint.absolute())
     gpu_py = (
@@ -1241,39 +1252,83 @@ def run_w8_grpo_train(  # noqa: PLR0913
             staged_ckpt = scratch / "staged_checkpoints"
             final_ckpt = run / "checkpoints"
             out_json = scratch / "grpo_out.json"
-            summary = _run_w8_bounded_worker(
-                gpu_py,
-                {
-                    "mode": "grpo-probe-and-train",
-                    "arm_a_family": _REPO_TO_ARM_A_FAMILY[lock_a.repo_id],
-                    "weights_dir": str(w_dir_a) if w_dir_a.is_dir() else None,
-                    "checkpoint_dir": str(parent_checkpoint.absolute()),
-                    "lora": True,
-                    "require_w8_cuda_kernels": not tiny_fixture,
-                    "synth_dataset_dir": str(synth_dataset_dir.absolute()),
-                    "output_dir": str(staged_ckpt),
-                    "output_json": str(out_json),
-                    "probe_prompts": probe_prompts,
-                    "group_size": group_size,
-                    "temperature": temperature,
-                    "min_variance_fraction": min_variance_fraction,
-                    "max_rl_steps": max_rl_steps,
-                    "beta_kl": beta_kl,
-                    "lr": lr,
-                    "seed": seed,
-                    "max_measure_tokens": W8_MAX_MEASURE_TOKENS,
-                    "max_system_tokens": W8_MAX_SYSTEM_TOKENS,
-                    "tiny_fixture": tiny_fixture,
-                },
-                scratch=scratch / "work",
-                run_root=run,
-                write_budget=write_budget,
-                timeout_seconds=float(W8_TRAIN_TIMEOUT_SECONDS),
-                worker_lock_fd=worker_lock_fd,
-                namespace_prefix=namespace_prefix,
-            )
+            req_r, req_w = os.pipe()
+            resp_r, resp_w = os.pipe()
+
+            def _serve_rewards() -> None:
+                with (
+                    os.fdopen(req_r, "r", encoding="utf-8") as r_in,
+                    os.fdopen(
+                        resp_w, "w", encoding="utf-8", buffering=1
+                    ) as w_out,
+                ):
+                    for line in r_in:
+                        if not line:
+                            break
+                        q = json.loads(line)
+                        ps = tuple(int(x) for x in q["expected_page_system"])
+                        rep = compute_verifiable_system_reward(
+                            str(q["cand_text"]),
+                            str(q["target_text"]),
+                            expected_page_system=(ps[0], ps[1]),
+                            clean_eos=bool(q["clean_eos"]),
+                        )
+                        w_out.write(
+                            json.dumps(rep, separators=(",", ":")) + "\n"
+                        )
+                        w_out.flush()
+
+            srv_thread = threading.Thread(target=_serve_rewards, daemon=True)
+            srv_thread.start()
+            try:
+                summary = _run_w8_bounded_worker(
+                    gpu_py,
+                    {
+                        "mode": "grpo-probe-and-train",
+                        "arm_a_family": _REPO_TO_ARM_A_FAMILY[lock_a.repo_id],
+                        "weights_dir": (
+                            str(w_dir_a) if w_dir_a.is_dir() else None
+                        ),
+                        "checkpoint_dir": str(parent_checkpoint.absolute()),
+                        "lora": True,
+                        "require_w8_cuda_kernels": not tiny_fixture,
+                        "synth_dataset_dir": str(synth_dataset_dir.absolute()),
+                        "output_dir": str(staged_ckpt),
+                        "output_json": str(out_json),
+                        "probe_prompts": probe_prompts,
+                        "group_size": group_size,
+                        "temperature": temperature,
+                        "min_variance_fraction": min_variance_fraction,
+                        "max_rl_steps": max_rl_steps,
+                        "beta_kl": beta_kl,
+                        "lr": lr,
+                        "seed": seed,
+                        "max_measure_tokens": W8_MAX_MEASURE_TOKENS,
+                        "max_system_tokens": W8_MAX_SYSTEM_TOKENS,
+                        "reward_req_fd": req_w,
+                        "reward_resp_fd": resp_r,
+                        "tiny_fixture": tiny_fixture,
+                    },
+                    scratch=scratch / "work",
+                    run_root=run,
+                    write_budget=write_budget,
+                    timeout_seconds=float(W8_TRAIN_TIMEOUT_SECONDS),
+                    worker_lock_fd=worker_lock_fd,
+                    extra_pass_fds=(req_w, resp_r),
+                    namespace_prefix=namespace_prefix,
+                )
+            finally:
+                for fd_c in (req_w, resp_r):
+                    with contextlib.suppress(OSError):
+                        os.close(fd_c)
+                srv_thread.join(timeout=5.0)
             _charge_and_promote_staged_dir(
-                staged_ckpt, final_ckpt, write_budget
+                staged_ckpt,
+                final_ckpt,
+                write_budget,
+                worker_cumulative_bytes=int(
+                    summary.get("total_worker_written_bytes", 0)
+                ),
             )
             summary["parent_checkpoint_files_sha256"] = parent_sha_map
             if (final_ckpt / "best").is_dir():
@@ -2327,7 +2382,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                             arma_sum,
                         ),
                     )["second_reader_converged"],
-                )["at_20pct"]["layer1_b_normalized"]["point_recall"]
+                )["budgets"]["at_20pct"]["recall_all_l1_errors"]
             )
 
             parent_gate: dict[str, object] | None = None

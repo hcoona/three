@@ -298,15 +298,33 @@ def _load_arm_a_for_worker(
 
 
 class _IncrementalBpeDecoder:
-    """Decode byte-level BPE IDs incrementally without splitting UTF-8 chars."""
+    """Decode byte-level BPE IDs incrementally in O(1) without UTF-8 splits."""
 
-    def __init__(self, tok: Any) -> None:  # noqa: ANN401
+    def __init__(
+        self,
+        tok: Any,  # noqa: ANN401
+        single_cache: dict[int, str] | None = None,
+    ) -> None:
         self._tok = tok
+        self._cache: dict[int, str] = (
+            single_cache if single_cache is not None else {}
+        )
         self._ids: list[int] = []
         self._prev = ""
         self._last = ""
 
     def push(self, tid: int) -> str:
+        if not self._ids:
+            cached = self._cache.get(tid)
+            if cached is None:
+                raw = str(
+                    self._tok.decode([tid], clean_up_tokenization_spaces=False)
+                )
+                if not raw.endswith("\ufffd"):
+                    self._cache[tid] = raw
+                    cached = raw
+            if cached is not None:
+                return cached
         self._ids.append(tid)
         full = str(
             self._tok.decode(self._ids, clean_up_tokenization_spaces=False)
@@ -314,7 +332,12 @@ class _IncrementalBpeDecoder:
         self._last = full
         valid = full.rstrip("\ufffd")
         delta = valid[len(self._prev) :]
-        self._prev = valid
+        if not full.endswith("\ufffd"):
+            self._ids.clear()
+            self._prev = ""
+            self._last = ""
+        else:
+            self._prev = valid
         return delta
 
     def flush_remainder(self) -> str:
