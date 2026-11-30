@@ -117,6 +117,7 @@ def _monitor_worker(
     process: subprocess.Popen[bytes],
     page_count: int,
     page_timeout: float,
+    exit_timeout: float = _REAP_SECONDS,
 ) -> WorkerOutcome:
     stdout = process.stdout
     if stdout is None:
@@ -152,7 +153,7 @@ def _monitor_worker(
                 msg = "invalid Copista worker heartbeat length"
                 raise StopConditionError(msg)
     try:
-        code = process.wait(timeout=_REAP_SECONDS)
+        code = process.wait(timeout=exit_timeout)
     except subprocess.TimeoutExpired:
         _kill_worker_group(process)
         return WorkerOutcome(_TIMEOUT_RETURN_CODE, complete)
@@ -168,13 +169,18 @@ def run_supervised_worker(  # noqa: PLR0913
     scratch: Path,
     page_count: int,
     page_timeout: float = W6_WORKER_TIMEOUT_SECONDS,
+    exit_timeout: float = _REAP_SECONDS,
     env: Mapping[str, str] | None = None,
     namespace_prefix: Sequence[str] = _UNSHARE,
     clean_scratch: bool = True,
     pass_fds: Sequence[int] = (),
 ) -> WorkerOutcome:
     """Run offline worker directly with per-page heartbeat timeout."""
-    if page_count < 1 or not 0 < page_timeout <= W6_WORKER_TIMEOUT_SECONDS:
+    if (
+        page_count < 1
+        or not 0 < page_timeout <= W6_WORKER_TIMEOUT_SECONDS
+        or not 0 < exit_timeout <= W6_WORKER_TIMEOUT_SECONDS
+    ):
         msg = "Copista requires a positive page count and bounded timeout"
         raise StopConditionError(msg)
     command = [*namespace_prefix, *worker_command]
@@ -194,7 +200,7 @@ def run_supervised_worker(  # noqa: PLR0913
         msg = "cannot start isolated Copista worker"
         raise StopConditionError(msg) from exc
     try:
-        result = _monitor_worker(proc, page_count, page_timeout)
+        result = _monitor_worker(proc, page_count, page_timeout, exit_timeout)
         if result.returncode != 0 or result.completed_pages != page_count:
             _kill_worker_group(proc)
     except BaseException:

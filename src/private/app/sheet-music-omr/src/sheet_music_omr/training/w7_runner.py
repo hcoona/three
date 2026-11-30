@@ -357,6 +357,7 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
         scratch=scratch,
         page_count=unit_count,
         page_timeout=W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
+        exit_timeout=60.0,
         env=env,
         namespace_prefix=namespace_prefix,
         clean_scratch=False,
