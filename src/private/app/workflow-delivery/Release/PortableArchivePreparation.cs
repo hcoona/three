@@ -66,7 +66,19 @@ internal static class PortableArchivePreparation
             throw new InvalidDataException(
                 "Portable producer projection differs from the release plan.");
         ReleaseFile output = unit.PortableOutput(rid, plan.Version);
-        var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
+        var qualification = new ReleaseQualification(async (command, cancellation) =>
+        {
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(command, cancellation);
+            if (rid == "osx-x64" && (!result.Succeeded || result.Error is not null))
+            {
+                Console.Error.WriteLine($"Intel macOS diagnostic exit {result.ExitCode}: {result.Error}");
+                foreach (string line in result.Stdout.Split('\n').TakeLast(40))
+                    Console.Error.WriteLine(line);
+                foreach (string line in result.Stderr.Split('\n').TakeLast(40))
+                    Console.Error.WriteLine(line);
+            }
+            return result;
+        }, token);
         string product = Path.Combine(checkout, unit.ProductDirectory);
         string published = Directory.CreateDirectory(Path.Combine(scratch, "publish")).FullName;
         string stage = Directory.CreateDirectory(Path.Combine(scratch, "stage")).FullName;
