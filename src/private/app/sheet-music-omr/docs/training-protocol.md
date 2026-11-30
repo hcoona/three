@@ -1050,3 +1050,183 @@ page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
       directories (`4,292,793` retained bytes across `RUNS/w7-*`) are retained
       without reset or deletion unless explicitly deleted by the repository
       owner after closure.
+
+## W8 CUDA flywheel, learning curve, silver gating and GRPO protocol
+
+Under the active
+[W8 GPU Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-w8-cuda-accelerated-omr-flywheel-rl-and-gated-test-evaluation)
+and
+[OMR-REQ-033](requirements.md#omr-req-033-w8-cuda-flywheel-silver-gating-grpo-and-single-test-pass),
+`sheet_music_omr` completes all remaining local GPU-dependent W8 (`#1500`) and
+W7 (`#1499`) experiments on the owner's WSL2 RTX 4090 (`24 GiB`,
+`local_gpu_only`) workstation:
+
+1. **Subject, preserved W1–W7 state and isolated `w8-gpu-venv` provisioning:**
+    - Verify read-only by full `SHA-256` all `10` settled W1–W7 ledgers: the `9`
+      W1–W6 ledgers listed in the W7 protocol above (`w2-touch-log.jsonl` lines
+      `1..7` `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`
+      preserved bit-identical at `1 / 3` pilot touches) plus settled
+      `w7-traindev-run-ledger.jsonl`
+      (`1dc0788a5bee219aca246110a94833806de6ffa92f7800e2084e850ce7748f36`),
+      alongside `w6-crops-50k/summary.json` (`b0f3cf6e...`), the `102`-leaf
+      `EXPECTED_TRAINDEV_PORTABLE_SHA256` (`d52fbea0...`), and the frozen W6
+      `50k` checkpoints (`44a2b28a...` / `176c872b...`), keeping
+      `DOWNLOADS/w6-gpu-venv` untouched.
+    - `setup-w8-gpu-venv` requires `W8_EXTRA_GPU_WHEELS` and
+      `W8_CAUSAL_CONV1D_SDIST_LOCK` admitted in `training/asset_locks.py` on
+      `main` before transfer, and reserves exact artifact byte sizes before
+      HTTPS transfer in append-only `DOWNLOADS/w8-download-ledger.json` within a
+      `5,000,000,000`-byte (`5 GB`) ceiling (`0` new bytes for cached
+      `w6-wheels`, charging partial/failed transfers):
+      `einops-0.8.2-py3-none-any.whl` (`MIT`, `65,638` B,
+      `54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193`),
+      `fla_core-0.6.0-py3-none-any.whl` (`MIT`, `1,085,221` B,
+      `b0708b70e0b119cd58a0a5146ea56cb175cef6ed969d8ac60267e3e077ce3ebd`),
+      `flash_linear_attention-0.6.0-py3-none-any.whl` (`MIT`, `403,549` B,
+      `6dec9735f8454523c13553622e98aff30152dde6586b4ac7d88010fbb7a06b5f`),
+      `ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl`
+      (`Apache-2.0`, `183,365` B,
+      `65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c`),
+      `wheel-0.46.3-py3-none-any.whl` (`MIT`, `30,557` B,
+      `4b399d56c9d9338230118d705d9737a2a468ccca63d5e813e2a4fc7815d8bc4d`), and
+      `causal_conv1d-1.7.0.tar.gz` (`BSD-3-Clause`, `30,328` B,
+      `3202758494eaa7b597ce1c282dfa188889506bfcb92cad3c407d26736bfcd32b`).
+    - Builds `causal-conv1d` **offline** inside `unshare -rn` (`--no-index
+--no-build-isolation --no-deps`, `CAUSAL_CONV1D_FORCE_BUILD=TRUE`,
+      `CUDA_HOME=/usr/local/cuda-13.2`, `TORCH_CUDA_ARCH_LIST=8.9`), records the
+      resulting `cp314` wheel's byte size, `SHA-256`, and `nvcc` version in
+      `DOWNLOADS/w8-built-wheels/build-manifest.json`, installs the locked wheel
+      set `--no-index --no-deps` into `DOWNLOADS/w8-gpu-venv`, and runs both:
+      (i) a live CUDA prefill + cached single-token decode check on `Qwen3.5`
+      that instruments `fla.ops.gated_delta_rule.chunk_gated_delta_rule`,
+      `fla.ops.gated_delta_rule.fused_recurrent_gated_delta_rule`,
+      `causal_conv1d.causal_conv1d_fn`, and
+      `causal_conv1d.causal_conv1d_update` to positively assert **`call_count >
+0` on CUDA tensors for all four entrypoints** plus zero fallback warnings,
+      and (ii) a deterministic `token-cap-audit.json` pass over
+      `w6-crops-50k/synth_val/crops.jsonl` (`SHA-256` `755e9446...`) that
+      replays **both** the online generation `_MeasureBudget` (`advance` +
+      `can_end` EOS termination) **and** candidate-validation `_TokenBudget`
+      (`feed` + `finish`, propagating split-measure `carry_measure_tokens`
+      seeds across systems of each variant) on **both** the `Qwen3.5` BPE
+      subword stream and the `TextScore2DomainTokenizer` token stream,
+      asserting `>= 99.0%` of `synth_val` ground-truth crops pass both stages
+      on both token streams within `(768, 3,072)`.
+2. **W8 decoding bounds, leak-free calibration and `TRAIN_DEV` matrix:**
+    - **Token-cap parameterization (`768` per measure, `3,072` per system):**
+      opt-in W8 decoding sets `max_measure_tokens = 768` and
+      `max_system_tokens = 3,072` (verified via `token-cap-audit.json` above,
+      while `decode_piece_systems_blind` separately enforces `<= 3` total beam
+      candidates per crop under `resume_after_gap=True`), preserving
+      `(192, 1,536)` as the default for W6/W7 callers.
+    - **Mandatory fold-excluded calibration before `FreezeFlags`:** on **every**
+      `TRAIN_DEV` branch evaluation below (`0` `TEST` touches), each held-out
+      fold `f in {0, 1, 2, 3}` maps blind raw confidences through a Platt
+      calibrator strictly excluding fold `f` **before** computing and sealing
+      `<= 10%` / `<= 20%` draft flags (`FreezeFlags` before `Reveal`):
+      synthetic-only branches (`W8-0`, `0%` control, synthetic `GRPO`) fit fold
+      `f`'s calibrator on their own outer folds `{0, 1, 2, 3} \ {f}`, while
+      `REAL_TRAIN`-adapted branches (`25%`, `50%`, `100%`, `gated_silver`) apply
+      either W8-0's `{0, 1, 2, 3} \ {f}` synthetic-only calibrator (which saw
+      zero `TRAIN_DEV` pieces in weights and excludes fold `f` in fitting) or
+      two-fold-held-out `{0, 1, 2, 3} \ {f, g}` inner validation predictions
+      when fitting a branch-specific calibrator, so zero outer-fold `f` label
+      ever enters pre-`Reveal` calibrator fitting or flag ranking within fold
+      `f`; post-`Reveal` branch comparison and final candidate selection then
+      aggregate those frozen out-of-fold outcomes across `f in {0, 1, 2, 3}`.
+    - **`TRAIN_DEV` matrix across `4`-fold plate-group-disjoint
+      `TRAINDEV_FOLDS_4` (`G5`, `G6`, `G1+G2`, `G4+G7`, where fold `1` `G6`
+      also isolates `book2` as a held-out book cohort):**
+        1. **W8-0 `(768, 3,072)` zero-retrain baseline:** evaluates frozen
+           `Qwen/Qwen3.5-2B 50k` + `MonkeyOCRv2-S 50k` (single-reader and
+           two-reader routed/union-max) on `16`-piece `TRAIN_DEV` to isolate the
+           token-cap effect from weight updates.
+        2. **4-fold `REAL_TRAIN` learning curve (`0% / 25% / 50% / 100%`, `#1500`
+           Q1 & Q7):** across the `4` plate-group-disjoint folds, extracts
+           `REAL_TRAIN` (`{0,1,2,3} \ {f}`) with `training_voices=True` and
+           token-level `open_reading_masks` loss masking, interleaving
+           `REAL_TRAIN` (`0%` matched-step synthetic control, `25%`, `50%`,
+           `100%` of fold `REAL_TRAIN` systems) with
+           `w6-crops-50k/synth_train` replay (`3:1` synthetic-to-real ratio,
+           cosine `lr = 1.5e-5`, `120` optimizer steps) from the frozen `50k`
+           parent and scoring each fold model on held-out `REAL_VAL` fold `f`
+           using fold-`f`-excluded calibration as specified above (reporting
+           both pooled `TRAIN_DEV` and held-out `book2` fold `1`).
+        3. **Gated-silver ablation (`#1500` Q2):** compares `100%` `REAL_TRAIN`
+           accepted-gold replay against `100%` `REAL_TRAIN` augmented with
+           strictly `REAL_TRAIN`-confined `draft.musicxml` slices that pass
+           `parse_document` + `validate_document` and have zero unmasked
+           disagreements with blind W8-0 (`REAL_VAL` and `TEST` excluded; model
+           agreement never creates an evaluation label).
+        4. **Reward-throughput benchmark, `200`-prompt GRPO variance probe &
+           gated DAPO/GRPO (`#1500` §RL phase 2, Q5 & Q6):** benchmarks `100`
+           system-level verifiable reward calls (`parse` + `validate_document` +
+           `to_musicxml_text` + `musicdiff` `d_norm` / Layer-1 similarity), runs
+           a `200`-prompt `G = 4` rollout probe (`temperature = 0.8`) on
+           `w6-crops-50k/synth_train` measuring the fraction of prompts with
+           within-group `std(R) > 0`, and — only if `>= 10%` of probed prompts
+           exhibit `std(R) > 0` — runs bounded token-normalized DAPO/GRPO (`G =
+4`, `beta_kl = 0.01`, `<= 200` steps on `0.25 * parse_valid + 0.30 *
+duration_valid + 0.15 * clean_eos + 0.30 * (1 - d_norm)`) gated
+           strictly against its SFT parent on `4`-fold `TRAIN_DEV` (`no W2
+category regression` as defined below and improved valid-system / L1
+           / second-reader metrics).
+3. **Bounds, pre-registered `"W8-pilot-final"` `TEST` gate and cleanup:**
+    - **Ledger & disk bounds:** every W8 start acquires `.w8-disk.lock`, shared
+      `.w8-run-ledger.jsonl.lock` (used identically by `reserve_w8_run`,
+      `Pilot.Issue`, and `Pilot.Recover`), and inherited
+      `.omr-active-worker.lock` before accessing inputs, reserving a
+      `2,000,000,000`-byte (`2 GB`) per-run write allowance within a
+      `60,000,000,000`-byte (`60 GB`) hard `RUNS/w8-*` disk cap and `fsync`ing
+      `started` in `DOWNLOADS/w8-run-ledger.jsonl` within **`<= 5`
+      `setup_venv`** (`1,800 s`), **`<= 40` `train_gpu_w8`** (`14,400 s` = `4.0
+h`), **`<= 35` `eval_traindev_w8`** (`unshare -rn`, `300 s`/system-crop
+      heartbeat), and **`<= 1` `pilot_test`** (`"W8-pilot-final"`, `unshare
+-rn`, `300 s`/system-crop heartbeat) starts (`0` refunds on failed/aborted
+      starts).
+    - **Single conditional `"W8-pilot-final"` `TEST` pass (`pilot_touch_index ==
+2`, preserving touch `3 / 3`):** if and only if the `TRAIN_DEV`-selected
+      W8 candidate strictly beats `w7-traindev-formal-4` (`w7-traindev-eval.json`
+      `edb7880e...`, `raw-system-predictions.json`
+      `0c557268d20ddb8d89cbfb5b635c79b2cf049a416c79b6c56a2033d205d6c451`) on
+      `TRAIN_DEV` (`> 98 / 882` converged zero-error L1 measures with `>=
+0.320225` converged L1 `20%` second-reader recall, OR `> 0.320225`
+      converged L1 `20%` second-reader recall with `>= 98 / 882` converged
+      zero-error L1 measures) **and** achieves `passes_g2 == True` (`recall_drop
+<= 0.05`) on every `"ok"` group in `stats.g2_recall_table(cand_pieces,
+w7_base_pieces)` (`T01_G2_GROUPS`: `P1` `pitch`+`chord_membership`, `D3`
+      `voice`, `L2` `slur`, `X1` `accidental`, `L3` `articulation_fermata`, `L1`
+      `tie`, `N2` `hairpin`, `N6` `fingering`, where `w7_base_pieces`
+      reconstructs the `arma_resumed` arm of `w7-traindev-formal-4`
+      `raw-system-predictions.json` `0c557268...` on
+      `EXPECTED_TRAINDEV_PORTABLE_SHA256` `d52fbea0...` under `comb_dp_blind` +
+      `partition_oracle_systems` + `_piece_table_from_score(...,
+l1_converged_only=True)`, leaving groups with `0` unmasked elements
+      `"unavailable"`),
+      fit its production out-of-fold Platt calibrator (training the single
+      `100%`-`TRAIN_DEV` production checkpoint under `train_gpu_w8` if a
+      `REAL_TRAIN` regime wins), write immutable
+      `w8-pilot-final-preregistration.json` pinning exact `SHA-256` digests of
+      the candidate checkpoint(s), production calibrator, `g2_recall_table`
+      output, decoding/alignment parameters, and frozen `TEST` metadata
+      (`overlay-qa.json` + `req012-private-manifest.json` `968fcdac...`), and
+      acquire the sole authoritative `TEST` lease via
+      `issue_authoritative_pilot_test_lease` (`Pilot.Issue` targeting
+      `w8-run-ledger.jsonl` under `.ledger.lock` + `.w8-run-ledger.jsonl.lock`,
+      enforcing inside `Pilot.Issue` both `expected_spent_pilot == 1` and `0`
+      prior `pilot_test` starts in `w8-run-ledger.jsonl` before appending line
+      `8` as `pilot_touch_index == 2` and mirroring `kind = "pilot_test"`, with
+      crash recovery via `Pilot.Recover` and zero touch or start refunds).
+      Freeze blind flags before `Reveal` on the `7` `TEST` pieces (`23` pages,
+      `111` systems, `432` measures) and report strictly aggregate `TEST`
+      metrics (`0` per-piece `TEST` figures); if no W8 branch clears the gate
+      over `w7-traindev-formal-4`, `0` `TEST` touches are spent.
+    - **Stop conditions, model locality & retention:** stops immediately (exit
+      `2`) on dirty git tree (formal runs), `SHA-256` lock/ledger drift, kernel
+      fallback warning in `w8-gpu-venv`, worker timeout, or cap exhaustion.
+      Weights adapted on real data remain strictly local and unpublished; all
+      public reports pass standalone `scan-public-report` (`OMR-REQ-015`).
+      Settled `w8-download-ledger.json` and `w8-run-ledger.jsonl` are retained
+      permanently without reset or deletion alongside W1–W7 ledgers; `RUNS/w8-*`
+      directories are retained unless explicitly deleted by the owner after
+      closure.
