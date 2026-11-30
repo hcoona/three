@@ -2,29 +2,27 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import shutil
+import signal
 import stat as stat_mod
 import subprocess
 import sys
 import time
-from collections import defaultdict
 from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn
 
-from sheet_music_omr.evaluation import copista
 from sheet_music_omr.evaluation.alignment import (
     check_no_symlink_under,
     venv_python_path,
 )
 from sheet_music_omr.harness.records import check_outside_repository
 from sheet_music_omr.harness.stops import StopConditionError
-from sheet_music_omr.parser import parse_document
-from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.training.asset_locks import (
     W6_GPU_LINUX_X86_64_WHEELS,
     W8_CAUSAL_CONV1D_SDIST_LOCK,
@@ -32,10 +30,7 @@ from sheet_music_omr.training.asset_locks import (
     compute_w6_wheel_lock_sha256,
     compute_w8_extension_lock_sha256,
     resolve_host_w8_extra_gpu_wheels,
-)
-from sheet_music_omr.training.decoding import (
-    _CandidateReader,
-    _LengthCapError,
+    resolve_model_weight_lock,
 )
 from sheet_music_omr.training.ledgers import (
     PRESERVED_SLICE_A_LEDGER_SHA256S,
@@ -50,10 +45,6 @@ from sheet_music_omr.training.ledgers import (
     check_w6_runs_root,
     verify_prior_campaign_ledgers,
 )
-from sheet_music_omr.training.models import (
-    TextScore2DomainTokenizer,
-    _MeasureBudget,
-)
 from sheet_music_omr.training.slice_b_ledgers import (
     W6_SLICE_B_DOWNLOAD_LEDGER_NAME,
     W6_SLICE_B_RUN_LEDGER_NAME,
@@ -65,6 +56,7 @@ from sheet_music_omr.training.w7_ledgers import (
     _run_ledger_lock_path,
     active_worker_lease_lock,
 )
+from sheet_music_omr.training.w8_worker import verify_frozen_w6_crops_50k
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -79,11 +71,6 @@ W8_DISK_CAP_BYTES: Final = 60_000_000_000
 W8_RUN_SCRATCH_HEADROOM_BYTES: Final = 2_000_000_000
 W8_SETUP_TIMEOUT_SECONDS: Final = 1_800
 W8_TRAIN_TIMEOUT_SECONDS: Final = 14_400
-W8_MAX_MEASURE_TOKENS: Final = 768
-W8_MAX_SYSTEM_TOKENS: Final = 3_072
-EXPECTED_SYNTH_VAL_CROPS_SHA256: Final = (
-    "755e9446e0b8ca629e8cb28db9dc4d109030f553488725a70312d429dc7d8b55"
-)
 
 PRESERVED_W6_SLICE_B_DOWNLOAD_LEDGER_SHA256: Final = (
     "2e5d03f6fe08a62f201a8f2c5d67f9791ea07186f2d7b1c912c636d485b6931d"
@@ -214,9 +201,12 @@ def verify_all_ten_w1_to_w7_ledgers(
         _stop("w2-touch-log.jsonl mutated before W8-pilot-final authorization")
     if len(lines) > 8:  # noqa: PLR2004
         _stop("w2-touch-log.jsonl exceeds W8 single-touch ceiling (line 8)")
-    spent = copista.verify_w2_touch_log_bytes(
-        raw_touch,
-        slice_b_run_ledger_path=downloads / W6_SLICE_B_RUN_LEDGER_NAME,
+    copista_mod = import_module("sheet_music_omr.evaluation.copista")
+    spent = int(
+        copista_mod.verify_w2_touch_log_bytes(
+            raw_touch,
+            slice_b_run_ledger_path=downloads / W6_SLICE_B_RUN_LEDGER_NAME,
+        )
     )
     if spent > (2 if allow_w8_pilot_touch else 1):
         _stop("w2-touch-log.jsonl pilot touch count exceeds W8 allowance")
@@ -484,143 +474,6 @@ def settle_w8_run(
         _append_w8_ledger_line(rl_path, payload)
 
 
-def compute_two_stage_token_cap_audit(  # noqa: C901, PLR0915
-    crops_jsonl_path: Path,
-    *,
-    qwen_tokenizer_dir: Path | None = None,
-    max_measure_tokens: int = W8_MAX_MEASURE_TOKENS,
-    max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
-    verify_synth_val_sha256: bool = True,
-) -> dict[str, Any]:
-    """Replay both _MeasureBudget and _TokenBudget on BPE and domain streams."""
-    raw = crops_jsonl_path.read_bytes()
-    crops_sha = hashlib.sha256(raw).hexdigest()
-    if verify_synth_val_sha256 and crops_sha != EXPECTED_SYNTH_VAL_CROPS_SHA256:
-        _stop("synth_val/crops.jsonl SHA-256 mismatch during token-cap audit")
-
-    rows = [json.loads(ln) for ln in raw.decode("utf-8").splitlines() if ln]
-    by_variant: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for r in rows:
-        by_variant[str(r["variant_id"])].append(r)
-    for v_rows in by_variant.values():
-        v_rows.sort(key=lambda item: int(item["system_index"]))
-
-    dom_tok = TextScore2DomainTokenizer()
-    bpe_tok: Any = None
-    if qwen_tokenizer_dir is not None:
-        tr_mod = import_module("transformers")
-        bpe_tok = tr_mod.AutoTokenizer.from_pretrained(
-            str(qwen_tokenizer_dir),
-            local_files_only=True,
-            trust_remote_code=False,
-        )
-
-    def _bpe_pieces_incremental(txt: str) -> list[str]:
-        from sheet_music_omr.training.slice_b_worker import (  # noqa: PLC0415
-            _IncrementalBpeDecoder,
-        )
-
-        inc = _IncrementalBpeDecoder(bpe_tok)
-        out_p: list[str] = [
-            inc.push(int(tid))
-            for tid in bpe_tok.encode(txt, add_special_tokens=False)
-        ]
-        if out_p and (rem := inc.flush_remainder()):
-            out_p[-1] += rem
-        return out_p
-
-    def _audit_stream(  # noqa: C901
-        piece_fn: Any,  # noqa: ANN401
-        *,
-        reserve_eos_slot: bool = False,
-    ) -> dict[str, Any]:
-        total = 0
-        passed_both = 0
-        stage1_fail = 0
-        stage2_fail = 0
-        max_sys_len = 0
-        max_meas_len = 0
-        eff_sys_limit = (
-            max_system_tokens - 1 if reserve_eos_slot else max_system_tokens
-        )
-        for v_rows in by_variant.values():
-            carry_seed = 0
-            for r in v_rows:
-                total += 1
-                txt = str(r["target_text_v2"])
-                pieces: list[str] = piece_fn(txt)
-                max_sys_len = max(max_sys_len, len(pieces))
-                mb = _MeasureBudget(carry_seed)
-                s1_ok = len(pieces) <= eff_sys_limit
-                if s1_ok:
-                    for step_i, pc in enumerate(pieces, start=1):
-                        if not mb.advance(pc, step_i, max_measure_tokens):
-                            s1_ok = False
-                            break
-                        if mb.count is not None:
-                            max_meas_len = max(max_meas_len, mb.count)
-                    if s1_ok and not mb.can_end(max_measure_tokens):
-                        s1_ok = False
-                if not s1_ok:
-                    stage1_fail += 1
-
-                # Stage 2: replay exact _CandidateReader/_TokenBudget
-                reader = _CandidateReader(
-                    carry_seed,
-                    max_measure_tokens=max_measure_tokens,
-                    max_system_tokens=max_system_tokens,
-                )
-                try:
-                    _ = reader.consume(pieces)
-                    s2_ok = True
-                except _LengthCapError:
-                    s2_ok = False
-                if not s2_ok:
-                    stage2_fail += 1
-                if s1_ok and s2_ok:
-                    passed_both += 1
-
-                # Propagate ground-truth split-measure carry regardless of cap
-                probe_reader = _CandidateReader(
-                    carry_seed,
-                    max_measure_tokens=10**7,
-                    max_system_tokens=10**7,
-                )
-                _ = probe_reader.consume(pieces)
-                doc = parse_document(txt)
-                owns_end = build_timeline(doc).frames[-1].owns_end  # type: ignore[arg-type]
-                carry_seed = 0 if owns_end else probe_reader.budget.count
-        rate = passed_both / total if total else 0.0
-        return {
-            "total_crops": total,
-            "passed_both_stages": passed_both,
-            "stage1_measure_budget_failures": stage1_fail,
-            "stage2_token_budget_failures": stage2_fail,
-            "two_stage_pass_rate": round(rate, 6),
-            "max_observed_system_tokens": max_sys_len,
-            "max_observed_measure_tokens": max_meas_len,
-        }
-
-    dom_res = _audit_stream(
-        lambda txt: list(dom_tok.pieces(dom_tok.encode(txt))),
-        reserve_eos_slot=True,
-    )
-    bpe_res = (
-        _audit_stream(_bpe_pieces_incremental, reserve_eos_slot=True)
-        if bpe_tok is not None
-        else dom_res
-    )
-
-    return {
-        "schema": "omr-w8-token-cap-audit-v1",
-        "crops_jsonl_sha256": crops_sha,
-        "max_measure_tokens": max_measure_tokens,
-        "max_system_tokens": max_system_tokens,
-        "domain_tokenizer": dom_res,
-        "qwen35_bpe_tokenizer": bpe_res,
-    }
-
-
 _VERIFY_CUDA_DISPATCH_SCRIPT: Final = """
 import functools
 import json
@@ -746,7 +599,7 @@ fallback_warnings = [
 del model
 torch.cuda.empty_cache()
 
-from sheet_music_omr.training.w8_ledgers import (
+from sheet_music_omr.training.w8_worker import (
     compute_two_stage_token_cap_audit,
 )
 audit = compute_two_stage_token_cap_audit(
@@ -770,6 +623,58 @@ Path(cfg["output_json"]).write_text(
 """
 
 
+def _run_setup_subprocess_bounded(  # noqa: C901, PLR0913
+    cmd: Sequence[str],
+    *,
+    env: Mapping[str, str],
+    cwd: Path,
+    deadline: float,
+    runs_root: Path,
+    run_dir: Path,
+    max_run_bytes: int,
+    worker_lock_fd: int,
+) -> None:
+    """Run setup child holding worker_lock_fd with deadline and disk caps."""
+    proc = subprocess.Popen(  # noqa: S603
+        list(cmd),
+        cwd=cwd,
+        env=dict(env),
+        close_fds=True,
+        pass_fds=(worker_lock_fd,),
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    try:
+        while True:
+            rc = proc.poll()
+            if rc is not None:
+                break
+            if time.monotonic() >= deadline:
+                _stop("setup-w8-gpu-venv exceeded 1800s cumulative deadline")
+            cur_run_bytes = 0
+            if run_dir.exists():
+                for dp, _, fns in os.walk(run_dir, followlinks=False):
+                    for fn in fns:
+                        fp = Path(dp) / fn
+                        if fp.exists() and not fp.is_symlink():
+                            cur_run_bytes += fp.stat().st_size
+            if (
+                cur_run_bytes > max_run_bytes
+                or w8_disk_bytes(runs_root) > W8_DISK_CAP_BYTES
+            ):
+                _stop(
+                    "setup-w8-gpu-venv exceeded 2 GB scratch or 60 GB disk cap"
+                )
+            time.sleep(0.25)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.wait(timeout=10.0)
+        raise
+    if rc != 0:
+        _stop(f"setup-w8-gpu-venv subprocess failed with exit code {rc}")
+
+
 def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
     downloads_dir: Path,
     run_dir: Path,
@@ -778,23 +683,28 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
     cuda_home: Path = Path("/usr/local/cuda-13.2"),
     git_commit: str = "unknown",
     clean_tree: bool = True,
+    formal: bool = True,
     verify_synth_val_sha256: bool = True,
     namespace_prefix: Sequence[str] = ("unshare", "-rn", "--"),
 ) -> dict[str, Any]:
     """Provision isolated ``w8-gpu-venv``, verify CUDA kernels & token caps."""
+    if formal and not clean_tree:
+        _stop("formal setup-w8-gpu-venv requires a clean git tree")
     downloads = downloads_dir.absolute()
     run = run_dir.absolute()
     runs = check_w6_runs_root(downloads, run.parent)
-    if not run.name.startswith("w8-"):
-        _stop("W8 setup run_dir name must start with 'w8-'")
+    if not run.name.startswith("w8-") or run.exists():
+        _stop(f"invalid or existing W8 setup run_dir: {run.name}")
     check_outside_repository(downloads, run, dataset_dir)
     check_no_symlink_under(dataset_dir.absolute(), Path(dataset_dir.anchor))
+    if verify_synth_val_sha256:
+        verify_frozen_w6_crops_50k(dataset_dir)
     extra_wheels = resolve_host_w8_extra_gpu_wheels()
     nvcc = cuda_home / "bin" / "nvcc"
     if not nvcc.is_file():
         _stop(f"missing CUDA 13.2 nvcc compiler at {nvcc}")
 
-    with active_worker_lease_lock(downloads):
+    with active_worker_lease_lock(downloads) as worker_lock_fd:
         res_id, _ = reserve_w8_run(
             downloads,
             runs,
@@ -808,6 +718,7 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
         status: Literal["completed", "failed", "aborted"] = "failed"
         scratch = run / "scratch"
         deadline = time.monotonic() + float(W8_SETUP_TIMEOUT_SECONDS)
+        budget_left = [W8_RUN_SCRATCH_HEADROOM_BYTES]
 
         def _rem_timeout() -> float:
             rem = deadline - time.monotonic()
@@ -815,8 +726,20 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 _stop("setup-w8-gpu-venv exceeded 1800s cumulative deadline")
             return rem
 
+        def _write_setup_json(
+            dest: Path, obj: Mapping[str, Any], *, charge: bool = True
+        ) -> None:
+            raw = (json.dumps(obj, indent=2, sort_keys=True) + "\n").encode(
+                "utf-8"
+            )
+            if charge:
+                if len(raw) > budget_left[0]:
+                    _stop("setup-w8-gpu-venv exceeded 2 GB write allowance")
+                budget_left[0] -= len(raw)
+            _write_json(dest, dict(obj))
+
         try:
-            run.mkdir(parents=True, exist_ok=True)
+            run.mkdir(parents=True, exist_ok=False)
             scratch.mkdir(parents=True, exist_ok=True)
             _ = _rem_timeout()
             # 1. Verify existing W6 wheels & metadata at 0 new bytes
@@ -874,14 +797,17 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     "PATH": f"{cuda_home / 'bin'}:{os.environ.get('PATH', '')}",
                 }
             )
-            subprocess.run(  # noqa: S603
+            _run_setup_subprocess_bounded(
                 [sys.executable, "-I", "-m", "venv", "--clear", str(venv)],
                 env=base_env,
                 cwd=scratch,
-                check=True,
-                timeout=_rem_timeout(),
+                deadline=deadline,
+                runs_root=runs,
+                run_dir=run,
+                max_run_bytes=budget_left[0],
+                worker_lock_fd=worker_lock_fd,
             )
-            subprocess.run(  # noqa: S603
+            _run_setup_subprocess_bounded(
                 [
                     *namespace_prefix,
                     str(py),
@@ -898,8 +824,11 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 ],
                 env=base_env,
                 cwd=scratch,
-                check=True,
-                timeout=_rem_timeout(),
+                deadline=deadline,
+                runs_root=runs,
+                run_dir=run,
+                max_run_bytes=budget_left[0],
+                worker_lock_fd=worker_lock_fd,
             )
 
             # 4. Build causal-conv1d offline inside unshare -rn
@@ -921,6 +850,7 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 nvcc_ver = subprocess.check_output(  # noqa: S603
                     [str(nvcc), "--version"],
                     text=True,
+                    pass_fds=(worker_lock_fd,),
                     timeout=min(30.0, _rem_timeout()),
                 ).strip()
                 wheel_out = scratch / "built_wheel"
@@ -930,7 +860,7 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     "TORCH_CUDA_ARCH_LIST": "8.9",
                     "MAX_JOBS": "8",
                 }
-                subprocess.run(  # noqa: S603
+                _run_setup_subprocess_bounded(
                     [
                         *namespace_prefix,
                         str(py),
@@ -949,19 +879,25 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     ],
                     env=build_env,
                     cwd=scratch,
-                    check=True,
-                    timeout=_rem_timeout(),
+                    deadline=deadline,
+                    runs_root=runs,
+                    run_dir=run,
+                    max_run_bytes=budget_left[0],
+                    worker_lock_fd=worker_lock_fd,
                 )
                 built_candidates = sorted(wheel_out.glob("causal_conv1d-*.whl"))
                 if len(built_candidates) != 1:
                     _stop("expected exactly 1 built causal_conv1d wheel")
                 src_whl = built_candidates[0]
                 whl_bytes = src_whl.read_bytes()
+                budget_left[0] -= len(whl_bytes)
+                if budget_left[0] < 0:
+                    _stop("setup-w8-gpu-venv exceeded 2 GB write allowance")
                 whl_sha = hashlib.sha256(whl_bytes).hexdigest()
                 dst_whl = built_dir / src_whl.name
                 dst_whl.write_bytes(whl_bytes)
                 _sync_parent(dst_whl)
-                _write_json(
+                _write_setup_json(
                     manifest_p,
                     {
                         "schema": "omr-w8-built-wheel-manifest-v1",
@@ -972,11 +908,12 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         "torch_cuda_arch_list": "8.9",
                         "nvcc_version": nvcc_ver.splitlines()[-1],
                     },
+                    charge=False,
                 )
                 built_whl = dst_whl
 
             # 5. Install built causal-conv1d wheel offline into w8-gpu-venv
-            subprocess.run(  # noqa: S603
+            _run_setup_subprocess_bounded(
                 [
                     *namespace_prefix,
                     str(py),
@@ -993,8 +930,11 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 ],
                 env=base_env,
                 cwd=scratch,
-                check=True,
-                timeout=_rem_timeout(),
+                deadline=deadline,
+                runs_root=runs,
+                run_dir=run,
+                max_run_bytes=budget_left[0],
+                worker_lock_fd=worker_lock_fd,
             )
 
             # 6. Run live CUDA kernel-dispatch + two-stage token-cap audit
@@ -1005,7 +945,8 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 _VERIFY_CUDA_DISPATCH_SCRIPT, encoding="utf-8"
             )
             omr_src = str(Path(__file__).resolve().parents[2])
-            qwen_meta = downloads / "w6-model-meta" / "Qwen--Qwen3.5-2B"
+            qwen_slug = resolve_model_weight_lock("Qwen/Qwen3.5-2B").slug
+            qwen_meta = downloads / "w6-model-meta" / qwen_slug
             crops_jsonl = dataset_dir.absolute() / "synth_val" / "crops.jsonl"
             verify_cfg.write_text(
                 json.dumps(
@@ -1019,7 +960,7 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 ),
                 encoding="utf-8",
             )
-            subprocess.run(  # noqa: S603
+            _run_setup_subprocess_bounded(
                 [
                     *namespace_prefix,
                     str(py),
@@ -1031,8 +972,11 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 ],
                 env=base_env,
                 cwd=scratch,
-                check=True,
-                timeout=_rem_timeout(),
+                deadline=deadline,
+                runs_root=runs,
+                run_dir=run,
+                max_run_bytes=budget_left[0],
+                worker_lock_fd=worker_lock_fd,
             )
             ver_res = json.loads(verify_out.read_text(encoding="utf-8"))
             counts = ver_res["cuda_dispatch_counts"]
@@ -1068,7 +1012,7 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 _stop(f"W8 (768, 3072) token-cap audit below 99.0%: {audit}")
 
             _ = _rem_timeout()
-            _write_json(run / "token-cap-audit.json", audit)
+            _write_setup_json(run / "token-cap-audit.json", audit, charge=True)
             stamp_payload = {
                 "schema": "omr-w8-venv-verified-v1",
                 "w6_gpu_wheel_lock_sha256": compute_w6_wheel_lock_sha256(
@@ -1086,8 +1030,12 @@ def setup_w8_gpu_venv(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 ),
             }
             _ = _rem_timeout()
-            _write_json(venv / ".w8-venv-verified.json", stamp_payload)
-            _write_json(run / "setup-summary.json", stamp_payload)
+            _write_setup_json(
+                venv / ".w8-venv-verified.json", stamp_payload, charge=False
+            )
+            _write_setup_json(
+                run / "setup-summary.json", stamp_payload, charge=True
+            )
             status = "completed"
             return stamp_payload
         finally:

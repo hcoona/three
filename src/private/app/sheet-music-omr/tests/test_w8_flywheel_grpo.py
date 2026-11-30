@@ -23,10 +23,7 @@ from sheet_music_omr.training.w7_ledgers import (
     reconcile_run_ledger,
 )
 from sheet_music_omr.training.w8_ledgers import (
-    W8_MAX_MEASURE_TOKENS,
-    W8_MAX_SYSTEM_TOKENS,
     W8_RUN_LEDGER_NAME,
-    compute_two_stage_token_cap_audit,
     reserve_w8_run,
     settle_w8_run,
     verify_all_ten_w1_to_w7_ledgers,
@@ -38,7 +35,10 @@ from sheet_music_omr.training.w8_runner import (
     write_w8_pilot_final_preregistration,
 )
 from sheet_music_omr.training.w8_worker import (
+    W8_MAX_MEASURE_TOKENS,
+    W8_MAX_SYSTEM_TOKENS,
     _build_3_to_1_schedule,
+    compute_two_stage_token_cap_audit,
     compute_verifiable_system_reward,
 )
 
@@ -164,6 +164,20 @@ def test_w8_verifiable_reward_and_3_to_1_schedule() -> None:
         ref[:40], ref, expected_page_system=(1, 1), clean_eos=False
     )
     assert trunc["reward"] == 0.0
+
+    # Valid single split-measure crop scores 1.0 on exact match (not penalized)
+    split_ref = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1 to=1/2\n1.1: C4/4[up] D4/4[up]\n2.1: C3/2[up]\n"
+    )
+    split_exact = compute_verifiable_system_reward(
+        split_ref, split_ref, expected_page_system=(1, 1), clean_eos=True
+    )
+    assert split_exact["duration_valid"] == 1.0
+    assert split_exact["reward"] == 1.0
 
     synth = [{"variant_id": f"s{i}", "engine": "verovio"} for i in range(6)]
     real = [{"variant_id": f"r{i}"} for i in range(2)]

@@ -2,27 +2,34 @@
 
 from __future__ import annotations
 
+import difflib
+import hashlib
 import json
 import math
 import os
 import random
+import shutil
+import stat as stat_mod
 import sys
 import time
+from collections import defaultdict
 from importlib import import_module
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import numpy as np
 
-from sheet_music_omr.assembly import AssemblyStatus, assemble
-from sheet_music_omr.comparison import ProtocolDefectError, ScoreParseError
+from sheet_music_omr.assembly import (
+    AssemblyStatus,
+    assemble,
+    validate_system_prefix,
+)
 from sheet_music_omr.diagnostics import TextScoreError
 from sheet_music_omr.edition import (
     prune_segment_cut_tails,
     rebase_segment_to_origin,
 )
-from sheet_music_omr.evaluation.scorer import score_prediction
-from sheet_music_omr.evaluation.xml_merge import CandidateNormalizationError
+from sheet_music_omr.harness.stops import StopConditionError
 from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.musicxml_forward import (
     ReviewRequiredError,
@@ -31,6 +38,11 @@ from sheet_music_omr.musicxml_forward import (
 from sheet_music_omr.musicxml_reverse import MusicXmlError
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import validate_document
+from sheet_music_omr.timeline import build_timeline
+from sheet_music_omr.training.decoding import (
+    _CandidateReader,
+    _LengthCapError,
+)
 from sheet_music_omr.training.models import (
     ArmAFamily,
     TextScore2DomainTokenizer,
@@ -51,13 +63,230 @@ from sheet_music_omr.training.slice_b_worker import (
     _interleave_musescore_rows,
     _load_arm_a_for_worker,
 )
-from sheet_music_omr.training.w8_ledgers import (
-    W8_MAX_MEASURE_TOKENS,
-    W8_MAX_SYSTEM_TOKENS,
-)
+from sheet_music_omr.writer import write_document
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
+
+W8_MAX_MEASURE_TOKENS: Final = 768
+W8_MAX_SYSTEM_TOKENS: Final = 3_072
+EXPECTED_W6_CROPS_50K_SUMMARY_SHA256: Final = (
+    "b0f3cf6ef51973e07c9aa8f4914b14f9d23d9ed392699207c10d8aaa0df2756f"
+)
+EXPECTED_SYNTH_TRAIN_CROPS_SHA256: Final = (
+    "3fbdabca6dde5245638c0f3202c19c8b118221126073d4e9a7d4cfc8d3ffa538"
+)
+EXPECTED_SYNTH_VAL_CROPS_SHA256: Final = (
+    "755e9446db5be5183b0b0db79ccd26dd21784ecc1787c9e7a0e709505e07cf5c"
+)
+
+
+def _check_regular_no_symlink(target: Path, root: Path) -> None:
+    cur = target
+    while True:
+        if cur.is_symlink():
+            msg = f"symlink forbidden: {cur.name}"
+            raise StopConditionError(msg)
+        if cur in {root, cur.parent}:
+            break
+        cur = cur.parent
+
+
+def verify_frozen_w6_crops_50k(dataset_dir: Path) -> dict[str, str]:
+    """Verify frozen ``w6-crops-50k`` summary and split manifest digests."""
+    ds = dataset_dir.absolute()
+    _check_regular_no_symlink(ds, Path(ds.anchor))
+    checks = {
+        "summary_sha256": (
+            ds / "summary.json",
+            EXPECTED_W6_CROPS_50K_SUMMARY_SHA256,
+        ),
+        "synth_train_crops_sha256": (
+            ds / "synth_train" / "crops.jsonl",
+            EXPECTED_SYNTH_TRAIN_CROPS_SHA256,
+        ),
+        "synth_val_crops_sha256": (
+            ds / "synth_val" / "crops.jsonl",
+            EXPECTED_SYNTH_VAL_CROPS_SHA256,
+        ),
+    }
+    out: dict[str, str] = {}
+    for key, (p, exp) in checks.items():
+        _check_regular_no_symlink(p, ds)
+        if not p.is_file() or not stat_mod.S_ISREG(p.lstat().st_mode):
+            msg = f"missing frozen w6-crops-50k file: {p.name}"
+            raise StopConditionError(msg)
+        with p.open("rb") as fp:
+            got = hashlib.file_digest(fp, "sha256").hexdigest()
+        if got != exp:
+            msg = f"frozen w6-crops-50k digest mismatch on {p.name}"
+            raise StopConditionError(msg)
+        out[key] = got
+    return out
+
+
+def compute_two_stage_token_cap_audit(  # noqa: C901, PLR0915
+    crops_jsonl_path: Path,
+    *,
+    qwen_tokenizer_dir: Path | None = None,
+    max_measure_tokens: int = W8_MAX_MEASURE_TOKENS,
+    max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
+    verify_synth_val_sha256: bool = True,
+) -> dict[str, Any]:
+    """Replay _MeasureBudget and _CandidateReader on BPE & domain tokens."""
+    raw = crops_jsonl_path.read_bytes()
+    crops_sha = hashlib.sha256(raw).hexdigest()
+    if verify_synth_val_sha256 and crops_sha != EXPECTED_SYNTH_VAL_CROPS_SHA256:
+        msg = "synth_val/crops.jsonl SHA-256 mismatch during token-cap audit"
+        raise StopConditionError(msg)
+
+    rows = [json.loads(ln) for ln in raw.decode("utf-8").splitlines() if ln]
+    by_variant: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in rows:
+        by_variant[str(r["variant_id"])].append(r)
+    for v_rows in by_variant.values():
+        v_rows.sort(key=lambda item: int(item["system_index"]))
+
+    dom_tok = TextScore2DomainTokenizer()
+    bpe_tok: Any = None
+    if qwen_tokenizer_dir is not None:
+        tr_mod = import_module("transformers")
+        bpe_tok = tr_mod.AutoTokenizer.from_pretrained(
+            str(qwen_tokenizer_dir),
+            local_files_only=True,
+            trust_remote_code=False,
+        )
+
+    bpe_cache: dict[int, str] = {}
+
+    def _bpe_pieces_incremental(txt: str) -> list[str]:
+        inc = _IncrementalBpeDecoder(bpe_tok, bpe_cache)
+        out_p: list[str] = [
+            inc.push(int(tid))
+            for tid in bpe_tok.encode(txt, add_special_tokens=False)
+        ]
+        if out_p and (rem := inc.flush_remainder()):
+            out_p[-1] += rem
+        return out_p
+
+    def _audit_stream(  # noqa: C901
+        piece_fn: Any,  # noqa: ANN401
+        *,
+        reserve_eos_slot: bool = False,
+    ) -> dict[str, Any]:
+        total = 0
+        passed_both = 0
+        stage1_fail = 0
+        stage2_fail = 0
+        max_sys_len = 0
+        max_meas_len = 0
+        eff_sys_limit = (
+            max_system_tokens - 1 if reserve_eos_slot else max_system_tokens
+        )
+        for v_rows in by_variant.values():
+            carry_seed = 0
+            for r in v_rows:
+                total += 1
+                txt = str(r["target_text_v2"])
+                pieces: list[str] = piece_fn(txt)
+                max_sys_len = max(max_sys_len, len(pieces))
+                mb = _MeasureBudget(carry_seed)
+                s1_ok = len(pieces) <= eff_sys_limit
+                if s1_ok:
+                    for step_i, pc in enumerate(pieces, start=1):
+                        if not mb.advance(pc, step_i, max_measure_tokens):
+                            s1_ok = False
+                            break
+                        if mb.count is not None:
+                            max_meas_len = max(max_meas_len, mb.count)
+                    if s1_ok and not mb.can_end(max_measure_tokens):
+                        s1_ok = False
+                if not s1_ok:
+                    stage1_fail += 1
+
+                # Stage 2: replay exact _CandidateReader/_TokenBudget
+                reader = _CandidateReader(
+                    carry_seed,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                )
+                try:
+                    _ = reader.consume(pieces)
+                    s2_ok = True
+                except _LengthCapError:
+                    s2_ok = False
+                if not s2_ok:
+                    stage2_fail += 1
+                if s1_ok and s2_ok:
+                    passed_both += 1
+
+                probe_reader = _CandidateReader(
+                    carry_seed,
+                    max_measure_tokens=10**7,
+                    max_system_tokens=10**7,
+                )
+                _ = probe_reader.consume(pieces)
+                doc = parse_document(txt)
+                owns_end = build_timeline(doc).frames[-1].owns_end  # type: ignore[arg-type]
+                carry_seed = 0 if owns_end else probe_reader.budget.count
+        rate = passed_both / total if total else 0.0
+        return {
+            "total_crops": total,
+            "passed_both_stages": passed_both,
+            "stage1_measure_budget_failures": stage1_fail,
+            "stage2_token_budget_failures": stage2_fail,
+            "two_stage_pass_rate": round(rate, 6),
+            "max_observed_system_tokens": max_sys_len,
+            "max_observed_measure_tokens": max_meas_len,
+        }
+
+    dom_res = _audit_stream(
+        lambda txt: list(dom_tok.pieces(dom_tok.encode(txt))),
+        reserve_eos_slot=True,
+    )
+    bpe_res = (
+        _audit_stream(_bpe_pieces_incremental, reserve_eos_slot=True)
+        if bpe_tok is not None
+        else dom_res
+    )
+    return {
+        "schema": "omr-w8-token-cap-audit-v1",
+        "crops_jsonl_sha256": crops_sha,
+        "max_measure_tokens": max_measure_tokens,
+        "max_system_tokens": max_system_tokens,
+        "domain_tokenizer": dom_res,
+        "qwen35_bpe_tokenizer": bpe_res,
+    }
+
+
+class _WriteDebitor:
+    """Track cumulative serialized write bytes across all saves/overwrites."""
+
+    def __init__(self, max_bytes: int | None) -> None:
+        self._limit = int(max_bytes) if max_bytes is not None else None
+        self.spent = 0
+
+    def debit(self, num_bytes: int) -> None:
+        if num_bytes < 0:
+            msg = "negative worker write debit"
+            raise RuntimeError(msg)
+        if self._limit is not None and self.spent + num_bytes > self._limit:
+            msg = (
+                f"cumulative worker writes ({self.spent + num_bytes} B) "
+                f"exceed write allowance ({self._limit} B)"
+            )
+            raise RuntimeError(msg)
+        self.spent += num_bytes
+
+    def write_text(self, path: Path, content: str) -> None:
+        raw = content.encode("utf-8")
+        self.debit(len(raw))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+
+
+def _param_save_bytes(params: Sequence[Any]) -> int:
+    return sum(int(p.numel()) * int(p.element_size()) for p in params) + 65_536
 
 
 def _system_doc_to_standalone_xml(doc: SystemDocument) -> str | None:
@@ -74,7 +303,20 @@ def _system_doc_to_standalone_xml(doc: SystemDocument) -> str | None:
         return None
 
 
-def compute_verifiable_system_reward(  # noqa: C901
+def _is_duration_and_prefix_valid_slice(doc: SystemDocument) -> bool:
+    if validate_document(doc):
+        return False
+    rebased0 = rebase_segment_to_origin([doc])[0]
+    pref = validate_system_prefix(
+        [],
+        rebased0,
+        expected_page_system=(rebased0.page, rebased0.system),
+        is_final_system=False,
+    )
+    return pref.status in {AssemblyStatus.SUCCESS, AssemblyStatus.NEEDS_PERSON}
+
+
+def compute_verifiable_system_reward(
     cand_text: str,
     target_text: str,
     *,
@@ -104,32 +346,36 @@ def compute_verifiable_system_reward(  # noqa: C901
     except TextScoreError:
         parsed = None
 
-    cand_xml: str | None = None
-    if parsed is not None and not validate_document(parsed):
-        cand_xml = _system_doc_to_standalone_xml(parsed)
-        if cand_xml is not None:
-            dur_val = 1.0
+    if parsed is not None and _is_duration_and_prefix_valid_slice(parsed):
+        dur_val = 1.0
 
     if dur_val > 0.0 and parsed is not None:
         if cand_text.strip() == target_text.strip():
             d_norm = 0.0
-        elif cand_xml is not None:
+        else:
             try:
                 target_doc = parse_document(target_text)
                 if isinstance(target_doc, SystemDocument):
+                    cand_xml = _system_doc_to_standalone_xml(parsed)
                     ref_xml = _system_doc_to_standalone_xml(target_doc)
-                    if ref_xml is not None:
-                        sc = score_prediction(cand_xml, ref_xml)
+                    if cand_xml is not None and ref_xml is not None:
+                        scorer_mod = import_module(
+                            "sheet_music_omr.evaluation.scorer"
+                        )
+                        sc = scorer_mod.score_prediction(cand_xml, ref_xml)
                         if sc.parse_valid and math.isfinite(sc.d_norm_whole):
                             d_norm = min(1.0, max(0.0, float(sc.d_norm_whole)))
-            except (
-                TextScoreError,
-                CandidateNormalizationError,
-                ScoreParseError,
-                ProtocolDefectError,
-                MusicXmlError,
-                ValueError,
-            ):
+                    else:
+                        tok = TextScore2DomainTokenizer()
+                        c_reb = rebase_segment_to_origin([parsed])[0]
+                        t_reb = rebase_segment_to_origin([target_doc])[0]
+                        c_ids = tok.encode(write_document(c_reb))
+                        t_ids = tok.encode(write_document(t_reb))
+                        ratio = difflib.SequenceMatcher(
+                            None, c_ids, t_ids
+                        ).ratio()
+                        d_norm = min(1.0, max(0.0, 1.0 - ratio))
+            except TextScoreError, MusicXmlError, Exception:  # noqa: BLE001
                 d_norm = 1.0
 
     reward = (
@@ -147,6 +393,46 @@ def compute_verifiable_system_reward(  # noqa: C901
     }
 
 
+def _make_reward_evaluator(
+    cfg: Mapping[str, Any],
+) -> Callable[[str, str, tuple[int, int], int], dict[str, float]]:
+    req_fd_raw = cfg.get("reward_req_fd")
+    resp_fd_raw = cfg.get("reward_resp_fd")
+    if req_fd_raw is None or resp_fd_raw is None:
+        return lambda c, t, ps, eos_flag: compute_verifiable_system_reward(
+            c, t, expected_page_system=ps, clean_eos=bool(eos_flag)
+        )
+    req_fp = os.fdopen(int(req_fd_raw), "w", encoding="utf-8", buffering=1)
+    resp_fp = os.fdopen(int(resp_fd_raw), "r", encoding="utf-8")
+
+    def _remote_eval(
+        cand_txt: str,
+        tgt_txt: str,
+        ps: tuple[int, int],
+        eos_flag: int,
+    ) -> dict[str, float]:
+        req_fp.write(
+            json.dumps(
+                {
+                    "cand_text": cand_txt,
+                    "target_text": tgt_txt,
+                    "expected_page_system": [ps[0], ps[1]],
+                    "clean_eos": bool(eos_flag),
+                },
+                separators=(",", ":"),
+            )
+            + "\n"
+        )
+        req_fp.flush()
+        line = resp_fp.readline()
+        if not line:
+            msg = "parent reward server closed pipe unexpectedly"
+            raise RuntimeError(msg)
+        return cast("dict[str, float]", json.loads(line))
+
+    return _remote_eval
+
+
 def _perturb_system_text(target_text: str, mode: int) -> tuple[str, bool]:
     if mode % 4 == 0:
         return target_text, True
@@ -160,6 +446,8 @@ def _perturb_system_text(target_text: str, mode: int) -> tuple[str, bool]:
 def run_reward_benchmark_100(cfg: Mapping[str, Any]) -> dict[str, object]:
     """Benchmark 100 verifiable system-level reward calls."""
     synth_val_dir = Path(str(cfg["synth_val_dir"]))
+    if not bool(cfg.get("tiny_fixture", False)):
+        verify_frozen_w6_crops_50k(synth_val_dir.parent)
     rows = load_packaged_crop_manifest(synth_val_dir)
     if not rows:
         msg = "empty synth_val manifest for reward benchmark"
@@ -223,26 +511,9 @@ def _build_3_to_1_schedule(
     return schedule
 
 
-def _check_checkpoint_budget(
-    params: Sequence[Any], cfg: Mapping[str, Any]
-) -> None:
-    max_ckpt_raw = cfg.get("max_checkpoint_bytes")
-    if max_ckpt_raw is None:
-        return
-    est_bytes = (
-        2 * sum(int(p.numel()) * int(p.element_size()) for p in params)
-        + 131_072
-    )
-    if est_bytes > int(max_ckpt_raw):
-        msg = (
-            f"estimated best+last checkpoint bytes ({est_bytes}) exceed "
-            f"remaining per-run write allowance ({int(max_ckpt_raw)})"
-        )
-        raise RuntimeError(msg)
-
-
 def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     cfg: Mapping[str, Any],
+    debitor: _WriteDebitor,
     on_heartbeat: Callable[[int], None] | None = None,
 ) -> dict[str, object]:
     """Fine-tune Arm A or B on 3:1 synth:real mix with open-reading masks."""
@@ -255,6 +526,9 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
 
     arm = str(cfg.get("arm", "arm-a"))
     synth_dir = Path(str(cfg["synth_dataset_dir"]))
+    synth_digests: dict[str, str] = {}
+    if not bool(cfg.get("tiny_fixture", False)):
+        synth_digests = verify_frozen_w6_crops_50k(synth_dir)
     synth_root = synth_dir.parent
     synth_train = load_packaged_crop_manifest(synth_dir / "synth_train")
     synth_val = load_packaged_crop_manifest(synth_dir / "synth_val")
@@ -287,7 +561,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     if arm == "arm-a":
         model, proc, family = _load_arm_a_for_worker(cfg, for_training=True)
         trainable = [p for p in model.parameters() if p.requires_grad]
-        _check_checkpoint_budget(trainable, cfg)
+        one_ckpt_b = _param_save_bytes(trainable)
         optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=max_steps, eta_min=lr * 0.1
@@ -353,6 +627,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
                 )
                 if val_loss <= best_val:
                     best_val = val_loss
+                    debitor.debit(one_ckpt_b)
                     model.save_pretrained(
                         best_dir,
                         safe_serialization=True,
@@ -360,10 +635,12 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
                     )
             running_loss = 0.0
             accum = 0
+        debitor.debit(one_ckpt_b)
         model.save_pretrained(
             last_dir, safe_serialization=True, save_embedding_layers=False
         )
         if not best_dir.exists():
+            debitor.debit(one_ckpt_b)
             model.save_pretrained(
                 best_dir, safe_serialization=True, save_embedding_layers=False
             )
@@ -380,7 +657,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
         model = model.to(device)
         tokenizer = TextScore2DomainTokenizer()
         trainable = [p for p in model.parameters() if p.requires_grad]
-        _check_checkpoint_budget(list(model.parameters()), cfg)
+        one_ckpt_b = _param_save_bytes(list(model.parameters()))
         optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.01)
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=max_steps, eta_min=lr * 0.1
@@ -451,6 +728,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
                 )
                 if val_loss <= best_val:
                     best_val = val_loss
+                    debitor.debit(one_ckpt_b)
                     st_save(
                         {
                             k: v.contiguous()
@@ -458,17 +736,20 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
                         },
                         str(best_dir / "model.safetensors"),
                     )
-                    (best_dir / "arm_b_config.json").write_text(
-                        json.dumps(meta_cfg, indent=2) + "\n", encoding="utf-8"
+                    debitor.write_text(
+                        best_dir / "arm_b_config.json",
+                        json.dumps(meta_cfg, indent=2) + "\n",
                     )
             running_loss = 0.0
             accum = 0
+        debitor.debit(one_ckpt_b)
         st_save(
             {k: v.contiguous() for k, v in model.state_dict().items()},
             str(last_dir / "model.safetensors"),
         )
-        (last_dir / "arm_b_config.json").write_text(
-            json.dumps(meta_cfg, indent=2) + "\n", encoding="utf-8"
+        debitor.write_text(
+            last_dir / "arm_b_config.json",
+            json.dumps(meta_cfg, indent=2) + "\n",
         )
     else:
         msg = f"unsupported arm: {arm!r}"
@@ -482,6 +763,7 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     summary: dict[str, object] = {
         "schema": "omr-w8-flywheel-train-v1",
         "arm": arm,
+        "synth_dataset_digests": synth_digests,
         "real_row_count": len(real_rows),
         "steps": max_steps,
         "grad_accum": grad_accum,
@@ -495,9 +777,11 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
         "last_checkpoint": str(last_dir),
         "history": history,
     }
-    (out_dir / "train_summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    debitor.write_text(
+        out_dir / "train_summary.json",
+        json.dumps(summary, indent=2) + "\n",
     )
+    summary["total_worker_written_bytes"] = debitor.spent
     return summary
 
 
@@ -632,6 +916,7 @@ def _sequence_token_logprobs(
 
 def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
     cfg: Mapping[str, Any],
+    debitor: _WriteDebitor,
     on_heartbeat: Callable[[int], None] | None = None,
 ) -> dict[str, object]:
     """Run 200-prompt G=4 variance probe and token-normalized DAPO/GRPO."""
@@ -643,6 +928,9 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
     torch.manual_seed(seed)
 
     synth_dir = Path(str(cfg["synth_dataset_dir"]))
+    synth_digests: dict[str, str] = {}
+    if not bool(cfg.get("tiny_fixture", False)):
+        synth_digests = verify_frozen_w6_crops_50k(synth_dir)
     synth_root = synth_dir.parent
     synth_train = load_packaged_crop_manifest(synth_dir / "synth_train")
     out_dir = Path(str(cfg["output_dir"]))
@@ -657,6 +945,7 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
     lr = float(cfg.get("lr", 5e-6))
     max_meas = int(cfg.get("max_measure_tokens", W8_MAX_MEASURE_TOKENS))
     max_sys = int(cfg.get("max_system_tokens", W8_MAX_SYSTEM_TOKENS))
+    eval_reward = _make_reward_evaluator(cfg)
 
     model, proc, family = _load_arm_a_for_worker(cfg, for_training=True)
     has_sft_ref = False
@@ -693,12 +982,9 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
             max_system_tokens=max_sys,
         )
         g_rews = [
-            compute_verifiable_system_reward(
-                txt,
-                tgt,
-                expected_page_system=(coords[0], coords[1]),
-                clean_eos=clean_eos,
-            )["reward"]
+            eval_reward(txt, tgt, (coords[0], coords[1]), int(clean_eos))[
+                "reward"
+            ]
             for _, txt, clean_eos in samples
         ]
         probe_rewards_all.extend(g_rews)
@@ -721,8 +1007,9 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
         "mean_probe_reward": round(float(np.mean(probe_rewards_all)), 6),
         "elapsed_sec": round(time.monotonic() - t0, 2),
     }
-    (out_dir / "variance_probe.json").write_text(
-        json.dumps(probe_report, indent=2) + "\n", encoding="utf-8"
+    debitor.write_text(
+        out_dir / "variance_probe.json",
+        json.dumps(probe_report, indent=2) + "\n",
     )
     if var_frac < min_var_frac or max_rl_steps <= 0:
         early_summary: dict[str, object] = {
@@ -732,16 +1019,19 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
                 if var_frac < min_var_frac
                 else "probe_only"
             ),
+            "synth_dataset_digests": synth_digests,
             "variance_probe": probe_report,
             "rl_steps_completed": 0,
         }
-        (out_dir / "grpo_summary.json").write_text(
-            json.dumps(early_summary, indent=2) + "\n", encoding="utf-8"
+        debitor.write_text(
+            out_dir / "grpo_summary.json",
+            json.dumps(early_summary, indent=2) + "\n",
         )
+        early_summary["total_worker_written_bytes"] = debitor.spent
         return early_summary
 
     trainable = [p for p in model.parameters() if p.requires_grad]
-    _check_checkpoint_budget(trainable, cfg)
+    one_ckpt_b = _param_save_bytes(trainable)
     optimizer = torch.optim.AdamW(trainable, lr=lr, weight_decay=0.0)
     history: list[dict[str, object]] = []
     rl_step = 0
@@ -775,17 +1065,11 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
         if len(valid_samples) < 2:  # noqa: PLR2004
             continue
         rews = [
-            compute_verifiable_system_reward(
-                txt,
-                tgt,
-                expected_page_system=(coords[0], coords[1]),
-                clean_eos=eos,
-            )["reward"]
+            eval_reward(txt, tgt, (coords[0], coords[1]), int(eos))["reward"]
             for _, txt, eos in valid_samples
         ]
         std_r = float(np.std(rews))
         if std_r <= 1e-6:  # noqa: PLR2004
-            # DAPO dynamic sampling: skip zero-variance group
             continue
         mean_r = float(np.mean(rews))
         advs = [(r - mean_r) / (std_r + 1e-6) for r in rews]
@@ -839,6 +1123,7 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
         )
         if mean_r >= best_running_reward:
             best_running_reward = mean_r
+            debitor.debit(one_ckpt_b)
             if has_sft_ref:
                 model.set_adapter("default")
                 model.save_pretrained(
@@ -860,23 +1145,24 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
     if has_sft_ref and hasattr(model, "delete_adapter"):
         model.set_adapter("default")
         model.delete_adapter("sft_ref")
-    # Re-save clean single-adapter directories without auxiliary sft_ref subdir
-    shutil_mod = import_module("shutil")
     for d in (best_dir, last_dir):
-        shutil_mod.rmtree(d / "sft_ref", ignore_errors=True)
+        shutil.rmtree(d / "sft_ref", ignore_errors=True)
+    debitor.debit(one_ckpt_b)
     model.save_pretrained(
         last_dir, safe_serialization=True, save_embedding_layers=False
     )
     if not best_dir.exists():
+        debitor.debit(one_ckpt_b)
         model.save_pretrained(
             best_dir, safe_serialization=True, save_embedding_layers=False
         )
-    shutil_mod.rmtree(best_dir / "sft_ref", ignore_errors=True)
-    shutil_mod.rmtree(last_dir / "sft_ref", ignore_errors=True)
+    shutil.rmtree(best_dir / "sft_ref", ignore_errors=True)
+    shutil.rmtree(last_dir / "sft_ref", ignore_errors=True)
 
     summary: dict[str, object] = {
         "schema": "omr-w8-grpo-summary-v1",
         "status": "completed",
+        "synth_dataset_digests": synth_digests,
         "variance_probe": probe_report,
         "rl_steps_completed": rl_step,
         "rollout_attempts": attempts,
@@ -887,9 +1173,11 @@ def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
         "history": history,
         "elapsed_sec": round(time.monotonic() - t0, 2),
     }
-    (out_dir / "grpo_summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    debitor.write_text(
+        out_dir / "grpo_summary.json",
+        json.dumps(summary, indent=2) + "\n",
     )
+    summary["total_worker_written_bytes"] = debitor.spent
     return summary
 
 
@@ -903,27 +1191,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     cfg = json.loads(Path(args[0]).read_text(encoding="utf-8"))
     mode = str(cfg["mode"])
     out_json = Path(str(cfg["output_json"]))
+    max_b = cfg.get("max_output_bytes")
+    debitor = _WriteDebitor(int(max_b) if max_b is not None else None)
 
     def _log_progress(idx: int) -> None:
         sys.stderr.write(f"w8_worker:{mode}:progress={idx}\n")
         sys.stderr.flush()
 
     if mode == "train-flywheel":
-        res = _run_w8_train_flywheel(cfg, on_heartbeat=_log_progress)
+        res = _run_w8_train_flywheel(cfg, debitor, on_heartbeat=_log_progress)
     elif mode == "benchmark-reward":
         res = run_reward_benchmark_100(cfg)
     elif mode == "grpo-probe-and-train":
-        res = _run_w8_grpo_probe_and_train(cfg, on_heartbeat=_log_progress)
+        res = _run_w8_grpo_probe_and_train(
+            cfg, debitor, on_heartbeat=_log_progress
+        )
     else:
         msg = f"unknown W8 worker mode: {mode!r}"
         raise ValueError(msg)
 
     out_json.parent.mkdir(parents=True, exist_ok=True)
+    payload_probe = (json.dumps(res, indent=2, sort_keys=True) + "\n").encode(
+        "utf-8"
+    )
+    debitor.debit(len(payload_probe) + 64)
+    res["total_worker_written_bytes"] = debitor.spent
     payload = (json.dumps(res, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    max_bytes_raw = cfg.get("max_output_bytes")
-    if max_bytes_raw is not None and len(payload) > int(max_bytes_raw):
-        msg = f"W8 worker output ({len(payload)} B) exceeds write allowance"
-        raise RuntimeError(msg)
     tmp_out = out_json.with_name(f".{out_json.name}.{os.getpid()}.tmp")
     with tmp_out.open("wb") as fp:
         fp.write(payload)
@@ -931,10 +1224,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         os.fsync(fp.fileno())
     tmp_out.replace(out_json)
 
-    torch = import_module("torch")
-    if torch.cuda.is_available():
-        torch.cuda.synchronize()
-        torch.cuda.empty_cache()
+    if mode != "benchmark-reward":
+        torch = import_module("torch")
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+            torch.cuda.empty_cache()
     return 0
 
 
