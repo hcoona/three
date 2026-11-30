@@ -64,7 +64,8 @@ public sealed class RubyReleaseTests(TestContext context)
 
         ReleaseObservationResult ObservePrimary(ReleaseFileState state) => fixture.Observe(state);
 
-        ReleaseObservationResult ObserveAnchor(ContainerPresence container, ReleaseFileState state) =>
+        ReleaseObservationResult ObserveAnchor(
+            ContainerPresence container, ReleaseFileState state) =>
             new(new(anchorSubject,
                     [new(anchorAsset.Output, anchorAsset.Name, anchorAsset.Version, state,
                         state == ReleaseFileState.Exact ? anchorAsset.Size : null,
