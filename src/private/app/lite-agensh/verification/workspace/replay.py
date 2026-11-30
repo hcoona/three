@@ -199,6 +199,8 @@ def replay(trace: Path, log: Path) -> str:
                     sys.executable,
                     TLC,
                     "tlc",
+                    "--timeout-seconds",
+                    "60",
                     "-deadlock",
                     "-workers",
                     "1",
@@ -210,7 +212,6 @@ def replay(trace: Path, log: Path) -> str:
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
-                timeout=60,
                 check=False,
             )
     except (
@@ -218,7 +219,6 @@ def replay(trace: Path, log: Path) -> str:
         ValueError,
         TypeError,
         OSError,
-        subprocess.TimeoutExpired,
     ) as error:
         log.write_text(str(error) + "\n")
         return "incomplete"

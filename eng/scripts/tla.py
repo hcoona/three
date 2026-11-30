@@ -20,6 +20,7 @@ DEFAULT_SANY_DRIVER = ROOT / "eng/linter/TlaSanyCheck.java"
 MISE_TLA_TOOL = "github:tlaplus/tlaplus"
 JAR_NAME = "tla2tools.jar"
 USAGE_ERROR = 2
+TIMEOUT_EXIT = 124
 
 
 def _is_jar_archive(candidate: Path) -> bool:
@@ -105,7 +106,7 @@ def _run_sany(driver: Path, files: Sequence[str]) -> int:
     return _exit_status(result.returncode)
 
 
-def _run_tlc(tlc_args: Sequence[str]) -> int:
+def _run_tlc(tlc_args: Sequence[str], timeout: int | None) -> int:
     arguments = list(tlc_args)
     if arguments and arguments[0] == "--":
         arguments = arguments[1:]
@@ -128,19 +129,21 @@ def _run_tlc(tlc_args: Sequence[str]) -> int:
             if "-metadir" in arguments
             else ["-metadir", str(temp_root / "states")]
         )
-        result = subprocess.run(
-            (
-                str(java),
-                "-XX:+UseParallelGC",
-                f"-Djava.io.tmpdir={java_tmp}",
-                "-cp",
-                str(jar),
-                "tlc2.TLC",
-                *metadir_args,
-                *arguments,
-            ),
-            check=False,
+        command = (
+            str(java),
+            "-XX:+UseParallelGC",
+            f"-Djava.io.tmpdir={java_tmp}",
+            "-cp",
+            str(jar),
+            "tlc2.TLC",
+            *metadir_args,
+            *arguments,
         )
+        try:
+            result = subprocess.run(command, check=False, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            print(f"TLC exceeded {timeout} seconds.", file=sys.stderr)
+            return TIMEOUT_EXIT
     return _exit_status(result.returncode)
 
 
@@ -174,7 +177,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run_sany(options.driver, files)
 
     if subcommand == "tlc":
-        return _run_tlc(rest)
+        parser = argparse.ArgumentParser(
+            prog="tla.py tlc", add_help=False, allow_abbrev=False
+        )
+        parser.add_argument("--timeout-seconds", type=int)
+        options, arguments = parser.parse_known_args(rest)
+        if options.timeout_seconds is not None and options.timeout_seconds <= 0:
+            parser.error("--timeout-seconds must be positive")
+        return _run_tlc(arguments, options.timeout_seconds)
 
     print(
         f"Unknown subcommand {subcommand!r}; expected 'sany' or 'tlc'.",
