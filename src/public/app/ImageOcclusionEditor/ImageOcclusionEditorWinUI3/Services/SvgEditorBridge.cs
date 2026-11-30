@@ -160,7 +160,10 @@ namespace ImageOcclusionEditorWinUI3.Services
             ArgumentNullException.ThrowIfNull(backgroundImageUri);
 
             EnsureReady();
-            string script = $"svgEditor.setBackground(\"\", \"{backgroundImageUri.AbsoluteUri}\")";
+            string argument = JsonSerializer.Serialize(
+                backgroundImageUri.AbsoluteUri,
+                ImageOcclusionEditorWinUI3.JsonContext.Default.String);
+            string script = $"svgEditor.setBackground(\"\", {argument})";
             await _webView.CoreWebView2.ExecuteScriptAsync(script);
         }
 
@@ -170,11 +173,10 @@ namespace ImageOcclusionEditorWinUI3.Services
 
             EnsureReady();
 
-            string sanitized = svg
-                .Replace("\r", string.Empty)
-                .Replace("\n", string.Empty)
-                .Replace("'", "\\'");
-            string script = $"svgEditor.loadSvgString('{sanitized}')";
+            string argument = JsonSerializer.Serialize(
+                svg,
+                ImageOcclusionEditorWinUI3.JsonContext.Default.String);
+            string script = $"svgEditor.loadSvgString({argument})";
             string result = await _webView.CoreWebView2.ExecuteScriptAsync(script);
 
             if (result == "false")
