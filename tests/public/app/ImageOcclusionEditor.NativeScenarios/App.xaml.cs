@@ -1,6 +1,5 @@
 using System.Text.Json;
 using ImageOcclusionEditorWinUI3.Services;
-using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -15,8 +14,6 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        SynchronizationContext.SetSynchronizationContext(
-            new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
         string directory = Path.Combine(Path.GetTempPath(), "image-occlusion-scenarios-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try

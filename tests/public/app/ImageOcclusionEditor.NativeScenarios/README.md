@@ -5,9 +5,9 @@ Windows App SDK prerequisites, and WebView2 runtime installed, run from the
 repository root in PowerShell:
 
 ```powershell
-dotnet restore tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj -p:Platform=x64
-dotnet build tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj --no-restore -p:Platform=x64
-winapp run tests/public/app/ImageOcclusionEditor.NativeScenarios/bin/x64/Debug/net10.0-windows10.0.22000.0/win-x64/ImageOcclusionEditor.NativeScenarios.exe
+$project = "tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj"
+dotnet restore $project --locked-mode
+dotnet run --project $project --no-restore -c Release
 ```
 
 The executable returns a nonzero exit status on failure or timeout. It uses a

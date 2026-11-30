@@ -13,6 +13,7 @@
     <SelfContained>true</SelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <Import Project="../../../../eng/msbuild/WinUI.NonWindowsDesignTime.props" />
   <ItemGroup>
