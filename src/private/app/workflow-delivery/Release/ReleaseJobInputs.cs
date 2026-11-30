@@ -99,11 +99,15 @@ internal static class ReleaseJobInputs
             recovery = new(Env("RECOVERY_RUN_ID"), Env("RECOVERY_ARTIFACT_ID"));
             if (subject.DryRun || subject.SelectedRef != LiveReleaseRef.Official ||
                 Env("GITHUB_RUN_ATTEMPT") != "1" || recovery.RunId == Env("GITHUB_RUN_ID"))
-                throw new InvalidDataException("Portable recovery requires a fresh live main dispatch.");
+                throw new InvalidDataException(
+                    "Portable recovery requires a fresh live main dispatch.");
 
             retained = Read(preparedPath, TransferJson.Default.ReleasePreparationResult);
             ReleaseSubject original = retained.Prepared.Subject;
-            subject = subject with { Revision = original.Revision, SelectedRef = original.SelectedRef };
+            subject = subject with
+            {
+                Revision = original.Revision, SelectedRef = original.SelectedRef,
+            };
             if (subject != original || retained.RecoverySource != (intake ? null : recovery))
                 throw new InvalidDataException("Transferred portable recovery subject mismatch.");
         }

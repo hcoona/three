@@ -42,7 +42,8 @@ internal sealed record PortableRecoverySource(string RunId, string ArtifactId)
             origin.GetProperty("head_repository_id").GetRawText() != repositoryId ||
             origin.GetProperty("head_sha").GetString() != subject.Revision ||
             origin.GetProperty("head_branch").GetString() != branch)
-            throw new InvalidDataException("Retained portable preparation has unexpected provenance.");
+            throw new InvalidDataException(
+                "Unexpected provenance for retained portable preparation.");
 
         ReleaseAdapters.GithubRelease.ValidatePreparation(original);
         ReleaseEngine.VerifyOriginals(original.Prepared, originals);
