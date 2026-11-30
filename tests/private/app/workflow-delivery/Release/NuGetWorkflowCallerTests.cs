@@ -127,8 +127,8 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
             NativeCommandResult state = await Step(fixture, "observe",
                 "Describe native state and dry-run writes", environment);
             Assert.IsTrue(state.Succeeded, state.Stderr);
-            Assert.AreEqual("write-needed=false\n",
-                File.ReadAllText(environment["GITHUB_OUTPUT"]!));
+            Assert.AreEqual(official ? "write-needed=false\nanchor-write-needed=false\n"
+                : "write-needed=false\n", File.ReadAllText(environment["GITHUB_OUTPUT"]!));
 
             environment["CONTROLLED_OBSERVATION"] = fixture.Write("controlled-final.json",
                 fixture.Observe(Enum.Parse<ReleaseFileState>(finalState)),
@@ -183,17 +183,113 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
         }, fixture.Dispose);
     }
 
+    [TestMethod]
+    public async Task ActualAnchorGateRequiresAvailabilityAndTransfersProofToWriter()
+    {
+        var fixture = new NuGetReleaseTestFixture(official: true);
+        await FixtureCleanup.RunAsync(async () =>
+        {
+            var environment = Environment(fixture);
+            string available = fixture.Write("available.json",
+                fixture.Observe(ReleaseFileState.Available),
+                TransferJson.Default.ReleaseObservationResult);
+            environment["CONTROLLED_OBSERVATION"] = available;
+            NativeCommandResult observation = await ObserveInitial(fixture, environment,
+                missingAnchor: true);
+            Assert.IsTrue(observation.Succeeded, observation.Stderr);
+
+            // A failed host can leave an empty redirected receipt. Initial availability is
+            // sufficient primary evidence when the fresh verification also finds it available.
+            Directory.CreateDirectory(Path.Combine(fixture.Root, "publication"));
+            fixture.WriteText("publication/publication.json", "");
+            NativeCommandResult gate = await Step(fixture, "anchor-gate",
+                "Verify the nuget.org coordinate before granting repository write access",
+                environment);
+            Assert.IsTrue(gate.Succeeded, gate.Stderr);
+            Assert.AreEqual("permitted=true", File.ReadAllText(environment["GITHUB_OUTPUT"]!)
+                .Trim());
+            string proof = Path.Combine(fixture.Root, "anchor-proof/nugetorg.json");
+            Assert.AreEqual(File.ReadAllText(available).Trim(), File.ReadAllText(proof).Trim());
+
+            NativeCommandResult received = await Step(fixture, "publish-github-anchor",
+                "Receive transferred preparation", environment);
+            Assert.IsTrue(received.Succeeded, received.Stderr);
+            NativeCommandResult writer = await Step(fixture, "publish-github-anchor",
+                "Publish GitHub Release anchor after nuget.org verification", environment);
+            Assert.IsTrue(writer.Succeeded, writer.Stderr);
+            Assert.AreEqual("Controlled anchor receipt.", File.ReadAllText(
+                Path.Combine(fixture.Root, "anchor-publication/publication.json")).Trim());
+        }, fixture.Dispose);
+    }
+
+    [TestMethod]
+    [DataRow("PRIMARY_RECEIPT_OUTCOME", "publication")]
+    [DataRow("ANCHOR_RECEIPT_OUTCOME", "anchor-publication")]
+    public async Task ActualVerificationRetainsBothReadbacksAfterReceiptTransferFailure(
+        string outcomeVariable, string receiptDirectory)
+    {
+        var fixture = new NuGetReleaseTestFixture(official: true);
+        await FixtureCleanup.RunAsync(async () =>
+        {
+            var environment = Environment(fixture);
+            environment["CONTROLLED_OBSERVATION"] = fixture.Write("available.json",
+                fixture.Observe(ReleaseFileState.Available),
+                TransferJson.Default.ReleaseObservationResult);
+            NativeCommandResult observed = await ObserveInitial(fixture, environment);
+            Assert.IsTrue(observed.Succeeded, observed.Stderr);
+
+            environment[outcomeVariable] = "failure";
+            Directory.CreateDirectory(Path.Combine(fixture.Root, receiptDirectory));
+            fixture.WriteText(receiptDirectory + "/publication.json", "Unreadable receipt");
+            NativeCommandResult received = await Step(fixture, "verify-result",
+                "Receive transferred preparation", environment);
+            Assert.IsTrue(received.Succeeded, received.Stderr);
+            NativeCommandResult verified = await Step(fixture, "verify-result",
+                "Verify registry coordinate and original bytes", environment);
+
+            Assert.AreEqual(2, verified.ExitCode, verified.Stderr);
+            Assert.Contains("Verification excluded failed receipt downloads.", verified.Stderr);
+            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root, "verification/final.json")));
+            Assert.IsTrue(File.Exists(Path.Combine(fixture.Root,
+                "verification/anchor-final.json")));
+            ReleaseCompletionResult report = ReleaseCli.Read(
+                Path.Combine(fixture.Root, "verification/outcome.json"),
+                TransferJson.Default.ReleaseCompletionResult);
+            Assert.AreEqual(ReleaseBusinessState.Satisfied, report.Outcome.State);
+            Assert.AreEqual(ReleaseBusinessState.Satisfied, report.AnchorOutcome!.State);
+        }, fixture.Dispose);
+    }
+
     private async Task<NativeCommandResult> ObserveInitial(NuGetReleaseTestFixture fixture,
-        Dictionary<string, string?> environment)
+        Dictionary<string, string?> environment, bool missingAnchor = false)
     {
         Directory.CreateDirectory(Path.Combine(fixture.Root, "prepared"));
+        if (fixture.Prepared.Anchor is not null)
+        {
+            ReleaseObservationResult anchor = NuGetReleaseTestFixture.ExactAnchor(fixture.Prepared);
+            if (missingAnchor)
+                anchor = anchor with
+                {
+                    Container = ContainerPresence.Missing,
+                    Observation = anchor.Observation with
+                    {
+                        Files = [Assert.ContainsSingle(anchor.Observation.Files) with
+                        { State = ReleaseFileState.Absent, Size = null, Sha256 = null }],
+                    },
+                };
+            fixture.Write("controlled-anchor-observation.json", anchor,
+                TransferJson.Default.ReleaseObservationResult);
+        }
         fixture.Write("prepared/preparation.json", fixture.Preparation,
             TransferJson.Default.ReleasePreparationResult);
         NativeCommandResult received = await Step(fixture, "observe",
             "Receive transferred preparation", environment);
         Assert.IsTrue(received.Succeeded, received.Stderr);
-        return await Step(fixture, "observe", "Observe native destination and original bytes",
-            environment);
+        NativeCommandResult observed = await Step(fixture, "observe",
+            "Observe native destination and original bytes", environment);
+        if (observed.Succeeded && fixture.Prepared.Anchor is not null)
+            return await Step(fixture, "observe", "Observe GitHub Release anchor", environment);
+        return observed;
     }
 
     [TestMethod]
@@ -294,6 +390,22 @@ public sealed class NuGetWorkflowCallerTests(TestContext context)
                   if ($env:CONTROLLED_OBSERVATION_EXIT) {
                     $global:LASTEXITCODE = [int]$env:CONTROLLED_OBSERVATION_EXIT
                   }
+                }
+                'observe-github-anchor' {
+                  $anchor = "$env:RUNNER_TEMP/controlled-anchor-observation.json"
+                  Copy-Item -LiteralPath $anchor -Destination $operation[4]
+                  $global:LASTEXITCODE = 0
+                }
+                'publish-github-anchor' {
+                  if ($operation.Count -ne 8 -or $operation[6] -ne '-') {
+                    throw 'Expected the bound arguments and no NuGet receipt.'
+                  }
+                  if ($operation[7] -ne "$env:RUNNER_TEMP/anchor-proof/nugetorg.json" -or
+                      -not (Test-Path -LiteralPath $operation[7] -PathType Leaf)) {
+                    throw 'Expected transferred NuGet verification.'
+                  }
+                  'Controlled anchor receipt.'
+                  $global:LASTEXITCODE = 0
                 }
                 default {
                   Write-NuGetCallerTrace 'dotnet invocation started'

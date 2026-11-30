@@ -217,7 +217,8 @@ internal sealed class GithubReleaseDestination(HttpClient client, string credent
             ["draft"] = false,
             ["prerelease"] = buddy,
         };
-        if (buddy) body["make_latest"] = "false";
+        if (buddy || prepared.Subject.Destination == "nugetorg")
+            body["make_latest"] = "false";
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8,
             "application/json");
         return await WriteAsync(new(Api + "/releases"), content, TimeSpan.FromSeconds(60), token);

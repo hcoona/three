@@ -298,20 +298,27 @@ internal static class ReleaseEngine
 
     internal static bool AnchorAllowed(IDestinationAdapter primaryAdapter,
         ReleasePreparationResult preparation, ReleaseObservationResult initial,
-        ReleasePublicationResult? primaryPublication)
+        ReleasePublicationResult? primaryPublication,
+        ReleaseObservationResult? primaryVerified = null)
     {
         if (preparation.Prepared.Subject.DryRun) return false;
-        return PublicationConclusion.PermitsAnchor(Bind(primaryAdapter, preparation, initial,
-            primaryPublication).Context);
+        BoundPort primary = Bind(primaryAdapter, preparation, initial, primaryPublication);
+        if (!PublicationConclusion.PermitsAnchor(primary.Context)) return false;
+        if (preparation.Prepared.Subject.Destination != "nugetorg") return true;
+        return primaryVerified is not null &&
+            PublicationConclusion.ProofOf(primary.Project(primaryVerified)) ==
+                FinalProof.Established;
     }
 
     internal static void RequireAnchorAllowed(IDestinationAdapter primaryAdapter,
         ReleasePreparationResult preparation, ReleaseObservationResult initial,
-        ReleasePublicationResult? primaryPublication)
+        ReleasePublicationResult? primaryPublication,
+        ReleaseObservationResult? primaryVerified = null)
     {
         if (preparation.Prepared.Anchor is null)
             throw new InvalidDataException("Release preparation carries no GitHub Release anchor.");
-        if (!AnchorAllowed(primaryAdapter, preparation, initial, primaryPublication))
+        if (!AnchorAllowed(primaryAdapter, preparation, initial, primaryPublication,
+                primaryVerified))
             throw new InvalidDataException(
                 "Primary destination is not satisfied; GitHub Release anchor cannot proceed.");
     }

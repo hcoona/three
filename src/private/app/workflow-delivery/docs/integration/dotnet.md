@@ -777,14 +777,15 @@ a separate no-write verification job. After a
 returned upload, native validation and indexing can delay visibility. The
 verification observation therefore repeats only while the coordinate is absent,
 at 30-second intervals; any other state ends the wait. One 15-minute elapsed
-deadline bounds the whole wait, cutting an in-flight read or interval, well inside
-the 35-minute verification job timeout. An attempted upload whose coordinate is
+deadline bounds each settling observation, cutting an in-flight read or
+interval. An attempted upload whose coordinate is
 still absent at the deadline is unknown, not unsatisfied: its effects are unresolved and the result returns to
 the owner. The owner waits until the nuget.org flat-container index
 (`https://api.nuget.org/v3-flatcontainer/<lowercase-id>/index.json`) lists the
 normalized version, then dispatches the caller again for the same unit, registry
 and revision. That run observes the version as available before publication,
-needs no write and reports satisfaction without claiming creation
+needs no registry write and reports the primary destination satisfied without
+claiming creation
 ([WD-REL-007](../requirements.md#release-delivery)). A re-dispatch while the
 version is still unlisted would attempt the upload again, which nuget.org rejects
 as a duplicate, so that run also ends unknown. No
@@ -799,7 +800,8 @@ digest or required result cannot satisfy the request.
 The product-neutral caller `workflow-delivery-v3-nuget-release.yml` takes `unit`,
 `registry` (`github-packages` or `nugetorg`) and `dry-run` inputs and replaces the
 former smoke-only Buddy entry and reusable live-attempt caller. It runs prepare,
-observe, one gated publisher and verify/result jobs on Windows through the
+observe, at most one gated NuGet publisher, Official anchor jobs as needed,
+and verify/result on Windows through the
 `release prepare-nuget`, `observe-nuget`, `describe-nuget`, `publish-nuget` and
 `complete-nuget` commands. `publish-github-packages` holds `packages: write` in
 `workflow-delivery-v3-nuget-github-packages`; `publish-nugetorg` holds only
@@ -822,6 +824,38 @@ managed/Python suites and ordinary Windows CI before caller delivery. These
 checks do not prove new hosted Release/feed behavior or grant publication,
 campaign replay, configuration changes or postmerge tests.
 
+### Official NuGet GitHub Release Anchor
+
+Preparation uses the selected commit's product changelog and qualified
+`.nupkg`. The bounded body ends with links to that commit's changelog and the
+exact nuget.org version. For a prerelease with neither an exact changelog
+section nor `Unreleased`, use the most recent section, matching the package
+notes fallback. The GitHub asset is the qualified original `.nupkg`, verified
+by size and SHA-256 on readback. The nuget.org read continues to verify
+availability of the exact normalized coordinate. The GitHub writer creates
+the release with `make_latest: false`.
+
+Initial observation checks the tag, release body, and any existing asset
+before the NuGet publisher can start. A tag at a different commit, mismatched
+release or asset, or unknown GitHub state withholds both writes. After the
+NuGet publisher returns or the package is observed already available, a
+read-only gate checks the primary evidence and the native availability of the
+exact coordinate. Acknowledgement by itself cannot open the anchor writer.
+Only the dedicated anchor writer has repository `contents: write`. It validates
+the proof and refreshes GitHub state before any write. The final read-only job
+verifies nuget.org and the GitHub anchor independently.
+
+For partial success, manually dispatch from the original source/control
+revision with the same inputs. If nuget.org already serves the version, skip
+its publisher and create only the missing GitHub release or asset. Existing
+state at both destinations satisfies the request without mutation. The
+selected revision is the recovery input under WD-OPS-004. NuGet availability
+does not identify a historical publication commit or prove registry byte
+identity. This caller's Official live ref is `main`, so ordinary recovery
+requires that the original revision is still selectable under that ref.
+If `main` has advanced or that revision predates this caller, recovery
+requires a separate owner decision under WD-OPS-005.
+
 ### NuGet Destination Completion
 
 The MLD's [post-publication completion](../design/release.md#post-publication-completion)
@@ -831,4 +865,4 @@ conditions and observation.
 | Existing destination/use    | Native completion conditions to preserve                                                 | Post-publication observation                                                                                                                                                                                                              |
 | --------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | GitHub Packages NuGet Buddy | Normalized package/version, intended owner/feed/repository, exact `.nupkg`               | [Package control](../middle-level-design.md#domain-values), GitHub and flat-container (NuGet v3 package content resource) version sets containing the version, downloaded `.nupkg` size/SHA-256 equal to the original and native identity |
-| nuget.org Official          | Normalized package/version, trusted-publishing policy owner, qualified original `.nupkg` | Flat-container version set containing the exact normalized version (WD-REL-009 nuget.org exception; no served-byte comparison)                                                                                                            |
+| nuget.org Official          | Normalized package/version, trusted-publishing policy owner, qualified original `.nupkg` | Flat-container version set containing the exact normalized version and the GitHub tag/release with commit-bound notes and byte-equal qualified asset                                                                                      |

@@ -106,7 +106,7 @@ internal sealed class NuGetDestinationAdapter : IDestinationAdapter
         ReleaseCompletion.Validate(prepared);
         NuGetReleaseUnit unit = ReleaseUnitCatalog.AdmitNuGet(prepared.Subject);
         ReleasePolicy.RequireEligible(prepared.Subject);
-        if (prepared.Anchor is not null || prepared.Files is not [{ Kind: "nuget-package" }] ||
+        if (prepared.Files is not [{ Kind: "nuget-package" }] ||
             !prepared.RequiredChecks.SequenceEqual(NuGetPreparation.Required) ||
             !ReleasePolicy.Qualified(prepared.RequiredChecks, prepared.Checks) ||
             preparation.Errors.Length != 0 || preparation.Commands.Length == 0 ||
@@ -122,6 +122,9 @@ internal sealed class NuGetDestinationAdapter : IDestinationAdapter
             file.Version != preparation.Native["NuGetPackageVersion"] ||
             file.Name != unit.PackageId)
             throw new InvalidDataException("NuGet file differs from native preparation.");
+        if (prepared.Subject.Destination == "nugetorg" && prepared.Anchor is null)
+            throw new InvalidDataException("Official NuGet preparation requires a GitHub anchor.");
+        ReleaseAdapters.ValidateOptionalAnchor(preparation);
     }
 
     public void VerifyOriginals(ReleasePreparationResult preparation, string originalsDirectory) =>

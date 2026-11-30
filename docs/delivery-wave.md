@@ -85,23 +85,3 @@ for when a grant is needed and how it ends.
   changes. Merge tested code; publish `scan-public-report`-clean, independently
   reviewed `TRAIN_DEV` results to #1499, #1986 and #686, close #1986 on
   verification, update portal/handoff, and delete this entry on completion or stop.
-
-### Complete Official NuGet publication with GitHub Release anchors
-
-- **Work carrier:** [Issue #2065](https://github.com/hcoona/three/issues/2065)
-  and its linked authorization and implementation pull requests.
-- **Accepted inputs and scope/outcome:** Under the
-  [Workflow Delivery v3 handoff](../src/private/app/workflow-delivery/docs/agent-handoff.md),
-  define and implement Git tag and GitHub Release completion for eligible
-  Official NuGet publications. Bind both to the selected publication commit,
-  preserve NuGet verification, and specify ordering, permissions, assets,
-  Latest behavior, conflict handling, and recovery after partial success.
-- **Permitted effects:** Routine local and PR CI validation using controlled
-  fixtures for normal completion, already-satisfied completion, partial
-  failure and recovery, and conflicts. Scope workflow token permissions for
-  future owner-governed runs to the jobs that need them.
-- **Exclusions and closure:** No release workflow dispatch, live proving,
-  package publication, live tag or release mutation, or credential,
-  Environment, or repository access changes during this work. Preserve
-  existing package and destination eligibility. Retire this grant in the
-  final implementation PR after the applicable reviews and validation pass.

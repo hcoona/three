@@ -38,6 +38,7 @@ internal static class NuGetPreparation
         ReleaseBuild? build = null;
         string project = "";
         DotNetPackRecipe? operations = null;
+        string? releaseNotes = null;
         Dictionary<string, string?> environment = EnvironmentFor(scratch, request.Subject);
 
         await qualification.CheckAsync("native-input", async () =>
@@ -116,6 +117,17 @@ internal static class NuGetPreparation
                 operations.Native["PackageId"] != registered.PackageId ||
                 operations.Native["AssemblyName"] != registered.AssemblyName)
                 throw new InvalidDataException("Unsupported native NuGet product or SDK.");
+            if (request.Subject.Destination == "nugetorg")
+            {
+                string path = DotNetRepositoryReader.Parent(entry) + "/CHANGELOG.md";
+                string changelog = await bound.ReadOptionalTextAsync(path, token)
+                    ?? throw new InvalidDataException($"Missing committed {path}.");
+                string version = operations.Native["NuGetPackageVersion"];
+                releaseNotes = ReleaseChangelog.Extract(changelog, version,
+                    request.Subject.Revision, path, allowLatestForPrerelease: true) +
+                    "\n\nNuGet package: https://www.nuget.org/packages/" +
+                    $"{registered.PackageId}/{version}";
+            }
         });
         ReleaseFile[] files = await UnitPreparation.QualifyAsync(request.Subject, build, scratch,
             qualification, Required, subject => operations!.QualifyAsync(subject,
@@ -125,7 +137,12 @@ internal static class NuGetPreparation
         native.Remove("MSBuildProjectFullPath");
         if (native.TryGetValue("DocumentationFile", out string? documentation))
             native["DocumentationFile"] = Path.GetFileName(documentation.Replace('\\', '/'));
-        return new(new(request.Subject, [.. files], Required.ToArray(), qualification.Checks),
+        PreparedGithubAnchor? anchor = releaseNotes is not null &&
+            qualification.Errors.Length == 0 && files.Length > 0
+                ? DestinationBindings.GithubAnchor(request.Subject, files, releaseNotes)
+                : null;
+        return new(new(request.Subject, [.. files], Required.ToArray(), qualification.Checks,
+                Anchor: anchor),
             native, qualification.Commands, qualification.Errors);
 
         Task<NativeCommandResult> RunAsync(string check, NativeCommand command,

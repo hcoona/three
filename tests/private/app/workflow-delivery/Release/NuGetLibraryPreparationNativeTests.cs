@@ -63,6 +63,15 @@ public sealed class NuGetLibraryPreparationNativeTests(TestContext context)
             ReleaseAdapters.NuGet.ValidatePreparation(result);
             ReleaseFile file = Assert.ContainsSingle(result.Prepared.Files);
             Assert.AreEqual(unit.PackageId, file.Name);
+            Assert.IsNotNull(result.Prepared.Anchor);
+            ReleaseFile asset = Assert.ContainsSingle(result.Prepared.Anchor.Assets);
+            Assert.AreEqual(file with { Name = Path.GetFileName(file.Path) }, asset);
+            string changelog = ReleaseUnitCatalog.ParentDirectory(unit.Declaration) +
+                "/CHANGELOG.md";
+            Assert.Contains($"https://github.com/hcoona/three/blob/{revision}/{changelog}",
+                result.Prepared.Anchor.ReleaseNotes);
+            Assert.EndsWith($"https://www.nuget.org/packages/{unit.PackageId}/{file.Version}",
+                result.Prepared.Anchor.ReleaseNotes);
             Assert.IsFalse(file.Version.Contains(".g", StringComparison.Ordinal), file.Version);
             string archive = Path.Combine(scratch, file.Path);
             Assert.AreEqual(file.Sha256, DotNetPackageArchive.Digest(archive));
