@@ -66,6 +66,31 @@ Local clean consumers use the complete original package set without source-tree
 references or populated consumer caches masking omissions. Release performs its
 own build and qualification; it does not promote CI artifacts or results.
 
+### Release preparation across native runners
+
+A release unit whose outputs need different native runners declares the
+expected build partitions and the outputs each owns. The selected revision
+and one Release execution determine the roster before any product execution.
+Each partition builds and clean-consumes its own originals with the selected
+native version and required checks. All partitions and the join lack
+publication capability.
+
+The join yields one complete qualification result. It accepts exactly one
+result for every expected partition, checks each result against the bound
+Release subject, its native version, and its partition's required checks and
+output identities, and compares the actual transferred originals against
+the qualified file lengths and digests. Output ownership must be disjoint
+and cover the complete intended set. An unavailable or failed check, missing
+or additional result, substituted result, version disagreement, or missing
+or changed original blocks preparation. Physical runner labels and transport
+identifiers belong to the concrete caller. The caller obtains result identities
+from the expected jobs and transfers them using immutable artifacts of the
+same execution as specified in [execution boundaries](execution-boundaries.md).
+
+The destination receives the same complete original set as for a
+single-runner preparation. Observation, the native write gate, and recovery
+are governed by [Release](release.md#request-and-preparation).
+
 ## Versions, Original Bytes and Provenance
 
 Preserve native provenance appropriate to the package: assembly source

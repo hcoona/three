@@ -24,6 +24,12 @@ CHECKS = (
     ("ReleaseComponentProtocol", "ReleaseComponentProtocol", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
+    ("ReleasePreparationJoin", "ReleasePreparationJoin", None),
+    (
+        "ReleasePreparationJoin",
+        "ReleasePreparationJoinCounterexample",
+        "OutputUnionSuffices",
+    ),
     (
         "OfficialAnchorComposition",
         "AnchorAvailabilityWaitWitness",
