@@ -228,9 +228,13 @@ GitHub behavior or the Environments' configuration.
 ### GitHub Release Destination Completion
 
 The MLD's [post-publication completion](../design/release.md#post-publication-completion)
-contract applies to this destination; this table owns its concrete conditions
-and observation.
+contract applies when GitHub Release is the primary destination.
 
-| Existing destination/use                            | Native completion conditions to preserve                                                                                                                                                                                    | Post-publication observation                                                                                   |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| GitHub prerelease Buddy and GitHub release Official | Tag at the selected revision, one non-draft release with the channel's prerelease flag (and Official release body equal to prepared release notes when prepared), exactly the two prepared assets uploaded with their sizes | Each prepared asset listed on the release in the `uploaded` state, and its downloaded bytes equal the original |
+Buddy prereleases and Official releases require a lightweight tag at the
+selected revision and one non-draft Release with the expected prerelease flag.
+Portable releases in both channels require a body matching the digest-bound
+notes. Official Windows releases require a body matching the prepared notes
+when present. The uploaded asset set must
+match the qualified preparation, including the size and the bytes served for
+each asset. The Windows recipe supplies an installer and a portable ZIP. The
+portable NativeAOT recipe supplies one archive per declared target.
