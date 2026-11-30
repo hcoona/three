@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -60,12 +61,21 @@ public sealed class EpochScenarioTests
                 "SELECT imm_cursor FROM peers WHERE peer = 'worker2'"
             );
 
+            var firstSnapshot = (long)
+                fixture.Scalar("SELECT turn_snap FROM peers WHERE peer = 'worker1'")!;
+            Assert.IsGreaterThan(0L, firstSnapshot);
+            Assert.IsLessThan(deliverySeq, firstSnapshot);
+
             first.Completion.SetResult(30_000_000_000L);
             await epoch.WaitAsync(TestTimeout).ConfigureAwait(false);
 
             Assert.AreEqual(
                 "30000000012",
                 fixture.Scalar("SELECT value FROM meta WHERE key = 'meter'")
+            );
+            Assert.AreEqual(
+                firstSnapshot,
+                fixture.Scalar("SELECT base_cursor FROM peers WHERE peer = 'worker1'")
             );
             Assert.AreEqual(
                 deliverySeq,
@@ -109,6 +119,57 @@ public sealed class EpochScenarioTests
             await cancellation.CancelAsync().ConfigureAwait(false);
             await epoch.WaitAsync(TestTimeout).ConfigureAwait(false);
         }
+    }
+
+    [TestMethod]
+    [DataRow(4L, 14L, DisplayName = "Regressing base cursor")]
+    [DataRow(8L, 9L, DisplayName = "Regressing immediate cursor")]
+    public async Task RegressingCursorRollsBackCompletedTurnAndCharge(long snapshot, long delivered)
+    {
+        using var fixture = new V2RunFixture();
+        await fixture.PrepareAsync("workerCount: 1\n").ConfigureAwait(false);
+        var initialized = await fixture.InitAsync().ConfigureAwait(false);
+        Assert.IsTrue(initialized.Ok, initialized.Message);
+        var run = RunContext.Open(fixture.State);
+        var state = new EpochState(run);
+        state.Activate();
+        const string session = "fixture-session";
+        const long channel = 4;
+        run.Store.Write(db =>
+        {
+            db.Execute(
+                """
+                UPDATE peers SET chan_token=$1,saved_session_id=$2,base_cursor=5,imm_cursor=10,
+                    turn_snap=$3,inflight_imm=$4 WHERE peer='worker1'
+                """,
+                channel,
+                session,
+                snapshot,
+                delivered
+            );
+            db.Execute(
+                """
+                INSERT INTO session_meters(session_id,peer,sdk_identity,cumulative_nano_aiu,exec_state)
+                VALUES($1,'worker1','fixture-sdk',10,'Running')
+                """,
+                session
+            );
+            db.SetMeta("meter", "10");
+        });
+
+        var failure = Assert.ThrowsExactly<SqliteException>(() =>
+            state.Complete("worker1", new EpochState.Turn(session, channel, ""), 25, acknowledged: true)
+        );
+        const int sqliteConstraintCheck = 275;
+        Assert.AreEqual(sqliteConstraintCheck, failure.SqliteExtendedErrorCode);
+        Assert.AreEqual("10", fixture.Scalar("SELECT value FROM meta WHERE key='meter'"));
+        Assert.AreEqual(10L, fixture.Scalar("SELECT cumulative_nano_aiu FROM session_meters"));
+        Assert.AreEqual("Running", fixture.Scalar("SELECT exec_state FROM session_meters"));
+        Assert.AreEqual(5L, fixture.Scalar("SELECT base_cursor FROM peers"));
+        Assert.AreEqual(10L, fixture.Scalar("SELECT imm_cursor FROM peers"));
+        Assert.AreEqual(snapshot, fixture.Scalar("SELECT turn_snap FROM peers"));
+        Assert.AreEqual(delivered, fixture.Scalar("SELECT inflight_imm FROM peers"));
+        Assert.AreEqual(1L, fixture.Scalar("SELECT needs_bootstrap FROM peers"));
     }
 
     [TestMethod]
