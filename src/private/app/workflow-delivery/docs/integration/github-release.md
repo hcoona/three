@@ -1,6 +1,6 @@
 # Workflow Delivery GitHub Release Integration Contract
 
-This integration contract owns the GitHub Release destination, its Windows
+This integration contract owns the GitHub Release destination, native
 application preparation and its Release caller. It refines the
 [MLD](../middle-level-design.md), whose [integration
 mapping](../middle-level-design.md#integration-mapping) states the shared scope
@@ -12,8 +12,8 @@ This contract selects one registered release unit, `image-occlusion-editor`
 ([declaration](../../../../../public/app/ImageOcclusionEditor/workflow-delivery.release-unit.yml)).
 Its one build `windows-app` (definition `dotnet/github-release-assets-v1`)
 declares two outputs: the `installer` primary package (`inno-installer`) and
-the `portable` package (`portable-zip`). Another unit, build definition or
-output kind is unsupported until its own integration is reviewed.
+the `portable` package (`portable-zip`). The [portable NativeAOT recipe](#portable-nativeaot-preparation) has a
+separate qualification path. Public unit admission requires its own review.
 
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:
@@ -55,7 +55,7 @@ latest.
 
 ### Preparation
 
-Preparation runs once on the supported Windows runner without write
+ImageOcclusionEditor preparation runs once on the supported Windows runner without write
 capability, with the job token and OIDC variables removed from every native
 command. It records these required checks in order and skips the rest after
 the first failure:
@@ -95,6 +95,42 @@ resolution of its pinned `svgedit` npm version. The script pins that version's
 npm integrity (`sha512` SRI) and verifies the downloaded package before
 extraction; a mismatch deletes the package and fails preparation, and a
 different version without a supplied integrity fails before download.
+
+### Portable NativeAOT preparation
+
+The `dotnet/github-release-portable-aot-v1` recipe declares one project entry
+point and five output IDs. Their RIDs and kinds are fixed by the recipe.
+
+| Output ID     | Format | Native runner      |
+| ------------- | ------ | ------------------ |
+| `linux-x64`   | tar.gz | `ubuntu-24.04`     |
+| `linux-arm64` | tar.gz | `ubuntu-24.04-arm` |
+| `win-x64`     | ZIP    | `windows-latest`   |
+| `osx-x64`     | tar.gz | `macos-15-intel`   |
+| `osx-arm64`   | tar.gz | `macos-15`         |
+
+The release declaration specifies an asset prefix, executable stem, required
+common payload paths, optional Linux payload paths, and optional expected
+smoke exit code (default zero). Assets follow
+`<prefix>-<SemVer2>-<RID>.<extension>`. Each runner publishes the committed
+project for its native architecture using locked restore and the committed
+SDK. It verifies the native executable format, packages the declared files in
+stable order with fixed archive timestamps, compares clean extraction against
+the staged payload, and runs the extracted executable in a scrubbed environment.
+
+The read-only preparation workflow binds the revision and version before
+product execution. The five jobs receive the same immutable control and plan
+artifacts, independently verify the native version, and each return one
+original and its checks. The join uses the artifact IDs returned by the
+expected jobs in that execution. It verifies run/attempt, subject, output
+identity, check coverage, size and digest before observation. Official portable
+preparation requires committed release notes. The GitHub Release observer,
+native gate, tag conventions, per-asset upload and byte-exact readback consume
+the resulting complete preparation.
+
+Ordinary PR CI runs a dry-run-only executable fixture through this same
+preparation workflow. Each smoke result applies to its runner and tested
+artifact. The fixture path has no destination access or publication capability.
 
 ### Observation and Publication
 

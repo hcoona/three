@@ -1,0 +1,17 @@
+schema: workflow-delivery/v3/release-unit
+release-unit: workflow-delivery-portable-fixture
+channels: [official-dry-run]
+builds:
+  - id: portable
+    definition: dotnet/github-release-portable-aot-v1
+    entry-point: PortableFixture.csproj
+    outputs:
+      - { id: linux-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: linux-arm64, role: portable-package, kind: portable-tar-gz }
+      - { id: win-x64, role: portable-package, kind: portable-zip }
+      - { id: osx-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: osx-arm64, role: portable-package, kind: portable-tar-gz }
+    qualification:
+      asset-prefix: portable-fixture
+      executable: portable-fixture
+      payload: [README.md, CHANGELOG.md]

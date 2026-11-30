@@ -44,14 +44,30 @@ internal sealed record RubyReleaseUnit(string Id, string Declaration, string Pre
 
 internal sealed record GithubReleaseUnit(string Id, string Declaration, string ProductDirectory,
     string EntryPoint, string AssetPrefix, string Executable, string Editor,
-    ReleaseUnitDeclaration Source)
+    ReleaseUnitDeclaration Source, PortableAssetsQualification? Portable = null)
 {
     internal const string BuddyDestination = "github-release-prerelease";
     internal const string OfficialDestination = "github-release";
     internal const string BuildDefinition = "dotnet/github-release-assets-v1";
+    internal const string PortableDefinition = "dotnet/github-release-portable-aot-v1";
+
+    internal static readonly string[] PortableRids =
+        ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
 
     internal WindowsAssetsRecipe Native => new(AssetPrefix, Executable, Editor);
     internal string Asset(string kind, string version) => Native.Asset(kind, version);
+
+    internal static string PortableKind(string rid) => rid == "win-x64"
+        ? "portable-zip" : "portable-tar-gz";
+
+    internal ReleaseFile PortableOutput(string rid, string version)
+    {
+        ReleaseBuild build = Source.Builds.Single();
+        ReleaseOutput output = build.Outputs.Single(item => item.Id == rid);
+        string extension = output.Kind == "portable-zip" ? "zip" : "tar.gz";
+        string name = $"{AssetPrefix}-{version}-{rid}.{extension}";
+        return new(build.Id, output.Id, output.Kind, name, version, name, 0, "");
+    }
 
     internal static string Tag(ReleaseSubject subject, string version) =>
         (subject.Channel == "buddy" ? "buddy/" : "release/") + subject.Unit + "/v" + version;
@@ -91,7 +107,8 @@ internal static class ReleaseUnitCatalog
         ByDefinition("ruby/gem-v1").Select(ToRuby);
 
     internal static IEnumerable<GithubReleaseUnit> GithubReleaseUnits =>
-        ByDefinition(GithubReleaseUnit.BuildDefinition).Select(ToGithubRelease);
+        ByDefinition(GithubReleaseUnit.BuildDefinition)
+            .Concat(ByDefinition(GithubReleaseUnit.PortableDefinition)).Select(ToGithubRelease);
 
     internal static IEnumerable<BrowserStoreUnit> BrowserStoreUnits =>
         ByDefinition("node/browser-extension-v1").Select(ToBrowserStore);
@@ -325,6 +342,18 @@ internal static class ReleaseUnitCatalog
     private static GithubReleaseUnit ToGithubRelease(ReleaseUnitDeclaration decl)
     {
         ReleaseBuild build = decl.Builds.Single();
+        if (build is { Definition: GithubReleaseUnit.PortableDefinition,
+                Qualification: PortableAssetsQualification portable })
+        {
+            if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
+                build.Outputs.Length != GithubReleaseUnit.PortableRids.Length ||
+                GithubReleaseUnit.PortableRids.Any(rid => !build.Outputs.Any(output =>
+                    output.Id == rid && output.Role == "portable-package" &&
+                    output.Kind == GithubReleaseUnit.PortableKind(rid))))
+                throw new InvalidDataException("Unsupported portable GitHub Release roster.");
+            return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
+                build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);
+        }
         WindowsAssetsQualification qual = build.Qualification as WindowsAssetsQualification
             ?? throw new InvalidDataException("Missing GitHub Release qualification.");
         return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath), build.EntryPoint,

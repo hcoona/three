@@ -1,0 +1,110 @@
+name: Workflow Delivery v3 GitHub Portable Producer
+'on':
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      rid:
+        type: string
+        required: true
+      destination:
+        type: string
+        required: true
+      unit:
+        type: string
+        required: true
+      dry-run:
+        type: boolean
+        required: true
+      control-id:
+        type: string
+        required: true
+      plan-id:
+        type: string
+        required: true
+      dotnet:
+        type: string
+        required: true
+      dotnet-frameworks:
+        type: string
+        required: true
+    outputs:
+      artifact-id:
+        value: ${{ jobs.produce.outputs.artifact-id }}
+permissions: {}
+jobs:
+  produce:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      artifact-id: ${{ steps.retain.outputs.artifact-id }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Require immutable control and plan IDs
+        shell: bash
+        env:
+          CONTROL_ID: ${{ inputs.control-id }}
+          PLAN_ID: ${{ inputs.plan-id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$CONTROL_ID" =~ ^[1-9][0-9]*$ && "$PLAN_ID" =~ ^[1-9][0-9]*$ ]]
+      - name: Check out the selected revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Download control by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.control-id }}
+          path: ${{ runner.temp }}/control
+          digest-mismatch: error
+      - name: Download plan by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.plan-id }}
+          path: ${{ runner.temp }}/portable-plan
+          digest-mismatch: error
+      - name: Set up runtime tooling
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        with:
+          version: 2026.11.14
+          install: false
+          working_directory: ${{ runner.temp }}
+      - name: Install selected runtime
+        id: tools
+        working-directory: ${{ runner.temp }}
+        env:
+          DOTNET_VERSION: ${{ inputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ inputs.dotnet-frameworks }}
+        run: |
+          mise install --jobs 1 --yes "dotnet@$env:DOTNET_VERSION" "dotnet@$env:DOTNET_FRAMEWORKS_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dotnet = mise which --tool "dotnet@$env:DOTNET_VERSION" dotnet
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "DOTNET_EXECUTABLE=$dotnet" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+          Split-Path -Parent $dotnet | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
+      - name: Build and qualify the native archive
+        env:
+          DESTINATION: ${{ inputs.destination }}
+          UNIT: ${{ inputs.unit }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          RID: ${{ inputs.rid }}
+        run: |
+          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-produce $env:RID
+          exit $LASTEXITCODE
+      - name: Retain the qualified original and its result
+        id: retain
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-portable-${{ inputs.rid }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/portable-part
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false

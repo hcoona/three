@@ -1,0 +1,23 @@
+name: Verify Delivery V3 portable archives
+'on':
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/workflow-delivery-v3-github-*.yml'
+      - '.github/workflows/verify-delivery-portable-archives.yml'
+      - 'src/private/app/workflow-delivery/**'
+      - 'tests/private/app/workflow-delivery/fixtures/products/workflow-delivery-portable-fixture/**'
+      - 'Directory.Build.*'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - 'mise.lock'
+      - 'mise.toml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    uses: ./.github/workflows/workflow-delivery-v3-github-release-preparation.yml
+    with:
+      destination: github-release
+      unit: workflow-delivery-portable-fixture
+      dry-run: true

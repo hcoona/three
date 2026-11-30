@@ -30,81 +30,13 @@ env:
   DRY_RUN: ${{ inputs.dry-run }}
 jobs:
   prepare:
-    runs-on: windows-latest
-    timeout-minutes: 90
     permissions:
       contents: read
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - name: Check out exact source without credentials
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Read committed tool versions
-        id: tools
-        run: |
-          $versions = python eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $versions | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
-      - name: Prepare runtime without product execution
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
-        with:
-          version: 2026.11.14
-          install: false
-          working_directory: ${{ runner.temp }}
-      - name: Install selected runtime
-        env:
-          DOTNET_VERSION: ${{ steps.tools.outputs.dotnet }}
-          DOTNET_FRAMEWORKS_VERSION: ${{ steps.tools.outputs.dotnet-frameworks }}
-        run: |
-          mise install --jobs 1 --yes "dotnet@$env:DOTNET_VERSION" "dotnet@$env:DOTNET_FRAMEWORKS_VERSION"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $dotnet = mise which --tool "dotnet@$env:DOTNET_VERSION" dotnet
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "DOTNET_EXECUTABLE=$dotnet" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
-          Split-Path -Parent $dotnet | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
-        working-directory: ${{ runner.temp }}
-      - name: Build complete control before product execution
-        run: |
-          & $env:DOTNET_EXECUTABLE build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$env:RUNNER_TEMP/control"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release request
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Retain actual control results
-        id: control
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: github-release-control-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/control
-          if-no-files-found: error
-          retention-days: 45
-          overwrite: false
-      - name: Build once and qualify installer and portable package
-        run: |
-          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release prepare-github-release "$env:RUNNER_TEMP/prepared/request.json" > "$env:RUNNER_TEMP/prepared/preparation.json"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release originals
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Retain actual prepared results
-        id: retain
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: github-release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/prepared
-          if-no-files-found: error
-          retention-days: 45
-          overwrite: false
-    outputs:
-      control-id: ${{ steps.control.outputs.artifact-id }}
-      dotnet: ${{ steps.tools.outputs.dotnet }}
-      dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
-      preparation-id: ${{ steps.retain.outputs.artifact-id }}
+    uses: ./.github/workflows/workflow-delivery-v3-github-release-preparation.yml
+    with:
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
   observe:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

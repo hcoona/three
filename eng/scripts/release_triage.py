@@ -50,6 +50,7 @@ NON_RELEASE_PUBLIC_DIRS = {
 }
 KINDS = {
     "dotnet/github-release-assets-v1": "github-release",
+    "dotnet/github-release-portable-aot-v1": "github-release",
     "node/browser-extension-v1": "browser-store",
     "node/npm-package-v1": "npm",
     "dotnet/nuget-package-v1": "nuget",

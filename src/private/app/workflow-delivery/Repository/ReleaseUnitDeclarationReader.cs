@@ -10,6 +10,7 @@ internal sealed record ReleaseOutput(string Id, string Role, string Kind);
 [JsonDerivedType(typeof(PythonQualification), "python")]
 [JsonDerivedType(typeof(RubyQualification), "ruby")]
 [JsonDerivedType(typeof(WindowsAssetsQualification), "windows-assets")]
+[JsonDerivedType(typeof(PortableAssetsQualification), "portable-assets")]
 [JsonDerivedType(typeof(BrowserExtensionQualification), "browser-extension")]
 [JsonDerivedType(typeof(InventoryQualification), "unregistered")]
 internal abstract record BuildQualification;
@@ -22,6 +23,8 @@ internal sealed record RubyQualification(string Probe, string? Require, bool Nbg
     bool LockedBundle, bool RSpec, string[] Dependencies) : BuildQualification;
 internal sealed record WindowsAssetsQualification(string AssetPrefix, string Executable,
     string Editor) : BuildQualification;
+internal sealed record PortableAssetsQualification(string AssetPrefix, string Executable,
+    string[] Payload, string[] LinuxPayload, int SmokeExitCode) : BuildQualification;
 internal sealed record BrowserExtensionQualification(string ManifestName) : BuildQualification;
 // Unknown definitions can be inventoried for comparison; they are not executable recipes.
 internal sealed record InventoryQualification(
@@ -137,6 +140,19 @@ internal static class ReleaseUnitDeclarationReader
                 return new WindowsAssetsQualification(
                     Required("asset-prefix"), Required("executable"),
                     Required("editor"));
+            case "dotnet/github-release-portable-aot-v1":
+                Only("asset-prefix", "executable", "payload", "linux-payload", "smoke-exit-code");
+                string[] payload = Paths("payload");
+                string[] linuxPayload = Paths("linux-payload");
+                if (payload.Length == 0 || payload.Concat(linuxPayload)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).Count() !=
+                        payload.Length + linuxPayload.Length ||
+                    !int.TryParse(Optional("smoke-exit-code") ?? "0",
+                        System.Globalization.CultureInfo.InvariantCulture, out int exitCode) ||
+                    exitCode is < 0 or > 125)
+                    throw new InvalidDataException("Invalid portable archive qualification.");
+                return new PortableAssetsQualification(Identity(map["asset-prefix"]),
+                    Identity(map["executable"]), payload, linuxPayload, exitCode);
             case "node/browser-extension-v1":
                 Only("manifest-name");
                 return new BrowserExtensionQualification(Required("manifest-name"));
@@ -168,6 +184,8 @@ internal static class ReleaseUnitDeclarationReader
             map.TryGetValue(key, out object? value) && Boolean(value, definition);
         string[] Strings(string key) => map.TryGetValue(key, out object? value)
             ? [.. Sequence(value).Select(Text)] : [];
+        string[] Paths(string key) => [.. Strings(key)
+            .Select(path => RelativePath(path, allowDirectoryRoot: false))];
     }
 
     private static Dictionary<string, object?> MappingWithOptional(object? node, string context,

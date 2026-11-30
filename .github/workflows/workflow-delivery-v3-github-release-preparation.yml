@@ -1,0 +1,342 @@
+name: Workflow Delivery v3 GitHub Release Preparation
+'on':
+  workflow_call:
+    inputs:
+      destination:
+        type: string
+        required: true
+      unit:
+        type: string
+        required: true
+      dry-run:
+        type: boolean
+        required: true
+    outputs:
+      control-id:
+        value: ${{ jobs.prepare.outputs.control-id }}
+      preparation-id:
+        value: ${{ jobs.qualified.outputs.preparation-id }}
+      dotnet:
+        value: ${{ jobs.prepare.outputs.dotnet }}
+      dotnet-frameworks:
+        value: ${{ jobs.prepare.outputs.dotnet-frameworks }}
+permissions: {}
+defaults:
+  run:
+    shell: bash
+env:
+  DESTINATION: ${{ inputs.destination }}
+  UNIT: ${{ inputs.unit }}
+  DRY_RUN: ${{ inputs.dry-run }}
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out exact source without credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read committed tool versions
+        id: tools
+        run: |
+          $versions = python eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $versions | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
+      - name: Prepare runtime without product execution
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        with:
+          version: 2026.11.14
+          install: false
+          working_directory: ${{ runner.temp }}
+      - name: Install selected runtime
+        env:
+          DOTNET_VERSION: ${{ steps.tools.outputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ steps.tools.outputs.dotnet-frameworks }}
+        run: |
+          mise install --jobs 1 --yes "dotnet@$env:DOTNET_VERSION" "dotnet@$env:DOTNET_FRAMEWORKS_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $dotnet = mise which --tool "dotnet@$env:DOTNET_VERSION" dotnet
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "DOTNET_EXECUTABLE=$dotnet" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+          Split-Path -Parent $dotnet | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
+        working-directory: ${{ runner.temp }}
+      - name: Build complete control before product execution
+        run: |
+          & $env:DOTNET_EXECUTABLE build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$env:RUNNER_TEMP/control"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release request
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain actual control results
+        id: control
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/control
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+      - name: Plan multi-runner preparation when declared
+        id: plan
+        run: |
+          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-plan
+          exit $LASTEXITCODE
+      - name: Retain the bound portable plan
+        id: plan-packet
+        if: steps.plan.outputs.portable == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-portable-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/portable-plan
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+      - name: Build once and qualify installer and portable package
+        if: steps.plan.outputs.portable == 'false'
+        run: |
+          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release prepare-github-release "$env:RUNNER_TEMP/prepared/request.json" > "$env:RUNNER_TEMP/prepared/preparation.json"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release originals
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain actual prepared results
+        id: retain
+        if: always() && steps.plan.outputs.portable != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prepared
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+    outputs:
+      control-id: ${{ steps.control.outputs.artifact-id }}
+      dotnet: ${{ steps.tools.outputs.dotnet }}
+      dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
+      preparation-id: ${{ steps.retain.outputs.artifact-id }}
+      portable: ${{ steps.plan.outputs.portable }}
+      plan-id: ${{ steps.plan-packet.outputs.artifact-id }}
+  portable-linux-x64:
+    needs: prepare
+    if: needs.prepare.outputs.portable == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
+    with:
+      runner: ubuntu-24.04
+      rid: linux-x64
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
+      control-id: ${{ needs.prepare.outputs.control-id }}
+      plan-id: ${{ needs.prepare.outputs.plan-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
+  portable-linux-arm64:
+    needs: prepare
+    if: needs.prepare.outputs.portable == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
+    with:
+      runner: ubuntu-24.04-arm
+      rid: linux-arm64
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
+      control-id: ${{ needs.prepare.outputs.control-id }}
+      plan-id: ${{ needs.prepare.outputs.plan-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
+  portable-win-x64:
+    needs: prepare
+    if: needs.prepare.outputs.portable == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
+    with:
+      runner: windows-latest
+      rid: win-x64
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
+      control-id: ${{ needs.prepare.outputs.control-id }}
+      plan-id: ${{ needs.prepare.outputs.plan-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
+  portable-osx-x64:
+    needs: prepare
+    if: needs.prepare.outputs.portable == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
+    with:
+      runner: macos-15-intel
+      rid: osx-x64
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
+      control-id: ${{ needs.prepare.outputs.control-id }}
+      plan-id: ${{ needs.prepare.outputs.plan-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
+  portable-osx-arm64:
+    needs: prepare
+    if: needs.prepare.outputs.portable == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
+    with:
+      runner: macos-15
+      rid: osx-arm64
+      destination: ${{ inputs.destination }}
+      unit: ${{ inputs.unit }}
+      dry-run: ${{ inputs.dry-run }}
+      control-id: ${{ needs.prepare.outputs.control-id }}
+      plan-id: ${{ needs.prepare.outputs.plan-id }}
+      dotnet: ${{ needs.prepare.outputs.dotnet }}
+      dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
+  portable-join:
+    needs:
+      - prepare
+      - portable-linux-x64
+      - portable-linux-arm64
+      - portable-win-x64
+      - portable-osx-x64
+      - portable-osx-arm64
+    if: needs.prepare.outputs.portable == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      preparation-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - name: Require immutable control, plan and producer artifact IDs
+        env:
+          CONTROL_ID: ${{ needs.prepare.outputs.control-id }}
+          PLAN_ID: ${{ needs.prepare.outputs.plan-id }}
+          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
+          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
+          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
+          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
+          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
+        run: |
+          set -Eeuo pipefail
+          for id in "$CONTROL_ID" "$PLAN_ID" "$PART_LINUX_X64" "$PART_LINUX_ARM64" \
+            "$PART_WIN_X64" "$PART_OSX_X64" "$PART_OSX_ARM64"; do
+            [[ "$id" =~ ^[1-9][0-9]*$ ]] || exit 1
+          done
+      - name: Download selected control by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.control-id }}
+          path: ${{ runner.temp }}/control
+          digest-mismatch: error
+      - name: Download bound plan by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.plan-id }}
+          path: ${{ runner.temp }}/portable-plan
+          digest-mismatch: error
+      - name: Download linux-x64 evidence by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.portable-linux-x64.outputs.artifact-id }}
+          path: ${{ runner.temp }}/portable-parts/linux-x64
+          digest-mismatch: error
+      - name: Download linux-arm64 evidence by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
+          path: ${{ runner.temp }}/portable-parts/linux-arm64
+          digest-mismatch: error
+      - name: Download win-x64 evidence by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.portable-win-x64.outputs.artifact-id }}
+          path: ${{ runner.temp }}/portable-parts/win-x64
+          digest-mismatch: error
+      - name: Download osx-x64 evidence by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.portable-osx-x64.outputs.artifact-id }}
+          path: ${{ runner.temp }}/portable-parts/osx-x64
+          digest-mismatch: error
+      - name: Download osx-arm64 evidence by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6df33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
+          path: ${{ runner.temp }}/portable-parts/osx-arm64
+          digest-mismatch: error
+      - name: Prepare runtime without product execution
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        with:
+          version: 2026.11.14
+          install: false
+          working_directory: ${{ runner.temp }}
+      - name: Install selected runtime
+        env:
+          DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
+        run: |
+          set -Eeuo pipefail
+          mise install --jobs 1 --yes "dotnet@$DOTNET_VERSION" "dotnet@$DOTNET_FRAMEWORKS_VERSION"
+          {
+            printf 'DOTNET_VERSION=%s\n' "$DOTNET_VERSION"
+            printf 'DOTNET_EXECUTABLE=%s\n' "$(mise which --tool "dotnet@$DOTNET_VERSION" dotnet)"
+          } >> "$GITHUB_ENV"
+        working-directory: ${{ runner.temp }}
+      - name: Join and qualify all five originals
+        env:
+          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
+          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
+          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
+          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
+          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
+        run: |
+          set -Eeuo pipefail
+          "$DOTNET_EXECUTABLE" "$RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-join
+      - name: Retain the exact joined preparation
+        id: retain
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: github-release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prepared
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+  qualified:
+    runs-on: ubuntu-24.04
+    needs: [prepare, portable-join]
+    if: >-
+      always() && !cancelled() && needs.prepare.result == 'success' &&
+      (needs.prepare.outputs.portable == 'false' || needs.portable-join.result == 'success')
+    outputs:
+      preparation-id: ${{ steps.ids.outputs.preparation-id }}
+    steps:
+      - name: Require exact preparation artifact
+        id: ids
+        env:
+          CONTROL_ID: ${{ needs.prepare.outputs.control-id }}
+          ARTIFACT_ID: ${{ needs.prepare.outputs.portable == 'true' && needs.portable-join.outputs.preparation-id || needs.prepare.outputs.preparation-id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$CONTROL_ID" =~ ^[1-9][0-9]*$ ]]
+          printf 'preparation-id=%s\n' "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
+  require-preparation:
+    runs-on: ubuntu-24.04
+    needs: qualified
+    if: always()
+    steps:
+      - name: Fail if no complete preparation was produced
+        env:
+          QUALIFIED: ${{ needs.qualified.result }}
+        run: test "$QUALIFIED" = success
