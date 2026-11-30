@@ -223,6 +223,11 @@ if ($exit -ne 0) {
 }
 Write-Information ("Publish done in {0}s" -f [Math]::Round($stopwatch.Elapsed.TotalSeconds, 2))
 
+# Stage the same user documentation for the portable ZIP and installer.
+foreach ($name in @('README.md', 'CHANGELOG.md', 'LICENSE', 'LICENSE.GPL3.txt', 'LICENSE.MIT.txt', 'THIRD-PARTY-NOTICES.TXT')) {
+    Copy-Item -LiteralPath (Join-Path $repoRoot $name) -Destination (Join-Path $publishDir $name) -Force -ErrorAction Stop
+}
+
 # Generate SBOM via CycloneDX (shared helper)
 $cycloneStartedAt = Get-Date
 $cycloneStopwatch = $null

@@ -38,7 +38,7 @@ AppUpdatesURL={#MyAppURL}
 DefaultDirName={autopf64}\ImageOcclusionEditor
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
-LicenseFile={#ProjectDirWithBackslash}LICENSE.GPL3.txt
+LicenseFile={#PublishDirWithBackslash}LICENSE.GPL3.txt
 OutputBaseFilename=ImageOcclusionEditorWinUI3_Setup
 SetupIconFile={#ProjectDirWithBackslash}imageocclusioneditor.ico
 Compression=lzma
@@ -62,12 +62,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#PublishDirWithBackslash}*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Icon file
 Source: "{#ProjectDirWithBackslash}imageocclusioneditor.ico"; DestDir: "{app}"; Flags: ignoreversion
-; Documentation
-Source: "{#ProjectDirWithBackslash}README.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ProjectDirWithBackslash}LICENSE"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ProjectDirWithBackslash}LICENSE.GPL3.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ProjectDirWithBackslash}LICENSE.MIT.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#ProjectDirWithBackslash}THIRD-PARTY-NOTICES.TXT"; DestDir: "{app}"; Flags: ignoreversion
 ; Templates (optional)
 Source: "{#ProjectDirWithBackslash}Resources\Template_IIOT.txt"; DestDir: "{app}\Templates"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#ProjectDirWithBackslash}Resources\Template_IIOTT.txt"; DestDir: "{app}\Templates"; Flags: ignoreversion skipifsourcedoesntexist

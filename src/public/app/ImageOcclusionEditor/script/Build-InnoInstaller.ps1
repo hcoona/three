@@ -311,14 +311,8 @@ Write-Status 'Building installer with Inno Setup...' 'Info'
 # Ensure output directory exists
 if (-not (Test-Path -LiteralPath $InstallerOutputPath)) { New-Item -ItemType Directory -Force -Path $InstallerOutputPath | Out-Null }
 
-$requiredInnoInputs = @(
-    (Join-Path $ProjectDir 'imageocclusioneditor.ico'),
-    (Join-Path $ProjectDir 'README.md'),
-    (Join-Path $ProjectDir 'LICENSE'),
-    (Join-Path $ProjectDir 'LICENSE.GPL3.txt'),
-    (Join-Path $ProjectDir 'LICENSE.MIT.txt'),
-    (Join-Path $ProjectDir 'THIRD-PARTY-NOTICES.TXT')
-)
+$requiredInnoInputs = @((Join-Path $ProjectDir 'imageocclusioneditor.ico'))
+$requiredPublishDocuments = @('README.md', 'CHANGELOG.md', 'LICENSE', 'LICENSE.GPL3.txt', 'LICENSE.MIT.txt', 'THIRD-PARTY-NOTICES.TXT')
 
 # Stage Inno inputs outside the validation worktree so ISCC consumes short, deterministic paths.
 $stagingStartedAt = Get-Date
@@ -339,6 +333,12 @@ try {
         }
     }
 
+    foreach ($name in $requiredPublishDocuments) {
+        if (-not (Test-Path -LiteralPath (Join-Path $PublishOutputPath $name) -PathType Leaf)) {
+            throw "Required published document not found: $name"
+        }
+    }
+
     $publishItems = @(Get-ChildItem -LiteralPath $PublishOutputPath -Force -ErrorAction Stop)
     if ($publishItems.Count -eq 0) {
         throw "Publish output is empty: $PublishOutputPath"
@@ -349,11 +349,6 @@ try {
 
     $projectAssetRelativePaths = @(
         'imageocclusioneditor.ico',
-        'README.md',
-        'LICENSE',
-        'LICENSE.GPL3.txt',
-        'LICENSE.MIT.txt',
-        'THIRD-PARTY-NOTICES.TXT',
         'Resources/Template_IIOT.txt',
         'Resources/Template_IIOTT.txt'
     )
