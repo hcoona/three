@@ -8,8 +8,8 @@ for when a grant is needed and how it ends.
 
 ### Align application target frameworks to .NET 11
 
-- **Work carrier:** Authorization pull request and linked implementation pull
-  requests.
+- **Work carrier:** [PR #2110](https://github.com/hcoona/three/pull/2110) and
+  linked implementation pull requests.
 - **Accepted inputs and scope:** Use the shared .NET 11 target framework for
   repository applications and their supporting projects, retaining Windows
   platform version qualifiers where required. Update affected build, test, and
