@@ -27,7 +27,7 @@ The model job installs pinned TLAPS, runs SANY on the proof modules and uses a
 fresh strict proof cache. The scalar job builds PAL-CS from a fixed commit,
 checks translation diagnostics and verifies exactly the two expected generated
 modules with the pinned F\*/Pulse release. Either job can run on its own.
-The trace suite needs Git, .NET, Python, Java and the repository's locked TLC.
+The trace suite needs Git, .NET, Python 3.11 or newer, Java and the repository's locked TLC.
 
 To rerun the seven finite safety and liveness configurations:
 

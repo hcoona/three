@@ -1,8 +1,13 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Capture workspace observations from Git, SQLite and evaluator processes."""
 
 import argparse
 import json
 import os
+import shlex
 import shutil
 import socket
 import sqlite3
@@ -76,7 +81,10 @@ class _Run:
         self.run_id = self.target.split("/")[-2]
         proxy = root / "bin"
         proxy.mkdir()
-        (proxy / "git").symlink_to(HERE / "git_proxy.py")
+        launcher = proxy / "git"
+        command = shlex.join([sys.executable, str(HERE / "git_proxy.py")])
+        launcher.write_text(f'#!/bin/sh\nexec {command} "$@"\n')
+        launcher.chmod(0o700)
         self.observed_env = dict(
             self.env,
             PATH=str(proxy) + os.pathsep + self.env["PATH"],

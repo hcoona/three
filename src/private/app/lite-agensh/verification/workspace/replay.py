@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Check a finite workspace NDJSON trace with the repository's locked TLC."""
 
 import argparse

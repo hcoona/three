@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Pause real Git ref updates at observable transaction boundaries on Linux."""
 
 import json

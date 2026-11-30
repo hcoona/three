@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Replay the five observed cases and controls derived from those same bytes."""
 
 import argparse
