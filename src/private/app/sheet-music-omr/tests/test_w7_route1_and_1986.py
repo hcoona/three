@@ -772,16 +772,23 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
     r_fd, w_fd = os.pipe()
     os.set_blocking(r_fd, False)
     seen_before_crop2: list[bytes] = []
+    seen_before_replace: list[bytes] = []
     calls = 0
 
     def _fake_gen(*_args: object, **_kwargs: object) -> list[BeamCandidate]:
         nonlocal calls
         calls += 1
-        # Crop 0 fails 1 attempt, then Crop 1 starts on call 2: unit "0\n"
-        # MUST already be readable in the pipe before Crop 1 generates!
         if calls == 2:  # noqa: PLR2004
             seen_before_crop2.append(os.read(r_fd, 64))
         return [BeamCandidate(-1.0, ["invalid"])]
+
+    path_cls = type(tmp_path)
+    orig_replace = path_cls.replace
+
+    def _spy_replace(self_p: Path, target_p: Path) -> Path:
+        if target_p == out_j:
+            seen_before_replace.append(os.read(r_fd, 64))
+        return orig_replace(self_p, target_p)
 
     try:
         with (
@@ -798,6 +805,7 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
                 "_generate_arm_a_beams",
                 side_effect=_fake_gen,
             ),
+            patch.object(path_cls, "replace", _spy_replace),
         ):
             slice_b_worker._run_infer_recognizer(  # noqa: SLF001
                 {
@@ -840,4 +848,5 @@ def test_worker_heartbeat_per_system_emits_each_crop_unit(
     finally:
         os.close(r_fd)
     assert seen_before_crop2 == [b"0\n"]
-    assert rem == "1\n2\n"
+    assert seen_before_replace == [b"1\n"]
+    assert rem == "2\n"

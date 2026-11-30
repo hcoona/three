@@ -1280,7 +1280,34 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
 
     pieces_cfg = cast("list[dict[str, Any]]", cfg["pieces"])
     per_system_hb = bool(cfg.get("heartbeat_per_system", False))
+    total_hb_units = sum(
+        (
+            max(1, len(cast("list[Any]", p["crops"])))
+            if per_system_hb
+            else len(
+                {
+                    int(x)
+                    for x in (
+                        cast("list[int] | None", p.get("expected_pages"))
+                        or [int(c["page_index"]) for c in p["crops"]]
+                    )
+                }
+            )
+        )
+        for p in pieces_cfg
+    )
     page_counter = 0
+    deferred_final_hb: int | None = None
+
+    def _emit_hb_unit() -> None:
+        nonlocal page_counter, deferred_final_hb
+        if heartbeat_fd is not None:
+            if page_counter + 1 == total_hb_units:
+                deferred_final_hb = page_counter
+            else:
+                os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
+        page_counter += 1
+
     pieces_out: dict[str, object] = {}
     for p_cfg in pieces_cfg:
         gid = str(p_cfg["gold_id"])
@@ -1300,9 +1327,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             }
             empty_units = 1 if per_system_hb else len(pages_in_piece)
             for _ in range(empty_units):
-                if heartbeat_fd is not None:
-                    os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
-                page_counter += 1
+                _emit_hb_unit()
             continue
         coords = [
             (int(c["page_index"]), int(c["page_system_index"]))
@@ -1320,28 +1345,17 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             _emitted: set[int] = emitted_units,
             _all_pages: list[int] = pages_in_piece,
         ) -> list[BeamCandidate]:
-            nonlocal page_counter
             if per_system_hb:
                 for earlier_s in range(sys_i):
                     if earlier_s not in _emitted:
                         _emitted.add(earlier_s)
-                        if heartbeat_fd is not None:
-                            os.write(
-                                heartbeat_fd,
-                                f"{page_counter}\n".encode("ascii"),
-                            )
-                        page_counter += 1
+                        _emit_hb_unit()
             else:
                 pg = _coords[sys_i][0]
                 for earlier_pg in _all_pages:
                     if earlier_pg < pg and earlier_pg not in _emitted:
                         _emitted.add(earlier_pg)
-                        if heartbeat_fd is not None:
-                            os.write(
-                                heartbeat_fd,
-                                f"{page_counter}\n".encode("ascii"),
-                            )
-                        page_counter += 1
+                        _emit_hb_unit()
             with Image.open(_paths[sys_i]) as raw_im:
                 rgb = raw_im.convert("RGB")
             return gen_fn_for_crop(rgb, prompt, carry_toks)
@@ -1358,9 +1372,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
         for u_id in tail_units:
             if u_id not in emitted_units:
                 emitted_units.add(u_id)
-                if heartbeat_fd is not None:
-                    os.write(heartbeat_fd, f"{page_counter}\n".encode("ascii"))
-                page_counter += 1
+                _emit_hb_unit()
         pieces_out[gid] = {
             "gold_id": gid,
             "conditioning": decoded.conditioning,
@@ -1404,6 +1416,14 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
         stream.flush()
         os.fsync(stream.fileno())
     tmp_p.replace(out_p)
+    model = None
+    import gc  # noqa: PLC0415
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    if heartbeat_fd is not None and deferred_final_hb is not None:
+        os.write(heartbeat_fd, f"{deferred_final_hb}\n".encode("ascii"))
     return out_payload
 
 
@@ -1570,26 +1590,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         heartbeat_fd = os.dup(1)
         with Path(os.devnull).open("wb") as sink:
             os.dup2(sink.fileno(), 1)
-    cfg = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-    task = str(cfg["task"])
-    if task == "train_arm_a":
-        _run_train_arm_a(cfg)
-    elif task == "train_arm_b":
-        _run_train_arm_b(cfg)
-    elif task == "train_detector":
-        _run_train_detector(cfg)
-    elif task == "infer_detector":
-        _run_infer_detector(cfg, heartbeat_fd)
-    elif task == "infer_recognizer":
-        _run_infer_recognizer(cfg, heartbeat_fd)
-    elif task == "train_replay_branch":
-        res = _run_replay_branch(cfg)
-        Path(str(cfg["output_json"])).write_text(
-            json.dumps(res, indent=2) + "\n", encoding="utf-8"
-        )
-    else:
-        msg = f"unknown Slice B worker task: {task!r}"
-        raise ValueError(msg)
+    try:
+        cfg = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+        task = str(cfg["task"])
+        if task == "train_arm_a":
+            _run_train_arm_a(cfg)
+        elif task == "train_arm_b":
+            _run_train_arm_b(cfg)
+        elif task == "train_detector":
+            _run_train_detector(cfg)
+        elif task == "infer_detector":
+            _run_infer_detector(cfg, heartbeat_fd)
+        elif task == "infer_recognizer":
+            _run_infer_recognizer(cfg, heartbeat_fd)
+        elif task == "train_replay_branch":
+            res = _run_replay_branch(cfg)
+            Path(str(cfg["output_json"])).write_text(
+                json.dumps(res, indent=2) + "\n", encoding="utf-8"
+            )
+        else:
+            msg = f"unknown Slice B worker task: {task!r}"
+            raise ValueError(msg)
+    finally:
+        if heartbeat_fd is not None:
+            os.close(heartbeat_fd)
     return 0
 
 
