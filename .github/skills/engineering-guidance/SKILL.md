@@ -13,7 +13,7 @@ Choose the sections needed by the decision:
 
 - [Design](../../../docs/engineering/engineering-principles.md#design): assumptions, dependency responsibilities, abstractions, failure behavior and architecture views.
 - [Security](../../../docs/engineering/engineering-principles.md#security): threats, trust boundaries, mitigation cost and bounded recovery.
-- [Testing](../../../docs/engineering/engineering-principles.md#testing): scenario coverage, core/contract tests and sufficient evidence.
+- [Testing](../../../docs/engineering/engineering-principles.md#testing): scenario coverage, core/contract tests, formal-to-code alignment and sufficient evidence.
 
 A decision may need more than one section; load the applicable combination.
 

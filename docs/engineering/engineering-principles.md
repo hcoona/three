@@ -132,6 +132,47 @@ authorization or accepted protocols. Evidence depth should reflect the decision,
 credible failure and cost, rather than an arbitrary unit-test count or coverage
 target.
 
+### Formal Modeling and Implementation Alignment
+
+Choose formal methods by the hazard they actually prevent rather than treating
+deductive code proofs as a uniform ladder for every component. Reserve
+code-level deductive verification and machine-arithmetic proofs for compact,
+self-contained algorithms, memory invariants or numeric-overflow boundaries
+where the verified body owns the risk. Use finite-state model checking for
+protocols, concurrency, failure windows and cross-layer consistency; reserve
+deductive model-level refinement proofs for durable core protocols whose change
+rate and risk justify their ongoing proof-maintenance cost.
+
+Bridge formal models to running implementations at observable boundaries rather
+than reshaping production code around a proof or instrumentation tool:
+
+- **Deterministic decisions and projections:** Prefer oracle conformance.
+  Generate expected outcomes directly from the locked model checker and compare
+  them against the real implementation in ordinary tests across C#, Python or
+  JavaScript/TypeScript.
+- **Stateful, cross-store, multi-process or asynchronous protocols:** Prefer
+  non-invasive boundary trace validation. Capture actual committed state and
+  external wire or process observations without production trace callbacks or
+  custom source-instrumentation harnesses, then replay those finite traces
+  against the unmodified formal model.
+
+Do not extract trivial scalar wrappers, register database callbacks or maintain
+bespoke source-to-model translators merely to push a thin slice of
+orchestration code through a code-level prover while leaving governing
+transaction boundaries, queries, lock order or recovery sequences unverified.
+Prefer lightweight, language-agnostic verification built on the repository's
+locked toolchains ([workspaces](workspaces.md#tla)) over single-language
+instrumentation frameworks or unpinned pre-alpha orchestrators.
+
+A passing model or happy-path trace does not establish general implementation
+equivalence. Pair positive model and trace checks with deliberate semantic
+negative controls that must be rejected, explicit incomplete-evidence
+classification for truncated or missing observations, calibration of any
+passive write or guard observer, and real code-mutation checks when introducing
+or revising a validator to confirm it rejects a broken implementation. Keep
+finite bounds, tested topologies, fairness assumptions and trusted adapters
+explicit rather than collapsing distinct checks into one generic verified claim.
+
 ## Source
 
 Adapted from the three engineering sections introduced by upstream PR #37 at
@@ -140,7 +181,9 @@ Adapted from the three engineering sections introduced by upstream PR #37 at
 and [test design and evidence selection][testing-source]. Monorepo adaptations
 replace authentication-specific dependencies, scenarios and outcome examples
 with each project's accepted counterparts; they do not import the source
-product's scope, threat model or release gates. The source
+product's scope, threat model or release gates. The
+[formal modeling and implementation alignment](#formal-modeling-and-implementation-alignment)
+subsection is a repository-authored addition. The source
 [copyright and MIT notice](../governance/reference-license.txt) is retained.
 
 [design-source]: https://github.com/hcoona/microsoft-authentication-cli/blob/f2e36bbccbda134ed8aa21f783cd76a9cdbeaf64/docs/architecture/overview.md#design-principles
