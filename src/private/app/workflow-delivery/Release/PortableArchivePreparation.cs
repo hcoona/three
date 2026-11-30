@@ -68,18 +68,39 @@ internal static class PortableArchivePreparation
         ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         var qualification = new ReleaseQualification(async (command, cancellation) =>
         {
-            NativeCommandResult result = await NativeProcess.ExecuteAsync(command, cancellation);
-            if (rid == "osx-x64" && (!result.Succeeded || result.Error is not null))
+            if (rid != "osx-x64")
+                return await NativeProcess.ExecuteAsync(command, cancellation);
+            string classicLog = Path.Combine(scratch, "classic-linker.log");
+            var classic = command with
             {
-                Console.Error.WriteLine($"Intel macOS diagnostic exit {result.ExitCode}: {result.Error}");
-                foreach (string line in result.Stdout.Split('\n').TakeLast(40))
-                    Console.Error.WriteLine(line);
-                foreach (string line in result.Stderr.Split('\n').TakeLast(40))
-                    Console.Error.WriteLine(line);
-            }
+                Arguments = [.. command.Arguments, $"-flp:LogFile={classicLog};Verbosity=normal"],
+            };
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(classic, cancellation);
+            if (result.Succeeded && result.Error is null)
+                return result;
+            ShowLinkerDiagnostics(classicLog, result);
+            string defaultLog = Path.Combine(scratch, "default-linker.log");
+            var withDefaultLinker = command with
+            {
+                Arguments = [.. command.Arguments, "-p:UseLdClassicXCodeLinker=false",
+                    $"-flp:LogFile={defaultLog};Verbosity=normal"],
+            };
+            result = await NativeProcess.ExecuteAsync(withDefaultLinker, cancellation);
+            ShowLinkerDiagnostics(defaultLog, result);
             return result;
         }, token);
-        string product = Path.Combine(checkout, unit.ProductDirectory);
+
+        static void ShowLinkerDiagnostics(string log, NativeCommandResult result)
+        {
+            Console.Error.WriteLine($"{Path.GetFileName(log)} diagnostic exit {result.ExitCode}: {result.Error}");
+            if (!File.Exists(log))
+                return;
+            foreach (string line in File.ReadLines(log).Where(line =>
+                         line.Contains("error", StringComparison.OrdinalIgnoreCase) ||
+                         line.Contains("ld:", StringComparison.OrdinalIgnoreCase) ||
+                         line.Contains("Killed", StringComparison.OrdinalIgnoreCase)).TakeLast(20))
+                Console.Error.WriteLine(line);
+        }
         string published = Directory.CreateDirectory(Path.Combine(scratch, "publish")).FullName;
         string stage = Directory.CreateDirectory(Path.Combine(scratch, "stage")).FullName;
         string archive = Path.Combine(originals, output.Name);
