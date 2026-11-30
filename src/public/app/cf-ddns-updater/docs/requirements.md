@@ -150,7 +150,11 @@ NativeAOT publishing is required for:
 - Linux x64
 - Windows x64
 
-The project should be structured so the application can be published as a standalone executable for each target runtime.
+The executable is published as a standalone NativeAOT archive for each supported
+target. The release also provides build-only NativeAOT archives for Linux ARM64,
+Apple Silicon macOS and Intel macOS. The build-only archives receive standard
+archive qualification and carry no product runtime or deployment support
+commitment.
 
 ## Deployment Artifacts
 

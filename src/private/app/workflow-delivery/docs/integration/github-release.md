@@ -8,12 +8,15 @@ and authority of the integration contracts.
 
 ## Concrete GitHub Release Integration
 
-This contract selects one registered release unit, `image-occlusion-editor`
+The installer recipe selects the registered release unit `image-occlusion-editor`
 ([declaration](../../../../../public/app/ImageOcclusionEditor/workflow-delivery.release-unit.yml)).
 Its one build `windows-app` (definition `dotnet/github-release-assets-v1`)
 declares two outputs: the `installer` primary package (`inno-installer`) and
-the `portable` package (`portable-zip`). The [portable NativeAOT recipe](#portable-nativeaot-preparation) has a
-separate qualification path. Public unit admission requires its own review.
+the `portable` package (`portable-zip`).
+[`cf-ddns-updater`](../../../../../public/app/cf-ddns-updater/workflow-delivery.release-unit.yml)
+uses the [portable NativeAOT recipe](#portable-nativeaot-preparation) and
+declares the Official channel. Its two Linux archives also include the
+product's systemd examples.
 
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:

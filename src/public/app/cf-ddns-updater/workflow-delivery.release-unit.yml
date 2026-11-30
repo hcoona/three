@@ -1,0 +1,29 @@
+schema: workflow-delivery/v3/release-unit
+release-unit: cf-ddns-updater
+channels: [official]
+builds:
+  - id: portable
+    definition: dotnet/github-release-portable-aot-v1
+    entry-point: CfDdnsUpdater.csproj
+    outputs:
+      - { id: linux-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: linux-arm64, role: portable-package, kind: portable-tar-gz }
+      - { id: win-x64, role: portable-package, kind: portable-zip }
+      - { id: osx-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: osx-arm64, role: portable-package, kind: portable-tar-gz }
+    qualification:
+      asset-prefix: cf-ddns-updater
+      executable: cf-ddns-updater
+      payload:
+        - README.md
+        - CHANGELOG.md
+        - LICENSE
+        - COPYING
+        - COPYING.LESSER
+        - LGPL-3.0-linking-exception.txt
+        - THIRD-PARTY-NOTICES.TXT
+      linux-payload:
+        - docs/systemd/cf-ddns-updater.env.example
+        - docs/systemd/cf-ddns-updater.service.example
+        - docs/systemd/cf-ddns-updater.timer.example
+      smoke-exit-code: '1'

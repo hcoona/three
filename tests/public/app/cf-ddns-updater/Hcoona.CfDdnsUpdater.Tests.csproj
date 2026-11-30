@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../src/private/app/cf-ddns-updater/CfDdnsUpdater.csproj" />
+    <ProjectReference Include="../../../../src/public/app/cf-ddns-updater/CfDdnsUpdater.csproj" />
   </ItemGroup>
 
 </Project>
