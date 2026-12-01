@@ -52,8 +52,8 @@ internal static class VerificationCiCaller
             TransferJson.Default.VerificationPlan);
     }
 
-    internal static void Plan(string partsDirectory, string directory, string basis, string candidate,
-        string mode, string[] ecosystems)
+    internal static void Plan(string partsDirectory, string directory, string basis,
+        string candidate, string mode, string[] ecosystems)
     {
         bool full = mode switch
         {
@@ -63,11 +63,11 @@ internal static class VerificationCiCaller
         };
         if (ecosystems.Length == 0 || ecosystems.Distinct(StringComparer.Ordinal).Count() !=
             ecosystems.Length)
-            throw new InvalidDataException("Missing or repeated adopted verification plan sources.");
+            throw new InvalidDataException("Missing or repeated verification plan sources.");
         string[] paths = ecosystems.Select(PartFile).ToArray();
         if (!Directory.EnumerateFileSystemEntries(partsDirectory).Select(Path.GetFileName)
             .ToHashSet(StringComparer.Ordinal).SetEquals(paths))
-            throw new InvalidDataException("Received adopted plans differ from the selected sources.");
+            throw new InvalidDataException("Received plans differ from the selected sources.");
 
         VerificationPlan[] parts = ecosystems.Select(ecosystem =>
         {
@@ -139,7 +139,7 @@ internal static class VerificationCiCaller
             {
                 if (!expected.TryGetValue(Path.GetFileName(path), out string? group) ||
                     !File.Exists(path))
-                    throw new InvalidDataException("Unplanned adopted verification receipt: " + path);
+                    throw new InvalidDataException("Unplanned verification receipt: " + path);
                 receipts.Add(KeyValuePair.Create(group, CiCallerTransfer.Read(path,
                     TransferJson.Default.CiGroupReceipt)));
             }
@@ -151,9 +151,10 @@ internal static class VerificationCiCaller
         foreach (CiGroupReceipt receipt in receipts.Select(pair => pair.Value))
             if (receipt.Results.Any(result => native.TryGetValue(result.Key, out var original) &&
                 result != original))
-                throw new InvalidDataException("Verification receipt changed a native prerequisite.");
-        var (union, outcome) = ResultCollector.Join(plan.Original, groups.Select(group => group.Key),
-            check => assigned[check.Work.Key], receipts, "Verification producer",
+                throw new InvalidDataException("Receipt changed a native prerequisite.");
+        var (union, outcome) = ResultCollector.Join(plan.Original,
+            groups.Select(group => group.Key), check => assigned[check.Work.Key],
+            receipts, "Verification producer",
             requireCompleteSets: true);
         CiCallerTransfer.Fresh(directory);
         return CiCallerTransfer.WriteOutcome(directory, plan.Original, outcome, union, [], [],
@@ -173,10 +174,11 @@ internal static class VerificationCiCaller
                 var tools = new SortedDictionary<string, string>(StringComparer.Ordinal);
                 foreach (var (name, version) in group.SelectMany(check => check.Work.Dimensions))
                     if (!tools.TryAdd(name, version) && tools[name] != version)
-                        throw new InvalidDataException("Verification producer has conflicting tools.");
+                        throw new InvalidDataException("Conflicting tools in verification group.");
+                string install = string.Join(' ', tools.Keys.Where(tool => tool != "dotnet")
+                    .Select(VerificationOperation.ToolId));
                 return new VerificationGroup(index, group.Key, group.First().Work.Runner,
-                    new(tools, StringComparer.Ordinal), string.Join(' ',
-                        tools.Keys.Where(tool => tool != "dotnet").Select(VerificationOperation.ToolId)));
+                    new(tools, StringComparer.Ordinal), install);
             }).ToArray();
     }
 
@@ -196,7 +198,7 @@ internal static class VerificationCiCaller
         foreach (CheckResult result in plan.NativePrerequisites)
             if (!expected.Remove(result.Key) || result.Candidate != plan.Original.Candidate ||
                 !Enum.IsDefined(result.Status))
-                throw new InvalidDataException("Unexpected native verification prerequisite result.");
+                throw new InvalidDataException("Unexpected verification prerequisite result.");
         if (expected.Count != 0)
             throw new InvalidDataException("Missing native verification prerequisite result.");
     }
