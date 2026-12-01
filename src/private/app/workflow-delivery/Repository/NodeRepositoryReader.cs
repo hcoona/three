@@ -37,7 +37,7 @@ internal sealed class NodeRepositoryReader
         string[] directories = graph.Projects.Where(project => project.Directory != ".")
             .Select(project => project.Directory).ToArray();
         var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
-        var selections = new QualitySelectionReader(checkout.Root, checkout.ReadOptionalTextAsync);
+        var selections = new VerificationPresetReader(checkout);
         var versions = new List<NbgvInputs>();
         var nbgv = new NbgvInputReader(checkout.Root);
         var committed = checkout.Revision.Entries.ToDictionary(entry => entry.Path,
@@ -130,10 +130,13 @@ internal sealed class NodeRepositoryReader
         foreach (string path in new[] { "biome.jsonc", ".gitignore", ".ignore" })
             Add(path, biomeConsumers);
         Add(".editorconfig", directories.Where(directory => directory == Hexo).ToArray());
+        VerificationInputs? verification = await selections.BindAsync(graph.Projects.Where(
+            project => project.Directory != ".").Select(project =>
+                (NodeFactsAssembler.ProjectId(project), project.Directory)), token);
         return new(checkout.Revision, graph, [.. versions], quality, [.. units],
             shared.OrderBy(input => input.Key, StringComparer.Ordinal)
                 .Select(input => new SharedInput(input.Key,
-                    input.Value.Order(StringComparer.Ordinal).ToArray())).ToArray());
+                    input.Value.Order(StringComparer.Ordinal).ToArray())).ToArray(), verification);
 
         void RequireFile(string path)
         {

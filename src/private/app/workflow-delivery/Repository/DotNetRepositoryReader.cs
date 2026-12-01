@@ -33,6 +33,7 @@ internal sealed class DotNetRepositoryReader
     internal GitMaterialization Checkout { get; }
     private readonly DotNetReadFiles files;
     private readonly string entryProject;
+    private readonly string entryPath;
     private readonly Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> query;
     private readonly Dictionary<string, GitEntry> coordinates = new(PhysicalPaths);
 
@@ -42,9 +43,10 @@ internal sealed class DotNetRepositoryReader
     {
         Checkout = checkout;
         this.files = files;
-        this.entryProject = entryProject;
         if (entryProject is not ("dirs.proj" or DotNetTaskHost.ControlProject))
             throw new InvalidDataException("Unsupported native graph entry.");
+        this.entryProject = entryProject;
+        entryPath = Path.GetFullPath(entryProject, checkout.Root);
         this.query = query ?? NativeProcess.ExecuteAsync;
         foreach (GitEntry entry in checkout.Revision.Entries)
             if (!coordinates.TryAdd(Path.GetFullPath(Path.Combine(checkout.Root, entry.Path)),
@@ -56,13 +58,12 @@ internal sealed class DotNetRepositoryReader
     internal async Task<DotNetEndpointFacts> ReadEndpointAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        string entry = Path.Combine(Checkout.Root, entryProject);
-        RequireFile(entry, "Entry");
+        RequireFile(entryPath, "Entry");
         if (new[] { files.Assembly, files.Wrapper, files.Request, files.Response }
             .Any(path => !Path.IsPathFullyQualified(path)) || files.DeadlineSeconds <= 0 ||
             !File.Exists(files.Assembly))
             throw Unavailable("Invocation", "Complete task distribution/scratch is unavailable.");
-        var request = new DotNetGraphRequest(Checkout.Revision.Commit, Checkout.Root, entry,
+        var request = new DotNetGraphRequest(Checkout.Revision.Commit, Checkout.Root, entryPath,
             new(StringComparer.Ordinal)
             {
                 ["Configuration"] = "Debug",
@@ -108,7 +109,7 @@ internal sealed class DotNetRepositoryReader
         token.ThrowIfCancellationRequested();
         if (graph.Revision != Checkout.Revision.Commit ||
             !PhysicalPaths.Equals(Absolute(graph.Root), Checkout.Root) ||
-            !PhysicalPaths.Equals(Absolute(graph.Entry), Path.Combine(Checkout.Root, entryProject)))
+            !PhysicalPaths.Equals(Absolute(graph.Entry), entryPath))
             throw Unavailable("Response", "Different native revision/root/traversal.");
         RequireFile(graph.Entry, "Entry");
         if (graph.Nodes is null || graph.Edges is null || graph.Inputs is null ||
@@ -317,7 +318,7 @@ internal sealed class DotNetRepositoryReader
                 "TraversalPackage" => input.Stage == "Evaluation" &&
                     input.Role is not ("Project" or "CentralPackageConfiguration") &&
                     !IsCandidate(input.Role) && PhysicalPaths.Equals(input.Consumer.Project,
-                        Path.Combine(Checkout.Root, entryProject)),
+                        entryPath),
                 "RestoreGenerated" => input.Role == "Import" && input.Stage == "Evaluation",
                 "RestoreAssets" => input.Role == "RestoreAssets" && input.Stage == "LockedRestore",
                 "RestoreEnvironment" => input.Role == "RestoreConfiguration" &&

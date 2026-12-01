@@ -35,6 +35,85 @@ public sealed class ControlTestInputsTests(TestContext context)
     public static void Cleanup() => shared?.Dispose();
 
     [TestMethod]
+    public async Task NodeControlInputsReadOnlyTheControlGraphForASharedVerificationPreset()
+    {
+        const string preset = "dotnet/control-and-tests-v1";
+        const string source = DotNetTaskHost.ControlRoot + "/Control.cs";
+        const string linked = "shared/control.txt";
+        const string selection = "workflow-delivery.quality.yml";
+        CancellationToken token = context.CancellationToken;
+        using var fixture = await DotNetEndpointFixture.CreateAsync(token);
+        GitFixture repo = fixture.Repo;
+        string framework = "net" + RepositoryToolSelection.DotNetSdkVersion.Split('.')[0] + ".0";
+        await repo.SetAsync("global.json", RepositoryToolSelection.GlobalJson());
+        await repo.SetAsync("nuget.config", """
+            <configuration><packageSources><clear /></packageSources></configuration>
+            """);
+        await repo.SetAsync("dirs.proj", "<Project>" + DotNetGraphTaskFixture.References(
+            NodeGroupReader.ControlProject, ControlTestInputs.Project) + "</Project>");
+        await repo.SetAsync(NodeGroupReader.ControlProject, $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>{{framework}}</TargetFramework>
+                <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+                <EnableDefaultItems>false</EnableDefaultItems>
+                <NuGetAudit>false</NuGetAudit>
+              </PropertyGroup>
+              <ItemGroup>
+                <Compile Include="Control.cs" /><AdditionalFiles Include="../../../../{{linked}}" />
+              </ItemGroup>
+            </Project>
+            """);
+        await repo.SetAsync(DotNetTaskHost.ControlRoot + "/packages.lock.json",
+            $$"""{"version":1,"dependencies":{"{{framework}}":{} } }""");
+        await repo.SetAsync(ControlTestInputs.Project, $$"""
+            <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+              <TargetFramework>{{framework}}</TargetFramework><IsTestProject>true</IsTestProject>
+            </PropertyGroup></Project>
+            """);
+        await repo.SetAsync(source);
+        await repo.SetAsync(linked);
+        await repo.SetAsync(selection, $$"""
+            schema: workflow-delivery/v3/quality-selection
+            ecosystems:
+              dotnet:
+                preset: {{preset}}
+            """);
+        var model = new VerificationOperation(VerificationKind.ModelCheck, "models",
+            "models/Shared.tla", "models/Shared.cfg", [], ["positive"], ["model.json"]);
+        string[] projects = [NodeGroupReader.ControlProject, ControlTestInputs.Project];
+        var registration = new VerificationPreset(null, projects.Select(project =>
+            new RegisteredVerification(new(project, "model", "linux"), "ubuntu-latest", true,
+                [], [], model)).ToArray());
+        await repo.SetAsync(VerificationPreset.RegistrationPath(preset),
+            JsonSerializer.Serialize(registration, TransferJson.Default.VerificationPreset));
+        foreach (string path in model.FileInputs())
+            await repo.SetAsync(path, path.StartsWith("models/", StringComparison.Ordinal)
+                ? "model fixture" : await File.ReadAllTextAsync(
+                    Path.Combine(RepositoryToolSelection.SourceRoot, path), token));
+        await fixture.CommitAsync();
+        await NativeProcess.RunAsync("dotnet", fixture.Root,
+            ["restore", NodeGroupReader.ControlProject, "--locked-mode", "--configfile",
+                fixture.PathOf("nuget.config"), DotNetCli.DisableBuildServers, "-maxcpucount:1"],
+            token);
+        var files = new DotNetReadFiles(DotNetTaskHost.AssemblyPath,
+            Path.Combine(fixture.Scratch, "read.proj"), Path.Combine(fixture.Scratch, "in.json"),
+            Path.Combine(fixture.Scratch, "out.json"), 30);
+
+        ControlInputFacts? inputs = await NodeGroupReader.ControlAsync(fixture.Checkout, files,
+            true, token);
+
+        Assert.IsNotNull(inputs);
+        Assert.AreEqual(fixture.Revision.Commit, inputs.Revision);
+        Assert.Contains(new ControlSourceInput(source, "Compile", true), inputs.Sources);
+        Assert.Contains(new ControlSourceInput(linked, "AdditionalFiles", true), inputs.Sources);
+        Assert.Contains(new ControlSourceInput(selection, "ControlConfiguration", true),
+            inputs.Sources);
+        Assert.DoesNotContain(input => input.Path == ControlTestInputs.Project, inputs.Sources);
+        Assert.DoesNotContain(input => input.Path == model.Module, inputs.Sources);
+    }
+
+    [TestMethod]
     [DataRow("control/Program.cs", true)]
     [DataRow("shared/runtime.dll", true)]
     [DataRow("control/Native/facts.rb", true)]

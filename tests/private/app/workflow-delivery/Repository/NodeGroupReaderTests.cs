@@ -194,6 +194,70 @@ public sealed class NodeGroupReaderTests
             Control(NodeScenario.Candidate), true));
     }
 
+    [TestMethod]
+    [DataRow(Retained + "/index.js", true, false)]
+    [DataRow("models/Oracle.tla", false, false)]
+    [DataRow("models/Oracle.tla", false, true)]
+    public async Task RetainedOwnerKeepsItsRegisteredOracleOnOneLockedNodeVariant(
+        string path, bool nativeInput, bool requiresBuild)
+    {
+        const string model = "models/Oracle.tla";
+        var key = new CheckKey(Retained, "oracle", "linux-locked");
+        var build = new CheckKey(Adopted, "node/project-build-v1", "default");
+        var work = new CheckSpec(key, new()
+        {
+            ["java"] = "25",
+            ["tlaplus"] = "1.7.4",
+            ["node"] = "24.21.0"
+        }, "ubuntu-latest", true, requiresBuild ? [build] : [],
+            Verification: new(VerificationKind.OracleConformance, "node-oracles", model,
+                "models/Oracle.cfg", [], ["selection"], ["report.json"],
+                new("node", "tests/compare.js", "selected-cases", 1)));
+        NodeRevisionInputs At(string revision)
+        {
+            NodeRevisionInputs inputs = Inputs(revision);
+            return inputs with
+            {
+                Revision = inputs.Revision with
+                { Entries = [.. inputs.Revision.Entries, NodeScenario.File(model)] },
+                Verification = new(revision, [new("node/formal-v1", work, [Retained])],
+                    [new(model, [], [key])]),
+            };
+        }
+        ScopeCoordinate[] coordinate = [new(path, true, "100644", [])];
+        var scope = new ScopeInputs(new(NodeScenario.Basis, NodeScenario.Candidate, false),
+            [path], coordinate, coordinate);
+        var group = await NodeGroupPlanning.PlanAsync(At(NodeScenario.Basis),
+            At(NodeScenario.Candidate), scope, Adopted,
+            (project, _) => requiresBuild && project.Directory == Adopted
+                ? Task.FromResult(NodeScenario.Scripts(project))
+                : throw new AssertFailedException("An unrelated member was hydrated."),
+            (_, _) => throw new AssertFailedException("This plan has no package."),
+            CancellationToken.None);
+        var runtime = new NodeRuntimeInputs(NodeScenario.Candidate,
+            [new("node22", "22.x", null), new("node24", "24.x", "24.21.0")], "10.0.0", [],
+            "node24", NodeRuntimeInputsTests.ScheduleCommit, "24.21.0", 22,
+            [new(Retained, new(22, 0)), new(Adopted, new(22, 0))]);
+
+        CiPlan plan = runtime.Expand(group.Adopted);
+
+        CheckKey[] builds = requiresBuild ?
+            [build with { Variant = "node22" }, build with { Variant = "node24" }] : [];
+        CheckKey[] expected = [key, .. builds];
+        CollectionAssert.AreEquivalent(expected,
+            plan.Checks.Select(item => item.Work.Key).ToArray());
+        PlannedCheck oracle = plan.Checks.Single(item => item.Work.Key == key);
+        CollectionAssert.AreEquivalent(builds, oracle.Work.Prerequisites);
+        Assert.AreEqual("24.21.0", oracle.Work.Dimensions["node"]);
+        Assert.AreEqual("node-oracles", oracle.Work.Verification!.Producer);
+        CollectionAssert.AreEquivalent(new[] {
+            new SelectionReason(path, NodeScenario.Basis, Retained),
+            new SelectionReason(path, NodeScenario.Candidate, Retained),
+        }, oracle.Reasons);
+        if (nativeInput) Assert.AreEqual(Retained, Assert.ContainsSingle(group.Retained).Directory);
+        else Assert.IsEmpty(group.Retained);
+    }
+
     private static NodeRevisionInputs Inputs(string revision)
     {
         NodeRevisionInputs inputs = NodeScenario.Inputs(revision,

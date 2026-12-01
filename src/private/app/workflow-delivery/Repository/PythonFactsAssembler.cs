@@ -6,7 +6,8 @@ internal sealed record PythonPytestOperation(string Runner, string Variant,
     Dictionary<string, string> Dimensions);
 internal sealed record PythonFactsEndpoint(GitRevision Revision,
     PythonProjectDependencies[] Projects, PythonPytestConfiguration Configuration,
-    PythonPytestOperation Operation, ProjectFacts[] Packages, PythonInputBinding[] Inputs);
+    PythonPytestOperation Operation, ProjectFacts[] Packages, PythonInputBinding[] Inputs,
+    VerificationInputs? Verification = null);
 internal sealed record PythonFactAssembly(PlanRequest Request, SelectionReason[] PairedReasons);
 
 // Compose supplied native answers and actual checks; the shared core plans execution.
@@ -73,7 +74,15 @@ internal static class PythonFactsAssembler
             owners.Add(package with { OwnedPaths = committed });
             quality.Add(new(package.Id, package.Directory, committed));
         }
-        foreach (ProjectFacts owner in owners) ImpactPlanner.ValidateQualityOwner(owner);
+        if (endpoint.Verification is { } adopted)
+            foreach (ProjectFacts member in adopted.InputOnlyProjects(directories.Select(
+                directory => (directory, directory)), owners))
+            {
+                owners.Add(member);
+                quality.Add(new(member.Id, member.Directory, []));
+            }
+        foreach (ProjectFacts owner in owners)
+            ImpactPlanner.ValidateQualityOwner(owner, endpoint.Verification?.Units);
         inputs.Add(new(targets.ConfigurationFile, [], targets.Targets.Select(target =>
             "pytest:" + target.Target).ToArray()));
         var present = endpoint.Revision.Entries.Select(entry => entry.Path)
@@ -81,6 +90,13 @@ internal static class PythonFactsAssembler
         var facts = new RepositoryFacts(endpoint.Revision.Commit, Scope, owners.ToArray(),
             inputs.Where(input => input.Owners.Length != 0 && present.Contains(input.Path))
                 .Select(input => new SharedInput(input.Path, input.Owners)).ToArray(), [], []);
+        if (endpoint.Verification is { } verification)
+        {
+            facts = verification.Attach(facts);
+            // Known check-only paths need no synthetic native owner in the paired UV closure.
+            inputs.AddRange(verification.Inputs.Select(input =>
+                new PythonInputBinding(input.Path, [], input.Consumers)));
+        }
         // Empty selection validates all available checks/relations and prerequisites.
         // Its result is not imported as selection; paired closure still runs below.
         CiPlanner.Plan(new(facts, facts, [], false));

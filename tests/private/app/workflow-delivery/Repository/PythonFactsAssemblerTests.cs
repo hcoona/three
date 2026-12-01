@@ -92,6 +92,47 @@ public sealed class PythonFactsAssemblerTests
     }
 
     [TestMethod]
+    [DataRow("models/Common.tla", false)]
+    [DataRow("library/source.py", true)]
+    public void PythonProjectionCombinesCheckOnlyModelsWithTransitiveNativeOwners(
+        string path, bool nativeInput)
+    {
+        const string model = "models/Common.tla";
+        const string target = "pytest:app/tests";
+        var replay = new CheckKey(target, "replay", "linux");
+        var work = new CheckSpec(replay, new()
+        {
+            ["java"] = "25",
+            ["tlaplus"] = "1.7.4",
+            ["python"] = "3.14.0"
+        }, "ubuntu-latest", false, [],
+            Verification: new(VerificationKind.BoundaryTraceReplay, "python-replay", model,
+                "models/Replay.cfg", [], ["positive"], ["trace.json"],
+                new("python", "drivers/capture.py", "captures", 1)));
+        PythonFactsEndpoint At(string revision) =>
+            Endpoint(revision, [Member("."), Member("library"), Member("bridge", ["library"]),
+                Member("app", ["bridge"])], ["app/tests"], paths: [model, "library/source.py"]) with
+            {
+                Verification = new(revision, [new("python/formal-v1", work, [target])],
+                    [new(model, [], [replay])]),
+            };
+
+        CiPlan plan = Plan(PythonFactsAssembler.Assemble(At("before"), At("after"), [path], false));
+
+        PlannedCheck selected = Assert.ContainsSingle(plan.Checks
+            .Where(item => !item.Work.Required));
+        Assert.AreEqual(replay, selected.Work.Key);
+        CollectionAssert.AreEquivalent(new[] { new SelectionReason(path, "before", target),
+            new SelectionReason(path, "after", target) }, selected.Reasons);
+        CheckKey[] native = plan.Checks.Where(item => item.Work.Required)
+            .Select(item => item.Work.Key).ToArray();
+        if (nativeInput)
+            Assert.AreEqual(new CheckKey(target, PythonPytestChecks.Kind, "python-3.14"),
+                Assert.ContainsSingle(native));
+        else Assert.IsEmpty(native);
+    }
+
+    [TestMethod]
     public void MixedEndpointsReachCandidateOnlyTargetWithoutProxy()
     {
         var basis = Endpoint("before", [Member("."), Member("src/a"),

@@ -7,7 +7,8 @@ internal static class CiPlanner
         PlanSelected(request, ImpactPlanner.SelectProjects(request, pairedReasons));
 
     internal static CiPlan PlanSelected(PlanRequest request,
-        IReadOnlyDictionary<string, HashSet<SelectionReason>> reasons)
+        IReadOnlyDictionary<string, HashSet<SelectionReason>> reasons,
+        IReadOnlyDictionary<string, HashSet<SelectionReason>>? allNativeReasons = null)
     {
         // Callers can partition native selections, but hydrated facts must remain complete.
         ImpactPlanner.SelectProjects(request with { ChangedPaths = [], Full = false });
@@ -18,6 +19,8 @@ internal static class CiPlanner
         foreach (ProjectFacts project in candidate.Values)
             foreach (CheckSpec check in project.Checks)
                 AddCheck(available, check);
+        foreach (VerificationUnit unit in request.Candidate.Verification ?? [])
+            AddCheck(available, unit.Work);
         ImpactPlanner.ValidatePrerequisites(available);
 
         var selected = new Dictionary<CheckKey, PlannedCheck>();
@@ -25,12 +28,13 @@ internal static class CiPlanner
         {
             if (!candidate.TryGetValue(id, out ProjectFacts? project))
                 continue;
-            ImpactPlanner.ValidateQualityOwner(project);
+            ImpactPlanner.ValidateQualityOwner(project, request.Candidate.Verification);
             string[] presets = project.Origin == CheckOrigin.Preset
                 ? [project.QualityPreset!] : [];
             foreach (CheckSpec check in project.Checks)
                 SelectCheck(selected, check, presets, why, [project.Origin]);
         }
+        SelectVerification(request, allNativeReasons ?? reasons, selected);
 
         var work = new Queue<CheckKey>(selected.Keys);
         while (work.TryDequeue(out CheckKey? key))
@@ -66,6 +70,38 @@ internal static class CiPlanner
                 .ToArray(),
             request.Full
         );
+    }
+
+    private static void SelectVerification(PlanRequest request,
+        IReadOnlyDictionary<string, HashSet<SelectionReason>> nativeReasons,
+        Dictionary<CheckKey, PlannedCheck> selected)
+    {
+        if (request.Candidate.Verification is not { Length: > 0 } units) return;
+        var changed = request.ChangedPaths.ToHashSet(StringComparer.Ordinal);
+        var why = units.ToDictionary(unit => unit.Work.Key, _ => new HashSet<SelectionReason>());
+        foreach (RepositoryFacts endpoint in new[] { request.Basis, request.Candidate })
+        {
+            foreach (SharedInput input in endpoint.SharedInputs.Where(input =>
+                input.Checks is not null && changed.Contains(input.Path)))
+                foreach (CheckKey key in input.Checks!)
+                    if (why.TryGetValue(key, out var reasons))
+                        reasons.Add(new(input.Path, endpoint.Revision, key.Target));
+
+            // A removed native edge can still reach a surviving registration, and vice versa.
+            foreach (VerificationUnit unit in endpoint.Verification ?? [])
+                if (why.TryGetValue(unit.Work.Key, out var reasons))
+                    foreach (string subject in unit.NativeProjects)
+                        if (nativeReasons.TryGetValue(subject, out var native))
+                            reasons.UnionWith(native);
+        }
+        foreach (VerificationUnit unit in units)
+        {
+            HashSet<SelectionReason> reasons = why[unit.Work.Key];
+            if (request.Full)
+                reasons.Add(new("<full>", request.Candidate.Revision, unit.Work.Key.Target));
+            if (reasons.Count != 0)
+                SelectCheck(selected, unit.Work, [unit.Preset], reasons, [CheckOrigin.Preset]);
+        }
     }
 
     private static void AddCheck(Dictionary<CheckKey, CheckSpec> checks, CheckSpec check)

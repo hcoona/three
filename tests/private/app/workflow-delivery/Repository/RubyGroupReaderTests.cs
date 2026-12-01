@@ -168,7 +168,7 @@ public sealed class RubyGroupReaderTests(TestContext context)
         {
             InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
                 () => fixture.ReadAsync(context.CancellationToken));
-            Assert.Contains("Unsupported adopted Ruby quality", failure.Message);
+            Assert.AreEqual($"Unknown verification preset: {preset}", failure.Message);
         }
         else
         {

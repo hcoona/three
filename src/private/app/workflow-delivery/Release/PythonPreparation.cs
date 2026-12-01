@@ -165,7 +165,7 @@ internal static class PythonPreparation
         string directory = Path.GetDirectoryName(entry)!.Replace('\\', '/');
         if (Path.GetFileName(entry) != "pyproject.toml" || await read(entry, token) is null)
             throw new InvalidDataException("Missing committed native Python entry.");
-        QualitySelection? quality = await new QualitySelectionReader(root, read).ReadAsync(
+        QualitySelection? quality = await new QualitySelectionReader(root, read).ReadNativeAsync(
             directory.Length == 0 ? "." : directory, "python", token);
         if (quality?.Preset != PythonPackageOperations.Preset)
             throw new InvalidDataException("Unsupported complete Python quality selection.");

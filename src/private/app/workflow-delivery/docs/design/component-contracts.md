@@ -290,12 +290,14 @@ group, or substituting a different tool or entry point under the same keys
 and partitions rejects both plans. The model represents the resolved execution
 contract by an opaque value and compares it for equality. The model runner
 requires each expected case identifier exactly once with the declared columns.
-[#2096](https://github.com/hcoona/three/issues/2096) compares the first
-projection with the real planner. [#2097](https://github.com/hcoona/three/issues/2097)
-compares the second with collection and exercises the hosted transfer.
-These are model outputs until those implementation comparisons land. The
-existing project-level selection and native join projections continue to
-exercise their compiled callers separately.
+The [compiled planner comparison](../../../../../../tests/private/app/workflow-delivery/CI/AdoptedSelectionTests.cs)
+exercises the first projection in [#2096](https://github.com/hcoona/three/issues/2096).
+Run `mise exec --locked dotnet java github:tlaplus/tlaplus -- python
+eng/scripts/check_workflow_delivery_models.py --conformance-only` from the
+repository root to regenerate the rows and compare them with the actual
+planner alongside the existing caller comparisons. The join projection is
+model output. [#2097](https://github.com/hcoona/three/issues/2097) owns the
+collector comparison and the hosted transfer.
 
 ## Release preparation from multiple producers
 

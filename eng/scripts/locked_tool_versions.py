@@ -14,6 +14,9 @@ import tomllib
 from pathlib import Path
 
 EXACT = re.compile(r"\A\d+(?:\.\d+)+\Z")
+JAVA = re.compile(
+    r"\A(?:[a-z][a-z0-9-]*-)?\d+(?:\.\d+)+(?:\+\d+(?:\.[A-Za-z0-9]+)*)?\Z"
+)
 
 
 def locked_version(root: Path, tool: str) -> str:
@@ -38,7 +41,8 @@ def locked_version(root: Path, tool: str) -> str:
         message = f"{tool}: {source} must select exactly one version"
         raise ValueError(message)
     (version,) = versions
-    if not isinstance(version, str) or not EXACT.fullmatch(version):
+    pattern = JAVA if tool == "java" else EXACT
+    if not isinstance(version, str) or not pattern.fullmatch(version):
         message = f"{tool}: {source} is not an exact version: {version!r}"
         raise ValueError(message)
     return version

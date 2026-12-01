@@ -61,8 +61,8 @@ internal static class NpmPreparation
             throw new InvalidDataException("Missing native selected npm entry point.");
         string product = NodePackageChecks.Parent(entry);
         QualitySelection? quality = await new QualitySelectionReader(checkout,
-            bound.ReadOptionalTextAsync).ReadAsync(product, "node", token);
-        if (quality?.Preset != "node/hcoona-release-smoke-npm-v1")
+            bound.ReadOptionalTextAsync).ReadNativeAsync(product, "node", token);
+        if (quality?.Preset != NodeQualityChecks.Preset)
             throw new InvalidDataException("Unsupported selected npm quality recipe.");
         await ReleasePreparationContext.RequireCommittedInputsAsync(bound,
             ["mise.toml", "mise.lock", "pnpm-lock.yaml", "pnpm-workspace.yaml"], token);

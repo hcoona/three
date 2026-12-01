@@ -101,30 +101,9 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
         await repo.SetAsync(evaluated, "evaluated Gemfile input");
         GitMaterialization checkout = await BindAsync(repo);
         RubyRevisionInputs result = await RubyRepositoryReader.ReadAsync(checkout,
-            Request(repo.Directory), async (command, token) =>
-            {
-                using JsonDocument input = JsonDocument.Parse(
-                    await File.ReadAllTextAsync(command.Arguments[^1], token));
-                string gemfile = Path.Combine(repo.Directory, directory, "Gemfile");
-                if (input.RootElement.GetProperty("operation").GetString() == "bundle-context")
-                    return Answer(new
-                    {
-                        gemfile,
-                        lockfile = gemfile + ".lock",
-                        bundler_version = "2.7.2",
-                        locked_bundler_version = "2.7.2"
-                    });
-                return Answer(new
-                {
-                    gemfile,
-                    lockfile = gemfile + ".lock",
-                    bundler_version = "2.7.2",
-                    locked_bundler_version = "2.7.2",
-                    gemfiles = new[] { gemfile, Path.Combine(repo.Directory, evaluated) },
-                    direct_dependencies = Array.Empty<string>(),
-                    specifications = Array.Empty<object>()
-                });
-            }, context.CancellationToken);
+            Request(repo.Directory), (command, token) => ReadBundleAsync(command,
+                Path.Combine(repo.Directory, directory, "Gemfile"),
+                [Path.Combine(repo.Directory, evaluated)], token), context.CancellationToken);
         Assert.IsEmpty(result.Sources);
         Assert.IsEmpty(result.Units);
         Assert.IsEmpty(result.Facts.Native.Graph.Projects);
@@ -141,6 +120,105 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
             check.Reasons);
         Assert.Contains(new SelectionReason(evaluated, checkout.Revision.Commit, owner.Id),
             check.Reasons);
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    public async Task BundleOnlyVerificationPreservesItsSourcesAndNestedDeclaration(bool alignment,
+        bool nested)
+    {
+        const string gem = "asciidoctor-latexmath";
+        const string parent = "src/" + gem;
+        string directory = nested ? parent + "/tools" : RubyNativeTestInputs.Directory;
+        string owner = "ruby:" + directory;
+        string source = directory + "/lib/adapter.rb";
+        const string helper = "src/private/app/workflow-delivery/Native/Ruby/facts.rb";
+        const string caller = "src/private/app/workflow-delivery/CI/Callers/RubyCiCaller.cs";
+        const string evaluated = "shared/dependencies.rb";
+        const string model = "models/Shared.tla";
+        var key = new CheckKey(owner, alignment ? "oracle" : "model", "linux");
+        var operation = new VerificationOperation(alignment ? VerificationKind.OracleConformance :
+            VerificationKind.ModelCheck, "models", model, "models/Shared.cfg", [],
+            ["positive"], ["report.json"], alignment ? new("python", "drivers/observe.py",
+                "positive", 1) : null);
+        var preset = new VerificationPreset(null, [new(key, "ubuntu-latest", true, [],
+            alignment ? [owner] : [], operation)]);
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        if (nested)
+        {
+            await repo.SetAsync(parent + "/" + gem + ".gemspec");
+            await repo.SetAsync(parent + "/version.json",
+                """{"version":"1.2","pathFilters":["."]}""");
+            await repo.SetAsync(parent + "/workflow-delivery.quality.yml", """
+                schema: workflow-delivery/v3/quality-selection
+                ecosystems:
+                  ruby:
+                    preset: ruby/rspec-v1
+                """);
+        }
+        await repo.SetAsync(directory + "/Gemfile");
+        await repo.SetAsync(directory + "/Gemfile.lock");
+        await repo.SetAsync(directory + "/workflow-delivery.quality.yml", """
+            schema: workflow-delivery/v3/quality-selection
+            ecosystems:
+              ruby:
+                preset: ruby/shared-model-v1
+            """);
+        await repo.SetAsync(source, "original source");
+        await repo.SetAsync(helper, "original helper");
+        string callerSource = await File.ReadAllTextAsync(
+            Path.Combine(RepositoryToolSelection.SourceRoot, caller), context.CancellationToken);
+        await repo.SetAsync(caller, callerSource);
+        await repo.SetAsync(evaluated, "original dependency");
+        await repo.SetAsync("drivers/observe.py");
+        await StageModelAsync(repo, preset);
+        GitMaterialization basis = await BindAsync(repo);
+        RubyRevisionInputs before = await ReadAsync(basis);
+
+        string[] edits = nested ? [model] : [source, helper, evaluated, caller];
+        foreach (string path in edits)
+            await repo.SetAsync(path, path == caller ? callerSource + "\n" : "updated input");
+        string head = await repo.CommitAsync(basis.Revision.Commit);
+        await repo.GitAsync("reset", "--hard", head);
+        GitComparison comparison = await new GitReader(repo.Directory).CompareAsync(
+            basis.Revision.Commit, head, context.CancellationToken);
+        RubyRevisionInputs after = await ReadAsync(await GitMaterialization.BindAsync(
+            repo.Directory, comparison.Candidate, context.CancellationToken));
+        CollectionAssert.AreEquivalent(edits, comparison.ChangedPaths);
+        Assert.HasCount(nested ? 1 : 0, after.Sources);
+        Assert.AreEqual(directory + "/Gemfile", Assert.ContainsSingle(after.Facts.Native.Graph
+            .Bundles).Gemfile);
+        RubyFactAssembly full = RubyFactsAssembler.Assemble(before.Facts, after.Facts, [], true);
+        CheckKey[] expected = nested ? [key, new(parent, RubyProjectChecks.RSpec, "default")] :
+            [key];
+        CollectionAssert.AreEquivalent(expected, CiPlanner.Plan(full.Request, full.PairedReasons)
+            .Checks.Select(check => check.Work.Key).ToArray());
+        foreach (string path in comparison.ChangedPaths)
+        {
+            RubyFactAssembly selected = RubyFactsAssembler.Assemble(before.Facts, after.Facts,
+                [path], false);
+            CiPlan plan = CiPlanner.Plan(selected.Request, selected.PairedReasons);
+            if (alignment || nested)
+            {
+                PlannedCheck check = Assert.ContainsSingle(plan.Checks, path);
+                Assert.AreEqual(key, check.Work.Key);
+                CollectionAssert.AreEquivalent(new[] { new SelectionReason(path,
+                    basis.Revision.Commit, owner), new SelectionReason(path, head, owner) },
+                    check.Reasons);
+            }
+            else Assert.IsEmpty(plan.Checks);
+        }
+
+        Task<RubyRevisionInputs> ReadAsync(GitMaterialization checkout) =>
+            RubyRepositoryReader.ReadAsync(checkout, Request(repo.Directory), (command, token) =>
+                Path.GetFileName(command.Directory) == gem
+                    ? ReadGemAsync(command, repo.Directory, parent, "1.2.3", "1.2.3",
+                        (gem, "1.2.3", "ruby"), token, gem)
+                    : ReadBundleAsync(command, Path.Combine(repo.Directory, directory, "Gemfile"),
+                        [Path.Combine(repo.Directory, evaluated)], token),
+                context.CancellationToken);
     }
 
     [TestMethod]
@@ -448,6 +526,92 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow(RubyProjectChecks.Preset)]
+    [DataRow(null)]
+    public async Task NativeGemCanLeaveSharedVerificationWhileItsPeerKeepsBothRevisionReasons(
+        string? nativePreset)
+    {
+        const string left = "src/asciidoctor-latexmath";
+        const string right = "src/" + Smoke;
+        const string model = "models/Shared.tla";
+        const string quality = "/workflow-delivery.quality.yml";
+        string[] directories = [left, right];
+        var operation = new VerificationOperation(VerificationKind.ModelCheck, "models", model,
+            "models/Shared.cfg", [], ["positive"], ["report.json"]);
+        var keys = directories.Select(dir => new CheckKey("ruby:" + dir, "model", "linux"))
+            .ToArray();
+        var preset = new VerificationPreset(nativePreset, keys.Select(key =>
+            new RegisteredVerification(key, "ubuntu-latest", true, [], [], operation)).ToArray());
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        foreach (string directory in directories)
+        {
+            await repo.SetAsync(directory + "/" + Path.GetFileName(directory) + ".gemspec");
+            await repo.SetAsync(directory + "/version.json",
+                """{"version":"1.2","pathFilters":["."]}""");
+            await repo.SetAsync(directory + quality, """
+                schema: workflow-delivery/v3/quality-selection
+                ecosystems:
+                  ruby:
+                    preset: ruby/shared-model-v1
+                """);
+        }
+        await repo.SetAsync(".gitignore", "**/version.rb\n");
+        await StageModelAsync(repo, preset);
+
+        GitMaterialization basis = await BindAsync(repo);
+        RubyRevisionInputs before = await ReadAsync(basis);
+        await repo.RemoveAsync(right + quality);
+        await repo.SetAsync(model, "updated model");
+        string head = await repo.CommitAsync(basis.Revision.Commit);
+        await repo.GitAsync("reset", "--hard", head);
+        GitComparison comparison = await new GitReader(repo.Directory).CompareAsync(
+            basis.Revision.Commit, head, context.CancellationToken);
+        RubyRevisionInputs after = await ReadAsync(await GitMaterialization.BindAsync(
+            repo.Directory, comparison.Candidate, context.CancellationToken));
+        RubyRepositoryReader.RequireRegisteredPresets(after);
+        RubyFactAssembly assembly = RubyFactsAssembler.Assemble(before.Facts, after.Facts,
+            comparison.ChangedPaths, false);
+        CiPlan plan = CiPlanner.Plan(assembly.Request, assembly.PairedReasons);
+
+        CollectionAssert.AreEquivalent(new[] { model, right + quality }, comparison.ChangedPaths);
+        CollectionAssert.AreEquivalent(keys, before.Facts.Verification!.Units
+            .Select(unit => unit.Work.Key).ToArray());
+        CollectionAssert.AreEquivalent(directories, after.Facts.Native.Graph.Projects
+            .Select(project => project.Directory).ToArray());
+        Assert.AreEqual(keys[0], Assert.ContainsSingle(after.Facts.Verification!.Units).Work.Key);
+        PlannedCheck remaining = Assert.ContainsSingle(plan.Checks);
+        Assert.AreEqual(keys[0], remaining.Work.Key);
+        CollectionAssert.AreEquivalent(new[] { new SelectionReason(model, basis.Revision.Commit,
+            "ruby:" + left), new SelectionReason(model, head, "ruby:" + left) }, remaining.Reasons);
+
+        var leftSuite = new CheckKey(left, RubyProjectChecks.RSpec, "default");
+        var rightSuite = new CheckKey(right, RubyProjectChecks.RSpec, "default");
+        CheckKey[] beforeFull = nativePreset is null ? keys : [.. keys, leftSuite, rightSuite];
+        CheckKey[] afterFull = nativePreset is null ? [keys[0]] : [keys[0], leftSuite];
+        CollectionAssert.AreEquivalent(beforeFull, Selected(before, [], true));
+        CollectionAssert.AreEquivalent(afterFull, Selected(after, [], true));
+        CheckKey[] sourceChecks = nativePreset is null ? [] : [leftSuite];
+        CollectionAssert.AreEquivalent(sourceChecks,
+            Selected(after, [left + "/asciidoctor-latexmath.gemspec"], false));
+
+        static CheckKey[] Selected(RubyRevisionInputs endpoint, string[] paths, bool full)
+        {
+            RubyFactAssembly selected = RubyFactsAssembler.Assemble(endpoint.Facts, endpoint.Facts,
+                paths, full);
+            return CiPlanner.Plan(selected.Request, selected.PairedReasons).Checks
+                .Select(check => check.Work.Key).ToArray();
+        }
+
+        Task<RubyRevisionInputs> ReadAsync(GitMaterialization checkout) =>
+            RubyRepositoryReader.ReadAsync(checkout, Request(repo.Directory), (command, token) =>
+            {
+                string name = Path.GetFileName(command.Directory);
+                return ReadGemAsync(command, repo.Directory, "src/" + name, "1.2.3", "1.2.3",
+                    (name, "1.2.3", "ruby"), token, name);
+            }, context.CancellationToken);
+    }
+
+    [TestMethod]
     public async Task RetiredBasisRubyGemReadsThroughFullCollectorWhileCandidateEnforcesCatalog()
     {
         const string directory = "src/retired";
@@ -582,6 +746,50 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
             "schema: workflow-delivery/v3/quality-selection\necosystems:\n  ruby:\n    preset: " +
             RubyPackageChecks.Preset + "\n");
         return await BindAsync(repo);
+    }
+
+    private async Task StageModelAsync(GitFixture repo, VerificationPreset preset)
+    {
+        await repo.SetAsync("src/private/app/workflow-delivery/Repository/verification-presets/" +
+            "ruby/shared-model-v1.json", JsonSerializer.Serialize(preset,
+                TransferJson.Default.VerificationPreset));
+        await repo.SetAsync("models/Shared.tla", "original model");
+        await repo.SetAsync("models/Shared.cfg");
+        await repo.SetAsync("eng/scripts/tla.py");
+        await repo.SetAsync("mise.toml", RepositoryToolSelection.MiseToml);
+        await repo.SetAsync("mise.lock", RepositoryToolSelection.MiseLock);
+        const string helper = "eng/scripts/locked_tool_versions.py";
+        await repo.SetAsync(helper, await File.ReadAllTextAsync(
+            Path.Combine(RepositoryToolSelection.SourceRoot, helper), context.CancellationToken));
+    }
+
+    private static async Task<NativeCommandResult> ReadBundleAsync(NativeCommand command,
+        string gemfile, string[] extraInputs, CancellationToken token)
+    {
+        using JsonDocument input = JsonDocument.Parse(
+            await File.ReadAllTextAsync(command.Arguments[^1], token));
+        Assert.AreEqual(Path.GetFullPath(gemfile),
+            Path.GetFullPath(input.RootElement.GetProperty("path").GetString()!));
+        string? operation = input.RootElement.GetProperty("operation").GetString();
+        if (operation == "bundle-context")
+            return Answer(new
+            {
+                gemfile,
+                lockfile = gemfile + ".lock",
+                bundler_version = "2.7.2",
+                locked_bundler_version = "2.7.2"
+            });
+        Assert.AreEqual("bundle", operation);
+        return Answer(new
+        {
+            gemfile,
+            lockfile = gemfile + ".lock",
+            bundler_version = "2.7.2",
+            locked_bundler_version = "2.7.2",
+            gemfiles = new[] { gemfile }.Concat(extraInputs).ToArray(),
+            direct_dependencies = Array.Empty<string>(),
+            specifications = Array.Empty<object>()
+        });
     }
 
     private static async Task<NativeCommandResult> ReadGemAsync(NativeCommand command, string root,

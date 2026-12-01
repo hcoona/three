@@ -8,7 +8,8 @@ internal sealed record NodeRevisionInputs(
     NbgvInputs[] Versions,
     IReadOnlyDictionary<string, QualitySelection?> Quality,
     ReleaseUnitDeclaration[] Units,
-    SharedInput[] OperationInputs
+    SharedInput[] OperationInputs,
+    VerificationInputs? Verification = null
 );
 
 // Native readers supply semantics. This transaction joins identities, selects work, then
@@ -16,6 +17,9 @@ internal sealed record NodeRevisionInputs(
 internal static class NodeFactsAssembler
 {
     internal const string Scope = "node/pnpm-shared-workspace-v1";
+
+    internal static string ProjectId(PnpmProject project) =>
+        project.Name is { } name ? "npm:" + name : project.Directory;
 
     internal static async Task<CiPlan> PlanAsync(NodeRevisionInputs basis,
         NodeRevisionInputs candidate, string[] changedPaths, bool full,
@@ -35,7 +39,8 @@ internal static class NodeFactsAssembler
         PlanRequest request, IReadOnlyDictionary<string, HashSet<SelectionReason>> selected,
         Func<PnpmProject, CancellationToken, Task<PnpmScripts>> scripts,
         Func<PnpmProject, CancellationToken, Task<string>> npmVersion,
-        CancellationToken token)
+        CancellationToken token,
+        IReadOnlyDictionary<string, HashSet<SelectionReason>>? allNativeReasons = null)
     {
         RepositoryFacts after = request.Candidate;
         var native = candidate.Graph.Projects.Where(project => project.Directory != ".")
@@ -43,15 +48,17 @@ internal static class NodeFactsAssembler
         var identities = after.Projects.ToDictionary(project => project.Directory,
             project => project.Id, StringComparer.Ordinal);
         var work = new Dictionary<string, List<CheckSpec>>(StringComparer.Ordinal);
+        HashSet<string> resolve = VerificationInputs.ProjectsToResolve(after, candidate.Units,
+            selected.Keys);
         foreach (ProjectFacts project in after.Projects.Where(project =>
-            selected.ContainsKey(project.Id)))
+            resolve.Contains(project.Id)))
         {
             token.ThrowIfCancellationRequested();
             PnpmScripts targets = await scripts(native[project.Directory], token);
             if (targets.Directory != project.Directory)
                 throw new InvalidDataException("Native scripts resolved a different project.");
-            work.Add(project.Id, [.. NodeQualityChecks.Expand(candidate.Quality[project.Directory],
-                targets)]);
+            work.Add(project.Id, [.. NodeQualityChecks.Expand(
+                candidate.Quality[project.Directory]?.NativeSelection, targets)]);
         }
 
         var versions = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -81,7 +88,8 @@ internal static class NodeFactsAssembler
             work.TryGetValue(project.Id, out List<CheckSpec>? checks)
                 ? project with { Checks = [.. checks] } : project).ToArray()
         };
-        return CiPlanner.PlanSelected(request with { Candidate = after }, selected);
+        return CiPlanner.PlanSelected(request with { Candidate = after }, selected,
+            allNativeReasons);
     }
 
     internal static RepositoryFacts Assemble(NodeRevisionInputs inputs)
@@ -174,18 +182,23 @@ internal static class NodeFactsAssembler
         // Native names associate workspace projects across moves. They never resolve
         // a dependency's source directory; that remains the graph reader's native join.
         var identities = directories.ToDictionary(directory => directory,
-            directory => native[directory].Name is { } name ? "npm:" + name : directory,
+            directory => ProjectId(native[directory]),
             StringComparer.Ordinal);
         if (identities.Values.Distinct(StringComparer.Ordinal).Count() != identities.Count)
             throw new InvalidDataException("Ambiguous native Node project identity.");
-        return new(inputs.Revision.Commit, Scope, directories.Select(directory =>
+        ProjectFacts[] projects = directories.Select(directory =>
             new ProjectFacts(identities[directory], directory,
                 native[directory].Dependencies.Select(Identity)
                     .ToArray(), [],
-                membership.GetValueOrDefault(directory), inputs.Quality[directory]?.Preset,
-                [])).ToArray(), shared.Select(input => input with
-                { Consumers = input.Consumers.Select(Identity).ToArray() })
-                    .ToArray(), [], []);
+                membership.GetValueOrDefault(directory),
+                inputs.Quality[directory]?.NativeSelection?.Preset, [])).ToArray();
+        var facts = new RepositoryFacts(inputs.Revision.Commit, Scope, projects,
+            shared.Select(input => input with
+            {
+                Consumers = input.Consumers.Select(Identity)
+                .ToArray()
+            }).ToArray(), [], []);
+        return inputs.Verification?.Attach(facts) ?? facts;
 
         string Identity(string directory) => identities.TryGetValue(directory, out string? identity)
             ? identity : throw new InvalidDataException("Unresolved native Node relation: "

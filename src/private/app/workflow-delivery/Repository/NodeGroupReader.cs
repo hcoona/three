@@ -106,9 +106,8 @@ internal static class NodeGroupReader
         }
         if (files is null)
             throw new InvalidDataException("Missing native control input preparation.");
-        DotNetRevisionInputs inputs = await new DotNetRepositoryReader(checkout, files,
-            entryProject: ControlProject).ReadAsync(token);
-        return ControlInputs.Read(inputs, required);
+        return await new DotNetRepositoryReader(checkout, files, entryProject: ControlProject)
+            .ReadControlAsync(required, token);
     }
 }
 
@@ -176,7 +175,7 @@ internal static class NodeGroupPlanning
                     StringComparer.Ordinal).ToArray()));
         }
         CiPlan plan = await NodeFactsAssembler.CompleteAsync(candidate, request, adopted,
-            scripts, npmVersion, token);
+            scripts, npmVersion, token, selected);
         return new(plan, retained.OrderBy(member => member.Directory,
             StringComparer.Ordinal).ToArray());
     }

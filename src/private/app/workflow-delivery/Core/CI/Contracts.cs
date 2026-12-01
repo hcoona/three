@@ -7,7 +7,8 @@ internal sealed record RepositoryFacts(
     ProjectFacts[] Projects,
     SharedInput[] SharedInputs,
     string[] UnaffectedPaths,
-    string[] Errors
+    string[] Errors,
+    VerificationUnit[]? Verification = null
 );
 
 internal sealed record ProjectFacts(
@@ -28,7 +29,7 @@ internal enum CheckOrigin
     NativeRetained,
 }
 
-internal sealed record SharedInput(string Path, string[] Consumers);
+internal sealed record SharedInput(string Path, string[] Consumers, CheckKey[]? Checks = null);
 
 // Variant names belong to the resolved declaration. Dimensions carry its actual values.
 internal sealed record CheckKey(string Target, string Check, string Variant);
@@ -39,13 +40,15 @@ internal sealed record CheckSpec(
     string Runner,
     bool Required,
     CheckKey[] Prerequisites,
-    PackageTarget? Package = null
+    PackageTarget? Package = null,
+    VerificationOperation? Verification = null
 )
 {
     internal bool SameTarget(CheckSpec other) => Key == other.Key && Runner == other.Runner &&
         Dimensions.Count == other.Dimensions.Count && Dimensions.All(pair =>
             other.Dimensions.TryGetValue(pair.Key, out string? value) && pair.Value == value) &&
-        ImpactPlanner.SamePackage(Package, other.Package);
+        ImpactPlanner.SamePackage(Package, other.Package) &&
+        (Verification?.SameOperation(other.Verification) ?? other.Verification is null);
 }
 
 // Only artifact checks carry a package subject; native project checks use their source target.
@@ -123,6 +126,10 @@ internal sealed record CiPlan(
             pair.First.QualityPresets.SequenceEqual(pair.Second.QualityPresets) &&
             pair.First.Origins.SequenceEqual(pair.Second.Origins) &&
             pair.First.Reasons.SequenceEqual(pair.Second.Reasons));
+
+    internal Dictionary<CheckKey, string> VerificationPartitions() =>
+        ImpactPlanner.VerificationPartitions(Checks.ToDictionary(item => item.Work.Key,
+            item => item.Work));
 
     // The full plan is already valid; only edges crossing the partition can break closure.
     internal (CiPlan First, CiPlan Second) Partition(Func<PlannedCheck, bool> inFirst)

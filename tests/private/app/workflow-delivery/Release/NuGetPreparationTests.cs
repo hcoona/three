@@ -132,6 +132,52 @@ public sealed class NuGetPreparationTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow("memoization", null, true)]
+    [DataRow("memoization", NuGetPreparation.Preset, false)]
+    [DataRow("hcoona-release-smoke-github-packages", NuGetPreparation.Preset, true)]
+    [DataRow("hcoona-release-smoke-github-packages", null, false)]
+    public async Task RegisteredVerificationPreservesTheNuGetLibraryOrSmokeRecipe(string id,
+        string? nativePreset, bool admitted)
+    {
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        NuGetReleaseUnit product = ReleaseUnitCatalog.NuGet(id);
+        await repo.SetAsync(product.Declaration, await File.ReadAllTextAsync(
+            Path.Combine(RepositoryToolSelection.SourceRoot, product.Declaration),
+            context.CancellationToken));
+        await repo.SetAsync(product.ProjectPath, "<Project />");
+        await repo.SetAsync("global.json", """
+            {"sdk":{"version":"10.0.401","rollForward":"disable"}}
+            """);
+        string directory = ReleaseUnitCatalog.ParentDirectory(product.ProjectPath);
+        string revision = await PreparationCheckout.CommitVerificationAsync(repo, directory,
+            "dotnet", product.ProjectPath, nativePreset);
+        using var fixture = Fixture.Shared(repo, revision, product);
+        if (product.Library)
+        {
+            fixture.Shape["TargetFramework"] = "";
+            fixture.Shape["TargetFrameworks"] = "net10.0;net9.0";
+        }
+
+        ReleasePreparationResult result = await fixture.RunAsync(context.CancellationToken);
+
+        if (!admitted)
+        {
+            Assert.AreEqual("Unsupported complete NuGet quality selection.",
+                Assert.ContainsSingle(result.Errors));
+            Assert.IsEmpty(result.Commands);
+            Assert.IsEmpty(result.Prepared.Files);
+            return;
+        }
+        Assert.AreEqual(ReleaseCheckStatus.Passed, result.Prepared.Checks.Single(check =>
+            check.Id == "native-input").Status, string.Join("; ", result.Errors));
+        Assert.AreEqual(ReleaseCheckStatus.Passed, result.Prepared.Checks.Single(check =>
+            check.Id == "build").Status, string.Join("; ", result.Errors));
+        Assert.AreEqual(product.PackageId, result.Native["PackageId"]);
+        // The controlled Pack returns an empty archive set for both native recipes.
+        Assert.Contains("original native archive set", Assert.ContainsSingle(result.Errors));
+    }
+
+    [TestMethod]
     public async Task UnknownQualitySelectionIsUnavailableBeforeNativeBuild()
     {
         // Private repository: the unknown preset requires a different committed revision.
@@ -227,12 +273,12 @@ public sealed class NuGetPreparationTests(TestContext context)
     }
 
     private sealed class Fixture(GitFixture repo, string revision,
-        bool ownsRepository = true) : IDisposable
+        bool ownsRepository = true, NuGetReleaseUnit? product = null) : IDisposable
     {
         internal GitFixture Repo { get; } = repo;
         internal ReleaseSubject Subject { get; } = new(revision, "refs/heads/development",
-            Unit, UnitRoot + "workflow-delivery.release-unit.yml", "buddy",
-            "github-packages-nuget", true);
+            product?.Id ?? Unit, product?.Declaration ?? UnitRoot +
+                "workflow-delivery.release-unit.yml", "buddy", "github-packages-nuget", true);
         // The registered smoke unit; the native SDK commands below are controlled.
         private const string Unit = "hcoona-release-smoke-github-packages";
         private const string UnitRoot =
@@ -260,8 +306,9 @@ public sealed class NuGetPreparationTests(TestContext context)
         }
 
         // Reads a class-owned committed repository; the row owns only its scratch.
-        internal static Fixture Shared(GitFixture repo, string revision) =>
-            new(repo, revision, ownsRepository: false);
+        internal static Fixture Shared(GitFixture repo, string revision,
+            NuGetReleaseUnit? product = null) =>
+            new(repo, revision, ownsRepository: false, product);
 
         internal static async Task<string> CommitAsync(GitFixture repo, string preset)
         {
@@ -314,16 +361,19 @@ public sealed class NuGetPreparationTests(TestContext context)
                 var values = DotNetPackageResults.NativeProperties.ToDictionary(name => name,
                     _ => "", StringComparer.Ordinal);
                 values["MSBuildProjectFullPath"] = Path.Combine(Repo.Directory,
-                    Project);
-                values["TargetFramework"] = "net10.0";
+                    product?.ProjectPath ?? Project);
+                values["TargetFramework"] = Shape["TargetFramework"];
                 values["NETCoreSdkVersion"] = "10.0.401";
                 values["IsPackable"] = values["GenerateDocumentationFile"] = "true";
-                values["DocumentationFile"] = "obj/Release/Product.xml";
+                values["DocumentationFile"] =
+                    product?.Library == true ? "" : "obj/Release/Product.xml";
                 values["PackageReadmeFile"] = "README.md";
                 values["NuGetPackageVersion"] = values["PackageVersion"] = "1.0.0";
                 values["AssemblyVersion"] = values["AssemblyFileVersion"] = "1.0.0.0";
                 values["AssemblyInformationalVersion"] = "1.0.0";
-                values["PackageId"] = values["AssemblyName"] = "Hcoona.ReleaseSmoke.GithubPackages";
+                values["PackageId"] = product?.PackageId ?? "Hcoona.ReleaseSmoke.GithubPackages";
+                values["AssemblyName"] =
+                    product?.AssemblyName ?? "Hcoona.ReleaseSmoke.GithubPackages";
                 string target = command.Arguments.Single(argument => argument.StartsWith("-target:",
                     StringComparison.Ordinal))["-target:".Length..];
                 var targets = new JsonObject();

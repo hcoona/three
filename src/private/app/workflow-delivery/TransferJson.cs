@@ -70,6 +70,7 @@ namespace WorkflowDelivery;
 [JsonSerializable(typeof(NodeRunRequest))]
 [JsonSerializable(typeof(NodeRunResult))]
 [JsonSerializable(typeof(CiPlan))]
+[JsonSerializable(typeof(VerificationPreset))]
 [JsonSerializable(typeof(CheckResult[]))]
 [JsonSerializable(typeof(DotNetToolGroup[]))]
 [JsonSerializable(typeof(CiGroupReceipt))]

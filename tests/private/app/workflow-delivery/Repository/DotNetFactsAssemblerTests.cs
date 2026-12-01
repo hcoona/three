@@ -278,12 +278,9 @@ public sealed class DotNetFactsAssemblerTests(TestContext context)
                 preset: dotnet/package-quality
             """);
         await fixture.CommitAsync();
-        DotNetRevisionInputs native = await fixture.BindAsync(fixture.Response());
-
-        InvalidDataException failure = Assert.ThrowsExactly<InvalidDataException>(() =>
-            Plan(native, native, LinkedInput));
-        Assert.Contains("native package adapter", failure.Message);
-        Assert.Contains("product/A.csproj", failure.Message);
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            fixture.BindAsync(fixture.Response()));
+        Assert.AreEqual("Unknown verification preset: dotnet/package-quality", failure.Message);
     }
 
     [TestMethod]

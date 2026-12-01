@@ -51,12 +51,13 @@ internal sealed class PythonRepositoryReader
         PythonPytestTargetSet targets = PythonPytestTargets.Bind(configuration,
             checkout.Revision, native.Projects);
         var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
-        var selections = new QualitySelectionReader(checkout.Root, checkout.ReadOptionalTextAsync);
+        var selections = new VerificationPresetReader(checkout);
         foreach (PythonProjectDependencies project in native.Projects)
         {
             QualitySelection? selection = await selections.ReadAsync(project.Directory,
                 "python", token);
-            if (selection is not null && selection.Preset != PythonPackageChecks.Preset)
+            if (selection?.NativeSelection is { } ordinary &&
+                ordinary.Preset != PythonPackageChecks.Preset)
                 throw new InvalidDataException("Unsupported effective Python quality preset.");
             quality.Add(project.Directory, selection);
         }
@@ -94,7 +95,7 @@ internal sealed class PythonRepositoryReader
                     member.Directory == directory) ??
                     throw new InvalidDataException("Python distribution has no native member.");
                 if (!quality.TryGetValue(directory, out QualitySelection? selection) ||
-                    selection?.Preset != PythonPackageChecks.Preset)
+                    selection?.NativeSelection?.Preset != PythonPackageChecks.Preset)
                     throw new InvalidDataException("Python distribution lacks adopted quality.");
                 if (!identities.ContainsKey(directory))
                     identities.Add(directory, await VersionAsync(member, request, environment,
@@ -111,17 +112,21 @@ internal sealed class PythonRepositoryReader
                     PythonPackageChecks.Preset, group.ToArray(), [unit.SourcePath]));
             }
         }
-        if (!quality.Where(pair => pair.Value is not null).Select(pair => pair.Key)
+        if (!quality.Where(pair => pair.Value?.NativeSelection is not null).Select(pair => pair.Key)
                 .ToHashSet(StringComparer.Ordinal).SetEquals(packages.Select(package =>
                     package.Directory)))
             throw new InvalidDataException("Adopted Python quality lacks a complete distribution.");
+        token.ThrowIfCancellationRequested();
+        VerificationInputs? verification = await selections.BindAsync(targets.Targets.Select(
+            target => ("pytest:" + target.Target, target.Member ?? ".")).Concat(packages.Select(
+                package => (package.Id, package.Directory))), token,
+            native.Projects.Select(member => (member.Directory, member.Directory)));
         PythonInputBinding[] inputs = [.. PythonInputConsumers.Map(checkout.Revision,
             checkout.Root, native.Projects, native.Passive, versions.ToArray(), quality,
             native.ConfigurationInputs), .. PythonRepositoryInputs.Map(checkout.Revision,
-                native.Projects, targets, packages.ToArray())];
-        token.ThrowIfCancellationRequested();
+                native.Projects, targets, packages.ToArray(), verification)];
         return new(new(checkout.Revision, native.Projects, configuration, request.Operation,
-            packages.ToArray(), inputs), native, targets);
+            packages.ToArray(), inputs, verification), native, targets);
     }
 
     // Only the candidate is held to the current catalog; a basis keeps its own adoption.
