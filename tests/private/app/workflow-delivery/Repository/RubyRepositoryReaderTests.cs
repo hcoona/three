@@ -466,7 +466,8 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
         foreach (string directory in directories)
         {
             await repo.SetAsync(directory + "/" + Path.GetFileName(directory) + ".gemspec");
-            await repo.SetAsync(directory + "/version.json", """{"version":"1.2"}""");
+            await repo.SetAsync(directory + "/version.json",
+                """{"version":"1.2","pathFilters":["."]}""");
             await repo.SetAsync(directory + quality, """
                 schema: workflow-delivery/v3/quality-selection
                 ecosystems:
@@ -509,6 +510,7 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
         ProjectFacts owner = Assert.ContainsSingle(after.Facts.Owners);
         Assert.AreEqual(left, owner.Directory);
         Assert.AreEqual(RubyProjectChecks.RSpec, Assert.ContainsSingle(owner.Checks).Key.Check);
+        Assert.AreEqual(keys[0], Assert.ContainsSingle(after.Facts.Verification!.Units).Work.Key);
         PlannedCheck remaining = Assert.ContainsSingle(plan.Checks);
         Assert.AreEqual(keys[0], remaining.Work.Key);
         CollectionAssert.AreEquivalent(new[] { new SelectionReason(model, basis.Revision.Commit,
