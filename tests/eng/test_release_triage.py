@@ -195,6 +195,55 @@ class Services:
         }
 
 
+def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
+    repo: Path, services: Services
+) -> None:
+    """Keep Buddy-only units out of both evaluation and Official commands."""
+    project = "src/public/app/azureauth-unofficial"
+    declare(
+        repo,
+        project,
+        "azureauth-unofficial",
+        "dotnet/github-release-windows-zip-v1",
+        ("app.csproj", "<Project />"),
+    )
+    path = repo / project / triage.DESCRIPTOR
+    path.write_text(path.read_text() + "channels: [buddy]\n")
+    commit(repo)
+    units = triage.discover_public_units(repo)
+    unit = next(unit for unit in units if unit.id == "azureauth-unofficial")
+    assert unit.kind == "github-release"
+    assert unit.channels == frozenset({"buddy"})
+    assert not services.evaluate(repo)
+    assert (
+        triage.render_report(
+            [triage.Pending(unit, "token", ("changed",))], REPO
+        )
+        == triage.NO_CHANGES
+    )
+
+
+@pytest.mark.parametrize(
+    "channels", ["[]", "[buddy, buddy]", "[unknown]", "official"]
+)
+def test_inventory_rejects_invalid_channels(repo: Path, channels: str) -> None:
+    """Reject invalid channel declarations instead of assuming Official."""
+    project = "src/public/app/example"
+    declare(
+        repo,
+        project,
+        "example",
+        "dotnet/github-release-windows-zip-v1",
+        ("app.csproj", "<Project />"),
+    )
+    path = repo / project / triage.DESCRIPTOR
+    path.write_text(path.read_text() + f"channels: {channels}\n")
+    with pytest.raises(
+        triage.InventoryError, match="invalid release-unit channels"
+    ):
+        triage.discover_public_units(repo)
+
+
 def test_real_inventory_is_complete_and_offline(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -37,10 +37,6 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTOR = "workflow-delivery.release-unit.yml"
 NON_RELEASE_PUBLIC_DIRS = {
-    "src/public/app/azureauth-unofficial": (
-        "Windows alpha portable/symbols CLI not yet onboarded "
-        "to Workflow Delivery GitHub Releases"
-    ),
     "src/public/lib/Memoization.Generators": (
         "Roslyn source-generator companion packed into Memoization"
     ),
@@ -50,6 +46,7 @@ NON_RELEASE_PUBLIC_DIRS = {
 }
 KINDS = {
     "dotnet/github-release-assets-v1": "github-release",
+    "dotnet/github-release-windows-zip-v1": "github-release",
     "dotnet/github-release-portable-aot-v1": "github-release",
     "node/browser-extension-v1": "browser-store",
     "node/npm-package-v1": "npm",
@@ -89,6 +86,7 @@ class Unit:
     packages: frozenset[str]
     prerelease_tag: str | None = None
     static_version: str | None = None
+    channels: frozenset[str] = frozenset({"buddy", "official"})
 
     @property
     def watched(self) -> tuple[str, ...]:
@@ -203,6 +201,17 @@ def _read_unit(root: Path, path: Path) -> Unit:
         message = "expected schema workflow-delivery/v3/release-unit"
         raise InventoryError(message)
     uid = _required(data["release-unit"], "release-unit")
+    channels = data.get("channels", ["buddy", "official"])
+    if (
+        not isinstance(channels, list)
+        or not channels
+        or any(not isinstance(channel, str) for channel in channels)
+        or len(set(channels)) != len(channels)
+        or not set(channels)
+        <= {"buddy", "buddy-dry-run", "official", "official-dry-run"}
+    ):
+        message = "invalid release-unit channels"
+        raise InventoryError(message)
     builds = data["builds"]
     if not isinstance(builds, list) or len(builds) != 1:
         message = "expected exactly one build"
@@ -234,6 +243,7 @@ def _read_unit(root: Path, path: Path) -> Unit:
         (),
         frozenset(),
         prerelease_tag=_prerelease_tag(root, dir_path),
+        channels=frozenset(channels),
     )
     return _read_manifest(root, unit, entry)
 
@@ -844,6 +854,7 @@ def evaluate(
 
     git, exists = partial(_git, root), partial(commit_exists, root)
     tags = _tags(root)
+    units = [unit for unit in units if "official" in unit.channels]
     kinds = {unit.kind for unit in units}
     releases = (
         _pages(call, f"repos/{repo}/releases")
@@ -888,6 +899,7 @@ def _dispatch(unit: Unit) -> list[str]:
 
 def render_report(pending: Sequence[Pending], repo: str) -> str:
     """Render the pending units and owner-run dry-run and live commands."""
+    pending = [item for item in pending if "official" in item.unit.channels]
     if not pending:
         return NO_CHANGES
     lines = [
