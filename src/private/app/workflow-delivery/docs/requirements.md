@@ -139,6 +139,15 @@ application must not claim isolation beyond that scope.
   policy version. Projects need not all use the same baseline. Required checks
   under the selected baseline remain mandatory. This does not require a general
   policy language, migration service or indefinite support for old presets.
+- **WD-CI-013:** A project may adopt repository-locked checks of a finite
+  model, a deterministic implementation decision against model-generated
+  outcomes, or external implementation observations against a model. Select
+  each adopted check on changes to its model, referenced inputs and tools.
+  Also select implementation comparisons and replays on changes to their
+  implementation, native dependencies, shared build inputs or verification
+  driver. Report the actual bounded result for each required check on the
+  tested candidate. Incomplete evidence cannot satisfy a required comparison
+  or replay.
 
 ### Release Delivery
 

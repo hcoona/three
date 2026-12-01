@@ -29,6 +29,10 @@ its white-box decomposition into
 Together they cover the five CI and Release journeys, internal port boundaries,
 and assumptions about native systems.
 
+The [decision to plan adopted verification in CI](adr/0001-adopted-verification-in-ci.md)
+explains the common contract used by model checks, oracle conformance and
+boundary replay and links to their owning designs.
+
 ## Native Integration Evidence
 
 Read a record when changing or reviewing the integration it supports, or when a

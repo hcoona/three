@@ -21,6 +21,9 @@ DEFAULT_MAX_JOBS = 4
 CHECKS = (
     ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     ("CiComponentComposition", "CiComponentComposition", None),
+    ("CiAdoptedQualification", "CiAdoptedQualification", None),
+    ("CiSelectionOracle", "CiAdoptedSelectionOracle", None),
+    ("CiJoinOracle", "CiAdoptedJoinOracle", None),
     ("ReleaseComponentProtocol", "ReleaseComponentProtocol", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
@@ -140,6 +143,21 @@ CHECKS = (
         "CiComponentComposition",
         "CiFlatJoinCounterexample",
         "CheckOnlyJoinSuffices",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedNativeInputCounterexample",
+        "ModelInputsAloneSuffice",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedModelInputCounterexample",
+        "NativeInputsAloneSuffice",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedMissingReceiptCounterexample",
+        "DeliveredPassesSuffice",
     ),
     (
         "PublicationWindow",

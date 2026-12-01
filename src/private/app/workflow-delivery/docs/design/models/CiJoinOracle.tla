@@ -11,4 +11,9 @@ Start == anomaly \in CI!BoundaryFaults
 Idle == UNCHANGED anomaly
 OracleSpec == Start /\ [][Idle]_anomaly
 Export == PrintT("WD-CI|" \o anomaly \o "|" \o IF CI!Verdict THEN "pass" ELSE "reject")
+
+Adopted == INSTANCE CiAdoptedQualification WITH coverage <- "selective", adoption <- "adopted",
+    changed <- "module", phase <- "verify", receipt <- anomaly
+AdoptedSpec == (anomaly \in Adopted!Faults) /\ [][Idle]_anomaly
+ExportAdopted == PrintT("WD-UNIT-JOIN|" \o anomaly \o "|" \o IF Adopted!Passes THEN "pass" ELSE "reject")
 =============================================================================

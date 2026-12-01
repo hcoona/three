@@ -87,6 +87,7 @@ EmitLeftEnvelope(m) ==
          basisEdges     |-> IF ok THEN RawBasisEdges(m) ELSE {},
          candEdges      |-> IF ok THEN RawCandEdges(m) ELSE {},
          candidateNodes |-> cNodes,
+         owners         |-> [u \in cNodes |-> u],
          nodeChecks     |-> [u \in cNodes |-> ProvNodeChecks(m, u)],
          advisoryChecks |-> adv,
          baselineGroups |-> IF m = "prov-a" THEN {"grp-core"} ELSE {}]
@@ -96,8 +97,7 @@ LeftEnvelopes == [m \in DeliveredProviders |-> EmitLeftEnvelope(m)]
 PlanEnvelope == ComposeCiPlan(mode, ChangedPaths, ExpectedSubject, Providers, LeftEnvelopes)
 
 PlanSubject(pEnv) ==
-    [tree |-> "tested-candidate", basis |-> "comparison",
-     scope |-> [scope |-> pEnv.scope, projects |-> pEnv.projects, work |-> pEnv.work]]
+    [tree |-> "tested-candidate", basis |-> "comparison", scope |-> pEnv]
 
 MakeReceipt(k, outcome, subj, occ) == [check |-> k, outcome |-> outcome, subject |-> subj, occurrence |-> occ]
 
@@ -145,7 +145,8 @@ GroupEnvelopes == EmitGroupEnvelopes(PlanEnvelope)
 ProducerJoinValid(pEnv, gEnvs) ==
     pEnv.scope # "unresolved" /\ ValidProducerPartitionJoin(pEnv.groups, PlanSubject(pEnv), pEnv, gEnvs)
 CheckJoinValid(pEnv, gEnvs) == ValidRequiredCheckJoin(pEnv.work, PlanSubject(pEnv), gEnvs)
-Verdict == ProducerJoinValid(PlanEnvelope, GroupEnvelopes) /\ CheckJoinValid(PlanEnvelope, GroupEnvelopes)
+VerdictFor(plan, envelopes) == ProducerJoinValid(plan, envelopes) /\ CheckJoinValid(plan, envelopes)
+Verdict == VerdictFor(PlanEnvelope, GroupEnvelopes)
 
 Init ==
     /\ ctx = "unpriv"
