@@ -22,7 +22,9 @@ public sealed class VerificationTransferTests(TestContext context)
         const string producer = "z3-proofs-linux";
         var tools = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["python"] = "3.14.10", ["uv"] = "0.13.10", ["z3-solver"] = "5.4.1.0",
+            ["python"] = "3.14.10",
+            ["uv"] = "0.13.10",
+            ["z3-solver"] = "5.4.1.0",
         };
         PlannedCheck[] suites = Z3Owners
             .Select(owner =>
@@ -91,7 +93,8 @@ public sealed class VerificationTransferTests(TestContext context)
 
         PlannedCheck first = planned.Checks[0];
         var wrongTools = new Dictionary<string, string>(first.Work.Dimensions,
-            StringComparer.Ordinal) { ["z3-solver"] = "5.4.2.0" };
+            StringComparer.Ordinal)
+        { ["z3-solver"] = "5.4.2.0" };
         PlannedCheck changed = first with { Work = first.Work with { Dimensions = wrongTools } };
         WriteReceipt(passed, planned with { Checks = [changed, .. planned.Checks[1..]] });
         NativeCommandResult different = await RunAsync(files, 2, "join", transfer, receipts,

@@ -292,7 +292,9 @@ public sealed class VerificationExecutionTests(TestContext context)
             module, null, [], ["first"], ["verification-cases.json"]);
         var tools = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["python"] = "3.14.10", ["uv"] = "0.13.10", ["z3-solver"] = "5.4.1.0",
+            ["python"] = "3.14.10",
+            ["uv"] = "0.13.10",
+            ["z3-solver"] = "5.4.1.0",
         };
         var key = new CheckKey("z3:src/sample/ProofFixture", "z3-proof", "linux");
         var work = new CheckSpec(key, tools, "ubuntu-latest", true, [],
