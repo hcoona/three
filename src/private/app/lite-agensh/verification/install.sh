@@ -25,7 +25,7 @@ archive() {
   tar xzf "$name"
 }
 if [[ "$mode" != scalar ]]; then
-  archive https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz \
+  archive https://github.com/hcoona/ci-toolchain-artifacts/releases/download/tlaps-e4d66f4/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz \
     334536e18d72bdceedbe324d149465a98795650dc709c8ea714f198e7a96dd56
 fi
 
