@@ -1454,6 +1454,23 @@ jobs:
             "-bl:$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE/native-preparation.binlog" `
             -- --minimum-expected-tests 2
           exit $LASTEXITCODE
+      - name: Check retained originals against preparation records
+        if: success() && steps.scope.outputs.run == 'true'
+        shell: pwsh
+        run: |
+          foreach ($recipe in 'github-release-native', 'azureauth-release-native') {
+            $dir = Join-Path $env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE $recipe
+            $record = Get-Content -Raw -LiteralPath (Join-Path $dir 'preparation.json') | ConvertFrom-Json
+            if (-not $record.prepared.files) { throw "No prepared originals for $recipe." }
+            foreach ($file in $record.prepared.files) {
+              $path = Join-Path $dir $file.name
+              $item = Get-Item -LiteralPath $path -ErrorAction Stop
+              $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+              if ($item.Length -ne $file.size -or $digest -ne $file.sha256) {
+                throw "Retained original differs from the preparation record: $($file.name)"
+              }
+            }
+          }
       - name: Name skipped tests
         if: always() && steps.scope.outputs.run == 'true' && steps.tests.outcome != 'skipped'
         shell: pwsh

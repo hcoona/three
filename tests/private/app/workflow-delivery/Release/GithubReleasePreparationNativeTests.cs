@@ -35,8 +35,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             source = Path.GetDirectoryName(source) ??
                 throw new InvalidDataException("Missing source root.");
         string root = Directory.CreateTempSubdirectory("github-release-native-").FullName;
-        string evidence = Directory.CreateDirectory(Path.Combine(
-            context.TestResultsDirectory!, "github-release-native")).FullName;
+        string evidence = EvidenceDirectory("github-release-native");
         try
         {
             string checkout = Path.Combine(root, "c");
@@ -135,8 +134,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             source = Path.GetDirectoryName(source) ??
                 throw new InvalidDataException("Missing source root.");
         string root = Directory.CreateTempSubdirectory("azureauth-release-native-").FullName;
-        string evidence = Directory.CreateDirectory(Path.Combine(
-            context.TestResultsDirectory!, "azureauth-release-native")).FullName;
+        string evidence = EvidenceDirectory("azureauth-release-native");
         try
         {
             string checkout = Path.Combine(root, "c");
@@ -212,6 +210,12 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             Assert.IsTrue(outcome.Succeeded, outcome.Stderr);
             return outcome.Stdout;
         }
+    }
+    private string EvidenceDirectory(string recipe)
+    {
+        string root = Environment.GetEnvironmentVariable("WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE")
+            ?? context.TestResultsDirectory!;
+        return Directory.CreateDirectory(Path.Combine(root, recipe)).FullName;
     }
 
 }
