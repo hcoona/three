@@ -26,7 +26,7 @@ internal sealed record TlcViolation(string Category, string Property);
 internal sealed record VerificationOperation(VerificationKind Kind, string Producer,
     string Module, string? Configuration, string[] Inputs, string[] ExpectedCases,
     string[] Outputs, VerificationDriver? Driver = null, TlcViolation? ExpectedViolation = null,
-    string? OraclePrefix = null)
+    string? OraclePrefix = null, int TlcWorkers = 1)
 {
     internal bool IsAlloy => Module.EndsWith(".als", StringComparison.Ordinal);
 
@@ -74,6 +74,9 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
                 Configuration?.EndsWith(".cfg", StringComparison.Ordinal) != true))
             throw new InvalidDataException("Unresolved verification operation, model or runner.");
         if (Configuration is not null) ImpactPlanner.ValidatePath(Configuration);
+        if (TlcWorkers is < 1 or > 4 ||
+            (Kind != VerificationKind.ModelCheck || IsAlloy) && TlcWorkers != 1)
+            throw new InvalidDataException("Unsupported TLC model check worker count.");
         if (ExpectedViolation is { } violation &&
             (Kind != VerificationKind.ModelCheck || IsAlloy ||
              violation.Category is not ("invariant" or "temporal") ||
@@ -105,6 +108,7 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         Kind == other.Kind && Producer == other.Producer && Module == other.Module &&
         Configuration == other.Configuration && Driver == other.Driver &&
         ExpectedViolation == other.ExpectedViolation && OraclePrefix == other.OraclePrefix &&
+        TlcWorkers == other.TlcWorkers &&
         Inputs.SequenceEqual(other.Inputs) && ExpectedCases.SequenceEqual(other.ExpectedCases) &&
         Outputs.SequenceEqual(other.Outputs);
 }

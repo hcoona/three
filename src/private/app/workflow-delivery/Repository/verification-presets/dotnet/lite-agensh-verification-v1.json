@@ -1,0 +1,255 @@
+{
+  "nativePreset": null,
+  "checks": [
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "AtomicOrganization",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc",
+        "module": "src/private/app/lite-agensh/specs/AtomicOrganization.tla",
+        "configuration": "src/private/app/lite-agensh/specs/AtomicOrganization.cfg",
+        "inputs": [],
+        "expectedCases": ["AtomicOrganization"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "CausalStream",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc",
+        "module": "src/private/app/lite-agensh/specs/CausalStream.tla",
+        "configuration": "src/private/app/lite-agensh/specs/CausalStream.cfg",
+        "inputs": ["src/private/app/lite-agensh/specs/AtomicOrganization.tla"],
+        "expectedCases": ["CausalStream"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "WorkspaceCas",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc",
+        "module": "src/private/app/lite-agensh/specs/WorkspaceCas.tla",
+        "configuration": "src/private/app/lite-agensh/specs/WorkspaceCas.cfg",
+        "inputs": ["src/private/app/lite-agensh/specs/AtomicOrganization.tla"],
+        "expectedCases": ["WorkspaceCas"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "EpochLifecycle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc",
+        "module": "src/private/app/lite-agensh/specs/EpochLifecycle.tla",
+        "configuration": "src/private/app/lite-agensh/specs/EpochLifecycle.cfg",
+        "inputs": ["src/private/app/lite-agensh/specs/AtomicOrganization.tla"],
+        "expectedCases": ["EpochLifecycle"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "OsScopeRefinement",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc",
+        "module": "src/private/app/lite-agensh/specs/OsScopeRefinement.tla",
+        "configuration": "src/private/app/lite-agensh/specs/OsScopeRefinement.cfg",
+        "inputs": [
+          "src/private/app/lite-agensh/specs/EpochLifecycle.tla",
+          "src/private/app/lite-agensh/specs/AtomicOrganization.tla"
+        ],
+        "expectedCases": ["OsScopeRefinement"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "AgenshOrganization",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc-organization",
+        "module": "src/private/app/lite-agensh/specs/AgenshOrganization.tla",
+        "configuration": "src/private/app/lite-agensh/specs/AgenshOrganization.cfg",
+        "inputs": [
+          "src/private/app/lite-agensh/specs/CausalStream.tla",
+          "src/private/app/lite-agensh/specs/WorkspaceCas.tla",
+          "src/private/app/lite-agensh/specs/EpochLifecycle.tla",
+          "src/private/app/lite-agensh/specs/AtomicOrganization.tla"
+        ],
+        "expectedCases": ["AgenshOrganization"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "AgenshOrganizationWorkspace",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "lite-agensh-tlc-organization-workspace",
+        "module": "src/private/app/lite-agensh/specs/AgenshOrganization.tla",
+        "configuration": "src/private/app/lite-agensh/specs/AgenshOrganizationWorkspace.cfg",
+        "inputs": [
+          "src/private/app/lite-agensh/specs/CausalStream.tla",
+          "src/private/app/lite-agensh/specs/WorkspaceCas.tla",
+          "src/private/app/lite-agensh/specs/EpochLifecycle.tla",
+          "src/private/app/lite-agensh/specs/AtomicOrganization.tla"
+        ],
+        "expectedCases": ["AgenshOrganizationWorkspace"],
+        "outputs": ["model.stdout"],
+        "tlcWorkers": 4
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "check": "WorkspaceTraceReplay",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [
+        "tests/private/app/lite-agensh/LiteAgensh.Tests.csproj",
+        "src/private/app/lite-agensh/verification/workspace/LiteAgensh.WorkspaceTrace.csproj"
+      ],
+      "operation": {
+        "kind": "BoundaryTraceReplay",
+        "producer": "lite-agensh-workspace-traces",
+        "module": "src/private/app/lite-agensh/specs/WorkspaceTrace.tla",
+        "configuration": "src/private/app/lite-agensh/verification/workspace/WorkspaceTrace.cfg",
+        "inputs": [
+          "src/private/app/lite-agensh/specs/WorkspaceCas.tla",
+          "src/private/app/lite-agensh/specs/AtomicOrganization.tla",
+          "src/private/app/lite-agensh/verification/workspace"
+        ],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "src/private/app/lite-agensh/verification/workspace/verify.sh",
+          "subset": "workspace",
+          "minimumCases": 18
+        },
+        "expectedCases": [
+          "normal",
+          "before_cas",
+          "after_cas",
+          "competing_target",
+          "stale_approval",
+          "false_settlement",
+          "missing_expected_old",
+          "early_publication",
+          "mixed_checks",
+          "wrong_checkout",
+          "failed_then_passed",
+          "extra_check",
+          "retained_review",
+          "lost_competing_ref",
+          "replayed_update",
+          "truncated",
+          "mixed_run",
+          "missing_guard"
+        ],
+        "outputs": [
+          "observer-calibration.json",
+          "normal.ndjson",
+          "normal.tlc.log",
+          "before_cas.ndjson",
+          "before_cas.tlc.log",
+          "after_cas.ndjson",
+          "after_cas.tlc.log",
+          "competing_target.ndjson",
+          "competing_target.tlc.log",
+          "stale_approval.ndjson",
+          "stale_approval.tlc.log",
+          "controls/false_settlement.ndjson",
+          "controls/false_settlement.tlc.log",
+          "controls/missing_expected_old.ndjson",
+          "controls/missing_expected_old.tlc.log",
+          "controls/early_publication.ndjson",
+          "controls/early_publication.tlc.log",
+          "controls/mixed_checks.ndjson",
+          "controls/mixed_checks.tlc.log",
+          "controls/wrong_checkout.ndjson",
+          "controls/wrong_checkout.tlc.log",
+          "controls/failed_then_passed.ndjson",
+          "controls/failed_then_passed.tlc.log",
+          "controls/extra_check.ndjson",
+          "controls/extra_check.tlc.log",
+          "controls/retained_review.ndjson",
+          "controls/retained_review.tlc.log",
+          "controls/lost_competing_ref.ndjson",
+          "controls/lost_competing_ref.tlc.log",
+          "controls/replayed_update.ndjson",
+          "controls/replayed_update.tlc.log",
+          "controls/truncated.ndjson",
+          "controls/truncated.tlc.log",
+          "controls/mixed_run.ndjson",
+          "controls/mixed_run.tlc.log",
+          "controls/missing_guard.ndjson",
+          "controls/missing_guard.tlc.log"
+        ]
+      }
+    }
+  ]
+}

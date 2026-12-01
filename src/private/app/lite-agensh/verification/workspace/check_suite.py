@@ -112,14 +112,24 @@ def main() -> None:
         trace.write_text("".join(json.dumps(row) + "\n" for row in rows))
         inputs.append((trace, expected))
     failures = []
+    results = []
     for trace, expected in inputs:
         log = trace.with_suffix(".tlc.log")
         actual = replay(trace, log)
         sys.stdout.write(f"{trace.stem}: {actual}\n")
+        results.append(
+            {
+                "id": trace.stem,
+                "status": "passed" if actual == expected else "failed",
+            },
+        )
         if actual != expected:
             failures.append(
                 f"{trace.name}: expected {expected}, got {actual} ({log})"
             )
+    (directory / "verification-cases.json").write_text(
+        json.dumps(results, indent=2) + "\n",
+    )
     if failures:
         raise SystemExit("\n".join(failures))
 

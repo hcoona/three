@@ -449,7 +449,7 @@ jobs:
 
   dotnet-tests:
     name: .NET group (${{ matrix.group.key }})
-    runs-on: windows-latest
+    runs-on: ${{ matrix.group.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -522,8 +522,10 @@ jobs:
           control="$RUNNER_TEMP/dotnet-plan-transfer/control/WorkflowDelivery.dll"
           if [[ $(jq '[.checks[]|select(.work.verification == null)]|length' "$RUNNER_TEMP/dotnet-plan-transfer/dotnet-plan.json") -gt 0 ]]; then
             dotnet tool restore
-            dotnet restore dirs.proj -property:Configuration=Debug \
-              -property:ContinuousIntegrationBuild=true -property:RestoreLockedMode=true
+            if [[ "$RUNNER_OS" == Windows ]]; then
+              dotnet restore dirs.proj -property:Configuration=Debug \
+                -property:ContinuousIntegrationBuild=true -property:RestoreLockedMode=true
+            fi
           fi
           dotnet "$control" ci caller-dotnet execute "$GITHUB_WORKSPACE" \
             "$RUNNER_TEMP/dotnet-plan-transfer" "$RUNNER_TEMP/dotnet-execution/$GROUP_KEY" \
@@ -827,7 +829,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ci-verification-diagnostics-${{ env.RECEIPT_PREFIX }}-${{ matrix.group.index }}
+          name: >-
+            ${{ matrix.group.traceArtifact && github.run_attempt == '1' && matrix.group.traceArtifact
+            || matrix.group.traceArtifact && format('{0}-{1}', matrix.group.traceArtifact, github.run_attempt)
+            || format('ci-verification-diagnostics-{0}-{1}', env.RECEIPT_PREFIX, matrix.group.index) }}
           path: ${{ runner.temp }}/verification-execution/
           if-no-files-found: ignore
           retention-days: 7

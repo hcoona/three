@@ -6,7 +6,7 @@ namespace WorkflowDelivery.CI.Callers;
 
 internal sealed record VerificationPlan(CiPlan Original, CheckResult[] NativePrerequisites);
 internal sealed record VerificationGroup(int Index, string Key, string Runner,
-    Dictionary<string, string> Tools, string Install);
+    Dictionary<string, string> Tools, string Install, string? TraceArtifact);
 
 // Native callers keep their supported runners. They transfer only the adopted checks and
 // the native prerequisite observations that belong to those checks' closed partitions.
@@ -177,8 +177,10 @@ internal static class VerificationCiCaller
                         throw new InvalidDataException("Conflicting tools in verification group.");
                 string install = string.Join(' ', tools.Keys.Where(tool => tool != "dotnet")
                     .Select(VerificationOperation.ToolId));
+                string? traceArtifact = group.Any(check => check.Work.Verification?.Kind ==
+                    VerificationKind.BoundaryTraceReplay) ? group.Key : null;
                 return new VerificationGroup(index, group.Key, group.First().Work.Runner,
-                    new(tools, StringComparer.Ordinal), install);
+                    new(tools, StringComparer.Ordinal), install, traceArtifact);
             }).ToArray();
     }
 

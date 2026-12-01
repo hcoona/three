@@ -1016,7 +1016,7 @@ def test_dotnet_check_receives_original_plan_and_complete_control(workflow):
     """Transfer the producer's full output by ID and bind receiver lifetime."""
     scope = workflow["jobs"]["scope"]
     job = workflow["jobs"]["dotnet-tests"]
-    assert job["runs-on"].startswith("windows-")
+    assert job["runs-on"] == "${{ matrix.group.runner }}"
     assert job["permissions"] == {"contents": "read", "actions": "read"}
     assert "needs.scope.outputs.dotnet }}" not in json.dumps(job)
     assert _action(job, "actions/setup-dotnet")["with"] == {

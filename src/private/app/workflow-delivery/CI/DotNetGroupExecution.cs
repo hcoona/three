@@ -35,6 +35,7 @@ internal static class DotNetGroupExecution
             plan.Checks.Any(check => DotNetTools.Group(check) == group.Key)).ToArray();
         if (present.Length > 1)
             throw new InvalidDataException("A native group executes one external tool group.");
+        DotNetToolGroup? nativeGroup = present.SingleOrDefault();
         if (request.DeadlineSeconds <= 0)
             throw new InvalidDataException("Native group execution requires a positive deadline.");
         (string checkout, string scratch) = OwnedPath.RequireFreshExternalScratch(
@@ -48,12 +49,30 @@ internal static class DotNetGroupExecution
         DotNetExecution.ReadChecks(nativePlan, checkout);
         await DotNetPackageExecution.ReadChecksAsync(packagePlan, materialization, token);
         execute ??= NativeProcess.ExecuteAsync;
-        string path = await DotNetToolEnvironment.PathAsync(
-            present.SingleOrDefault()?.Tools ?? [], checkout,
-            Environment.GetEnvironmentVariable("PATH"),
-            Environment.GetEnvironmentVariable("PATHEXT"), execute, token);
-        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> scoped =
-            DotNetToolEnvironment.Scoped(path, execute);
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> scoped = execute;
+        if (nativeGroup?.Runner == DotNetChecks.LinuxRunner)
+        {
+            if (!OperatingSystem.IsLinux())
+                throw new InvalidDataException("The .NET group requires its planned Linux runner.");
+            foreach (string project in nativePlan.Checks.Select(item => item.Work.Key.Target)
+                .Distinct(StringComparer.Ordinal))
+            {
+                var restore = new NativeCommand("dotnet", checkout,
+                    ["restore", project, "--locked-mode", "-property:Configuration=Debug",
+                        "-property:ContinuousIntegrationBuild=true"], request.DeadlineSeconds);
+                NativeCommandResult result = await execute(restore, token);
+                if (!result.Succeeded)
+                    throw new InvalidDataException("Locked Linux restore failed for " + project +
+                        ": " + NativeDiagnostic.Describe(result, includeStdout: true));
+            }
+        }
+        else
+        {
+            string path = await DotNetToolEnvironment.PathAsync(nativeGroup?.Tools ?? [], checkout,
+                Environment.GetEnvironmentVariable("PATH"),
+                Environment.GetEnvironmentVariable("PATHEXT"), execute, token);
+            scoped = DotNetToolEnvironment.Scoped(path, execute);
+        }
         retained ??= (partition, partitionRequest, cancellation) =>
             DotNetExecution.RunAsync(partition, partitionRequest, scoped, cancellation,
                 materialization);

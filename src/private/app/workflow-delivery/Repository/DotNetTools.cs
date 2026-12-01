@@ -4,9 +4,9 @@ using WorkflowDelivery.CI;
 
 namespace WorkflowDelivery.Repository;
 
-internal sealed record DotNetToolGroup(string Key, Dictionary<string, string> Tools);
+internal sealed record DotNetToolGroup(string Key, Dictionary<string, string> Tools, string Runner);
 
-// External tools that a whole .NET test project declares. One tool set is one execution group.
+// Each runner and external tool set has its own native .NET execution group.
 internal static partial class DotNetTools
 {
     internal const string Dimension = "tools";
@@ -75,34 +75,41 @@ internal static partial class DotNetTools
     internal static string Group(PlannedCheck check)
     {
         if (!check.Origins.SequenceEqual([CheckOrigin.NativeRetained]))
-            return check.Work.Dimensions.ContainsKey(Dimension)
-                ? throw new InvalidDataException("A package check carries external tools.")
+            return check.Work.Dimensions.ContainsKey(Dimension) ||
+                check.Work.Runner != DotNetChecks.WindowsRunner
+                ? throw new InvalidDataException("Unsupported package check execution group.")
                 : None;
         if (!check.Work.Dimensions.TryGetValue(Dimension, out string? dimension))
             throw new InvalidDataException("Missing external tool dimension.");
-        return Key(Parse(dimension).Keys);
+        string tools = Key(Parse(dimension).Keys);
+        return check.Work.Runner switch
+        {
+            DotNetChecks.WindowsRunner => tools,
+            DotNetChecks.LinuxRunner when tools == None => "linux-none",
+            _ => throw new InvalidDataException("Unsupported native .NET runner."),
+        };
     }
 
-    // Each distinct group in the plan with its planned versions, plus none.
+    // Each distinct group in the plan with its planned versions, plus the default Windows group.
     internal static DotNetToolGroup[] Groups(CiPlan plan)
     {
-        var groups = new SortedDictionary<string, Dictionary<string, string>>(
+        var groups = new SortedDictionary<string, DotNetToolGroup>(
             StringComparer.Ordinal)
-        { [None] = [] };
+        { [None] = new(None, [], DotNetChecks.WindowsRunner) };
         foreach (PlannedCheck check in plan.Checks)
         {
             string key = Group(check);
-            Dictionary<string, string> tools = key == None ? [] :
-                Parse(check.Work.Dimensions[Dimension]);
-            if (groups.TryGetValue(key, out Dictionary<string, string>? planned))
+            Dictionary<string, string> tools = check.Work.Dimensions.TryGetValue(Dimension,
+                out string? dimension) ? Parse(dimension) : [];
+            if (groups.TryGetValue(key, out DotNetToolGroup? planned))
             {
-                if (Serialize(planned) != Serialize(tools))
+                if (Serialize(planned.Tools) != Serialize(tools))
                     throw new InvalidDataException("External tool group " + key +
                         " has different planned versions.");
             }
-            else groups.Add(key, tools);
+            else groups.Add(key, new(key, tools, check.Work.Runner));
         }
-        return groups.Select(pair => new DotNetToolGroup(pair.Key, pair.Value)).ToArray();
+        return groups.Values.ToArray();
     }
 
     internal static CiPlan Select(CiPlan plan, string key)

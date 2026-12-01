@@ -331,7 +331,8 @@ internal static class DotNetExecution
                 throw new InvalidDataException("Missing native Build obligation.");
             CheckSpec[] complete = DotNetChecks.Expand(build.Work.Key.Target,
                 nodes[build.Work.Key], DotNetTools.Parse(build.Work.Dimensions[
-                    DotNetTools.Dimension]));
+                    DotNetTools.Dimension])).Where(check => check.Runner == build.Work.Runner)
+                .ToArray();
             if (identity.Count() != complete.Length || complete.Any(check =>
                     !nodes.TryGetValue(check.Key, out DotNetGraphNode? node) ||
                     node.Dimension != nodes[build.Work.Key].Dimension ||

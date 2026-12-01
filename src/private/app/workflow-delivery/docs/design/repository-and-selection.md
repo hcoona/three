@@ -327,8 +327,8 @@ relocated into these declarations.
 
 For WD-CI-013, use the existing nearest matching ecosystem selection in
 `workflow-delivery.quality.yml`. A versioned preset extends the project's
-ordinary checks with named verification units. For example, a proposed
-LiteAgensh adoption would select a statically registered preset as follows.
+ordinary checks with named verification units. LiteAgensh selects its
+registered preset as follows.
 
 ```yaml
 schema: workflow-delivery/v3/quality-selection
@@ -337,8 +337,7 @@ ecosystems:
         preset: dotnet/lite-agensh-verification-v1
 ```
 
-The preset name above is illustrative until the project migration. A
-registration supplies the owning native target, stable check name and variant,
+A registration supplies the owning native target, stable check name and variant,
 shape, required status, runner, locked tools and typed entry point. Its
 definition identifies the model inputs, any native test subset and its expected
 cases or minimum count, real prerequisites and retained outputs. Project YAML

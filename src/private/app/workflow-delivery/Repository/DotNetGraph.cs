@@ -18,7 +18,7 @@ internal sealed record DotNetNodeIdentity(string Project, Dictionary<string, str
 internal sealed record DotNetGraphNode(DotNetNodeIdentity Identity, bool OuterBuild,
     MsBuildDimension Dimension, string TargetFrameworks, string RuntimeIdentifiers,
     string[] OwnedPaths, string TestCapability, string VersionBaseDirectory = "",
-    string[]? RequiredTools = null);
+    string[]? RequiredTools = null, bool TestOnLinux = false);
 internal sealed record DotNetGraphEdge(DotNetNodeIdentity Consumer, DotNetNodeIdentity Dependency);
 internal sealed record DotNetGraphInput(string Path, string Role, string Stage,
     DotNetNodeIdentity Consumer, DotNetInputProvider? Provider = null);
@@ -119,7 +119,8 @@ internal static class DotNetGraph
                 project.GetPropertyValue("TargetFrameworks"),
                 project.GetPropertyValue("RuntimeIdentifiers"), owned[index](),
                 TestCapability(project, identities[node]), VersionBase(project),
-                RequiredTools(project, identities[node]));
+                RequiredTools(project, identities[node]),
+                TestOnLinux(project, identities[node]));
         }).ToArray();
         foreach (DotNetGraphNode[] variants in nodes.GroupBy(node => node.Identity.Project)
             .Select(group => group.ToArray()))
@@ -210,6 +211,17 @@ internal static class DotNetGraph
                 if (bool.TryParse(value, out bool enabled)) return enabled;
                 throw Unavailable(identity, name, "Malformed required native Boolean: " + value);
             }
+        }
+
+        bool TestOnLinux(ProjectInstance project, DotNetNodeIdentity identity)
+        {
+            const string property = "WorkflowDeliveryTestOnLinux";
+            string value = project.GetPropertyValue(property);
+            if (value.Length == 0) return false;
+            if (bool.TryParse(value, out bool enabled) &&
+                (!enabled || TestCapability(project, identity) != "None"))
+                return enabled;
+            throw Unavailable(identity, property, "Expected a Boolean on a test project.");
         }
 
         string[] RequiredTools(ProjectInstance project, DotNetNodeIdentity identity)
