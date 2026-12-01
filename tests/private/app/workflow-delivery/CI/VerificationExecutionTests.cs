@@ -151,8 +151,90 @@ public sealed class VerificationExecutionTests(TestContext context)
             _ => Exited(exit, "Error: Invariant " + diagnostic + "\n"));
     }
 
+    [TestMethod]
+    [DataRow("complete", true, true)]
+    [DataRow("complete", false, true)]
+    [DataRow("short", false, false)]
+    [DataRow("extra", false, false)]
+    [DataRow("duplicate-test", false, false)]
+    [DataRow("duplicate-execution", false, false)]
+    [DataRow("skipped", false, false)]
+    [DataRow("counter-mismatch", false, false)]
+    [DataRow("missing-report", false, false)]
+    [DataRow("missing-binlog", false, false)]
+    [DataRow("restore-failure", true, false)]
+    public async Task NativeSubsetRequiresExactDistinctPassingRowsAndEvidence(
+        string observation, bool restore, bool passed)
+    {
+        const string project = "tests/Native.Tests.csproj";
+        const string fixture = "fixtures/Product.csproj";
+        const string filter = "TestCategory=NuGetNativePreparation&TestCategory=NuGetUnit:fixture";
+        string[] outputs = [NativeTestSubset.Report, NativeTestSubset.TestBinlog];
+        if (restore) outputs = [.. outputs, NativeTestSubset.RestoreBinlog];
+        var operation = new VerificationOperation(VerificationKind.NativeTestSubset,
+            "native-preparation", null, null, [], [], outputs,
+            NativeTest: new(project, filter, 2, restore ? fixture : null));
+        operation.Validate("windows-latest");
+        Assert.AreEqual("dotnet", Assert.ContainsSingle(operation.Tools()));
+        bool restored = false;
+        await VerifyAsync(operation, passed, command =>
+        {
+            Assert.AreEqual("dotnet", command.Executable);
+            string binaryLog = Assert.ContainsSingle(command.Arguments
+                .Where(argument => argument.StartsWith("-bl:", StringComparison.Ordinal)))[4..];
+            CollectionAssert.Contains(command.Arguments, "-p:RestoreLockedMode=true");
+            if (command.Arguments[0] == "restore")
+            {
+                Assert.IsTrue(restore);
+                Assert.AreEqual(Path.GetFullPath(fixture, command.Directory),
+                    command.Arguments[1]);
+                Assert.EndsWith(NativeTestSubset.RestoreBinlog, binaryLog);
+                restored = true;
+                if (observation == "restore-failure") return Exited(7);
+                File.WriteAllText(binaryLog, "restore log");
+                return Exited(0);
+            }
+            Assert.AreEqual(restore, restored, "The selected fixture restore must precede tests.");
+            string directory = Path.GetDirectoryName(binaryLog)!;
+            CollectionAssert.AreEqual(new[]
+            {
+                "test", "--project", Path.GetFullPath(project, command.Directory),
+                "-p:RestoreLockedMode=true", "--filter", filter, "--report-trx",
+                "--report-trx-filename", NativeTestSubset.Report, "--results-directory",
+                directory, "-bl:" + Path.Combine(directory, NativeTestSubset.TestBinlog),
+                "--minimum-expected-tests", "2"
+            }, command.Arguments);
+            if (observation != "missing-binlog") File.WriteAllText(binaryLog, "test log");
+            if (observation == "missing-report") return Exited(0);
+            int count = observation switch { "short" => 1, "extra" => 3, _ => 2 };
+            Guid firstTest = Guid.NewGuid();
+            Guid firstExecution = Guid.NewGuid();
+            string rows = string.Join("", Enumerable.Range(0, count).Select(i =>
+            {
+                Guid test = i == 0 || observation == "duplicate-test" ? firstTest : Guid.NewGuid();
+                Guid execution = i == 0 || observation == "duplicate-execution" ?
+                    firstExecution : Guid.NewGuid();
+                string outcome = i == 1 && observation == "skipped" ? "NotExecuted" : "Passed";
+                return $"""
+                    <UnitTestResult testId="{test}" executionId="{execution}" outcome="{outcome}" />
+                    """;
+            }));
+            int passedRows = observation is "counter-mismatch" or "skipped" ? count - 1 : count;
+            File.WriteAllText(Path.Combine(directory, NativeTestSubset.Report), $"""
+                <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+                  <Results>{rows}</Results>
+                  <ResultSummary outcome="Completed">
+                    <Counters total="{count}" executed="{count}" passed="{passedRows}" />
+                  </ResultSummary>
+                </TestRun>
+                """);
+            return Exited(0);
+        }, "windows-latest");
+        Assert.AreEqual(restore, restored);
+    }
+
     private async Task VerifyAsync(VerificationOperation operation, bool passed,
-        Func<NativeCommand, NativeCommandResult> observe)
+        Func<NativeCommand, NativeCommandResult> observe, string runner = "ubuntu-latest")
     {
         using var files = new CiCallerState();
         files.Make("checkout/eng/scripts");
@@ -163,8 +245,8 @@ public sealed class VerificationExecutionTests(TestContext context)
         }
         var dimensions = operation.Tools().ToDictionary(tool => tool, _ => "test-version",
             StringComparer.Ordinal);
-        var key = new CheckKey("verified-app", "verification", "linux");
-        var work = new CheckSpec(key, dimensions, "ubuntu-latest", true, [],
+        var key = new CheckKey("verified-app", "verification", runner);
+        var work = new CheckSpec(key, dimensions, runner, true, [],
             Verification: operation);
         CiPlan plan = new(CiCallerState.Foreign, CiCallerState.Candidate, "verification-fixture",
             [new(work, ["fixture"], [], [CheckOrigin.Preset])]);

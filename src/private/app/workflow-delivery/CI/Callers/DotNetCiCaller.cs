@@ -12,25 +12,6 @@ internal static class DotNetCiCaller
     internal const string NuGetPreparationCategory = "NuGetNativePreparation";
     // Each NuGet native preparation row also carries this prefix and its unit ID.
     internal const string NuGetUnitCategory = "NuGetUnit:";
-    // The smoke unit runs one preparation row per supported ref; a library runs one row.
-    private const int SmokePreparationRows = 2;
-
-    // Native MTP filter and exact row count for the selected NuGet preparation units. Selecting
-    // every unit keeps the plain category filter, so no preparation row escapes a full run.
-    internal static (string Filter, int Tests) NuGetPreparationTests(string[] units)
-    {
-        if (units.Length == 0) return ("", 0);
-        NuGetReleaseUnit[] catalog = [.. ReleaseUnitCatalog.NuGetUnits];
-        var smokeIds = catalog.Where(u => u.SmokeFixture).Select(u => u.Id)
-            .ToHashSet(StringComparer.Ordinal);
-        int tests = units.Sum(unit => smokeIds.Contains(unit) ? SmokePreparationRows : 1);
-        string filter = "TestCategory=" + NuGetPreparationCategory;
-        if (!catalog.All(unit => units.Contains(unit.Id, StringComparer.Ordinal)))
-            filter += "&(" + string.Join('|', units.Select(unit =>
-                "TestCategory=" + NuGetUnitCategory + unit)) + ")";
-        return (filter, tests);
-    }
-
     // Native shell builds once (Build + TargetPath), copies the complete output and archives
     // helpers. This phase records the already prepared distribution; it cannot build itself.
     internal static void Bootstrap(string root, string directory, string transfer)
@@ -115,8 +96,7 @@ internal static class DotNetCiCaller
         DotNetGroupReadback readback = await DotNetGroupReader.ReadAsync(request, scope,
             comparison, basis, candidate, token);
         CiScopeApplicability retained = CiScope.Select(changed, comparison, request.Full,
-            [.. control.Basis.Inputs, .. control.Candidate.Inputs],
-            readback.Plan.Checks.Select(c => c.Work.Key.Target).Distinct(StringComparer.Ordinal));
+            [.. control.Basis.Inputs, .. control.Candidate.Inputs]);
         CiCallerTransfer.Plan(readback.Plan, request.Basis.Reference,
             request.Candidate.Reference, Scope, request.Full);
         CiCallerTransfer.Write(Path.Combine(transfer, "dotnet-plan.json"), readback.Plan,
@@ -150,8 +130,6 @@ internal static class DotNetCiCaller
                 ["scholarly"] = retained.Scholarly,
                 ["renovate"] = retained.Renovate,
             },
-            ["nuget_native_preparation"] = retained.NuGetNativePreparation,
-            ["nuget_native_preparation_units"] = Strings(retained.NuGetPreparationUnits),
             ["github_release_native_preparation"] = retained.GithubReleaseNativePreparation,
             ["reasons"] = reasons,
         };
@@ -161,15 +139,10 @@ internal static class DotNetCiCaller
         foreach ((string key, bool value) in new[] { ("validation", true),
                      ("mise", retained.Mise), ("azureauth", retained.AzureAuth),
                      ("scholarly", retained.Scholarly), ("renovate", retained.Renovate),
-                     ("nuget_native_preparation", retained.NuGetNativePreparation),
                      ("github_release_native_preparation",
                          retained.GithubReleaseNativePreparation),
                      ("full", request.Full) })
             CiCallerTransfer.Output(key, value ? "true" : "false");
-        (string filter, int tests) = NuGetPreparationTests(retained.NuGetPreparationUnits);
-        CiCallerTransfer.Output("nuget_native_preparation_filter", filter);
-        CiCallerTransfer.Output("nuget_native_preparation_tests",
-            tests.ToString(System.Globalization.CultureInfo.InvariantCulture));
         CiCallerTransfer.Output("base", request.Basis.Reference);
         CiCallerTransfer.Output("candidate", request.Candidate.Reference);
         CiCallerTransfer.OutputJson("dotnet_groups",

@@ -1,5 +1,6 @@
 {
   "nativePreset": null,
+  "nuGetPreparation": true,
   "checks": [
     {
       "key": {
