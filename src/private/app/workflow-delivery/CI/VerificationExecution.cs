@@ -48,7 +48,8 @@ internal static class VerificationExecution
                     TransferJson.Default.CheckKey);
                 try
                 {
-                    await ExecuteAsync(operation, root, evidence, check.Dimensions, environment, execute, token);
+                    await ExecuteAsync(operation, root, evidence, check.Dimensions, environment,
+                        execute, token);
                     status = CheckStatus.Passed;
                 }
                 catch (VerificationCommandException exception)
@@ -102,7 +103,8 @@ internal static class VerificationExecution
     }
 
     private static async Task ExecuteAsync(VerificationOperation operation, string root,
-        string evidence, Dictionary<string, string> dimensions, Dictionary<string, string?> inherited,
+        string evidence, Dictionary<string, string> dimensions,
+        Dictionary<string, string?> inherited,
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> execute,
         CancellationToken token)
     {

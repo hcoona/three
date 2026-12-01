@@ -117,7 +117,8 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
             if (Module is null || !Module.StartsWith("src/", StringComparison.Ordinal) ||
                 !Module.EndsWith("/proofs/z3/suite.py", StringComparison.Ordinal) ||
                 runner != "ubuntu-latest" || Configuration is not null || Driver is not null ||
-                NativeTest is not null || ExpectedViolation is not null || OraclePrefix is not null ||
+                NativeTest is not null || ExpectedViolation is not null ||
+                OraclePrefix is not null ||
                 TlcWorkers != 1 || ExpectedCases.Length == 0 ||
                 ExpectedCases.Any(string.IsNullOrWhiteSpace) ||
                 ExpectedCases.Distinct(StringComparer.Ordinal).Count() != ExpectedCases.Length ||

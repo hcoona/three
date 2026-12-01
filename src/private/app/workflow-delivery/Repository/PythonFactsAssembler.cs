@@ -81,7 +81,8 @@ internal static class PythonFactsAssembler
             {
                 string id = proof.Work.Key.Target;
                 string directory = NodePackageChecks.Parent(proof.Work.Verification!.Module!);
-                owners.Add(new(id, directory, [], [], null, null, [], [], CheckOrigin.NativeRetained));
+                owners.Add(new(id, directory, [], [], null, null, [], [],
+                    CheckOrigin.NativeRetained));
                 quality.Add(new(id, null, []));
             }
             foreach (ProjectFacts member in adopted.InputOnlyProjects(directories.Select(

@@ -17,14 +17,16 @@ internal static class Z3ProofReader
         ".github/workflows/ci.yml", ".config/uv/uv.toml", "uv.toml",
         Control + "Repository/Z3ProofReader.cs", Control + "Repository/PythonRepositoryReader.cs",
         Control + "Repository/PythonFactsAssembler.cs", Control + "CI/VerificationExecution.cs",
-        Control + "Core/CI/VerificationOperation.cs", Control + "CI/Callers/VerificationCiCaller.cs"];
+        Control + "Core/CI/VerificationOperation.cs",
+        Control + "CI/Callers/VerificationCiCaller.cs"];
 
     internal static async Task<VerificationInputs?> BindAsync(GitMaterialization checkout,
         VerificationInputs? previous, CancellationToken token)
     {
         var entries = checkout.Revision.Entries.ToDictionary(entry => entry.Path,
             StringComparer.Ordinal);
-        var modules = entries.Keys.Where(path => path.StartsWith("src/", StringComparison.Ordinal) &&
+        var modules = entries.Keys.Where(path =>
+            path.StartsWith("src/", StringComparison.Ordinal) &&
             path.EndsWith(SuiteSuffix, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
         if (modules.Count == 0) return previous;
         RequireRegular(Launcher);
@@ -41,7 +43,8 @@ internal static class Z3ProofReader
             if (!modules.Remove(suite.Module) ||
                 !suite.Inputs.Contains(suite.Module, StringComparer.Ordinal))
                 throw new InvalidDataException("Unexpected Z3 suite or missing module input.");
-            var key = new CheckKey("z3:" + suite.Module[..^SuiteSuffix.Length], "z3-proof", "linux");
+            string project = suite.Module[..^SuiteSuffix.Length];
+            var key = new CheckKey("z3:" + project, "z3-proof", "linux");
             var operation = new VerificationOperation(VerificationKind.Z3Proof, "z3-proofs-linux",
                 suite.Module, null, suite.Inputs, suite.Cases, ["verification-cases.json"]);
             operation.Validate("ubuntu-latest");
@@ -49,7 +52,8 @@ internal static class Z3ProofReader
                 .Concat(SharedControls.Where(entries.ContainsKey)).Distinct(StringComparer.Ordinal))
             {
                 RequireRegular(path);
-                if (!bindings.TryGetValue(path, out var consumers)) bindings.Add(path, consumers = []);
+                if (!bindings.TryGetValue(path, out var consumers))
+                    bindings.Add(path, consumers = []);
                 consumers.Add(key);
             }
             units.Add(new("z3-proof-v1", new(key, versions, "ubuntu-latest", true, [],
