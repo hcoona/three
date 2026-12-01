@@ -152,7 +152,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in {"-h", "--help"}:
         print(
-            "Usage: python eng/scripts/tla.py {sany|tlc} [options] ...",
+            "Usage: python eng/scripts/tla.py {sany|tlc|properties} "
+            "[options] ...",
             file=sys.stderr if not args else sys.stdout,
         )
         return USAGE_ERROR if not args else 0
@@ -186,8 +187,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("--timeout-seconds must be positive")
         return _run_tlc(arguments, options.timeout_seconds)
 
+    if subcommand == "properties":
+        parser = argparse.ArgumentParser(prog="tla.py properties")
+        parser.add_argument("configuration", type=Path)
+        options = parser.parse_args(rest)
+        runtime = _require_runtime()
+        if runtime is None:
+            return USAGE_ERROR
+        java, jar = runtime
+        result = subprocess.run(
+            (
+                str(java),
+                "-cp",
+                str(jar),
+                str(DEFAULT_SANY_DRIVER),
+                "--properties",
+                str(options.configuration.resolve()),
+            ),
+            check=False,
+        )
+        return _exit_status(result.returncode)
+
     print(
-        f"Unknown subcommand {subcommand!r}; expected 'sany' or 'tlc'.",
+        f"Unknown subcommand {subcommand!r}; "
+        "expected 'sany', 'tlc' or 'properties'.",
         file=sys.stderr,
     )
     return USAGE_ERROR

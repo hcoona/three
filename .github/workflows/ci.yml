@@ -168,6 +168,9 @@ jobs:
         native-preparation-tests,
         ruby-group,
         node-tests,
+        verification-plan,
+        verification-tests,
+        verification-results,
       ]
     if: always()
     steps:
@@ -187,6 +190,10 @@ jobs:
           PREPARATION_RESULT: ${{ needs.native-preparation-tests.result }}
           RUBY_RESULT: ${{ needs.ruby-group.result }}
           NODE_MATRIX_RESULT: ${{ needs.node-tests.result }}
+          VERIFICATION_PLAN_RESULT: ${{ needs.verification-plan.result }}
+          VERIFICATION_SELECTED: ${{ needs.verification-plan.outputs.run }}
+          VERIFICATION_EXECUTION_RESULT: ${{ needs.verification-tests.result }}
+          VERIFICATION_RESULTS_RESULT: ${{ needs.verification-results.result }}
         run: |
           failed=()
           for result in \
@@ -196,9 +203,13 @@ jobs:
             "renovate=$RENOVATE_RESULT" \
             "nuget=$NUGET_PREPARATION_RESULT" "github-release=$GITHUB_RELEASE_PREPARATION_RESULT" \
             "python=$PYTHON_RESULT" "preparation=$PREPARATION_RESULT" "ruby=$RUBY_RESULT" \
-            "node-matrix=$NODE_MATRIX_RESULT"; do
+            "node-matrix=$NODE_MATRIX_RESULT" "verification-plan=$VERIFICATION_PLAN_RESULT"; do
             [[ "${result#*=}" == success ]] || failed+=("$result")
           done
+          case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
+            false:skipped:skipped|true:success:success) ;;
+            *) failed+=("verification=$VERIFICATION_SELECTED/$VERIFICATION_EXECUTION_RESULT/$VERIFICATION_RESULTS_RESULT") ;;
+          esac
           if (( ${#failed[@]} )); then
             echo "Required validation did not complete: ${failed[*]}." >&2
             exit 1
@@ -509,7 +520,7 @@ jobs:
           TESTINGPLATFORM_DIAGNOSTIC_OUTPUT_DIRECTORY: ${{ runner.temp }}/dotnet-execution/${{ matrix.group.key }}/mtp-diagnostics
         run: |
           control="$RUNNER_TEMP/dotnet-plan-transfer/control/WorkflowDelivery.dll"
-          if [[ $(jq '.checks|length' "$RUNNER_TEMP/dotnet-plan-transfer/dotnet-plan.json") -gt 0 ]]; then
+          if [[ $(jq '[.checks[]|select(.work.verification == null)]|length' "$RUNNER_TEMP/dotnet-plan-transfer/dotnet-plan.json") -gt 0 ]]; then
             dotnet tool restore
             dotnet restore dirs.proj -property:Configuration=Debug \
               -property:ContinuousIntegrationBuild=true -property:RestoreLockedMode=true
@@ -556,6 +567,8 @@ jobs:
       actions: read
     needs: [scope, dotnet-tests]
     if: ${{ !cancelled() }}
+    outputs:
+      verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
 
     steps:
       - name: Require successful scope and exact native plan artifact
@@ -607,6 +620,22 @@ jobs:
             "$RUNNER_TEMP/dotnet-group-results" "$RUNNER_TEMP/dotnet-results" \
             "$COMPARISON_BASIS" "$TESTED_CANDIDATE"
 
+      - name: Export adopted verification from the original .NET plan
+        id: verification
+        run: |
+          dotnet "$RUNNER_TEMP/dotnet-plan-transfer/control/WorkflowDelivery.dll" ci caller-verification export dotnet \
+            "$RUNNER_TEMP/dotnet-plan-transfer/dotnet-plan.json" "$RUNNER_TEMP/dotnet-results/results.json" \
+            "$RUNNER_TEMP/verification-dotnet"
+      - name: Transfer selected .NET verification
+        id: retain-verification
+        if: steps.verification.outputs.selected == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-dotnet-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-dotnet/verification-dotnet.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Retain joined .NET results
         if: always()
         uses: actions/upload-artifact@v7
@@ -622,6 +651,266 @@ jobs:
         run: |
           echo 'Validation was canceled before a complete result.' >&2
           exit 1
+
+  verification-plan:
+    name: Plan adopted verification producers
+    runs-on: ubuntu-latest
+    needs: [scope, dotnet-results, node-group, python-tests, ruby-group]
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.selection.outputs.run }}
+      groups: ${{ steps.plan.outputs.groups }}
+      original_id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - name: Require complete native verification selections
+        id: selection
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          DOTNET_RESULT: ${{ needs.dotnet-results.result }}
+          NODE_RESULT: ${{ needs.node-group.result }}
+          PYTHON_RESULT: ${{ needs.python-tests.result }}
+          RUBY_RESULT: ${{ needs.ruby-group.result }}
+          DOTNET_PLAN: ${{ needs.dotnet-results.outputs.verification }}
+          NODE_PLAN: ${{ needs.node-group.outputs.verification }}
+          PYTHON_PLAN: ${{ needs.python-tests.outputs.verification }}
+          RUBY_PLAN: ${{ needs.ruby-group.outputs.verification }}
+          CONTROL_ARTIFACT_ID: ${{ needs.scope.outputs.dotnet_artifact_id }}
+        run: |
+          test "$SCOPE_RESULT:$DOTNET_RESULT:$NODE_RESULT:$PYTHON_RESULT:$RUBY_RESULT" = success:success:success:success:success
+          [[ "$CONTROL_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          ids=()
+          ecosystems=()
+          for selection in "dotnet=$DOTNET_PLAN" "node=$NODE_PLAN" "python=$PYTHON_PLAN" "ruby=$RUBY_PLAN"; do
+            id=${selection#*=}
+            [[ "$id" == none ]] && continue
+            [[ "$id" =~ ^[1-9][0-9]*$ ]]
+            ids+=("$id")
+            ecosystems+=("${selection%%=*}")
+          done
+          if (( ${#ids[@]} == 0 )); then
+            echo 'run=false' >> "$GITHUB_OUTPUT"
+            echo 'No adopted verification checks were selected.'
+          else
+            printf 'run=true\nids=%s\necosystems=%s\n' "$(IFS=,; echo "${ids[*]}")" \
+              "${ecosystems[*]}" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout tested candidate
+        if: steps.selection.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup candidate control SDK
+        if: steps.selection.outputs.run == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
+      - name: Receive exact candidate control
+        if: steps.selection.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.scope.outputs.dotnet_artifact_id }}
+          path: ${{ runner.temp }}/verification-control
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Receive the selected native verification plans
+        if: steps.selection.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ steps.selection.outputs.ids }}
+          path: ${{ runner.temp }}/native-verification-plans
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Compose the original candidate verification partitions
+        id: plan
+        if: steps.selection.outputs.run == 'true'
+        env:
+          ECOSYSTEMS: ${{ steps.selection.outputs.ecosystems }}
+          COMPARISON_BASIS: ${{ needs.scope.outputs.base }}
+          TESTED_CANDIDATE: ${{ needs.scope.outputs.candidate }}
+          FULL: ${{ needs.scope.outputs.full }}
+        run: |
+          read -ra ecosystems <<< "$ECOSYSTEMS"
+          dotnet "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" ci caller-verification plan \
+            "$RUNNER_TEMP/native-verification-plans" "$RUNNER_TEMP/verification-plan" \
+            "$COMPARISON_BASIS" "$TESTED_CANDIDATE" "$FULL" "${ecosystems[@]}"
+      - name: Transfer the original candidate verification plan
+        id: retain
+        if: steps.selection.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-plan-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-plan/verification-plan.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Reject canceled planning
+        if: cancelled()
+        run: exit 1
+
+  verification-tests:
+    name: Adopted verification (${{ matrix.group.key }})
+    runs-on: ${{ matrix.group.runner }}
+    needs: [scope, verification-plan]
+    if: ${{ !cancelled() && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.verification-plan.outputs.groups) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RECEIPT_PREFIX: ${{ needs.verification-plan.outputs.original_id }}-${{ github.run_attempt }}
+      GROUP_INDEX: ${{ matrix.group.index }}
+      MISE_EXEC_AUTO_INSTALL: '0'
+      JAVA_TOOL_OPTIONS: -Xmx4g
+    steps:
+      - name: Checkout tested candidate
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup candidate control SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
+      - name: Receive exact candidate control
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.scope.outputs.dotnet_artifact_id }}
+          path: ${{ runner.temp }}/verification-control
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Receive original candidate verification plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.verification-plan.outputs.original_id }}
+          path: ${{ runner.temp }}/verification-plan
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Provision only the planned locked tools
+        uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install_args: --locked --jobs 1 ${{ matrix.group.install }}
+      - name: Execute the original verification partition
+        env:
+          TOOLS: ${{ matrix.group.install }}
+          COMPARISON_BASIS: ${{ needs.scope.outputs.base }}
+          TESTED_CANDIDATE: ${{ needs.scope.outputs.candidate }}
+        run: |
+          read -ra tools <<< "$TOOLS"
+          mise exec --locked "${tools[@]}" -- dotnet "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" \
+            ci caller-verification execute "$GITHUB_WORKSPACE" "$RUNNER_TEMP/verification-plan" \
+            "$RUNNER_TEMP/verification-execution" "$COMPARISON_BASIS" "$TESTED_CANDIDATE" \
+            "$GROUP_INDEX" "$RECEIPT_PREFIX"
+      - name: Transfer the original verification receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/verification-execution/verification-receipt-${{ env.RECEIPT_PREFIX }}-${{ matrix.group.index }}.json
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain verification traces, case reports and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-diagnostics-${{ env.RECEIPT_PREFIX }}-${{ matrix.group.index }}
+          path: ${{ runner.temp }}/verification-execution/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Reject canceled execution
+        if: cancelled()
+        run: exit 1
+
+  verification-results:
+    name: Join original verification receipts
+    runs-on: ubuntu-latest
+    needs: [scope, verification-plan, verification-tests]
+    if: ${{ !cancelled() && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RECEIPT_PREFIX: ${{ needs.verification-plan.outputs.original_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout tested candidate
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup candidate control SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
+      - name: Receive exact candidate control
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.scope.outputs.dotnet_artifact_id }}
+          path: ${{ runner.temp }}/verification-control
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Receive the unchanged original plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.verification-plan.outputs.original_id }}
+          path: ${{ runner.temp }}/verification-plan
+          merge-multiple: true
+          digest-mismatch: error
+      - name: Discover immutable receipt IDs for this original plan and attempt
+        id: receipts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RECEIPT_PREFIX" =~ ^[1-9][0-9]*-[1-9][0-9]*$ ]]
+          ids=$(gh api --paginate "/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            | jq -sr --arg prefix "verification-receipt-$RECEIPT_PREFIX-" \
+              '[.[].artifacts[]|select(.name|startswith($prefix))] |
+                if length == (unique_by(.name)|length) then map(.id)|join(",")
+                else error("Repeated verification receipt name") end')
+          printf 'ids=%s\n' "$ids" >> "$GITHUB_OUTPUT"
+      - name: Receive each immutable verification receipt
+        if: steps.receipts.outputs.ids != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ steps.receipts.outputs.ids }}
+          path: ${{ runner.temp }}/verification-receipts
+          merge-multiple: true
+          skip-decompress: true
+          digest-mismatch: error
+      - name: Join candidate-bound results against every planned producer
+        env:
+          COMPARISON_BASIS: ${{ needs.scope.outputs.base }}
+          TESTED_CANDIDATE: ${{ needs.scope.outputs.candidate }}
+        run: |
+          dotnet "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" ci caller-verification join \
+            "$RUNNER_TEMP/verification-plan" "$RUNNER_TEMP/verification-receipts" \
+            "$RUNNER_TEMP/verification-results" "$COMPARISON_BASIS" "$TESTED_CANDIDATE" "$RECEIPT_PREFIX"
+      - name: Retain the observed verification verdict
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-results-${{ env.RECEIPT_PREFIX }}
+          path: ${{ runner.temp }}/verification-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Reject canceled collection
+        if: cancelled()
+        run: exit 1
 
   azureauth-foundation-artifacts:
     name: AzureAuth Foundation Artifact (${{ matrix.build-os }} build, ${{ matrix.target-os }} target, ${{ matrix.target-rid }})
@@ -790,6 +1079,7 @@ jobs:
       retained_directories: ${{ steps.execute.outputs.retained_directories }}
       adopted_directory: ${{ steps.execute.outputs.adopted_directory }}
       node_versions: ${{ steps.execute.outputs.node_versions }}
+      verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
     steps:
       - name: Require the actual scope artifact
         env:
@@ -873,6 +1163,21 @@ jobs:
           fi
           dotnet "$control" ci caller-node join "$state" || status=1
           exit "$status"
+      - name: Export adopted verification from the original Node plan
+        id: verification
+        run: |
+          dotnet "$RUNNER_TEMP/node-control/control/WorkflowDelivery.dll" ci caller-verification export node \
+            "$RUNNER_TEMP/node-group/parent-plan.json" "$RUNNER_TEMP/node-group/results.json" \
+            "$RUNNER_TEMP/verification-node"
+      - name: Transfer selected Node verification
+        id: retain-verification
+        if: steps.verification.outputs.selected == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-node-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-node/verification-node.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain actual planning and execution outcomes
         if: always()
         uses: actions/upload-artifact@v7
@@ -1168,6 +1473,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: scope
     if: ${{ !cancelled() }}
+    outputs:
+      verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
     permissions:
       contents: read
       actions: read
@@ -1243,6 +1550,21 @@ jobs:
         run: |
           dotnet "$RUNNER_TEMP/python-control/control/WorkflowDelivery.dll" ci caller-python execute \
             "$RUNNER_TEMP/python-group" "$(command -v pwsh || printf '%s' '-')"
+      - name: Export adopted verification from the original Python plan
+        id: verification
+        run: |
+          dotnet "$RUNNER_TEMP/python-control/control/WorkflowDelivery.dll" ci caller-verification export python \
+            "$RUNNER_TEMP/python-group/plan.json" "$RUNNER_TEMP/python-group/results.json" \
+            "$RUNNER_TEMP/verification-python"
+      - name: Transfer selected Python verification
+        id: retain-verification
+        if: steps.verification.outputs.selected == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-python-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-python/verification-python.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain original Python plan and actual results
         if: always()
         uses: actions/upload-artifact@v7
@@ -1396,6 +1718,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: scope
     if: ${{ !cancelled() }}
+    outputs:
+      verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
     permissions:
       contents: read
       actions: read
@@ -1502,6 +1826,21 @@ jobs:
 
       - name: Execute and collect every original selected check
         run: dotnet "$RUNNER_TEMP/ruby-control/control/WorkflowDelivery.dll" ci caller-ruby execute "$RUNNER_TEMP/ruby-group"
+      - name: Export adopted verification from the original Ruby plan
+        id: verification
+        run: |
+          dotnet "$RUNNER_TEMP/ruby-control/control/WorkflowDelivery.dll" ci caller-verification export ruby \
+            "$RUNNER_TEMP/ruby-group/plan.json" "$RUNNER_TEMP/ruby-group/results.json" \
+            "$RUNNER_TEMP/verification-ruby"
+      - name: Transfer selected Ruby verification
+        id: retain-verification
+        if: steps.verification.outputs.selected == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-verification-ruby-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification-ruby/verification-ruby.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Retain native planning, execution and collection outcomes
         if: always()
         uses: actions/upload-artifact@v7

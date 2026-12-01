@@ -292,12 +292,13 @@ contract by an opaque value and compares it for equality. The model runner
 requires each expected case identifier exactly once with the declared columns.
 The [compiled planner comparison](../../../../../../tests/private/app/workflow-delivery/CI/AdoptedSelectionTests.cs)
 exercises the first projection in [#2096](https://github.com/hcoona/three/issues/2096).
+The [compiled collector comparison](../../../../../../tests/private/app/workflow-delivery/CI/AdoptedJoinConformanceTests.cs)
+uses the original required and advisory plans and exercises all 36 join
+observations in [#2097](https://github.com/hcoona/three/issues/2097).
 Run `mise exec --locked dotnet java github:tlaplus/tlaplus -- python
 eng/scripts/check_workflow_delivery_models.py --conformance-only` from the
-repository root to regenerate the rows and compare them with the actual
-planner alongside the existing caller comparisons. The join projection is
-model output. [#2097](https://github.com/hcoona/three/issues/2097) owns the
-collector comparison and the hosted transfer.
+repository root to regenerate the rows and compare them with the planner and
+collector alongside the existing caller comparisons.
 
 ## Release preparation from multiple producers
 

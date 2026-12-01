@@ -1,5 +1,7 @@
 using System.Text.Json;
 using WorkflowDelivery.CI;
+using WorkflowDelivery.CI.Callers;
+using WorkflowDelivery.Repository;
 
 namespace WorkflowDelivery.Tests.CI;
 
@@ -139,6 +141,43 @@ public sealed class AdoptedSelectionTests
     }
 
     [TestMethod]
+    public void ReplayKeepsItsPrerequisitesNativeExecutorAndSelectionReason()
+    {
+        PlanRequest request = Request("adopted", Driver);
+        CheckKey native = new(App, "native", "linux");
+        ProjectFacts[] projects = request.Candidate.Projects.Select(project => project with
+        {
+            Checks = project.Checks.Select(check => check with
+            { Dimensions = new() { [DotNetTools.Dimension] = "{}" } }).ToArray(),
+        }).ToArray();
+        VerificationUnit[] units = request.Candidate.Verification!.Select(unit =>
+            unit.Work.Key == Replay ? unit with
+            { Work = unit.Work with { Prerequisites = [native] } } : unit).ToArray();
+        RepositoryFacts candidate = request.Candidate with
+        {
+            Projects = projects,
+            Verification =
+            units
+        };
+
+        CiPlan plan = CiPlanner.Plan(request with { Candidate = candidate });
+
+        PlannedCheck prerequisite = Assert.ContainsSingle(VerificationCiCaller.NativePlan(plan)
+            .Checks);
+        Assert.AreEqual(native, prerequisite.Work.Key);
+        Assert.AreEqual(CheckOrigin.NativeRetained, Assert.ContainsSingle(prerequisite.Origins));
+        Assert.IsEmpty(prerequisite.QualityPresets);
+        Assert.IsTrue(prerequisite.Work.Required);
+        Assert.AreEqual("none", DotNetTools.Group(prerequisite));
+        Assert.AreEqual(plan.VerificationPartitions()[Replay],
+            plan.VerificationPartitions()[native]);
+        CollectionAssert.AreEquivalent(new[] {
+            new SelectionReason(Driver, plan.Comparison, App),
+            new SelectionReason(Driver, plan.Candidate, App),
+        }, prerequisite.Reasons);
+    }
+
+    [TestMethod]
     [DataRow("foreign-producer", "crosses verification partitions")]
     [DataRow("different-runner", "crosses verification partitions")]
     [DataRow("shared-prerequisite", "two verification producers")]
@@ -183,7 +222,7 @@ public sealed class AdoptedSelectionTests
     private static IEnumerable<string> Keys(IEnumerable<PlannedCheck> work) =>
         work.Select(item => item.Work.Key).Select(key => $"{key.Target}/{key.Check}/{key.Variant}");
 
-    private static PlanRequest Request(string adoption, params string[] paths) =>
+    internal static PlanRequest Request(string adoption, params string[] paths) =>
         new(Facts(adoption, true), Facts(adoption, false), paths, false);
 
     private static RepositoryFacts Facts(string adoption, bool basis)

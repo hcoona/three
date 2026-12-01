@@ -190,8 +190,8 @@ identities carry native dependencies even when they have no package or test
 obligation. The plan records the selected operation, tool versions, producer,
 reasons and case expectations for each key. A producer
 selected solely by advisory work is included in `CiPlan.VerificationPartitions()`.
-[#2097](https://github.com/hcoona/three/issues/2097) owns hosted execution and
-collection of these plans.
+The root CI workflow provisions the selected verification producers and joins
+their receipts into `Validate`. See the [execution and driver contract](docs/design/ci.md#adopted-verification-execution).
 
 ### Native Node CI Caller
 
@@ -238,6 +238,8 @@ Static tools and dependencies come from MISE and native manifests/locks. The
 launcher accepts `--repository` and `--directory`;
 state must be fresh and outside the source checkout. It prints the source and
 retained result location before execution.
+If the full Python plan selects adopted verification, the local report marks
+those results missing until their planned hosted producers report.
 
 ### Native Ruby CI Caller
 
