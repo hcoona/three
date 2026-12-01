@@ -3,7 +3,7 @@ using WorkflowDelivery.CI;
 namespace WorkflowDelivery.Repository;
 
 internal sealed record RubyFactsEndpoint(GitRevision Revision, RubyRepositoryInputs Native,
-    ProjectFacts[] Owners, SharedInput[] OperationInputs);
+    ProjectFacts[] Owners, SharedInput[] OperationInputs, VerificationInputs? Verification = null);
 internal sealed record RubyFactAssembly(PlanRequest Request, SelectionReason[] PairedReasons);
 
 // Preserve native producers across both endpoints; only actual quality owners become checks.
@@ -163,11 +163,13 @@ internal static class RubyFactsAssembler
         }
         var facts = new RepositoryFacts(endpoint.Revision.Commit, Scope,
             quality.ToArray(), [], [], []);
+        facts = endpoint.Verification?.Attach(facts) ?? facts;
         // Validate complete available obligations, including unselected and basis-only owners.
         _ = CiPlanner.Plan(new(facts, facts, [], true));
         return (facts, entries,
             endpoint.Native.Inputs.ToLookup(input => input.Path, StringComparer.Ordinal),
-            endpoint.OperationInputs.ToLookup(input => input.Path, StringComparer.Ordinal),
+            endpoint.OperationInputs.Concat(endpoint.Verification?.Inputs ?? [])
+                .ToLookup(input => input.Path, StringComparer.Ordinal),
             bundleInputs, directories);
 
         void Require(string path)

@@ -61,10 +61,10 @@ def test_configured_models_and_documented_controls_exist():
 
     assert configured_controls >= DOCUMENTED_COMPONENT_CONTROLS
 
-    for module, _prefix, minimum_cases in checker.ORACLES:
-        assert (MODELS / f"{module}.tla").is_file()
-        assert (MODELS / f"{module}.cfg").is_file()
-        assert minimum_cases > 0
+    for oracle in checker.ORACLES:
+        assert (MODELS / f"{oracle.module or oracle.config}.tla").is_file()
+        assert (MODELS / f"{oracle.config}.cfg").is_file()
+        assert oracle.minimum_cases > 0
 
 
 def test_run_tlc_forwards_explicit_timeout(monkeypatch: pytest.MonkeyPatch):
@@ -312,7 +312,9 @@ def test_compare_callers_rejects_failed_truncated_or_duplicate_oracles(
 ):
     """compare_callers fails on TLC error, too few rows, or duplicates."""
     checker = _load_checker()
-    monkeypatch.setattr(checker, "ORACLES", (("TestOracle", "WD-TEST", 2),))
+    monkeypatch.setattr(
+        checker, "ORACLES", (checker.Oracle("TestOracle", "WD-TEST", 2),)
+    )
     monkeypatch.setattr(
         checker,
         "run_tlc",
@@ -332,3 +334,26 @@ def test_compare_callers_rejects_failed_truncated_or_duplicate_oracles(
 
     assert checker.compare_callers(tmp_path, timeout_seconds=10.0, jobs=2) == 1
     assert dotnet_calls == []
+
+
+def test_compiled_selection_requires_every_projected_case(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """A different case with the same row count must not reach C#."""
+    checker = _load_checker()
+    name = "CiAdoptedSelectionOracle"
+    oracle = next(item for item in checker.ORACLES if item.config == name)
+    monkeypatch.setattr(checker, "ORACLES", (oracle,))
+    prefix, _width, _observations, cases = checker.HANDOFF_PROJECTIONS[name]
+    changed_cases = (cases - {"selective:adopted:module"}) | {"bogus"}
+    rows = "\n".join(
+        json.dumps(f"{prefix}|{case}|selective|||") for case in changed_cases
+    )
+
+    def run_tlc(module: str, config: str, _timeout_seconds: float):
+        assert (module, config) == ("CiSelectionOracle", name)
+        return subprocess.CompletedProcess([], 0, stdout=rows)
+
+    monkeypatch.setattr(checker, "run_tlc", run_tlc)
+    assert checker.compare_callers(tmp_path, jobs=1) == 1
+    assert not (tmp_path / f"{name}.txt").exists()

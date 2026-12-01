@@ -176,7 +176,7 @@ internal static class NodeGroupPlanning
                     StringComparer.Ordinal).ToArray()));
         }
         CiPlan plan = await NodeFactsAssembler.CompleteAsync(candidate, request, adopted,
-            scripts, npmVersion, token);
+            scripts, npmVersion, token, selected);
         return new(plan, retained.OrderBy(member => member.Directory,
             StringComparer.Ordinal).ToArray());
     }

@@ -19,19 +19,15 @@ internal static class DotNetFactsAssembler
         Func<Platform.NativeCommand, CancellationToken, Task<Platform.NativeCommandResult>>?
             execute = null)
     {
-        ProjectFacts[] selected = selection.Request.Candidate.Projects.Where(project =>
-            selection.Reasons.ContainsKey(project.Id)).ToArray();
+        HashSet<string> resolve = VerificationInputs.ProjectsToResolve(selection.Request.Candidate,
+            selection.CandidateUnits, selection.Reasons.Keys);
         // Resolve every selected contract before invoking even native version hooks.
-        DotNetPackageContext[] packages = selected.Where(project =>
-            project.Origin != CheckOrigin.NativeRetained || project.QualityPreset is not null)
+        DotNetPackageContext[] packages = selection.Request.Candidate.Projects.Where(project =>
+            resolve.Contains(project.Id) &&
+            (project.Origin != CheckOrigin.NativeRetained || project.QualityPreset is not null))
             .Select(project => DotNetPackageChecks.Resolve(project, selection)).ToArray();
-        DotNetSelection retainedSelection = selection with
-        {
-            Reasons = selection.Reasons.Where(pair => !packages.Any(package =>
-                package.Project == pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value,
-                StringComparer.Ordinal)
-        };
-        string[] tools = retainedSelection.Reasons.Keys.SelectMany(project =>
+        resolve.ExceptWith(packages.Select(package => package.Project));
+        string[] tools = resolve.SelectMany(project =>
             selection.CandidateNodes.GetValueOrDefault(project) ?? []).SelectMany(node =>
             node.RequiredTools ?? []).Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal).ToArray();
@@ -48,8 +44,8 @@ internal static class DotNetFactsAssembler
             selection.Request.Candidate.Revision, token);
         Func<Platform.NativeCommand, CancellationToken, Task<Platform.NativeCommandResult>>
             native = execute ?? Platform.NativeProcess.ExecuteAsync;
-        CiPlan retained = Complete(retainedSelection, token,
-            await VersionsAsync(tools, bound, checkout, native, token));
+        ProjectFacts[] retained = RetainedProjects(selection, resolve,
+            await VersionsAsync(tools, bound, checkout, native, token), token);
         if (packages.Any(package => !Path.GetFullPath(package.Node.Identity.Project).Equals(
                 Path.GetFullPath(Path.Combine(checkout, package.Project)),
                 OperatingSystem.IsWindows() ?
@@ -63,13 +59,9 @@ internal static class DotNetFactsAssembler
                 Math.Min(request.DeadlineSeconds, 30), native, token));
         RepositoryFacts candidate = selection.Request.Candidate with
         {
-            Projects = selection.Request.Candidate.Projects.Select(project =>
+            Projects = retained.Select(project =>
                 checks.TryGetValue(project.Id, out CheckSpec[]? package) ? project with
-                { Checks = package } : project with
-                {
-                    Checks = retained.Checks.Where(item => item.Work.Key.Target == project.Id)
-                    .Select(item => item.Work).ToArray()
-                }).ToArray()
+                { Checks = package } : project).ToArray()
         };
         return CiPlanner.PlanSelected(selection.Request with { Candidate = candidate },
             selection.Reasons);
@@ -103,7 +95,20 @@ internal static class DotNetFactsAssembler
     }
 
     internal static CiPlan Complete(DotNetSelection selection, CancellationToken token,
-        IReadOnlyDictionary<string, string>? versions = null)
+        IReadOnlyDictionary<string, string>? versions = null) =>
+        CiPlanner.PlanSelected(selection.Request with
+        {
+            Candidate = selection.Request.Candidate with
+            {
+                Projects = RetainedProjects(selection, VerificationInputs.ProjectsToResolve(
+                    selection.Request.Candidate, selection.CandidateUnits, selection.Reasons.Keys),
+                    versions, token)
+            }
+        }, selection.Reasons);
+
+    private static ProjectFacts[] RetainedProjects(DotNetSelection selection,
+        HashSet<string> resolve, IReadOnlyDictionary<string, string>? versions,
+        CancellationToken token)
     {
         var identities = new HashSet<(string Project, string Globals)>(
             new DotNetRepositoryReader.NativeIdentityComparer());
@@ -112,7 +117,7 @@ internal static class DotNetFactsAssembler
         foreach (ProjectFacts project in candidate.Projects)
         {
             token.ThrowIfCancellationRequested();
-            if (!selection.Reasons.ContainsKey(project.Id))
+            if (!resolve.Contains(project.Id))
             {
                 completed.Add(project);
                 continue;
@@ -135,10 +140,7 @@ internal static class DotNetFactsAssembler
                     project.Id);
             completed.Add(project with { Checks = checks.ToArray() });
         }
-        return CiPlanner.PlanSelected(selection.Request with
-        {
-            Candidate = candidate with { Projects = completed.ToArray() }
-        }, selection.Reasons);
+        return completed.ToArray();
     }
 
     internal static DotNetSelection Select(DotNetRevisionInputs basis,
@@ -213,10 +215,9 @@ internal static class DotNetFactsAssembler
                     .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
                 quality is null ? CheckOrigin.NativeRetained : CheckOrigin.Preset);
         }).OrderBy(project => project.Id, StringComparer.Ordinal).ToArray();
-        return new(inputs.Revision.Commit, Scope, projects, shared.OrderBy(pair => pair.Key,
-            StringComparer.Ordinal).Select(pair => new SharedInput(pair.Key,
-                pair.Value.Order(StringComparer.Ordinal).ToArray())).ToArray(),
-            unaffectedPaths, []);
+        var facts = new RepositoryFacts(inputs.Revision.Commit, Scope, projects,
+            GitPathOwnership.GroupSharedInputs(shared), unaffectedPaths, []);
+        return inputs.Verification?.Attach(facts) ?? facts;
 
         string[] Reachable((string Project, string Globals) root)
         {

@@ -5,7 +5,7 @@ namespace WorkflowDelivery.Repository;
 internal sealed record DotNetRevisionInputs(GitRevision Revision, DotNetGraphResponse Graph,
     DotNetBoundNode[] Nodes, DotNetBoundInput[] Inputs, NbgvInputs[] Versions,
     IReadOnlyDictionary<string, QualitySelection?> Quality, SharedInput[] SelectionInputs,
-    ReleaseUnitDeclaration[] Units);
+    ReleaseUnitDeclaration[] Units, VerificationInputs? Verification = null);
 
 // Compose the single-endpoint native facts with the application's committed declarations.
 internal static class DotNetSelectionInputs
@@ -23,7 +23,7 @@ internal static class DotNetSelectionInputs
         DotNetEndpointFacts native, CancellationToken token)
     {
         GitMaterialization checkout = reader.Checkout;
-        var selections = new QualitySelectionReader(checkout.Root, checkout.ReadOptionalTextAsync);
+        var selections = new VerificationPresetReader(checkout);
         var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
         var shared = native.Versions.SelectMany(scope =>
             scope.Paths.Select(path => new SharedInput(path, scope.Consumers))).ToList();
@@ -34,7 +34,7 @@ internal static class DotNetSelectionInputs
             token.ThrowIfCancellationRequested();
             string[] consumers = group.ToArray();
             QualitySelection? selection = await selections.ReadAsync(group.Key, "dotnet", token);
-            foreach (string project in consumers) quality.Add(project, selection);
+            foreach (string project in consumers) quality.Add(project, selection?.NativeSelection);
             string directory = group.Key;
             while (true)
             {
@@ -58,7 +58,10 @@ internal static class DotNetSelectionInputs
                         "Missing committed release declaration: " + entry.Path),
                 entry.Path));
         }
+        VerificationInputs? verification = await selections.BindAsync(quality.Keys.Select(
+            id => (id, DotNetRepositoryReader.Parent(id))), token);
         return new(native.Revision, native.Graph, native.Nodes, native.Inputs,
-            [.. native.Versions.Select(scope => scope.Version)], quality, [.. shared], [.. units]);
+            [.. native.Versions.Select(scope => scope.Version)], quality, [.. shared], [.. units],
+            verification);
     }
 }

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "src/private/app/workflow-delivery/docs/design/models"
@@ -170,13 +171,27 @@ CHECKS = (
         "CountBoundsAuthority",
     ),
 )
+
+
+class Oracle(NamedTuple):
+    """Run one projection configuration and compare its output with a caller."""
+
+    config: str
+    prefix: str
+    minimum_cases: int
+    module: str | None = None
+
+
 ORACLES = (
-    ("PublicationWindowOracle", "WD-WINDOW", 10),
-    ("VerifierReadGateOracle", "WD-GATE", 6),
-    ("AnchorAvailabilityOracle", "WD-AVAIL", 35),
-    ("OfficialAnchorCompletionOracle", "WD-ANCHOR-COMPLETE", 42),
-    ("CiJoinOracle", "WD-CI", 16),
-    ("CiSelectionOracle", "WD-SELECT", 16),
+    Oracle("PublicationWindowOracle", "WD-WINDOW", 10),
+    Oracle("VerifierReadGateOracle", "WD-GATE", 6),
+    Oracle("AnchorAvailabilityOracle", "WD-AVAIL", 35),
+    Oracle("OfficialAnchorCompletionOracle", "WD-ANCHOR-COMPLETE", 42),
+    Oracle("CiJoinOracle", "WD-CI", 16),
+    Oracle("CiSelectionOracle", "WD-SELECT", 16),
+    Oracle(
+        "CiAdoptedSelectionOracle", "WD-UNIT-SELECT", 88, "CiSelectionOracle"
+    ),
 )
 
 # Stable case identities consumed by the planner and collector handoffs.
@@ -244,17 +259,20 @@ def _oracle_rows(output: str, prefix: str) -> list[str]:
     )
 
 
-def _check_projection(config: str, output: str) -> tuple[bool, str, str]:
+def _read_projection(
+    config: str, output: str
+) -> tuple[bool, str, list[str], str]:
     prefix, field_count, observations, expected = HANDOFF_PROJECTIONS[config]
     try:
         rows = _oracle_rows(output, prefix)
     except json.JSONDecodeError as exc:
-        return False, config, f"{prefix}: invalid TLC output: {exc}"
+        return False, config, [], f"{prefix}: invalid TLC output: {exc}"
     cases = {row.partition("|")[0] for row in rows}
     if cases != expected or len(rows) != len(cases):
         return (
             False,
             config,
+            [],
             (
                 f"{prefix}: {len(expected - cases)} missing, "
                 f"{len(cases - expected)} unexpected, "
@@ -267,11 +285,17 @@ def _check_projection(config: str, output: str) -> tuple[bool, str, str]:
             return (
                 False,
                 config,
+                [],
                 f"{prefix}: expected {field_count} fields in {row!r}",
             )
         if fields[1] not in observations:
-            return False, config, f"{prefix}: invalid observation in {row!r}"
-    return True, f"Checking {config}\nVerified {len(rows)} {prefix} cases.", ""
+            return (
+                False,
+                config,
+                [],
+                f"{prefix}: invalid observation in {row!r}",
+            )
+    return True, config, rows, ""
 
 
 def default_jobs() -> int:
@@ -336,7 +360,13 @@ def _evaluate_check(
     if rejected is None:
         if run.returncode == 0:
             if config in HANDOFF_PROJECTIONS:
-                return _check_projection(config, run.stdout)
+                passed, _, rows, error = _read_projection(config, run.stdout)
+                prefix = HANDOFF_PROJECTIONS[config][0]
+                return (
+                    passed,
+                    f"Checking {config} ({len(rows)} {prefix})",
+                    error,
+                )
             return True, f"Checking {config} ({module})\nVerified.", ""
     elif (
         run.returncode == TLC_INVARIANT_VIOLATED
@@ -376,26 +406,28 @@ def check_models(
 
 
 def _evaluate_oracle(
-    item: tuple[str, str, int],
+    oracle: Oracle,
     timeout_seconds: float,
 ) -> tuple[bool, str, list[str], str]:
-    module, prefix, minimum_cases = item
+    config = oracle.config
     try:
-        run = run_tlc(module, module, timeout_seconds=timeout_seconds)
+        run = run_tlc(oracle.module or config, config, timeout_seconds)
     except subprocess.TimeoutExpired as exc:
         return (
             False,
-            module,
+            config,
             [],
-            f"TLC timed out after {timeout_seconds}s for {module}: {exc}",
+            f"TLC timed out after {timeout_seconds}s for {config}: {exc}",
         )
     if run.returncode:
-        return False, module, [], run.stdout
-    rows = _oracle_rows(run.stdout, prefix)
+        return False, config, [], run.stdout
+    if config in HANDOFF_PROJECTIONS:
+        return _read_projection(config, run.stdout)
+    rows = _oracle_rows(run.stdout, oracle.prefix)
     cases = {row.partition("|")[0] for row in rows}
-    if len(cases) < minimum_cases or len(cases) != len(rows):
-        return False, module, [], f"{module}: missing or repeated TLC cases"
-    return True, module, rows, ""
+    if len(cases) < oracle.minimum_cases or len(cases) != len(rows):
+        return False, config, [], f"{config}: missing or repeated TLC cases"
+    return True, config, rows, ""
 
 
 def compare_callers(
@@ -413,14 +445,14 @@ def compare_callers(
                 lambda item: _evaluate_oracle(item, timeout_seconds), ORACLES
             )
         )
-    for passed, module, rows, err_msg in results:
+    for passed, config, rows, err_msg in results:
         if not passed:
             print(err_msg, file=sys.stderr)
             return 1
-        (root / f"{module}.txt").write_text(
+        (root / f"{config}.txt").write_text(
             "\n".join(rows) + "\n", encoding="utf-8"
         )
-        print(f"{module}: {len(rows)} specification rows", flush=True)
+        print(f"{config}: {len(rows)} specification rows", flush=True)
     return subprocess.run(
         [
             "dotnet",

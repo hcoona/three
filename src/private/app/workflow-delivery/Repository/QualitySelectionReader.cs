@@ -2,7 +2,13 @@ using static WorkflowDelivery.Repository.StrictYaml;
 
 namespace WorkflowDelivery.Repository;
 
-internal sealed record QualitySelection(string Preset, string SourcePath);
+internal sealed record QualitySelection(string Preset, string SourcePath,
+    VerificationPreset? Verification = null)
+{
+    // A verification declaration still shadows ancestors when it extends native-retained work.
+    internal QualitySelection? NativeSelection => Verification is null ? this :
+        Verification.NativePreset is { } preset ? new(preset, SourcePath) : null;
+}
 
 // Only application-owned YAML is interpreted here. The caller supplies a materialized revision.
 internal sealed class QualitySelectionReader

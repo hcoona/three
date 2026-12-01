@@ -64,7 +64,7 @@ internal static class RubyRepositoryReader
         var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
         var versions = new List<NbgvInputs>();
         var nbgv = new NbgvInputReader(checkout.Root);
-        var selections = new QualitySelectionReader(checkout.Root, checkout.ReadOptionalTextAsync);
+        var selections = new VerificationPresetReader(checkout);
         foreach (RubySourceLocation source in inventory.Sources)
         {
             quality.Add(source.Directory,
@@ -98,7 +98,7 @@ internal static class RubyRepositoryReader
         var operationInputs = new List<SharedInput>();
         foreach (RubySourceLocation source in inventory.Sources)
         {
-            QualitySelection? selection = quality[source.Directory];
+            QualitySelection? selection = quality[source.Directory]?.NativeSelection;
             if (selection is null) continue;
             CheckSpec[] checks;
             ReleaseUnitDeclaration? unit = membership.GetValueOrDefault(source.Directory);
@@ -122,7 +122,7 @@ internal static class RubyRepositoryReader
                     RubyFactsAssembler.Governs(owner.Directory, bundle.Directory, native.Keys)))
                 continue;
             QualitySelection? selection =
-                await selections.ReadAsync(bundle.Directory, "ruby", token);
+                (await selections.ReadAsync(bundle.Directory, "ruby", token))?.NativeSelection;
             if (selection is null) continue;
             if (selection.Preset != RubyProjectChecks.Preset)
                 throw new InvalidDataException("Bundle-only Ruby quality requires native RSpec.");
@@ -152,8 +152,10 @@ internal static class RubyRepositoryReader
             operationInputs.Add(new(path, consumers));
         }
         token.ThrowIfCancellationRequested();
-        return new(new(checkout.Revision, inputs, owners.ToArray(), operationInputs.ToArray()),
-            sources, bundles.ToArray(), units.ToArray());
+        VerificationInputs? verification = await selections.BindAsync(owners.Select(owner =>
+            (owner.Id, owner.Directory)), token);
+        return new(new(checkout.Revision, inputs, owners.ToArray(), operationInputs.ToArray(),
+            verification), sources, bundles.ToArray(), units.ToArray());
     }
 
     private static RubyRepositoryInputs MapInputs(string root, GitRevision revision,

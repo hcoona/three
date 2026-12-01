@@ -107,7 +107,11 @@ internal static class ImpactPlanner
                 throw new InvalidDataException($"Duplicate project: {project.Id}");
             ArgumentNullException.ThrowIfNull(project.Checks);
             foreach (CheckSpec check in project.Checks)
+            {
                 ValidateCheck(check);
+                if (check.Verification is not null)
+                    throw new InvalidDataException("A verification check needs a unit binding.");
+            }
         }
         foreach (ProjectFacts project in facts.Projects)
         {
@@ -118,14 +122,28 @@ internal static class ImpactPlanner
                     throw new InvalidDataException(
                         $"Unresolved relation from {project.Id} to {id}.");
         }
+        var units = new HashSet<CheckKey>();
+        foreach (VerificationUnit unit in facts.Verification ?? [])
+        {
+            ValidateCheck(unit.Work);
+            RequireText(unit.Preset, "verification preset");
+            CheckKey key = unit.Work.Key;
+            if (unit.Work.Verification is not { } operation || !projects.ContainsKey(key.Target) ||
+                !units.Add(key) || unit.NativeProjects.Any(id => !projects.ContainsKey(id)) ||
+                (operation.Kind == VerificationKind.ModelCheck ? unit.NativeProjects.Length != 0 :
+                    !unit.NativeProjects.Contains(key.Target, StringComparer.Ordinal)))
+                throw new InvalidDataException(
+                    $"Unresolved verification unit or dependency: {key}");
+        }
         ArgumentNullException.ThrowIfNull(facts.SharedInputs);
         foreach (SharedInput input in facts.SharedInputs)
         {
             ArgumentNullException.ThrowIfNull(input);
             ValidatePath(input.Path);
             ArgumentNullException.ThrowIfNull(input.Consumers);
-            if (input.Consumers.Length == 0 || input.Consumers.Any(id => id is null ||
-                !projects.ContainsKey(id)))
+            if ((input.Consumers.Length == 0 && input.Checks is not { Length: > 0 }) ||
+                input.Consumers.Any(id => id is null || !projects.ContainsKey(id)) ||
+                (input.Checks ?? []).Any(key => !units.Contains(key)))
                 throw new InvalidDataException($"Unresolved shared input: {input.Path}");
         }
         ArgumentNullException.ThrowIfNull(facts.UnaffectedPaths);
@@ -148,6 +166,14 @@ internal static class ImpactPlanner
         ArgumentNullException.ThrowIfNull(check.Prerequisites);
         foreach (CheckKey key in check.Prerequisites)
             ValidateKey(key);
+        if (check.Verification is { } operation)
+        {
+            operation.Validate(check.Runner);
+            if (check.Package is not null ||
+                !operation.Tools().ToHashSet(StringComparer.Ordinal)
+                    .SetEquals(check.Dimensions.Keys))
+                throw new InvalidDataException("Unresolved verification tool dimensions.");
+        }
         if (check.Package is { } package)
         {
             RequireText(package.Unit, "package unit");
@@ -215,8 +241,10 @@ internal static class ImpactPlanner
         Dictionary<string, HashSet<SelectionReason>> reasons
     )
     {
-        bool known = facts.UnaffectedPaths.Contains(path, StringComparer.Ordinal);
-        foreach (string owner in DirectConsumers(facts, path))
+        bool known = facts.UnaffectedPaths.Contains(path, StringComparer.Ordinal) ||
+            (facts.Verification is { Length: > 0 } && facts.SharedInputs.Any(input =>
+                input.Path == path && input.Checks is { Length: > 0 }));
+        foreach (string owner in NativeConsumers(facts, path))
         {
             known = true;
             AddReason(reasons, owner, new(path, facts.Revision, owner));
@@ -225,6 +253,15 @@ internal static class ImpactPlanner
     }
 
     internal static string[] DirectConsumers(RepositoryFacts facts, string path)
+    {
+        IEnumerable<string> native = NativeConsumers(facts, path);
+        if (facts.Verification is not { Length: > 0 }) return native.ToArray();
+        return native.Concat(facts.SharedInputs.Where(input => input.Path == path)
+            .SelectMany(input => input.Checks ?? []).Select(key => key.Target))
+            .Distinct(StringComparer.Ordinal).ToArray();
+    }
+
+    private static IEnumerable<string> NativeConsumers(RepositoryFacts facts, string path)
     {
         // The nearest project owns a nested path; broader consumers are explicit inputs.
         ProjectFacts[] owners = facts.Projects
@@ -237,7 +274,7 @@ internal static class ImpactPlanner
             .Concat(facts.Projects.Where(p => p.OwnedPaths?.Contains(path,
                 StringComparer.Ordinal) == true).Select(p => p.Id))
             .Concat(facts.SharedInputs.Where(i => i.Path == path).SelectMany(i => i.Consumers))
-            .Distinct(StringComparer.Ordinal).ToArray();
+            .Distinct(StringComparer.Ordinal);
     }
 
     private static bool AddReason(
@@ -299,5 +336,40 @@ internal static class ImpactPlanner
         }
         foreach (CheckKey key in checks.Keys)
             Visit(key);
+        if (checks.Values.Any(check => check.Verification is not null))
+            _ = VerificationPartitions(checks);
+    }
+
+    internal static Dictionary<CheckKey, string> VerificationPartitions(
+        Dictionary<CheckKey, CheckSpec> checks)
+    {
+        var assignments = new Dictionary<CheckKey, string>();
+        var runners = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (CheckSpec check in checks.Values)
+        {
+            if (check.Verification is not { } operation) continue;
+            if (runners.TryGetValue(operation.Producer, out string? runner) &&
+                runner != check.Runner)
+                throw new InvalidDataException("Conflicting verification producer runners.");
+            runners[operation.Producer] = check.Runner;
+            Assign(check, operation.Producer, check.Runner);
+        }
+        return assignments;
+
+        void Assign(CheckSpec check, string producer, string runner)
+        {
+            if (check.Runner != runner ||
+                (check.Verification is { } operation && operation.Producer != producer))
+                throw new InvalidDataException("A prerequisite crosses verification partitions.");
+            if (!assignments.TryAdd(check.Key, producer))
+            {
+                if (assignments[check.Key] != producer)
+                    throw new InvalidDataException(
+                        "A prerequisite has two verification producers.");
+                return;
+            }
+            foreach (CheckKey prerequisite in check.Prerequisites)
+                Assign(checks[prerequisite], producer, runner);
+        }
     }
 }

@@ -6,7 +6,8 @@ internal sealed record PythonPytestOperation(string Runner, string Variant,
     Dictionary<string, string> Dimensions);
 internal sealed record PythonFactsEndpoint(GitRevision Revision,
     PythonProjectDependencies[] Projects, PythonPytestConfiguration Configuration,
-    PythonPytestOperation Operation, ProjectFacts[] Packages, PythonInputBinding[] Inputs);
+    PythonPytestOperation Operation, ProjectFacts[] Packages, PythonInputBinding[] Inputs,
+    VerificationInputs? Verification = null);
 internal sealed record PythonFactAssembly(PlanRequest Request, SelectionReason[] PairedReasons);
 
 // Compose supplied native answers and actual checks; the shared core plans execution.
@@ -81,6 +82,13 @@ internal static class PythonFactsAssembler
         var facts = new RepositoryFacts(endpoint.Revision.Commit, Scope, owners.ToArray(),
             inputs.Where(input => input.Owners.Length != 0 && present.Contains(input.Path))
                 .Select(input => new SharedInput(input.Path, input.Owners)).ToArray(), [], []);
+        if (endpoint.Verification is { } verification)
+        {
+            facts = verification.Attach(facts);
+            // Known check-only paths need no synthetic native owner in the paired UV closure.
+            inputs.AddRange(verification.Inputs.Select(input =>
+                new PythonInputBinding(input.Path, [], input.Consumers)));
+        }
         // Empty selection validates all available checks/relations and prerequisites.
         // Its result is not imported as selection; paired closure still runs below.
         CiPlanner.Plan(new(facts, facts, [], false));

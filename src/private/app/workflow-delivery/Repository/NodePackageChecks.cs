@@ -52,10 +52,12 @@ internal static class NodePackageChecks
 
 internal static class NodeQualityChecks
 {
+    internal const string Preset = "node/hcoona-release-smoke-npm-v1";
+
     internal static CheckSpec[] Expand(QualitySelection? selection, PnpmScripts project)
     {
         ArgumentNullException.ThrowIfNull(project);
-        if (selection?.Preset != "node/hcoona-release-smoke-npm-v1")
+        if (selection?.Preset != Preset)
             throw new InvalidDataException("Unresolved Node project quality preset.");
         string directory = project.Directory;
         if (string.IsNullOrWhiteSpace(directory) || directory.Contains('\\') ||

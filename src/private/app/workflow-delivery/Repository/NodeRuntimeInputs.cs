@@ -26,7 +26,7 @@ internal sealed record NodeRuntimeInputs(string Revision, NodeRuntimeVariant[] V
             StringComparer.Ordinal);
         NodeRuntimeVariant packaging = Variants.Single(variant => variant.Key == PackagingVariant);
         var variantsByCheck = new Dictionary<CheckKey, NodeRuntimeVariant[]>();
-        foreach (PlannedCheck item in plan.Checks)
+        foreach (PlannedCheck item in plan.Checks.Where(item => item.Work.Verification is null))
         {
             CheckSpec work = item.Work;
             bool package = work.Key.Check is "node/npm-artifact-v1" or
@@ -60,6 +60,16 @@ internal sealed record NodeRuntimeInputs(string Revision, NodeRuntimeVariant[] V
         foreach (PlannedCheck item in plan.Checks)
         {
             CheckSpec work = item.Work;
+            if (work.Verification is not null)
+            {
+                // Its registered variant and locked tools already belong to the original plan.
+                CheckKey[] prerequisites = work.Prerequisites.SelectMany(key =>
+                    variantsByCheck.TryGetValue(key, out NodeRuntimeVariant[]? native)
+                        ? native.Select(variant => key with { Variant = variant.Key }) : [key])
+                    .ToArray();
+                checks.Add(item with { Work = work with { Prerequisites = prerequisites } });
+                continue;
+            }
             foreach (NodeRuntimeVariant variant in variantsByCheck[work.Key])
             {
                 if (work.Prerequisites.Any(key => !variantsByCheck[key].Contains(variant)))
