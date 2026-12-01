@@ -22,7 +22,7 @@ node = "26.13.1"
 pkl = "0.33.1"
 powershell = "7"
 python = "3.14"
-ruby = "4.0.9"
+ruby = "4.0.10"
 
 # Package Managers
 pnpm = "12.24.0"
