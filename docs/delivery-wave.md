@@ -6,25 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Qualify adopted model and implementation checks in Workflow Delivery CI
-
-- **Work carrier:** [#2094](https://github.com/hcoona/three/issues/2094) and
-  its six linked sub-issues.
-- **Accepted inputs and outcome:** use the [CI qualification requirements](../src/private/app/workflow-delivery/docs/requirements.md#ci-qualification)
-  and [formal modeling guidance](engineering/engineering-principles.md#formal-modeling-and-implementation-alignment)
-  to design and implement candidate-bound qualification of explicitly adopted,
-  repository-locked model checks, oracle comparisons and boundary trace replay.
-  Deliver the shared part of [#1512](https://github.com/hcoona/three/issues/1512)
-  needed by these checks, migrate Workflow Delivery and LiteAgensh, and record
-  the six project dispositions in [#2100](https://github.com/hcoona/three/issues/2100).
-- **Permitted effects:** repository changes, credential-free local model and
-  implementation verification, ordinary PR and CI qualification, and review.
-- **Bounds and closure:** optional project gate adoption beyond the two named
-  migrations requires explicit project disposition and applicable authority.
-  Exclude release or publication operations, access changes, private-data or
-  paid experiments, and other retained-job migrations. Remove this entry on
-  delivery of both migrations and the six audit dispositions or owner stop.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
