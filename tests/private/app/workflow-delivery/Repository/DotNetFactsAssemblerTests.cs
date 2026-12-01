@@ -121,6 +121,8 @@ public sealed class DotNetFactsAssemblerTests(TestContext context)
             Assert.AreEqual(build.Key, Assert.ContainsSingle(scenario.Work.Prerequisites));
             Assert.AreEqual(props, Assert.ContainsSingle(scenario.Reasons).Path);
             Assert.AreEqual("net10.0", executable[scenario.Work.Key].Dimension.TargetFramework);
+            if (runner == "ubuntu-latest")
+                Assert.DoesNotContain("\r", scenario.Work.Key.Variant);
         }
     }
 

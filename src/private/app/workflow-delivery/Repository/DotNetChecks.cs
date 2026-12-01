@@ -40,7 +40,8 @@ internal static class DotNetChecks
         };
         var checks = new List<CheckSpec>();
         AddChecks(WindowsRunner, variant);
-        if (node.TestOnLinux) AddChecks(LinuxRunner, "linux:" + variant);
+        // Windows plans the Linux key, which is then reconstructed by the Linux executor.
+        if (node.TestOnLinux) AddChecks(LinuxRunner, "linux:" + variant.ReplaceLineEndings("\n"));
         return checks.ToArray();
 
         void AddChecks(string runner, string keyVariant)
