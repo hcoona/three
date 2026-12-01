@@ -152,8 +152,13 @@ internal static class RubyRepositoryReader
             operationInputs.Add(new(path, consumers));
         }
         token.ThrowIfCancellationRequested();
-        VerificationInputs? verification = await selections.BindAsync(owners.Select(owner =>
-            (owner.Id, owner.Directory)), token);
+        // Removing a quality declaration leaves the native gem or bundle in the inventory.
+        // Its former catalog entry must not prevent another owner from retaining the preset.
+        IEnumerable<string> directories = inventory.Sources.Select(source => source.Directory)
+            .Concat(inventory.Bundles.Select(bundle => bundle.Directory))
+            .Distinct(StringComparer.Ordinal);
+        VerificationInputs? verification = await selections.BindAsync(directories.Select(
+            directory => ("ruby:" + directory, directory)), token);
         return new(new(checkout.Revision, inputs, owners.ToArray(), operationInputs.ToArray(),
             verification), sources, bundles.ToArray(), units.ToArray());
     }
