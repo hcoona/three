@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Replay retained release job artifacts against both release models."""
 
 from __future__ import annotations

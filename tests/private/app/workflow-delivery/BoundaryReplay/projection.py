@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Project controlled Official Chrome and GitHub job envelopes."""
 
 import hashlib
