@@ -541,6 +541,16 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
+    [DataRow("COPYING", true)]
+    [DataRow("COPYING.LESSER", true)]
+    [DataRow("LICENSES/LGPL-3.0-linking-exception.txt", true)]
+    [DataRow("COPYING.bak", false)]
+    [DataRow("LICENSES/LGPL-3.0-or-later.txt", false)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/README.md", true)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/" +
+        "THIRD-PARTY-NOTICES.header.txt", true)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/profiles/" +
+        "visual-studio-legacy-wam.json", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/script/Setup.iss", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/App.xaml.cs",
         true)]
@@ -563,6 +573,26 @@ public sealed class CiScopeTests
         Assert.AreEqual(selected, CiScope.Select([path], Comparison(path), false,
             ["eng/native-resource.json"]).GithubReleaseNativePreparation);
         Assert.IsTrue(CiScope.Select([], Comparison(), true, []).GithubReleaseNativePreparation);
+    }
+
+    [TestMethod]
+    [DataRow("COPYING", true)]
+    [DataRow("COPYING.bak", false)]
+    public void GithubReleaseRepositoryInputsBindOnlyDeclaredCoordinates(string path,
+        bool declared)
+    {
+        const string declaration = "src/public/app/azureauth-unofficial/" +
+            "workflow-delivery.release-unit.yml";
+        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(
+            Revision(path, declaration), [path], [], [], [], []));
+        ScopeResponsibility[] checks = row.Reasons.Where(reason =>
+            reason.Owner == "github-release").ToArray();
+        Assert.HasCount(declared ? 1 : 0, checks);
+        if (declared)
+        {
+            Assert.AreEqual(declaration, checks[0].Target);
+            CollectionAssert.AreEqual(new[] { path, declaration }, checks[0].Sources);
+        }
     }
 
     [TestMethod]

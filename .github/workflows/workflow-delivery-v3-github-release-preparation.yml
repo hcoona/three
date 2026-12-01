@@ -102,7 +102,7 @@ jobs:
           if-no-files-found: error
           retention-days: 45
           overwrite: false
-      - name: Build once and qualify installer and portable package
+      - name: Build and qualify declared Windows assets
         if: steps.plan.outputs.portable == 'false'
         run: |
           & $env:DOTNET_EXECUTABLE "$env:RUNNER_TEMP/control/WorkflowDelivery.dll" release prepare-github-release "$env:RUNNER_TEMP/prepared/request.json" > "$env:RUNNER_TEMP/prepared/preparation.json"

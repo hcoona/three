@@ -205,19 +205,20 @@ selected_v2:
       cleanup_owner: Not applicable; no signing material exists.
 
   - id: update-channel
-    value: GitHub Releases (manual download; non-release allowlisted in hcoona/three pending Workflow Delivery onboarding)
+    value: GitHub Releases (manual download, Workflow Delivery v3 Buddy for Windows x64)
     required_before: release
     selection_evidence:
       owning_component: Repository owner and the release process
       location: >-
         Historical prereleases through v0.1.0-alpha.37 live on
-        hcoona/microsoft-authentication-cli Releases; future hcoona/three releases
-        require Workflow Delivery v3 GitHub Release onboarding. The product never checks
-        for, downloads or applies updates.
+        hcoona/microsoft-authentication-cli Releases. The hcoona/three unit declares
+        the Buddy prerelease destination. Official admission remains subject to
+        the product release gates. Users download the assets manually.
       version_behavior: >-
-        Each prerelease is tagged v<version>, where <version> is the computed SemVer 2.0
-        version without build metadata (for example v0.1.0-alpha.42), on the built commit;
-        its archives carry the same version in their names.
+        The standalone repository used v<version>. On hcoona/three the Buddy tag is
+        buddy/azureauth-unofficial/v<version> on the built commit. The application
+        and symbols ZIPs carry the same NBGV SemVer 2.0 version without build
+        metadata. Each ZIP has its own SHA-256 sidecar.
       collision_test: >-
         Upstream update channels are the AzureAD/microsoft-authentication-cli releases and
         their installers; this channel is a different repository and archive name.

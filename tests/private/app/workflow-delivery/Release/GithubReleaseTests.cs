@@ -9,6 +9,7 @@ using WorkflowDelivery.Destinations;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
+using WorkflowDelivery.Repository;
 using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 
 namespace WorkflowDelivery.Tests.Release;
@@ -1354,6 +1355,58 @@ public sealed class GithubReleaseTests(TestContext context)
 
     private static string Name(string kind) =>
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
+
+    [TestMethod]
+    public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        ReleaseSubject subject = Subject(false) with
+        {
+            Unit = unit.Id,
+            Declaration = unit.Declaration,
+            SelectedRef = "refs/heads/main",
+        };
+        ReleaseBuild build = unit.Source.Builds.Single();
+        string digest = Convert.ToHexStringLower(SHA256.HashData(Portable));
+        ReleaseFile[] originals = [.. build.Outputs.Select(output =>
+        {
+            string name = unit.WindowsZip!.Asset(output.Kind, Version);
+            return new ReleaseFile(build.Id, output.Id, output.Kind, name, Version,
+                "originals/" + name, Portable.LongLength, digest);
+        })];
+        ReleasePreparationResult baseline = Preparation(false);
+        string[] checks = GithubReleasePreparation.ZipChecks;
+        var preparation = baseline with
+        {
+            Prepared = new(subject, originals, checks,
+                [.. checks.Select(id => new ReleaseCheck(id, ReleaseCheckStatus.Passed))]),
+            Native = new(baseline.Native)
+            {
+                ["name"] = unit.Id,
+                ["tag"] = GithubReleaseUnit.Tag(subject, Version),
+            },
+        };
+        ReleaseAdapters.GithubRelease.ValidatePreparation(preparation);
+        GithubReleaseTarget target = DestinationBindings.GithubRelease(preparation.Prepared);
+        Assert.IsTrue(target.RequireReleaseBodyMatch);
+        foreach (ReleaseFile original in originals)
+        {
+            Assert.Contains(original.Name, target.ReleaseNotes!);
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+                {
+                    Prepared = preparation.Prepared with
+                    {
+                        Files = originals.Where(file => file != original).ToArray(),
+                    },
+                }));
+        }
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+            {
+                Native = new(preparation.Native) { ["public-release"] = "false" },
+            }));
+    }
 
     private static ReleasePreparationResult Preparation(bool official)
     {

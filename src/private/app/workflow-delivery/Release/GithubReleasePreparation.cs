@@ -12,7 +12,13 @@ internal static class GithubReleasePreparation
     internal static readonly string[] Required = ["native-input", "build", "contents",
         "installer-consumer", "portable-consumer", "original-bytes"];
 
-    private static string[] InputsFor(GithubReleaseUnit unit) =>
+    internal static readonly string[] ZipChecks =
+        ["native-input", "build", "contents", "portable-consumer", "original-bytes"];
+
+    private static string[] InputsFor(GithubReleaseUnit unit) => unit.WindowsZip is { } zip
+        ? ["global.json", ".config/dotnet-tools.json", unit.ProductDirectory + "/version.json",
+            unit.ProductDirectory + "/" + unit.EntryPoint, unit.ProductDirectory + "/" +
+            zip.PackagingScript, .. unit.RepositoryInputs] :
     [
         "global.json", ".config/dotnet-tools.json",
         unit.ProductDirectory + "/version.json",
@@ -47,6 +53,7 @@ internal static class GithubReleasePreparation
         ReleaseBuild? build = null;
         string version = "";
         string? releaseNotes = null;
+        bool publicRelease = false;
 
         await qualification.CheckAsync("native-input", async () =>
         {
@@ -66,8 +73,10 @@ internal static class GithubReleasePreparation
             await RunAsync(new("dotnet", checkout, ["tool", "restore"], 300));
             using JsonDocument projection = JsonDocument.Parse((await RunAsync(new("dotnet",
                 product, ["nbgv", "get-version", "--format", "json"], 180))).Stdout);
-            (version, bool publicRelease) = QualifyNative(subject, official,
+            (version, publicRelease) = QualifyNative(subject, official,
                 projection.RootElement);
+            if (admitted.WindowsZip is not null && !subject.DryRun && !publicRelease)
+                throw new InvalidDataException("The product ZIP requires a public release ref.");
             string changelogPath = admitted.ProductDirectory + "/CHANGELOG.md";
             if (await bound.ReadOptionalTextAsync(changelogPath, token) is { } changelog)
                 releaseNotes = ReleaseChangelog.Extract(changelog, version, subject.Revision,
@@ -80,18 +89,29 @@ internal static class GithubReleasePreparation
             native.Add("sdk", selected);
         });
         ReleaseFile[] files = await UnitPreparation.QualifyAsync(request.Subject, build, scratch,
-            qualification, Required, subject => registered!.Native.QualifyAsync(subject, product,
-                scratch, version, qualification.CheckAsync, RunAsync));
-        return new(new(request.Subject, [.. files], Required.ToArray(), qualification.Checks,
+            qualification, registered?.WindowsZip is null ? Required : ZipChecks, subject =>
+            registered!.WindowsZip is { } zip
+                ? zip.QualifyAsync(subject, product, scratch, version,
+                    request.Subject.DryRun && !publicRelease, qualification.CheckAsync, RunAsync)
+                : registered.Native.QualifyAsync(subject, product, scratch, version,
+                    qualification.CheckAsync, RunAsync));
+        return new(new(request.Subject, [.. files],
+                registered?.WindowsZip is null ? Required : ZipChecks, qualification.Checks,
                 ReleaseNotes: qualification.Errors.Length == 0 && files.Length > 0
                     ? releaseNotes : null),
             native, qualification.Commands, qualification.Errors);
 
-        Task<NativeCommandResult> RunAsync(NativeCommand command) =>
-            qualification.RunAsync(command with
-            {
-                Environment = new Dictionary<string, string?>(environment, StringComparer.Ordinal),
-            }, requireNullError: true);
+        Task<NativeCommandResult> RunAsync(NativeCommand command)
+        {
+            var effective = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            if (command.Environment is { } requested)
+                foreach ((string key, string? value) in requested)
+                    effective[key] = value;
+            foreach ((string key, string? value) in environment)
+                effective[key] = value;
+            return qualification.RunAsync(command with { Environment = effective },
+                requireNullError: true);
+        }
     }
 
     // The complete committed recipe, read through a revision-bound reader.
@@ -103,12 +123,26 @@ internal static class GithubReleasePreparation
             await read(subject.Declaration, token) ??
                 throw new InvalidDataException("Missing committed GitHub Release declaration."),
             subject.Declaration);
-        if (unit.Id != subject.Unit || unit.Builds is not [
-            {
-                Definition: GithubReleaseUnit.BuildDefinition, Outputs: { Length: 2 }
-            } build] || build.EntryPoint != expectedUnit.EntryPoint)
+        if (unit.Id != subject.Unit || unit.Builds is not [var build] ||
+            build.Definition != expectedUnit.Source.Builds.Single().Definition ||
+            build.EntryPoint != expectedUnit.EntryPoint)
             throw new InvalidDataException("Unsupported complete GitHub Release recipe.");
-        if (build.Outputs.Count(output => output is
+        if (expectedUnit.WindowsZip is { } expectedZip)
+        {
+            GithubReleaseUnit committed = ReleaseUnitCatalog.ToGithubRelease(unit);
+            if (committed.WindowsZip is not { } zip || zip.AssetPrefix != expectedZip.AssetPrefix ||
+                zip.Executable != expectedZip.Executable ||
+                zip.PackagingScript != expectedZip.PackagingScript ||
+                !zip.Payload.SequenceEqual(expectedZip.Payload) ||
+                !zip.SymbolNotices.SequenceEqual(expectedZip.SymbolNotices) ||
+                !committed.RepositoryInputs.SequenceEqual(expectedUnit.RepositoryInputs) ||
+                !build.Outputs.SequenceEqual(expectedUnit.Source.Builds.Single().Outputs) ||
+                !unit.AllowsChannel(subject.Channel, subject.DryRun))
+                throw new InvalidDataException("Different committed Windows portable ZIP recipe.");
+        }
+        else if (build.Definition != GithubReleaseUnit.BuildDefinition ||
+            build.Outputs.Length != 2 ||
+            build.Outputs.Count(output => output is
             { Role: "primary-package", Kind: "inno-installer" }) != 1 ||
             build.Outputs.Count(output => output is
             { Role: "portable-package", Kind: "portable-zip" }) != 1)

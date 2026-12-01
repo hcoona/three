@@ -204,12 +204,23 @@ with `fetch-depth: 0`.
 
 ### Release Workflow
 
-> [!NOTE]
-> Monorepo release onboarding under Workflow Delivery v3 is not yet established:
-> `src/public/app/azureauth-unofficial` is currently listed in `NON_RELEASE_PUBLIC_DIRS`
-> (`eng/scripts/release_triage.py`). The standalone workflow below is historical context
-> for the pre-consolidation `0.1.0-alpha` prereleases (through `v0.1.0-alpha.37`) built
-> in `hcoona/microsoft-authentication-cli` (`main-v2`) and was not imported.
+Workflow Delivery v3 admits `azureauth-unofficial` for Buddy GitHub prereleases
+using `dotnet/github-release-windows-zip-v1` and the product's
+`packaging/windows/package.ps1`. The four originals are the application ZIP, the
+symbols ZIP and each ZIP's `.sha256` sidecar. The common GitHub Release path
+qualifies their original sizes and digests, uploads missing originals and verifies
+the bytes served on readback. Its selected branch and revision determine the
+native NBGV version; Buddy uses `buddy/azureauth-unofficial/v<SemVer2>`. Live
+Buddy requires a branch ref, and the product script requires a public NBGV
+version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
+non-public candidate only as a dry run. Official admission remains subject to the product's
+bring-your-own client registration and other release gates; bundling the Visual
+Studio Profile is an explicit opt-in exception for unsupported prereleases, not
+an Official authorization. See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
+
+This integration permits controlled local qualification; it does not authorize
+real-account authentication, live dispatch or publication. Test evidence applies
+to the tested source and does not establish deployed behavior.
 
 In the former standalone repository (`hcoona/microsoft-authentication-cli` at
 [`f509276c`](https://github.com/hcoona/microsoft-authentication-cli/blob/f509276cad32c49b5764af906e8374f3f9b182ae/.github/workflows/release.yml)),

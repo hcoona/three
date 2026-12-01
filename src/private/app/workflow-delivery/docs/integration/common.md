@@ -39,8 +39,8 @@ declared units, npm Official accepts only `hexo-renderer-asciidoc` live (leaving
 `hcoona-release-smoke-npm` as `official-dry-run` only), NuGet Official accepts
 only the library units [registered for the product
 recipe](dotnet.md#concrete-nuget-release-integration) (rejecting Buddy-only
-`hcoona-release-smoke-github-packages`), GitHub Releases accepts
-`image-occlusion-editor` and `cf-ddns-updater` ([GitHub Release integration](github-release.md)), and
+`hcoona-release-smoke-github-packages`), GitHub Releases admits `azureauth-unofficial` for Buddy only and
+`image-occlusion-editor` and `cf-ddns-updater` for Official ([GitHub Release integration](github-release.md)), and
 browser stores accept Buddy only as `buddy-dry-run`. Adding another Official ref
 or Ruby, Python, npm, NuGet or GitHub Releases Official unit, another NuGet
 Official destination, or another browser-extension product or store updates the
