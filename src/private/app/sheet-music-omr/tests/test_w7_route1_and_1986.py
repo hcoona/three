@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
+from functools import cache
 from typing import TYPE_CHECKING, cast
 from unittest.mock import patch
 
@@ -985,7 +987,38 @@ def test_run_w7_traindev_eval_end_to_end_omitted_manifest_split(
             encoding="utf-8",
         )
 
+    # Every synthetic piece uses the same XML. Reuse only identical scoring
+    # inputs, and keep blind draft scoring separate from reference scoring.
+    real_score = w7_runner.score_prediction
+    real_rank = w7_runner.rank_blind_draft_windowed
+
+    def make_scorer():
+        results = []
+
+        def score(*args, **kwargs):
+            for saved_args, saved_kwargs, result in results:
+                if args == saved_args and kwargs == saved_kwargs:
+                    return copy.deepcopy(result)
+            result = real_score(*args, **kwargs)
+            results.append((copy.deepcopy(args), copy.deepcopy(kwargs), result))
+            return copy.deepcopy(result)
+
+        return score
+
+    blind_score = make_scorer()
+
+    def rank_blind(*args, **kwargs):
+        with patch.object(w7_runner, "score_prediction", blind_score):
+            return real_rank(*args, **kwargs)
+
     with (
+        patch.object(w7_runner, "score_prediction", make_scorer()),
+        patch.object(w7_runner, "rank_blind_draft_windowed", rank_blind),
+        patch.object(
+            w7_runner,
+            "_inspect_draft_xml_text",
+            cache(w7_runner._inspect_draft_xml_text),  # noqa: SLF001
+        ),
         patch.object(w7_runner, "_run_w7_worker_budgeted", _fake_worker),
         patch.object(
             w7_runner,
