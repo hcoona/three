@@ -17,13 +17,13 @@
       "operation": {
         "kind": "BoundaryTraceReplay",
         "producer": "workflow-delivery-release-boundary-traces",
-        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
-        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorAvailabilityWaitWitness.cfg",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CompositionTrace.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CompositionTrace.cfg",
         "inputs": [
           "src/private/app/workflow-delivery",
           "tests/private/app/workflow-delivery",
-          ".github/workflows/workflow-delivery-v3-browser-store-release.yml",
-          ".github/workflows/workflow-delivery-v3-nuget-release.yml"
+          "eng/scripts/tla.py",
+          ".github/workflows/workflow-delivery-v3-browser-store-release.yml"
         ],
         "driver": {
           "runtime": "dotnet",

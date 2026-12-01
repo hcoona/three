@@ -33,7 +33,7 @@ public sealed partial class GithubReleaseTests
     // supplies known bytes and qualification; only observation through completion is real.
     [TestMethod]
     [DoNotParallelize]
-    [TestCategory("DeliveryTlcConformance")]
+    [TestCategory("ReleaseBoundaryCapture")]
     public async Task CaptureOfficialChromeAnchorJobEnvelopes()
     {
         if (Environment.GetEnvironmentVariable(CaptureJob) is { } jobFile)
