@@ -11,6 +11,13 @@ namespace WorkflowDelivery.Tests.Release;
 [TestClass]
 public sealed class GithubReleasePreparationNativeTests(TestContext context)
 {
+    private static readonly string[] AzureAuthPayload =
+    [
+        "azureauth-unofficial.exe", "msalruntime.dll",
+        "profiles/visual-studio-legacy-wam.json", "COPYING", "COPYING.LESSER",
+        "LGPL-3.0-linking-exception.txt", "THIRD-PARTY-NOTICES.txt", "README.md",
+    ];
+
     // The real ImageOcclusionEditor recipe on Windows: the product's scripts, ISCC, the
     // silent install and the portable extraction. CI retains the originals as evidence.
     [TestMethod]
@@ -137,7 +144,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 "--", source, checkout);
             await Git(checkout, "checkout", "--detach", revision);
             var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
-                unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, false);
+                unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
             ReleasePreparationResult result = await GithubReleasePreparation.PrepareAsync(
                 new(subject, checkout, scratch), token);
             await File.WriteAllTextAsync(Path.Combine(evidence, "preparation.json"),
@@ -153,17 +160,16 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 file.Name == "azureauth-unofficial-" + result.Native["version"] + "-win-x64.zip"));
             Assert.AreEqual("azureauth-unofficial-" + result.Native["version"] + "-win-x64.zip",
                 original.Name);
+            string stem = Path.GetFileNameWithoutExtension(original.Name);
+            CollectionAssert.AreEquivalent(new[] { original.Name, original.Name + ".sha256",
+                stem + "-symbols.zip", stem + "-symbols.zip.sha256" },
+                result.Prepared.Files.Select(file => file.Name).ToArray());
             string retained = Path.Combine(evidence, original.Name);
             Assert.AreEqual(original.Size, new FileInfo(retained).Length);
             using (FileStream stream = File.OpenRead(retained))
                 Assert.AreEqual(original.Sha256, Convert.ToHexStringLower(SHA256.HashData(stream)));
             using (ZipArchive archive = ZipFile.OpenRead(retained))
-                CollectionAssert.AreEquivalent(new[]
-                {
-                    "azureauth-unofficial.exe", "msalruntime.dll",
-                    "profiles/visual-studio-legacy-wam.json", "COPYING", "COPYING.LESSER",
-                    "LGPL-3.0-linking-exception.txt", "THIRD-PARTY-NOTICES.txt", "README.md",
-                }, archive.Entries.Where(entry => entry.Name.Length != 0)
+                CollectionAssert.AreEquivalent(AzureAuthPayload, archive.Entries.Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 
             string officialScratch = Directory.CreateDirectory(Path.Combine(root, "official")).FullName;

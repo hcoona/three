@@ -1,0 +1,30 @@
+schema: workflow-delivery/v3/release-unit
+release-unit: azureauth-unofficial
+channels: [buddy]
+builds:
+  - id: portable
+    definition: dotnet/github-release-windows-zip-v1
+    entry-point: Authentication.Cli/Authentication.Cli.csproj
+    outputs:
+      - { id: win-x64, role: portable-package, kind: portable-zip }
+      - { id: symbols, role: debug-symbols, kind: symbols-zip }
+      - { id: package-checksum, role: checksum, kind: package-sha256 }
+      - { id: symbols-checksum, role: checksum, kind: symbols-sha256 }
+    qualification:
+      asset-prefix: azureauth-unofficial
+      executable: azureauth-unofficial.exe
+      packaging-script: packaging/windows/package.ps1
+      payload:
+        - azureauth-unofficial.exe
+        - msalruntime.dll
+        - profiles/visual-studio-legacy-wam.json
+        - README.md
+        - COPYING
+        - COPYING.LESSER
+        - LGPL-3.0-linking-exception.txt
+        - THIRD-PARTY-NOTICES.txt
+      symbol-notices:
+        - COPYING
+        - COPYING.LESSER
+        - LGPL-3.0-linking-exception.txt
+        - THIRD-PARTY-NOTICES.txt

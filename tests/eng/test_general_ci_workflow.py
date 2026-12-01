@@ -1660,7 +1660,7 @@ def test_github_release_native_preparation_runs_the_real_recipe(workflow):
     assert "permissions" not in job
     run = _native_test(job)["run"]
     assert "--filter 'TestCategory=GithubReleaseNativePreparation'" in run
-    assert "-- --minimum-expected-tests 1" in run
+    assert "-- --minimum-expected-tests 2" in run
     _assert_native_evidence(
         job,
         name,

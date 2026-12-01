@@ -1443,7 +1443,7 @@ jobs:
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
-      - name: Verify the ImageOcclusionEditor recipe and clean consumers
+      - name: Verify Windows product recipes and clean consumers
         id: tests
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         shell: pwsh
@@ -1452,7 +1452,7 @@ jobs:
             -p:RestoreLockedMode=true --filter 'TestCategory=GithubReleaseNativePreparation' `
             --report-trx --results-directory "$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE" `
             "-bl:$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE/native-preparation.binlog" `
-            -- --minimum-expected-tests 1
+            -- --minimum-expected-tests 2
           exit $LASTEXITCODE
       - name: Name skipped tests
         if: always() && steps.scope.outputs.run == 'true' && steps.tests.outcome != 'skipped'

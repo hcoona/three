@@ -2,6 +2,7 @@ using WorkflowDelivery.Core;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
+using WorkflowDelivery.Repository;
 
 namespace WorkflowDelivery.Destinations;
 
@@ -372,7 +373,7 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
         PublicationBinding.Files(this, preparation, createRelease: true);
 
     public DestinationProfile Profile(ReleaseSubject subject) =>
-        ReleaseUnitCatalog.GithubRelease(subject.Unit).Portable is null
+        ReleaseUnitCatalog.GithubRelease(subject.Unit) is { Portable: null, WindowsZip: null }
             ? DefaultProfile : PortableProfile;
 
     public void ValidatePreparation(ReleasePreparationResult preparation)
@@ -383,15 +384,18 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
         (GithubReleaseUnit unit, bool official) = ReleaseUnitCatalog.AdmitGithubRelease(subject);
         string version = prepared.Files.Length == 0 ? "" : prepared.Files[0].Version;
         bool portable = unit.Portable is not null;
-        bool validFiles = portable
-            ? ValidPortableFiles(unit, prepared, version)
+        bool validFiles = unit.WindowsZip is { } zip
+            ? ValidWindowsZipFiles(unit, zip, prepared, version)
+            : portable ? ValidPortableFiles(unit, prepared, version)
             : prepared.Files.Length == 2 && Kinds.All(kind => prepared.Files.Count(file =>
                 file.Kind == kind && file.Name == unit.Asset(kind, version)) == 1);
+        string[] checks = portable ? PortableArchivePreparation.Required :
+            unit.WindowsZip is null ? GithubReleasePreparation.Required :
+                GithubReleasePreparation.ZipChecks;
         if (preparation.RecoverySource is not null && (!portable || subject.DryRun) ||
             prepared.Anchor is not null || !validFiles ||
             prepared.Files.Any(file => file.Version != version) ||
-            !prepared.RequiredChecks.SequenceEqual(portable ? PortableArchivePreparation.Required
-                : GithubReleasePreparation.Required) ||
+            !prepared.RequiredChecks.SequenceEqual(checks) ||
             !ReleasePolicy.Qualified(prepared.RequiredChecks, prepared.Checks) ||
             preparation.Errors.Length != 0 || (!portable && preparation.Commands.Length == 0) ||
             preparation.Commands.Any(command => !command.Result.Succeeded ||
@@ -400,7 +404,8 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
             !Native(preparation, "version", version) ||
             !Native(preparation, "commit", subject.Revision) ||
             !Native(preparation, "tag", GithubReleaseUnit.Tag(subject, version)) ||
-            official && !subject.DryRun && !Native(preparation, "public-release", "true") ||
+            (official || unit.WindowsZip is not null) && !subject.DryRun &&
+                !Native(preparation, "public-release", "true") ||
             portable && official && string.IsNullOrWhiteSpace(prepared.ReleaseNotes))
             throw new InvalidDataException("Incomplete or unsupported GitHub Release preparation.");
     }
@@ -417,6 +422,19 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
 
     private static bool Native(ReleasePreparationResult preparation, string key, string expected) =>
         preparation.Native.TryGetValue(key, out string? value) && value == expected;
+
+    private static bool ValidWindowsZipFiles(GithubReleaseUnit unit, WindowsProductZipRecipe zip,
+        PreparedRelease prepared, string version)
+    {
+        ReleaseBuild build = unit.Source.Builds.Single();
+        return prepared.Files.Length == build.Outputs.Length && build.Outputs.All(output =>
+        {
+            string name = zip.Asset(output.Kind, version);
+            return prepared.Files.Count(file => file.Build == build.Id &&
+                file.Output == output.Id && file.Kind == output.Kind && file.Name == name &&
+                file.Path == "originals/" + name) == 1;
+        });
+    }
 
     private static bool ValidPortableFiles(GithubReleaseUnit unit, PreparedRelease prepared,
         string version) => prepared.Files.Length == GithubReleaseUnit.PortableRids.Length &&

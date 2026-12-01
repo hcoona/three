@@ -10,6 +10,7 @@ internal sealed record ReleaseOutput(string Id, string Role, string Kind);
 [JsonDerivedType(typeof(PythonQualification), "python")]
 [JsonDerivedType(typeof(RubyQualification), "ruby")]
 [JsonDerivedType(typeof(WindowsAssetsQualification), "windows-assets")]
+[JsonDerivedType(typeof(WindowsZipQualification), "windows-zip")]
 [JsonDerivedType(typeof(PortableAssetsQualification), "portable-assets")]
 [JsonDerivedType(typeof(BrowserExtensionQualification), "browser-extension")]
 [JsonDerivedType(typeof(InventoryQualification), "unregistered")]
@@ -23,6 +24,8 @@ internal sealed record RubyQualification(string Probe, string? Require, bool Nbg
     bool LockedBundle, bool RSpec, string[] Dependencies) : BuildQualification;
 internal sealed record WindowsAssetsQualification(string AssetPrefix, string Executable,
     string Editor) : BuildQualification;
+internal sealed record WindowsZipQualification(string AssetPrefix, string Executable,
+    string PackagingScript, string[] Payload, string[] SymbolNotices) : BuildQualification;
 internal sealed record PortableAssetsQualification(string AssetPrefix, string Executable,
     string[] Payload, string[] LinuxPayload, int SmokeExitCode) : BuildQualification;
 internal sealed record BrowserExtensionQualification(string ManifestName) : BuildQualification;
@@ -140,6 +143,25 @@ internal static class ReleaseUnitDeclarationReader
                 return new WindowsAssetsQualification(
                     Required("asset-prefix"), Required("executable"),
                     Required("editor"));
+            case "dotnet/github-release-windows-zip-v1":
+                Only("asset-prefix", "executable", "packaging-script", "payload", "symbol-notices");
+                string executable = RelativePath(Required("executable"),
+                    allowDirectoryRoot: false);
+                string script = RelativePath(Required("packaging-script"),
+                    allowDirectoryRoot: false);
+                string[] members = Paths("payload");
+                string[] notices = Paths("symbol-notices");
+                if (executable.Contains('/') ||
+                    !executable.EndsWith(".exe", StringComparison.Ordinal) ||
+                    notices.Length == 0 || notices.Any(path =>
+                        !members.Contains(path, StringComparer.Ordinal)) ||
+                    notices.Distinct(StringComparer.OrdinalIgnoreCase).Count() != notices.Length ||
+                    !script.EndsWith(".ps1", StringComparison.Ordinal) ||
+                    !members.Contains(executable, StringComparer.Ordinal) ||
+                    members.Distinct(StringComparer.OrdinalIgnoreCase).Count() != members.Length)
+                    throw new InvalidDataException("Invalid Windows portable ZIP qualification.");
+                return new WindowsZipQualification(Identity(map["asset-prefix"]), executable,
+                    script, members, notices);
             case "dotnet/github-release-portable-aot-v1":
                 Only("asset-prefix", "executable", "payload", "linux-payload", "smoke-exit-code");
                 string[] payload = Paths("payload");

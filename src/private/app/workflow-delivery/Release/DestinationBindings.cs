@@ -69,7 +69,8 @@ internal static class DestinationBindings
         string version = prepared.Files[0].Version;
         bool portable = (prepared.Subject.Destination is GithubReleaseUnit.OfficialDestination or
             GithubReleaseUnit.BuddyDestination) &&
-            ReleaseUnitCatalog.GithubRelease(prepared.Subject.Unit).Portable is not null;
+            ReleaseUnitCatalog.GithubRelease(prepared.Subject.Unit) is not
+                { Portable: null, WindowsZip: null };
         string? body = prepared.ReleaseNotes;
         if (portable)
         {
