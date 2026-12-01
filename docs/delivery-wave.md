@@ -56,24 +56,3 @@ for when a grant is needed and how it ends.
   live-workflow/release/credential changes. Publish `scan-public-report`-clean,
   independently reviewed results to #1500, #1499 and #686, update
   portal/handoff, and delete this entry on completion or stop.
-
-### Migrate NuGet preparation CI, admit AzureAuth Buddy, and verify Release traces
-
-- **Carriers and order:** Deliver the NuGet native-preparation subset of
-  [#1512](https://github.com/hcoona/three/issues/1512), then the Windows-only
-  portable archive support and AzureAuth Buddy admission in
-  [#1933](https://github.com/hcoona/three/issues/1933) and
-  [#1930](https://github.com/hcoona/three/issues/1930), then the cross-job
-  Official anchor and recovery trace checks in
-  [#2083](https://github.com/hcoona/three/issues/2083).
-- **Scope:** Apply the accepted Workflow Delivery CI check-unit and Release
-  contracts and AzureAuth product release gates. Permit the design, code,
-  project declarations, validation and CI changes needed for those outcomes,
-  including verifying the original Windows ZIP and its required companion
-  files and validating finite traces from actual release command envelopes.
-- **Effects and closure:** Permit ordinary PR/CI qualification with controlled
-  local release destinations. Preserve the existing five-archive product and
-  AzureAuth Official gates. Live publication, release workflow dispatch,
-  access changes and real-account authentication are outside this grant.
-  Retire this entry when the three ordered increments are accepted or the
-  repository owner stops the work.
