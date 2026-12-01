@@ -160,16 +160,19 @@ case IDs and return the expected and observed outcome of each obligation. For
 example, this suite asks Z3 for a counterexample to a bit-vector identity.
 
 ```python
+"""Check add-zero for 32-bit words."""
+
 from z3 import BitVec, Solver
 
 PROOF_CASES = ("add-zero",)
 
 
-def run_proofs():
+def run_proofs() -> list[tuple[str, str, str]]:
+    """Look for a counterexample to the add-zero identity."""
     word = BitVec("word", 32)
     solver = Solver()
     solver.add(word + 0 != word)
-    yield "add-zero", "unsat", str(solver.check())
+    return [("add-zero", "unsat", str(solver.check()))]
 ```
 
 `mise run z3:list` lists suites. `mise run z3:run` runs all of them.
