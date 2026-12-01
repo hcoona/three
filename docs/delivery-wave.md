@@ -56,3 +56,20 @@ for when a grant is needed and how it ends.
   live-workflow/release/credential changes. Publish `scan-public-report`-clean,
   independently reviewed results to #1500, #1499 and #686, update
   portal/handoff, and delete this entry on completion or stop.
+
+### Qualify repository Z3 proof suites through incremental CI
+
+- **Work carrier:** [#1964](https://github.com/hcoona/three/issues/1964)
+  and its linked implementation and qualification pull requests.
+- **Accepted inputs and scope:** Extend the Workflow Delivery V3 candidate
+  qualification contract and repository toolchain guidance for conventionally
+  discovered Z3 proof suites. Authorize the shared local and CI execution
+  contract, locked Python tooling, and migration of the Nanopass, CircularList
+  and PhiFailureDetector proof suites with their existing proof obligations
+  and project-specific outputs.
+- **Permitted effects and closure:** Permit routine local and hosted PR CI
+  qualification, including incremental selection, an additional fixture suite,
+  failed-proof controls and incomplete-result checks. Retire the entry when
+  the shared mechanism and three migrations are accepted and qualified, or
+  the repository owner stops the work. Release, publication and credential
+  changes are outside this grant.
