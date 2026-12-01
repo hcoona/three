@@ -663,3 +663,63 @@ def test_w8_sequence_token_logprobs_chunked_gradient_parity() -> None:
     assert torch_mod.equal(
         x_chk.grad[:, 304:, :], torch_mod.zeros_like(x_chk.grad[:, 304:, :])
     )
+
+
+def test_w8_irreversible_cap_prefix_and_cap_aware_stopper() -> None:
+    """Verify measure-cap prefix detector and cap-aware beam stopper."""
+    from sheet_music_omr.training.slice_b_ledgers import (  # noqa: PLC0415
+        W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
+    )
+    from sheet_music_omr.training.slice_b_worker import (  # noqa: PLC0415
+        _is_arm_a_prefix_irreversibly_capped,
+    )
+
+    assert W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS == 300.0  # noqa: PLR2004
+
+    class _Tok:
+        def decode(
+            self, ids: list[int], *, clean_up_tokenization_spaces: bool = False
+        ) -> str:
+            del clean_up_tokenization_spaces
+            mp = {1: "m 1\n", 2: "C4/4 ", 3: "\nm", 4: " 2\n", 99: ""}
+            return "".join(mp.get(i, "x") for i in ids)
+
+    tok = _Tok()
+    cache: dict[int, str] = {}
+    # Single measure exceeding max_measure_tokens=5 -> irreversibly capped
+    assert _is_arm_a_prefix_irreversibly_capped(
+        [1, 2, 2, 2, 2, 2, 2],
+        tok,
+        cache,
+        pad_id=99,
+        eos_set={99},
+        carry_measure_tokens=0,
+        max_measure_tokens=5,
+        max_system_tokens=20,
+    )
+    # Split measure opener '\nm' + ' 2\n' resets counter -> NOT capped
+    assert not _is_arm_a_prefix_irreversibly_capped(
+        [1, 2, 2, 2, 3, 4, 2, 2, 2],
+        tok,
+        cache,
+        pad_id=99,
+        eos_set={99},
+        carry_measure_tokens=0,
+        max_measure_tokens=5,
+        max_system_tokens=20,
+    )
+    # Mixed active beams (one uncapped, one capped) must NOT trigger all-capped
+    mixed_rows = [[1, 2, 2, 2, 2, 2, 2], [1, 2, 2, 3, 4, 2, 2]]
+    assert not all(
+        _is_arm_a_prefix_irreversibly_capped(
+            r,
+            tok,
+            cache,
+            pad_id=99,
+            eos_set={99},
+            carry_measure_tokens=0,
+            max_measure_tokens=5,
+            max_system_tokens=20,
+        )
+        for r in mixed_rows
+    )

@@ -61,6 +61,7 @@ from sheet_music_omr.training.slice_b_worker import (
     _eval_arm_a_val_loss,
     _IncrementalBpeDecoder,
     _interleave_musescore_rows,
+    _is_arm_a_prefix_irreversibly_capped,
     _load_arm_a_for_worker,
 )
 from sheet_music_omr.writer import write_document
@@ -821,6 +822,64 @@ def _run_w8_train_flywheel(  # noqa: C901, PLR0912, PLR0915
     return summary
 
 
+def _make_sample_cap_stopper(  # noqa: PLR0913
+    tok: Any,  # noqa: ANN401
+    *,
+    prompt_len: int,
+    pad_id: int,
+    eos_list: Sequence[int],
+    max_measure_tokens: int,
+    max_system_tokens: int,
+) -> dict[str, Any]:
+    if not eos_list:
+        return {}
+    try:
+        tr_mod = import_module("transformers")
+    except ModuleNotFoundError:
+        return {}
+    lp_base = getattr(tr_mod, "LogitsProcessor", None)
+    lp_list_cls = getattr(tr_mod, "LogitsProcessorList", None)
+    if lp_base is None or lp_list_cls is None:
+        return {}
+    eos_set = set(eos_list)
+    single_cache: dict[int, str] = {}
+
+    class _SampleCapStopper(lp_base):  # type: ignore[misc, valid-type]
+        def __call__(
+            self,
+            input_ids: Any,  # noqa: ANN401
+            scores: Any,  # noqa: ANN401
+        ) -> Any:  # noqa: ANN401
+            g_len = int(input_ids.shape[-1]) - prompt_len
+            if g_len <= max_measure_tokens or g_len % 16 != 0:
+                return scores
+            rows = input_ids[:, prompt_len:].cpu().tolist()
+            capped_rows = [
+                b_i
+                for b_i, r in enumerate(rows)
+                if not any(t in eos_set for t in r)
+                and _is_arm_a_prefix_irreversibly_capped(
+                    r,
+                    tok,
+                    single_cache,
+                    pad_id=pad_id,
+                    eos_set=eos_set,
+                    carry_measure_tokens=0,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                )
+            ]
+            if not capped_rows:
+                return scores
+            out_s = scores.clone()
+            for b_i in capped_rows:
+                out_s[b_i, :] = -1e8
+                out_s[b_i, int(eos_list[0])] = 0.0
+            return out_s
+
+    return {"logits_processor": lp_list_cls([_SampleCapStopper()])}
+
+
 def _sample_arm_a_group(  # noqa: C901, PLR0913, PLR0915
     model: Any,  # noqa: ANN401
     proc: Any,  # noqa: ANN401
@@ -860,6 +919,14 @@ def _sample_arm_a_group(  # noqa: C901, PLR0913, PLR0915
         if getattr(tok, "pad_token_id", None) is not None
         else eos_id
     )
+    sample_extra_kwargs = _make_sample_cap_stopper(
+        tok,
+        prompt_len=prompt_len,
+        pad_id=pad_id,
+        eos_list=eos_list,
+        max_measure_tokens=max_measure_tokens,
+        max_system_tokens=max_system_tokens,
+    )
 
     was_training = model.training
     model.eval()
@@ -874,6 +941,7 @@ def _sample_arm_a_group(  # noqa: C901, PLR0913, PLR0915
             use_cache=True,
             pad_token_id=pad_id,
             eos_token_id=eos_list,
+            **sample_extra_kwargs,
         )
     if was_training:
         model.train()
