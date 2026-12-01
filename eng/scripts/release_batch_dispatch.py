@@ -32,19 +32,26 @@ SUFFIX = "-release.yml"
 REPO = "repos/{owner}/{repo}"
 DESCRIPTOR = "workflow-delivery.release-unit.yml"
 CALLER_DEFINITIONS = {
-    "github": "dotnet/github-release-assets-v1",
-    "npm": "node/npm-package-v1",
-    "nuget": "dotnet/nuget-package-v1",
-    "python": "python/distribution-set-v1",
-    "ruby": "ruby/gem-v1",
+    "github": (
+        "dotnet/github-release-assets-v1",
+        "dotnet/github-release-portable-aot-v1",
+        "dotnet/github-release-windows-zip-v1",
+    ),
+    "npm": ("node/npm-package-v1",),
+    "nuget": ("dotnet/nuget-package-v1",),
+    "python": ("python/distribution-set-v1",),
+    "ruby": ("ruby/gem-v1",),
 }
 
 
 def discovered_units(root: Path = ROOT) -> dict[str, set[str]]:
     """Discover admitted release-unit IDs per caller from committed YAML."""
     by_caller: dict[str, set[str]] = {key: set() for key in CALLER_DEFINITIONS}
-    inv = {v: k for k, v in CALLER_DEFINITIONS.items()}
-    inv["dotnet/github-release-portable-aot-v1"] = "github"
+    by_definition = {
+        definition: caller
+        for caller, definitions in CALLER_DEFINITIONS.items()
+        for definition in definitions
+    }
     for base in (
         root / "src/public",
         root / "tests/private/app/workflow-delivery/fixtures/products",
@@ -54,7 +61,7 @@ def discovered_units(root: Path = ROOT) -> dict[str, set[str]]:
         for path in sorted(base.rglob(DESCRIPTOR)):
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
             defn = data["builds"][0]["definition"]
-            if caller := inv.get(defn):
+            if caller := by_definition.get(defn):
                 by_caller[caller].add(data["release-unit"])
     return by_caller
 
