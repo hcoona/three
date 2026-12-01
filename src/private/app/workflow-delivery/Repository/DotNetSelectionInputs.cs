@@ -18,33 +18,24 @@ internal static class DotNetSelectionInputs
         DotNetGraphResponse graph, CancellationToken token) =>
         WithDeclarationsAsync(reader, reader.BindEndpoint(graph, token), token);
 
+    internal static async Task<ControlInputFacts?> ReadControlAsync(
+        this DotNetRepositoryReader reader, bool required, CancellationToken token)
+    {
+        var declarations = new QualitySelectionReader(reader.Checkout.Root,
+            reader.Checkout.ReadOptionalTextAsync);
+        DotNetRevisionInputs inputs = await PolicyInputsAsync(reader,
+            await reader.ReadEndpointAsync(token), declarations.ReadDeclarationAsync, token);
+        return ControlInputs.Read(inputs, required);
+    }
+
     private static async Task<DotNetRevisionInputs> WithDeclarationsAsync(
         DotNetRepositoryReader reader,
         DotNetEndpointFacts native, CancellationToken token)
     {
         GitMaterialization checkout = reader.Checkout;
         var selections = new VerificationPresetReader(checkout);
-        var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
-        var shared = native.Versions.SelectMany(scope =>
-            scope.Paths.Select(path => new SharedInput(path, scope.Consumers))).ToList();
-        foreach (var group in native.Nodes.Select(node => node.Project)
-                     .Where(project => project != "dirs.proj").Distinct(StringComparer.Ordinal)
-                     .GroupBy(DotNetRepositoryReader.Parent))
-        {
-            token.ThrowIfCancellationRequested();
-            string[] consumers = group.ToArray();
-            QualitySelection? selection = await selections.ReadAsync(group.Key, "dotnet", token);
-            foreach (string project in consumers) quality.Add(project, selection?.NativeSelection);
-            string directory = group.Key;
-            while (true)
-            {
-                string path = directory == "." ? "workflow-delivery.quality.yml" :
-                    directory + "/workflow-delivery.quality.yml";
-                shared.Add(new(reader.BindCandidate(path, "QualitySelection"), consumers));
-                if (path == selection?.SourcePath || directory == ".") break;
-                directory = DotNetRepositoryReader.Parent(directory);
-            }
-        }
+        DotNetRevisionInputs inputs = await PolicyInputsAsync(reader, native,
+            selections.ReadAsync, token);
         var units = new List<ReleaseUnitDeclaration>();
         foreach (GitEntry entry in native.Revision.Entries.Where(entry =>
                      entry.Path == "workflow-delivery.release-unit.yml" ||
@@ -58,10 +49,40 @@ internal static class DotNetSelectionInputs
                         "Missing committed release declaration: " + entry.Path),
                 entry.Path));
         }
-        VerificationInputs? verification = await selections.BindAsync(quality.Keys.Select(
+        VerificationInputs? verification = await selections.BindAsync(inputs.Quality.Keys.Select(
             id => (id, DotNetRepositoryReader.Parent(id))), token);
+        return inputs with { Units = [.. units], Verification = verification };
+    }
+
+    // Both graphs need the native control configuration paths. Only the complete repository
+    // graph has all possible release and verification owners.
+    private static async Task<DotNetRevisionInputs> PolicyInputsAsync(DotNetRepositoryReader reader,
+        DotNetEndpointFacts native,
+        Func<string, string, CancellationToken, Task<QualitySelection?>> readSelection,
+        CancellationToken token)
+    {
+        var quality = new Dictionary<string, QualitySelection?>(StringComparer.Ordinal);
+        var shared = native.Versions.SelectMany(scope =>
+            scope.Paths.Select(path => new SharedInput(path, scope.Consumers))).ToList();
+        foreach (var group in native.Nodes.Select(node => node.Project)
+                     .Where(project => project != "dirs.proj").Distinct(StringComparer.Ordinal)
+                     .GroupBy(DotNetRepositoryReader.Parent))
+        {
+            token.ThrowIfCancellationRequested();
+            string[] consumers = group.ToArray();
+            QualitySelection? selection = await readSelection(group.Key, "dotnet", token);
+            foreach (string project in consumers) quality.Add(project, selection?.NativeSelection);
+            string directory = group.Key;
+            while (true)
+            {
+                string path = directory == "." ? "workflow-delivery.quality.yml" :
+                    directory + "/workflow-delivery.quality.yml";
+                shared.Add(new(reader.BindCandidate(path, "QualitySelection"), consumers));
+                if (path == selection?.SourcePath || directory == ".") break;
+                directory = DotNetRepositoryReader.Parent(directory);
+            }
+        }
         return new(native.Revision, native.Graph, native.Nodes, native.Inputs,
-            [.. native.Versions.Select(scope => scope.Version)], quality, [.. shared], [.. units],
-            verification);
+            [.. native.Versions.Select(scope => scope.Version)], quality, [.. shared], []);
     }
 }

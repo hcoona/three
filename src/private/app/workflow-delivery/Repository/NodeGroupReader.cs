@@ -106,9 +106,8 @@ internal static class NodeGroupReader
         }
         if (files is null)
             throw new InvalidDataException("Missing native control input preparation.");
-        DotNetRevisionInputs inputs = await new DotNetRepositoryReader(checkout, files,
-            entryProject: ControlProject).ReadAsync(token);
-        return ControlInputs.Read(inputs, required);
+        return await new DotNetRepositoryReader(checkout, files, entryProject: ControlProject)
+            .ReadControlAsync(required, token);
     }
 }
 

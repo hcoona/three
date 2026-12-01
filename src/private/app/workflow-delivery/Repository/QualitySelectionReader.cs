@@ -47,6 +47,14 @@ internal sealed class QualitySelectionReader
     internal async Task<QualitySelection?> ReadAsync(string manifestDirectory, string ecosystem,
         CancellationToken token)
     {
+        QualitySelection? declared = await ReadDeclarationAsync(manifestDirectory, ecosystem,
+            token);
+        return declared is null ? null : await ResolveAsync(declared, ecosystem, token);
+    }
+
+    internal async Task<QualitySelection?> ReadDeclarationAsync(string manifestDirectory,
+        string ecosystem, CancellationToken token)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(manifestDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(ecosystem);
         RelativePath(manifestDirectory, allowDirectoryRoot: true);
@@ -67,7 +75,7 @@ internal sealed class QualitySelectionReader
             {
                 Dictionary<string, string> selections = ReadSelections(content, path);
                 if (selections.TryGetValue(ecosystem, out string? preset))
-                    return await ResolveAsync(new(preset, path), ecosystem, token);
+                    return new(preset, path);
             }
 
             if (directory == root)
