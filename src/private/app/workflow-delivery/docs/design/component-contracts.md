@@ -212,20 +212,19 @@ owners, nodeChecks, advisoryChecks, baselineGroups)`. `Core` verifies that the
    consumers are never silently lost). A changed path owned by provider B and
    unknown to provider A resolves cleanly; an inert path in `accountedPaths`
    with empty consumers resolves to empty project impact; a path claimed by
-   **no** provider—or any cross-provider partition disagreement on the same
-   check ID—forces `scope = "unresolved"` in both `selective` and `full` modes.
-   Each runnable node maps to one owning project and providers must agree on
-   overlapping node ownership.
+   **no** provider forces `scope = "unresolved"` in both modes. Providers
+   must agree on the owner of an overlapping node and on the partition and
+   execution contract for an overlapping check key.
 2. **Paired union before runnable projection:** Surviving nodes with empty
-   required `nodeChecks` act as input-only workspace bridges (`bridge`). `Core`
+   `nodeChecks` act as input-only workspace bridges (`bridge`). `Core`
    computes `PairedClosure` over unioned `basisEdges` and `candEdges` before
-   filtering to runnable nodes (`ReqSpecsOf(u) # {}`), preserving paths such as
+   filtering to nodes with mandatory or advisory checks, preserving paths such as
    $\text{library} \xrightarrow{\text{basis}} \text{bridge} \xrightarrow{\text{candidate}} \text{new-consumer}$.
 3. **Two-level partition and check join:** `ValidProducerPartitionJoin`
    requires exact-once bound `GroupResultEnvelope` delivery for every planned
-   group (including baseline `grp-core` when `work = {}`), no unplanned group,
-   and partition-scoped check membership before `ValidRequiredCheckJoin`
-   evaluates per-check `passed` receipts.
+   group, including the baseline and any group selected solely for advisory
+   work. It checks each group's original plan and permitted keys.
+   `ValidRequiredCheckJoin` then requires one bound pass per mandatory key.
 
 ### Adopted checks and implementation handoff
 
@@ -236,34 +235,35 @@ must compose to preserve the following observable choices.
 | Responsibility | Assumption and owned state                                                                                                                | Observable guarantee and failure                                                                                                                           |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fact provider  | Reads the addressed revisions, native dependencies and effective registered preset. Owns the input-to-unit and unit-to-project relations. | Supplies complete paired facts or an explicit error. A referenced model, inherited build input or surviving consumer after a rename must be accounted for. |
-| Planner        | Receives facts and the comparison. Owns the original work set and partition assignment before execution.                                  | Emits each required key with reasons and dimensions, or returns unresolved. Several keys may share one project.                                            |
+| Planner        | Receives facts and the comparison. Owns the original keys, execution contracts and partition assignment.                                  | Emits selected mandatory and advisory keys with reasons and dimensions, or returns unresolved. Several keys may share one project.                         |
 | Executor       | Receives the candidate, original plan and assigned partition. The project supplies the registered model, test or driver contract.         | Supplies a bound result for work it actually ran and its required evidence. A failed or incomplete positive replay cannot supply a passing receipt.        |
 | Collector      | Receives the original plan from planning and the independently produced results. Owns the candidate verdict.                              | Accepts complete passing mandatory work and refuses missing, duplicated, misplaced or foreign mandatory evidence.                                          |
 
 The [bounded model](models/CiAdoptedQualification.tla) applies the common
 `ComposeCiPlan` to one owner with four selectable units. A removed module and
 an inherited build input reach surviving consumers through the paired graph.
-The independently specified `ExpectedWork` describes the owner's obligations
-by changed input. `OwnerObligations` compares scope, projects and actual
-required keys. At the final observation, `RefinesQualificationAtJoin`
+The independently specified `ExpectedKeys` describes the owner's obligations
+by changed input. `OwnerObligations` compares scope, projects, mandatory and
+advisory keys, and the expected producer groups. At the final observation, `RefinesQualificationAtJoin`
 checks the group bindings and compares the verdict with
 [`CandidateQualification!Qualifies`](models/CandidateQualification.tla) on
 the expected work and delivered observations. A second law in that invariant
 checks the verdict against the injected fault independently of the collector.
 
-One changed path, eleven input cases, three adoption conditions, selective
-and full mode, a fixed Linux variant, two possible partitions and seventeen
-receipt conditions give **1,188 distinct states** under
+One changed path, eleven input cases, four adoption conditions, selective
+and full mode, a fixed Linux variant, two possible partitions and eighteen
+receipt conditions give **1,672 distinct states** under
 [the positive configuration](models/CiAdoptedQualification.cfg). Planning
 inputs are fixed across the handoff. The model checks final observations and
 finite obligations. Import discovery, runner behavior, checker semantics,
 concrete trace fidelity and progress across hosted jobs require other evidence.
 
-| Named negative configuration                                          | Observable mistake                                                                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| [Omit native input](models/CiAdoptedNativeInputCounterexample.cfg)    | `ModelInputsAloneSuffice` drops replay after a product input changes even though the same project remains selected. |
-| [Omit referenced model](models/CiAdoptedModelInputCounterexample.cfg) | `NativeInputsAloneSuffice` drops replay after a referenced model changes.                                           |
-| [Lose a receipt](models/CiAdoptedMissingReceiptCounterexample.cfg)    | `DeliveredPassesSuffice` accepts the observed green receipts while the required replay is absent.                   |
+| Named negative configuration                                                  | Observable mistake                                                                                                  |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [Omit native input](models/CiAdoptedNativeInputCounterexample.cfg)            | `ModelInputsAloneSuffice` drops replay after a product input changes even though the same project remains selected. |
+| [Omit referenced model](models/CiAdoptedModelInputCounterexample.cfg)         | `NativeInputsAloneSuffice` drops replay after a referenced model changes.                                           |
+| [Lose a receipt](models/CiAdoptedMissingReceiptCounterexample.cfg)            | `DeliveredPassesSuffice` accepts the observed green receipts while the required replay is absent.                   |
+| [Drop an advisory partition](models/CiAdoptedAdvisoryGroupCounterexample.cfg) | `OnlyRequiredGroupsSuffice` drops the dedicated producer when a driver edit selects only advisory replay.           |
 
 Each control must produce TLC invariant-violation exit 12 and its named
 property. To reproduce the positive model and the two real-code handoff
@@ -276,13 +276,20 @@ mise run tla:tlc -- -config "$PWD/CiAdoptedSelectionOracle.cfg" "$PWD/CiSelectio
 mise run tla:tlc -- -config "$PWD/CiAdoptedJoinOracle.cfg" "$PWD/CiJoinOracle.tla"
 ```
 
-The selection projection emits 66 uniquely identified `WD-UNIT-SELECT` cases
-with scope, owners and complete `target/check/variant` keys. For the adopted
-selective owner, a referenced module selects model, oracle and replay.
-An inherited build input selects native, oracle and replay. The join
-projection emits 17 `WD-UNIT-JOIN` cases for the former plan. Passing all
-checks accepts it. Losing replay, placing it in the other partition, or
-replacing the group plan while preserving its keys rejects it.
+The selection projection emits 88 `WD-UNIT-SELECT` cases with scope, owners
+and separate lists of mandatory and advisory `target/check/variant` keys.
+With all three shapes adopted, a referenced module selects model, oracle
+and replay. An inherited build input selects native, oracle and replay.
+A driver edit can select just advisory replay and still requires its producer.
+
+The join projection emits 36 `WD-UNIT-JOIN` verdicts across a mandatory plan
+and an advisory-only plan. Losing a mandatory replay receipt rejects the
+candidate. A failed advisory check in its delivered group remains visible and
+allows qualification. Losing the planned group, moving replay to a different
+group, or substituting a different tool or entry point under the same keys
+and partitions rejects both plans. The model represents the resolved execution
+contract by an opaque value and compares it for equality. The model runner
+requires each expected case identifier exactly once with the declared columns.
 [#2096](https://github.com/hcoona/three/issues/2096) compares the first
 projection with the real planner. [#2097](https://github.com/hcoona/three/issues/2097)
 compares the second with collection and exercises the hosted transfer.
@@ -368,7 +375,7 @@ and transport have their own qualification evidence.
 | Boundary                              | Envelope              | Required mathematical components                                                                                                                                                                           | Explicitly excluded                                                        |
 | ------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `LeftPort -> Core` (CI)               | `LeftFactEnvelope`    | Provider ID, `(basis, candidate, control)` subject, `complete`, `pathConsumers`, `accountedPaths`, `basisEdges`, `candEdges`, `candidateNodes`, `owners`, `nodeChecks`, `advisoryChecks`, `baselineGroups` | Native project-graph objects, tool-loader state, pre-filtered closures     |
-| `Core -> GroupExecutor / Engine` (CI) | `PlanEnvelope`        | Resolved `scope` or `unresolved`, selected runnable `projects`, `work`, `advisory`, planned `groups`, `partitionMap`                                                                                       | Unselected repository nodes, local filesystem paths                        |
+| `Core -> GroupExecutor / Engine` (CI) | `PlanEnvelope`        | Resolved `scope` or `unresolved`, selected runnable `projects`, `work`, `advisory`, planned `groups`, `partitionMap`, per-key execution `contracts`                                                        | Unselected repository nodes, local filesystem paths                        |
 | `GroupExecutor -> Engine` (CI)        | `GroupResultEnvelope` | Partition `group`, bound plan `subject`, `occurrence`, partition-scoped check `receipts`                                                                                                                   | Ambient runner state, cross-group check results                            |
 | `LeftPort -> RightPort` (Release)     | `LeftPrepEnvelope`    | Destination-blind `LeftUnitSubject`, `release` origin, `complete` & `clean`, `nativeIdentity` (`pkgName`, `version`, `notesReady`), unit `originals`                                                       | Destination IDs, registry URLs, remote coordinates, clearance, SDK handles |
 | `RightPort -> Engine` (Release)       | `TargetEnvelope`      | Full `ReleaseRequest` subject (including `destination` and `clearance`), resolved `coordinate`, `bound` & `notesReady` flags, projected `selectedOriginals`                                                | Unconsumed sibling unit archives, mutable session handles                  |
@@ -423,10 +430,8 @@ The Linux Workflow Delivery verification job runs
 on explicit full validation and changes to the models, their runner or locked
 toolchain. Changes confined to the control application and its tests rerun the
 TLC-to-caller comparisons below without rechecking unchanged temporal models.
-The full lane checks all five positive configurations above, all thirteen
-component and Official-anchor counterexamples and non-vacuity witnesses listed
-above, and `OperationCountCounterexample` (`PublicationWindow`), enforcing an
-explicit per-check TLC timeout. Each expected counterexample must fail on its
+The full lane runs the registered positive configurations, handoff projections,
+counterexamples and non-vacuity witnesses with an explicit per-check TLC timeout. Each expected counterexample must fail on its
 specified invariant. HK checks TLA+ syntax with SANY. The eight standalone
 business-level configurations from [business decisions](business-semantics.md)
 not listed in the runner (`CandidateQualification`,

@@ -81,9 +81,11 @@ outcomes. The collector owns the verdict under the
 [existing join](#result-collection). A complete, empty selection allows
 tool setup and execution to be omitted. For selected work it requires one
 receipt set from each planned producer and one passing result for each
-mandatory key in its assigned partition. A receipt for a different candidate,
-comparison or original plan cannot substitute for it. Advisory outcomes stay
-visible. `Validate` must depend on the collection result and enforce it even
+mandatory key in its assigned partition. The plan comparison includes the
+resolved execution contract, so a changed tool or entry point invalidates
+the result even when the keys and groups match. A planned producer hosting
+only advisory checks must still deliver its result set. Advisory outcomes in
+a delivered set remain visible and do not govern qualification. `Validate` must depend on the collection result and enforce it even
 if a producer skipped execution. [#2097](https://github.com/hcoona/three/issues/2097)
 owns hosted wiring and real candidate evidence.
 

@@ -43,6 +43,8 @@ Project authors can strengthen a preset without installing a prover on every
 runner. Executors can batch compatible obligations if each has its own result.
 A shared model or tool edit can select several projects. Losing a mandatory
 receipt blocks the candidate even if every remaining job reports success.
+An advisory check can fail while the candidate qualifies. Its planned producer
+must still report so the contributor can distinguish that outcome from a lost job.
 
 The [declaration and selection contract](../design/repository-and-selection.md#adopted-verification-inputs)
 and [execution contract](../design/ci.md#adopted-verification-execution) own

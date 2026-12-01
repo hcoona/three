@@ -27,7 +27,8 @@ RawCandEdges(m) == IF m = "prov-a" THEN {} ELSE {<<"bridge", "new-consumer">>}
 
 Prerequisite == <<"tool", "prepare">>
 Advisory == <<"project", "advisory">>
-SpecEntry(chkId, reqFlag, part) == [id |-> chkId, required |-> reqFlag, partition |-> part]
+SpecEntry(chkId, reqFlag, part) ==
+    [id |-> chkId, required |-> reqFlag, partition |-> part, contract |-> <<"registered", chkId>>]
 
 ProvNodeChecks(m, u) ==
     IF m = "prov-a" THEN
@@ -218,8 +219,7 @@ RefinesCandidateQualification ==
       /\ (~ProducerJoinValid(PlanEnvelope, GroupEnvelopes) => ~Verdict)
 
 EndpointLocalRunnableOnly(m, edges) ==
-    LET runnable == {u \in LeftEnvelopes[m].candidateNodes :
-                       {sp \in LeftEnvelopes[m].nodeChecks[u] : sp.required} # {}}
+    LET runnable == {u \in LeftEnvelopes[m].candidateNodes : LeftEnvelopes[m].nodeChecks[u] # {}}
     IN  {e \in edges : e[2] \in runnable}
 
 EndpointLocalRunnableClosureSuffices ==

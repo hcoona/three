@@ -14,6 +14,10 @@ Export == PrintT("WD-CI|" \o anomaly \o "|" \o IF CI!Verdict THEN "pass" ELSE "r
 
 Adopted == INSTANCE CiAdoptedQualification WITH coverage <- "selective", adoption <- "adopted",
     changed <- "module", phase <- "verify", receipt <- anomaly
+Advice == INSTANCE CiAdoptedQualification WITH coverage <- "selective", adoption <- "advisory-replay",
+    changed <- "driver", phase <- "verify", receipt <- anomaly
 AdoptedSpec == (anomaly \in Adopted!Faults) /\ [][Idle]_anomaly
-ExportAdopted == PrintT("WD-UNIT-JOIN|" \o anomaly \o "|" \o IF Adopted!Passes THEN "pass" ELSE "reject")
+ExportAdopted ==
+    /\ PrintT("WD-UNIT-JOIN|required:" \o anomaly \o "|" \o IF Adopted!Passes THEN "pass" ELSE "reject")
+    /\ PrintT("WD-UNIT-JOIN|advisory:" \o anomaly \o "|" \o IF Advice!Passes THEN "pass" ELSE "reject")
 =============================================================================

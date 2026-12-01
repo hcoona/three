@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,6 +18,10 @@ SCRIPT = ROOT / "eng/scripts/check_workflow_delivery_models.py"
 MODELS = ROOT / "src/private/app/workflow-delivery/docs/design/models"
 
 DOCUMENTED_COMPONENT_CONTROLS = {
+    "CiAdoptedAdvisoryGroupCounterexample",
+    "CiAdoptedMissingReceiptCounterexample",
+    "CiAdoptedModelInputCounterexample",
+    "CiAdoptedNativeInputCounterexample",
     "CiBridgeClosureCounterexample",
     "CiFlatJoinCounterexample",
     "ConflatedReadWriteTraitCounterexample",
@@ -168,6 +173,63 @@ def test_check_models_accepts_positive_and_named_negative_controls(
 
     monkeypatch.setattr(checker, "run_tlc", fake_tlc)
     assert checker.check_models(timeout_seconds=15.0, jobs=2) is True
+
+
+@pytest.mark.parametrize(
+    "config", ["CiAdoptedSelectionOracle", "CiAdoptedJoinOracle"]
+)
+def test_handoff_rejects_silent_tlc_success(
+    monkeypatch: pytest.MonkeyPatch, config: str
+):
+    """Removing the export invariant must fail even when TLC succeeds."""
+    checker = _load_checker()
+    check = next(item for item in checker.CHECKS if item[1] == config)
+    monkeypatch.setattr(checker, "CHECKS", (check,))
+    monkeypatch.setattr(
+        checker,
+        "run_tlc",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, stdout="Model checking completed."
+        ),
+    )
+    assert checker.check_models(jobs=1) is False
+
+
+@pytest.mark.parametrize(
+    ("final_row", "accepted"),
+    [
+        ("advisory:passed|pass", True),
+        ("required:passed|pass", False),
+        ("other:passed|pass", False),
+        ("advisory:passed", False),
+    ],
+    ids=["complete", "repeated", "substituted", "missing-verdict"],
+)
+def test_handoff_requires_exact_case_ids_and_fields(
+    monkeypatch: pytest.MonkeyPatch, final_row: str, accepted: bool
+):
+    """Only a complete export with one observation per case is usable."""
+    checker = _load_checker()
+    config = "CiAdoptedJoinOracle"
+    check = next(item for item in checker.CHECKS if item[1] == config)
+    monkeypatch.setattr(checker, "CHECKS", (check,))
+    monkeypatch.setitem(
+        checker.HANDOFF_PROJECTIONS,
+        config,
+        ("WD-UNIT-JOIN", 2, {"required:passed", "advisory:passed"}),
+    )
+    output = "\n".join(
+        json.dumps("WD-UNIT-JOIN|" + row)
+        for row in ("required:passed|pass", final_row)
+    )
+    monkeypatch.setattr(
+        checker,
+        "run_tlc",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, stdout=output
+        ),
+    )
+    assert checker.check_models(jobs=1) is accepted
 
 
 @pytest.mark.parametrize(

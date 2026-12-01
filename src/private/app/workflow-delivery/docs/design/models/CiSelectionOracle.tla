@@ -29,7 +29,8 @@ AdoptedStart == coverage \in {"selective", "full"} /\ issue \in Adopted!Adoption
 AdoptedSpec == AdoptedStart /\ [][Idle]_vars
 KeyText(k) == k[1] \o "/" \o k[2] \o "/" \o k[3]
 KeyOrder == [i \in DOMAIN Adopted!KindOrder |-> KeyText(Adopted!Key(Adopted!KindOrder[i]))]
+KeyList(keys) == Names(KeyOrder, {KeyText(k) : k \in keys})
 ExportAdopted == PrintT("WD-UNIT-SELECT|" \o coverage \o ":" \o issue \o ":" \o seed \o "|"
     \o Adopted!Plan.scope \o "|" \o Names(<<"app">>, Adopted!Plan.projects) \o "|"
-    \o Names(KeyOrder, {KeyText(k) : k \in Adopted!Plan.work}))
+    \o KeyList(Adopted!Plan.work) \o "|" \o KeyList(Adopted!Plan.advisory))
 =============================================================================
