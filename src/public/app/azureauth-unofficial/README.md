@@ -25,7 +25,8 @@ The Windows x64 command is `azureauth-unofficial`, built as an unsigned portable
 that you extract into a directory of your choice. Historical `0.1.0-alpha` prereleases
 through `0.1.0-alpha.37` were published on
 [`hcoona/microsoft-authentication-cli` Releases](https://github.com/hcoona/microsoft-authentication-cli/releases);
-future monorepo releases remain deferred until Workflow Delivery v3 onboarding. The
+the monorepo Workflow Delivery v3 integration admits this unit for Buddy prereleases.
+The
 [package README](packaging/windows/README.md) covers installation, use from Windows and
 WSL, the bundled Visual Studio compatibility Profile and its limits, and removal.
 

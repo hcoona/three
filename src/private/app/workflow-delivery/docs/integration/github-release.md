@@ -18,6 +18,11 @@ uses the [portable NativeAOT recipe](#portable-nativeaot-preparation) and
 declares the Official channel. Its two Linux archives also include the
 product's systemd examples.
 
+[`azureauth-unofficial`](../../../../../public/app/azureauth-unofficial/workflow-delivery.release-unit.yml)
+uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
+prerelease. Official remains gated by its product requirements, including
+bring-your-own client registration.
+
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:
 
@@ -98,6 +103,27 @@ resolution of its pinned `svgedit` npm version. The script pins that version's
 npm integrity (`sha512` SRI) and verifies the downloaded package before
 extraction; a mismatch deletes the package and fails preparation, and a
 different version without a supplied integrity fails before download.
+
+### AzureAuth Windows ZIP preparation
+
+The `dotnet/github-release-windows-zip-v1` recipe invokes the product's
+`packaging/windows/package.ps1` in a clean full checkout on Windows. It binds the
+selected ref and revision to the native NBGV projection and produces four originals:
+`azureauth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
+and a `.sha256` sidecar for each ZIP. The Buddy tag is
+`buddy/azureauth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
+above apply. The application ZIP contains exactly the executable, `msalruntime.dll`,
+the opt-in `profiles/visual-studio-legacy-wam.json`, `README.md`, `COPYING`,
+`COPYING.LESSER`, `LGPL-3.0-linking-exception.txt`, and
+`THIRD-PARTY-NOTICES.txt`. The bundled Visual Studio Profile is an owner exception
+for unsupported prereleases and does not satisfy the Official bring-your-own
+registration gate.
+
+Preparation binds each original's size and SHA-256. The common observation and
+publication path handles all four originals, including per-file upload and digest
+readback. Controlled local qualification does not authorize real-account
+authentication, a live dispatch or publication, and establishes only tested-source
+behavior.
 
 ### Portable NativeAOT preparation
 
@@ -228,9 +254,10 @@ Changes follow the [shared review core](../design/release.md#release-integration
 Controlled scenario tests cover preparation with a controlled Windows
 toolchain, observation, publication order, non-overwrite and caller steps.
 The Windows `GitHub Release native preparation (Windows)` CI job runs the
-`GithubReleaseNativePreparation` test: the real preparation of this unit on
-`windows-latest`, including the product build, ISCC, the silent install and
-the portable extraction, and it retains both prepared assets as CI evidence.
+`GithubReleaseNativePreparation` tests: real preparation of these units on
+`windows-latest`, including the ImageOcclusionEditor build, ISCC, silent install
+and portable extraction, and AzureAuth ZIP qualification. It retains prepared
+assets and diagnostics as CI evidence.
 It runs when the product, the Workflow Delivery source or tests, or shared
 .NET/CI inputs change, and Validate requires its result. Neither proves live
 GitHub behavior or the Environments' configuration.
@@ -246,5 +273,6 @@ Portable releases in both channels require a body matching the digest-bound
 notes. Official Windows releases require a body matching the prepared notes
 when present. The uploaded asset set must
 match the qualified preparation, including the size and the bytes served for
-each asset. The Windows recipe supplies an installer and a portable ZIP. The
-portable NativeAOT recipe supplies one archive per declared target.
+each asset. The installer recipe supplies an installer and a portable ZIP; the
+AzureAuth recipe supplies two ZIPs and their checksum sidecars. The portable NativeAOT
+recipe supplies one archive per declared target.
