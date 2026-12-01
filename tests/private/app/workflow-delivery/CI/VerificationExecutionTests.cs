@@ -233,6 +233,87 @@ public sealed class VerificationExecutionTests(TestContext context)
         Assert.AreEqual(restore, restored);
     }
 
+    [TestMethod]
+    [DataRow("complete", true)]
+    [DataRow("missing-case", false)]
+    [DataRow("repeated-case", false)]
+    [DataRow("foreign-case", false)]
+    [DataRow("unknown-status", false)]
+    [DataRow("missing-report", false)]
+    [DataRow("nonzero-exit", false)]
+    public async Task Z3ExecutionRequiresExactPassingCaseEvidence(string observation, bool passed)
+    {
+        const string module = "src/sample/ProofFixture/proofs/z3/suite.py";
+        const string first = """{"id":"first","status":"passed"}""";
+        const string second = """{"id":"second","status":"passed"}""";
+        var operation = new VerificationOperation(VerificationKind.Z3Proof, "z3-proofs-linux",
+            module, null, [], ["first", "second"], ["verification-cases.json"]);
+        await VerifyAsync(operation, passed, command =>
+        {
+            Assert.AreEqual("uv", command.Executable);
+            Assert.AreEqual("1", command.Environment!["MISE_LOCKED"]);
+            Assert.AreEqual("0", command.Environment["MISE_EXEC_AUTO_INSTALL"]);
+            Assert.AreEqual("never", command.Environment["UV_PYTHON_DOWNLOADS"]);
+            string[] args = command.Arguments;
+            int reportIndex = Array.IndexOf(args, "--report") + 1;
+            Assert.IsGreaterThan(0, reportIndex);
+            string reportPath = args[reportIndex];
+            Assert.IsTrue(Path.IsPathFullyQualified(reportPath));
+            Assert.AreEqual("verification-cases.json", Path.GetFileName(reportPath));
+            CollectionAssert.AreEqual(new[]
+            {
+                "run", "--isolated", "--locked", "--only-group", "z3", "--python",
+                "test-version", "--", "python", "-I",
+                Path.GetFullPath("eng/scripts/z3_proofs.py", command.Directory), "run", module,
+            }, args[..Array.IndexOf(args, "--report")]);
+            CollectionAssert.AreEqual(new[] { "--solver-version", "test-version" },
+                args[(reportIndex + 1)..]);
+            string? report = observation switch
+            {
+                "missing-case" => $"[{first}]",
+                "repeated-case" => $"[{first},{first}]",
+                "foreign-case" => $$"""[{{first}},{"id":"foreign","status":"passed"}]""",
+                "unknown-status" => $$"""[{{first}},{"id":"second","status":"unknown"}]""",
+                "missing-report" => null,
+                _ => $"[{first},{second}]",
+            };
+            if (report is not null) File.WriteAllText(reportPath, report);
+            return Exited(observation == "nonzero-exit" ? 1 : 0);
+        });
+    }
+
+    [TestMethod]
+    public async Task Z3ExecutionRejectsMismatchedToolBeforeInvokingProof()
+    {
+        using var files = new CiCallerState();
+        const string module = "src/sample/ProofFixture/proofs/z3/suite.py";
+        var operation = new VerificationOperation(VerificationKind.Z3Proof, "z3-proofs-linux",
+            module, null, [], ["first"], ["verification-cases.json"]);
+        var tools = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["python"] = "3.14.10", ["uv"] = "0.13.10", ["z3-solver"] = "5.4.1.0",
+        };
+        var key = new CheckKey("z3:src/sample/ProofFixture", "z3-proof", "linux");
+        var work = new CheckSpec(key, tools, "ubuntu-latest", true, [],
+            Verification: operation);
+        CiPlan plan = new(CiCallerState.Foreign, CiCallerState.Candidate, "verification-fixture",
+            [new(work, ["fixture"], [], [CheckOrigin.Preset])]);
+
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => VerificationExecution.RunAsync(files.Make("checkout"), files.Make("diagnostics"),
+                plan, [], tools, context.CancellationToken, (command, _) =>
+                {
+                    Assert.AreEqual("mise", command.Executable);
+                    return Task.FromResult(command.Arguments switch
+                    {
+                        ["current", "python"] => Exited(0, "3.14.10"),
+                        ["current", "uv"] => Exited(0, "0.13.9"),
+                        _ => throw new AssertFailedException("Unexpected command: " + command),
+                    });
+                }));
+        Assert.Contains("Verification tool uv differs from planned 0.13.10", failure.Message);
+    }
+
     private async Task VerifyAsync(VerificationOperation operation, bool passed,
         Func<NativeCommand, NativeCommandResult> observe, string runner = "ubuntu-latest")
     {

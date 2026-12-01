@@ -12,6 +12,7 @@ namespace WorkflowDelivery.Tests.Repository;
 public sealed class PythonRepositoryReaderTests(TestContext context)
 {
     private static readonly string[] NativeDirectories = [".", "src/a", "src/b", "src/c"];
+    private static readonly string[] ChangedProofCases = ["changed-case"];
     private static readonly string[] ImportOptions = ["--import-mode=importlib"];
     private const string QualityPath = "src/c/workflow-delivery.quality.yml";
     private const string UnitPath = "src/c/workflow-delivery.release-unit.yml";
@@ -142,6 +143,207 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
         SelectionReason[] paired = sharedInput ? [.. suiteReasons, .. memberReasons] : suiteReasons;
         CollectionAssert.AreEquivalent(paired, PythonRepositoryInputs.Pair(before.Facts,
             after.Facts, comparison.ChangedPaths));
+    }
+
+    [TestMethod]
+    [DataRow("suite")]
+    [DataRow("governed-input")]
+    [DataRow("shared-lock")]
+    [DataRow("shared-runner")]
+    [DataRow("unrelated")]
+    [DataRow("addition")]
+    [DataRow("withdrawal")]
+    [DataRow("basis-only-input")]
+    public async Task ConventionalZ3SuitesPlanFromBothCommittedEndpoints(string change)
+    {
+        const string nanopass = "src/public/lib/Nanopass";
+        const string circular = "src/public/lib/CircularList";
+        const string phi = "src/public/lib/PhiFailureDetector";
+        const string fixtureProject = "src/sample/ProofFixture";
+        const string runner = "eng/scripts/z3_proofs.py";
+        const string helper = nanopass + "/proof-input.txt";
+        const string lockFile = """
+            version = 1
+            revision = 3
+
+            [[package]]
+            name = "z3-solver"
+            version = "5.4.1.0"
+            source = { registry = "https://pypi.org/simple" }
+            """;
+        CancellationToken token = context.CancellationToken;
+        using var repo = await GitFixture.CreateAsync(token);
+        await Fixture.StageAsync(repo);
+        await repo.RemoveAsync(UnitPath);
+        await repo.RemoveAsync(QualityPath);
+        string runnerText = await CopyToolAsync(runner);
+        await CopyToolAsync("eng/scripts/locked_tool_versions.py");
+        await repo.SetAsync("mise.toml", """
+            [tools]
+            python = "3.14.10"
+            uv = "0.13.10"
+            """);
+        await repo.SetAsync("mise.lock", """
+            [[tools.python]]
+            version = "3.14.10"
+
+            [[tools.uv]]
+            version = "0.13.10"
+            """);
+        await repo.SetAsync("uv.lock", lockFile);
+        await repo.SetAsync(".python-version", "3.14.10\n");
+        await repo.SetAsync(helper, "governed proof input");
+        await StageSuiteAsync(nanopass, includeHelper: true);
+        await StageSuiteAsync(circular);
+        await StageSuiteAsync(phi);
+        string basis = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", basis);
+        var git = new GitReader(repo.Directory);
+        GitRevision basisTree = await git.ReadAsync(basis, token);
+        PythonRevisionInputs before = await ReadMemberVerificationAsync(repo, basisTree);
+        string[] initial = [nanopass, circular, phi];
+        AssertProofs(PythonGroupPlanning.Plan(before, before,
+            new(basisTree, basisTree, []), full: true), initial);
+
+        string[] expected;
+        string[] available = initial;
+        switch (change)
+        {
+            case "suite":
+                await StageSuiteAsync(circular, proofCase: "changed-case");
+                expected = [circular];
+                break;
+            case "governed-input":
+                await repo.SetAsync(helper, "updated governed proof input");
+                expected = [nanopass];
+                break;
+            case "shared-lock":
+                await repo.SetAsync("uv.lock", lockFile.Replace("5.4.1.0", "5.4.2.0",
+                    StringComparison.Ordinal));
+                expected = initial;
+                break;
+            case "shared-runner":
+                await repo.SetAsync(runner, runnerText + "\n# Updated shared runner.\n");
+                expected = initial;
+                break;
+            case "unrelated":
+                await repo.SetAsync("src/c/tests/test_one.py", "# Unrelated pytest input.");
+                expected = [];
+                break;
+            case "addition":
+                await StageSuiteAsync(fixtureProject);
+                expected = [fixtureProject];
+                available = [.. initial, fixtureProject];
+                break;
+            case "withdrawal":
+                await repo.RemoveAsync(Suite(phi));
+                expected = [];
+                available = [nanopass, circular];
+                break;
+            case "basis-only-input":
+                await repo.RemoveAsync(helper);
+                await StageSuiteAsync(nanopass);
+                expected = [nanopass];
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(change));
+        }
+
+        string candidate = await repo.CommitAsync(basis);
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitComparison comparison = await git.CompareAsync(basis, candidate, token);
+        PythonRevisionInputs after = await ReadMemberVerificationAsync(repo, comparison.Candidate);
+        AssertProofs(PythonGroupPlanning.Plan(after, after,
+            new(comparison.Candidate, comparison.Candidate, []), full: true), available);
+        CiPlan plan = PythonGroupPlanning.Plan(before, after, comparison, full: false);
+        Assert.AreEqual(basis, plan.Comparison);
+        Assert.AreEqual(candidate, plan.Candidate);
+        AssertProofs(plan, expected);
+        if (change == "unrelated")
+            Assert.AreEqual("pytest:src/c/tests", Assert.ContainsSingle(plan.Checks).Work.Key.Target);
+
+        PlannedCheck[] proofs = Proofs(plan);
+        foreach (PlannedCheck check in proofs)
+        {
+            string target = check.Work.Key.Target;
+            string owner = target["z3:".Length..];
+            switch (change)
+            {
+                case "suite":
+                    CollectionAssert.AreEquivalent(new SelectionReason[]
+                    {
+                        new(Suite(owner), basis, target), new(Suite(owner), candidate, target),
+                    }, check.Reasons);
+                    CollectionAssert.AreEqual(ChangedProofCases,
+                        check.Work.Verification!.ExpectedCases);
+                    break;
+                case "governed-input":
+                case "shared-lock":
+                case "shared-runner":
+                    string path = change switch
+                    {
+                        "governed-input" => helper,
+                        "shared-lock" => "uv.lock",
+                        _ => runner,
+                    };
+                    CollectionAssert.AreEquivalent(new SelectionReason[]
+                    {
+                        new(path, basis, target), new(path, candidate, target),
+                    }, check.Reasons);
+                    break;
+                case "addition":
+                    Assert.AreEqual(new SelectionReason(Suite(owner), candidate, target),
+                        Assert.ContainsSingle(check.Reasons));
+                    break;
+                case "basis-only-input":
+                    Assert.Contains(new SelectionReason(helper, basis, target), check.Reasons);
+                    Assert.DoesNotContain(new SelectionReason(helper, candidate, target),
+                        check.Reasons);
+                    break;
+            }
+        }
+
+        async Task<string> CopyToolAsync(string path)
+        {
+            string content = await File.ReadAllTextAsync(
+                Path.Combine(RepositoryToolSelection.SourceRoot, path), token);
+            await repo.SetAsync(path, content);
+            return content;
+        }
+
+        Task StageSuiteAsync(string owner, bool includeHelper = false,
+            string proofCase = "proof-case")
+        {
+            string metadata = $"PROOF_CASES = ('{proofCase}',)\n";
+            if (includeHelper) metadata += $"PROOF_INPUTS = ('{helper}',)\n";
+            return repo.SetAsync(Suite(owner), metadata);
+        }
+
+        void AssertProofs(CiPlan selected, string[] owners)
+        {
+            PlannedCheck[] checks = Proofs(selected);
+            CollectionAssert.AreEquivalent(owners.Select(owner =>
+                new CheckKey("z3:" + owner, "z3-proof", "linux")).ToArray(),
+                checks.Select(check => check.Work.Key).ToArray());
+            foreach (PlannedCheck check in checks)
+            {
+                CheckSpec work = check.Work;
+                Assert.IsTrue(work.Required);
+                Assert.AreEqual("ubuntu-latest", work.Runner);
+                Assert.AreEqual("z3-proofs-linux", work.Verification!.Producer);
+                Assert.AreEqual(Suite(work.Key.Target["z3:".Length..]), work.Verification.Module);
+                string solver = selected.Candidate == basis || change != "shared-lock"
+                    ? "5.4.1.0" : "5.4.2.0";
+                CollectionAssert.AreEquivalent(new KeyValuePair<string, string>[]
+                {
+                    new("python", "3.14.10"), new("uv", "0.13.10"), new("z3-solver", solver),
+                }, work.Dimensions.ToArray());
+            }
+        }
+
+        static PlannedCheck[] Proofs(CiPlan selected) => selected.Checks.Where(check =>
+            check.Work.Verification?.Kind == VerificationKind.Z3Proof).ToArray();
+        static string Suite(string owner) => owner + "/proofs/z3/suite.py";
     }
 
     private async Task StageMemberVerificationAsync(GitFixture repo, string directory,
