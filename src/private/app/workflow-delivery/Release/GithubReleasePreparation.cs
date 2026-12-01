@@ -18,7 +18,7 @@ internal static class GithubReleasePreparation
     private static string[] InputsFor(GithubReleaseUnit unit) => unit.WindowsZip is { } zip
         ? ["global.json", ".config/dotnet-tools.json", unit.ProductDirectory + "/version.json",
             unit.ProductDirectory + "/" + unit.EntryPoint, unit.ProductDirectory + "/" +
-            zip.PackagingScript] :
+            zip.PackagingScript, .. unit.RepositoryInputs] :
     [
         "global.json", ".config/dotnet-tools.json",
         unit.ProductDirectory + "/version.json",
@@ -135,6 +135,7 @@ internal static class GithubReleasePreparation
                 zip.PackagingScript != expectedZip.PackagingScript ||
                 !zip.Payload.SequenceEqual(expectedZip.Payload) ||
                 !zip.SymbolNotices.SequenceEqual(expectedZip.SymbolNotices) ||
+                !committed.RepositoryInputs.SequenceEqual(expectedUnit.RepositoryInputs) ||
                 !build.Outputs.SequenceEqual(expectedUnit.Source.Builds.Single().Outputs) ||
                 !unit.AllowsChannel(subject.Channel, subject.DryRun))
                 throw new InvalidDataException("Different committed Windows portable ZIP recipe.");

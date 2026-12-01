@@ -56,6 +56,10 @@ internal static partial class CiScope
         (unit.Id, unit.SmokeFixture, ReleaseUnitCatalog.NuGetPreparationRoots(unit)))];
     private static readonly string[] NuGetPreparationRoots =
         [.. ManagedControlRoots, .. NuGetUnitRoots.SelectMany(unit => unit.Roots)];
+    private static readonly ILookup<string, string> GithubReleaseRepositoryInputs =
+        ReleaseUnitCatalog.GithubReleaseUnits.SelectMany(unit =>
+            unit.RepositoryInputs.Select(path => (Path: path, unit.Declaration)))
+            .ToLookup(input => input.Path, input => input.Declaration, StringComparer.Ordinal);
     private static readonly string[] GithubReleasePreparationRoots =
         [.. ManagedControlRoots,
             .. ReleaseUnitCatalog.GithubReleaseUnits.Select(unit => unit.ProductDirectory)];
@@ -239,6 +243,9 @@ internal static partial class CiScope
                     path.EndsWith(".py", StringComparison.Ordinal)))
                 Add("python", ".github/workflows/ci.yml#python-tests",
                     "native-python-caller-responsibility", ["pyproject.toml", .. python]);
+            foreach (string declaration in GithubReleaseRepositoryInputs[path].Where(Regular))
+                Add("github-release", declaration, "retained-release-preparation-input",
+                    declaration, path);
             if (resourceInputs.Contains(path, StringComparer.Ordinal))
                 Add("dotnet", ControlTestInputs.Project, "native-embedded-resource",
                     ControlTestInputs.Project);
@@ -485,8 +492,9 @@ internal static partial class CiScope
     // The real GitHub Release recipe consumes its product and the preparation code; the
     // test fixture products are not its inputs.
     private static bool GithubReleasePreparationInput(string path) =>
-        !ControlInputs.InertDocument(path) && !Under(path, FixtureProductsRoot) &&
-        DotNetInheritedInputs.Consumes(path, GithubReleasePreparationRoots);
+        GithubReleaseRepositoryInputs.Contains(path) ||
+        (!ControlInputs.InertDocument(path) && !Under(path, FixtureProductsRoot) &&
+         DotNetInheritedInputs.Consumes(path, GithubReleasePreparationRoots));
 
     internal const string WorkflowLint = "native-hk-workflow-lint";
     internal const string ShellLint = "native-hk-shell-lint";

@@ -28,3 +28,10 @@ builds:
         - COPYING.LESSER
         - LGPL-3.0-linking-exception.txt
         - THIRD-PARTY-NOTICES.txt
+      repository-inputs:
+        - COPYING
+        - COPYING.LESSER
+        - LICENSES/LGPL-3.0-linking-exception.txt
+        - src/public/app/azureauth-unofficial/packaging/windows/README.md
+        - src/public/app/azureauth-unofficial/packaging/windows/THIRD-PARTY-NOTICES.header.txt
+        - src/public/app/azureauth-unofficial/packaging/windows/profiles/visual-studio-legacy-wam.json

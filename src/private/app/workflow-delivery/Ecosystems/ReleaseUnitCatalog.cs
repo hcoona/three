@@ -56,6 +56,10 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
     internal static readonly string[] PortableRids =
         ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
 
+    internal string[] RepositoryInputs =>
+        Source.Builds.Single().Qualification is WindowsZipQualification zip ?
+            zip.RepositoryInputs : [];
+
     internal WindowsAssetsRecipe Native => new(AssetPrefix, Executable, Editor);
     internal string Asset(string kind, string version) => Native.Asset(kind, version);
 
