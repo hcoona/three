@@ -14,7 +14,8 @@ internal static class VerificationExecution
 
     internal static async Task<(CheckResult[] Results, CiCallerFailure[] Failures)> RunAsync(
         string root, string directory, CiPlan plan, IEnumerable<CheckResult> prerequisites,
-        Dictionary<string, string> tools, CancellationToken token)
+        Dictionary<string, string> tools, CancellationToken token,
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? execute = null)
     {
         var statuses = prerequisites.ToDictionary(result => result.Key, result => result.Status);
         var work = plan.Checks.ToDictionary(check => check.Work.Key, check => check.Work);
@@ -24,7 +25,8 @@ internal static class VerificationExecution
             ["MISE_LOCKED"] = "1",
             ["MISE_EXEC_AUTO_INSTALL"] = "0",
         };
-        await BindToolsAsync(root, directory, tools, environment, token);
+        execute ??= NativeProcess.ExecuteAsync;
+        await BindToolsAsync(root, directory, tools, environment, execute, token);
         int ordinal = 0;
         foreach (PlannedCheck check in plan.Checks) await ExecuteCheckAsync(check.Work);
         return (plan.Checks.Select(check => new CheckResult(plan.Candidate, check.Work.Key,
@@ -46,7 +48,7 @@ internal static class VerificationExecution
                     TransferJson.Default.CheckKey);
                 try
                 {
-                    await ExecuteAsync(operation, root, evidence, environment, token);
+                    await ExecuteAsync(operation, root, evidence, environment, execute, token);
                     status = CheckStatus.Passed;
                 }
                 catch (VerificationCommandException exception)
@@ -73,6 +75,7 @@ internal static class VerificationExecution
 
     private static async Task BindToolsAsync(string root, string directory,
         Dictionary<string, string> tools, Dictionary<string, string?> environment,
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> execute,
         CancellationToken token)
     {
         foreach ((string tool, string version) in tools)
@@ -81,7 +84,7 @@ internal static class VerificationExecution
                 environment) : new("mise", root, ["current", VerificationOperation.ToolId(tool)],
                     30, environment);
             NativeCommandResult result = await CiCallerTransfer.RunAsync(command, directory,
-                "tool-" + tool, token);
+                "tool-" + tool, token, execute);
             if (result.Stdout.Trim() != version)
                 throw new InvalidDataException(
                     $"Verification tool {tool} differs from planned {version}.");
@@ -90,14 +93,16 @@ internal static class VerificationExecution
         {
             NativeCommandResult tool = await CiCallerTransfer.RunAsync(new("mise", root,
                 ["where", VerificationOperation.ToolId("tlaplus")], 30, environment),
-                directory, "tlaplus-location", token);
+                directory, "tlaplus-location", token, execute);
             string installPath = CiCallerTransfer.Absolute(tool.Stdout.Trim());
             environment["TLA2TOOLS_JAR"] = Path.Combine(installPath, "tla2tools.jar");
         }
     }
 
     private static async Task ExecuteAsync(VerificationOperation operation, string root,
-        string evidence, Dictionary<string, string?> inherited, CancellationToken token)
+        string evidence, Dictionary<string, string?> inherited,
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> execute,
+        CancellationToken token)
     {
         string module = Input(operation.Module);
         string? config = operation.Configuration is { } cfg ? Input(cfg) : null;
@@ -213,7 +218,7 @@ internal static class VerificationExecution
             string[] args, string label)
         {
             var command = new NativeCommand(tool, workingDirectory, args, Deadline, environment);
-            NativeCommandResult result = await NativeProcess.ExecuteAsync(command, token);
+            NativeCommandResult result = await execute(command, token);
             File.WriteAllText(Path.Combine(evidence, label + ".stdout"), result.Stdout);
             File.WriteAllText(Path.Combine(evidence, label + ".stderr"), result.Stderr);
             CiCallerTransfer.Write(Path.Combine(evidence, label + ".command.json"),

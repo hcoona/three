@@ -776,6 +776,7 @@ jobs:
       - name: Checkout tested candidate
         uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup candidate control SDK
