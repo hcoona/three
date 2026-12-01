@@ -67,11 +67,15 @@ or an oracle generation step. The work list still names each mandatory result.
 | `OracleConformance`   | Generate expected outcomes from the candidate model under locked TLC. Pass them to the registered C#, Python or JS/TS test subset on its native runner.                       | The real implementation produces matching outcomes for the required cases. Check the row identities and the executed native subset so an empty export, missing test or skipped comparison cannot pass.                                                       |
 | `BoundaryTraceReplay` | Invoke the registered project driver with locked TLC and its declared native runtime. Capture external observations, then replay them against the project's unmodified model. | Positive traces reach the final observation. Named controls must produce their designated rejection or incomplete classification. Required observer calibration must succeed. An incomplete positive trace or failed tool blocks qualification.              |
 
+Each TLC model check can register a worker count from one through four. The
+default is one. The original plan binds the worker count for result collection.
+
 The project owns the capture boundary, ordering, finite bounds, negative
 controls and observer calibration. A project adopting replay declares the
 trace and diagnostic files its driver must produce. Retain them for the
-candidate, including available diagnostics after failures. For example the
-LiteAgensh migration keeps `lite-agensh-workspace-traces`. A required missing
+candidate, including available diagnostics after failures. The replay partition's
+producer key names its diagnostic artifact, with an attempt suffix on reruns.
+LiteAgensh uses `lite-agensh-workspace-traces`. A required missing
 output cannot furnish evidence of success. The Linux native scenario suite
 remains an ordinary .NET test variant with its own key. TLAPS and PAL-CS/Pulse
 remain project-owned proof jobs.
@@ -158,7 +162,7 @@ prerequisites. The .NET rows show the
 | Alias        | YAML job ID                         | Runner         |
 | ------------ | ----------------------------------- | -------------- |
 | Scope        | `scope`                             | Windows        |
-| .NET         | `dotnet-tests`                      | Windows matrix |
+| .NET         | `dotnet-tests`                      | Planned matrix |
 | .NET results | `dotnet-results`                    | Linux          |
 | Verify plan  | `verification-plan`                 | Linux          |
 | Verify       | `verification-tests`                | Planned matrix |

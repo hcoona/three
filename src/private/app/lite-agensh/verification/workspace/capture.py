@@ -352,7 +352,7 @@ class _Run:
             recovery_verifies=records.count("verify"),
         )
 
-    def calibrate_recovery_observer(self) -> None:
+    def calibrate_recovery_observer(self, evidence: Path) -> None:
         """Exercise the passive write observer on a separate disposable ref."""
         reference = "refs/verification/probe"
         old = self._git(self.repo, "rev-parse", self.target)
@@ -375,13 +375,22 @@ class _Run:
             check=True,
             timeout=10,
         )
-        if (
-            old == new
-            or self._git(self.repo, "rev-parse", reference) != new
-            or audit.read_text().splitlines() != ["mutation"]
-        ):
+        observed = self._git(self.repo, "rev-parse", reference)
+        events = audit.read_text().splitlines()
+        if old == new or observed != new or events != ["mutation"]:
             message = "The passive recovery observer missed a real ref update"
             raise _CaptureError(message)
+        evidence.write_text(
+            json.dumps(
+                {
+                    "old": old,
+                    "new": new,
+                    "observed": observed,
+                    "events": events,
+                },
+            )
+            + "\n",
+        )
 
     def capture(self, case: str) -> None:
         """Collect and validate the observations for one scenario."""
@@ -465,7 +474,9 @@ def main() -> None:
             run = _Run(Path(tmp), args.driver.resolve(strict=True))
             run.capture(case)
             if case == "before_cas":
-                run.calibrate_recovery_observer()
+                run.calibrate_recovery_observer(
+                    args.output / "observer-calibration.json",
+                )
             with (args.output / (case + ".ndjson")).open("x") as dest:
                 for row in run.rows:
                     print(json.dumps(row, separators=(",", ":")), file=dest)

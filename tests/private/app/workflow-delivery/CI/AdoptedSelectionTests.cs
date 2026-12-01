@@ -168,7 +168,7 @@ public sealed class AdoptedSelectionTests
         Assert.AreEqual(CheckOrigin.NativeRetained, Assert.ContainsSingle(prerequisite.Origins));
         Assert.IsEmpty(prerequisite.QualityPresets);
         Assert.IsTrue(prerequisite.Work.Required);
-        Assert.AreEqual("none", DotNetTools.Group(prerequisite));
+        Assert.AreEqual("linux-none", DotNetTools.Group(prerequisite));
         Assert.AreEqual(plan.VerificationPartitions()[Replay],
             plan.VerificationPartitions()[native]);
         CollectionAssert.AreEquivalent(new[] {

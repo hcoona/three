@@ -83,6 +83,47 @@ public sealed class DotNetFactsAssemblerTests(TestContext context)
     }
 
     [TestMethod]
+    public async Task InheritedTestPropsSelectBothRequiredRunnerVariants()
+    {
+        const string test = "tests/Scenarios.csproj";
+        const string props = "tests/Directory.Build.props";
+        using var fixture = await DotNetEndpointFixture.CreateAsync(context.CancellationToken,
+            [test, props]);
+        DotNetGraphResponse graph = fixture.Response(testProject: test);
+        fixture.Graph = graph with
+        {
+            Nodes = graph.Nodes.Select(node => node.Identity.Project == fixture.PathOf(test)
+                ? node with { TestOnLinux = true } : node).ToArray(),
+            Inputs = [.. graph.Inputs, new(fixture.PathOf(props), "Import", "Evaluation",
+                fixture.Identity(test, "net10.0"))],
+        };
+        DotNetRevisionInputs native = await fixture.BindAsync();
+        CiPlan plan = Plan(native, native, props);
+
+        (string Key, string Runner)[] variants = [("linux-none", "ubuntu-latest"),
+            ("none", "windows-latest")];
+        CollectionAssert.AreEquivalent(variants,
+            DotNetTools.Groups(plan).Select(group => (group.Key, group.Runner)).ToArray());
+        foreach ((string key, string runner) in variants)
+        {
+            CiPlan group = DotNetTools.Select(plan, key);
+            Assert.HasCount(2, group.Checks);
+            var build = Assert.ContainsSingle(group.Checks.Where(check =>
+                check.Work.Key.Check == DotNetChecks.Build)).Work;
+            var scenario = Assert.ContainsSingle(group.Checks.Where(check =>
+                check.Work.Key.Check == DotNetChecks.Test));
+            Assert.AreEqual(runner, scenario.Work.Runner);
+            Assert.AreEqual(runner, build.Runner);
+            Assert.IsTrue(scenario.Work.Required);
+            Assert.AreEqual(test, scenario.Work.Key.Target);
+            Assert.AreEqual(build.Key, Assert.ContainsSingle(scenario.Work.Prerequisites));
+            Assert.AreEqual(props, Assert.ContainsSingle(scenario.Reasons).Path);
+            Assert.AreEqual("net10.0", DotNetChecks.Read(scenario.Work, fixture.Root)
+                .Dimension.TargetFramework);
+        }
+    }
+
+    [TestMethod]
     public async Task OuterBuildAloneCannotSupplyAnExecutablePlan()
     {
         var fixture = await DotNetEndpointFixture.SharedAsync(context.CancellationToken);

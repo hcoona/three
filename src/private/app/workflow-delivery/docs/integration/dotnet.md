@@ -119,8 +119,8 @@ The process response is a consumed input, not an internal trust or approval reco
 
 ## Native .NET CI Group
 
-This group owns general .NET CI selection and execution using the Windows Debug
-operation. It does not cover Release or change test frameworks. Root CI
+This group owns general .NET CI selection and Debug execution on Windows and
+for explicitly opted-in test variants on Linux. Root CI
 consumes the implemented group under ordinary changed-code Windows qualification
 in [PR #1054](https://github.com/hcoona/three/pull/1054). The following contract governs
 changes to this operation.
@@ -166,7 +166,7 @@ same `DOTNET_ROOT` as the native SDK. Root `global.json` remains the only native
 compiler selection; the additional SDK supplies frameworks, not another check
 variant. The ordinary
 [setup guidance](../../../../../../docs/engineering/workspaces.md#net) owns
-local preparation. Windows execution groups use `actions/setup-dotnet` with
+local preparation. Native execution groups use `actions/setup-dotnet` with
 both committed selections, without adding mise tool installation to those groups.
 
 The inspected
@@ -334,6 +334,14 @@ applicability. Failed/missing/cancelled planning cannot become a successful skip
 Successful empty work remains valid; required CI composition still accounts for
 the planning owner and .NET execution/result check.
 
+Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project
+with a platform-neutral framework and shared native inputs. The supported
+Linux test variant has an empty RID and no versioned external tool declarations.
+The same discovery facts select both runners. The Linux group restores only
+its selected test project entries in locked mode on the Linux runner and
+executes their ordinary build and test keys. Runner-specific keys retain their
+own build prerequisite, and the native result join requires both groups.
+
 Submit selected native projects/variants together to the selected SDK's native
 `ProjectGraph` and `BuildManager` graph-build interface, with the original
 operation globals for each entry. The SDK-hosted task disables its nested
@@ -452,9 +460,9 @@ different sets.
 Every native-retained build and test check carries a `tools` dimension: a JSON
 object from each declared tool to its planned version, or `{}` without
 declarations. Both checks of a declaring project carry the same value, so the
-test's build prerequisite stays in its group. Package preset checks carry no
-tools. The runner stays `windows-latest`. Execution reading requires the
-dimension and applies the same name rules. Planning reads versions from the
+test's build prerequisite stays in its group. Package preset checks use the
+Windows group without external tools. Execution reading requires the dimension
+and applies the same name rules. Planning reads versions from the
 candidate's committed configuration:
 
 | Tool     | Committed source                                                                    | Planned value                     |
@@ -469,15 +477,16 @@ equal to `mise.lock`. These files are dimension inputs, not new selection
 inputs: `mise.lock` is already a caller source for every .NET consumer, and an
 inconsistent `.python-version` fails conformance under `Validate`.
 
-The group key is the sorted declared names joined by `+`, or `none`.
-`ci caller-dotnet select` also writes the group list: each distinct key in the
-plan with its planned versions, plus `none`, so the matrix is never empty and
-successful empty work stays valid. The `scope` job publishes it as the
+For Windows, the group key is the sorted declared tool names joined by `+`, or
+`none`. Opted-in Linux tests use `linux-none`.
+`ci caller-dotnet select` lists each distinct key with its planned runner and
+tool versions. It always includes the Windows `none` group so successful empty
+work still has a producer. The `scope` job publishes the list as the
 `dotnet_groups` output.
 
 `dotnet-tests` becomes a matrix over that output with `fail-fast: false`, named
-`.NET group (<key>)`. The names stay stable per tool set and are not required
-checks; `Validate` gates every group. A group runs `actions/setup-python` with
+`.NET group (<key>)`. Each runner and tool set has its own group.
+`Validate` gates every group. A group runs `actions/setup-python` with
 the planned Python version when `python` is declared, and `actions/setup-node`
 with the planned Node.js version when `node` is declared. It does not install
 tools through mise. `ci caller-dotnet execute` takes the group key, executes only
@@ -485,7 +494,8 @@ the checks of that group (package preset checks belong to `none`) in one test
 session. The job retains diagnostics in `dotnet-group-results-<key>` and uploads
 `dotnet-group-receipt-<key>.json` as a single unarchived result file.
 
-Before its build session, the executor validates the provisioned tools and
+The Linux group uses the runner's system `PATH` for tools such as Git and Bash.
+Before a Windows build session, the executor validates the provisioned tools and
 fails closed. It resolves each declared tool on the job `PATH`:
 `python --version` must print `Python <version>`, `node --version` must print
 `v<version>`, and `npm` must resolve in the directory of the validated `node`.

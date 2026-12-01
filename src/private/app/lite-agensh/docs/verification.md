@@ -1,9 +1,18 @@
 # Verify LiteAgensh
 
-CI checks twelve model-level TLAPS proofs, seven finite TLC configurations and
-two signed-arithmetic C# contracts. Controlled tests exercise the deployed
-adapters on Linux and Windows. A Linux trace suite additionally checks real
-Git and SQLite observations against the same workspace model used in the proofs.
+Workflow Delivery v3 requires seven finite TLC configurations, controlled .NET
+scenarios on Linux and Windows, and Linux Git and SQLite boundary trace replay
+in the candidate's `Validate` gate. The test project enables the native Linux
+variant and selects the preset that registers the model checks and replay.
+[Quality selection](../../../../../tests/private/app/lite-agensh/workflow-delivery.quality.yml) ·
+[Verification preset](../../workflow-delivery/Repository/verification-presets/dotnet/lite-agensh-verification-v1.json)
+
+The project-owned workflow checks twelve model-level TLAPS proofs and two
+signed-arithmetic C# contracts. Its triggers cover the model modules, proof
+scripts, scalar transition source and their tool inputs. Workflow Delivery's
+native .NET graph selects the scenarios on changes to inherited build inputs,
+including `tests/Directory.Build.props`.
+[Deductive proofs workflow](../../../../../.github/workflows/lite-agensh-deductive-proofs.yml)
 
 ## Reproduce
 
@@ -134,8 +143,10 @@ step. Both crash cases require a target guard observed through Git's ref-update
 interface during public recovery and count mutations on that same interface.
 A calibration moves a separate disposable ref through the observer and checks
 that the new OID and the mutation record are both visible.
-CI retains the NDJSON, its controls and TLC
-logs in the `lite-agensh-workspace-traces` artifact.
+The required replay retains the observations, named controls, TLC logs, case
+report and the calibration's before, expected and observed OIDs with the
+observer event. Look for `lite-agensh-workspace-traces` in the GitHub Actions
+candidate run. Reruns append the attempt number to the artifact name.
 [TraceSpec](../specs/WorkspaceTrace.tla) · [Replay](../verification/workspace/replay.py)
 
 A trace is accepted only when TLC reaches its explicit final observation.

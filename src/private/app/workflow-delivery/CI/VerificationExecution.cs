@@ -126,8 +126,9 @@ internal static class VerificationExecution
                     throw new InvalidDataException("The temporal control must name one property.");
             }
             NativeCommandResult tlc = await RunAsync("python", Path.GetDirectoryName(module)!,
-                ["-I", tla, "tlc", "-workers", "1", "-lncheck", "final",
-                    "-config", config!, module],
+                ["-I", tla, "tlc", "-workers",
+                    operation.TlcWorkers.ToString(CultureInfo.InvariantCulture),
+                    "-lncheck", "final", "-config", config!, module],
                 "model");
             if (operation.ExpectedViolation is { } expected)
             {

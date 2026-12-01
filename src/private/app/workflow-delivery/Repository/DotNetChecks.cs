@@ -8,6 +8,8 @@ internal static class DotNetChecks
 {
     internal const string Build = "dotnet/project-build-v1";
     internal const string Test = "dotnet/project-test-v1";
+    internal const string WindowsRunner = "windows-latest";
+    internal const string LinuxRunner = "ubuntu-latest";
 
     internal static CheckSpec[] Expand(string project, DotNetGraphNode node,
         IReadOnlyDictionary<string, string>? versions = null)
@@ -20,6 +22,11 @@ internal static class DotNetChecks
             node.TestCapability is not ("None" or "MTP" or "VSTest"))
             throw new InvalidDataException("Unsupported retained native check context.");
         string variant = DotNetRepositoryReader.Key(node.Identity).Globals;
+        if (node.TestOnLinux && (node.TestCapability == "None" ||
+            node.Dimension.TargetFramework.Contains('-') ||
+            node.Dimension.RuntimeIdentifier != "" ||
+            node.RequiredTools is { Length: > 0 }))
+            throw new InvalidDataException("Unsupported native .NET Linux test variant.");
         Properties(node.Identity.Globals);
         var dimensions = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -31,11 +38,20 @@ internal static class DotNetChecks
             [DotNetTools.Dimension] = DotNetTools.Serialize(DotNetTools.Planned(
                 node.RequiredTools ?? [], versions ?? new Dictionary<string, string>())),
         };
-        var build = new CheckSpec(new(project, Build, variant), dimensions, "windows-latest",
-            true, []);
-        return node.TestCapability == "None" ? [build] :
-            [build, new(new(project, Test, variant), new(dimensions, StringComparer.Ordinal),
-                "windows-latest", true, [build.Key])];
+        var checks = new List<CheckSpec>();
+        AddChecks(WindowsRunner, variant);
+        if (node.TestOnLinux) AddChecks(LinuxRunner, "linux:" + variant);
+        return checks.ToArray();
+
+        void AddChecks(string runner, string keyVariant)
+        {
+            var build = new CheckSpec(new(project, Build, keyVariant), dimensions, runner,
+                true, []);
+            checks.Add(build);
+            if (node.TestCapability != "None")
+                checks.Add(new(new(project, Test, keyVariant),
+                    new(dimensions, StringComparer.Ordinal), runner, true, [build.Key]));
+        }
     }
 
     internal static DotNetGraphNode Read(CheckSpec check, string checkout)
@@ -55,7 +71,8 @@ internal static class DotNetChecks
             ?? throw new InvalidDataException("Missing native MSBuild dimension.");
         var node = new DotNetGraphNode(new(Path.GetFullPath(Path.Combine(checkout,
                 check.Key.Target)), globals), false, dimension, "", "", [], capability,
-            RequiredTools: DotNetRequiredTools.Names(tools.Keys));
+            RequiredTools: DotNetRequiredTools.Names(tools.Keys),
+            TestOnLinux: check.Runner == LinuxRunner);
         if (tools.Count != 0 && capability == "None")
             throw new InvalidDataException("Only test projects declare required tools.");
         CheckSpec[] expected = Expand(check.Key.Target, node, tools);

@@ -122,6 +122,21 @@ public sealed class VerificationExecutionTests(TestContext context)
     }
 
     [TestMethod]
+    public async Task TlcUsesThePlannedModelWorkerCount()
+    {
+        var operation = new VerificationOperation(VerificationKind.ModelCheck,
+            "model", "Model.tla", "Model.cfg", [], ["positive"], ["model.stdout"],
+            TlcWorkers: 4);
+        await VerifyAsync(operation, true, command =>
+        {
+            int workers = Array.IndexOf(command.Arguments, "-workers");
+            Assert.IsGreaterThanOrEqualTo(0, workers);
+            Assert.AreEqual("4", command.Arguments[workers + 1]);
+            return Exited(0, "Model checking completed. No error has been found.\n");
+        });
+    }
+
+    [TestMethod]
     [DataRow(12, "Safe is violated.", true)]
     [DataRow(12, "Safe is violated by the initial state:", true)]
     [DataRow(12, "Different is violated.", false)]
