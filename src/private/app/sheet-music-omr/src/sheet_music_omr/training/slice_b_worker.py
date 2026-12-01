@@ -354,6 +354,104 @@ def _decode_bpe_ids_to_pieces(tok: Any, token_ids: Sequence[int]) -> list[str]: 
     return pieces
 
 
+def _make_arm_a_score_recorder(
+    torch: Any,  # noqa: ANN401
+    *,
+    keep_k: int,
+) -> tuple[dict[str, Any], list[list[tuple[dict[int, float], float]]]]:
+    """Record per-step top-k + argmax log-probs on CPU (0 GiB GPU stack)."""
+    recorded_steps: list[list[tuple[dict[int, float], float]]] = []
+    try:
+        tr_mod = import_module("transformers")
+    except ModuleNotFoundError:
+        return {"output_scores": True}, recorded_steps
+    lp_base = getattr(tr_mod, "LogitsProcessor", None)
+    lp_list_cls = getattr(tr_mod, "LogitsProcessorList", None)
+    if lp_base is None or lp_list_cls is None:
+        return {"output_scores": True}, recorded_steps
+
+    class _TopKScoreRecorder(lp_base):  # type: ignore[misc, valid-type]
+        def __call__(
+            self,
+            input_ids: Any,  # noqa: ANN401
+            scores: Any,  # noqa: ANN401
+        ) -> Any:  # noqa: ANN401
+            del input_ids
+            lp = torch.nn.functional.log_softmax(scores.float(), dim=-1)
+            k = min(int(lp.shape[-1]), keep_k)
+            vals, ids = torch.topk(lp, k=k, dim=-1)
+            amax_ids = torch.argmax(scores, dim=-1, keepdim=True)
+            amax_vals = lp.gather(-1, amax_ids)
+            step_rows: list[tuple[dict[int, float], float]] = []
+            for i_row, v_row, a_i, a_v in zip(
+                ids.cpu().tolist(),
+                vals.cpu().tolist(),
+                amax_ids.squeeze(-1).cpu().tolist(),
+                amax_vals.squeeze(-1).cpu().tolist(),
+                strict=True,
+            ):
+                row_map = dict(zip(i_row, v_row, strict=True))
+                row_map[int(a_i)] = float(a_v)
+                kth_lp = float(v_row[-1]) if v_row else -1e9
+                step_rows.append((row_map, kth_lp))
+            recorded_steps.append(step_rows)
+            return scores
+
+    return (
+        {
+            "logits_processor": lp_list_cls([_TopKScoreRecorder()]),
+            "output_scores": False,
+        },
+        recorded_steps,
+    )
+
+
+def _resolve_arm_a_transition_scores(
+    model: Any,  # noqa: ANN401
+    gen: Any,  # noqa: ANN401
+    *,
+    prompt_len: int,
+    num_beams: int,
+    recorded_steps: Sequence[Sequence[tuple[Mapping[int, float], float]]],
+) -> list[list[float]]:
+    if not recorded_steps:
+        ts = model.compute_transition_scores(
+            gen.sequences,
+            gen.scores,
+            gen.beam_indices if num_beams > 1 else None,
+            normalize_logits=True,
+        )
+        return [
+            [float(s) for s in ts[b_i].tolist()]
+            for b_i in range(gen.sequences.shape[0])
+        ]
+    beam_idx_rows = (
+        gen.beam_indices.cpu().tolist()
+        if num_beams > 1 and getattr(gen, "beam_indices", None) is not None
+        else None
+    )
+    out: list[list[float]] = []
+    for b_i in range(gen.sequences.shape[0]):
+        seq_ids = [int(t) for t in gen.sequences[b_i, prompt_len:].tolist()]
+        row_lps: list[float] = []
+        for t_i, tid in enumerate(seq_ids):
+            if t_i >= len(recorded_steps):
+                row_lps.append(0.0)
+                continue
+            if beam_idx_rows is not None:
+                b_row = beam_idx_rows[b_i]
+                src_b = int(b_row[t_i]) if t_i < len(b_row) else -1
+            else:
+                src_b = b_i
+            if src_b < 0 or src_b >= len(recorded_steps[t_i]):
+                row_lps.append(0.0)
+            else:
+                row_map, kth_lp = recorded_steps[t_i][src_b]
+                row_lps.append(float(row_map.get(tid, kth_lp)))
+        out.append(row_lps)
+    return out
+
+
 def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
     model: Any,  # noqa: ANN401
     processor: Any,  # noqa: ANN401
@@ -425,6 +523,10 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
             lp = float(logits.float().log_softmax(-1).max().item())
         return [BeamCandidate(lp, ["invalid"], length_capped=False)]
 
+    keep_k = max(32, (len(eos_list) + 2) * num_beams)
+    gen_score_kwargs, recorded_steps = _make_arm_a_score_recorder(
+        torch, keep_k=keep_k
+    )
     with torch.inference_mode():
         gen = model.generate(
             **inputs,
@@ -436,18 +538,19 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
             pad_token_id=pad_id,
             eos_token_id=eos_list,
             return_dict_in_generate=True,
-            output_scores=True,
+            **gen_score_kwargs,
         )
-        trans_scores = model.compute_transition_scores(
-            gen.sequences,
-            gen.scores,
-            gen.beam_indices if num_beams > 1 else None,
-            normalize_logits=True,
+        trans_scores = _resolve_arm_a_transition_scores(
+            model,
+            gen,
+            prompt_len=prompt_len,
+            num_beams=num_beams,
+            recorded_steps=recorded_steps,
         )
     candidates: list[BeamCandidate] = []
     for b_idx in range(gen.sequences.shape[0]):
         seq_ids = [int(t) for t in gen.sequences[b_idx, prompt_len:].tolist()]
-        step_lps = [float(s) for s in trans_scores[b_idx].tolist()]
+        step_lps = trans_scores[b_idx]
         pieces: list[str] = []
         inc_dec = _IncrementalBpeDecoder(tok)
         total_lp = 0.0
