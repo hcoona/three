@@ -51,7 +51,7 @@ THEOREM ReserveOrCheckSavedPeerCase ==
     BY SMT, Zenon
   <2>4. meter' \in Int
     BY SMT, Zenon
-  <2>5. phase' = "Quiescent" => \A p \in Peers : peerExec'[p] # "Running"
+  <2>5. phase' = "Quiescent" => \A peer \in Peers : peerExec'[peer] # "Running"
     BY SMT, Zenon
   <2>6. RunningHasActiveScope'
     BY SMT, Zenon
@@ -206,7 +206,7 @@ THEOREM SettleParentRuntimeAndEpochCase ==
     BY SMT, Zenon
   <2>4. meter' \in Int
     BY SMT, Zenon
-  <2>5. phase' = "Quiescent" => \A p \in Peers : peerExec'[p] # "Running"
+  <2>5. phase' = "Quiescent" => \A peer \in Peers : peerExec'[peer] # "Running"
     BY SMT, Zenon
   <2>6. RunningHasActiveScope'
     BY SMT, Zenon
