@@ -68,6 +68,16 @@ or an oracle generation step. The work list still names each mandatory result.
 | `NativeTestSubset`    | Run the declared native test project and subset on its selected runner.                                                                                                       | A complete passing TRX contains exactly the declared number of tests; skipped, missing, extra or failed tests fail the check.                                                                                                                                |
 | `BoundaryTraceReplay` | Invoke the registered project driver with locked TLC and its declared native runtime. Capture external observations, then replay them against the project's unmodified model. | Positive traces reach the final observation. Named controls must produce their designated rejection or incomplete classification. Required observer calibration must succeed. An incomplete positive trace or failed tool blocks qualification.              |
 
+The Linux `Z3Proof` operation uses the locked Python and uv versions to
+run the shared proof launcher with the isolated root Z3 dependency group.
+The plan includes the exact `z3-solver` distribution from the committed
+uv lock. The executor checks the installed solver version, successful
+process completion and a passing result for each original case ID. It
+retains command diagnostics and the case report with the partition.
+Missing, duplicate or unexpected cases, mismatched outcomes, timeouts and
+solver errors fail the suite. The existing required receipt join qualifies
+the selected suites on the candidate.
+
 The NuGet preparation checks use `NativeTestSubset` in the Windows
 `nuget-native-preparation-windows` producer. Its 30-day diagnostic artifact
 is collected alongside the adopted partition receipts; the original plan, join

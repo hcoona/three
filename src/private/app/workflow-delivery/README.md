@@ -164,7 +164,11 @@ scheduler or cache layer.
 
 #### Planning adopted verification
 
-A project opts in by naming a versioned preset in its nearest
+Committing a [Z3 proof suite](../../../../docs/engineering/workspaces.md#z3-proof-suites)
+opts it into Python verification planning. The project directory and its
+declared proof cases determine the required check without a preset registration.
+
+For registered checks, a project opts in by naming a versioned preset in its nearest
 `workflow-delivery.quality.yml` entry for the owning ecosystem. Both Git
 endpoints resolve that name against the application-owned registrations under
 `Repository/verification-presets/<ecosystem>/<name>.json`. The

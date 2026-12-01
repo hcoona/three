@@ -325,7 +325,7 @@ relocated into these declarations.
 
 ### Adopted verification inputs
 
-For WD-CI-013, use the existing nearest matching ecosystem selection in
+For preset-based WD-CI-013 checks, use the nearest matching ecosystem selection in
 `workflow-delivery.quality.yml`. A versioned preset extends the project's
 ordinary checks with named verification units. LiteAgensh selects its
 registered preset as follows.
@@ -342,6 +342,16 @@ shape, required status, runner, locked tools and typed entry point. Its
 definition identifies the model inputs, any native test subset and its expected
 cases or minimum count, real prerequisites and retained outputs. Project YAML
 selects names. The application owns the finite set of operations.
+
+For a Z3 proof suite, committing the
+[repository proof convention](../../../../../../docs/engineering/workspaces.md#z3-proof-suites)
+is the adoption declaration. The Python integration discovers the suite at
+both committed endpoints, including suites owned by non-Python products.
+The project directory identifies the unit. Bind its declared case IDs,
+tracked suite directory, declared external inputs, runner and relevant
+shared controls. Basis-only file edges still select surviving suites.
+A moved or removed module can execute only at its candidate location.
+The root dependency manifest and lock are conservative proof-tool inputs.
 
 Keep the selectable unit distinct from the displayed project. Preserve
 ordinary native and preset obligations when adopting additional units.

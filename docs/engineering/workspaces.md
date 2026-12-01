@@ -152,6 +152,50 @@ expectation mismatch fails the command. The [launcher](../../eng/scripts/alloy.p
 discards temporary output by default; add `--output <empty-directory>` to
 retain the receipt and XML instances outside the worktree.
 
+## Z3 proof suites
+
+Place a Python module at `src/<project>/proofs/z3/suite.py` to adopt a
+required proof suite. The project path can have several components. Use stable
+case IDs and return the expected and observed outcome of each obligation. For
+example, this suite asks Z3 for a counterexample to a bit-vector identity.
+
+```python
+from z3 import BitVec, Solver
+
+PROOF_CASES = ("add-zero",)
+
+
+def run_proofs():
+    word = BitVec("word", 32)
+    solver = Solver()
+    solver.add(word + 0 != word)
+    yield "add-zero", "unsat", str(solver.check())
+```
+
+`mise run z3:list` lists suites. `mise run z3:run` runs all of them.
+Pass a repository-relative module to run one suite, for example
+`mise run z3:run -- src/public/lib/Nanopass/proofs/z3/suite.py`.
+The runner checks the exact declared case set. Each result must match a
+recognized positive outcome, including `sat` for a required witness and
+`unsat` for the absence of a counterexample. Suites that combine several
+solver calls can report `proved`, `validated` or `decoded` after checking
+their constituent results. Preserve the originating solver diagnostic on failure.
+
+Discovery reads literal declarations without importing proof code. The
+suite directory owns its supporting files. For a model that reads shared
+files elsewhere, declare an optional literal `PROOF_INPUTS` tuple of
+repository-relative files or directories. Directory inputs cover their
+tracked contents in CI. Local discovery includes new files in the working
+tree. A committed module opts into candidate CI through the Python caller,
+regardless of the implementation language of its parent project.
+
+The root `z3` dependency group in `pyproject.toml` and its resolved
+distribution in `uv.lock` own the solver dependency. Mise supplies Python and
+uv. The shared command runs proofs in an isolated locked environment. HK
+continues to check static Python conformance. See the [candidate execution
+contract](../../src/private/app/workflow-delivery/docs/design/ci.md#adopted-verification-execution)
+for required results and tool binding.
+
 ## Repository toolchain
 
 Install the tool versions recorded in `mise.lock` from the repository root:
