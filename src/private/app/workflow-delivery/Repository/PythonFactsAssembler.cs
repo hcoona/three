@@ -75,12 +75,22 @@ internal static class PythonFactsAssembler
             quality.Add(new(package.Id, package.Directory, committed));
         }
         if (endpoint.Verification is { } adopted)
+        {
+            foreach (VerificationUnit proof in adopted.Units.Where(unit =>
+                unit.Work.Verification?.Kind == VerificationKind.Z3Proof))
+            {
+                string id = proof.Work.Key.Target;
+                string directory = NodePackageChecks.Parent(proof.Work.Verification!.Module!);
+                owners.Add(new(id, directory, [], [], null, null, [], [], CheckOrigin.NativeRetained));
+                quality.Add(new(id, null, []));
+            }
             foreach (ProjectFacts member in adopted.InputOnlyProjects(directories.Select(
                 directory => (directory, directory)), owners))
             {
                 owners.Add(member);
                 quality.Add(new(member.Id, member.Directory, []));
             }
+        }
         foreach (ProjectFacts owner in owners)
             ImpactPlanner.ValidateQualityOwner(owner, endpoint.Verification?.Units);
         inputs.Add(new(targets.ConfigurationFile, [], targets.Targets.Select(target =>

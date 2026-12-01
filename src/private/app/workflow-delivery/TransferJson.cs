@@ -25,6 +25,7 @@ namespace WorkflowDelivery;
 )]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(Z3Suite[]))]
 [JsonSerializable(typeof(ScopeCoordinate[]))]
 [JsonSerializable(typeof(CiCallerEndpoints))]
 [JsonSerializable(typeof(CiCallerControl))]

@@ -6,6 +6,7 @@ namespace WorkflowDelivery.CI;
 internal enum VerificationKind
 {
     ModelCheck,
+    Z3Proof,
     OracleConformance,
     BoundaryTraceReplay,
     NativeTestSubset,
@@ -44,6 +45,14 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         yield return "mise.toml";
         yield return "mise.lock";
         yield return "eng/scripts/locked_tool_versions.py";
+        if (Kind == VerificationKind.Z3Proof)
+        {
+            yield return "eng/scripts/z3_proofs.py";
+            yield return "pyproject.toml";
+            yield return "uv.lock";
+            yield return ".python-version";
+            yield break;
+        }
         if (Kind == VerificationKind.NativeTestSubset)
         {
             yield return "global.json";
@@ -69,6 +78,13 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
 
     internal IEnumerable<string> Tools()
     {
+        if (Kind == VerificationKind.Z3Proof)
+        {
+            yield return "python";
+            yield return "uv";
+            yield return "z3-solver";
+            yield break;
+        }
         if (Kind == VerificationKind.NativeTestSubset)
         {
             yield return "dotnet";
@@ -96,6 +112,20 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         if (Inputs.Distinct(StringComparer.Ordinal).Count() != Inputs.Length ||
             Outputs.Distinct(StringComparer.Ordinal).Count() != Outputs.Length)
             throw new InvalidDataException("Repeated verification inputs or outputs.");
+        if (Kind == VerificationKind.Z3Proof)
+        {
+            if (Module is null || !Module.StartsWith("src/", StringComparison.Ordinal) ||
+                !Module.EndsWith("/proofs/z3/suite.py", StringComparison.Ordinal) ||
+                runner != "ubuntu-latest" || Configuration is not null || Driver is not null ||
+                NativeTest is not null || ExpectedViolation is not null || OraclePrefix is not null ||
+                TlcWorkers != 1 || ExpectedCases.Length == 0 ||
+                ExpectedCases.Any(string.IsNullOrWhiteSpace) ||
+                ExpectedCases.Distinct(StringComparer.Ordinal).Count() != ExpectedCases.Length ||
+                !Outputs.SequenceEqual(["verification-cases.json"]))
+                throw new InvalidDataException("Unresolved Z3 proof suite or obligations.");
+            ImpactPlanner.ValidatePath(Module);
+            return;
+        }
         if (Kind == VerificationKind.NativeTestSubset)
         {
             ValidateNativeTest();

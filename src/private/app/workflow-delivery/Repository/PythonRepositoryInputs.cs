@@ -160,6 +160,8 @@ internal static class PythonRepositoryInputs
                 ".github/workflows/renovate.yml" or ".github/actions/setup-renovate/action.yml" or
                 "eng/renovate/.npmrc" ||
              BuddyGuardInputs.Contains(path, StringComparer.Ordinal))) ||
+        (target == "tests/eng/test_z3_proofs.py" && path is
+            "eng/scripts/z3_proofs.py" or "eng/scripts/locked_tool_versions.py") ||
         (target == "tests/eng/test_typos_config.py" && path == ".typos.toml") ||
         (target == "tests/eng/test_node_release_schedule.py" &&
             path is "renovate.json" or ".github/renovate/global.cjs" or

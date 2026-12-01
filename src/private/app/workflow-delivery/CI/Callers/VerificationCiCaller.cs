@@ -175,7 +175,7 @@ internal static class VerificationCiCaller
                 foreach (var (name, version) in group.SelectMany(check => check.Work.Dimensions))
                     if (!tools.TryAdd(name, version) && tools[name] != version)
                         throw new InvalidDataException("Conflicting tools in verification group.");
-                string install = string.Join(' ', tools.Keys.Where(tool => tool != "dotnet")
+                string install = string.Join(' ', tools.Keys.Where(tool => tool is not ("dotnet" or "z3-solver"))
                     .Select(VerificationOperation.ToolId));
                 string? traceArtifact = group.Any(check => check.Work.Verification?.Kind is
                     VerificationKind.BoundaryTraceReplay or VerificationKind.NativeTestSubset)
