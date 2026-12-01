@@ -1,0 +1,171 @@
+using WorkflowDelivery.CI;
+using WorkflowDelivery.Platform;
+
+namespace WorkflowDelivery.Tests.CI;
+
+[TestClass]
+public sealed class VerificationExecutionTests(TestContext context)
+{
+    private static readonly string[] OracleRows = ["first|pass", "second|reject"];
+
+    [TestMethod]
+    [DataRow("complete", true)]
+    [DataRow("missing-case", false)]
+    [DataRow("repeated-case", false)]
+    [DataRow("failed-case", false)]
+    [DataRow("missing-report", false)]
+    [DataRow("missing-trace", false)]
+    [DataRow("tool-failure", false)]
+    public async Task ReplayRequiresEveryExpectedCaseAndDiagnostic(string observation, bool passed)
+    {
+        var operation = new VerificationOperation(VerificationKind.BoundaryTraceReplay,
+            "replay", "Replay.tla", "Replay.cfg", [], ["positive", "truncated"], ["trace.ndjson"],
+            new("python", "driver.py", "WorkspaceCases", 2));
+        await VerifyAsync(operation, passed, command =>
+        {
+            string evidence = command.Environment!["WORKFLOW_DELIVERY_VERIFICATION_DIRECTORY"]!;
+            Assert.AreEqual("WorkspaceCases",
+                command.Environment!["WORKFLOW_DELIVERY_VERIFICATION_SUBSET"]);
+            const string positive = """{"id":"positive","status":"passed"}""";
+            const string truncated = """{"id":"truncated","status":"passed"}""";
+            string? report = observation switch
+            {
+                "missing-case" => $"[{positive}]",
+                "repeated-case" => $"[{positive},{positive}]",
+                "failed-case" => """[{"id":"positive","status":"incomplete"},""" +
+                    truncated + "]",
+                "missing-report" => null,
+                _ => $"[{positive},{truncated}]",
+            };
+            if (report is not null)
+                File.WriteAllText(Path.Combine(evidence, "verification-cases.json"), report);
+            if (observation != "missing-trace")
+                File.WriteAllText(Path.Combine(evidence, "trace.ndjson"), "{}\n");
+            return Exited(observation == "tool-failure" ? 7 : 0);
+        });
+    }
+
+    [TestMethod]
+    [DataRow("complete", true)]
+    [DataRow("missing-row", false)]
+    [DataRow("repeated-row", false)]
+    [DataRow("skipped-test", false)]
+    [DataRow("missing-report", false)]
+    public async Task OracleRequiresEveryProjectionRowAndSuccessfulNativeSubset(
+        string observation, bool passed)
+    {
+        const string subset = "FullyQualifiedName=Project.Oracle.Agrees";
+        var operation = new VerificationOperation(VerificationKind.OracleConformance, "oracle",
+            "Oracle.tla", "Oracle.cfg", [], ["first", "second"], [],
+            new("dotnet", "Oracle.Tests.csproj", subset, 1));
+        await VerifyAsync(operation, passed, command =>
+        {
+            if (command.Executable == "python")
+            {
+                string second = observation switch
+                {
+                    "missing-row" => "",
+                    "repeated-row" => "\"WD|first|wrong\"\n",
+                    _ => "\"WD|second|reject\"\n",
+                };
+                return Exited(0, "\"WD|first|pass\"\n" + second +
+                    "Model checking completed. No error has been found.\n");
+            }
+            Assert.AreEqual("dotnet", command.Executable);
+            CollectionAssert.Contains(command.Arguments, subset);
+            string oracle = command.Environment!["WORKFLOW_DELIVERY_TLC_ORACLES"]!;
+            CollectionAssert.AreEqual(OracleRows,
+                File.ReadAllLines(Path.Combine(oracle, "Oracle.txt")));
+            if (observation == "missing-report") return Exited(0);
+            string outcome = observation == "skipped-test" ? "NotExecuted" : "Passed";
+            string report = $"""
+                <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+                  <Results><UnitTestResult outcome="{outcome}" /></Results>
+                  <ResultSummary outcome="Completed"><Counters total="1" /></ResultSummary>
+                </TestRun>
+                """;
+            string directory = command.Arguments[Array.IndexOf(command.Arguments,
+                "--results-directory") + 1];
+            File.WriteAllText(Path.Combine(directory, "oracle.trx"), report);
+            return Exited(0);
+        });
+    }
+
+    [TestMethod]
+    [DataRow("complete", true)]
+    [DataRow("missing-command", false)]
+    [DataRow("unspecified-expectation", false)]
+    [DataRow("wrong-satisfiability", false)]
+    public async Task AlloyRequiresEveryNamedCommandAndExpectedSatisfiability(
+        string observation, bool passed)
+    {
+        var operation = new VerificationOperation(VerificationKind.ModelCheck,
+            "alloy", "Model.als", null, [], ["some_item", "impossible"], ["alloy/receipt.json"]);
+        await VerifyAsync(operation, passed, command =>
+        {
+            const string sat = "\"some_item\":{\"name\":\"some_item\",\"expects\":1," +
+                "\"solution\":[{}]}";
+            string other = observation switch
+            {
+                "missing-command" => "",
+                "unspecified-expectation" => ""","impossible":{"name":"impossible","expects":-1}""",
+                "wrong-satisfiability" => ""","impossible":{"name":"impossible","solution":[{}]}""",
+                _ => ""","impossible":{"name":"impossible"}""",
+            };
+            string directory = Directory.CreateDirectory(command.Arguments[^1]).FullName;
+            File.WriteAllText(Path.Combine(directory, "receipt.json"),
+                "{\"commands\":{" + sat + other + "}}");
+            return Exited(0);
+        });
+    }
+
+    [TestMethod]
+    [DataRow(12, "Safe is violated.", true)]
+    [DataRow(12, "Safe is violated by the initial state:", true)]
+    [DataRow(12, "Different is violated.", false)]
+    [DataRow(2, "Safe is violated.", false)]
+    public async Task TlcRequiresTheNamedInvariantAndViolationExit(
+        int exit, string diagnostic, bool passed)
+    {
+        var operation = new VerificationOperation(VerificationKind.ModelCheck,
+            "tlc", "Model.tla", "Model.cfg", [], ["counterexample"], [],
+            ExpectedViolation: new("invariant", "Safe"));
+        await VerifyAsync(operation, passed,
+            _ => Exited(exit, "Error: Invariant " + diagnostic + "\n"));
+    }
+
+    private async Task VerifyAsync(VerificationOperation operation, bool passed,
+        Func<NativeCommand, NativeCommandResult> observe)
+    {
+        using var files = new CiCallerState();
+        files.Make("checkout/eng/scripts");
+        foreach (string input in operation.FileInputs())
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(files.At("checkout/" + input))!);
+            files.Put("checkout/" + input, "fixture");
+        }
+        var dimensions = operation.Tools().ToDictionary(tool => tool, _ => "test-version",
+            StringComparer.Ordinal);
+        var key = new CheckKey("verified-app", "verification", "linux");
+        var work = new CheckSpec(key, dimensions, "ubuntu-latest", true, [],
+            Verification: operation);
+        CiPlan plan = new(CiCallerState.Foreign, CiCallerState.Candidate, "verification-fixture",
+            [new(work, ["fixture"], [], [CheckOrigin.Preset])]);
+        var (results, failures) = await VerificationExecution.RunAsync(files.At("checkout"),
+            files.Make("diagnostics"), plan, [], dimensions, context.CancellationToken,
+            (command, _) => Task.FromResult(command.Arguments switch
+            {
+                ["current", _] or ["--version"] => Exited(0, "test-version\n"),
+                ["where", "github:tlaplus/tlaplus"] => Exited(0, files.At("tlaplus") + "\n"),
+                _ => observe(command),
+            }));
+        CheckResult result = Assert.ContainsSingle(results);
+        Assert.AreEqual(new CheckResult(plan.Candidate, key,
+            passed ? CheckStatus.Passed : CheckStatus.Failed), result);
+        Assert.AreEqual(passed, ResultCollector.Collect(plan, results).Satisfied);
+        Assert.HasCount(passed ? 0 : 1, failures);
+    }
+
+    private static NativeCommandResult Exited(int exit, string stdout = "") =>
+        new(NativeTermination.Exited, exit, stdout, "", 0, null);
+}

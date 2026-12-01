@@ -521,6 +521,7 @@ def test_verification_matrix_uses_only_planned_locked_tools_and_original_plan(
     )
     job = jobs["verification-tests"]
     assert job["runs-on"] == "${{ matrix.group.runner }}"
+    _assert_checkout(job, ref="${{ github.sha }}", full_history=True)
     assert job["strategy"] == {
         "fail-fast": False,
         "matrix": {
