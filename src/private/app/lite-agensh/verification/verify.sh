@@ -28,13 +28,15 @@ if [[ "$mode" != scalar ]]; then
     modules+=("$name")
   done
 
-  prover="$tools/tlapm/bin/tlapm"
-  test "$("$prover" --version)" = e4d66f4
+  prover="$tools/tlaps-1.5.0/bin/tlapm"
+  test "$("$prover" --version)" = 1.5.0
   mkdir "$sany"
   cp "$work"/*.tla "$("$prover" --where)"/*.tla "$sany/"
   python3 "$app/../../../../eng/scripts/tla.py" sany -- "${modules[@]/#/$sany/}"
+  "$prover" --summary "${modules[@]}" >proof-summary.txt
+  python3 "$proofs/check_tlaps_summary.py" proof-summary.txt "${modules[@]}"
   for module in "${modules[@]}"; do
-    "$prover" --strict --threads 2 --stretch 2 "$module"
+    "$prover" --threads 2 --stretch 2 "$module"
   done
 fi
 

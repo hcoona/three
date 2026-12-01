@@ -7,7 +7,7 @@ Git and SQLite observations against the same workspace model used in the proofs.
 
 ## Reproduce
 
-From the repository root, with Git, curl, mise, the repository .NET SDK
+From the repository root, with Git, curl, GNU Make, mise, the repository .NET SDK
 and the .NET 10 runtime installed:
 
 ```sh
@@ -23,10 +23,14 @@ traces=$(mktemp -d)
 mise exec -- bash "$app/verification/workspace/verify.sh" "$traces"
 ```
 
-The model job installs pinned TLAPS, runs SANY on the proof modules and uses a
-fresh strict proof cache. The scalar job builds PAL-CS from a fixed commit,
-checks translation diagnostics and verifies exactly the two expected generated
-modules with the pinned F\*/Pulse release. Either job can run on its own.
+The model job checks the SHA-256 of the TLAPS 1.5.0 installer and runs SANY on
+the proof modules. It requests summaries for all twelve proof modules in one
+invocation and rejects missing summaries, empty obligation sets, and missing
+or omitted proofs. It then runs the prover for each module in a fresh working
+directory and requires successful proof exit codes. The scalar job builds PAL-CS
+from a fixed commit, checks translation diagnostics and verifies exactly the two
+expected generated modules with the pinned F\*/Pulse release. Either job can run
+on its own.
 The trace suite needs Git, .NET, Python 3.11 or newer, Java and the repository's locked TLC.
 
 To rerun the seven finite safety and liveness configurations:

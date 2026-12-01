@@ -8,7 +8,7 @@ for [requirements](requirements.md), [architecture](architecture.md), and
 ## Layered verification strategy
 
 The [verification map and reproduction commands](verification.md)
-identify the twelve strict TLAPS model proofs and the two arithmetic C# contracts
+identify the twelve TLAPS model proofs and the two arithmetic C# contracts
 checked by Pulse. The seven finite configurations below cover progress and combined
 behavior. Linux workspace traces check observed Git and SQLite steps against
 `WorkspaceCas`. Controlled scenarios also exercise SQL rollback, signed peer

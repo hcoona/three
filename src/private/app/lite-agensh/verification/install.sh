@@ -15,23 +15,31 @@ esac
 mkdir -p "$dest"
 cd "$dest"
 
-archive() {
-  local url=$1 name=${1##*/} sha=$2
-  if ! test -f "$name"; then
-    curl --fail --location --retry 3 --output "$name.partial" "$url"
-    mv "$name.partial" "$name"
+download() {
+  local url=$1 file=$2 sha=$3
+  if ! test -f "$file"; then
+    curl --fail --location --retry 3 --output "$file.partial" "$url"
+    echo "$sha  $file.partial" | sha256sum --check
+    mv "$file.partial" "$file"
+  else
+    echo "$sha  $file" | sha256sum --check
   fi
-  echo "$sha  $name" | sha256sum --check
-  tar xzf "$name"
 }
 if [[ "$mode" != scalar ]]; then
-  archive https://github.com/tlaplus/tlapm/releases/download/1.6.0-pre/tlapm-1.6.0-pre-x86_64-linux-gnu.tar.gz \
-    334536e18d72bdceedbe324d149465a98795650dc709c8ea714f198e7a96dd56
+  command -v make >/dev/null
+  installer=tlaps-1.5.0-x86_64-linux-gnu-inst.bin
+  download "https://github.com/tlaplus/tlapm/releases/download/202210041448/$installer" \
+    "$installer" ebb7a3f271bdb564f74cb0a2767ef7b9ff7045621a9be7c50d363a03c2e6f08a
+  chmod u+x "$installer"
+  mkdir -p tlaps-1.5.0
+  "./$installer" -d "$dest/tlaps-1.5.0"
 fi
 
 if [[ "$mode" != model ]]; then
-  archive https://github.com/FStarLang/FStar/releases/download/v2026.11.22/fstar-v2026.11.22-Linux-x86_64.tar.gz \
-    124f97a631c3c436078ba99852a3fc854632853dd167ff84caf9879b3a3d0a8f
+  archive=fstar-v2026.11.22-Linux-x86_64.tar.gz
+  download "https://github.com/FStarLang/FStar/releases/download/v2026.11.22/$archive" \
+    "$archive" 124f97a631c3c436078ba99852a3fc854632853dd167ff84caf9879b3a3d0a8f
+  tar xzf "$archive"
   pin=68787f0d828dea85434e6ff75eab0c19f3fa17dc
   if ! test -d pal-csharp; then
     git init -q pal-csharp

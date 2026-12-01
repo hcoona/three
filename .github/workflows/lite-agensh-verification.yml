@@ -52,7 +52,7 @@ jobs:
           install_args: --locked java github:tlaplus/tlaplus
       - name: Install pinned TLAPS
         run: bash src/private/app/lite-agensh/verification/install.sh "$RUNNER_TEMP/proof-tools" model
-      - name: Check model proofs with SANY and strict TLAPS
+      - name: Check model proofs with SANY and TLAPS
         run: bash src/private/app/lite-agensh/verification/verify.sh "$RUNNER_TEMP/proof-tools" model
 
   scalar-proofs:
