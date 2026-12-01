@@ -24,7 +24,7 @@ public sealed class CoreAlgorithmTests
     [TestMethod]
     public void PhiMath_MatchesZ3FormalReferenceVectorsIncludingDeepNormalTail()
     {
-        // Exact reference vectors produced by scripts/verify_formal_spec.py --json.
+        // Exact reference vectors from the PhiFailureDetector Z3 suite's --json export.
         (double Y, double ExpectedPhi)[] normalVectors =
         [
             (-5.0, 2.1768922224231432e-08),

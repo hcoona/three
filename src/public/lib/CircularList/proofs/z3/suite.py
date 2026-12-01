@@ -1,9 +1,3 @@
-# /// script
-# requires-python = ">=3.14"
-# dependencies = [
-#   "z3-solver==5.4.1.0",
-# ]
-# ///
 """Machine-width 32-bit BitVec Z3 formal specification for CircularList.
 
 Proves machine-integer two's-complement (`BitVecSort(32)`) arithmetic safety and
@@ -49,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
@@ -73,7 +68,7 @@ from z3 import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 BV32 = 32
 ZERO = BitVecVal(0, BV32)
@@ -614,6 +609,39 @@ def build_boundary_vectors() -> list[BoundaryVector]:
     return verified
 
 
+PROOF_CASES = (
+    "BV-T1",
+    "BV-T2",
+    "BV-T3",
+    "BV-T4",
+    "VEC-BV-01",
+    "VEC-BV-02",
+    "VEC-BV-03",
+    "VEC-BV-04",
+    "VEC-BV-05",
+    "VEC-BV-06",
+)
+
+
+def _check_theorems() -> list[TheoremResult]:
+    return [check_bv_t1(), check_bv_t2(), check_bv_t3(), check_bv_t4()]
+
+
+def run_proofs() -> Iterator[tuple[str, str, str]]:
+    """Yield theorem outcomes and successfully validated boundary vectors."""
+    for theorem in _check_theorems():
+        if theorem.witness_sat and theorem.universal_unsat:
+            observed = "proved"
+        else:
+            observed = (
+                f"witness_sat={theorem.witness_sat}, "
+                f"universal_unsat={theorem.universal_unsat}"
+            )
+        yield theorem.theorem_id, "proved", observed
+    for vector in build_boundary_vectors():
+        yield vector.vector_id, "validated", "validated"
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run all Z3 BitVec(32) proofs and emit human or JSON output."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -624,12 +652,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    theorems = [
-        check_bv_t1(),
-        check_bv_t2(),
-        check_bv_t3(),
-        check_bv_t4(),
-    ]
+    theorems = _check_theorems()
     vectors = build_boundary_vectors()
 
     if args.json:
@@ -638,17 +661,21 @@ def main(argv: list[str] | None = None) -> int:
             "theorems": [asdict(t) for t in theorems],
             "boundary_vectors": [asdict(v) for v in vectors],
         }
-        print(json.dumps(payload, indent=2))
+        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
         return 0
 
-    print("CircularList Z3 BitVec(32) formal specification checks:")
+    sys.stdout.write(
+        "CircularList Z3 BitVec(32) formal specification checks:\n"
+    )
     for t in theorems:
         status = "PASS" if t.witness_sat and t.universal_unsat else "FAIL"
-        print(f"  [{status}] {t.theorem_id}: {t.title}")
+        sys.stdout.write(f"  [{status}] {t.theorem_id}: {t.title}\n")
         if t.counterexample_to_legacy is not None:
             cex = t.counterexample_to_legacy
-            print(f"         legacy overflow witness: {cex}")
-    print(f"  [PASS] Validated {len(vectors)} canonical 32-bit vectors.")
+            sys.stdout.write(f"         legacy overflow witness: {cex}\n")
+    sys.stdout.write(
+        f"  [PASS] Validated {len(vectors)} canonical 32-bit vectors.\n"
+    )
     return 0
 
 

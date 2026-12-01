@@ -48,7 +48,8 @@ internal static class VerificationExecution
                     TransferJson.Default.CheckKey);
                 try
                 {
-                    await ExecuteAsync(operation, root, evidence, environment, execute, token);
+                    await ExecuteAsync(operation, root, evidence, check.Dimensions, environment,
+                        execute, token);
                     status = CheckStatus.Passed;
                 }
                 catch (VerificationCommandException exception)
@@ -80,6 +81,8 @@ internal static class VerificationExecution
     {
         foreach ((string tool, string version) in tools)
         {
+            // uv installs and verifies the solver in the same isolated environment as the suite.
+            if (tool == "z3-solver") continue;
             NativeCommand command = tool == "dotnet" ? new("dotnet", root, ["--version"], 30,
                 environment) : new("mise", root, ["current", VerificationOperation.ToolId(tool)],
                     30, environment);
@@ -100,7 +103,8 @@ internal static class VerificationExecution
     }
 
     private static async Task ExecuteAsync(VerificationOperation operation, string root,
-        string evidence, Dictionary<string, string?> inherited,
+        string evidence, Dictionary<string, string> dimensions,
+        Dictionary<string, string?> inherited,
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> execute,
         CancellationToken token)
     {
@@ -114,6 +118,18 @@ internal static class VerificationExecution
 
         string module = Input(operation.Module ??
             throw new InvalidDataException("Missing verification model."));
+        if (operation.Kind == VerificationKind.Z3Proof)
+        {
+            environment["UV_PYTHON_DOWNLOADS"] = "never";
+            string report = Path.Combine(evidence, CaseReport);
+            RequirePassed(await RunAsync("uv", root,
+                ["run", "--isolated", "--locked", "--only-group", "z3", "--python",
+                    dimensions["python"], "--", "python", "-I", Input("eng/scripts/z3_proofs.py"),
+                    "run", operation.Module!, "--report", report, "--solver-version",
+                    dimensions["z3-solver"]], "proof"));
+            ReadDriverCases(report, operation.ExpectedCases, operation.ExpectedCases.Length);
+            return;
+        }
         string? config = operation.Configuration is { } cfg ? Input(cfg) : null;
         if (operation.IsAlloy)
         {

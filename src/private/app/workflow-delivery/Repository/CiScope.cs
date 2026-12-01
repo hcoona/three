@@ -110,8 +110,9 @@ internal static partial class CiScope
                 path.EndsWith(".py", StringComparison.Ordinal)))
             if (InlineScriptMetadata(await checkout.ReadOptionalTextAsync(path, token)))
                 scripts.Add(path);
+        Z3Suite[] proofs = await Z3ProofReader.DiscoverAsync(checkout, token);
         return Owners(checkout.Revision, changed, resourceInputs,
-            catalog is null ? [] : Bindings(catalog), tasks, hk, tooling, [.. scripts]);
+            catalog is null ? [] : Bindings(catalog), tasks, hk, tooling, [.. scripts], proofs);
     }
 
     // PEP 723 inline script metadata: line 1 opens the block and a later line closes it.
@@ -125,7 +126,7 @@ internal static partial class CiScope
     internal static ScopeCoordinate[] Owners(GitRevision revision, string[] changed,
         string[] resourceInputs, (string Id, string Pattern)[] bindings,
         RecordTaskOwner[] tasks, string[] hkModules, ToolingConfiguration? tooling = null,
-        string[]? inlineScripts = null)
+        string[]? inlineScripts = null, Z3Suite[]? proofs = null)
     {
         var entries = revision.Entries.ToDictionary(entry => entry.Path, StringComparer.Ordinal);
         string[] gems = GemRoots(revision);
@@ -133,6 +134,9 @@ internal static partial class CiScope
             path.EndsWith(".gemspec", StringComparison.Ordinal) ||
             path.EndsWith("/pyproject.toml", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal).ToArray();
+        var proofInputs = (proofs ?? []).SelectMany(suite => suite.Inputs.Select(input =>
+            (Path: input, suite.Module))).ToLookup(item => item.Path, item => item.Module,
+                StringComparer.Ordinal);
         var rows = new List<ScopeCoordinate>();
         foreach (string path in changed.Order(StringComparer.Ordinal))
         {
@@ -148,6 +152,9 @@ internal static partial class CiScope
                     .Order(StringComparer.Ordinal).ToArray();
                 if (committed.Length != 0) reasons.Add(new(owner, target, rule, committed));
             }
+            // Other ecosystem callers must recognize shared proof inputs of any file type.
+            foreach (string module in proofInputs[path])
+                Add("python", module, "declared-z3-proof-input", module);
             if (path == ".github/CODEOWNERS")
                 Add("github", path, "native-codeowners-routing", path);
             if (path == ".git-blame-ignore-revs")

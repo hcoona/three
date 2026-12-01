@@ -20,6 +20,7 @@ dev = [
   "ruff==0.17.6",
 ]
 workflow-delivery-python = ["build==1.6.1", "nbgv-python", "packaging==26.4"]
+z3 = ["z3-solver==5.4.1.0"]
 
 [tool.uv]
 exclude-newer = "3 days"
@@ -204,6 +205,7 @@ testpaths = [
   "tests/eng/test_alloy_tools.py",
   "tests/eng/test_typos_config.py",
   "tests/eng/test_workflow_delivery_v3_hk.py",
+  "tests/eng/test_z3_proofs.py",
   "src/private/app/azureauth-credprovider/python/tests",
   "src/private/app/html-sm-processor/tests",
   "src/private/app/sheet-music-omr/tests",

@@ -28,7 +28,7 @@ Following the repository's [shared engineering principles](../../../../../docs/e
 
 ### 2. 32-Bit Machine-Integer Arithmetic Proofs (`Z3` `QF_BV`)
 
-- **Location**: `src/public/lib/CircularList/scripts/verify_formal_spec.py` (standalone PEP 723 script pinned to `z3-solver==5.4.1.0`, exposed as `mise run circular-list:verify-formal-spec`).
+- **Location**: `src/public/lib/CircularList/proofs/z3/suite.py` (suite using the repository's locked Z3 toolchain, exposed as `mise run circular-list:verify-formal-spec`).
 - **What is verified**: Exhaustive quantifier-free bit-vector (`BitVec(32)`) proofs over all valid 32-bit two's-complement machine states (`1 <= Capacity <= 2147483647`, `0 <= startIndex < Capacity`, `0 <= Count <= Capacity`), pairing a `sat` non-vacuity check with an `unsat` negated-obligation proof:
     - `BV-T1`: Defines `tailLength = Capacity - startIndex` and proves via 33-bit (`ZeroExt(1, ...)`) Euclidean decomposition (`sum_33 == quotient_term_33 + phys_33`) that `logicalIndex < tailLength ? startIndex + logicalIndex : logicalIndex - tailLength` never overflows or underflows signed 32-bit `Int32`, stays within `[0, Capacity)`, and equals exact mathematical `(startIndex + logicalIndex) mod Capacity`; extracts a concrete Z3 counterexample against `1.x`'s `(startIndex + logicalIndex) % Capacity` (`Capacity = 2147483521`, `startIndex = 2146165887`, `Count = 4194305`, `logicalIndex = 4194304`, signed sum `-2144607105`).
     - `BV-T2`: Proves physical-index injectivity on `[0, Count)` (bijectivity onto `[0, Capacity)` when `Count == Capacity`), monotonic mapping onto `[startIndex, startIndex + Count)` when `Count <= tailLength`, and partition into `[startIndex, Capacity)` followed by `[0, Count - tailLength)` when wrapped.

@@ -130,7 +130,8 @@ internal static class ImpactPlanner
             CheckKey key = unit.Work.Key;
             if (unit.Work.Verification is not { } operation || !projects.ContainsKey(key.Target) ||
                 !units.Add(key) || unit.NativeProjects.Any(id => !projects.ContainsKey(id)) ||
-                (operation.Kind == VerificationKind.ModelCheck ? unit.NativeProjects.Length != 0 :
+                (operation.Kind is VerificationKind.ModelCheck or VerificationKind.Z3Proof
+                    ? unit.NativeProjects.Length != 0 :
                     !unit.NativeProjects.Contains(key.Target, StringComparer.Ordinal)))
                 throw new InvalidDataException(
                     $"Unresolved verification unit or dependency: {key}");

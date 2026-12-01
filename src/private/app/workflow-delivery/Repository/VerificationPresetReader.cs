@@ -29,6 +29,27 @@ internal sealed record VerificationInputs(string Revision, VerificationUnit[] Un
         ? facts with { Verification = Units, SharedInputs = [.. facts.SharedInputs, .. Inputs] }
         : throw new InvalidDataException("Different verification and native fact revisions.");
 
+    internal static async Task<Dictionary<string, string>> ReadVersionsAsync(
+        GitMaterialization checkout, string[] tools,
+        CancellationToken token)
+    {
+        var names = tools.ToDictionary(VerificationOperation.ToolId, tool => tool,
+            StringComparer.Ordinal);
+        string output = await NativeProcess.RunAsync("python", checkout.Root,
+            ["-I", "eng/scripts/locked_tool_versions.py", .. names.Keys], token);
+        var versions = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] pair = line.TrimEnd('\r').Split('=', 2);
+            if (pair.Length != 2 || string.IsNullOrWhiteSpace(pair[1]) ||
+                !names.TryGetValue(pair[0], out string? tool) || !versions.TryAdd(tool, pair[1]))
+                throw new InvalidDataException("Invalid committed verification tool selection.");
+        }
+        if (versions.Count != names.Count)
+            throw new InvalidDataException("Missing committed verification tool selection.");
+        return versions;
+    }
+
     internal IEnumerable<ProjectFacts> InputOnlyProjects(
         IEnumerable<(string Id, string Directory)> sources, IEnumerable<ProjectFacts> owners)
     {
@@ -150,7 +171,7 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
 
         string[] tools = definitions.SelectMany(item => item.Check.Operation.Tools())
             .Distinct(StringComparer.Ordinal).ToArray();
-        var versions = await ReadVersionsAsync(tools, token);
+        var versions = await VerificationInputs.ReadVersionsAsync(checkout, tools, token);
         return new(checkout.Revision.Commit, definitions.Select(item =>
         {
             RegisteredVerification check = item.Check;
@@ -172,25 +193,5 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                 throw new InvalidDataException("Missing regular verification input: " + input);
             return files;
         }
-    }
-
-    private async Task<Dictionary<string, string>> ReadVersionsAsync(string[] tools,
-        CancellationToken token)
-    {
-        var names = tools.ToDictionary(VerificationOperation.ToolId, tool => tool,
-            StringComparer.Ordinal);
-        string output = await NativeProcess.RunAsync("python", checkout.Root,
-            ["-I", "eng/scripts/locked_tool_versions.py", .. names.Keys], token);
-        var versions = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            string[] pair = line.TrimEnd('\r').Split('=', 2);
-            if (pair.Length != 2 || string.IsNullOrWhiteSpace(pair[1]) ||
-                !names.TryGetValue(pair[0], out string? tool) || !versions.TryAdd(tool, pair[1]))
-                throw new InvalidDataException("Invalid committed verification tool selection.");
-        }
-        if (versions.Count != names.Count)
-            throw new InvalidDataException("Missing committed verification tool selection.");
-        return versions;
     }
 }
