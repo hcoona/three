@@ -217,49 +217,49 @@ url = "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2
 url_api = "https://api.github.com/repos/AlloyTools/org.alloytools.alloy/releases/assets/219079279"
 
 [[tools."github:alibaba/open-code-review"]]
-version = "1.14.3"
+version = "1.14.4"
 backend = "github:alibaba/open-code-review"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64"]
-checksum = "sha256:873b2c2e0ece1a9db19104f6e2b2a8caebbb2c6db0f09d8978c43d50a215d8e6"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296204"
+checksum = "sha256:afc99d23004f8d1893e67d4916927b8bcb0a68b0891d06a2abc268a65a2e0078"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002828"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64-musl"]
-checksum = "sha256:873b2c2e0ece1a9db19104f6e2b2a8caebbb2c6db0f09d8978c43d50a215d8e6"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296204"
+checksum = "sha256:afc99d23004f8d1893e67d4916927b8bcb0a68b0891d06a2abc268a65a2e0078"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002828"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64"]
-checksum = "sha256:17ee32cdf0af6c006a199d758defb6c2abe05ec5b4d164df3a703c0208d5155e"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296214"
+checksum = "sha256:1dc6b1ea37611a2c10d61cb755ab03f07dc3c1a88872963669443937211e7f3a"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002826"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64-musl"]
-checksum = "sha256:17ee32cdf0af6c006a199d758defb6c2abe05ec5b4d164df3a703c0208d5155e"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296214"
+checksum = "sha256:1dc6b1ea37611a2c10d61cb755ab03f07dc3c1a88872963669443937211e7f3a"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002826"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-arm64"]
-checksum = "sha256:76c78dcc108a7c46249fef6ea572ae3b188a93bfa35a0b149bd49a0dad221d35"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-darwin-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296207"
+checksum = "sha256:ede097e99b36ddadf1360de1ed745e401f805ca0a63d0b76a4c80a9f22d5a10c"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-darwin-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002825"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-x64"]
-checksum = "sha256:4559ca97a316fecc50b8acbdd0955d48941840daaa501dcd573e8026f6a8eb3f"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-darwin-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296212"
+checksum = "sha256:16ddec6b58fce2334d703a1488bdb6e17094d110f0ae2fc79d84d73eada96edf"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-darwin-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002827"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.windows-x64"]
-checksum = "sha256:5531c50080feec9bc2b966c83e1498a3b910ac23bd907651c0cfe4e7f7463631"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.3/opencodereview-windows-amd64.exe"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/786296213"
+checksum = "sha256:8f55095abbde484c0a4e3b7cb36b446e0e411f18daa8868dbd3b4e30e1e25207"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.4/opencodereview-windows-amd64.exe"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/794002823"
 provenance = "github-attestations"
 
 [[tools."github:hadolint/hadolint"]]
