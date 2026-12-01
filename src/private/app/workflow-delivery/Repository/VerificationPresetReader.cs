@@ -28,6 +28,17 @@ internal sealed record VerificationInputs(string Revision, VerificationUnit[] Un
         ? facts with { Verification = Units, SharedInputs = [.. facts.SharedInputs, .. Inputs] }
         : throw new InvalidDataException("Different verification and native fact revisions.");
 
+    internal IEnumerable<ProjectFacts> InputOnlyProjects(
+        IEnumerable<(string Id, string Directory)> sources, IEnumerable<ProjectFacts> owners)
+    {
+        var referenced = Units.SelectMany(unit => unit.NativeProjects.Prepend(unit.Work.Key.Target))
+            .ToHashSet(StringComparer.Ordinal);
+        referenced.ExceptWith(owners.Select(owner => owner.Id));
+        return sources.Where(source => referenced.Contains(source.Id)).Select(source =>
+            new ProjectFacts(source.Id, source.Directory, [], [], null, null, [], [],
+                CheckOrigin.NativeRetained));
+    }
+
     // .NET and Node hydrate ordinary check definitions lazily. Resolve prerequisite targets
     // without selecting every sibling check in those projects or release units.
     internal static HashSet<string> ProjectsToResolve(RepositoryFacts facts,
@@ -76,11 +87,19 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
     }
 
     internal async Task<VerificationInputs?> BindAsync(
-        IEnumerable<(string Id, string Directory)> owners, CancellationToken token)
+        IEnumerable<(string Id, string Directory)> owners, CancellationToken token,
+        IEnumerable<(string Id, string Directory)>? additionalSubjects = null)
     {
         if (adoptions.Count == 0) return null;
         var directories = owners.ToDictionary(owner => owner.Id, owner => owner.Directory,
             StringComparer.Ordinal);
+        // Only ordinary quality owners have native obligations selected by a catalog edit.
+        var nativePolicies = directories.Where(owner => adoptions.ContainsKey(owner.Value))
+            .ToLookup(owner => VerificationPreset.RegistrationPath(adoptions[owner.Value].Preset),
+                owner => owner.Key, StringComparer.Ordinal);
+        foreach (var (id, directory) in additionalSubjects ?? [])
+            if (!directories.TryAdd(id, directory) && directories[id] != directory)
+                throw new InvalidDataException("Ambiguous native verification subject: " + id);
         var entries = checkout.Revision.Entries.ToDictionary(entry => entry.Path,
             StringComparer.Ordinal);
         var bindings = new Dictionary<string, HashSet<CheckKey>>(StringComparer.Ordinal);
@@ -104,8 +123,9 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                         "or duplicate key: " + check.Key);
                 check.Operation.Validate(check.Runner);
                 resolved.Add(adoption);
-                foreach (string path in check.Operation.DirectInputs().Append(adoption.SourcePath)
-                    .Append(VerificationPreset.RegistrationPath(selection.Preset)))
+                foreach (string path in check.Operation.FileInputs().Append(adoption.SourcePath)
+                    .Append(VerificationPreset.RegistrationPath(selection.Preset))
+                    .Concat(check.Operation.Inputs.SelectMany(ExpandInput)))
                 {
                     if (!entries.TryGetValue(path, out GitEntry? entry) ||
                         entry.ObjectType != "blob" || entry.Mode is not ("100644" or "100755"))
@@ -124,11 +144,6 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         string[] tools = definitions.SelectMany(item => item.Check.Operation.Tools())
             .Distinct(StringComparer.Ordinal).ToArray();
         var versions = await ReadVersionsAsync(tools, token);
-        // The registry also chooses the ordinary baseline for every native owner governed
-        // by the declaration. A registry edit can therefore change ordinary obligations.
-        var nativePolicies = directories.Where(owner => adoptions.ContainsKey(owner.Value))
-            .ToLookup(owner => VerificationPreset.RegistrationPath(adoptions[owner.Value].Preset),
-                owner => owner.Key, StringComparer.Ordinal);
         return new(checkout.Revision.Commit, definitions.Select(item =>
         {
             RegisteredVerification check = item.Check;
@@ -139,6 +154,17 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                 check.NativeProjects);
         }).ToArray(), bindings.Select(pair => new SharedInput(pair.Key,
             [.. nativePolicies[pair.Key]], [.. pair.Value])).ToArray());
+
+        IEnumerable<string> ExpandInput(string input)
+        {
+            if (entries.ContainsKey(input)) return [input];
+            string prefix = input + "/";
+            string[] files = entries.Keys.Where(path =>
+                path.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+            if (files.Length == 0)
+                throw new InvalidDataException("Missing regular verification input: " + input);
+            return files;
+        }
     }
 
     private async Task<Dictionary<string, string>> ReadVersionsAsync(string[] tools,

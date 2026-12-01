@@ -114,6 +114,98 @@ public sealed class VerificationPresetReaderTests(TestContext context)
     }
 
     [TestMethod]
+    public async Task DeclaredModelDirectorySelectsExactFilesAtEachRevision()
+    {
+        const string directory = "models/dependencies";
+        const string nested = directory + "/nested/Common.tla";
+        const string deleted = directory + "/Deleted.tla";
+        const string previous = directory + "/old/Module.tla";
+        const string renamed = directory + "/new/Module.tla";
+        const string sibling = "models/dependencies-old/Unrelated.tla";
+        using var fixture = await EndpointAsync();
+        await fixture.Repo.SetAsync(Catalog, Registration.Replace(Shared, directory,
+            StringComparison.Ordinal));
+        await fixture.Repo.SetAsync(nested, "original common module");
+        await fixture.Repo.SetAsync(deleted, "retired module");
+        await fixture.Repo.SetAsync(previous, "moved module");
+        await fixture.Repo.SetAsync(sibling, "unrelated module");
+        await fixture.CommitAsync();
+        DotNetRevisionInputs basis = await BindAsync(fixture);
+
+        await fixture.Repo.SetAsync(nested, "updated common module");
+        await fixture.Repo.RemoveAsync(previous);
+        await fixture.Repo.SetAsync(renamed, "moved module");
+        await fixture.Repo.RemoveAsync(deleted);
+        await fixture.Repo.SetAsync(sibling, "changed unrelated module");
+        await fixture.CommitAsync();
+        DotNetRevisionInputs candidate = await BindAsync(fixture);
+        GitComparison comparison = await new GitReader(fixture.Root).CompareAsync(
+            basis.Revision.Commit, candidate.Revision.Commit, context.CancellationToken);
+        CiPlan plan = PlanChanges(comparison.ChangedPaths);
+
+        string[] changes = [nested, deleted, previous, renamed, sibling];
+        CollectionAssert.AreEquivalent(changes, comparison.ChangedPaths);
+        CollectionAssert.AreEquivalent(new[] { Replay, Tlc }, plan.Checks
+            .Select(check => check.Work.Key).ToArray());
+        foreach (PlannedCheck check in plan.Checks)
+        {
+            string owner = check.Work.Key.Target;
+            SelectionReason[] expected = [new(nested, basis.Revision.Commit, owner),
+                new(nested, candidate.Revision.Commit, owner),
+                new(previous, basis.Revision.Commit, owner),
+                new(renamed, candidate.Revision.Commit, owner),
+                new(deleted, basis.Revision.Commit, owner)];
+            CollectionAssert.AreEquivalent(expected, check.Reasons);
+        }
+        Assert.IsEmpty(PlanChanges([sibling]).Checks);
+
+        CiPlan PlanChanges(string[] paths) => DotNetFactsAssembler.Complete(
+            DotNetFactsAssembler.Select(basis, candidate, paths, false, [sibling], [sibling]),
+            context.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("models/Replay.tla")]
+    [DataRow("models/Replay.cfg")]
+    [DataRow(Capture)]
+    [DataRow("eng/scripts/tla.py")]
+    [DataRow("mise.lock")]
+    public async Task VerificationEntryPointsAndToolsMustRemainRegularFiles(string path)
+    {
+        using var fixture = await EndpointAsync();
+        await fixture.Repo.RemoveAsync(path);
+        await fixture.Repo.SetAsync(path + "/child");
+        await fixture.CommitAsync();
+
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => BindAsync(fixture));
+        Assert.Contains(path, failure.Message);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task MissingOrUnusableModelDirectoryBlocksEvenAnUnrelatedChange(bool hasLink)
+    {
+        const string directory = "models/imports";
+        using var fixture = await EndpointAsync();
+        await fixture.Repo.SetAsync(Catalog, Registration.Replace(Shared, directory,
+            StringComparison.Ordinal));
+        await fixture.Repo.SetAsync(directory + "-sibling/Regular.tla");
+        if (hasLink)
+        {
+            await fixture.Repo.SetAsync(directory + "/Regular.tla");
+            await fixture.Repo.SetAsync(directory + "/nested/Linked.tla", "../../Check.tla",
+                "120000");
+        }
+        await fixture.CommitAsync();
+
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            async () => { _ = Plan(await BindAsync(fixture), "docs/guide.md"); });
+        Assert.Contains(directory, failure.Message);
+    }
+
+    [TestMethod]
     public async Task NativeDependencyImportSelectsReplayAndPreservesOrdinaryDotNetBuilds()
     {
         using var fixture = await EndpointAsync();

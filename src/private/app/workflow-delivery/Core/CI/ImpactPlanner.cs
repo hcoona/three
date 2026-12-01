@@ -32,9 +32,9 @@ internal static class ImpactPlanner
                     (!basis.ContainsKey(reason.Project) && !candidate.ContainsKey(reason.Project)))
                     throw new InvalidDataException("Unresolved paired selection reason.");
                 if (basis.TryGetValue(reason.Project, out ProjectFacts? before))
-                    ValidateQualityOwner(before);
+                    ValidateQualityOwner(before, request.Basis.Verification);
                 if (candidate.TryGetValue(reason.Project, out ProjectFacts? after))
-                    ValidateQualityOwner(after);
+                    ValidateQualityOwner(after, request.Candidate.Verification);
                 AddReason(reasons, reason.Project, reason);
                 pairedPaths.Add(reason.Path);
             }
@@ -200,7 +200,8 @@ internal static class ImpactPlanner
         }
     }
 
-    internal static void ValidateQualityOwner(ProjectFacts project)
+    internal static void ValidateQualityOwner(ProjectFacts project,
+        VerificationUnit[]? verification = null)
     {
         bool resolvedOrigin = project.Origin switch
         {
@@ -208,7 +209,9 @@ internal static class ImpactPlanner
             CheckOrigin.NativeRetained => project.QualityPreset is null,
             _ => false,
         };
-        if (!resolvedOrigin || project.Checks.Length == 0)
+        if (!resolvedOrigin || (project.Checks.Length == 0 &&
+            (project.Origin != CheckOrigin.NativeRetained ||
+             verification?.Any(unit => unit.References(project.Id)) != true)))
             throw new InvalidDataException($"Unresolved quality contract for {project.Id}.");
     }
 

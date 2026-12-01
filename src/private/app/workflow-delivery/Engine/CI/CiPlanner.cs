@@ -28,7 +28,7 @@ internal static class CiPlanner
         {
             if (!candidate.TryGetValue(id, out ProjectFacts? project))
                 continue;
-            ImpactPlanner.ValidateQualityOwner(project);
+            ImpactPlanner.ValidateQualityOwner(project, request.Candidate.Verification);
             string[] presets = project.Origin == CheckOrigin.Preset
                 ? [project.QualityPreset!] : [];
             foreach (CheckSpec check in project.Checks)

@@ -118,12 +118,12 @@ internal static class RubyRepositoryReader
         // A declared native test suite needs a bundle, not a synthetic publishable gem.
         foreach (RubyBundleLocation bundle in inventory.Bundles)
         {
-            if (native.ContainsKey(bundle.Directory) || owners.Any(owner =>
-                    RubyFactsAssembler.Governs(owner.Directory, bundle.Directory, native.Keys)))
-                continue;
+            if (native.ContainsKey(bundle.Directory)) continue;
             QualitySelection? selection =
                 (await selections.ReadAsync(bundle.Directory, "ruby", token))?.NativeSelection;
-            if (selection is null) continue;
+            if (selection is null || owners.Any(owner =>
+                RubyFactsAssembler.Governs(owner.Directory, bundle.Directory, native.Keys)))
+                continue;
             if (selection.Preset != RubyProjectChecks.Preset)
                 throw new InvalidDataException("Bundle-only Ruby quality requires native RSpec.");
             string id = "ruby:" + bundle.Directory;
@@ -133,15 +133,7 @@ internal static class RubyRepositoryReader
             owners.Add(new(id, bundle.Directory, [], [], null, selection.Preset,
                 RubyProjectChecks.Expand(selection, bundle.Directory), paths));
             operationInputs.Add(new(selection.SourcePath, [id]));
-            // Native evaluated inputs can include files outside the suite directory.
-            foreach (RubyBundleConsumption context in inputs.Graph.Bundles.Where(context =>
-                         RubyFactsAssembler.Governs(bundle.Directory, context.Directory,
-                             native.Keys)))
-                foreach (string path in context.Inputs) operationInputs.Add(new(path, [id]));
-            if (bundle.Directory == RubyNativeTestInputs.Directory)
-                foreach (string path in checkout.Revision.Entries.Select(entry => entry.Path)
-                             .Where(RubyNativeTestInputs.Consumes))
-                    operationInputs.Add(new(path, [id]));
+            AddBundleInputs(bundle.Directory, id);
         }
         string[] consumers = owners.Select(owner => owner.Id).ToArray();
         foreach (string path in CallerSources)
@@ -154,13 +146,35 @@ internal static class RubyRepositoryReader
         token.ThrowIfCancellationRequested();
         // Removing a quality declaration leaves the native gem or bundle in the inventory.
         // Its former catalog entry must not prevent another owner from retaining the preset.
-        IEnumerable<string> directories = inventory.Sources.Select(source => source.Directory)
+        var subjects = inventory.Sources.Select(source => source.Directory)
             .Concat(inventory.Bundles.Select(bundle => bundle.Directory))
-            .Distinct(StringComparer.Ordinal);
-        VerificationInputs? verification = await selections.BindAsync(directories.Select(
-            directory => ("ruby:" + directory, directory)), token);
+            .Distinct(StringComparer.Ordinal).Select(directory => ("ruby:" + directory, directory))
+            .ToArray();
+        VerificationInputs? verification = await selections.BindAsync(owners.Select(
+            owner => (owner.Id, owner.Directory)), token, subjects);
+        if (verification is not null)
+        {
+            foreach (ProjectFacts owner in verification.InputOnlyProjects(subjects, owners))
+            {
+                ReleaseUnitDeclaration? unit = membership.GetValueOrDefault(owner.Directory);
+                owners.Add(owner with { ReleaseUnit = unit?.Id });
+                AddBundleInputs(owner.Directory, owner.Id);
+            }
+        }
         return new(new(checkout.Revision, inputs, owners.ToArray(), operationInputs.ToArray(),
             verification), sources, bundles.ToArray(), units.ToArray());
+
+        // Bundler inputs and the native helper carrier's contracts can live outside its subtree.
+        void AddBundleInputs(string directory, string id)
+        {
+            foreach (RubyBundleConsumption bundle in inputs.Graph.Bundles.Where(bundle =>
+                RubyFactsAssembler.Governs(directory, bundle.Directory, native.Keys)))
+                foreach (string path in bundle.Inputs) operationInputs.Add(new(path, [id]));
+            if (directory == RubyNativeTestInputs.Directory)
+                foreach (GitEntry entry in checkout.Revision.Entries.Where(entry =>
+                    RubyNativeTestInputs.Consumes(entry.Path)))
+                    operationInputs.Add(new(entry.Path, [id]));
+        }
     }
 
     private static RubyRepositoryInputs MapInputs(string root, GitRevision revision,

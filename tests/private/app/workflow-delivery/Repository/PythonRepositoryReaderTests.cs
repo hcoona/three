@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WorkflowDelivery.CI;
@@ -37,6 +38,80 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
 
     [ClassCleanup]
     public static void Cleanup() => shared?.Dispose();
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SourceOnlyUvMemberCanOwnAModelOrBeObservedThroughNativeDependencies(
+        bool alignment)
+    {
+        const string member = "src/b";
+        const string suite = "pytest:src/c/tests";
+        const string model = "models/Package.tla";
+        const string preset = "python/verified-member-v1";
+        var native = new CheckKey(suite, PythonPytestChecks.Kind, "python-3.14");
+        var formal = new CheckKey(alignment ? suite : member, alignment ? "oracle" : "model",
+            "linux");
+        var operation = new VerificationOperation(alignment ? VerificationKind.OracleConformance :
+            VerificationKind.ModelCheck, "models", model, "models/Package.cfg", [],
+            ["positive"], ["report.json"], alignment ? new("python", "drivers/observe.py",
+                "positive", 1) : null);
+        var registration = new VerificationPreset(null, [new(formal, "ubuntu-latest", true, [],
+            alignment ? [suite, member] : [], operation)]);
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        await Fixture.StageAsync(repo);
+        await repo.RemoveAsync(UnitPath);
+        await repo.RemoveAsync(QualityPath);
+        await repo.SetAsync("src/b/source.py");
+        await repo.SetAsync((alignment ? "src/c" : member) + "/workflow-delivery.quality.yml",
+            Fixture.Quality.Replace(PythonPackageChecks.Preset, preset, StringComparison.Ordinal));
+        await repo.SetAsync("src/private/app/workflow-delivery/Repository/verification-presets/" +
+            preset + ".json", JsonSerializer.Serialize(registration,
+                TransferJson.Default.VerificationPreset));
+        foreach (string path in new[] { model, "models/Package.cfg", "drivers/observe.py",
+            "eng/scripts/tla.py" })
+            await repo.SetAsync(path);
+        foreach (string path in new[] { "mise.toml", "mise.lock",
+            "eng/scripts/locked_tool_versions.py" })
+            await repo.SetAsync(path, await File.ReadAllTextAsync(
+                Path.Combine(RepositoryToolSelection.SourceRoot, path), context.CancellationToken));
+        string head = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", head);
+        GitRevision revision = await new GitReader(repo.Directory).ReadAsync(head,
+            context.CancellationToken);
+        using var fixture = Fixture.Shared(repo.Directory, revision);
+        // B consumes A. The separate C suite has no native dependency on either.
+        fixture.Native = fixture.Native with
+        {
+            Projects = fixture.Native.Projects.Select(project =>
+            project.Directory == "src/c" ? project with { Ordinary = [] } : project).ToArray()
+        };
+        PythonRevisionInputs endpoint = await fixture.ReadAsync(context.CancellationToken);
+
+        Assert.IsEmpty(endpoint.Facts.Packages);
+        Assert.AreEqual("src/c/tests", Assert.ContainsSingle(endpoint.Targets.Targets).Target);
+        CollectionAssert.AreEquivalent(new[] { native, formal }, Keys(Plan([], true)));
+        Assert.AreEqual(formal, Assert.ContainsSingle(Plan([model]).Checks).Work.Key);
+        foreach (string source in new[] { "src/a/source.py", "src/b/source.py" })
+        {
+            CiPlan selected = Plan([source]);
+            if (alignment)
+            {
+                PlannedCheck check = Assert.ContainsSingle(selected.Checks);
+                Assert.AreEqual(formal, check.Work.Key);
+                Assert.AreEqual(new SelectionReason(source, head, member),
+                    Assert.ContainsSingle(check.Reasons));
+            }
+            else Assert.IsEmpty(selected.Checks);
+        }
+        CheckKey[] pytest = alignment ? [native, formal] : [native];
+        CollectionAssert.AreEquivalent(pytest, Keys(Plan(["src/c/tests/test_one.py"])));
+
+        CiPlan Plan(string[] paths, bool full = false) => PythonGroupPlanning.Plan(endpoint,
+            endpoint, new(revision, revision, paths), full);
+        static CheckKey[] Keys(CiPlan plan) =>
+            plan.Checks.Select(check => check.Work.Key).ToArray();
+    }
 
     [TestMethod]
     public async Task SharedCheckoutQualifiesAdoptedDistribution()

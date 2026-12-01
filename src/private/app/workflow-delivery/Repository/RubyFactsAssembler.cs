@@ -62,7 +62,7 @@ internal static class RubyFactsAssembler
                     producers.UnionWith(input.Consumers);
                 foreach (SharedInput input in index.Operations[path])
                     targets.UnionWith(input.Consumers);
-                foreach (ProjectFacts owner in endpoint.Owners.Where(owner =>
+                foreach (ProjectFacts owner in index.Facts.Projects.Where(owner =>
                              owner.OwnedPaths?.Contains(path, StringComparer.Ordinal) == true))
                     targets.Add(owner.Id);
                 if (nearest is null && !index.Inputs.Contains(path) &&
@@ -131,12 +131,13 @@ internal static class RubyFactsAssembler
         foreach (ProjectFacts owner in endpoint.Owners)
         {
             bool bundleOnly = !producers.Contains(owner.Directory) &&
-                owner.QualityPreset == RubyProjectChecks.Preset &&
+                (owner.QualityPreset == RubyProjectChecks.Preset ||
+                 (owner.Origin == CheckOrigin.NativeRetained && owner.Checks.Length == 0)) &&
                 endpoint.Native.Graph.Bundles.Any(bundle => bundle.Directory == owner.Directory);
             if (!ids.Add(owner.Id) || !owned.Add(owner.Directory) ||
                 (!producers.Contains(owner.Directory) && !bundleOnly))
                 throw new InvalidDataException("Unresolved actual Ruby quality owner.");
-            ImpactPlanner.ValidateQualityOwner(owner);
+            ImpactPlanner.ValidateQualityOwner(owner, endpoint.Verification?.Units);
             foreach (string path in owner.OwnedPaths ?? []) Require(path);
             string[] paths = endpoint.Revision.Entries.Select(entry => entry.Path)
                 .Where(path => bundleOnly ? path != owner.Directory &&

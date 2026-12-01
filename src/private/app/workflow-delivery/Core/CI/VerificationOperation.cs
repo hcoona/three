@@ -12,7 +12,11 @@ internal enum VerificationKind
 
 // NativeProjects relates an adopted key to the native subjects whose behavior it observes.
 // Model-only work has no such edge, even when another check belongs to the same project.
-internal sealed record VerificationUnit(string Preset, CheckSpec Work, string[] NativeProjects);
+internal sealed record VerificationUnit(string Preset, CheckSpec Work, string[] NativeProjects)
+{
+    internal bool References(string project) => Work.Key.Target == project ||
+        NativeProjects.Contains(project, StringComparer.Ordinal);
+}
 
 internal sealed record VerificationDriver(string Runtime, string EntryPoint, string Subset,
     int MinimumCases);
@@ -34,12 +38,11 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         if (Driver?.Runtime == "dotnet") yield return "global.json";
     }
 
-    internal IEnumerable<string> DirectInputs()
+    internal IEnumerable<string> FileInputs()
     {
         yield return Module;
         if (Configuration is not null) yield return Configuration;
         if (Driver is not null) yield return Driver.EntryPoint;
-        foreach (string input in Inputs) yield return input;
         foreach (string input in ToolInputs()) yield return input;
     }
 

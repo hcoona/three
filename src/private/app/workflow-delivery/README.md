@@ -176,14 +176,19 @@ and operation.
 The [endpoint scenario](../../../../tests/private/app/workflow-delivery/Repository/VerificationPresetReaderTests.cs)
 contains an example with two native owners and a shared model.
 
-List the committed transitive model imports and additional driver, control or
-calibration files in `operation.inputs`. Each operation binds its module,
-configuration, entry point, launcher and tool configuration automatically.
+List committed transitive model imports or a conservative model directory in
+`operation.inputs`, together with any additional driver, control or calibration
+files. A directory binds every committed regular file below it at that revision.
+Each operation binds its module, configuration, entry point, launcher and tool
+configuration automatically.
 For an expected TLC violation, specify its category and property. Alignment
 units name the owner and any additional native test or capture subjects in
 `nativeProjects`. Their resolved dependencies and inherited build inputs come
-from the existing native fact readers. The plan records the selected operation,
-tool versions, producer, reasons and case expectations for each key. A producer
+from the existing native fact readers. Use the repository-relative directory for
+an input-only UV member and `ruby:<directory>` for a Ruby gem or bundle. These
+identities carry native dependencies even when they have no package or test
+obligation. The plan records the selected operation, tool versions, producer,
+reasons and case expectations for each key. A producer
 selected solely by advisory work is included in `CiPlan.VerificationPartitions()`.
 [#2097](https://github.com/hcoona/three/issues/2097) owns hosted execution and
 collection of these plans.

@@ -74,7 +74,15 @@ internal static class PythonFactsAssembler
             owners.Add(package with { OwnedPaths = committed });
             quality.Add(new(package.Id, package.Directory, committed));
         }
-        foreach (ProjectFacts owner in owners) ImpactPlanner.ValidateQualityOwner(owner);
+        if (endpoint.Verification is { } adopted)
+            foreach (ProjectFacts member in adopted.InputOnlyProjects(directories.Select(
+                directory => (directory, directory)), owners))
+            {
+                owners.Add(member);
+                quality.Add(new(member.Id, member.Directory, []));
+            }
+        foreach (ProjectFacts owner in owners)
+            ImpactPlanner.ValidateQualityOwner(owner, endpoint.Verification?.Units);
         inputs.Add(new(targets.ConfigurationFile, [], targets.Targets.Select(target =>
             "pytest:" + target.Target).ToArray()));
         var present = endpoint.Revision.Entries.Select(entry => entry.Path)

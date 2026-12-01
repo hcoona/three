@@ -123,7 +123,8 @@ internal sealed class PythonRepositoryReader
         token.ThrowIfCancellationRequested();
         VerificationInputs? verification = await selections.BindAsync(targets.Targets.Select(
             target => ("pytest:" + target.Target, target.Member ?? ".")).Concat(packages.Select(
-                package => (package.Id, package.Directory))), token);
+                package => (package.Id, package.Directory))), token,
+            native.Projects.Select(member => (member.Directory, member.Directory)));
         return new(new(checkout.Revision, native.Projects, configuration, request.Operation,
             packages.ToArray(), inputs, verification), native, targets);
     }
