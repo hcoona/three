@@ -34,10 +34,8 @@ if [[ "$mode" != scalar ]]; then
   cp "$work"/*.tla "$("$prover" --where)"/*.tla "$sany/"
   python3 "$app/../../../../eng/scripts/tla.py" sany -- "${modules[@]/#/$sany/}"
   "$prover" --summary "${modules[@]}" >proof-summary.txt
-  python3 "$proofs/check_tlaps_summary.py" proof-summary.txt "${modules[@]}"
-  for module in "${modules[@]}"; do
-    "$prover" --threads 2 --stretch 2 "$module"
-  done
+  awk -v modules="${modules[*]}" -f "$proofs/check_tlaps_summary.awk" proof-summary.txt
+  "$prover" --threads 2 --stretch 2 "${modules[@]}"
 fi
 
 if [[ "$mode" != model ]]; then

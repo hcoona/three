@@ -31,7 +31,7 @@ THEOREM ActivateEpochCase ==
     BY SMT DEF ActivateEpoch, RuntimeScope, AllScopesStopped, Scopes, VerifyScope, UnbindVal, HasUnmeasured,
        DistinctScopeNames, Inductive, RunningHasActiveScope, endVars, PeerExecs, ScopeStates
 <1>2. HighLifecycle!AtomicActivateEpoch
-    BY SMT DEF ActivateEpoch, RuntimeScope, AllScopesStopped, Scopes, VerifyScope, UnbindVal, HasUnmeasured, Inductive,
+    BY Zenon DEF ActivateEpoch, RuntimeScope, AllScopesStopped, Scopes, VerifyScope, UnbindVal, HasUnmeasured, Inductive,
        RunningHasActiveScope, endVars, HighLifecycle!AtomicActivateEpoch, HighLifecycle!HasUnmeasured,
        HighLifecycle!streamVars, HighLifecycle!workspaceVars
 <1> QED BY <1>1, <1>2 DEF HighLifecycle!Next, HighLifecycle!LifecycleNext
@@ -40,11 +40,24 @@ THEOREM ReserveOrCheckSavedPeerCase ==
     ASSUME NEW CONSTANT p, NEW CONSTANT ok, p \in Peers, ok \in BOOLEAN, DistinctScopeNames, Inductive, ReserveOrCheckSavedPeer(p, ok)
     PROVE Inductive' /\ [HighLifecycle!Next]_HighLifecycle!vars
 <1>1. Inductive'
-    BY SMT DEF ReserveOrCheckSavedPeer, RuntimeScope, HasSavedSession, AddCost, Indeterminate, LastChan, UnbindVal,
+  <2> USE DEF ReserveOrCheckSavedPeer, RuntimeScope, HasSavedSession, AddCost, Indeterminate, LastChan, UnbindVal,
        DistinctScopeNames, Inductive, RunningHasActiveScope, endVars, Scopes, PeerExecs, ScopeStates,
        VerifyScope
+  <2>1. needsBootstrap' \in [Peers -> BOOLEAN]
+    BY SMT, Zenon
+  <2>2. peerExec' \in [Peers -> PeerExecs]
+    BY SMT, Zenon
+  <2>3. scopeState' \in [Scopes -> ScopeStates]
+    BY SMT, Zenon
+  <2>4. meter' \in Int
+    BY SMT, Zenon
+  <2>5. phase' = "Quiescent" => \A p \in Peers : peerExec'[p] # "Running"
+    BY SMT, Zenon
+  <2>6. RunningHasActiveScope'
+    BY SMT, Zenon
+  <2> QED BY <2>1, <2>2, <2>3, <2>4, <2>5, <2>6
 <1>2. HighLifecycle!AtomicReconcileOrFallback(p, ok)
-    BY SMT DEF ReserveOrCheckSavedPeer, RuntimeScope, HasSavedSession, AddCost, Indeterminate, LastChan, UnbindVal,
+    BY Zenon DEF ReserveOrCheckSavedPeer, RuntimeScope, HasSavedSession, AddCost, Indeterminate, LastChan, UnbindVal,
        Inductive, RunningHasActiveScope, endVars, HighLifecycle!AtomicReconcileOrFallback,
        HighLifecycle!AddCost, HighLifecycle!Indeterminate, HighLifecycle!streamVars,
        HighLifecycle!workspaceVars
@@ -80,7 +93,7 @@ THEOREM CompletePeerTurnCase ==
        endVars, Scopes, PeerExecs, ScopeStates, RuntimeScope, VerifyScope
 <1>2. [q \in Peers |-> ~needsBootstrap[q]]'
         = [[q \in Peers |-> ~needsBootstrap[q]] EXCEPT ![p] = TRUE]
-    BY SMT DEF CompletePeerTurn, Inductive
+    BY Zenon DEF CompletePeerTurn, Inductive
 <1>3. 0 \in 0..Len(<<>>) /\ 1..0 = {}
     BY SMT
 <1>4. [q \in Peers |-> {}][p] = {}
@@ -182,11 +195,24 @@ THEOREM SettleParentRuntimeAndEpochCase ==
     ASSUME DistinctScopeNames, Inductive, SettleParentRuntimeAndEpoch
     PROVE Inductive' /\ [HighLifecycle!Next]_HighLifecycle!vars
 <1>1. Inductive'
-    BY SMT DEF SettleParentRuntimeAndEpoch, ChildrenStopped, ParentScope, Scopes, RuntimeScope, VerifyScope, HasUnmeasured,
+  <2> USE DEF SettleParentRuntimeAndEpoch, ChildrenStopped, ParentScope, Scopes, RuntimeScope, VerifyScope, HasUnmeasured,
        Indeterminate, UnbindVal, DistinctScopeNames, Inductive, RunningHasActiveScope, endVars, PeerExecs,
        ScopeStates
+  <2>1. needsBootstrap' \in [Peers -> BOOLEAN]
+    BY SMT, Zenon
+  <2>2. peerExec' \in [Peers -> PeerExecs]
+    BY SMT, Zenon
+  <2>3. scopeState' \in [Scopes -> ScopeStates]
+    BY SMT, Zenon
+  <2>4. meter' \in Int
+    BY SMT, Zenon
+  <2>5. phase' = "Quiescent" => \A p \in Peers : peerExec'[p] # "Running"
+    BY SMT, Zenon
+  <2>6. RunningHasActiveScope'
+    BY SMT, Zenon
+  <2> QED BY <2>1, <2>2, <2>3, <2>4, <2>5, <2>6
 <1>2. HighLifecycle!AtomicSettleEpoch
-    BY SMT DEF SettleParentRuntimeAndEpoch, ChildrenStopped, ParentScope, Scopes, RuntimeScope, VerifyScope, HasUnmeasured,
+    BY Zenon DEF SettleParentRuntimeAndEpoch, ChildrenStopped, ParentScope, Scopes, RuntimeScope, VerifyScope, HasUnmeasured,
        Indeterminate, UnbindVal, Inductive, RunningHasActiveScope, endVars, HighLifecycle!AtomicSettleEpoch,
        HighLifecycle!HasUnmeasured, HighLifecycle!Indeterminate, HighLifecycle!streamVars,
        HighLifecycle!workspaceVars
@@ -273,7 +299,7 @@ THEOREM TerminalHaltedCase ==
 
 
 THEOREM InitialSimulation == Init => HighLifecycle!Init
-BY SMT DEF Init, HighLifecycle!Init, HighLifecycle!StreamInit,
+BY Zenon DEF Init, HighLifecycle!Init, HighLifecycle!StreamInit,
     HighLifecycle!WorkspaceInit, HighLifecycle!LifecycleInit, HighLifecycle!BaseCid
 
 THEOREM StepSimulation ==

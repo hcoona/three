@@ -27,7 +27,7 @@ LEMMA InitialState == ASSUME Init PROVE StreamInv /\ HighStream!StreamInit
         BY SMT, <1>3 DEF Init, MappedAcked
     <2> QED BY SMT, <2>1 DEF MappedAcked
 <1>5. MappedBootstrapped = [p \in Peers |-> FALSE]
-    BY SMT DEF Init, MappedBootstrapped
+    BY Zenon DEF Init, MappedBootstrapped
 <1> QED BY SMT, <1>1, <1>2, <1>4, <1>5 DEF Init, StreamInv, HighStream!StreamInit
 
 LogExtends ==
@@ -92,9 +92,9 @@ LEMMA ResetProjection ==
     PROVE HighStream!AtomicResetBootstrap(S)
 <1>1. ASSUME NEW p \in Peers
       PROVE MappedBootstrapped'[p] = IF p \in S THEN FALSE ELSE MappedBootstrapped[p]
-    BY SMT DEF MappedBootstrapped
+    BY Zenon DEF MappedBootstrapped
 <1>2. MappedBootstrapped' = [p \in Peers |-> IF p \in S THEN FALSE ELSE MappedBootstrapped[p]]
-    BY SMT, <1>1 DEF MappedBootstrapped
+    BY Zenon, <1>1 DEF MappedBootstrapped
 <1> QED BY SMT, <1>2, StableAckProjection DEF HighStream!AtomicResetBootstrap
 
 LEMMA AppendedStreamStep ==
@@ -167,9 +167,9 @@ LEMMA BindStep ==
                BindChannel, LastChan, cursorVars
 <1>2. CASE r
     <2>1. needsBootstrap' = [q \in Peers |-> IF q \in {p} THEN TRUE ELSE needsBootstrap[q]]
-        BY SMT, <1>2 DEF BindChannel, StreamInv, CursorState
+        BY Zenon, <1>2 DEF BindChannel, StreamInv, CursorState
     <2>2. HighStream!AtomicResetBootstrap({p})
-        BY SMT, <2>1, ResetProjection DEF BindChannel, cursorVars
+        BY Zenon, <2>1, ResetProjection DEF BindChannel, cursorVars
     <2> QED BY SMT, <1>1, <2>2 DEF HighStream!StreamNext
 <1>3. CASE ~r
     <2>1. UNCHANGED HighStream!streamVars
@@ -181,9 +181,9 @@ LEMMA RotateStep ==
     ASSUME StreamInv, NEW S, RotateContexts(S)
     PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
 <1>1. StreamInv'
-    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, RotateContexts, cursorVars
+    BY Zenon DEF StreamInv, CursorState, CursorCoherence, InTurn, RotateContexts, cursorVars
 <1>2. HighStream!AtomicResetBootstrap(S)
-    BY SMT, ResetProjection DEF RotateContexts, cursorVars
+    BY Zenon, ResetProjection DEF RotateContexts, cursorVars
 <1>3. HighStream!StreamNext
     BY SMT, <1>2 DEF RotateContexts, HighStream!StreamNext
 <1> QED BY SMT, <1>1, <1>3
@@ -235,12 +235,12 @@ LEMMA CommitObservation ==
     <2> DEFINE Updated == [MappedAcked EXCEPT ![p] = @ \cup Observed]
     <2>5. ASSUME NEW q \in Peers
           PROVE Updated[q] = IF q = p THEN MappedAcked[p] \cup Observed ELSE MappedAcked[q]
-        BY SMT DEF Updated, MappedAcked
+        BY Zenon DEF Updated, MappedAcked
     <2>6. ASSUME NEW q \in Peers PROVE MappedAcked'[q] = Updated[q]
-        BY SMT, <2>2, <2>3, <2>4, <2>5
-    <2> QED BY SMT, <2>6 DEF Updated, MappedAcked, Observed
+        BY Zenon, <2>2, <2>3, <2>4, <2>5
+    <2> QED BY Zenon, <2>6 DEF Updated, MappedAcked, Observed
 <1>4. MappedBootstrapped' = [MappedBootstrapped EXCEPT ![p] = TRUE]
-    BY SMT DEF StreamInv, CursorState, CommitTurn, MappedBootstrapped
+    BY Zenon DEF StreamInv, CursorState, CommitTurn, MappedBootstrapped
 <1> QED BY SMT, <1>1, <1>2, <1>3, <1>4
     DEF HighStream!AtomicObserveTurn, CommitTurn, VisibleTo, HighStream!VisibleTo,
         AllTarget, HighStream!AllTarget
@@ -276,7 +276,7 @@ LEMMA StreamStep ==
     <2>2. CASE (\E p \in Peers, c \in 1..MaxChan, m \in BOOLEAN, k \in LogKeys :
                     \E t \in Targets \ {p} : PeerToolCall(p, c, TRUE, t, m, k))
                \/ (\E p \in Peers, c \in 1..MaxChan : PeerToolCall(p, c, FALSE, AllTarget, FALSE, NoKey))
-        BY SMT, <1>1, <2>2, PeerToolStep
+        BY Zenon, <1>1, <2>2, PeerToolStep
     <2>3. CASE \E p \in Peers, r \in BOOLEAN : BindChannel(p, r)
         BY SMT, <1>1, <2>3, BindStep
     <2>4. CASE \E S \in (SUBSET Peers) \ {{}} : RotateContexts(S)
@@ -289,7 +289,7 @@ LEMMA StreamStep ==
         BY SMT, <1>1, <2>7, UnbindStep
     <2>8. CASE TerminalQuiescent
         BY SMT, <1>1, <2>8, StutterStep DEF TerminalQuiescent
-    <2> QED BY SMT, <1>1, <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7, <2>8 DEF Next
+    <2> QED BY Zenon, <1>1, <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7, <2>8 DEF Next
 <1>2. StreamInv /\ UNCHANGED vars => StreamInv' /\ UNCHANGED HighStream!streamVars
     BY SMT, StutterStep
 <1> QED BY SMT, <1>1, <1>2
