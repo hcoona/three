@@ -52,10 +52,12 @@ public sealed class AdoptedJoinConformanceTests
                 case "missing-group":
                     break;
                 case "foreign-group-plan":
-                    second = second with { OriginalPlan = original with { Comparison = "foreign" } };
+                    CiPlan foreign = original with { Comparison = "foreign" };
+                    second = second with { OriginalPlan = foreign };
                     break;
                 case "foreign-contract":
-                    AssertVerdict(first, second with { OriginalPlan = Alter(original, tool: true) });
+                    CiPlan differentTool = Alter(original, tool: true);
+                    AssertVerdict(first, second with { OriginalPlan = differentTool });
                     second = second with { OriginalPlan = Alter(original, tool: false) };
                     break;
                 case "other-tree":
@@ -64,7 +66,8 @@ public sealed class AdoptedJoinConformanceTests
                     // The wire contract relates individual results to the candidate and binds
                     // the basis and whole plan once per producer. These model rows make the
                     // individual receipt foreign while leaving its producer binding intact.
-                    second = second with { Results = [.. rest, focus with { Candidate = "foreign" }] };
+                    second = second with
+                    { Results = [.. rest, focus with { Candidate = "foreign" }] };
                     break;
                 case "duplicate":
                 case "conflicting":
@@ -117,7 +120,8 @@ public sealed class AdoptedJoinConformanceTests
                 catch (InvalidDataException) { }
                 Assert.AreEqual(verdict, outcome?.Satisfied == true ? "pass" : "reject", name);
                 if (fixture == "advisory" && fault is "passed" or "failed" or "skipped")
-                    Assert.AreEqual(fault, outcome!.Checks.Single(check => check.Key == Replay).Status);
+                    Assert.AreEqual(fault, outcome!.Checks.Single(check => check.Key == Replay)
+                        .Status);
             }
         }
     }
@@ -129,7 +133,7 @@ public sealed class AdoptedJoinConformanceTests
             Work = tool ? check.Work with
             {
                 Dimensions = new(check.Work.Dimensions, StringComparer.Ordinal)
-                    { ["tlaplus"] = "1.8.0" },
+                { ["tlaplus"] = "1.8.0" },
             } : check.Work with
             {
                 Verification = check.Work.Verification! with

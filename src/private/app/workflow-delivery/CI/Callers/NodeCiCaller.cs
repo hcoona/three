@@ -49,8 +49,8 @@ internal static class NodeCiCaller
         if (group.Runtime.Revision != context.Candidate.Reference)
             throw new InvalidDataException("Node runtime has a different original subject.");
         CiPlan native = VerificationCiCaller.NativePlan(group.Adopted);
-        CiCallerTransfer.Write(Path.Combine(directory, "group-plan.json"), group with { Adopted = native },
-            TransferJson.Default.NodeGroupReadback);
+        CiCallerTransfer.Write(Path.Combine(directory, "group-plan.json"),
+            group with { Adopted = native }, TransferJson.Default.NodeGroupReadback);
         CiCallerTransfer.Write(Path.Combine(directory, "parent-plan.json"), group.Adopted,
             TransferJson.Default.CiPlan);
         // The complete runtime plan is the retained matrix even when no work applies.

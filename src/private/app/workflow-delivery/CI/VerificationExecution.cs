@@ -83,15 +83,16 @@ internal static class VerificationExecution
             NativeCommandResult result = await CiCallerTransfer.RunAsync(command, directory,
                 "tool-" + tool, token);
             if (result.Stdout.Trim() != version)
-                throw new InvalidDataException($"Verification tool {tool} differs from planned {version}.");
+                throw new InvalidDataException(
+                    $"Verification tool {tool} differs from planned {version}.");
         }
         if (tools.ContainsKey("tlaplus"))
         {
             NativeCommandResult tool = await CiCallerTransfer.RunAsync(new("mise", root,
                 ["where", VerificationOperation.ToolId("tlaplus")], 30, environment),
                 directory, "tlaplus-location", token);
-            environment["TLA2TOOLS_JAR"] = Path.Combine(CiCallerTransfer.Absolute(tool.Stdout.Trim()),
-                "tla2tools.jar");
+            string installPath = CiCallerTransfer.Absolute(tool.Stdout.Trim());
+            environment["TLA2TOOLS_JAR"] = Path.Combine(installPath, "tla2tools.jar");
         }
     }
 
@@ -117,37 +118,40 @@ internal static class VerificationExecution
                     ["-I", tla, "properties", config!], "temporal-properties");
                 RequirePassed(properties);
                 if (properties.Stdout.Trim() != temporal.Property)
-                    throw new InvalidDataException("A temporal control requires the named property alone.");
+                    throw new InvalidDataException("The temporal control must name one property.");
             }
             NativeCommandResult tlc = await RunAsync("python", Path.GetDirectoryName(module)!,
-                ["-I", tla, "tlc", "-workers", "1", "-lncheck", "final", "-config", config!, module],
+                ["-I", tla, "tlc", "-workers", "1", "-lncheck", "final",
+                    "-config", config!, module],
                 "model");
             if (operation.ExpectedViolation is { } expected)
             {
                 int violation = expected.Category == "invariant" ? 12 : 13;
-                string message = expected.Category == "invariant"
-                    ? $"Error: Invariant {expected.Property} is violated."
-                    : "Error: Temporal properties were violated.";
+                string invariant = $"Error: Invariant {expected.Property} is violated";
+                bool observed = Lines(tlc.Stdout).Any(line => expected.Category == "invariant"
+                    ? line == invariant + "." || line == invariant + " by the initial state:"
+                    : line == "Error: Temporal properties were violated.");
                 if (tlc.Termination != NativeTermination.Exited || tlc.ExitCode != violation ||
-                    tlc.Error is not null || !Lines(tlc.Stdout).Contains(message, StringComparer.Ordinal))
+                    tlc.Error is not null || !observed)
                     throw CommandFailure(tlc, "TLC did not report the planned violation.");
             }
             else
             {
                 RequirePassed(tlc);
-                if (!Lines(tlc.Stdout).Contains("Model checking completed. No error has been found.",
-                    StringComparer.Ordinal))
+                const string complete = "Model checking completed. No error has been found.";
+                if (!Lines(tlc.Stdout).Contains(complete, StringComparer.Ordinal))
                     throw new InvalidDataException("TLC supplied no completed model-check result.");
             }
             if (operation.Kind == VerificationKind.OracleConformance)
             {
-                string oracle = Directory.CreateDirectory(Path.Combine(evidence, "oracle")).FullName;
+                string oracle = Path.Combine(evidence, "oracle");
+                Directory.CreateDirectory(oracle);
                 WriteOracleRows(tlc.Stdout, operation.ExpectedCases, Path.Combine(oracle,
                     Path.GetFileNameWithoutExtension(config) + ".txt"));
                 environment["WORKFLOW_DELIVERY_TLC_ORACLES"] = oracle;
             }
             else if (operation.ExpectedCases.Length != 1)
-                throw new InvalidDataException("One TLC configuration supplies exactly one model-check case.");
+                throw new InvalidDataException("A TLC model check requires one case.");
         }
 
         if (operation.Driver is { } driver)
@@ -173,15 +177,18 @@ internal static class VerificationExecution
                 (string Executable, string[] Arguments) command = driver.Runtime switch
                 {
                     _ when operation.Kind == VerificationKind.BoundaryTraceReplay &&
-                        entry.EndsWith(".sh", StringComparison.Ordinal) => ("bash", [entry, evidence]),
+                        entry.EndsWith(".sh", StringComparison.Ordinal) =>
+                        ("bash", [entry, evidence]),
                     "dotnet" when entry.EndsWith(".cs", StringComparison.Ordinal) =>
                         ("dotnet", ["run", "--file", entry, "-p:RestoreLockedMode=true"]),
-                    "dotnet" => ("dotnet", ["run", "--project", entry, "-p:RestoreLockedMode=true"]),
+                    "dotnet" =>
+                        ("dotnet", ["run", "--project", entry, "-p:RestoreLockedMode=true"]),
                     "python" => ("python", [entry]),
                     "node" => ("node", [entry]),
                     _ => throw new InvalidDataException("Unsupported verification entry point."),
                 };
-                RequirePassed(await RunAsync(command.Executable, root, command.Arguments, "driver"));
+                RequirePassed(await RunAsync(command.Executable, root, command.Arguments,
+                    "driver"));
                 ReadDriverCases(Path.Combine(evidence, CaseReport), operation.ExpectedCases,
                     driver.MinimumCases);
             }
@@ -233,11 +240,12 @@ internal static class VerificationExecution
     {
         string? prefix = null;
         var rows = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (string line in Lines(stdout).Where(line => line.StartsWith('"') && line.EndsWith('"')))
+        foreach (string line in Lines(stdout))
         {
+            if (!line.StartsWith('"') || !line.EndsWith('"')) continue;
             string value = JsonSerializer.Deserialize(line, TransferJson.Default.String) ?? "";
             string[] fields = value.Split('|', 3);
-            if (fields is not [var marker, var name, var evidence] || string.IsNullOrEmpty(evidence))
+            if (fields is not [var marker, var name, var evidence] || evidence.Length == 0)
                 continue;
             prefix ??= marker;
             if (prefix.Length == 0 || prefix != marker || value.Contains('\n') ||
@@ -272,8 +280,8 @@ internal static class VerificationExecution
                 (hasSolution && solution.ValueKind != JsonValueKind.Array) ||
                 !command.Value.TryGetProperty("name", out JsonElement name) ||
                 name.ValueKind != JsonValueKind.String || name.GetString() != command.Name)
-                throw new InvalidDataException("Alloy command did not meet its SAT/UNSAT expectation: " +
-                    command.Name);
+                throw new InvalidDataException(
+                    $"Alloy command {command.Name} did not meet its SAT/UNSAT expectation.");
             qualified.Add(command.Name);
         }
         RequireCases(qualified, expectedCases);
@@ -284,7 +292,7 @@ internal static class VerificationExecution
         VerificationCaseResult[] cases = CiCallerTransfer.Read(path,
             TransferJson.Default.VerificationCaseResultArray);
         if (cases.Length < minimum || cases.Any(item => item is null || item.Status != "passed"))
-            throw new InvalidDataException("The registered driver did not pass its expected cases.");
+            throw new InvalidDataException("The verification driver did not pass its cases.");
         RequireCases(cases.Select(item => item.Id), expected);
     }
 
@@ -302,7 +310,7 @@ internal static class VerificationExecution
             tests.Any(test => test.Attribute("outcome")?.Value != "Passed") ||
             (string?)summary.Element(ns + "Counters")?.Attribute("total") !=
                 tests.Length.ToString(CultureInfo.InvariantCulture))
-            throw new InvalidDataException("The original test report is missing passing subset results.");
+            throw new InvalidDataException("The test report is missing passing subset results.");
     }
 
     private static void RequireCases(IEnumerable<string> cases, string[] expected)
