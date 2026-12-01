@@ -175,8 +175,12 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
 
             string officialScratch = Directory.CreateDirectory(
                 Path.Combine(root, "official")).FullName;
-            var official = subject with { Channel = "official", Destination =
-                GithubReleaseUnit.OfficialDestination };
+            var official = subject with
+            {
+                Channel = "official",
+                Destination =
+                GithubReleaseUnit.OfficialDestination
+            };
             ReleasePreparationResult rejected = await GithubReleasePreparation.PrepareAsync(
                 new(official, checkout, officialScratch), token);
             Assert.IsNotEmpty(rejected.Errors);

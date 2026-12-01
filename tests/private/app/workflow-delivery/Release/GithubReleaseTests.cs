@@ -1362,7 +1362,9 @@ public sealed class GithubReleaseTests(TestContext context)
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
         ReleaseSubject subject = Subject(false) with
         {
-            Unit = unit.Id, Declaration = unit.Declaration, SelectedRef = "refs/heads/main",
+            Unit = unit.Id,
+            Declaration = unit.Declaration,
+            SelectedRef = "refs/heads/main",
         };
         ReleaseBuild build = unit.Source.Builds.Single();
         string digest = Convert.ToHexStringLower(SHA256.HashData(Portable));
@@ -1380,7 +1382,8 @@ public sealed class GithubReleaseTests(TestContext context)
                 [.. checks.Select(id => new ReleaseCheck(id, ReleaseCheckStatus.Passed))]),
             Native = new(baseline.Native)
             {
-                ["name"] = unit.Id, ["tag"] = GithubReleaseUnit.Tag(subject, Version),
+                ["name"] = unit.Id,
+                ["tag"] = GithubReleaseUnit.Tag(subject, Version),
             },
         };
         ReleaseAdapters.GithubRelease.ValidatePreparation(preparation);
