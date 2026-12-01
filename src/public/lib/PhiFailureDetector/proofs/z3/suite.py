@@ -1,9 +1,3 @@
-# /// script
-# requires-python = ">=3.14"
-# dependencies = [
-#   "z3-solver==5.4.1.0",
-# ]
-# ///
 """Z3 Real and IEEE-754 Float64 formal specification for PhiFailureDetector v3.
 
 Proves mathematical and floating-point properties across four domains,
@@ -66,6 +60,7 @@ import json
 import math
 import sys
 from dataclasses import asdict, dataclass
+from typing import TYPE_CHECKING
 
 from z3 import (
     FP,
@@ -102,6 +97,9 @@ from z3 import (
     sat,
     unsat,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 FLOAT64 = FPSort(11, 53)
 RNE_MODE = RNE()
@@ -819,18 +817,49 @@ def compute_reference_vectors() -> dict[str, object]:
     }
 
 
+PROOF_CASES = (
+    "D1-T1",
+    "D1-W1",
+    "D1-T2",
+    "D1-T3",
+    "D2-T1",
+    "D2-T2",
+    "D2-T3",
+    "D3-T1",
+    "D3-T2",
+    "D3-T3",
+    "D4-T1",
+    "D4-T2",
+)
+
+
+def _run_checks() -> list[CheckResult]:
+    return [
+        *check_domain_1(),
+        *check_domain_2(),
+        *check_domain_3(),
+        *check_domain_4(),
+    ]
+
+
+def run_proofs() -> Iterator[tuple[str, str, str]]:
+    """Yield the theorem and counterexample witness outcomes."""
+    for check in _run_checks():
+        expected = "sat" if check.kind == "witness" else "unsat"
+        yield (
+            check.check_id,
+            expected,
+            expected if check.passed else check.detail,
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run all Z3 formal checks and optionally emit JSON output."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
     args = parser.parse_args(argv)
 
-    checks = [
-        *check_domain_1(),
-        *check_domain_2(),
-        *check_domain_3(),
-        *check_domain_4(),
-    ]
+    checks = _run_checks()
     all_passed = all(item.passed for item in checks)
     payload = {
         "passed": all_passed,

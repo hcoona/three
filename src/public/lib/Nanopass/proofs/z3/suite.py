@@ -1,9 +1,3 @@
-# /// script
-# requires-python = ">=3.14"
-# dependencies = [
-#   "z3-solver==5.4.1.0",
-# ]
-# ///
 """Bounded relational Z3 formal specification for Nanopass.
 
 Models four core algebraic and semantic domains over finite bounded universes,
@@ -84,7 +78,7 @@ from z3 import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
 UNIVERSE_SIZE = 4
 GRAPH_NODES = 4
@@ -151,6 +145,7 @@ class VectorWitness:
     scenario: str
     passed: bool
     payload: dict[str, object]
+    status: str
 
 
 @dataclass(frozen=True)
@@ -177,19 +172,25 @@ def _prove_non_vacuous(
     domain = theorem_id.split("-", 1)[0]
     inhabited_solver = Solver()
     inhabited_solver.add(*axioms, *witness, claim)
-    if inhabited_solver.check() != sat:
+    witness_status = inhabited_solver.check()
+    if witness_status != sat:
         return TheoremResult(
             theorem_id=theorem_id,
             domain=domain,
             title=title,
             passed=False,
-            detail="Axioms/witness are unsatisfiable (vacuous theorem).",
+            detail=(
+                "Axioms/witness are unsatisfiable (vacuous theorem)."
+                if witness_status == unsat
+                else f"Axioms/witness check returned {witness_status}"
+            ),
         )
 
     counter_solver = Solver()
     counter_solver.add(*axioms)
     counter_solver.add(Not(claim))
-    if counter_solver.check() == unsat:
+    counter_status = counter_solver.check()
+    if counter_status == unsat:
         return TheoremResult(
             theorem_id=theorem_id,
             domain=domain,
@@ -202,7 +203,11 @@ def _prove_non_vacuous(
         domain=domain,
         title=title,
         passed=False,
-        detail=f"Counterexample found: {counter_solver.model()}",
+        detail=(
+            f"Counterexample found: {counter_solver.model()}"
+            if counter_status == sat
+            else f"Counterexample check returned {counter_status}"
+        ),
     )
 
 
@@ -210,7 +215,8 @@ def _decode_vector(spec: VectorSpec) -> VectorWitness:
     """Solve scenario constraints in Z3 and decode expected outcomes."""
     solver = Solver()
     solver.add(*spec.constraints)
-    if solver.check() != sat:
+    status = solver.check()
+    if status != sat:
         return VectorWitness(
             vector_id=spec.vector_id,
             domain=spec.domain,
@@ -221,6 +227,7 @@ def _decode_vector(spec: VectorSpec) -> VectorWitness:
                 "domain": spec.domain,
                 "error": "unsat",
             },
+            status=str(status),
         )
     decoded = spec.decoder(solver.model())
     entry: dict[str, object] = {
@@ -238,6 +245,7 @@ def _decode_vector(spec: VectorSpec) -> VectorWitness:
         scenario=spec.scenario,
         passed=True,
         payload=entry,
+        status=str(status),
     )
 
 
@@ -2146,6 +2154,61 @@ def run_all() -> tuple[list[TheoremResult], list[VectorWitness]]:
     return all_theorems, all_vectors
 
 
+PROOF_CASES = (
+    "D1-T1",
+    "D1-T2",
+    "D1-T3",
+    "D1-T4",
+    "D2-T1",
+    "D2-T2",
+    "D2-T3",
+    "D3-T1",
+    "D3-T2",
+    "D3-T3",
+    "D3-T4",
+    "D4-T1",
+    "D4-T2",
+    "D4-T3",
+    "VEC-D1-01",
+    "VEC-D1-02",
+    "VEC-D1-03",
+    "VEC-D1-04",
+    "VEC-D1-05",
+    "VEC-D2-01",
+    "VEC-D2-02",
+    "VEC-D2-03",
+    "VEC-D2-04",
+    "VEC-D2-05",
+    "VEC-D2-06",
+    "VEC-D3-01",
+    "VEC-D3-02",
+    "VEC-D3-03",
+    "VEC-D3-04",
+    "VEC-D3-05",
+    "VEC-D3-06",
+    "VEC-D3-07",
+    "VEC-D3-08",
+    "VEC-D4-01",
+    "VEC-D4-02",
+    "VEC-D4-03",
+    "VEC-D4-04",
+)
+
+
+def run_proofs() -> Iterator[tuple[str, str, str]]:
+    """Yield all theorem and differential witness outcomes."""
+    theorems, vectors = run_all()
+    for theorem in theorems:
+        yield (
+            theorem.theorem_id,
+            "proved",
+            "proved" if theorem.passed else theorem.detail,
+        )
+    for vector in vectors:
+        observed = "decoded" if vector.passed else vector.status
+        yield vector.vector_id, "decoded", observed
+
+
 def main() -> int:
     """CLI entry point for Nanopass Z3 formal specification verification."""
     parser = argparse.ArgumentParser(
@@ -2178,16 +2241,18 @@ def main() -> int:
 
     for item in theorems:
         tag = "PASS" if item.passed else "FAIL"
-        print(f"[{tag}] {item.theorem_id}: {item.title} [{item.detail}]")
+        sys.stdout.write(
+            f"[{tag}] {item.theorem_id}: {item.title} [{item.detail}]\n"
+        )
     for vec in vectors:
         tag = "PASS" if vec.passed else "FAIL"
-        print(f"[{tag}] {vec.vector_id}: {vec.scenario}")
+        sys.stdout.write(f"[{tag}] {vec.vector_id}: {vec.scenario}\n")
 
     passed_t = len(theorems) - len(failed_theorems)
     passed_v = len(vectors) - len(failed_vectors)
-    print(
+    sys.stdout.write(
         f"\nSummary: {passed_t}/{len(theorems)} theorems, "
-        f"{passed_v}/{len(vectors)} solver-decoded differential vectors."
+        f"{passed_v}/{len(vectors)} solver-decoded differential vectors.\n"
     )
     return 0 if ok else 1
 
