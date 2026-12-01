@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <PackageId>Hcoona.Nanopass</PackageId>
+    <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
     <AssemblyName>Hcoona.Nanopass</AssemblyName>
     <RootNamespace>Hcoona.Nanopass</RootNamespace>
     <PackageDescription>Strongly typed Nanopass compiler framework for C# 15 and .NET 11 with incremental grammar definitions, automatic pass synthesis, catamorphisms, S-expression tooling, and Roslyn diagnostics and code fixes.</PackageDescription>

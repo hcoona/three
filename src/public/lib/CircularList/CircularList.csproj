@@ -7,6 +7,7 @@
     <Nullable Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net462'">enable</Nullable>
 
     <PackageId>IO.Github.Hcoona.Collections.CircularList</PackageId>
+    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
     <PackageDescription>A fixed-capacity generic circular buffer (ring buffer) for .NET that overwrites the oldest element on overflow, with O(1) Add/indexer access, zero-allocation GetSegments()/CopyTo(Span&lt;T&gt;), and AsSpan() support.</PackageDescription>
     <PackageTags>collections circular list buffer queue performance</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
