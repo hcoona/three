@@ -103,11 +103,12 @@ A rerun that needs verification receipts must execute all their producers in
 the same attempt.
 
 TLC projects export oracle rows with `PrintT("PREFIX|CASE|OBSERVATION")`.
-The executor checks that every declared case appears once and writes the rows
-as `CASE|OBSERVATION` under `WORKFLOW_DELIVERY_TLC_ORACLES`, in a file
-named after the configuration with the `.txt` extension. A .NET oracle
-registration names the test project and native test filter. The executor
-requires a complete passing TRX report for the declared minimum subset.
+The executor checks the registered `oraclePrefix` when supplied and requires
+every declared case to appear once. It writes the rows as `CASE|OBSERVATION`
+under `WORKFLOW_DELIVERY_TLC_ORACLES`, in a file named after the configuration
+with the `.txt` extension. A .NET oracle registration names the test project
+and native test filter. The executor requires a complete passing TRX report
+for the declared minimum subset.
 The locked TLC version identifies an invariant by name. For a temporal
 negative control, TLC reports a category without the name, so the executor
 requires its configuration to select the named property alone.

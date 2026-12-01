@@ -49,6 +49,7 @@ public sealed class VerificationExecutionTests(TestContext context)
     [DataRow("complete", true)]
     [DataRow("missing-row", false)]
     [DataRow("repeated-row", false)]
+    [DataRow("wrong-prefix", false)]
     [DataRow("skipped-test", false)]
     [DataRow("missing-report", false)]
     public async Task OracleRequiresEveryProjectionRowAndSuccessfulNativeSubset(
@@ -57,18 +58,19 @@ public sealed class VerificationExecutionTests(TestContext context)
         const string subset = "FullyQualifiedName=Project.Oracle.Agrees";
         var operation = new VerificationOperation(VerificationKind.OracleConformance, "oracle",
             "Oracle.tla", "Oracle.cfg", [], ["first", "second"], [],
-            new("dotnet", "Oracle.Tests.csproj", subset, 1));
+            new("dotnet", "Oracle.Tests.csproj", subset, 1), OraclePrefix: "WD");
         await VerifyAsync(operation, passed, command =>
         {
             if (command.Executable == "python")
             {
+                string prefix = observation == "wrong-prefix" ? "FOREIGN" : "WD";
                 string second = observation switch
                 {
                     "missing-row" => "",
-                    "repeated-row" => "\"WD|first|wrong\"\n",
-                    _ => "\"WD|second|reject\"\n",
+                    "repeated-row" => $"\"{prefix}|first|wrong\"\n",
+                    _ => $"\"{prefix}|second|reject\"\n",
                 };
-                return Exited(0, "\"WD|first|pass\"\n" + second +
+                return Exited(0, $"\"{prefix}|first|pass\"\n" + second +
                     "Model checking completed. No error has been found.\n");
             }
             Assert.AreEqual("dotnet", command.Executable);
