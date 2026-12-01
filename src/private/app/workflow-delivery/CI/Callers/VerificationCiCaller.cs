@@ -177,8 +177,9 @@ internal static class VerificationCiCaller
                         throw new InvalidDataException("Conflicting tools in verification group.");
                 string install = string.Join(' ', tools.Keys.Where(tool => tool != "dotnet")
                     .Select(VerificationOperation.ToolId));
-                string? traceArtifact = group.Any(check => check.Work.Verification?.Kind ==
-                    VerificationKind.BoundaryTraceReplay) ? group.Key : null;
+                string? traceArtifact = group.Any(check => check.Work.Verification?.Kind is
+                    VerificationKind.BoundaryTraceReplay or VerificationKind.NativeTestSubset)
+                    ? group.Key : null;
                 return new VerificationGroup(index, group.Key, group.First().Work.Runner,
                     new(tools, StringComparer.Ordinal), install, traceArtifact);
             }).ToArray();

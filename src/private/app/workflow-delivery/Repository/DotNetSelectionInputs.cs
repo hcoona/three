@@ -49,8 +49,11 @@ internal static class DotNetSelectionInputs
                         "Missing committed release declaration: " + entry.Path),
                 entry.Path));
         }
+        RegisteredVerification[]? preparation = null;
+        if (selections.RequiresNuGetPreparation)
+            preparation = await NuGetPreparationChecks.BindAsync(checkout, units, inputs, token);
         VerificationInputs? verification = await selections.BindAsync(inputs.Quality.Keys.Select(
-            id => (id, DotNetRepositoryReader.Parent(id))), token);
+            id => (id, DotNetRepositoryReader.Parent(id))), token, nugetPreparation: preparation);
         return inputs with { Units = [.. units], Verification = verification };
     }
 

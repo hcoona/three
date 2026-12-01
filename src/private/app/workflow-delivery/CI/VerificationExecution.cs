@@ -104,9 +104,17 @@ internal static class VerificationExecution
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> execute,
         CancellationToken token)
     {
-        string module = Input(operation.Module);
-        string? config = operation.Configuration is { } cfg ? Input(cfg) : null;
         var environment = new Dictionary<string, string?>(inherited, StringComparer.Ordinal);
+        if (operation.NativeTest is { } subset)
+        {
+            await RunNativeTestAsync(subset);
+            RequireOutputs();
+            return;
+        }
+
+        string module = Input(operation.Module ??
+            throw new InvalidDataException("Missing verification model."));
+        string? config = operation.Configuration is { } cfg ? Input(cfg) : null;
         if (operation.IsAlloy)
         {
             string alloy = Path.Combine(evidence, "alloy");
@@ -199,12 +207,38 @@ internal static class VerificationExecution
                     driver.MinimumCases);
             }
         }
-        foreach (string file in operation.Outputs)
+        RequireOutputs();
+
+        async Task RunNativeTestAsync(NativeTestSubset subset)
         {
-            string path = OwnedPath.ResolveWithin(evidence, file, "Invalid verification directory.",
-                "Verification output is outside its evidence directory.");
-            if (!File.Exists(path) || new FileInfo(path).Length == 0)
-                throw new InvalidDataException("Missing or empty verification output: " + file);
+            if (subset.RestoreProject is { } restore)
+                RequirePassed(await RunAsync("dotnet", root,
+                    ["restore", Input(restore), "-p:RestoreLockedMode=true",
+                        "-bl:" + Path.Combine(evidence, NativeTestSubset.RestoreBinlog)],
+                    "product-restore"));
+
+            RequirePassed(await RunAsync("dotnet", root,
+                ["test", "--project", Input(subset.Project), "-p:RestoreLockedMode=true",
+                    "--filter", subset.Filter, "--report-trx", "--report-trx-filename",
+                    NativeTestSubset.Report, "--results-directory", evidence,
+                    "-bl:" + Path.Combine(evidence, NativeTestSubset.TestBinlog),
+                    "--minimum-expected-tests",
+                    subset.ExpectedTests.ToString(CultureInfo.InvariantCulture)],
+                "native-preparation"));
+            CheckTrx(Path.Combine(evidence, NativeTestSubset.Report), subset.ExpectedTests,
+                exact: true);
+        }
+
+        void RequireOutputs()
+        {
+            foreach (string file in operation.Outputs)
+            {
+                string path = OwnedPath.ResolveWithin(evidence, file,
+                    "Invalid verification directory.",
+                    "Verification output is outside its evidence directory.");
+                if (!File.Exists(path) || new FileInfo(path).Length == 0)
+                    throw new InvalidDataException("Missing or empty verification output: " + file);
+            }
         }
 
         string Input(string relative)
@@ -304,7 +338,7 @@ internal static class VerificationExecution
         RequireCases(cases.Select(item => item.Id), expected);
     }
 
-    private static void CheckTrx(string path, int minimum)
+    private static void CheckTrx(string path, int expected, bool exact = false)
     {
         using var reader = XmlReader.Create(path, new() { DtdProcessing = DtdProcessing.Prohibit });
         XElement report = XDocument.Load(reader).Root ??
@@ -313,12 +347,26 @@ internal static class VerificationExecution
         XElement[] tests = report.Element(ns + "Results")?.Elements(ns + "UnitTestResult")
             .ToArray() ?? [];
         XElement? summary = report.Element(ns + "ResultSummary");
-        if (report.Name.LocalName != "TestRun" || tests.Length < minimum ||
+        XElement? counters = summary?.Element(ns + "Counters");
+        string actual = tests.Length.ToString(CultureInfo.InvariantCulture);
+        if (report.Name.LocalName != "TestRun" || tests.Length < expected ||
             summary?.Attribute("outcome")?.Value != "Completed" ||
             tests.Any(test => test.Attribute("outcome")?.Value != "Passed") ||
-            (string?)summary.Element(ns + "Counters")?.Attribute("total") !=
-                tests.Length.ToString(CultureInfo.InvariantCulture))
+            (string?)counters?.Attribute("total") != actual)
             throw new InvalidDataException("The test report is missing passing subset results.");
+        if (exact && (tests.Length != expected ||
+                (string?)counters?.Attribute("executed") != actual ||
+                (string?)counters?.Attribute("passed") != actual ||
+                !DistinctIds("testId") || !DistinctIds("executionId")))
+            throw new InvalidDataException($"The test report must contain {expected} distinct " +
+                $"passing rows. It reported {actual} rows.");
+
+        bool DistinctIds(string attribute)
+        {
+            var ids = new HashSet<Guid>();
+            return tests.All(test => Guid.TryParse((string?)test.Attribute(attribute), out var id)
+                && id != Guid.Empty && ids.Add(id));
+        }
     }
 
     private static void RequireCases(IEnumerable<string> cases, string[] expected)

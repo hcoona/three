@@ -12,14 +12,10 @@ namespace WorkflowDelivery.Repository;
 internal sealed record RecordTaskOwner(string Script, string Rule);
 // Committed root HK and Renovate configuration text read at one endpoint.
 internal sealed record ToolingConfiguration(string? Hk, string? Renovate);
-// NuGetPreparationUnits lists the registered NuGet units whose native preparation applies.
 internal sealed record CiScopeApplicability(bool Mise, bool AzureAuth, bool Scholarly,
     bool Renovate,
-    string[] NuGetPreparationUnits, bool GithubReleaseNativePreparation,
-    SortedDictionary<string, string[]> Reasons)
-{
-    internal bool NuGetNativePreparation => NuGetPreparationUnits.Length != 0;
-}
+    bool GithubReleaseNativePreparation,
+    SortedDictionary<string, string[]> Reasons);
 
 // Finite retained-job applicability and repository responsibility for changed coordinates.
 // Native .NET/PNPM/Python/Ruby facts still own product consumption; a present coordinate
@@ -49,13 +45,6 @@ internal static partial class CiScope
     private static readonly string[] PythonInputs = ["pyproject.toml", "uv.lock", "uv.toml",
         ".python-version", ".config/uv/uv.toml", "conftest.py", "pytest.ini",
         "eng/scripts/sync_python_version.py", "eng/scripts/test-python.sh"];
-    private static readonly string[] NuGetUnits =
-        [.. ReleaseUnitCatalog.NuGetUnits.Select(unit => unit.Id)];
-    private static readonly (string Id, bool Smoke, string[] Roots)[] NuGetUnitRoots =
-    [.. ReleaseUnitCatalog.NuGetUnits.Select(unit =>
-        (unit.Id, unit.SmokeFixture, ReleaseUnitCatalog.NuGetPreparationRoots(unit)))];
-    private static readonly string[] NuGetPreparationRoots =
-        [.. ManagedControlRoots, .. NuGetUnitRoots.SelectMany(unit => unit.Roots)];
     private static readonly ILookup<string, string> GithubReleaseRepositoryInputs =
         ReleaseUnitCatalog.GithubReleaseUnits.SelectMany(unit =>
             unit.RepositoryInputs.Select(path => (Path: path, unit.Declaration)))
@@ -66,7 +55,7 @@ internal static partial class CiScope
     private static readonly string[] RubyInputs = ["Gemfile", "Gemfile.lock", ".ruby-version"];
 
     internal static CiScopeApplicability Select(string[] changed, GitComparison comparison,
-        bool full, string[] resourceInputs, IEnumerable<string>? impactedDotNetProjects = null)
+        bool full, string[] resourceInputs)
     {
         string[] gems = GemRoots(comparison.Basis).Union(GemRoots(comparison.Candidate),
             StringComparer.Ordinal).ToArray();
@@ -78,14 +67,6 @@ internal static partial class CiScope
             ["scholarly"] = new(StringComparer.Ordinal),
             ["renovate"] = new(StringComparer.Ordinal),
         };
-        var nuget = new SortedSet<string>(full ? NuGetUnits : [], StringComparer.Ordinal);
-        if (impactedDotNetProjects is not null)
-        {
-            var impacted = impactedDotNetProjects.ToHashSet(StringComparer.Ordinal);
-            foreach (NuGetReleaseUnit unit in ReleaseUnitCatalog.NuGetUnits
-                         .Where(unit => impacted.Contains(unit.ProjectPath)))
-                nuget.Add(unit.Id);
-        }
         bool githubRelease = full;
         foreach (string path in changed)
         {
@@ -94,14 +75,13 @@ internal static partial class CiScope
             bool shared = AllInputs.Contains(path, StringComparer.Ordinal) ||
                 path is "stylecop.json" or SkippedTestSummary ||
                 resourceInputs.Contains(path, StringComparer.Ordinal);
-            nuget.UnionWith(shared ? NuGetUnits : NuGetPreparationUnits(path));
             githubRelease |= shared || GithubReleasePreparationInput(path);
         }
         if (full)
             foreach (SortedSet<string> why in reasons.Values) why.Add("explicit full validation");
         return new(reasons["mise"].Count != 0, reasons["azureauth"].Count != 0,
             reasons["scholarly"].Count != 0, reasons["renovate"].Count != 0,
-            [.. nuget], githubRelease,
+            githubRelease,
             new(reasons.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()),
                 StringComparer.Ordinal));
     }
@@ -467,27 +447,6 @@ internal static partial class CiScope
         Under(path, "eng/scripts/azureauth-credprovider") ||
         Under(path, "src/public/lib/nbgv-python") ||
         PythonInputs.Contains(path, StringComparer.Ordinal);
-
-    // A preparation input inside exactly one unit's roots selects that unit; Workflow Delivery
-    // code and inherited or otherwise shared inputs select every unit.
-    private static string[] NuGetPreparationUnits(string path)
-    {
-        if (ControlInputs.InertDocument(path)) return [];
-        if (Under(path, FixtureProductsRoot))
-        {
-            var smokeUnits = NuGetUnitRoots.Where(unit => unit.Smoke).ToArray();
-            string[] smokeRoots = [.. smokeUnits.SelectMany(unit => unit.Roots)];
-            if (!smokeRoots.Any(root => Under(path, root)))
-                return DotNetInheritedInputs.Consumes(path, smokeRoots)
-                    ? [.. smokeUnits.Select(unit => unit.Id)]
-                    : [];
-        }
-        if (!DotNetInheritedInputs.Consumes(path, NuGetPreparationRoots)) return [];
-        string[] owners = [.. NuGetUnitRoots
-            .Where(unit => unit.Roots.Any(root => Under(path, root)))
-            .Select(unit => unit.Id)];
-        return owners.Length == 1 ? owners : NuGetUnits;
-    }
 
     // The real GitHub Release recipe consumes its product and the preparation code; the
     // test fixture products are not its inputs.
