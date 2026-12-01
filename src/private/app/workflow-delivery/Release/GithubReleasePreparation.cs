@@ -136,9 +136,9 @@ internal static class GithubReleasePreparation
         else if (build.Definition != GithubReleaseUnit.BuildDefinition ||
             build.Outputs.Length != 2 ||
             build.Outputs.Count(output => output is
-                { Role: "primary-package", Kind: "inno-installer" }) != 1 ||
+            { Role: "primary-package", Kind: "inno-installer" }) != 1 ||
             build.Outputs.Count(output => output is
-                { Role: "portable-package", Kind: "portable-zip" }) != 1)
+            { Role: "portable-package", Kind: "portable-zip" }) != 1)
             throw new InvalidDataException("Unsupported complete GitHub Release asset set.");
         await ReleasePreparationContext.RequireCommittedInputsAsync(read,
             InputsFor(expectedUnit), token);

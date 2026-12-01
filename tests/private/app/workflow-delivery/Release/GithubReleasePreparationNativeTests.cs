@@ -169,10 +169,12 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             using (FileStream stream = File.OpenRead(retained))
                 Assert.AreEqual(original.Sha256, Convert.ToHexStringLower(SHA256.HashData(stream)));
             using (ZipArchive archive = ZipFile.OpenRead(retained))
-                CollectionAssert.AreEquivalent(AzureAuthPayload, archive.Entries.Where(entry => entry.Name.Length != 0)
+                CollectionAssert.AreEquivalent(AzureAuthPayload, archive.Entries
+                    .Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 
-            string officialScratch = Directory.CreateDirectory(Path.Combine(root, "official")).FullName;
+            string officialScratch = Directory.CreateDirectory(
+                Path.Combine(root, "official")).FullName;
             var official = subject with { Channel = "official", Destination =
                 GithubReleaseUnit.OfficialDestination };
             ReleasePreparationResult rejected = await GithubReleasePreparation.PrepareAsync(
