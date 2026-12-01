@@ -34,7 +34,7 @@ internal static class DotNetGroupExecution
         DotNetToolGroup[] present = DotNetTools.Groups(plan).Where(group =>
             plan.Checks.Any(check => DotNetTools.Group(check) == group.Key)).ToArray();
         if (present.Length > 1)
-            throw new InvalidDataException("A native group executes one runner and tool group.");
+            throw new InvalidDataException("A native group executes one external tool group.");
         DotNetToolGroup? nativeGroup = present.SingleOrDefault();
         if (request.DeadlineSeconds <= 0)
             throw new InvalidDataException("Native group execution requires a positive deadline.");
