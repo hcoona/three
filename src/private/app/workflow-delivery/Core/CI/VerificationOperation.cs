@@ -25,7 +25,8 @@ internal sealed record TlcViolation(string Category, string Property);
 
 internal sealed record VerificationOperation(VerificationKind Kind, string Producer,
     string Module, string? Configuration, string[] Inputs, string[] ExpectedCases,
-    string[] Outputs, VerificationDriver? Driver = null, TlcViolation? ExpectedViolation = null)
+    string[] Outputs, VerificationDriver? Driver = null, TlcViolation? ExpectedViolation = null,
+    string? OraclePrefix = null)
 {
     internal bool IsAlloy => Module.EndsWith(".als", StringComparison.Ordinal);
 
@@ -78,6 +79,9 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
              violation.Category is not ("invariant" or "temporal") ||
              string.IsNullOrWhiteSpace(violation.Property)))
             throw new InvalidDataException("Unresolved expected TLC violation.");
+        if (OraclePrefix is { } prefix && (Kind != VerificationKind.OracleConformance ||
+            string.IsNullOrWhiteSpace(prefix) || prefix.IndexOfAny(['|', '\r', '\n']) >= 0))
+            throw new InvalidDataException("Invalid TLC oracle prefix.");
         if ((Kind == VerificationKind.ModelCheck) != (Driver is null))
             throw new InvalidDataException("Unresolved verification driver.");
         if (Driver is not null)
@@ -100,7 +104,7 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
     internal bool SameOperation(VerificationOperation? other) => other is not null &&
         Kind == other.Kind && Producer == other.Producer && Module == other.Module &&
         Configuration == other.Configuration && Driver == other.Driver &&
-        ExpectedViolation == other.ExpectedViolation &&
+        ExpectedViolation == other.ExpectedViolation && OraclePrefix == other.OraclePrefix &&
         Inputs.SequenceEqual(other.Inputs) && ExpectedCases.SequenceEqual(other.ExpectedCases) &&
         Outputs.SequenceEqual(other.Outputs);
 }

@@ -408,7 +408,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.NuGetReleaseTests.OfficialNuGetAnchorGateAgreesWithIndependentAvailabilityModel",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-AVAIL"
       }
     },
     {
@@ -471,7 +472,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.AdoptedJoinConformanceTests.AdoptedJoinMatchesAllCandidateOracleObservations",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-UNIT-JOIN"
       }
     },
     {
@@ -586,7 +588,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.AdoptedSelectionTests.AdoptedSelectionAgreesWithComponentPlan",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-UNIT-SELECT"
       }
     },
     {
@@ -629,7 +632,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.GroupJoinConformanceTests.NodeMatrixJoinAgreesWithComponentVerdict",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-CI"
       }
     },
     {
@@ -672,7 +676,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Repository.PythonFactsAssemblerTests.PairedPythonWorkspaceSelectionAgreesWithComponentPlan",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-SELECT"
       }
     },
     {
@@ -741,7 +746,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.RubyReleaseTests.OfficialAnchorCompletionAgreesWithDualPortModel",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-ANCHOR-COMPLETE"
       }
     },
     {
@@ -767,7 +773,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.PythonReleaseTests.PythonCallerAgreesWithPublicationWindow",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-WINDOW"
       }
     },
     {
@@ -800,7 +807,8 @@
           "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
           "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.RubyReleaseTests.OfficialRubyGateAgreesWithSealedVerifierReadReceipts",
           "minimumCases": 1
-        }
+        },
+        "oraclePrefix": "WD-GATE"
       }
     },
     {

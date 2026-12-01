@@ -151,8 +151,8 @@ internal static class VerificationExecution
             {
                 string oracle = Path.Combine(evidence, "oracle");
                 Directory.CreateDirectory(oracle);
-                WriteOracleRows(tlc.Stdout, operation.ExpectedCases, Path.Combine(oracle,
-                    Path.GetFileNameWithoutExtension(config) + ".txt"));
+                WriteOracleRows(tlc.Stdout, operation.ExpectedCases, operation.OraclePrefix,
+                    Path.Combine(oracle, Path.GetFileNameWithoutExtension(config) + ".txt"));
                 environment["WORKFLOW_DELIVERY_TLC_ORACLES"] = oracle;
             }
             else if (operation.ExpectedCases.Length != 1)
@@ -241,9 +241,9 @@ internal static class VerificationExecution
             _ => CheckStatus.Failed,
         }, message + " " + NativeDiagnostic.Describe(result, includeStdout: true));
 
-    internal static void WriteOracleRows(string stdout, string[] expectedCases, string path)
+    private static void WriteOracleRows(string stdout, string[] expectedCases, string? prefix,
+        string path)
     {
-        string? prefix = null;
         var rows = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (string line in Lines(stdout))
         {
@@ -253,9 +253,11 @@ internal static class VerificationExecution
             if (fields is not [var marker, var name, var evidence] || evidence.Length == 0)
                 continue;
             prefix ??= marker;
-            if (prefix.Length == 0 || prefix != marker || value.Contains('\n') ||
-                value.Contains('\r') || !rows.TryAdd(name, name + "|" + evidence))
-                throw new InvalidDataException("TLC emitted conflicting or repeated oracle rows.");
+            if (prefix.Length == 0 || prefix != marker)
+                throw new InvalidDataException("TLC emitted an unexpected oracle prefix.");
+            if (value.Contains('\n') || value.Contains('\r') ||
+                !rows.TryAdd(name, name + "|" + evidence))
+                throw new InvalidDataException("TLC emitted malformed or repeated oracle rows.");
         }
         RequireCases(rows.Keys, expectedCases);
         File.WriteAllLines(path, rows.Values, StrictJson.Utf8);
