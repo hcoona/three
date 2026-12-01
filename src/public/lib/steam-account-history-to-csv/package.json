@@ -34,7 +34,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
-    "@wxt-dev/auto-icons": "^1.1.1",
+    "@wxt-dev/auto-icons": "^2.0.0",
     "nerdbank-gitversioning": "catalog:",
     "typescript": "catalog:",
     "wxt": "^0.21.0"
