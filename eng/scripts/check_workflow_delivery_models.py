@@ -184,6 +184,7 @@ HANDOFF_PROJECTIONS = {
     "CiAdoptedSelectionOracle": (
         "WD-UNIT-SELECT",
         5,
+        {"selective", "full", "unresolved"},
         {
             f"{mode}:{adoption}:{path}"
             for mode in ("selective", "full")
@@ -206,6 +207,7 @@ HANDOFF_PROJECTIONS = {
     "CiAdoptedJoinOracle": (
         "WD-UNIT-JOIN",
         2,
+        {"pass", "reject"},
         {
             f"{plan}:{fault}"
             for plan in ("required", "advisory")
@@ -243,7 +245,7 @@ def _oracle_rows(output: str, prefix: str) -> list[str]:
 
 
 def _check_projection(config: str, output: str) -> tuple[bool, str, str]:
-    prefix, field_count, expected = HANDOFF_PROJECTIONS[config]
+    prefix, field_count, observations, expected = HANDOFF_PROJECTIONS[config]
     try:
         rows = _oracle_rows(output, prefix)
     except json.JSONDecodeError as exc:
@@ -260,12 +262,15 @@ def _check_projection(config: str, output: str) -> tuple[bool, str, str]:
             ),
         )
     for row in rows:
-        if len(row.split("|")) != field_count:
+        fields = row.split("|")
+        if len(fields) != field_count:
             return (
                 False,
                 config,
                 f"{prefix}: expected {field_count} fields in {row!r}",
             )
+        if fields[1] not in observations:
+            return False, config, f"{prefix}: invalid observation in {row!r}"
     return True, f"Checking {config}\nVerified {len(rows)} {prefix} cases.", ""
 
 

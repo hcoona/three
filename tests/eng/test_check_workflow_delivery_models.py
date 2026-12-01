@@ -196,32 +196,45 @@ def test_handoff_rejects_silent_tlc_success(
 
 
 @pytest.mark.parametrize(
-    ("final_row", "accepted"),
+    ("config", "final_row", "accepted"),
     [
-        ("advisory:passed|pass", True),
-        ("required:passed|pass", False),
-        ("other:passed|pass", False),
-        ("advisory:passed", False),
+        ("CiAdoptedJoinOracle", "advisory:passed|pass", True),
+        ("CiAdoptedJoinOracle", "required:passed|pass", False),
+        ("CiAdoptedJoinOracle", "other:passed|pass", False),
+        ("CiAdoptedJoinOracle", "advisory:passed", False),
+        ("CiAdoptedJoinOracle", "advisory:passed|", False),
+        ("CiAdoptedJoinOracle", "advisory:passed|selective", False),
+        ("CiAdoptedSelectionOracle", "selective:none:inert|selective|||", True),
+        ("CiAdoptedSelectionOracle", "selective:none:inert||||", False),
+        ("CiAdoptedSelectionOracle", "selective:none:inert|pass|||", False),
     ],
-    ids=["complete", "repeated", "substituted", "missing-verdict"],
+    ids=[
+        "complete",
+        "repeated",
+        "substituted",
+        "missing-column",
+        "empty-verdict",
+        "invalid-verdict",
+        "empty-work",
+        "empty-scope",
+        "invalid-scope",
+    ],
 )
 def test_handoff_requires_exact_case_ids_and_fields(
-    monkeypatch: pytest.MonkeyPatch, final_row: str, accepted: bool
+    monkeypatch: pytest.MonkeyPatch, config: str, final_row: str, accepted: bool
 ):
-    """Only a complete export with one observation per case is usable."""
+    """Each registered case has one row with a recognized observation."""
     checker = _load_checker()
-    config = "CiAdoptedJoinOracle"
     check = next(item for item in checker.CHECKS if item[1] == config)
     monkeypatch.setattr(checker, "CHECKS", (check,))
-    monkeypatch.setitem(
-        checker.HANDOFF_PROJECTIONS,
-        config,
-        ("WD-UNIT-JOIN", 2, {"required:passed", "advisory:passed"}),
-    )
-    output = "\n".join(
-        json.dumps("WD-UNIT-JOIN|" + row)
-        for row in ("required:passed|pass", final_row)
-    )
+    prefix, _width, _observations, cases = checker.HANDOFF_PROJECTIONS[config]
+    if config == "CiAdoptedJoinOracle":
+        replaced, suffix = "advisory:passed", "|pass"
+    else:
+        replaced, suffix = "selective:none:inert", "|unresolved|||"
+    rows = [case + suffix for case in cases if case != replaced]
+    rows.append(final_row)
+    output = "\n".join(json.dumps(f"{prefix}|{row}") for row in rows)
     monkeypatch.setattr(
         checker,
         "run_tlc",
