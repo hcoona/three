@@ -28,7 +28,8 @@ internal static class PythonRepositoryInputs
         "src/private/app/azureauth-credprovider", "tests/private/app/azureauth-credprovider"];
     internal static PythonInputBinding[] Map(GitRevision revision,
         PythonProjectDependencies[] projects, PythonPytestTargetSet targets,
-        ProjectFacts[] packages) => Map(revision, projects, targets, packages,
+        ProjectFacts[] packages, VerificationInputs? verification = null) =>
+        Map(revision, projects, targets, packages, verification,
             revision.Entries.Select(entry => entry.Path));
 
     internal static SelectionReason[] Pair(PythonFactsEndpoint basis,
@@ -40,7 +41,8 @@ internal static class PythonRepositoryInputs
         PythonFactsEndpoint[] endpoints = [basis, candidate];
         PythonInputBinding[] bindings = endpoints.SelectMany(endpoint => Map(endpoint.Revision,
             endpoint.Projects, PythonPytestTargets.Bind(endpoint.Configuration,
-                endpoint.Revision, endpoint.Projects), endpoint.Packages, changedPaths))
+                endpoint.Revision, endpoint.Projects), endpoint.Packages, endpoint.Verification,
+            changedPaths))
             .ToArray();
         var reasons = new HashSet<SelectionReason>();
         foreach (string path in changedPaths)
@@ -66,7 +68,7 @@ internal static class PythonRepositoryInputs
 
     private static PythonInputBinding[] Map(GitRevision revision,
         PythonProjectDependencies[] projects, PythonPytestTargetSet targets,
-        ProjectFacts[] packages, IEnumerable<string> paths)
+        ProjectFacts[] packages, VerificationInputs? verification, IEnumerable<string> paths)
     {
         if (targets.Revision != revision.Commit)
             throw new InvalidDataException("Foreign Python repository target revision.");
@@ -94,6 +96,10 @@ internal static class PythonRepositoryInputs
         var entries = revision.Entries.ToDictionary(entry => entry.Path,
             StringComparer.Ordinal);
         var inputs = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        // A source-only member observed by an alignment check uses the same frozen
+        // workspace and group caller as an ordinary Python target.
+        if (verification is not null)
+            owners.UnionWith(verification.Units.SelectMany(unit => unit.NativeProjects));
         foreach (string path in Shared.Concat(Preparation))
             foreach (string owner in owners) Add(path, owner);
         foreach (string path in Pytest)

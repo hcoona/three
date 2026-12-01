@@ -116,15 +116,15 @@ internal sealed class PythonRepositoryReader
                 .ToHashSet(StringComparer.Ordinal).SetEquals(packages.Select(package =>
                     package.Directory)))
             throw new InvalidDataException("Adopted Python quality lacks a complete distribution.");
-        PythonInputBinding[] inputs = [.. PythonInputConsumers.Map(checkout.Revision,
-            checkout.Root, native.Projects, native.Passive, versions.ToArray(), quality,
-            native.ConfigurationInputs), .. PythonRepositoryInputs.Map(checkout.Revision,
-                native.Projects, targets, packages.ToArray())];
         token.ThrowIfCancellationRequested();
         VerificationInputs? verification = await selections.BindAsync(targets.Targets.Select(
             target => ("pytest:" + target.Target, target.Member ?? ".")).Concat(packages.Select(
                 package => (package.Id, package.Directory))), token,
             native.Projects.Select(member => (member.Directory, member.Directory)));
+        PythonInputBinding[] inputs = [.. PythonInputConsumers.Map(checkout.Revision,
+            checkout.Root, native.Projects, native.Passive, versions.ToArray(), quality,
+            native.ConfigurationInputs), .. PythonRepositoryInputs.Map(checkout.Revision,
+                native.Projects, targets, packages.ToArray(), verification)];
         return new(new(checkout.Revision, native.Projects, configuration, request.Operation,
             packages.ToArray(), inputs, verification), native, targets);
     }

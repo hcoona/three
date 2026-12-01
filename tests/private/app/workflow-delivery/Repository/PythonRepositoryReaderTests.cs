@@ -48,7 +48,6 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
         const string member = "src/b";
         const string suite = "pytest:src/c/tests";
         const string model = "models/Package.tla";
-        const string preset = "python/verified-member-v1";
         var native = new CheckKey(suite, PythonPytestChecks.Kind, "python-3.14");
         var formal = new CheckKey(alignment ? suite : member, alignment ? "oracle" : "model",
             "linux");
@@ -59,34 +58,12 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
         var registration = new VerificationPreset(null, [new(formal, "ubuntu-latest", true, [],
             alignment ? [suite, member] : [], operation)]);
         using var repo = await GitFixture.CreateAsync(context.CancellationToken);
-        await Fixture.StageAsync(repo);
-        await repo.RemoveAsync(UnitPath);
-        await repo.RemoveAsync(QualityPath);
-        await repo.SetAsync("src/b/source.py");
-        await repo.SetAsync((alignment ? "src/c" : member) + "/workflow-delivery.quality.yml",
-            Fixture.Quality.Replace(PythonPackageChecks.Preset, preset, StringComparison.Ordinal));
-        await repo.SetAsync("src/private/app/workflow-delivery/Repository/verification-presets/" +
-            preset + ".json", JsonSerializer.Serialize(registration,
-                TransferJson.Default.VerificationPreset));
-        foreach (string path in new[] { model, "models/Package.cfg", "drivers/observe.py",
-            "eng/scripts/tla.py" })
-            await repo.SetAsync(path);
-        foreach (string path in new[] { "mise.toml", "mise.lock",
-            "eng/scripts/locked_tool_versions.py" })
-            await repo.SetAsync(path, await File.ReadAllTextAsync(
-                Path.Combine(RepositoryToolSelection.SourceRoot, path), context.CancellationToken));
+        await StageMemberVerificationAsync(repo, alignment ? "src/c" : member, registration);
         string head = await repo.CommitAsync();
         await repo.GitAsync("reset", "--hard", head);
         GitRevision revision = await new GitReader(repo.Directory).ReadAsync(head,
             context.CancellationToken);
-        using var fixture = Fixture.Shared(repo.Directory, revision);
-        // B consumes A. The separate C suite has no native dependency on either.
-        fixture.Native = fixture.Native with
-        {
-            Projects = fixture.Native.Projects.Select(project =>
-            project.Directory == "src/c" ? project with { Ordinary = [] } : project).ToArray()
-        };
-        PythonRevisionInputs endpoint = await fixture.ReadAsync(context.CancellationToken);
+        PythonRevisionInputs endpoint = await ReadMemberVerificationAsync(repo, revision);
 
         Assert.IsEmpty(endpoint.Facts.Packages);
         Assert.AreEqual("src/c/tests", Assert.ContainsSingle(endpoint.Targets.Targets).Target);
@@ -111,6 +88,94 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
             endpoint, new(revision, revision, paths), full);
         static CheckKey[] Keys(CiPlan plan) =>
             plan.Checks.Select(check => check.Work.Key).ToArray();
+    }
+
+    [TestMethod]
+    [DataRow("src/private/app/workflow-delivery/CI/Callers/PythonCiCaller.cs", true)]
+    [DataRow("uv.lock", true)]
+    [DataRow(".python-version", true)]
+    [DataRow("src/private/app/workflow-delivery/CI/Callers/LocalPythonCiCaller.cs", false)]
+    public async Task SourceOnlyMemberOracleFollowsSharedInputsAndKeepsPytestOnlyCallerScoped(
+        string path, bool sharedInput)
+    {
+        const string member = "src/b";
+        const string suite = "pytest:src/c/tests";
+        CancellationToken token = context.CancellationToken;
+        var oracle = new CheckKey(member, "oracle", "linux");
+        var pytest = new CheckKey(suite, PythonPytestChecks.Kind, "python-3.14");
+        var operation = new VerificationOperation(VerificationKind.OracleConformance, "models",
+            "models/Package.tla", "models/Package.cfg", [], ["positive"], ["report.json"],
+            new("python", "drivers/observe.py", "positive", 1));
+        using var repo = await GitFixture.CreateAsync(token);
+        await StageMemberVerificationAsync(repo, member, new(null,
+            [new(oracle, "ubuntu-latest", true, [], [member], operation)]));
+        string original = await File.ReadAllTextAsync(Path.Combine(
+            RepositoryToolSelection.SourceRoot, path), token);
+        await repo.SetAsync(path, original);
+        string basis = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", basis);
+        var git = new GitReader(repo.Directory);
+        PythonRevisionInputs before = await ReadMemberVerificationAsync(repo,
+            await git.ReadAsync(basis, token));
+        await repo.SetAsync(path, original + "\n");
+        string candidate = await repo.CommitAsync(basis);
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitComparison comparison = await git.CompareAsync(basis, candidate, token);
+        PythonRevisionInputs after = await ReadMemberVerificationAsync(repo, comparison.Candidate);
+
+        Assert.AreEqual(path, Assert.ContainsSingle(comparison.ChangedPaths));
+        CiPlan plan = PythonGroupPlanning.Plan(before, after, comparison, false);
+        CheckKey[] expected = sharedInput ? [pytest, oracle] : [pytest];
+        CollectionAssert.AreEquivalent(expected, plan.Checks.Select(check => check.Work.Key)
+            .ToArray(), path);
+        SelectionReason[] suiteReasons = [new(path, basis, suite), new(path, candidate, suite)];
+        SelectionReason[] memberReasons = [new(path, basis, member), new(path, candidate, member)];
+        CollectionAssert.AreEquivalent(suiteReasons, plan.Checks.Single(check =>
+            check.Work.Key == pytest).Reasons);
+        if (sharedInput)
+            CollectionAssert.AreEquivalent(memberReasons, plan.Checks.Single(check =>
+                check.Work.Key == oracle).Reasons);
+        string[] owners = sharedInput ? [suite, member] : [suite];
+        foreach (PythonRevisionInputs endpoint in new[] { before, after })
+            CollectionAssert.AreEquivalent(owners, endpoint.Facts.Inputs.Where(input =>
+                input.Path == path).SelectMany(input => input.Owners).ToArray());
+        SelectionReason[] paired = sharedInput ? [.. suiteReasons, .. memberReasons] : suiteReasons;
+        CollectionAssert.AreEquivalent(paired, PythonRepositoryInputs.Pair(before.Facts,
+            after.Facts, comparison.ChangedPaths));
+    }
+
+    private async Task StageMemberVerificationAsync(GitFixture repo, string directory,
+        VerificationPreset registration)
+    {
+        const string preset = "python/verified-member-v1";
+        await Fixture.StageAsync(repo);
+        await repo.RemoveAsync(UnitPath);
+        await repo.RemoveAsync(QualityPath);
+        await repo.SetAsync("src/b/source.py");
+        await repo.SetAsync(directory + "/workflow-delivery.quality.yml",
+            Fixture.Quality.Replace(PythonPackageChecks.Preset, preset, StringComparison.Ordinal));
+        await repo.SetAsync(VerificationPreset.RegistrationPath(preset),
+            JsonSerializer.Serialize(registration, TransferJson.Default.VerificationPreset));
+        foreach (string path in new[] { "models/Package.tla", "models/Package.cfg",
+            "drivers/observe.py", "eng/scripts/tla.py" })
+            await repo.SetAsync(path);
+        foreach (string path in new[] { "mise.toml", "mise.lock",
+            "eng/scripts/locked_tool_versions.py" })
+            await repo.SetAsync(path, await File.ReadAllTextAsync(
+                Path.Combine(RepositoryToolSelection.SourceRoot, path), context.CancellationToken));
+    }
+
+    private async Task<PythonRevisionInputs> ReadMemberVerificationAsync(GitFixture repo,
+        GitRevision revision)
+    {
+        using var fixture = Fixture.Shared(repo.Directory, revision);
+        // B consumes A. The separate C suite has no native dependency on either.
+        fixture.Native = fixture.Native with
+        {
+            Projects = fixture.Native.Projects.Select(project =>
+            project.Directory == "src/c" ? project with { Ordinary = [] } : project).ToArray()
+        };
+        return await fixture.ReadAsync(context.CancellationToken);
     }
 
     [TestMethod]

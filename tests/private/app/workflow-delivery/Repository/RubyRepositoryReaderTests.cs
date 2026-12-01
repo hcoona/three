@@ -135,6 +135,7 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
         string owner = "ruby:" + directory;
         string source = directory + "/lib/adapter.rb";
         const string helper = "src/private/app/workflow-delivery/Native/Ruby/facts.rb";
+        const string caller = "src/private/app/workflow-delivery/CI/Callers/RubyCiCaller.cs";
         const string evaluated = "shared/dependencies.rb";
         const string model = "models/Shared.tla";
         var key = new CheckKey(owner, alignment ? "oracle" : "model", "linux");
@@ -167,14 +168,18 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
             """);
         await repo.SetAsync(source, "original source");
         await repo.SetAsync(helper, "original helper");
+        string callerSource = await File.ReadAllTextAsync(
+            Path.Combine(RepositoryToolSelection.SourceRoot, caller), context.CancellationToken);
+        await repo.SetAsync(caller, callerSource);
         await repo.SetAsync(evaluated, "original dependency");
         await repo.SetAsync("drivers/observe.py");
         await StageModelAsync(repo, preset);
         GitMaterialization basis = await BindAsync(repo);
         RubyRevisionInputs before = await ReadAsync(basis);
 
-        string[] edits = nested ? [model] : [source, helper, evaluated];
-        foreach (string path in edits) await repo.SetAsync(path, "updated input");
+        string[] edits = nested ? [model] : [source, helper, evaluated, caller];
+        foreach (string path in edits)
+            await repo.SetAsync(path, path == caller ? callerSource + "\n" : "updated input");
         string head = await repo.CommitAsync(basis.Revision.Commit);
         await repo.GitAsync("reset", "--hard", head);
         GitComparison comparison = await new GitReader(repo.Directory).CompareAsync(
@@ -197,7 +202,7 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
             CiPlan plan = CiPlanner.Plan(selected.Request, selected.PairedReasons);
             if (alignment || nested)
             {
-                PlannedCheck check = Assert.ContainsSingle(plan.Checks);
+                PlannedCheck check = Assert.ContainsSingle(plan.Checks, path);
                 Assert.AreEqual(key, check.Work.Key);
                 CollectionAssert.AreEquivalent(new[] { new SelectionReason(path,
                     basis.Revision.Commit, owner), new SelectionReason(path, head, owner) },

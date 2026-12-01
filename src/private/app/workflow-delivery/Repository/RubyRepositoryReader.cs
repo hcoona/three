@@ -135,14 +135,6 @@ internal static class RubyRepositoryReader
             operationInputs.Add(new(selection.SourcePath, [id]));
             AddBundleInputs(bundle.Directory, id);
         }
-        string[] consumers = owners.Select(owner => owner.Id).ToArray();
-        foreach (string path in CallerSources)
-        {
-            GitEntry? entry = checkout.Revision.Entries.SingleOrDefault(value =>
-                value.Path == path);
-            if (entry is not null) RubyRepositoryInventory.RequireFile(entry);
-            operationInputs.Add(new(path, consumers));
-        }
         token.ThrowIfCancellationRequested();
         // Removing a quality declaration leaves the native gem or bundle in the inventory.
         // Its former catalog entry must not prevent another owner from retaining the preset.
@@ -160,6 +152,14 @@ internal static class RubyRepositoryReader
                 owners.Add(owner with { ReleaseUnit = unit?.Id });
                 AddBundleInputs(owner.Directory, owner.Id);
             }
+        }
+        string[] consumers = owners.Select(owner => owner.Id).ToArray();
+        foreach (string path in CallerSources)
+        {
+            GitEntry? entry = checkout.Revision.Entries.SingleOrDefault(value =>
+                value.Path == path);
+            if (entry is not null) RubyRepositoryInventory.RequireFile(entry);
+            operationInputs.Add(new(path, consumers));
         }
         return new(new(checkout.Revision, inputs, owners.ToArray(), operationInputs.ToArray(),
             verification), sources, bundles.ToArray(), units.ToArray());
