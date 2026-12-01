@@ -625,7 +625,7 @@ jobs:
 
   azureauth-foundation-artifacts:
     name: AzureAuth Foundation Artifact (${{ matrix.build-os }} build, ${{ matrix.target-os }} target, ${{ matrix.target-rid }})
-    runs-on: ${{ matrix.build-runner }}
+    runs-on: ${{ needs.scope.result == 'success' && needs.scope.outputs.azureauth == 'true' && matrix.build-runner || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
