@@ -610,3 +610,56 @@ def test_w8_arm_a_recorded_transition_scores_without_gpu_score_stack() -> None:
     )
     assert resolved[0] == [-0.25, -0.1, 0.0]
     assert resolved[1] == [-0.5, -0.4, -0.3]
+
+
+def test_w8_sequence_token_logprobs_chunked_gradient_parity() -> None:
+    """Verify >256-token partial-chunk forward & backward parity vs fp32."""
+    torch_mod = pytest.importorskip("torch")
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from sheet_music_omr.training.w8_worker import (  # noqa: PLC0415
+        _sequence_token_logprobs,
+    )
+
+    torch_mod.manual_seed(7)
+    # 5 prompt tokens + 300 generated tokens (>256 with partial 44-token tail)
+    base_logits = torch_mod.randn(1, 305, 96, dtype=torch_mod.bfloat16)
+    gen_ids = [int(t) for t in torch_mod.randint(0, 96, (300,)).tolist()]
+    weights = torch_mod.randn(300, dtype=torch_mod.float32)
+
+    x_ref = base_logits.clone().requires_grad_()
+    tgt_t = torch_mod.tensor(gen_ids, dtype=torch_mod.long)
+    lp_ref = (
+        torch_mod.nn.functional.log_softmax(x_ref[0, 4:304, :].float(), dim=-1)
+        .gather(-1, tgt_t.unsqueeze(-1))
+        .squeeze(-1)
+    )
+    (lp_ref * weights).sum().backward()
+
+    x_chk = base_logits.clone().requires_grad_()
+
+    class _StubModel:
+        def __call__(self, **_kwargs: object) -> object:
+            return SimpleNamespace(logits=x_chk)
+
+    p_batch = {
+        "input_ids": torch_mod.zeros((1, 5), dtype=torch_mod.long),
+        "attention_mask": torch_mod.ones((1, 5), dtype=torch_mod.long),
+    }
+    lp_chk = _sequence_token_logprobs(
+        _StubModel(), p_batch, gen_ids, grad_enabled=True
+    )
+    (lp_chk * weights).sum().backward()
+
+    assert torch_mod.allclose(lp_ref, lp_chk, atol=1e-6)
+    assert x_ref.grad is not None
+    assert x_chk.grad is not None
+    assert torch_mod.allclose(
+        x_ref.grad.float(), x_chk.grad.float(), atol=1e-4, rtol=1e-3
+    )
+    assert torch_mod.equal(
+        x_chk.grad[:, :4, :], torch_mod.zeros_like(x_chk.grad[:, :4, :])
+    )
+    assert torch_mod.equal(
+        x_chk.grad[:, 304:, :], torch_mod.zeros_like(x_chk.grad[:, 304:, :])
+    )
