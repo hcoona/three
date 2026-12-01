@@ -3,7 +3,8 @@ using WorkflowDelivery.Platform;
 
 namespace WorkflowDelivery.Repository;
 
-internal sealed record VerificationPreset(string? NativePreset, RegisteredVerification[] Checks)
+internal sealed record VerificationPreset(string? NativePreset, RegisteredVerification[] Checks,
+    bool NuGetPreparation = false)
 {
     internal static string RegistrationPath(string preset) =>
         $"src/private/app/workflow-delivery/Repository/verification-presets/{preset}.json";
@@ -74,6 +75,9 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         checkout.ReadOptionalTextAsync);
     private readonly Dictionary<string, QualitySelection> adoptions = new(StringComparer.Ordinal);
 
+    internal bool RequiresNuGetPreparation => adoptions.Values.Any(
+        selection => selection.Verification?.NuGetPreparation == true);
+
     internal async Task<QualitySelection?> ReadAsync(string directory, string ecosystem,
         CancellationToken token)
     {
@@ -88,7 +92,8 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
 
     internal async Task<VerificationInputs?> BindAsync(
         IEnumerable<(string Id, string Directory)> owners, CancellationToken token,
-        IEnumerable<(string Id, string Directory)>? additionalSubjects = null)
+        IEnumerable<(string Id, string Directory)>? additionalSubjects = null,
+        RegisteredVerification[]? nugetPreparation = null)
     {
         if (adoptions.Count == 0) return null;
         var directories = owners.ToDictionary(owner => owner.Id, owner => owner.Directory,
@@ -107,7 +112,9 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         var definitions = new List<(string Preset, RegisteredVerification Check)>();
         var keys = new HashSet<CheckKey>();
         foreach (QualitySelection selection in adoptions.Values.DistinctBy(item => item.Preset))
-            foreach (RegisteredVerification check in selection.Verification!.Checks)
+            foreach (RegisteredVerification check in selection.Verification!.Checks.Concat(
+                selection.Verification.NuGetPreparation ? nugetPreparation ??
+                    throw new InvalidDataException("NuGet preparation requires .NET release facts.") : []))
             {
                 token.ThrowIfCancellationRequested();
                 ImpactPlanner.ValidateKey(check.Key);
