@@ -43,6 +43,7 @@ from sheet_music_omr.training.w8_worker import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 
@@ -662,4 +663,248 @@ def test_w8_sequence_token_logprobs_chunked_gradient_parity() -> None:
     )
     assert torch_mod.equal(
         x_chk.grad[:, 304:, :], torch_mod.zeros_like(x_chk.grad[:, 304:, :])
+    )
+
+
+def test_w8_irreversible_cap_prefix_and_cap_aware_stopper(  # noqa: C901, PLR0915
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exercise beam and sample cap-stopper LogitsProcessors end-to-end."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from sheet_music_omr.training import (  # noqa: PLC0415
+        slice_b_worker,
+        w8_worker,
+    )
+    from sheet_music_omr.training.models import _MeasureBudget  # noqa: PLC0415
+    from sheet_music_omr.training.slice_b_ledgers import (  # noqa: PLC0415
+        W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
+    )
+    from sheet_music_omr.training.slice_b_worker import (  # noqa: PLC0415
+        _IncrementalBpeDecoder,
+        _is_arm_a_prefix_irreversibly_capped,
+        _make_arm_a_score_recorder,
+    )
+    from sheet_music_omr.training.w8_worker import (  # noqa: PLC0415
+        _make_sample_cap_stopper,
+    )
+
+    assert W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS == 300.0  # noqa: PLR2004
+
+    class _Tok:
+        def decode(
+            self, ids: list[int], *, clean_up_tokenization_spaces: bool = False
+        ) -> str:
+            del clean_up_tokenization_spaces
+            mp = {1: "m 1\n", 2: "C4/4 ", 3: "\nm", 4: " 2\n", 5: ""}
+            return "".join(mp.get(i, "x") for i in ids)
+
+    import builtins  # noqa: PLC0415
+
+    class _Mat:
+        def __init__(self, rows: Sequence[Sequence[builtins.float]]) -> None:
+            self.rows: list[list[builtins.float]] = [
+                [
+                    builtins.float(v) if isinstance(v, builtins.float) else v
+                    for v in r
+                ]
+                for r in rows
+            ]
+            self.shape = (len(self.rows), len(self.rows[0]) if self.rows else 0)
+
+        def float(self) -> _Mat:
+            return _Mat([[builtins.float(v) for v in r] for r in self.rows])
+
+        def clone(self) -> _Mat:
+            return _Mat([list(r) for r in self.rows])
+
+        def cpu(self) -> _Mat:
+            return self
+
+        def tolist(self) -> list[list[builtins.float]]:
+            return self.rows
+
+        def squeeze(self, _dim: int) -> SimpleNamespace:
+            flat = [r[0] for r in self.rows]
+            return SimpleNamespace(
+                cpu=lambda: SimpleNamespace(tolist=lambda: flat)
+            )
+
+        def gather(self, _dim: int, idx: _Mat) -> _Mat:
+            return _Mat(
+                [
+                    [self.rows[b][int(idx.rows[b][0])]]
+                    for b in range(len(self.rows))
+                ]
+            )
+
+        def item(self) -> builtins.float:
+            return builtins.float(self.rows[0][0])
+
+        def __getitem__(self, key: object) -> _Mat:
+            if isinstance(key, tuple):
+                r_k, c_k = key
+                if isinstance(r_k, slice) and isinstance(c_k, slice):
+                    return _Mat([r[c_k] for r in self.rows[r_k]])
+                if isinstance(r_k, int) and isinstance(c_k, int):
+                    return _Mat([[self.rows[r_k][c_k]]])
+            msg = f"unsupported key: {key!r}"
+            raise KeyError(msg)
+
+        def __setitem__(self, key: object, val: builtins.float) -> None:
+            if isinstance(key, tuple):
+                r_k, c_k = key
+                if isinstance(r_k, slice) and isinstance(c_k, int):
+                    for r in self.rows[r_k]:
+                        r[c_k] = val
+                    return
+                if isinstance(r_k, int) and isinstance(c_k, slice):
+                    self.rows[r_k][c_k] = [val] * len(self.rows[r_k][c_k])
+                    return
+                if isinstance(r_k, int) and isinstance(c_k, int):
+                    self.rows[r_k][c_k] = val
+                    return
+            msg = f"unsupported setitem: {key!r}"
+            raise KeyError(msg)
+
+    class _StubTorch:
+        class nn:  # noqa: N801
+            class functional:  # noqa: N801
+                @staticmethod
+                def log_softmax(x: _Mat, dim: int = -1) -> _Mat:
+                    del dim
+                    return x.clone()
+
+        @staticmethod
+        def topk(x: _Mat, k: int, dim: int = -1) -> tuple[_Mat, _Mat]:
+            del dim
+            v_rows: list[list[float | int]] = []
+            i_rows: list[list[float | int]] = []
+            for r in x.rows:
+                ranked = sorted(enumerate(r), key=lambda iv: -float(iv[1]))[:k]
+                i_rows.append([i for i, _ in ranked])
+                v_rows.append([v for _, v in ranked])
+            return _Mat(v_rows), _Mat(i_rows)
+
+        @staticmethod
+        def argmax(x: _Mat, dim: int = -1, *, keepdim: bool = False) -> _Mat:
+            del dim, keepdim
+            return _Mat(
+                [
+                    [max(range(len(r)), key=lambda i: float(r[i]))]
+                    for r in x.rows
+                ]
+            )
+
+        @staticmethod
+        def full_like(x: _Mat, fill: float) -> _Mat:
+            return _Mat([[fill] * x.shape[1] for _ in range(x.shape[0])])
+
+    class _StubLP:
+        pass
+
+    stub_tr = SimpleNamespace(
+        LogitsProcessor=_StubLP,
+        LogitsProcessorList=list,
+    )
+    monkeypatch.setattr(
+        slice_b_worker,
+        "import_module",
+        lambda n: stub_tr if n == "transformers" else __import__(n),
+    )
+    monkeypatch.setattr(
+        w8_worker,
+        "import_module",
+        lambda n: stub_tr if n == "transformers" else __import__(n),
+    )
+
+    tok = _Tok()
+    cache: dict[int, str] = {}
+    assert _is_arm_a_prefix_irreversibly_capped(
+        [1, 2, 2, 2, 2, 2, 2],
+        tok,
+        cache,
+        pad_id=5,
+        eos_set={5},
+        carry_measure_tokens=0,
+        max_measure_tokens=5,
+        max_system_tokens=32,
+    )
+    assert not _is_arm_a_prefix_irreversibly_capped(
+        [1, 2, 2, 2, 3, 4, 2, 2, 2],
+        tok,
+        cache,
+        pad_id=5,
+        eos_set={5},
+        carry_measure_tokens=0,
+        max_measure_tokens=5,
+        max_system_tokens=32,
+    )
+
+    # 1. Beam LogitsProcessor: mixed vs all-capped at g_len == 16 (prompt_len=2)
+    kw_beam, _ = _make_arm_a_score_recorder(
+        _StubTorch,
+        keep_k=4,
+        tok=tok,
+        prompt_len=2,
+        pad_id=5,
+        eos_list=[5],
+        carry_measure_tokens=0,
+        max_measure_tokens=5,
+        max_system_tokens=32,
+    )
+    beam_proc = kw_beam["logits_processor"][0]
+    capped_16 = [90, 91, 1, *([2] * 15)]
+    uncapped_16 = [90, 91, 1, 2, 2, 3, 4, 2, 2, 3, 4, 2, 2, 3, 4, 2, 2, 3]
+    orig_scores = _Mat([[-0.5, -0.2, -0.1, -0.8, -0.9, -2.0]] * 2)
+
+    # Mixed beams: uncapped beam must continue without forced EOS
+    mixed_out = beam_proc(_Mat([capped_16, uncapped_16]), orig_scores)
+    assert mixed_out is orig_scores
+
+    # All-capped beams: forces EOS (-1e5 vs -1e8), which is strictly below any
+    # earlier completed valid EOS hypothesis (e.g. -0.4/tok) so valid wins!
+    capped_out = beam_proc(_Mat([capped_16, capped_16]), orig_scores)
+    assert capped_out is not orig_scores
+    assert capped_out.rows[0][5] == -1e5  # noqa: PLR2004
+    assert capped_out.rows[0][2] == -1e8  # noqa: PLR2004
+    valid_eos_beam_score = -2.4 / 6
+    forced_capped_beam_score = (-1.5 + -1e5) / 17
+    assert valid_eos_beam_score > forced_capped_beam_score
+
+    # 2. Sampling LogitsProcessor: stops ONLY capped row; preserves kept_ids
+    kw_samp = _make_sample_cap_stopper(
+        tok,
+        prompt_len=2,
+        pad_id=5,
+        eos_list=[5],
+        max_measure_tokens=5,
+        max_system_tokens=32,
+    )
+    samp_proc = kw_samp["logits_processor"][0]
+    done_eos_16 = [90, 91, 1, 2, 5, *([5] * 13)]
+    s3 = _Mat([[-0.3, -0.2, -0.1, -0.4, -0.5, -1.5] for _ in range(3)])
+    s_out = samp_proc(_Mat([capped_16, uncapped_16, done_eos_16]), s3)
+    assert s_out.rows[0][5] == 0.0
+    assert s_out.rows[0][2] == -1e8  # noqa: PLR2004
+    assert s_out.rows[1] == s3.rows[1]
+    assert s_out.rows[2] == s3.rows[2]
+
+    # Retained training prefix stops at measure-cap break, unaffected by EOS
+    def _retained_prefix(raw_seq: list[int]) -> list[int]:
+        kept: list[int] = []
+        dec = _IncrementalBpeDecoder(tok)
+        mb = _MeasureBudget(0)
+        for tid in raw_seq:
+            if tid == 5:  # noqa: PLR2004
+                kept.append(tid)
+                break
+            kept.append(tid)
+            p = dec.push(tid)
+            if not mb.advance(p, len(kept), 5):
+                break
+        return kept
+
+    assert _retained_prefix([*capped_16[2:], 2, 2, 2]) == _retained_prefix(
+        [*capped_16[2:], 5]
     )

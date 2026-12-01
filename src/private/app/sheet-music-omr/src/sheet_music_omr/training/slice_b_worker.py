@@ -354,12 +354,55 @@ def _decode_bpe_ids_to_pieces(tok: Any, token_ids: Sequence[int]) -> list[str]: 
     return pieces
 
 
-def _make_arm_a_score_recorder(
+def _is_arm_a_prefix_irreversibly_capped(  # noqa: PLR0913
+    seq_ids: Sequence[int],
+    tok: Any,  # noqa: ANN401
+    single_cache: dict[int, str],
+    *,
+    pad_id: int,
+    eos_set: set[int],
+    carry_measure_tokens: int,
+    max_measure_tokens: int,
+    max_system_tokens: int,
+) -> bool:
+    """Return True iff every continuation of seq_ids is length-capped."""
+    inc_dec = _IncrementalBpeDecoder(tok, single_cache)
+    mb = _MeasureBudget(carry_measure_tokens)
+    piece_count = 0
+    for step_i, tid in enumerate(seq_ids):
+        if tid in eos_set:
+            return not mb.can_end(max_measure_tokens)
+        if tid == pad_id and step_i > 0:
+            continue
+        piece = inc_dec.push(int(tid))
+        piece_count += 1
+        if piece_count > max_system_tokens or not mb.advance(
+            piece, piece_count, max_measure_tokens
+        ):
+            return True
+    return False
+
+
+def _make_arm_a_score_recorder(  # noqa: PLR0913
     torch: Any,  # noqa: ANN401
     *,
     keep_k: int,
+    tok: Any = None,  # noqa: ANN401
+    prompt_len: int = 0,
+    pad_id: int = 0,
+    eos_list: Sequence[int] = (),
+    carry_measure_tokens: int = 0,
+    max_measure_tokens: int = MAX_MEASURE_TOKENS,
+    max_system_tokens: int = MAX_SYSTEM_TOKENS,
 ) -> tuple[dict[str, Any], list[list[tuple[dict[int, float], float]]]]:
-    """Record per-step top-k + argmax log-probs on CPU (0 GiB GPU stack)."""
+    """Record CPU top-k/argmax scores and cap-aware halt all-capped loops.
+
+    When every live beam in ``input_ids`` has irreversibly exceeded
+    ``max_measure_tokens``, forcing a penalized EOS (``-1e5`` vs ``-1e8``)
+    terminates dead single-measure loops within ``300 s`` while intentionally
+    preserving any earlier completed valid EOS hypothesis over length-capped
+    continuations (matching ``_generate_arm_b_beams``).
+    """
     recorded_steps: list[list[tuple[dict[int, float], float]]] = []
     try:
         tr_mod = import_module("transformers")
@@ -369,6 +412,8 @@ def _make_arm_a_score_recorder(
     lp_list_cls = getattr(tr_mod, "LogitsProcessorList", None)
     if lp_base is None or lp_list_cls is None:
         return {"output_scores": True}, recorded_steps
+    eos_set = set(eos_list)
+    single_cache: dict[int, str] = {}
 
     class _TopKScoreRecorder(lp_base):  # type: ignore[misc, valid-type]
         def __call__(
@@ -376,25 +421,52 @@ def _make_arm_a_score_recorder(
             input_ids: Any,  # noqa: ANN401
             scores: Any,  # noqa: ANN401
         ) -> Any:  # noqa: ANN401
-            del input_ids
             lp = torch.nn.functional.log_softmax(scores.float(), dim=-1)
             k = min(int(lp.shape[-1]), keep_k)
             vals, ids = torch.topk(lp, k=k, dim=-1)
             amax_ids = torch.argmax(scores, dim=-1, keepdim=True)
             amax_vals = lp.gather(-1, amax_ids)
             step_rows: list[tuple[dict[int, float], float]] = []
-            for i_row, v_row, a_i, a_v in zip(
-                ids.cpu().tolist(),
-                vals.cpu().tolist(),
-                amax_ids.squeeze(-1).cpu().tolist(),
-                amax_vals.squeeze(-1).cpu().tolist(),
-                strict=True,
+            for b_i, (i_row, v_row, a_i, a_v) in enumerate(
+                zip(
+                    ids.cpu().tolist(),
+                    vals.cpu().tolist(),
+                    amax_ids.squeeze(-1).cpu().tolist(),
+                    amax_vals.squeeze(-1).cpu().tolist(),
+                    strict=True,
+                )
             ):
                 row_map = dict(zip(i_row, v_row, strict=True))
                 row_map[int(a_i)] = float(a_v)
+                if eos_list:
+                    e0 = int(eos_list[0])
+                    row_map.setdefault(e0, float(lp[b_i, e0].item()))
                 kth_lp = float(v_row[-1]) if v_row else -1e9
                 step_rows.append((row_map, kth_lp))
             recorded_steps.append(step_rows)
+            if tok is not None and eos_list:
+                g_len = int(input_ids.shape[-1]) - prompt_len
+                if (
+                    g_len + carry_measure_tokens > max_measure_tokens
+                    and g_len % 16 == 0
+                ):
+                    rows = input_ids[:, prompt_len:].cpu().tolist()
+                    if rows and all(
+                        _is_arm_a_prefix_irreversibly_capped(
+                            r,
+                            tok,
+                            single_cache,
+                            pad_id=pad_id,
+                            eos_set=eos_set,
+                            carry_measure_tokens=carry_measure_tokens,
+                            max_measure_tokens=max_measure_tokens,
+                            max_system_tokens=max_system_tokens,
+                        )
+                        for r in rows
+                    ):
+                        forced = torch.full_like(scores, -1e8)
+                        forced[:, int(eos_list[0])] = -1e5
+                        return forced
             return scores
 
     return (
@@ -525,7 +597,15 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     keep_k = max(32, (len(eos_list) + 2) * num_beams)
     gen_score_kwargs, recorded_steps = _make_arm_a_score_recorder(
-        torch, keep_k=keep_k
+        torch,
+        keep_k=keep_k,
+        tok=tok,
+        prompt_len=prompt_len,
+        pad_id=pad_id,
+        eos_list=eos_list,
+        carry_measure_tokens=carry_measure_tokens,
+        max_measure_tokens=max_measure_tokens,
+        max_system_tokens=max_system_tokens,
     )
     with torch.inference_mode():
         gen = model.generate(
