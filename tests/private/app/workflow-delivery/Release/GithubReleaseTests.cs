@@ -18,7 +18,7 @@ namespace WorkflowDelivery.Tests.Release;
 // controlled native toolchain, then observation, publication and readback against a
 // controlled GitHub that keeps tags, releases and asset bytes.
 [TestClass]
-public sealed class GithubReleaseTests(TestContext context)
+public sealed partial class GithubReleaseTests(TestContext context)
 {
     private const string Revision = "0123456789abcdef0123456789abcdef01234567";
     private const string Version = "2.0.0-beta.5";
@@ -1477,7 +1477,33 @@ public sealed class GithubReleaseTests(TestContext context)
         internal IReadOnlyCollection<string> Tags => tags.Keys;
         private readonly ScriptedHttpHandler handler;
 
-        internal FakeGithub() => handler = new((request, _, token) => RespondAsync(request, token));
+        internal sealed record Snapshot(long Next, Dictionary<string, string> Tags,
+            Hosted[] Releases);
+        internal List<CapturedWrite> CapturedWrites { get; } = [];
+
+        internal void Restore(Snapshot state)
+        {
+            next = state.Next;
+            foreach (var pair in state.Tags) tags.Add(pair.Key, pair.Value);
+            foreach (Hosted release in state.Releases) releases.Add(release.Tag, release);
+        }
+
+        internal Snapshot Save() => new(next, tags, [.. releases.Values]);
+
+        internal FakeGithub() => handler = new(async (request, _, token) =>
+        {
+            HttpResponseMessage response = await RespondAsync(request, token);
+            if (request.Method == HttpMethod.Post)
+            {
+                string action = request.RequestUri!.Host == "uploads.github.com" ?
+                    "upload" : "create";
+                string target = action == "upload" ?
+                    Uri.UnescapeDataString(request.RequestUri.Query["?name=".Length..]) :
+                    Release?.Tag ?? "";
+                CapturedWrites.Add(new("anchor", action, target, response.IsSuccessStatusCode));
+            }
+            return response;
+        });
 
         internal IReadOnlyList<ScriptedHttpHandler.Request> Requests => handler.Requests;
 

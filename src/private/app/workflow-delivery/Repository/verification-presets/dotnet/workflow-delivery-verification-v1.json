@@ -5,6 +5,50 @@
     {
       "key": {
         "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleaseBoundaryTraceReplay",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [
+        "src/private/app/workflow-delivery/WorkflowDelivery.csproj",
+        "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"
+      ],
+      "operation": {
+        "kind": "BoundaryTraceReplay",
+        "producer": "workflow-delivery-release-boundary-traces",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CompositionTrace.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CompositionTrace.cfg",
+        "inputs": [
+          "src/private/app/workflow-delivery",
+          "tests/private/app/workflow-delivery",
+          "eng/scripts/tla.py",
+          ".github/workflows/workflow-delivery-v3-browser-store-release.yml"
+        ],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "src/private/app/workflow-delivery/verification/release/verify.sh",
+          "subset": "release-boundary",
+          "minimumCases": 9
+        },
+        "expectedCases": [
+          "normal",
+          "refresh",
+          "loss",
+          "recovery",
+          "foreign-binding",
+          "impossible-order",
+          "recreate-container",
+          "missing-evidence",
+          "truncated-evidence"
+        ],
+        "outputs": ["verification-cases.json", "replay-summary.json"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
         "check": "CiAdoptedAdvisoryGroupCounterexample",
         "variant": "linux"
       },
