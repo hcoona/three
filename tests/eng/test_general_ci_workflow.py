@@ -63,6 +63,8 @@ else:
 HK_CHECK = shlex.split(
     "hk --profile small --profile medium --profile large check"
 )
+VERIFICATION_JOBS = ("verification-tests", "verification-results")
+VERIFICATION_SELECTED = "needs.verification-plan.outputs.run"
 
 
 @pytest.fixture
@@ -376,8 +378,11 @@ def test_required_validate_rejects_missing_or_failed_consumers(
             for step in gates
         )
 
+    successful[VERIFICATION_SELECTED] = "true"
     assert gate_passes(successful)
     for dependency in successful:
+        if dependency == VERIFICATION_SELECTED:
+            continue
         for result in ("failure", "cancelled", "skipped", ""):
             assert not gate_passes(successful | {dependency: result}), (
                 dependency,
@@ -395,14 +400,225 @@ def test_canceled_ci_work_stops_and_cannot_report_success(workflow, ci_shell):
     for name, job in workflow["jobs"].items():
         if name == "scope":
             continue
-        assert job["if"] == (
-            "always()" if name == "validation" else "${{ !cancelled() }}"
-        )
+        expected = "always()" if name == "validation" else "${{ !cancelled() }}"
+        bindings = {}
+        if name in VERIFICATION_JOBS:
+            expected = (
+                "${{ !cancelled()"
+                " && needs.verification-plan.result == 'success'"
+                " && needs.verification-plan.outputs.run == 'true' }}"
+            )
+            bindings = {
+                "needs.verification-plan.outputs.original_id": "42",
+                "github.run_attempt": "1",
+                "matrix.group.index": "0",
+            }
+        assert job["if"] == expected
         assert any(
-            ci_shell.run(name, step).returncode != 0
+            ci_shell.run(name, step, bindings=bindings).returncode != 0
             for step in job["steps"]
             if "run" in step and step.get("if") == "cancelled()"
         ), name
+
+
+def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
+    workflow, tmp_path
+):
+    """Only an affirmative empty selection makes both jobs optional."""
+    job = workflow["jobs"]["validation"]
+    inputs = {f"needs.{key}.result": "success" for key in dependencies(job)}
+    step = job["steps"][0]
+    shell = WorkflowShell(workflow, tmp_path, {})
+    skipped = {f"needs.{key}.result": "skipped" for key in VERIFICATION_JOBS}
+    empty = inputs | skipped | {VERIFICATION_SELECTED: "false"}
+    assert shell.run("validation", step, bindings=empty).returncode == 0
+    for selected in ("true", ""):
+        bindings = empty | {VERIFICATION_SELECTED: selected}
+        assert shell.run("validation", step, bindings=bindings).returncode != 0
+    for key in (*skipped, "needs.verification-plan.result"):
+        for result in ("failure", "cancelled", ""):
+            bindings = empty | {key: result}
+            assert (
+                shell.run("validation", step, bindings=bindings).returncode != 0
+            )
+
+
+def test_verification_selection_requires_each_native_plan(workflow, tmp_path):
+    """Distinguish resolved empty selections from missing native outputs."""
+    job = workflow["jobs"]["verification-plan"]
+    step = _step_id(job, "selection")
+    shell = WorkflowShell(workflow, tmp_path, {})
+    native = {
+        "dotnet": "dotnet-results",
+        "node": "node-group",
+        "python": "python-tests",
+        "ruby": "ruby-group",
+    }
+    expected = {f"needs.{key}.result": "success" for key in dependencies(job)}
+    origins = {
+        f"needs.{job_id}.outputs.verification": "none"
+        for job_id in native.values()
+    }
+    inputs = (
+        expected | origins | {"needs.scope.outputs.dotnet_artifact_id": "98"}
+    )
+    output = tmp_path / "selection"
+    env = {"GITHUB_OUTPUT": str(output)}
+    assert (
+        shell.run(
+            "verification-plan", step, env=env, bindings=inputs
+        ).returncode
+        == 0
+    )
+    assert output.read_text() == "run=false\n"
+    for key in (*expected, *origins):
+        assert (
+            shell.run(
+                "verification-plan", step, env=env, bindings=inputs | {key: ""}
+            ).returncode
+            != 0
+        )
+    picked = inputs | {
+        "needs.dotnet-results.outputs.verification": "101",
+        "needs.python-tests.outputs.verification": "103",
+    }
+    output.unlink()
+    assert (
+        shell.run(
+            "verification-plan", step, env=env, bindings=picked
+        ).returncode
+        == 0
+    )
+    assert (
+        output.read_text()
+        == "run=true\nids=101,103\necosystems=dotnet python\n"
+    )
+    for ecosystem, producer in native.items():
+        native_job = workflow["jobs"][producer]
+        assert native_job["outputs"]["verification"] == (
+            "${{ steps.verification.outputs.selected == 'false' && 'none'"
+            " || steps.retain-verification.outputs.artifact-id }}"
+        )
+        export = _step_id(native_job, "verification")
+        retain = _step_id(native_job, "retain-verification")
+        assert f"ci caller-verification export {ecosystem}" in export["run"]
+        assert retain["if"] == "steps.verification.outputs.selected == 'true'"
+        assert retain["with"]["path"].endswith(
+            f"/verification-{ecosystem}/verification-{ecosystem}.json"
+        )
+
+
+def test_verification_matrix_uses_only_planned_locked_tools_and_original_plan(
+    ci_shell, tmp_path
+):
+    """Provision and execute the resolved tool list on the planned runner."""
+    jobs = ci_shell.workflow["jobs"]
+    plan = jobs["verification-plan"]
+    assert plan["outputs"]["groups"] == "${{ steps.plan.outputs.groups }}"
+    assert all(
+        s["if"] == "steps.selection.outputs.run == 'true'"
+        for s in plan["steps"][1:-1]
+    )
+    job = jobs["verification-tests"]
+    assert job["runs-on"] == "${{ matrix.group.runner }}"
+    assert job["strategy"] == {
+        "fail-fast": False,
+        "matrix": {
+            "group": "${{ fromJSON(needs.verification-plan.outputs.groups) }}"
+        },
+    }
+    assert _action(job, "jdx/mise-action")["with"]["install_args"] == (
+        "--locked --jobs 1 ${{ matrix.group.install }}"
+    )
+    step = next(
+        s
+        for s in job["steps"]
+        if "caller-verification execute" in s.get("run", "")
+    )
+    temp = tmp_path / "runner-state"
+    env = _commands(tmp_path)
+    for tools in (
+        "java github:tlaplus/tlaplus",
+        "github:AlloyTools/org.alloytools.alloy java",
+        "java github:tlaplus/tlaplus node",
+    ):
+        expected = [
+            "mise",
+            "exec",
+            "--locked",
+            *tools.split(),
+            "--",
+            "dotnet",
+            str(temp / "verification-control/control/WorkflowDelivery.dll"),
+            "ci",
+            "caller-verification",
+            "execute",
+            str(tmp_path),
+            str(temp / "verification-plan"),
+            str(temp / "verification-execution"),
+            "a" * 40,
+            "d" * 40,
+            "2",
+            "41-3",
+        ]
+        env["FAIL_COMMAND"] = json.dumps(expected)
+        log = Path(env["COMMAND_LOG"])
+        log.unlink(missing_ok=True)
+        result = ci_shell.run(
+            "verification-tests",
+            step,
+            env=env,
+            bindings={
+                "matrix.group.install": tools,
+                "matrix.group.index": "2",
+                "needs.verification-plan.outputs.original_id": "41",
+                "github.run_attempt": "3",
+            },
+        )
+        assert result.returncode == CHILD_FAILURE, result.stderr
+        assert _calls(env) == [expected]
+
+
+def test_verification_join_receives_immutable_results_and_retains_diagnostics(
+    workflow,
+):
+    """Collect receipts by ID and retain native evidence even after failure."""
+    jobs = workflow["jobs"]
+    original = "${{ needs.verification-plan.outputs.original_id }}"
+    for name in VERIFICATION_JOBS:
+        job = jobs[name]
+        downloads = [
+            s["with"] for s in action_steps(job, "actions/download-artifact")
+        ]
+        assert any(s["artifact-ids"] == original for s in downloads)
+        assert all(s["digest-mismatch"] == "error" for s in downloads)
+        assert all(
+            not {"name", "pattern", "run-id", "repository", "github-token"}
+            & s.keys()
+            for s in downloads
+        )
+    assert "verification-tests" in dependencies(jobs["verification-results"])
+    receipts = next(
+        s
+        for s in action_steps(
+            jobs["verification-results"], "actions/download-artifact"
+        )
+        if s["with"]["artifact-ids"] == "${{ steps.receipts.outputs.ids }}"
+    )
+    assert receipts["with"]["skip-decompress"] is True
+    assert receipts["if"] == "steps.receipts.outputs.ids != ''"
+    uploads = action_steps(
+        jobs["verification-tests"], "actions/upload-artifact"
+    )
+    raw, diagnostic = uploads
+    assert raw["with"]["archive"] is False
+    assert raw["with"]["if-no-files-found"] == "error"
+    assert raw["if"] == "${{ !cancelled() }}"
+    assert diagnostic["if"] == "always()"
+    assert (
+        diagnostic["with"]["path"]
+        == "${{ runner.temp }}/verification-execution/"
+    )
 
 
 # Scope selection, bootstrap, and endpoint preparation
@@ -472,10 +688,10 @@ def test_ci_scope_guard_rejects_missing_or_failed_selection(
     """Distinguish valid non-applicability from lost required work."""
     dedicated = shlex.split(
         "scope validation node-group ruby-group dotnet-tests dotnet-results "
-        "python-tests native-preparation-tests"
+        "python-tests native-preparation-tests verification-plan"
     )
     for name, job in ci_shell.workflow["jobs"].items():
-        if name in dedicated:
+        if name in dedicated or name in VERIFICATION_JOBS:
             continue
         assert "scope" in dependencies(job)
         if name == "node-tests":
@@ -921,7 +1137,17 @@ def test_dotnet_joins_results_against_original_plan(
         env["FAIL_COMMAND"] = json.dumps(command)
     result = _run_bash_steps(ci_shell, "dotnet-results", env)
     assert result.returncode == (CHILD_FAILURE if failure else 0), result.stderr
-    assert _calls(env) == [command]
+    temp = tmp_path / "runner-state"
+    export = [
+        *command[:3],
+        "caller-verification",
+        "export",
+        "dotnet",
+        str(temp / "dotnet-plan-transfer/dotnet-plan.json"),
+        str(temp / "dotnet-results/results.json"),
+        str(temp / "verification-dotnet"),
+    ]
+    assert _calls(env) == ([command] if failure else [command, export])
 
 
 @pytest.mark.parametrize(
@@ -1209,7 +1435,11 @@ def test_native_caller_uses_same_run_artifacts(workflow, name, ecosystem):
     )
     if ecosystem == "ruby":
         assert not action_steps(job, "actions/setup-python")
-    (retained,) = action_steps(job, "actions/upload-artifact")
+    (retained,) = [
+        step
+        for step in action_steps(job, "actions/upload-artifact")
+        if step["with"]["name"] == f"{ecosystem}-group-results"
+    ]
     assert retained["if"] == "always()"
     assert retained["with"]["name"] == f"{ecosystem}-group-results"
     assert "*.json" in retained["with"]["path"]

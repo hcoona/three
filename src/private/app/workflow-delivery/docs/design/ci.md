@@ -89,6 +89,44 @@ a delivered set remain visible and do not govern qualification. `Validate` must 
 if a producer skipped execution. [#2097](https://github.com/hcoona/three/issues/2097)
 owns hosted wiring and real candidate evidence.
 
+Each native caller exports the adopted part of its original plan, including
+the bound results of any already-executed native prerequisites. A producer
+runs adopted prerequisites before their dependents. The `verification-plan`
+job requires an explicit empty selection or an immutable artifact ID from
+every native caller. A verified empty plan skips both `verification-tests`
+and `verification-results`. Otherwise the matrix uses the union of each
+partition's planned tools and runner. The result job downloads the original
+plan and each receipt by immutable artifact ID, using the original plan ID
+and workflow attempt to discover only that execution's receipts. The required
+`Validate` job checks the plan, matrix and collection conclusions together.
+A rerun that needs verification receipts must execute all their producers in
+the same attempt.
+
+TLC projects export oracle rows with `PrintT("PREFIX|CASE|OBSERVATION")`.
+The executor checks that every declared case appears once and writes the rows
+as `CASE|OBSERVATION` under `WORKFLOW_DELIVERY_TLC_ORACLES`, in a file
+named after the configuration with the `.txt` extension. A .NET oracle
+registration names the test project and native test filter. The executor
+requires a complete passing TRX report for the declared minimum subset.
+The locked TLC version identifies an invariant by name. For a temporal
+negative control, TLC reports a category without the name, so the executor
+requires its configuration to select the named property alone.
+
+A Python or Node oracle registration names the entry point for its native
+comparison. Replay registrations name a project driver compatible with the
+declared runtime. The executor passes the subset, model and configuration
+through `WORKFLOW_DELIVERY_VERIFICATION_SUBSET`,
+`WORKFLOW_DELIVERY_VERIFICATION_MODULE` and
+`WORKFLOW_DELIVERY_VERIFICATION_CONFIGURATION`. A shell replay driver also
+receives the evidence directory as its sole positional argument. The driver
+writes `verification-cases.json` and its declared output files into
+`WORKFLOW_DELIVERY_VERIFICATION_DIRECTORY`. The report is an array of
+`{"id":"case-id","status":"passed"}` objects. A passing case records that
+the project driver confirmed the expected observation, including expected
+rejections and incomplete classifications. The executor requires exactly
+the declared case identities, the minimum count, a successful native process
+and every declared output file.
+
 ### Workflow Realization
 
 The following UML sequence view is at the level of GitHub Actions jobs in the
@@ -121,6 +159,9 @@ prerequisites. The .NET rows show the
 | Scope        | `scope`                             | Windows        |
 | .NET         | `dotnet-tests`                      | Windows matrix |
 | .NET results | `dotnet-results`                    | Linux          |
+| Verify plan  | `verification-plan`                 | Linux          |
+| Verify       | `verification-tests`                | Planned matrix |
+| Verify join  | `verification-results`              | Linux          |
 | Ruby         | `ruby-group`                        | Linux          |
 | Node         | `node-group`                        | Linux          |
 | Node tests   | `node-tests`                        | Linux matrix   |
@@ -141,6 +182,9 @@ sequenceDiagram
     participant Store as Artifacts
     participant DotNet as .NET
     participant DotNetJoin as .NET results
+    participant VerificationPlan as Verify plan
+    participant Verification as Verify
+    participant VerificationJoin as Verify join
     participant Ruby
     participant Node
     participant NodeTests as Node tests
@@ -186,6 +230,21 @@ sequenceDiagram
     and GitHub preparation
         Github->>Store: github-release-native-<br/>preparation-windows
         Github-->>Validate: job result
+    end
+    DotNetJoin->>Store: .NET verification selection
+    Ruby->>Store: Ruby verification selection
+    Node->>Store: Node verification selection
+    Python->>Store: Python verification selection
+    alt Adopted work selected
+        Store->>VerificationPlan: Selected original native plans
+        VerificationPlan->>Store: Original verification plan
+        Store->>Verification: Original verification plan
+        Verification->>Store: Partition receipts and diagnostics
+        Store->>VerificationJoin: Original plan and receipts
+        VerificationJoin-->>Validate: Joined verdict
+        Verification-->>Validate: Matrix conclusion
+    else Complete empty selection
+        VerificationPlan-->>Validate: Empty plan and skipped execution
     end
 ```
 

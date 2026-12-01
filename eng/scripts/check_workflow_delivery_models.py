@@ -192,6 +192,7 @@ ORACLES = (
     Oracle(
         "CiAdoptedSelectionOracle", "WD-UNIT-SELECT", 88, "CiSelectionOracle"
     ),
+    Oracle("CiAdoptedJoinOracle", "WD-UNIT-JOIN", 36, "CiJoinOracle"),
 )
 
 # Stable case identities consumed by the planner and collector handoffs.

@@ -101,6 +101,7 @@ internal static class PythonCiCaller
         CiPlan plan = CiCallerTransfer.Read(Path.Combine(directory, "plan.json"),
             TransferJson.Default.CiPlan);
         CiCallerTransfer.Plan(plan, context.Basis.Reference, context.Candidate.Reference, Scope);
+        plan = VerificationCiCaller.NativePlan(plan);
         PythonGroupPreparationResult preparation = CiCallerTransfer.Read(
             Path.Combine(directory, "preparation.json"),
                 TransferJson.Default.PythonGroupPreparationResult);

@@ -35,6 +35,7 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         yield return "mise.lock";
         yield return "eng/scripts/locked_tool_versions.py";
         yield return IsAlloy ? "eng/scripts/alloy.py" : "eng/scripts/tla.py";
+        if (ExpectedViolation?.Category == "temporal") yield return "eng/linter/TlaSanyCheck.java";
         if (Driver?.Runtime == "dotnet") yield return "global.json";
     }
 
@@ -52,6 +53,13 @@ internal sealed record VerificationOperation(VerificationKind Kind, string Produ
         yield return IsAlloy ? "alloy" : "tlaplus";
         if (Driver is not null) yield return Driver.Runtime;
     }
+
+    internal static string ToolId(string tool) => tool switch
+    {
+        "tlaplus" => "github:tlaplus/tlaplus",
+        "alloy" => "github:AlloyTools/org.alloytools.alloy",
+        _ => tool,
+    };
 
     internal void Validate(string runner)
     {

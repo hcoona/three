@@ -183,7 +183,7 @@ public sealed class AdoptedSelectionTests
     private static IEnumerable<string> Keys(IEnumerable<PlannedCheck> work) =>
         work.Select(item => item.Work.Key).Select(key => $"{key.Target}/{key.Check}/{key.Variant}");
 
-    private static PlanRequest Request(string adoption, params string[] paths) =>
+    internal static PlanRequest Request(string adoption, params string[] paths) =>
         new(Facts(adoption, true), Facts(adoption, false), paths, false);
 
     private static RepositoryFacts Facts(string adoption, bool basis)

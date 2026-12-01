@@ -28,7 +28,7 @@ internal static class Program
             if (CiCli.Run(args, output, error) is { } ciStatus) return ciStatus;
             error.WriteLine(
                 "Usage: WorkflowDelivery ci "
-                    + "caller-<control|dotnet|node|python|ruby|local-python> ..."
+                    + "caller-<control|dotnet|node|python|ruby|verification|local-python> ..."
                     + " | ci native-preparation-plan <root> <scope.json> <directory>"
                     + " | release job-inputs <ecosystem> <operation>"
                     + " | release prepare-python-index-tools <request.json>"

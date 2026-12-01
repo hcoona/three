@@ -3,6 +3,7 @@ import java.nio.file.Path;
 import tla2sany.drivers.FrontEndException;
 import tla2sany.drivers.SANY;
 import tla2sany.modanalyzer.SpecObj;
+import tlc2.tool.impl.ModelConfig;
 import util.SimpleFilenameToStream;
 import util.ToolIO;
 
@@ -20,6 +21,15 @@ public final class TlaSanyCheck {
 
   public static void main(String[] args) {
     System.clearProperty(SimpleFilenameToStream.TLA_LIBRARY);
+    if (args.length == 2 && "--properties".equals(args[0])) {
+      var configuration = new ModelConfig(args[1], new SimpleFilenameToStream());
+      configuration.parse();
+      var properties = configuration.getProperties();
+      for (int i = 0; i < properties.size(); i++) {
+        System.out.println(properties.elementAt(i));
+      }
+      return;
+    }
     boolean failed = false;
     boolean literalPaths = false;
     int checked = 0;

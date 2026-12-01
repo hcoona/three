@@ -35,6 +35,22 @@ internal static class CiCallerCli
                 var directory, var basis, var candidate]:
                 return Outcome(DotNetCiCaller.Join(root, transfer, results, directory, basis,
                     candidate));
+            case ["ci", "caller-verification", "export", var ecosystem, var plan, var results,
+                var directory]:
+                VerificationCiCaller.Export(ecosystem, plan, results, directory);
+                return 0;
+            case ["ci", "caller-verification", "plan", var parts, var directory, var basis,
+                var candidate, var mode, .. var ecosystems]:
+                VerificationCiCaller.Plan(parts, directory, basis, candidate, mode, ecosystems);
+                return 0;
+            case ["ci", "caller-verification", "execute", var root, var transfer, var directory,
+                var basis, var candidate, var index, var prefix]:
+                return Outcome(VerificationCiCaller.ExecuteAsync(root, transfer, directory, basis,
+                    candidate, index, prefix, diagnostics, token).GetAwaiter().GetResult());
+            case ["ci", "caller-verification", "join", var transfer, var results, var directory,
+                var basis, var candidate, var prefix]:
+                return Outcome(VerificationCiCaller.Join(transfer, results, directory, basis,
+                    candidate, prefix));
             case ["ci", var caller, "materialize", var root, var scope, var transfer, var directory]
                 when caller is "caller-python" or "caller-ruby" or "caller-node":
                 Materialize(caller, root, scope, transfer, directory);

@@ -172,7 +172,8 @@ internal static class DotNetCiCaller
             tests.ToString(System.Globalization.CultureInfo.InvariantCulture));
         CiCallerTransfer.Output("base", request.Basis.Reference);
         CiCallerTransfer.Output("candidate", request.Candidate.Reference);
-        CiCallerTransfer.OutputJson("dotnet_groups", DotNetTools.Groups(readback.Plan),
+        CiCallerTransfer.OutputJson("dotnet_groups",
+            DotNetTools.Groups(VerificationCiCaller.NativePlan(readback.Plan)),
             TransferJson.Default.DotNetToolGroupArray);
         return result;
 
@@ -196,6 +197,7 @@ internal static class DotNetCiCaller
         CiPlan original = CiCallerTransfer.Read(Path.Combine(transfer, "dotnet-plan.json"),
             TransferJson.Default.CiPlan);
         CiCallerTransfer.Plan(original, basis, candidate, Scope);
+        original = VerificationCiCaller.NativePlan(original);
         CiPlan plan = DotNetTools.Select(original, group);
         var reader = new GitReader(root);
         if (await reader.ResolveAsync("HEAD", token) != candidate ||
@@ -234,6 +236,7 @@ internal static class DotNetCiCaller
         CiPlan plan = CiCallerTransfer.Read(Path.Combine(transfer, "dotnet-plan.json"),
             TransferJson.Default.CiPlan);
         CiCallerTransfer.Plan(plan, basis, candidate, Scope);
+        plan = VerificationCiCaller.NativePlan(plan);
         string[] groups = DotNetTools.Groups(plan).Select(group => group.Key).ToArray();
         var producers = groups.ToDictionary(GroupReceiptFile, group => group,
             StringComparer.Ordinal);

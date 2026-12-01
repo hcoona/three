@@ -170,12 +170,8 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
     private async Task<Dictionary<string, string>> ReadVersionsAsync(string[] tools,
         CancellationToken token)
     {
-        var names = tools.ToDictionary(tool => tool switch
-        {
-            "tlaplus" => "github:tlaplus/tlaplus",
-            "alloy" => "github:AlloyTools/org.alloytools.alloy",
-            _ => tool,
-        }, tool => tool, StringComparer.Ordinal);
+        var names = tools.ToDictionary(VerificationOperation.ToolId, tool => tool,
+            StringComparer.Ordinal);
         string output = await NativeProcess.RunAsync("python", checkout.Root,
             ["-I", "eng/scripts/locked_tool_versions.py", .. names.Keys], token);
         var versions = new Dictionary<string, string>(StringComparer.Ordinal);

@@ -48,7 +48,8 @@ internal static class NodeCiCaller
             NodeFactsAssembler.Scope, context.Full);
         if (group.Runtime.Revision != context.Candidate.Reference)
             throw new InvalidDataException("Node runtime has a different original subject.");
-        CiCallerTransfer.Write(Path.Combine(directory, "group-plan.json"), group,
+        CiPlan native = VerificationCiCaller.NativePlan(group.Adopted);
+        CiCallerTransfer.Write(Path.Combine(directory, "group-plan.json"), group with { Adopted = native },
             TransferJson.Default.NodeGroupReadback);
         CiCallerTransfer.Write(Path.Combine(directory, "parent-plan.json"), group.Adopted,
             TransferJson.Default.CiPlan);
@@ -63,7 +64,7 @@ internal static class NodeCiCaller
         CiCallerTransfer.Output("retained", (group.Retained.Length !=
             0).ToString().ToLowerInvariant());
         CiCallerTransfer.Output("adopted_directory", group.AdoptedDirectory);
-        CiCallerTransfer.Output("selected", (group.Adopted.Checks.Length !=
+        CiCallerTransfer.Output("selected", (native.Checks.Length !=
             0).ToString().ToLowerInvariant());
         return group;
     }
@@ -136,6 +137,7 @@ internal static class NodeCiCaller
             TransferJson.Default.CiPlan);
         CiCallerTransfer.Plan(original, context.Basis.Reference, context.Candidate.Reference,
             NodeFactsAssembler.Scope, context.Full);
+        original = VerificationCiCaller.NativePlan(original);
         const string suffix = "-result.json";
         var sets = Directory.EnumerateFiles(directory, "*" + suffix).Select(path =>
             KeyValuePair.Create(Path.GetFileName(path)[..^suffix.Length],

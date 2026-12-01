@@ -58,6 +58,7 @@ internal static class RubyCiCaller
             TransferJson.Default.RubyCiCallerReadback);
         CiCallerTransfer.WritePlan(directory, readback.Plan);
         CiCallerTransfer.Output("latexmath", readback.Plan.Checks.Any(check =>
+            check.Work.Verification is null &&
             check.Work.Key.Target == "src/public/lib/asciidoctor-latexmath")
                 .ToString().ToLowerInvariant());
         return readback;
@@ -71,6 +72,7 @@ internal static class RubyCiCaller
         CiPlan plan = CiCallerTransfer.Read(Path.Combine(directory, "plan.json"),
             TransferJson.Default.CiPlan);
         CiCallerTransfer.Plan(plan, context.Basis.Reference, context.Candidate.Reference, Scope);
+        plan = VerificationCiCaller.NativePlan(plan);
         if (plan.Checks.Length == 0)
             return CiCallerTransfer.WriteOutcome(directory, plan, ResultCollector.Collect(plan, []),
                 [], [], [], diagnostics);
