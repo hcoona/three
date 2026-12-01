@@ -8,6 +8,7 @@
     <RootNamespace>PhiFailureDetector</RootNamespace>
 
     <PackageId>PhiFailureDetector</PackageId>
+    <PackageValidationBaselineVersion>3.0.0</PackageValidationBaselineVersion>
     <PackageDescription>An implementation of the phi accrual failure detector for distributed systems. Based on the paper by N. Hayashibara, X. Defago, R. Yared, and T. Katayama, providing adaptive failure detection with configurable thresholds and statistical analysis.</PackageDescription>
     <PackageTags>failure-detector distributed-system phi-accrual reliability monitoring</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
