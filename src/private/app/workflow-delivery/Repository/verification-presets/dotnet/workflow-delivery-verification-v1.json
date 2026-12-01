@@ -32,8 +32,14 @@
           "minimumCases": 8
         },
         "expectedCases": [
-          "normal", "refresh", "loss", "recovery", "foreign-binding",
-          "impossible-order", "missing-evidence", "truncated-evidence"
+          "normal",
+          "refresh",
+          "loss",
+          "recovery",
+          "foreign-binding",
+          "impossible-order",
+          "missing-evidence",
+          "truncated-evidence"
         ],
         "outputs": ["verification-cases.json", "replay-summary.json"]
       }
