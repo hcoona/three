@@ -18,6 +18,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
         "LGPL-3.0-linking-exception.txt", "THIRD-PARTY-NOTICES.txt", "README.md",
     ];
 
+    private static readonly string[] AzureAuthConsumerArguments = ["--version", "--help"];
+
     // The real ImageOcclusionEditor recipe on Windows: the product's scripts, ISCC, the
     // silent install and the portable extraction. CI retains the originals as evidence.
     [TestMethod]
@@ -154,6 +156,15 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 File.Copy(Path.Combine(scratch, file.Path), Path.Combine(evidence, file.Name));
 
             Assert.IsEmpty(result.Errors, JsonSerializer.Serialize(result.Errors));
+            var consumers = result.Commands.Where(command => command.Check == "portable-consumer")
+                .Select(command => command.Command).ToArray();
+            CollectionAssert.AreEquivalent(AzureAuthConsumerArguments,
+                consumers.Select(command => command.Arguments.Single()).ToArray());
+            foreach (NativeCommand consumer in consumers)
+            {
+                Assert.AreEqual(Environment.SystemDirectory, consumer.Environment!["PATH"]);
+                Assert.IsNull(consumer.Environment["GITHUB_TOKEN"]);
+            }
             ReleaseAdapters.GithubRelease.ValidatePreparation(result);
             ReleaseEngine.VerifyOriginals(result.Prepared, scratch);
             ReleaseFile original = Assert.ContainsSingle(result.Prepared.Files.Where(file =>

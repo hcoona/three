@@ -101,11 +101,17 @@ internal static class GithubReleasePreparation
                     ? releaseNotes : null),
             native, qualification.Commands, qualification.Errors);
 
-        Task<NativeCommandResult> RunAsync(NativeCommand command) =>
-            qualification.RunAsync(command with
-            {
-                Environment = new Dictionary<string, string?>(environment, StringComparer.Ordinal),
-            }, requireNullError: true);
+        Task<NativeCommandResult> RunAsync(NativeCommand command)
+        {
+            var effective = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            if (command.Environment is { } requested)
+                foreach ((string key, string? value) in requested)
+                    effective[key] = value;
+            foreach ((string key, string? value) in environment)
+                effective[key] = value;
+            return qualification.RunAsync(command with { Environment = effective },
+                requireNullError: true);
+        }
     }
 
     // The complete committed recipe, read through a revision-bound reader.
