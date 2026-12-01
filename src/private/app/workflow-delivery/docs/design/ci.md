@@ -51,6 +51,44 @@ supply runner matrices and selected lists; it does not create an arbitrary runti
 graph or queue. Native fact collection may use separate runners where ecosystem
 evaluation requires them. These are real transfers, not proof-only phases.
 
+### Adopted verification execution
+
+The design for WD-CI-013 consumes the
+[registered units](repository-and-selection.md#adopted-verification-inputs).
+Each executor receives the original candidate plan and its assigned keys.
+Actions provisions the declared runner, locked tools and language runtime
+only for selected work. A closed execution partition keeps each prerequisite
+with its dependents. Within a partition the runner may share setup, a build
+or an oracle generation step. The work list still names each mandatory result.
+
+| Operation             | What the registered entry point executes                                                                                                                                      | Evidence required for a pass                                                                                                                                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ModelCheck`          | Use the locked Java runtime and TLC or Alloy launcher on the selected Linux runner. Run the registered module and configuration or the Alloy module's commands.               | A positive TLC check completes successfully. A negative control produces its specified violation category and named property. Each required Alloy command gives its declared SAT or UNSAT expectation. A timeout, missing case or tool error fails the unit. |
+| `OracleConformance`   | Generate expected outcomes from the candidate model under locked TLC. Pass them to the registered C#, Python or JS/TS test subset on its native runner.                       | The real implementation produces matching outcomes for the required cases. Check the row identities and the executed native subset so an empty export, missing test or skipped comparison cannot pass.                                                       |
+| `BoundaryTraceReplay` | Invoke the registered project driver with locked TLC and its declared native runtime. Capture external observations, then replay them against the project's unmodified model. | Positive traces reach the final observation. Named controls must produce their designated rejection or incomplete classification. Required observer calibration must succeed. An incomplete positive trace or failed tool blocks qualification.              |
+
+The project owns the capture boundary, ordering, finite bounds, negative
+controls and observer calibration. A project adopting replay declares the
+trace and diagnostic files its driver must produce. Retain them for the
+candidate, including available diagnostics after failures. For example the
+LiteAgensh migration keeps `lite-agensh-workspace-traces`. A required missing
+output cannot furnish evidence of success. The Linux native scenario suite
+remains an ordinary .NET test variant with its own key. TLAPS and PAL-CS/Pulse
+remain project-owned proof jobs.
+
+The executor reports the original plan, partition and candidate-bound
+outcomes. The collector owns the verdict under the
+[existing join](#result-collection). A complete, empty selection allows
+tool setup and execution to be omitted. For selected work it requires one
+receipt set from each planned producer and one passing result for each
+mandatory key in its assigned partition. The plan comparison includes the
+resolved execution contract, so a changed tool or entry point invalidates
+the result even when the keys and groups match. A planned producer hosting
+only advisory checks must still deliver its result set. Advisory outcomes in
+a delivered set remain visible and do not govern qualification. `Validate` must depend on the collection result and enforce it even
+if a producer skipped execution. [#2097](https://github.com/hcoona/three/issues/2097)
+owns hosted wiring and real candidate evidence.
+
 ### Workflow Realization
 
 The following UML sequence view is at the level of GitHub Actions jobs in the

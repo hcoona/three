@@ -44,11 +44,13 @@ FocusResults ==
       [] OTHER -> {Receipt(focus, evidence, Subject, "first")}
 Results == {Pass(k) : k \in Plan.work \ {focus}}
            \cup (IF focus \in Plan.work \cup {Advisory} THEN FocusResults ELSE {})
-Passes == /\ Plan.scope # "unresolved"
-          /\ \A k \in Plan.work :
-                 LET received == {r \in Results : r.check = k}
+Qualifies(scope, work, subject, results) ==
+          /\ scope # "unresolved"
+          /\ \A k \in work :
+                 LET received == {r \in results : r.check = k}
                  IN  \E r \in received :
-                         received = {r} /\ r.subject = Subject /\ r.outcome = "passed"
+                         received = {r} /\ r.subject = subject /\ r.outcome = "passed"
+Passes == Qualifies(Plan.scope, Plan.work, Subject, Results)
 
 Init == /\ mode \in {"selective", "full"}
         /\ facts \in Inputs

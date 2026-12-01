@@ -65,6 +65,11 @@ Environments and destination trust configuration own authorization. The HLD's
 Helpers belong to the selected control revision. Internal interfaces and field
 names may change with all producers and consumers, without compatibility aliases.
 
+For adopted CI verification, the [input contract](design/repository-and-selection.md#adopted-verification-inputs)
+separates selectable units from their project owners. The [execution contract](design/ci.md#adopted-verification-execution)
+defines what the executor must observe. The [component handoff](design/component-contracts.md#adopted-checks-and-implementation-handoff)
+connects those responsibilities to the candidate qualification decision.
+
 ### Owned Projects
 
 | Owner                                                                                                                                                     | Responsibility                                                                                                     |

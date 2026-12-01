@@ -21,6 +21,9 @@ DEFAULT_MAX_JOBS = 4
 CHECKS = (
     ("OfficialAnchorComposition", "OfficialAnchorProtocol", None),
     ("CiComponentComposition", "CiComponentComposition", None),
+    ("CiAdoptedQualification", "CiAdoptedQualification", None),
+    ("CiSelectionOracle", "CiAdoptedSelectionOracle", None),
+    ("CiJoinOracle", "CiAdoptedJoinOracle", None),
     ("ReleaseComponentProtocol", "ReleaseComponentProtocol", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementPython", None),
     ("ReleaseSystemRefinement", "ReleaseRefinementAssets", None),
@@ -142,6 +145,26 @@ CHECKS = (
         "CheckOnlyJoinSuffices",
     ),
     (
+        "CiAdoptedQualification",
+        "CiAdoptedNativeInputCounterexample",
+        "ModelInputsAloneSuffice",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedModelInputCounterexample",
+        "NativeInputsAloneSuffice",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedMissingReceiptCounterexample",
+        "DeliveredPassesSuffice",
+    ),
+    (
+        "CiAdoptedQualification",
+        "CiAdoptedAdvisoryGroupCounterexample",
+        "OnlyRequiredGroupsSuffice",
+    ),
+    (
         "PublicationWindow",
         "OperationCountCounterexample",
         "CountBoundsAuthority",
@@ -155,6 +178,100 @@ ORACLES = (
     ("CiJoinOracle", "WD-CI", 16),
     ("CiSelectionOracle", "WD-SELECT", 16),
 )
+
+# Stable case identities consumed by the planner and collector handoffs.
+HANDOFF_PROJECTIONS = {
+    "CiAdoptedSelectionOracle": (
+        "WD-UNIT-SELECT",
+        5,
+        {"selective", "full", "unresolved"},
+        {
+            f"{mode}:{adoption}:{path}"
+            for mode in ("selective", "full")
+            for adoption in ("adopted", "advisory-replay", "none", "invalid")
+            for path in (
+                "config",
+                "module",
+                "former-module",
+                "checker",
+                "source",
+                "build-props",
+                "oracle-test",
+                "driver",
+                "preset",
+                "inert",
+                "unknown",
+            )
+        },
+    ),
+    "CiAdoptedJoinOracle": (
+        "WD-UNIT-JOIN",
+        2,
+        {"pass", "reject"},
+        {
+            f"{plan}:{fault}"
+            for plan in ("required", "advisory")
+            for fault in (
+                "passed",
+                "other-tree",
+                "other-basis",
+                "other-plan",
+                "duplicate",
+                "conflicting",
+                "missing",
+                "failed",
+                "skipped",
+                "cancelled",
+                "timed-out",
+                "unknown",
+                "missing-group",
+                "duplicate-group",
+                "extra-group",
+                "misplaced-group",
+                "foreign-group-plan",
+                "foreign-contract",
+            )
+        },
+    ),
+}
+
+
+def _oracle_rows(output: str, prefix: str) -> list[str]:
+    return sorted(
+        json.loads(line).removeprefix(prefix + "|")
+        for line in output.splitlines()
+        if line.startswith(f'"{prefix}|')
+    )
+
+
+def _check_projection(config: str, output: str) -> tuple[bool, str, str]:
+    prefix, field_count, observations, expected = HANDOFF_PROJECTIONS[config]
+    try:
+        rows = _oracle_rows(output, prefix)
+    except json.JSONDecodeError as exc:
+        return False, config, f"{prefix}: invalid TLC output: {exc}"
+    cases = {row.partition("|")[0] for row in rows}
+    if cases != expected or len(rows) != len(cases):
+        return (
+            False,
+            config,
+            (
+                f"{prefix}: {len(expected - cases)} missing, "
+                f"{len(cases - expected)} unexpected, "
+                f"{len(rows) - len(cases)} repeated cases"
+            ),
+        )
+    for row in rows:
+        fields = row.split("|")
+        if len(fields) != field_count:
+            return (
+                False,
+                config,
+                f"{prefix}: expected {field_count} fields in {row!r}",
+            )
+        if fields[1] not in observations:
+            return False, config, f"{prefix}: invalid observation in {row!r}"
+    return True, f"Checking {config}\nVerified {len(rows)} {prefix} cases.", ""
 
 
 def default_jobs() -> int:
@@ -218,6 +335,8 @@ def _evaluate_check(
         )
     if rejected is None:
         if run.returncode == 0:
+            if config in HANDOFF_PROJECTIONS:
+                return _check_projection(config, run.stdout)
             return True, f"Checking {config} ({module})\nVerified.", ""
     elif (
         run.returncode == TLC_INVARIANT_VIOLATED
@@ -272,11 +391,7 @@ def _evaluate_oracle(
         )
     if run.returncode:
         return False, module, [], run.stdout
-    rows = sorted(
-        json.loads(line).removeprefix(prefix + "|")
-        for line in run.stdout.splitlines()
-        if line.startswith(f'"{prefix}|')
-    )
+    rows = _oracle_rows(run.stdout, prefix)
     cases = {row.partition("|")[0] for row in rows}
     if len(cases) < minimum_cases or len(cases) != len(rows):
         return False, module, [], f"{module}: missing or repeated TLC cases"

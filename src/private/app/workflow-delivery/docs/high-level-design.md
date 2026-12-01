@@ -142,6 +142,14 @@ require correction or explicit disposition.
 
 ## Main Journeys
 
+For adopted model and implementation checks, the native integrations supply
+committed ownership and check facts, the CI engine fixes the obligations, and
+the host provisions the selected runner and tools. Projects supply their model,
+native test or capture driver. The original plan binds the result received by
+`Validate`. The [architecture decision](adr/0001-adopted-verification-in-ci.md)
+records the constraints and alternatives. The [CI contract](design/ci.md#adopted-verification-execution)
+owns the execution boundary.
+
 | Journey              | System responsibility                                                                                                                                                     | Zoom in                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | CI                   | Compare the tested candidate, justify selected and excluded work, run complete required checks and evaluate candidate-bound results                                       | [CI sequence](design/ci.md#ci-journey), then [selection](design/repository-and-selection.md#selection-view)                 |

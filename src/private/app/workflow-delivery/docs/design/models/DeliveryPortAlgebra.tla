@@ -38,16 +38,22 @@ ComposeCiPlan(mode, changedPaths, expectedSubject, expectedProviders, leftEnvs) 
                  /\ DOMAIN leftEnvs[m].pathConsumers = changedPaths
                  /\ leftEnvs[m].accountedPaths \subseteq changedPaths
                  /\ DOMAIN leftEnvs[m].nodeChecks = leftEnvs[m].candidateNodes
+                 /\ DOMAIN leftEnvs[m].owners = leftEnvs[m].candidateNodes
+        ownersAgree == \A m, n \in provs :
+            \A u \in leftEnvs[m].candidateNodes \cap leftEnvs[n].candidateNodes :
+                leftEnvs[m].owners[u] = leftEnvs[n].owners[u]
         pathsAccounted ==
             \A p \in changedPaths : \E m \in provs :
               leftEnvs[m].pathConsumers[p] # {} \/ p \in leftEnvs[m].accountedPaths
         allSpecs ==
             UNION {(UNION {leftEnvs[m].nodeChecks[u] : u \in leftEnvs[m].candidateNodes})
                    \cup leftEnvs[m].advisoryChecks : m \in provs}
-        noSpecConflict == \A s1, s2 \in allSpecs : s1.id = s2.id => s1.partition = s2.partition
-    IN  IF ~(subjectsOk /\ pathsAccounted /\ noSpecConflict) THEN
+        noSpecConflict == \A s1, s2 \in allSpecs :
+            s1.id = s2.id => (s1.partition = s2.partition /\ s1.contract = s2.contract)
+    IN  IF ~(subjectsOk /\ pathsAccounted /\ ownersAgree /\ noSpecConflict) THEN
             [scope |-> "unresolved", projects |-> {}, work |-> {},
-             advisory |-> {}, groups |-> {}, partitionMap |-> [k \in {} |-> "none"]]
+             advisory |-> {}, groups |-> {}, partitionMap |-> [k \in {} |-> "none"],
+             contracts |-> [k \in {} |-> "none"]]
         ELSE
             LET seeds == UNION {leftEnvs[m].pathConsumers[p] : m \in provs, p \in changedPaths}
                 bEdges == UNION {leftEnvs[m].basisEdges : m \in provs}
@@ -59,21 +65,24 @@ ComposeCiPlan(mode, changedPaths, expectedSubject, expectedProviders, leftEnvs) 
                 SpecsOf(u) == UNION {IF u \in leftEnvs[m].candidateNodes
                                      THEN leftEnvs[m].nodeChecks[u] ELSE {} : m \in provs}
                 ReqSpecsOf(u) == {sp \in SpecsOf(u) : sp.required}
-                runnable == {u \in candNodes : ReqSpecsOf(u) # {}}
+                runnable == {u \in candNodes : SpecsOf(u) # {}}
                 selected == IF mode = "full" THEN runnable
                             ELSE PairedClosure(allNodes, bEdges, cEdges, seeds) \cap runnable
+                projects == UNION {{leftEnvs[m].owners[u] : u \in selected \cap leftEnvs[m].candidateNodes}
+                                   : m \in provs}
                 selReq == UNION {ReqSpecsOf(u) : u \in selected}
                 selAdv == UNION {leftEnvs[m].advisoryChecks : m \in provs}
                           \cup {sp \in UNION {SpecsOf(u) : u \in selected} : ~sp.required}
                 reqWork == {sp.id : sp \in selReq}
                 advWork == {sp.id : sp \in selAdv} \ reqWork
                 combined == selReq \cup selAdv
-                partMap == [k \in reqWork \cup advWork |->
-                              (CHOOSE sp \in combined : sp.id = k).partition]
+                definition(k) == CHOOSE sp \in combined : sp.id = k
+                partMap == [k \in reqWork \cup advWork |-> definition(k).partition]
+                contracts == [k \in reqWork \cup advWork |-> definition(k).contract]
                 groups == UNION {leftEnvs[m].baselineGroups : m \in provs}
-                          \cup {partMap[k] : k \in reqWork}
-            IN  [scope |-> mode, projects |-> selected, work |-> reqWork,
-                 advisory |-> advWork, groups |-> groups, partitionMap |-> partMap]
+                          \cup {partMap[k] : k \in reqWork \cup advWork}
+            IN  [scope |-> mode, projects |-> projects, work |-> reqWork,
+                 advisory |-> advWork, groups |-> groups, partitionMap |-> partMap, contracts |-> contracts]
 
 AllowedChecksInGroup(pEnv, g) ==
     {k \in DOMAIN pEnv.partitionMap : pEnv.partitionMap[k] = g}

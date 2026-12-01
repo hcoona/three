@@ -323,6 +323,65 @@ membership, package names, frameworks or version values. Release channel and
 destination selection remain explicit. Removed dynamic Governance content is not
 relocated into these declarations.
 
+### Adopted verification inputs
+
+For WD-CI-013, use the existing nearest matching ecosystem selection in
+`workflow-delivery.quality.yml`. A versioned preset extends the project's
+ordinary checks with named verification units. For example, a proposed
+LiteAgensh adoption would select a statically registered preset as follows.
+
+```yaml
+schema: workflow-delivery/v3/quality-selection
+ecosystems:
+    dotnet:
+        preset: dotnet/lite-agensh-verification-v1
+```
+
+The preset name above is illustrative until the project migration. A
+registration supplies the owning native target, stable check name and variant,
+shape, required status, runner, locked tools and typed entry point. Its
+definition identifies the model inputs, any native test subset and its expected
+cases or minimum count, real prerequisites and retained outputs. Project YAML
+selects names. The application owns the finite set of operations.
+
+Keep the selectable unit distinct from the displayed project. Preserve
+ordinary native and preset obligations when adopting additional units.
+Resolve the following inputs at the committed basis and candidate.
+
+| Unit                  | Direct inputs                                                                                                                | Additional impact                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `ModelCheck`          | Registered TLC module and configuration or Alloy module, referenced model modules, launcher and committed tool configuration | An edit confined to ordinary implementation code selects other applicable checks.                                     |
+| `OracleConformance`   | Model and oracle projection, generation and test entry points, launcher and tool configuration                               | Native production and test inputs for the compared caller, transitive dependencies and inherited build configuration. |
+| `BoundaryTraceReplay` | Replay and referenced models, capture driver, controls, calibration, launcher and tool configuration                         | Native inputs of the observed implementation and the capture driver, including their dependencies.                    |
+
+Bind the applicable `eng/scripts/tla.py` or `eng/scripts/alloy.py` and
+the tool versions addressed by `mise.toml` and `mise.lock`. A registration
+may list committed dependencies or an intentionally conservative model
+directory with its selection reason. It must cover imported modules, including
+TLA+ `EXTENDS` and `INSTANCE` and Alloy `open`. A shared module can have
+more than one consumer. Read actual MSBuild imports and other native
+relationships through the existing ecosystem readers.
+
+Use the union of both endpoints' edges before projecting onto candidate
+units. A rename or deletion retains the former input's surviving consumers.
+A preset change reevaluates the owner's effective checks. An explicitly
+retired unit has no candidate execution, while a surviving registration
+referring to a missing input is a planning error. Missing required
+declarations, unknown presets, unresolved dependency sets, conflicting
+definitions or an unavailable required variant also fail planning. A known
+unadopted model remains eligible for HK conformance. Full mode includes
+all applicable registered units and preserves planning errors.
+
+Emit each unit as a `CheckSpec` with its existing
+`CheckKey(Target, Check, Variant)`, selection reasons and effective origin.
+The target identifies the owner and the check distinguishes suites of the
+same shape. The variant identifies the selected runtime or runner profile.
+Include the resolved tool versions and operation inputs in the original work
+definition so a different execution contract cannot satisfy the plan.
+The [execution contract](ci.md#adopted-verification-execution) consumes these
+keys. [#2096](https://github.com/hcoona/three/issues/2096) owns the adapter
+and planner implementation.
+
 ## Validation Scenarios
 
 | Contract | Required cases                                                                                                | Primary validation boundary                     |
