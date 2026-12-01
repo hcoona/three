@@ -214,13 +214,14 @@ skips the satisfied primary and uploads the missing anchor asset.
 
 [CompositionTrace](models/CompositionTrace.tla) matches the ordered jobs,
 receipt delivery, refreshed state, effects, final readback and folded outcome
-against `OfficialAnchorComposition.Next`. Its receipt matching uses the model's
-quotient over issued and acknowledged operations. The Chrome upload and
+against `OfficialAnchorComposition.Next`. Each observed receipt must satisfy the model's
+concrete publisher law for the refreshed missing operations before matching
+the quotient over issued and acknowledged operations. The Chrome upload and
 publish calls implement one model operation. [SinglePortTrace](models/SinglePortTrace.tla)
 also checks each run's primary receipt against `ReleaseComponentProtocol.Next`,
 including the internal publisher steps. TLC must reach the last observed
-frame for each positive trace. A cross-subject receipt and a reordered gate
-must be unreachable. A missing or truncated required observation produces an
+frame for each positive trace. A cross-subject receipt, a reordered gate and a container creation
+after the refresh already found that container must be unreachable. A missing or truncated required observation produces an
 incomplete-evidence result before model checking.
 
 Run the [verification entry point](../../verification/release/verify.sh)

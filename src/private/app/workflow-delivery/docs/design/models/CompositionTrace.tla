@@ -12,14 +12,24 @@ SameEffects(commands, observed) ==
           /\ commands[i][1] = observed[i][1]
           /\ (commands[i][2] = "acknowledged") = (observed[i][2] = "acknowledged")
 
-ReceiptMatches(p, status, refresh, cmds, observedRefresh, observedCmds) ==
+Members(seq) == {seq[i] : i \in 1..Len(seq)}
+
+\* Check the observed receipt against the concrete publisher law before using
+\* the quotient. A valid representative cannot justify an extra create when
+\* the observed post-gate read already established the release container.
+ReceiptMatches(p, req, target, route, status, refresh, cmds,
+               observedRefresh, observedMissing, observedCmds) ==
     IF observedRefresh = "" THEN status = "not-required" /\ cmds = <<>>
     ELSE /\ status = "present"
+         /\ \E obs \in ValidObsMaps(p) :
+               /\ AggregateObsState(p, obs) = observedRefresh
+               /\ MissingOps(p, obs) = Members(observedMissing)
+               /\ IsValidSealedPubReceipt(p, req, target, route,
+                    [status |-> "present", subject |-> req, coordinate |-> target.coordinate,
+                     refreshed |-> obs, commands |-> observedCmds, pubFinalObs |-> UnobservedMap(p)])
          /\ (AggregateObsState(p, refresh) = ProofToken(p.proofMode)) =
             (observedRefresh = ProofToken(p.proofMode))
          /\ SameEffects(cmds, observedCmds)
-
-Members(seq) == {seq[i] : i \in 1..Len(seq)}
 
 Matches(f) ==
     /\ f.run = CurrentRequest.execution /\ f.phase = ctx
@@ -29,12 +39,14 @@ Matches(f) ==
                /\ AggregateObsState(AnchorProf, anchorPreObs) = f.anchorPre
                /\ MissingOps(AnchorProf, anchorPreObs) = Members(f.anchorMissing)
           [] ctx = "anchor-gate" ->
-               ReceiptMatches(profile, primaryStatus, primaryRefreshed, primaryCommands,
-                              f.refresh, f.cmds)
+               ReceiptMatches(profile, CurrentRequest, PrimaryTargetEnv, PrimaryRouteEnv,
+                              primaryStatus, primaryRefreshed, primaryCommands,
+                              f.refresh, f.refreshMissing, f.cmds)
           [] ctx = "isolated-pub-anchor" -> primaryAtAnchorStatus = f.gateDelivery
           [] ctx = "verify" ->
-               ReceiptMatches(AnchorProf, anchorStatus, anchorRefreshed, anchorCommands,
-                              f.anchorRefresh, f.anchorCmds)
+               ReceiptMatches(AnchorProf, AnchorRequest, AnchorTargetEnv, AnchorRouteEnv,
+                              anchorStatus, anchorRefreshed, anchorCommands,
+                              f.anchorRefresh, f.anchorRefreshMissing, f.anchorCmds)
           [] ctx = "done" ->
                /\ retained
                /\ primaryAtVerifyStatus = f.delivery /\ anchorAtVerifyStatus = f.anchorDelivery

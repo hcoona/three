@@ -425,7 +425,14 @@ def _project(  # noqa: C901, PLR0912, PLR0915
                 frame("isolated-pub-primary", bound=initial_bound)
             )
         elif key == _GATE:
-            composition.append(frame("anchor-gate", cmds=cmds, refresh=refresh))
+            composition.append(
+                frame(
+                    "anchor-gate",
+                    cmds=cmds,
+                    refresh=refresh,
+                    refreshMissing=["op1"] if refresh == "missing" else [],
+                )
+            )
         elif key == _ANCHOR:
             composition.append(
                 frame("isolated-pub-anchor", gateDelivery=gate_delivery)
@@ -436,6 +443,11 @@ def _project(  # noqa: C901, PLR0912, PLR0915
                     "verify",
                     anchorCmds=anchor_cmds,
                     anchorRefresh=anchor_refresh,
+                    anchorRefreshMissing=_missing(
+                        anchor_publication["before"], anchor_refresh
+                    )
+                    if anchor_publication is not None
+                    else [],
                 )
             )
             single_port.append(component("verify", primary_delivery))

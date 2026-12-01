@@ -31,6 +31,7 @@ POSITIVE = ("normal", "refresh", "loss", "recovery")
 CONTROLS = {
     "foreign-binding": "rejected",
     "impossible-order": "rejected",
+    "recreate-container": "rejected",
     "missing-evidence": "incomplete",
     "truncated-evidence": "incomplete",
 }
@@ -160,7 +161,7 @@ def _check_case(case: Path, directory: Path, *, recovery: bool = False) -> dict:
     }
 
 
-def _change_capture(name: str, run: Path) -> None:
+def _change_capture(name: str, run: Path, capture: Path) -> None:
     if name == "missing-evidence":
         (run / "anchor-final.json").unlink()
     elif name == "truncated-evidence":
@@ -171,6 +172,19 @@ def _change_capture(name: str, run: Path) -> None:
         receipt = json.loads(file.read_text())
         receipt["subject"]["unit"] = "other-product"
         _save(file, receipt)
+    elif name == "recreate-container":
+        # Use a real post-gate observation of a present container missing its
+        # asset. Update every transferred copy of the receipt.
+        file = run / "anchor-publication.json"
+        receipt = json.loads(file.read_text())
+        reference = capture / "recovery/second/anchor-publication.json"
+        receipt["before"] = json.loads(reference.read_text())["before"]
+        _save(file, receipt)
+        shutil.copyfile(file, run / "verify-receipts" / file.name)
+        outcome_file = run / "outcome.json"
+        outcome = json.loads(outcome_file.read_text())
+        outcome["anchorPublication"] = receipt
+        _save(outcome_file, outcome)
     elif name == "impossible-order":
         file = run / "boundaries.json"
         rows = json.loads(file.read_text())
@@ -226,7 +240,7 @@ def main() -> None:
     for name in CONTROLS:
         case = evidence / "controls" / name
         shutil.copytree(capture / "normal" / "first", case / "first")
-        _change_capture(name, case / "first")
+        _change_capture(name, case / "first", capture)
         results[name] = _check_case(case, evidence / "checks" / name)
     _save(evidence / "replay-summary.json", results)
     cases = []

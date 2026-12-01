@@ -29,7 +29,7 @@
           "runtime": "dotnet",
           "entryPoint": "src/private/app/workflow-delivery/verification/release/verify.sh",
           "subset": "release-boundary",
-          "minimumCases": 8
+          "minimumCases": 9
         },
         "expectedCases": [
           "normal",
@@ -38,6 +38,7 @@
           "recovery",
           "foreign-binding",
           "impossible-order",
+          "recreate-container",
           "missing-evidence",
           "truncated-evidence"
         ],
