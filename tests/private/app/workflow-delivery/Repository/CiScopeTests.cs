@@ -395,16 +395,15 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
-    [DataRow("eng/scripts/check_workflow_delivery_models.py", true)]
-    [DataRow("eng/scripts/tla.py", true)]
-    public void ModelRunnerAndSharedLauncherKeepTheirActualConsumers(string path, bool python)
+    public void TlaLauncherRetainsPythonCallerResponsibility()
     {
-        GitRevision revision = Revision("eng/scripts/check_workflow_delivery_models.py",
-            "eng/scripts/tla.py");
-        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(revision, [path], [], [],
+        const string Launcher = "eng/scripts/tla.py";
+        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(Revision(Launcher),
+            [Launcher], [], [],
             Tasks, Hk));
-        Assert.IsTrue(row.Reasons.Any(reason => reason.Owner == "delivery-models"));
-        Assert.AreEqual(python, row.Reasons.Any(reason => reason.Owner == "python"));
+        ScopeResponsibility reason = Assert.ContainsSingle(row.Reasons);
+        Assert.AreEqual("python", reason.Owner);
+        Assert.AreEqual(".github/workflows/ci.yml#python-tests", reason.Target);
     }
 
     [TestMethod]

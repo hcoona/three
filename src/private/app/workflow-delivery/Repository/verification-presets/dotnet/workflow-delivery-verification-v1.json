@@ -1,0 +1,1291 @@
+{
+  "nativePreset": null,
+  "checks": [
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedAdvisoryGroupCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedAdvisoryGroupCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiAdoptedAdvisoryGroupCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OnlyRequiredGroupsSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedMissingReceiptCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedMissingReceiptCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiAdoptedMissingReceiptCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "DeliveredPassesSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedModelInputCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedModelInputCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiAdoptedModelInputCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NativeInputsAloneSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedNativeInputCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedNativeInputCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiAdoptedNativeInputCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "ModelInputsAloneSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedQualification",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiAdoptedQualification"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiBridgeClosureCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiComponentComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiBridgeClosureCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiBridgeClosureCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "EndpointLocalRunnableClosureSuffices"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiComponentComposition",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiComponentComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiComponentComposition.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiComponentComposition"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiFlatJoinCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiComponentComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiFlatJoinCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["CiFlatJoinCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "CheckOnlyJoinSuffices"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorAvailabilityWaitWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorAvailabilityWaitWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorAvailabilityWaitWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoAcknowledgedUploadWaitsForAvailability"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorBlindPostReceiptWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorBlindPostReceiptWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorBlindPostReceiptWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoBlindPostReceiptAnchorFailureBlocksRedispatch"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorIndependentLossWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorIndependentLossWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorIndependentLossWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoIndependentVerifyLossPreservesAnchorAttempt"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorPostGateSatisfiedWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorPostGateSatisfiedWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorPostGateSatisfiedWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoPostGateObservedPrimaryPermitsAnchor"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorReadableRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorReadableRecoveryWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorReadableRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoReadablePrimarySkipAnchorRecovery"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorVersionOnlyRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorVersionOnlyRecoveryWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["AnchorVersionOnlyRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoVersionOnlyAnchorRecovery"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "OfficialAnchorProtocol",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-official-anchors",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorComposition.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorProtocol.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["OfficialAnchorProtocol"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "AnchorAvailabilityOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/AnchorAvailabilityOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/AnchorAvailabilityOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "acknowledged-available",
+          "acknowledged-bytes-only",
+          "acknowledged-no-read",
+          "acknowledged-not-indexed",
+          "acknowledged-other-request",
+          "acknowledged-other-version",
+          "acknowledged-unknown",
+          "failed-available",
+          "failed-bytes-only",
+          "failed-no-read",
+          "failed-not-indexed",
+          "failed-other-request",
+          "failed-other-version",
+          "failed-unknown",
+          "lost-available",
+          "lost-bytes-only",
+          "lost-no-read",
+          "lost-not-indexed",
+          "lost-other-request",
+          "lost-other-version",
+          "lost-unknown",
+          "preexisting-available",
+          "preexisting-bytes-only",
+          "preexisting-no-read",
+          "preexisting-not-indexed",
+          "preexisting-other-request",
+          "preexisting-other-version",
+          "preexisting-unknown",
+          "refreshed-available",
+          "refreshed-bytes-only",
+          "refreshed-no-read",
+          "refreshed-not-indexed",
+          "refreshed-other-request",
+          "refreshed-other-version",
+          "refreshed-unknown"
+        ],
+        "outputs": ["model.stdout", "oracle/AnchorAvailabilityOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.NuGetReleaseTests.OfficialNuGetAnchorGateAgreesWithIndependentAvailabilityModel",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedJoinOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiJoinOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedJoinOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "advisory:cancelled",
+          "advisory:conflicting",
+          "advisory:duplicate-group",
+          "advisory:duplicate",
+          "advisory:extra-group",
+          "advisory:failed",
+          "advisory:foreign-contract",
+          "advisory:foreign-group-plan",
+          "advisory:misplaced-group",
+          "advisory:missing-group",
+          "advisory:missing",
+          "advisory:other-basis",
+          "advisory:other-plan",
+          "advisory:other-tree",
+          "advisory:passed",
+          "advisory:skipped",
+          "advisory:timed-out",
+          "advisory:unknown",
+          "required:cancelled",
+          "required:conflicting",
+          "required:duplicate-group",
+          "required:duplicate",
+          "required:extra-group",
+          "required:failed",
+          "required:foreign-contract",
+          "required:foreign-group-plan",
+          "required:misplaced-group",
+          "required:missing-group",
+          "required:missing",
+          "required:other-basis",
+          "required:other-plan",
+          "required:other-tree",
+          "required:passed",
+          "required:skipped",
+          "required:timed-out",
+          "required:unknown"
+        ],
+        "outputs": ["model.stdout", "oracle/CiAdoptedJoinOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.AdoptedJoinConformanceTests.AdoptedJoinMatchesAllCandidateOracleObservations",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiAdoptedSelectionOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiSelectionOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedSelectionOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "full:adopted:build-props",
+          "full:adopted:checker",
+          "full:adopted:config",
+          "full:adopted:driver",
+          "full:adopted:former-module",
+          "full:adopted:inert",
+          "full:adopted:module",
+          "full:adopted:oracle-test",
+          "full:adopted:preset",
+          "full:adopted:source",
+          "full:adopted:unknown",
+          "full:advisory-replay:build-props",
+          "full:advisory-replay:checker",
+          "full:advisory-replay:config",
+          "full:advisory-replay:driver",
+          "full:advisory-replay:former-module",
+          "full:advisory-replay:inert",
+          "full:advisory-replay:module",
+          "full:advisory-replay:oracle-test",
+          "full:advisory-replay:preset",
+          "full:advisory-replay:source",
+          "full:advisory-replay:unknown",
+          "full:invalid:build-props",
+          "full:invalid:checker",
+          "full:invalid:config",
+          "full:invalid:driver",
+          "full:invalid:former-module",
+          "full:invalid:inert",
+          "full:invalid:module",
+          "full:invalid:oracle-test",
+          "full:invalid:preset",
+          "full:invalid:source",
+          "full:invalid:unknown",
+          "full:none:build-props",
+          "full:none:checker",
+          "full:none:config",
+          "full:none:driver",
+          "full:none:former-module",
+          "full:none:inert",
+          "full:none:module",
+          "full:none:oracle-test",
+          "full:none:preset",
+          "full:none:source",
+          "full:none:unknown",
+          "selective:adopted:build-props",
+          "selective:adopted:checker",
+          "selective:adopted:config",
+          "selective:adopted:driver",
+          "selective:adopted:former-module",
+          "selective:adopted:inert",
+          "selective:adopted:module",
+          "selective:adopted:oracle-test",
+          "selective:adopted:preset",
+          "selective:adopted:source",
+          "selective:adopted:unknown",
+          "selective:advisory-replay:build-props",
+          "selective:advisory-replay:checker",
+          "selective:advisory-replay:config",
+          "selective:advisory-replay:driver",
+          "selective:advisory-replay:former-module",
+          "selective:advisory-replay:inert",
+          "selective:advisory-replay:module",
+          "selective:advisory-replay:oracle-test",
+          "selective:advisory-replay:preset",
+          "selective:advisory-replay:source",
+          "selective:advisory-replay:unknown",
+          "selective:invalid:build-props",
+          "selective:invalid:checker",
+          "selective:invalid:config",
+          "selective:invalid:driver",
+          "selective:invalid:former-module",
+          "selective:invalid:inert",
+          "selective:invalid:module",
+          "selective:invalid:oracle-test",
+          "selective:invalid:preset",
+          "selective:invalid:source",
+          "selective:invalid:unknown",
+          "selective:none:build-props",
+          "selective:none:checker",
+          "selective:none:config",
+          "selective:none:driver",
+          "selective:none:former-module",
+          "selective:none:inert",
+          "selective:none:module",
+          "selective:none:oracle-test",
+          "selective:none:preset",
+          "selective:none:source",
+          "selective:none:unknown"
+        ],
+        "outputs": ["model.stdout", "oracle/CiAdoptedSelectionOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.AdoptedSelectionTests.AdoptedSelectionAgreesWithComponentPlan",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiJoinOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiJoinOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiJoinOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "cancelled",
+          "conflicting",
+          "duplicate-group",
+          "duplicate",
+          "extra-group",
+          "failed",
+          "misplaced-group",
+          "missing-group",
+          "missing",
+          "other-basis",
+          "other-plan",
+          "other-tree",
+          "passed",
+          "skipped",
+          "timed-out",
+          "unknown"
+        ],
+        "outputs": ["model.stdout", "oracle/CiJoinOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.GroupJoinConformanceTests.NodeMatrixJoinAgreesWithComponentVerdict",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiSelectionOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiSelectionOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiSelectionOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "full:inert-path:none",
+          "full:none:bridge",
+          "full:none:former",
+          "full:none:independent",
+          "full:none:library",
+          "full:none:none",
+          "full:prov-b-incomplete:none",
+          "full:unclaimed-path:none",
+          "selective:inert-path:none",
+          "selective:none:bridge",
+          "selective:none:former",
+          "selective:none:independent",
+          "selective:none:library",
+          "selective:none:none",
+          "selective:prov-b-incomplete:none",
+          "selective:unclaimed-path:none"
+        ],
+        "outputs": ["model.stdout", "oracle/CiSelectionOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Repository.PythonFactsAssemblerTests.PairedPythonWorkspaceSelectionAgreesWithComponentPlan",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "OfficialAnchorCompletionOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorCompletionOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/OfficialAnchorCompletionOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "failed-unsatisfied__failed-unsatisfied",
+          "failed-unsatisfied__lost-conflict",
+          "failed-unsatisfied__lost-established",
+          "failed-unsatisfied__preexisting-satisfied",
+          "failed-unsatisfied__published-satisfied",
+          "known-nonstart__pre-blocked",
+          "known-nonstart__pre-unknown",
+          "lost-conflict__failed-unsatisfied",
+          "lost-conflict__lost-conflict",
+          "lost-conflict__lost-established",
+          "lost-conflict__preexisting-satisfied",
+          "lost-conflict__published-satisfied",
+          "lost-established__failed-unsatisfied",
+          "lost-established__lost-conflict",
+          "lost-established__lost-established",
+          "lost-established__preexisting-satisfied",
+          "lost-established__published-satisfied",
+          "missing-read__failed-unsatisfied",
+          "missing-read__lost-conflict",
+          "missing-read__lost-established",
+          "missing-read__preexisting-satisfied",
+          "missing-read__published-satisfied",
+          "pre-blocked__known-nonstart",
+          "pre-blocked__pre-blocked",
+          "pre-blocked__pre-unknown",
+          "pre-blocked__preexisting-satisfied",
+          "pre-unknown__known-nonstart",
+          "pre-unknown__pre-blocked",
+          "pre-unknown__pre-unknown",
+          "pre-unknown__preexisting-satisfied",
+          "preexisting-satisfied__failed-unsatisfied",
+          "preexisting-satisfied__lost-conflict",
+          "preexisting-satisfied__lost-established",
+          "preexisting-satisfied__pre-blocked",
+          "preexisting-satisfied__pre-unknown",
+          "preexisting-satisfied__preexisting-satisfied",
+          "preexisting-satisfied__published-satisfied",
+          "published-satisfied__failed-unsatisfied",
+          "published-satisfied__lost-conflict",
+          "published-satisfied__lost-established",
+          "published-satisfied__preexisting-satisfied",
+          "published-satisfied__published-satisfied"
+        ],
+        "outputs": ["model.stdout", "oracle/OfficialAnchorCompletionOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.RubyReleaseTests.OfficialAnchorCompletionAgreesWithDualPortModel",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "PublicationWindowOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/PublicationWindowOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/PublicationWindowOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["both", "clash", "lag", "lost", "no-gate", "settled", "subset", "swap", "timeout", "unread"],
+        "outputs": ["model.stdout", "oracle/PublicationWindowOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.PythonReleaseTests.PythonCallerAgreesWithPublicationWindow",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "VerifierReadGateOracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": ["tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "workflow-delivery-oracles",
+        "module": "src/private/app/workflow-delivery/docs/design/models/VerifierReadGateOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/VerifierReadGateOracle.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": [
+          "conflict-none",
+          "established-none",
+          "missing-acknowledged",
+          "missing-ambiguous",
+          "missing-failed",
+          "unknown-none"
+        ],
+        "outputs": ["model.stdout", "oracle/VerifierReadGateOracle.txt", "oracle.trx"],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.Release.RubyReleaseTests.OfficialRubyGateAgreesWithSealedVerifierReadReceipts",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoin",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoin"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinAttemptCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinAttemptCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinAttemptCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoMixedAttempts"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinBytesCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinBytesCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinBytesCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "ExactOriginals"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "ExactlyOnce"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinDryRerunWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinDryRerunWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinDryRerunWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoDryFullRerunSuccess"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinLiveRerunCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinLiveRerunCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinLiveRerunCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoLiveRerun"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinOverlapCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinOverlapCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinOverlapCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OneOwnerPerFile"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinRecoveryWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoFreshMultiFileSuccess"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleasePreparationJoinRetainedWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-preparation",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoin.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleasePreparationJoinRetainedWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleasePreparationJoinRetainedWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoRetainedRecoverySuccess"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "BlindOwnerCheckedRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/BlindOwnerCheckedRecoveryWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["BlindOwnerCheckedRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoBlindOwnerCheckedRecovery"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ConflatedReadWriteTraitCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ConflatedReadWriteTraitCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ConflatedReadWriteTraitCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "GatedReadAloneImpliesUnobservedWriteSafe"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ContainerRebuildConflictWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ContainerRebuildConflictWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ContainerRebuildConflictWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoContainerRebuildByteConflictBlocksRecovery"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "DroppedSessionRefreshCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/DroppedSessionRefreshCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["DroppedSessionRefreshCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "PreGateObservationSufficesWithoutRefresh"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "GatedZeroWriteWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/GatedZeroWriteWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["GatedZeroWriteWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoGatedStoreZeroWriteSatisfaction"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "OperationCountCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/PublicationWindow.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/OperationCountCounterexample.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["OperationCountCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "CountBoundsAuthority"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "PortableAssetChangedOriginal",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/PublicationWindow.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/PortableAssetChangedOriginal.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["PortableAssetChangedOriginal"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "VisibleAssetsSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "PortableAssetRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/PublicationWindow.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/PortableAssetRecoveryWitness.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["PortableAssetRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NoPortableSubsetRecovery"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "PortableAssetWindow",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/PublicationWindow.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/PortableAssetWindow.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["PortableAssetWindow"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleaseComponentProtocol",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleaseComponentProtocol.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleaseComponentProtocol"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleaseRefinementAssets",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseSystemRefinement.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleaseRefinementAssets.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleaseRefinementAssets"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "ReleaseRefinementPython",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-release-protocols",
+        "module": "src/private/app/workflow-delivery/docs/design/models/ReleaseSystemRefinement.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/ReleaseRefinementPython.cfg",
+        "inputs": ["src/private/app/workflow-delivery/docs/design/models", ".github/workflows/ci.yml"],
+        "expectedCases": ["ReleaseRefinementPython"],
+        "outputs": ["model.stdout"]
+      }
+    }
+  ]
+}

@@ -288,17 +288,17 @@ candidate. A failed advisory check in its delivered group remains visible and
 allows qualification. Losing the planned group, moving replay to a different
 group, or substituting a different tool or entry point under the same keys
 and partitions rejects both plans. The model represents the resolved execution
-contract by an opaque value and compares it for equality. The model runner
-requires each expected case identifier exactly once with the declared columns.
+contract by an opaque value and compares it for equality. The adopted
+verification executor checks the exact case roster, and the compiled
+comparisons check the shape and values of the observations.
 The [compiled planner comparison](../../../../../../tests/private/app/workflow-delivery/CI/AdoptedSelectionTests.cs)
 exercises the first projection in [#2096](https://github.com/hcoona/three/issues/2096).
 The [compiled collector comparison](../../../../../../tests/private/app/workflow-delivery/CI/AdoptedJoinConformanceTests.cs)
 uses the original required and advisory plans and exercises all 36 join
 observations in [#2097](https://github.com/hcoona/three/issues/2097).
-Run `mise exec --locked dotnet java github:tlaplus/tlaplus -- python
-eng/scripts/check_workflow_delivery_models.py --conformance-only` from the
-repository root to regenerate the rows and compare them with the planner and
-collector alongside the existing caller comparisons.
+Both handoffs run in the [adopted Workflow Delivery verification
+partition](../../README.md#validation-and-evidence-limits) for oracle
+comparisons. It generates fresh rows before running the two managed tests.
 
 ## Release preparation from multiple producers
 
@@ -428,16 +428,20 @@ named invariant):
 | [`AnchorAvailabilityWaitWitness`](models/AnchorAvailabilityWaitWitness.cfg)                 | `OfficialAnchorComposition` | `NoAcknowledgedUploadWaitsForAvailability`: an acknowledged version-only upload with a bound read still reporting absence reaches verification with the anchor publisher withheld.                                                                                                                                                                                                                               |
 | [`AnchorVersionOnlyRecoveryWitness`](models/AnchorVersionOnlyRecoveryWitness.cfg)           | `OfficialAnchorComposition` | `NoVersionOnlyAnchorRecovery`: an acknowledged upload and a created anchor leave one asset missing. An original-revision recovery reobserves the available package without a push, obtains a bound gate read, uploads only the missing asset, and satisfies the request.                                                                                                                                         |
 
-The Linux Workflow Delivery verification job runs
-[`check_workflow_delivery_models.py`](../../../../../../eng/scripts/check_workflow_delivery_models.py)
-on explicit full validation and changes to the models, their runner or locked
-toolchain. Changes confined to the control application and its tests rerun the
-TLC-to-caller comparisons below without rechecking unchanged temporal models.
-The full lane runs the registered positive configurations, handoff projections,
-counterexamples and non-vacuity witnesses with an explicit per-check TLC timeout. Each expected counterexample must fail on its
-specified invariant. HK checks TLA+ syntax with SANY. The eight standalone
+The managed test project's quality declaration adopts the
+[Workflow Delivery verification preset](../../Repository/verification-presets/dotnet/workflow-delivery-verification-v1.json).
+The preset conservatively binds the model directory to all its checks so
+model imports and configurations retain the original selection coverage.
+Changes to the CI workflow, locked TLC launcher or tool configuration
+also select the full preset. A change confined to managed caller or test code
+selects the TLC-to-caller comparisons through the test project's native inputs.
+Explicit full validation runs the registered positive configurations, handoff
+projections, counterexamples and non-vacuity witnesses. Each named invariant
+control requires TLC to report the specified violation. The adopted
+[receipt join](ci.md#adopted-verification-execution) gates `Validate` on those
+outcomes. HK checks TLA+ syntax with SANY. The eight standalone
 business-level configurations from [business decisions](business-semantics.md)
-not listed in the runner (`CandidateQualification`,
+outside the preset (`CandidateQualification`,
 `CandidateQualificationCounterexample`, `ReleaseDecisions`, `PublicationWindow`,
 `ReleaseAssets`, `FreshRecovery`, `FreshRecoveryCounterexample`, and
 `SubsetRecoveryWitness`) remain SANY-checked in HK and reproducible on demand
@@ -477,10 +481,9 @@ ecosystem runs in one process or that GitHub executes every possible schedule.
 These comparisons exercise compiled callers with controlled ports, not a live
 index, GitHub Environment, or a proof over all C# executions.
 
-Reproduce the lane with `python eng/scripts/check_workflow_delivery_models.py`
-with the locked .NET SDK, Java and TLC tools on `PATH`. Use `--conformance-only`
-to run just the compiled comparisons. Reproduce any configuration from the
-repository root with the
+The [application README](../../README.md#validation-and-evidence-limits) shows
+how to replay a retained partition. Reproduce any individual configuration
+from the repository root with the
 [locked TLA+ toolchain](../../../../../../docs/engineering/workspaces.md#tla)
 (`TLC` 2.19 in `tla2tools.jar` 1.7.4):
 

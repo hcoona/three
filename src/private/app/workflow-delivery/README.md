@@ -47,6 +47,7 @@ artifact, ambient fallback or second dependency declaration.
 | `ci caller-node`                               | Prepare, plan, execute and join selected Node work                                                |
 | `ci caller-python`, `ci caller-local-python`   | Prepare, plan and execute Python checks in CI or locally                                          |
 | `ci caller-ruby`                               | Prepare, plan and execute Ruby checks                                                             |
+| `ci caller-verification`                       | Plan adopted verification producers, execute their partitions and join their receipts             |
 | `ci native-preparation-plan`                   | Select the original Linux managed preparation scenarios                                           |
 | `release job-inputs <ecosystem> <operation>`   | Prepare existing ordinary Release caller inputs and transfers                                     |
 | `release prepare-python-index-tools`           | Prepare Python Index tooling                                                                      |
@@ -423,11 +424,15 @@ them. It also excludes `PythonNativePreparation` and `PythonNativeContract`
 override the default with `--filter 'TestCategory=NuGetNativePreparation'
 --minimum-expected-tests 10` or `--filter 'TestCategory=NuGetNativeScenarios'
 --minimum-expected-tests 3`. An explicit filter replaces the default; run
-native suites only with their required tools. `DeliveryTlcConformance` is
-also excluded by default: its expected decisions come from TLC, not a checked-in
-table. Run `mise exec --locked dotnet java github:tlaplus/tlaplus -- python
-eng/scripts/check_workflow_delivery_models.py` for the bounded models and caller
-comparisons, or add `--conformance-only` for just the comparisons.
+native suites only with their required tools. The
+[Workflow Delivery verification preset](Repository/verification-presets/dotnet/workflow-delivery-verification-v1.json)
+registers the bounded models and the `DeliveryTlcConformance` tests. The
+adopted verification executor generates fresh TLC observations for those tests
+in CI. To reproduce a CI partition on Linux, use a clean checkout of the
+tested candidate, its retained `ci-verification-plan-<attempt>` artifact and
+the producer index from the planning job. The
+[root CI workflow](../../../../.github/workflows/ci.yml) shows the locked tools
+and arguments for `ci caller-verification execute`.
 
 The managed test assembly points `TMPDIR`, `TMP` and `TEMP` at one short
 `wdt-<pid>-<random>` directory for the run and tries to delete it at assembly cleanup;

@@ -6,7 +6,7 @@ internal static class DeliveryModelOracle
     {
         string directory = Environment.GetEnvironmentVariable("WORKFLOW_DELIVERY_TLC_ORACLES")
             ?? throw new InvalidOperationException(
-                "Run eng/scripts/check_workflow_delivery_models.py.");
+                "Run the adopted Workflow Delivery oracle verification.");
         return File.ReadLines(
             Path.Combine(directory, module + ".txt")).Select(row => row.Split('|'));
     }
