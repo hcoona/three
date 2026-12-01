@@ -51,8 +51,8 @@ internal static class NuGetPreparationChecks
         var subset = new NativeTestSubset(driver, filter, unit.SmokeFixture ? 2 : 1,
             unit.SmokeFixture ? unit.ProjectPath : null);
         string[] outputs = unit.SmokeFixture
-            ? ["native-preparation.trx", "native-preparation.binlog", "product-restore.binlog"]
-            : ["native-preparation.trx", "native-preparation.binlog"];
+            ? [NativeTestSubset.Report, NativeTestSubset.TestBinlog, NativeTestSubset.RestoreBinlog]
+            : [NativeTestSubset.Report, NativeTestSubset.TestBinlog];
         return new(new(driver, "NuGetNativePreparation", unit.Id), "windows-latest", true, [],
             hasNativeProject ? [driver, unit.ProjectPath] : [driver],
             new(VerificationKind.NativeTestSubset, Producer, null, null, [.. extra], [],

@@ -822,14 +822,6 @@ jobs:
         if: always() && matrix.group.key == 'nuget-native-preparation-windows' && steps.execute.outcome != 'skipped'
         shell: pwsh
         run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "${{ runner.temp }}/verification-execution"
-      - name: Retain NuGet preparation evidence
-        if: always() && matrix.group.key == 'nuget-native-preparation-windows'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ github.run_attempt == '1' && matrix.group.key || format('{0}-{1}', matrix.group.key, github.run_attempt) }}
-          path: ${{ runner.temp }}/verification-execution/
-          if-no-files-found: error
-          retention-days: 30
       - name: Transfer the original verification receipt
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -839,7 +831,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Retain verification traces, case reports and diagnostics
-        if: always() && matrix.group.key != 'nuget-native-preparation-windows'
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: >-
@@ -847,8 +839,8 @@ jobs:
             || matrix.group.traceArtifact && format('{0}-{1}', matrix.group.traceArtifact, github.run_attempt)
             || format('ci-verification-diagnostics-{0}-{1}', env.RECEIPT_PREFIX, matrix.group.index) }}
           path: ${{ runner.temp }}/verification-execution/
-          if-no-files-found: ignore
-          retention-days: 7
+          if-no-files-found: ${{ matrix.group.key == 'nuget-native-preparation-windows' && 'error' || 'ignore' }}
+          retention-days: ${{ matrix.group.key == 'nuget-native-preparation-windows' && 30 || 7 }}
       - name: Reject canceled execution
         if: cancelled()
         run: exit 1

@@ -114,7 +114,7 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         foreach (QualitySelection selection in adoptions.Values.DistinctBy(item => item.Preset))
             foreach (RegisteredVerification check in selection.Verification!.Checks.Concat(
                 selection.Verification.NuGetPreparation ? nugetPreparation ??
-                    throw new InvalidDataException("NuGet preparation requires .NET release facts.") : []))
+                    throw new InvalidDataException("Missing NuGet preparation facts.") : []))
             {
                 token.ThrowIfCancellationRequested();
                 ImpactPlanner.ValidateKey(check.Key);

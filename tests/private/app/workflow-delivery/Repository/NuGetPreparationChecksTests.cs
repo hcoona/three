@@ -63,7 +63,9 @@ public sealed class NuGetPreparationChecksTests
             NativeTestSubset subset = row.Work.Verification!.NativeTest!;
             Assert.AreEqual($"TestCategory=NuGetNativePreparation&TestCategory=NuGetUnit:{unit.Id}",
                 subset.Filter);
-            Assert.AreEqual(unit.SmokeFixture ? 2 : 1, subset.ExpectedTests);
+            int expectedCount = unit.SmokeFixture ? 2 : 1;
+            int executedRowsRequired = subset.ExpectedTests;
+            Assert.AreEqual(expectedCount, executedRowsRequired);
             Assert.AreEqual(unit.SmokeFixture ? unit.ProjectPath : null, subset.RestoreProject);
             Assert.AreEqual("windows-latest", row.Work.Runner);
         }

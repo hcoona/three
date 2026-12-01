@@ -613,14 +613,7 @@ def test_verification_join_receives_immutable_results_and_retains_diagnostics(
     uploads = action_steps(
         jobs["verification-tests"], "actions/upload-artifact"
     )
-    nuget, raw, diagnostic = uploads
-    assert (
-        nuget["if"]
-        == "always() && matrix.group.key == 'nuget-native-preparation-windows'"
-    )
-    assert nuget["with"]["retention-days"] == 30
-    assert nuget["with"]["if-no-files-found"] == "error"
-    assert nuget["with"]["path"] == "${{ runner.temp }}/verification-execution/"
+    raw, diagnostic = uploads
     summary = next(
         s
         for s in jobs["verification-tests"]["steps"]
@@ -636,10 +629,9 @@ def test_verification_join_receives_immutable_results_and_retains_diagnostics(
     assert raw["with"]["archive"] is False
     assert raw["with"]["if-no-files-found"] == "error"
     assert raw["if"] == "${{ !cancelled() }}"
-    assert (
-        diagnostic["if"]
-        == "always() && matrix.group.key != 'nuget-native-preparation-windows'"
-    )
+    assert diagnostic["if"] == "always()"
+    assert "&& 30 || 7" in diagnostic["with"]["retention-days"]
+    assert "&& 'error' || 'ignore'" in diagnostic["with"]["if-no-files-found"]
     assert (
         diagnostic["with"]["path"]
         == "${{ runner.temp }}/verification-execution/"
