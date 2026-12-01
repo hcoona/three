@@ -260,7 +260,8 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
         Assert.AreEqual(candidate, plan.Candidate);
         AssertProofs(plan, expected);
         if (change == "unrelated")
-            Assert.AreEqual("pytest:src/c/tests", Assert.ContainsSingle(plan.Checks).Work.Key.Target);
+            Assert.AreEqual("pytest:src/c/tests",
+                Assert.ContainsSingle(plan.Checks).Work.Key.Target);
 
         PlannedCheck[] proofs = Proofs(plan);
         foreach (PlannedCheck check in proofs)
