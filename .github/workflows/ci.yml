@@ -891,6 +891,24 @@ jobs:
           merge-multiple: true
           skip-decompress: true
           digest-mismatch: error
+      - name: Exercise absent mandatory and advisory receipts after native transfer
+        env:
+          COMPARISON_BASIS: ${{ needs.scope.outputs.base }}
+          TESTED_CANDIDATE: ${{ needs.scope.outputs.candidate }}
+        run: |
+          for omitted in 0 1; do
+            incomplete="$RUNNER_TEMP/without-verification-$omitted"
+            mkdir "$incomplete"
+            for receipt in "$RUNNER_TEMP"/verification-receipts/*.json; do
+              [[ "$receipt" == */"verification-receipt-$RECEIPT_PREFIX-$omitted.json" ]] || cp "$receipt" "$incomplete/"
+            done
+            status=0
+            dotnet "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" ci caller-verification join \
+              "$RUNNER_TEMP/verification-plan" "$incomplete" "$incomplete-joined" \
+              "$COMPARISON_BASIS" "$TESTED_CANDIDATE" "$RECEIPT_PREFIX" || status=$?
+            test "$status" = 1
+            jq -e '.satisfied == false and (.errors | any(contains("reported no result set")))' "$incomplete-joined/outcome.json"
+          done
       - name: Join candidate-bound results against every planned producer
         env:
           COMPARISON_BASIS: ${{ needs.scope.outputs.base }}

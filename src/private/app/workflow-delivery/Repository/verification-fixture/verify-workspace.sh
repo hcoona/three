@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+output=$1
+bash "src/private/app/lite-agensh/verification/workspace/verify.sh" "$output"
+printf '%s\n' '[{"id": "normal", "status": "passed"}, {"id": "before_cas", "status": "passed"}, {"id": "after_cas", "status": "passed"}, {"id": "competing_target", "status": "passed"}, {"id": "stale_approval", "status": "passed"}, {"id": "observer-calibration", "status": "passed"}, {"id": "false_settlement", "status": "passed"}, {"id": "missing_expected_old", "status": "passed"}, {"id": "early_publication", "status": "passed"}, {"id": "mixed_checks", "status": "passed"}, {"id": "wrong_checkout", "status": "passed"}, {"id": "failed_then_passed", "status": "passed"}, {"id": "extra_check", "status": "passed"}, {"id": "retained_review", "status": "passed"}, {"id": "lost_competing_ref", "status": "passed"}, {"id": "replayed_update", "status": "passed"}, {"id": "truncated", "status": "passed"}, {"id": "mixed_run", "status": "passed"}, {"id": "missing_guard", "status": "passed"}]' > "$output/verification-cases.json"

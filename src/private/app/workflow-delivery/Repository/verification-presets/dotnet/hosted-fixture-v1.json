@@ -1,0 +1,285 @@
+{
+  "nativePreset": null,
+  "checks": [
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "model",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.cfg",
+        "inputs": [
+          "src/private/app/workflow-delivery/docs/design/models"
+        ],
+        "expectedCases": [
+          "positive"
+        ],
+        "outputs": [
+          "model.stdout"
+        ]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "invariant",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedQualification.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedMissingReceiptCounterexample.cfg",
+        "inputs": [
+          "src/private/app/workflow-delivery/docs/design/models"
+        ],
+        "expectedCases": [
+          "counterexample"
+        ],
+        "outputs": [
+          "model.stdout"
+        ],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "DeliveredPassesSuffice"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "temporal",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/workflow-delivery/Repository/verification-fixture/Never.tla",
+        "configuration": "src/private/app/workflow-delivery/Repository/verification-fixture/Never.cfg",
+        "inputs": [],
+        "expectedCases": [
+          "counterexample"
+        ],
+        "outputs": [
+          "model.stdout"
+        ],
+        "expectedViolation": {
+          "category": "temporal",
+          "property": "Eventually"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "alloy",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/workflow-delivery/Repository/verification-fixture/HostedFixture.als",
+        "configuration": null,
+        "inputs": [],
+        "expectedCases": [
+          "some_item",
+          "contradiction"
+        ],
+        "outputs": [
+          "alloy/receipt.json"
+        ]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "oracle",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [
+        {
+          "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "check": "model",
+          "variant": "linux"
+        }
+      ],
+      "nativeProjects": [
+        "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"
+      ],
+      "operation": {
+        "kind": "OracleConformance",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiJoinOracle.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiAdoptedJoinOracle.cfg",
+        "inputs": [
+          "src/private/app/workflow-delivery/docs/design/models"
+        ],
+        "expectedCases": [
+          "advisory:cancelled",
+          "advisory:conflicting",
+          "advisory:duplicate",
+          "advisory:duplicate-group",
+          "advisory:extra-group",
+          "advisory:failed",
+          "advisory:foreign-contract",
+          "advisory:foreign-group-plan",
+          "advisory:misplaced-group",
+          "advisory:missing",
+          "advisory:missing-group",
+          "advisory:other-basis",
+          "advisory:other-plan",
+          "advisory:other-tree",
+          "advisory:passed",
+          "advisory:skipped",
+          "advisory:timed-out",
+          "advisory:unknown",
+          "required:cancelled",
+          "required:conflicting",
+          "required:duplicate",
+          "required:duplicate-group",
+          "required:extra-group",
+          "required:failed",
+          "required:foreign-contract",
+          "required:foreign-group-plan",
+          "required:misplaced-group",
+          "required:missing",
+          "required:missing-group",
+          "required:other-basis",
+          "required:other-plan",
+          "required:other-tree",
+          "required:passed",
+          "required:skipped",
+          "required:timed-out",
+          "required:unknown"
+        ],
+        "outputs": [
+          "oracle.trx",
+          "oracle/CiAdoptedJoinOracle.txt"
+        ],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "subset": "FullyQualifiedName=WorkflowDelivery.Tests.CI.AdoptedJoinConformanceTests.AdoptedJoinMatchesAllCandidateOracleObservations",
+          "minimumCases": 1
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "replay",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [
+        {
+          "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+          "check": "model",
+          "variant": "linux"
+        }
+      ],
+      "nativeProjects": [
+        "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "src/private/app/lite-agensh/LiteAgensh.csproj",
+        "src/private/app/lite-agensh/verification/workspace/LiteAgensh.WorkspaceTrace.csproj"
+      ],
+      "operation": {
+        "kind": "BoundaryTraceReplay",
+        "producer": "fixture-qualification",
+        "module": "src/private/app/lite-agensh/specs/WorkspaceTrace.tla",
+        "configuration": "src/private/app/lite-agensh/verification/workspace/WorkspaceTrace.cfg",
+        "inputs": [
+          "src/private/app/lite-agensh/verification/workspace"
+        ],
+        "expectedCases": [
+          "normal",
+          "before_cas",
+          "after_cas",
+          "competing_target",
+          "stale_approval",
+          "observer-calibration",
+          "false_settlement",
+          "missing_expected_old",
+          "early_publication",
+          "mixed_checks",
+          "wrong_checkout",
+          "failed_then_passed",
+          "extra_check",
+          "retained_review",
+          "lost_competing_ref",
+          "replayed_update",
+          "truncated",
+          "mixed_run",
+          "missing_guard"
+        ],
+        "outputs": [
+          "normal.ndjson",
+          "normal.tlc.log",
+          "controls/truncated.ndjson",
+          "controls/false_settlement.tlc.log"
+        ],
+        "driver": {
+          "runtime": "dotnet",
+          "entryPoint": "src/private/app/workflow-delivery/Repository/verification-fixture/verify-workspace.sh",
+          "subset": "WorkspaceTrace",
+          "minimumCases": 19
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "advisory",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": false,
+      "prerequisites": [],
+      "nativeProjects": [
+        "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"
+      ],
+      "operation": {
+        "kind": "BoundaryTraceReplay",
+        "producer": "fixture-advisory",
+        "module": "src/private/app/lite-agensh/specs/WorkspaceTrace.tla",
+        "configuration": "src/private/app/lite-agensh/verification/workspace/WorkspaceTrace.cfg",
+        "inputs": [],
+        "expectedCases": [
+          "advisory"
+        ],
+        "outputs": [
+          "advisory.log"
+        ],
+        "driver": {
+          "runtime": "python",
+          "entryPoint": "src/private/app/workflow-delivery/Repository/verification-fixture/verify-advisory.sh",
+          "subset": "AdvisoryCase",
+          "minimumCases": 1
+        }
+      }
+    }
+  ]
+}
