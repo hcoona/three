@@ -19,7 +19,8 @@ internal static class CiPlanner
         foreach (ProjectFacts project in candidate.Values)
             foreach (CheckSpec check in project.Checks)
                 AddCheck(available, check);
-        foreach (VerificationUnit unit in request.Candidate.Verification ?? [])
+        VerificationUnit[] verification = request.Candidate.Verification ?? [];
+        foreach (VerificationUnit unit in verification)
             AddCheck(available, unit.Work);
         ImpactPlanner.ValidatePrerequisites(available);
 
@@ -43,8 +44,7 @@ internal static class CiPlanner
             foreach (CheckKey prerequisite in owner.Work.Prerequisites)
             {
                 CheckSpec check = available[prerequisite] with { Required = owner.Work.Required };
-                if (SelectCheck(selected, check, owner.QualityPresets, owner.Reasons,
-                    owner.Origins))
+                if (ClosePrerequisite(owner, check))
                     work.Enqueue(prerequisite);
             }
         }
@@ -70,6 +70,32 @@ internal static class CiPlanner
                 .ToArray(),
             request.Full
         );
+
+        bool ClosePrerequisite(PlannedCheck owner, CheckSpec check)
+        {
+            if (owner.Work.Verification is null)
+                return SelectCheck(selected, check, owner.QualityPresets, owner.Reasons,
+                    owner.Origins);
+
+            // A verification dependency inherits selection reasons and required status.
+            // Its declaration still determines the executor and preset.
+            if (check.Verification is not null)
+            {
+                string preset = verification.Single(unit => unit.Work.Key == check.Key).Preset;
+                return SelectCheck(selected, check, [preset], owner.Reasons, [CheckOrigin.Preset]);
+            }
+
+            bool changed = false;
+            foreach (ProjectFacts project in candidate.Values.Where(project =>
+                project.Checks.Any(item => item.Key == check.Key)))
+            {
+                ImpactPlanner.ValidateQualityOwner(project, request.Candidate.Verification);
+                string[] presets = project.Origin == CheckOrigin.Preset
+                    ? [project.QualityPreset!] : [];
+                changed |= SelectCheck(selected, check, presets, owner.Reasons, [project.Origin]);
+            }
+            return changed;
+        }
     }
 
     private static void SelectVerification(PlanRequest request,

@@ -92,16 +92,17 @@ internal static class PythonCiCaller
     internal static async Task<CiOutcome> ExecuteAsync(string directory, string? pwsh,
         CancellationToken token,
         Func<CiPlan, PythonGroupRunRequest, CancellationToken, Task<PythonGroupRunResult>>?
-            execute = null, TextWriter? diagnostics = null)
+            execute = null, TextWriter? diagnostics = null, bool deferVerification = false)
     {
         PythonCiCallerContext context = Context(directory);
         PythonCiCallerReadback readback = CiCallerTransfer.Read(Path.Combine(directory,
             "readback.json"),
             TransferJson.Default.PythonCiCallerReadback);
-        CiPlan plan = CiCallerTransfer.Read(Path.Combine(directory, "plan.json"),
+        CiPlan original = CiCallerTransfer.Read(Path.Combine(directory, "plan.json"),
             TransferJson.Default.CiPlan);
-        CiCallerTransfer.Plan(plan, context.Basis.Reference, context.Candidate.Reference, Scope);
-        plan = VerificationCiCaller.NativePlan(plan);
+        CiCallerTransfer.Plan(original, context.Basis.Reference, context.Candidate.Reference,
+            Scope);
+        CiPlan plan = VerificationCiCaller.NativePlan(original);
         PythonGroupPreparationResult preparation = CiCallerTransfer.Read(
             Path.Combine(directory, "preparation.json"),
                 TransferJson.Default.PythonGroupPreparationResult);
@@ -133,7 +134,17 @@ internal static class PythonCiCaller
             TransferJson.Default.PythonGroupRunResult);
         if (result.Candidate != plan.Candidate)
             throw new InvalidDataException("Python execution returned a different candidate.");
-        return CiCallerTransfer.WriteOutcome(directory, plan, result.Outcome, result.Results, [
+        CiOutcome outcome = CiCallerTransfer.Outcome(plan, result.Outcome);
+        if (!deferVerification && original.Checks.Length != plan.Checks.Length)
+        {
+            outcome = ResultCollector.Collect(original, result.Results);
+            outcome = outcome with
+            {
+                Satisfied = false,
+                Errors = [.. outcome.Errors, "The planned verification producers must report."],
+            };
+        }
+        return CiCallerTransfer.WriteOutcome(directory, plan, outcome, result.Results, [
             .. result.Pytest.Failures.Select(failure => new CiCallerFailure(failure.Check,
                 failure.Error)),
             .. result.Packages.Failures.Select(failure => new CiCallerFailure(failure.Check,

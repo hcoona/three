@@ -238,6 +238,8 @@ Static tools and dependencies come from MISE and native manifests/locks. The
 launcher accepts `--repository` and `--directory`;
 state must be fresh and outside the source checkout. It prints the source and
 retained result location before execution.
+If the full Python plan selects adopted verification, the local report marks
+those results missing until their planned hosted producers report.
 
 ### Native Ruby CI Caller
 

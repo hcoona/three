@@ -562,6 +562,45 @@ public sealed class CiCallerTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    [DataRow(true, true)]
+    public async Task PythonQualificationRequiresVerificationUnlessTransferredToHostedProducers(
+        bool defer, bool required)
+    {
+        using var files = new State();
+        var key = new CheckKey("project", "model", "linux");
+        var operation = new VerificationOperation(VerificationKind.ModelCheck, "model-check",
+            "Model.tla", "Model.cfg", [], ["positive"], []);
+        var model = new PlannedCheck(new(key, new() { ["java"] = "25", ["tlaplus"] = "1.7.4" },
+            "ubuntu-latest", required, [], Verification: operation), ["python/formal"], [],
+            [CheckOrigin.Preset]);
+        files.PreparePython(Plan(PythonCiCaller.Scope, model) with { Full = true });
+
+        CiOutcome outcome = await PythonCiCaller.ExecuteAsync(files.Root, null,
+            context.CancellationToken, (native, _, _) =>
+            {
+                Assert.IsEmpty(native.Checks);
+                return Task.FromResult(new PythonGroupRunResult(Candidate, [],
+                    new(Candidate, [], [], []), new(Candidate, [], [], [], []),
+                    ResultCollector.Collect(native, [])));
+            }, deferVerification: defer);
+
+        Assert.AreEqual(defer, outcome.Satisfied);
+        if (defer)
+        {
+            Assert.IsEmpty(outcome.Checks);
+            Assert.IsEmpty(outcome.Errors);
+        }
+        else
+        {
+            Assert.AreEqual(new CheckOutcome(key, required, "missing"),
+                Assert.ContainsSingle(outcome.Checks));
+            Assert.Contains("verification producers", Assert.ContainsSingle(outcome.Errors));
+        }
+    }
+
+    [TestMethod]
     [DataRow("passed", false)]
     [DataRow("missing", false)]
     [DataRow("failed", false)]

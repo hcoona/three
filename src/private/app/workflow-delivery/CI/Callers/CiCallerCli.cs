@@ -71,7 +71,7 @@ internal static class CiCallerCli
                 return 0;
             case ["ci", "caller-python", "execute", var directory, var pwsh]:
                 return Outcome(PythonCiCaller.ExecuteAsync(directory, Optional(pwsh), token,
-                    diagnostics: diagnostics).GetAwaiter().GetResult());
+                    diagnostics: diagnostics, deferVerification: true).GetAwaiter().GetResult());
             case ["ci", "caller-node", "plan", var directory, var scope]:
                 Write(NodeCiCaller.PlanAsync(directory, scope, token).GetAwaiter().GetResult(),
                     TransferJson.Default.NodeGroupReadback);
