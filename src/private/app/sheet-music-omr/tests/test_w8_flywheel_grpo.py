@@ -562,3 +562,104 @@ def test_w8_per_fold_disjoint_ranking_and_calibrator_provenance(
         aud_exact_with_eos["domain_tokenizer"]["stage1_measure_budget_failures"]
         == 0
     )
+
+
+def test_w8_arm_a_recorded_transition_scores_without_gpu_score_stack() -> None:
+    """Verify beam-reordered and early-EOS transition score lookup."""
+    from sheet_music_omr.training.slice_b_worker import (  # noqa: PLC0415
+        _resolve_arm_a_transition_scores,
+    )
+
+    class _Arr:
+        def __init__(self, rows: list[list[int]]) -> None:
+            self._rows = rows
+            self.shape = (len(rows), len(rows[0]))
+
+        def __getitem__(self, idx: tuple[int, slice]) -> _Arr:
+            r, sl = idx
+            return _Arr([self._rows[r][sl]])
+
+        def cpu(self) -> _Arr:
+            return self
+
+        def tolist(self) -> list[int] | list[list[int]]:
+            return self._rows[0] if len(self._rows) == 1 else self._rows
+
+    class _Gen:
+        # prompt_len=2, 3 generated steps across 2 beams
+        sequences = _Arr([[90, 91, 10, 20, 99], [90, 91, 11, 21, 31]])
+        # Beam 0 finished at step 1 (step 2 beam_idx == -1 -> 0.0)
+        # Beam 1 switched from src beam 1 -> 0 -> 1
+        beam_indices = _Arr([[0, 0, -1], [1, 0, 1]])
+
+        def __init__(self) -> None:
+            self.shape = (2, 5)
+
+    recorded = [
+        [({10: -0.25, 11: -0.9}, -0.9), ({11: -0.5, 10: -1.2}, -1.2)],
+        [({20: -0.1, 21: -0.4}, -0.4), ({20: -0.8, 21: -0.9}, -0.9)],
+        # Step 2 beam 1 exercises >keep_k tie fallback (tid 999 -> kth_lp -0.3)
+        [({31: -0.7}, -0.7), ({30: -0.3}, -0.3)],
+    ]
+    resolved = _resolve_arm_a_transition_scores(
+        object(),
+        _Gen(),
+        prompt_len=2,
+        num_beams=2,
+        recorded_steps=recorded,
+    )
+    assert resolved[0] == [-0.25, -0.1, 0.0]
+    assert resolved[1] == [-0.5, -0.4, -0.3]
+
+
+def test_w8_sequence_token_logprobs_chunked_gradient_parity() -> None:
+    """Verify >256-token partial-chunk forward & backward parity vs fp32."""
+    torch_mod = pytest.importorskip("torch")
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from sheet_music_omr.training.w8_worker import (  # noqa: PLC0415
+        _sequence_token_logprobs,
+    )
+
+    torch_mod.manual_seed(7)
+    # 5 prompt tokens + 300 generated tokens (>256 with partial 44-token tail)
+    base_logits = torch_mod.randn(1, 305, 96, dtype=torch_mod.bfloat16)
+    gen_ids = [int(t) for t in torch_mod.randint(0, 96, (300,)).tolist()]
+    weights = torch_mod.randn(300, dtype=torch_mod.float32)
+
+    x_ref = base_logits.clone().requires_grad_()
+    tgt_t = torch_mod.tensor(gen_ids, dtype=torch_mod.long)
+    lp_ref = (
+        torch_mod.nn.functional.log_softmax(x_ref[0, 4:304, :].float(), dim=-1)
+        .gather(-1, tgt_t.unsqueeze(-1))
+        .squeeze(-1)
+    )
+    (lp_ref * weights).sum().backward()
+
+    x_chk = base_logits.clone().requires_grad_()
+
+    class _StubModel:
+        def __call__(self, **_kwargs: object) -> object:
+            return SimpleNamespace(logits=x_chk)
+
+    p_batch = {
+        "input_ids": torch_mod.zeros((1, 5), dtype=torch_mod.long),
+        "attention_mask": torch_mod.ones((1, 5), dtype=torch_mod.long),
+    }
+    lp_chk = _sequence_token_logprobs(
+        _StubModel(), p_batch, gen_ids, grad_enabled=True
+    )
+    (lp_chk * weights).sum().backward()
+
+    assert torch_mod.allclose(lp_ref, lp_chk, atol=1e-6)
+    assert x_ref.grad is not None
+    assert x_chk.grad is not None
+    assert torch_mod.allclose(
+        x_ref.grad.float(), x_chk.grad.float(), atol=1e-4, rtol=1e-3
+    )
+    assert torch_mod.equal(
+        x_chk.grad[:, :4, :], torch_mod.zeros_like(x_chk.grad[:, :4, :])
+    )
+    assert torch_mod.equal(
+        x_chk.grad[:, 304:, :], torch_mod.zeros_like(x_chk.grad[:, 304:, :])
+    )

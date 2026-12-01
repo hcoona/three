@@ -960,9 +960,73 @@ def _sequence_token_logprobs(
     ctx = torch.enable_grad() if grad_enabled else torch.no_grad()
     with ctx:
         logits = model(**fwd_kwargs, use_cache=False, return_dict=True).logits
-        step_logits = logits[0, p_len - 1 : p_len - 1 + len(gen_ids), :].float()
-        log_probs = torch.nn.functional.log_softmax(step_logits, dim=-1)
-        return log_probs.gather(-1, g_tensor[0].unsqueeze(-1)).squeeze(-1)
+        step_bf16 = logits[0, p_len - 1 : p_len - 1 + len(gen_ids), :]
+        tgt_1d = g_tensor[0]
+        if int(tgt_1d.shape[0]) == 0:
+            del logits
+            return tgt_1d.float()
+        if not grad_enabled:
+            n_tok = int(tgt_1d.shape[0])
+            out = torch.empty(
+                (n_tok,), dtype=torch.float32, device=step_bf16.device
+            )
+            for s_i in range(0, n_tok, 256):
+                e_i = min(n_tok, s_i + 256)
+                c_lp = torch.nn.functional.log_softmax(
+                    step_bf16[s_i:e_i].float(), dim=-1
+                )
+                out[s_i:e_i] = c_lp.gather(
+                    -1, tgt_1d[s_i:e_i].unsqueeze(-1)
+                ).squeeze(-1)
+            del logits
+            return out
+
+        class _ChunkedTokenLogProbs(torch.autograd.Function):
+            @staticmethod
+            def forward(
+                aut_ctx: Any,  # noqa: ANN401
+                step_in: Any,  # noqa: ANN401
+                target_ids: Any,  # noqa: ANN401
+            ) -> Any:  # noqa: ANN401
+                aut_ctx.save_for_backward(step_in, target_ids)
+                n_tok = int(target_ids.shape[0])
+                res = torch.empty(
+                    (n_tok,), dtype=torch.float32, device=step_in.device
+                )
+                for s_i in range(0, n_tok, 256):
+                    e_i = min(n_tok, s_i + 256)
+                    c_lp = torch.nn.functional.log_softmax(
+                        step_in[s_i:e_i].float(), dim=-1
+                    )
+                    res[s_i:e_i] = c_lp.gather(
+                        -1, target_ids[s_i:e_i].unsqueeze(-1)
+                    ).squeeze(-1)
+                return res
+
+            @staticmethod
+            def backward(
+                aut_ctx: Any,  # noqa: ANN401
+                grad_out: Any,  # noqa: ANN401
+            ) -> tuple[Any, None]:
+                step_in, target_ids = aut_ctx.saved_tensors
+                n_tok = int(target_ids.shape[0])
+                grad_in = torch.empty_like(step_in)
+                ones = torch.ones(
+                    (256, 1), dtype=torch.float32, device=step_in.device
+                )
+                for s_i in range(0, n_tok, 256):
+                    e_i = min(n_tok, s_i + 256)
+                    g_chunk = step_in[s_i:e_i].float().softmax(dim=-1).neg_()
+                    g_chunk.scatter_add_(
+                        -1, target_ids[s_i:e_i].unsqueeze(-1), ones[: e_i - s_i]
+                    )
+                    g_chunk.mul_(grad_out[s_i:e_i].float().unsqueeze(-1))
+                    grad_in[s_i:e_i].copy_(g_chunk.to(dtype=step_in.dtype))
+                return grad_in, None
+
+        res_lp = _ChunkedTokenLogProbs.apply(step_bf16, tgt_1d)
+        del logits
+        return res_lp
 
 
 def _run_w8_grpo_probe_and_train(  # noqa: C901, PLR0912, PLR0915
