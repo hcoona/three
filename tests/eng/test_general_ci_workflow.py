@@ -528,6 +528,7 @@ def test_verification_matrix_uses_only_planned_locked_tools_and_original_plan(
             "group": "${{ fromJSON(needs.verification-plan.outputs.groups) }}"
         },
     }
+    assert _action(job, "jdx/mise-action")["if"] == "matrix.group.install != ''"
     assert _action(job, "jdx/mise-action")["with"]["install_args"] == (
         "--locked --jobs 1 ${{ matrix.group.install }}"
     )
@@ -539,16 +540,17 @@ def test_verification_matrix_uses_only_planned_locked_tools_and_original_plan(
     temp = tmp_path / "runner-state"
     env = _commands(tmp_path)
     for tools in (
+        "",
         "java github:tlaplus/tlaplus",
         "github:AlloyTools/org.alloytools.alloy java",
         "java github:tlaplus/tlaplus node",
     ):
         expected = [
-            "mise",
-            "exec",
-            "--locked",
-            *tools.split(),
-            "--",
+            *(
+                ["mise", "exec", "--locked", *tools.split(), "--"]
+                if tools
+                else []
+            ),
             "dotnet",
             str(temp / "verification-control/control/WorkflowDelivery.dll"),
             "ci",
@@ -611,11 +613,33 @@ def test_verification_join_receives_immutable_results_and_retains_diagnostics(
     uploads = action_steps(
         jobs["verification-tests"], "actions/upload-artifact"
     )
-    raw, diagnostic = uploads
+    nuget, raw, diagnostic = uploads
+    assert (
+        nuget["if"]
+        == "always() && matrix.group.key == 'nuget-native-preparation-windows'"
+    )
+    assert nuget["with"]["retention-days"] == 30
+    assert nuget["with"]["if-no-files-found"] == "error"
+    assert nuget["with"]["path"] == "${{ runner.temp }}/verification-execution/"
+    summary = next(
+        s
+        for s in jobs["verification-tests"]["steps"]
+        if s["name"] == "Name skipped NuGet preparation tests"
+    )
+    assert (
+        summary["if"]
+        == "always() && matrix.group.key == 'nuget-native-preparation-windows' "
+        "&& steps.execute.outcome != 'skipped'"
+    )
+    assert summary["shell"] == "pwsh"
+    assert "${{ runner.temp }}/verification-execution" in summary["run"]
     assert raw["with"]["archive"] is False
     assert raw["with"]["if-no-files-found"] == "error"
     assert raw["if"] == "${{ !cancelled() }}"
-    assert diagnostic["if"] == "always()"
+    assert (
+        diagnostic["if"]
+        == "always() && matrix.group.key != 'nuget-native-preparation-windows'"
+    )
     assert (
         diagnostic["with"]["path"]
         == "${{ runner.temp }}/verification-execution/"
@@ -715,8 +739,7 @@ def test_ci_scope_guard_rejects_missing_or_failed_selection(
                 "needs.scope.result": selection,
                 key: applicable,
                 "needs.node-group.result": "success",
-            }
-            | NUGET_SELECTION,
+            },
         )
         assert (result.returncode == 0) is (run is not None), result.stderr
         if run is not None:
@@ -1500,37 +1523,6 @@ def test_native_caller_runs_original_plan(ci_shell, name, ecosystem, failure):
 # Native preparation qualification and reproducibility
 
 
-NUGET_SELECTION = {
-    "needs.scope.outputs.nuget_native_preparation_filter": "TestCategory=X",
-    "needs.scope.outputs.nuget_native_preparation_tests": "1",
-}
-
-
-@pytest.mark.parametrize(
-    ("selection_filter", "tests"),
-    [("", "1"), ("TestCategory=X", ""), ("TestCategory=X", "0")],
-)
-def test_nuget_preparation_guard_rejects_missing_rows(
-    ci_shell, tmp_path, selection_filter, tests
-):
-    """Applicable NuGet preparation needs its row filter and count."""
-    name = "nuget-native-preparation"
-    job = ci_shell.workflow["jobs"][name]
-    output = tmp_path / "output"
-    result = ci_shell.run(
-        name,
-        job["steps"][0],
-        env={"GITHUB_OUTPUT": str(output)},
-        bindings={
-            "needs.scope.result": "success",
-            "needs.scope.outputs.nuget_native_preparation": "true",
-        }
-        | dict(zip(NUGET_SELECTION, (selection_filter, tests), strict=True)),
-    )
-    assert result.returncode != 0
-    assert not output.exists()
-
-
 CONTROL_PROJECT = (
     "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"
 )
@@ -1618,34 +1610,6 @@ def test_native_preparation_provisions_selected_tools_and_retains_failures(
     assert upload["with"]["name"] == "native-preparation-results"
     assert _normalized_if(upload["if"]) == "always()"
     assert upload["with"]["if-no-files-found"] == "error"
-
-
-def test_nuget_native_preparation_runs_selected_rows(workflow):
-    """Per-PR CI runs the selected units' native NuGet preparation rows."""
-    name = "nuget-native-preparation"
-    job = workflow["jobs"][name]
-    assert job["runs-on"].startswith("windows-")
-    selection = _scope_inputs(
-        workflow,
-        name,
-        APPLICABLE="nuget_native_preparation",
-        FILTER="nuget_native_preparation_filter",
-        TESTS="nuget_native_preparation_tests",
-    )
-    _assert_checkout(job)
-    test = _native_test(job)
-    run = test["run"]
-    assert {k: selection[k] for k in ("FILTER", "TESTS")} == test["env"]
-    assert '--filter "$env:FILTER"' in run
-    assert '-- --minimum-expected-tests "$env:TESTS"' in run
-    assert "--report-trx" in run
-    assert "native-preparation.binlog" in run
-    _assert_native_evidence(
-        job,
-        "nuget-native-preparation",
-        gate="always() && steps.scope.outputs.run == 'true'",
-        days=30,
-    )
 
 
 def test_github_release_native_preparation_runs_the_real_recipe(workflow):

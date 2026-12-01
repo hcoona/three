@@ -35,9 +35,6 @@ jobs:
       azureauth: ${{ steps.select.outputs.azureauth }}
       scholarly: ${{ steps.select.outputs.scholarly }}
       renovate: ${{ steps.select.outputs.renovate }}
-      nuget_native_preparation: ${{ steps.select.outputs.nuget_native_preparation }}
-      nuget_native_preparation_filter: ${{ steps.select.outputs.nuget_native_preparation_filter }}
-      nuget_native_preparation_tests: ${{ steps.select.outputs.nuget_native_preparation_tests }}
       github_release_native_preparation: ${{ steps.select.outputs.github_release_native_preparation }}
       base: ${{ steps.select.outputs.base }}
       candidate: ${{ steps.select.outputs.candidate }}
@@ -162,7 +159,6 @@ jobs:
         azureauth-foundation-artifacts,
         scholarly-tests,
         renovate-compat,
-        nuget-native-preparation,
         github-release-native-preparation,
         python-tests,
         native-preparation-tests,
@@ -184,7 +180,6 @@ jobs:
           AZUREAUTH_ARTIFACTS_RESULT: ${{ needs.azureauth-foundation-artifacts.result }}
           SCHOLARLY_RESULT: ${{ needs.scholarly-tests.result }}
           RENOVATE_RESULT: ${{ needs.renovate-compat.result }}
-          NUGET_PREPARATION_RESULT: ${{ needs.nuget-native-preparation.result }}
           GITHUB_RELEASE_PREPARATION_RESULT: ${{ needs.github-release-native-preparation.result }}
           PYTHON_RESULT: ${{ needs.python-tests.result }}
           PREPARATION_RESULT: ${{ needs.native-preparation-tests.result }}
@@ -201,7 +196,7 @@ jobs:
             "dotnet-results=$DOTNET_RESULTS_RESULT" \
             "azureauth-artifacts=$AZUREAUTH_ARTIFACTS_RESULT" "scholarly=$SCHOLARLY_RESULT" \
             "renovate=$RENOVATE_RESULT" \
-            "nuget=$NUGET_PREPARATION_RESULT" "github-release=$GITHUB_RELEASE_PREPARATION_RESULT" \
+            "github-release=$GITHUB_RELEASE_PREPARATION_RESULT" \
             "python=$PYTHON_RESULT" "preparation=$PREPARATION_RESULT" "ruby=$RUBY_RESULT" \
             "node-matrix=$NODE_MATRIX_RESULT" "verification-plan=$VERIFICATION_PLAN_RESULT"; do
             [[ "${result#*=}" == success ]] || failed+=("$result")
@@ -801,22 +796,40 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
       - name: Provision only the planned locked tools
+        if: matrix.group.install != ''
         uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
         with:
           version: '2026.11.14'
           experimental: true
           install_args: --locked --jobs 1 ${{ matrix.group.install }}
       - name: Execute the original verification partition
+        id: execute
         env:
           TOOLS: ${{ matrix.group.install }}
           COMPARISON_BASIS: ${{ needs.scope.outputs.base }}
           TESTED_CANDIDATE: ${{ needs.scope.outputs.candidate }}
         run: |
           read -ra tools <<< "$TOOLS"
-          mise exec --locked "${tools[@]}" -- dotnet "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" \
+          command=(dotnet)
+          if (( ${#tools[@]} )); then
+            command=(mise exec --locked "${tools[@]}" -- dotnet)
+          fi
+          "${command[@]}" "$RUNNER_TEMP/verification-control/control/WorkflowDelivery.dll" \
             ci caller-verification execute "$GITHUB_WORKSPACE" "$RUNNER_TEMP/verification-plan" \
             "$RUNNER_TEMP/verification-execution" "$COMPARISON_BASIS" "$TESTED_CANDIDATE" \
             "$GROUP_INDEX" "$RECEIPT_PREFIX"
+      - name: Name skipped NuGet preparation tests
+        if: always() && matrix.group.key == 'nuget-native-preparation-windows' && steps.execute.outcome != 'skipped'
+        shell: pwsh
+        run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "${{ runner.temp }}/verification-execution"
+      - name: Retain NuGet preparation evidence
+        if: always() && matrix.group.key == 'nuget-native-preparation-windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.run_attempt == '1' && matrix.group.key || format('{0}-{1}', matrix.group.key, github.run_attempt) }}
+          path: ${{ runner.temp }}/verification-execution/
+          if-no-files-found: error
+          retention-days: 30
       - name: Transfer the original verification receipt
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -826,7 +839,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Retain verification traces, case reports and diagnostics
-        if: always()
+        if: always() && matrix.group.key != 'nuget-native-preparation-windows'
         uses: actions/upload-artifact@v7
         with:
           name: >-
@@ -1323,87 +1336,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Reject canceled validation
-        if: cancelled()
-        shell: bash
-        run: |
-          echo 'Validation was canceled before a complete result.' >&2
-          exit 1
-
-  nuget-native-preparation:
-    name: NuGet native preparation (Windows)
-    runs-on: windows-latest
-    needs: scope
-    if: ${{ !cancelled() }}
-    env:
-      WDV3_NUGET_PREPARATION_EVIDENCE: ${{ github.workspace }}/artifacts/nuget-native-preparation
-    steps:
-      - name: Require successful scope selection
-        id: scope
-        shell: bash
-        env:
-          SELECTION_RESULT: ${{ needs.scope.result }}
-          APPLICABLE: ${{ needs.scope.outputs.nuget_native_preparation }}
-          FILTER: ${{ needs.scope.outputs.nuget_native_preparation_filter }}
-          TESTS: ${{ needs.scope.outputs.nuget_native_preparation_tests }}
-        run: |
-          case "$SELECTION_RESULT:$APPLICABLE" in
-            success:true)
-              if [[ -z "$FILTER" || ! "$TESTS" =~ ^[1-9][0-9]*$ ]]; then
-                echo 'Scope selection omitted the NuGet preparation rows.' >&2; exit 1
-              fi
-              echo 'run=true' >> "$GITHUB_OUTPUT"
-              echo "Selected $TESTS rows: $FILTER" ;;
-            success:false) echo 'run=false' >> "$GITHUB_OUTPUT"; echo 'Not applicable to this change.' ;;
-            *) echo 'Scope selection failed or omitted applicability.' >&2; exit 1 ;;
-          esac
-      - name: Checkout
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Setup .NET SDK
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-          dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
-      - name: Prepare pinned native product dependencies
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path $env:WDV3_NUGET_PREPARATION_EVIDENCE | Out-Null
-          dotnet restore tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-github-packages/hcoona-release-smoke-github-packages.csproj `
-            -p:RestoreLockedMode=true `
-            "-bl:$env:WDV3_NUGET_PREPARATION_EVIDENCE/product-restore.binlog"
-          exit $LASTEXITCODE
-      - name: Verify native release preparation and clean consumer
-        id: tests
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        shell: pwsh
-        env:
-          FILTER: ${{ needs.scope.outputs.nuget_native_preparation_filter }}
-          TESTS: ${{ needs.scope.outputs.nuget_native_preparation_tests }}
-        run: |
-          dotnet test --project tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj `
-            -p:RestoreLockedMode=true --filter "$env:FILTER" `
-            --report-trx --results-directory "$env:WDV3_NUGET_PREPARATION_EVIDENCE" `
-            "-bl:$env:WDV3_NUGET_PREPARATION_EVIDENCE/native-preparation.binlog" `
-            -- --minimum-expected-tests "$env:TESTS"
-          exit $LASTEXITCODE
-      - name: Name skipped tests
-        if: always() && steps.scope.outputs.run == 'true' && steps.tests.outcome != 'skipped'
-        shell: pwsh
-        run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "$env:WDV3_NUGET_PREPARATION_EVIDENCE"
-      - name: Retain original archives and native evidence
-        if: always() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: nuget-native-preparation-windows
-          path: artifacts/nuget-native-preparation
-          if-no-files-found: error
-          retention-days: 30
       - name: Reject canceled validation
         if: cancelled()
         shell: bash
