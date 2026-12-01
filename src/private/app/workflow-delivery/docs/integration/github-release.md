@@ -106,12 +106,13 @@ different version without a supplied integrity fails before download.
 
 ### AzureAuth Windows ZIP preparation
 
-AzureAuth requires its public NBGV version from `main` for live packaging. CI
-uses dry-run mode to qualify non-public candidates.
-
 The `dotnet/github-release-windows-zip-v1` recipe invokes the product's
 `packaging/windows/package.ps1` in a clean full checkout on Windows. It binds the
-selected ref and revision to the native NBGV projection and produces four originals:
+selected ref and revision to the native NBGV projection. The declaration
+lists the source notices, licenses, package README and bundled profile under
+`qualification.repository-inputs`. A change to any listed path selects Windows
+preparation, which checks for those inputs in the selected commit. It produces
+four originals:
 `azureauth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
 and a `.sha256` sidecar for each ZIP. The Buddy tag is
 `buddy/azureauth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
