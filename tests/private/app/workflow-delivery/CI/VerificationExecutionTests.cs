@@ -6,6 +6,7 @@ namespace WorkflowDelivery.Tests.CI;
 [TestClass]
 public sealed class VerificationExecutionTests(TestContext context)
 {
+    private static readonly string[] PlannedSolverArgs = ["--solver-version", "test-version"];
     private static readonly string[] OracleRows = ["first|pass", "second|reject"];
 
     [TestMethod]
@@ -255,8 +256,9 @@ public sealed class VerificationExecutionTests(TestContext context)
             Assert.AreEqual("0", command.Environment["MISE_EXEC_AUTO_INSTALL"]);
             Assert.AreEqual("never", command.Environment["UV_PYTHON_DOWNLOADS"]);
             string[] args = command.Arguments;
-            int reportIndex = Array.IndexOf(args, "--report") + 1;
-            Assert.IsGreaterThan(0, reportIndex);
+            int reportOption = Array.IndexOf(args, "--report");
+            Assert.IsGreaterThanOrEqualTo(0, reportOption);
+            int reportIndex = reportOption + 1;
             string reportPath = args[reportIndex];
             Assert.IsTrue(Path.IsPathFullyQualified(reportPath));
             Assert.AreEqual("verification-cases.json", Path.GetFileName(reportPath));
@@ -265,9 +267,8 @@ public sealed class VerificationExecutionTests(TestContext context)
                 "run", "--isolated", "--locked", "--only-group", "z3", "--python",
                 "test-version", "--", "python", "-I",
                 Path.GetFullPath("eng/scripts/z3_proofs.py", command.Directory), "run", module,
-            }, args[..Array.IndexOf(args, "--report")]);
-            CollectionAssert.AreEqual(new[] { "--solver-version", "test-version" },
-                args[(reportIndex + 1)..]);
+            }, args[..reportOption]);
+            CollectionAssert.AreEqual(PlannedSolverArgs, args[(reportIndex + 1)..]);
             string? report = observation switch
             {
                 "missing-case" => $"[{first}]",
