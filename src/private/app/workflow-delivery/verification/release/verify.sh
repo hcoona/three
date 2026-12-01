@@ -11,4 +11,4 @@ case "$evidence" in
   ;;
 esac
 cd "$root"
-python3 "$root/tests/private/app/workflow-delivery/BoundaryReplay/replay.py" --evidence "$evidence"
+python3 "$root/src/private/app/workflow-delivery/verification/release/replay.py" --evidence "$evidence"

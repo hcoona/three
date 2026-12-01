@@ -205,7 +205,7 @@ existing test override. The CLI writes its ordinary envelopes. The two fake
 HTTP destinations retain their state across jobs and record issued writes.
 The verifier receives its own transferred copies of the available receipts.
 
-The [replay driver](../../../../../../tests/private/app/workflow-delivery/BoundaryReplay/replay.py)
+The [replay driver](../../verification/release/replay.py)
 checks four histories. Ordinary publication writes both destinations. A store
 refresh already reporting acceptance leaves the primary untouched. Losing the
 anchor receipt after upload gives an unknown result. After a container is
@@ -223,7 +223,7 @@ frame for each positive trace. A cross-subject receipt and a reordered gate
 must be unreachable. A missing or truncated required observation produces an
 incomplete-evidence result before model checking.
 
-Run the [verification entry point](../../../../../../tests/private/app/workflow-delivery/BoundaryReplay/verify.sh)
+Run the [verification entry point](../../verification/release/verify.sh)
 with a fresh absolute evidence directory from a checkout with the pinned .NET
 and TLC tools. It retains the raw envelopes, original bytes, fake destination
 operations, projected frames and TLC logs. These cases exercise local process

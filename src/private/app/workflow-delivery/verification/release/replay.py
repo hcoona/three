@@ -19,9 +19,12 @@ from pathlib import Path
 from projection import IncompleteEvidence, project
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[4]
+ROOT = HERE.parents[5]
 MODELS = ROOT / "src/private/app/workflow-delivery/docs/design/models"
-PROJECT = HERE.parent / "WorkflowDelivery.Tests.csproj"
+PROJECT = (
+    ROOT / "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj"
+)
+TLC_INVARIANT_VIOLATION = 12
 COMPOSITION = "CompositionTrace"
 COMPONENT = "SinglePortTrace"
 POSITIVE = ("normal", "refresh", "loss", "recovery")
@@ -100,7 +103,7 @@ def _check_model(directory: Path, wrapper: str, frames: list[dict]) -> str:
     (directory / "tlc.log").write_text(result.stdout)
     lines = result.stdout.splitlines()
     if (
-        result.returncode == 12
+        result.returncode == TLC_INVARIANT_VIOLATION
         and "Error: Invariant Unreached is violated." in lines
     ):
         return "accepted"

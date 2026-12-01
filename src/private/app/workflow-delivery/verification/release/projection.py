@@ -8,6 +8,10 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
+_SERVER_ERROR_CLASS = 5
+_COMMIT_HEX_LENGTH = 40
+_CHROME_WRITE_STEPS = 2
+
 
 class IncompleteEvidence(ValueError):  # noqa: N818 - replay driver interface
     """A required capture member is missing or malformed."""
@@ -54,7 +58,7 @@ def project(
 def _project(  # noqa: C901, PLR0912, PLR0915
     run_dir: Path, run_number: int
 ) -> tuple[list[dict], list[dict], object]:
-    def read(name: str):
+    def read(name: str) -> dict | list:
         return json.loads((run_dir / name).read_text(encoding="utf-8"))
 
     boundaries = read("boundaries.json")
@@ -89,7 +93,7 @@ def _project(  # noqa: C901, PLR0912, PLR0915
     )
     bound = True
 
-    def require(condition: bool) -> None:
+    def require(condition: bool) -> None:  # noqa: FBT001 (predicate)
         nonlocal bound
         bound &= bool(condition)
 
@@ -100,7 +104,7 @@ def _project(  # noqa: C901, PLR0912, PLR0915
         and subject["selectedRef"] == "refs/heads/main"
         and subject["destination"] == target["store"] == "chrome-web-store"
         and isinstance(subject["revision"], str)
-        and len(subject["revision"]) == 40
+        and len(subject["revision"]) == _COMMIT_HEX_LENGTH
         and bool(target["item"])
         and bool(target["publisher"])
         and not prepared["errors"]
@@ -144,13 +148,13 @@ def _project(  # noqa: C901, PLR0912, PLR0915
             or "\\" in file["path"]
             or "/" in expected_name
         ):
-            require(False)
+            require(condition=False)
             continue
         original = run_dir.joinpath(*coordinate.parts)
         if original.is_symlink() or not original.resolve().is_relative_to(
             run_dir.resolve()
         ):
-            require(False)
+            require(condition=False)
             continue
         data = original.read_bytes()
         require(
@@ -224,7 +228,9 @@ def _project(  # noqa: C901, PLR0912, PLR0915
     final_obs = observation(primary_final, is_anchor=False)
     anchor_final_obs = observation(anchor_final, is_anchor=True)
 
-    def receipt(key, envelope, *, is_anchor: bool) -> tuple[list, str]:
+    def receipt(
+        key: tuple[str, str], envelope: dict | None, *, is_anchor: bool
+    ) -> tuple[list, str]:
         filename = (
             "anchor-publication.json"
             if is_anchor
@@ -276,7 +282,8 @@ def _project(  # noqa: C901, PLR0912, PLR0915
                 "acknowledged"
                 if success
                 else "ambiguous"
-                if isinstance(response, int) and 500 <= response < 600
+                if isinstance(response, int)
+                and response // 100 == _SERVER_ERROR_CLASS
                 else "failed"
             )
             cmds.append([op, status])
@@ -293,7 +300,7 @@ def _project(  # noqa: C901, PLR0912, PLR0915
                 [
                     "op1",
                     "acknowledged"
-                    if len(cmds) == 2
+                    if len(cmds) == _CHROME_WRITE_STEPS
                     and all(status == "acknowledged" for _, status in cmds)
                     else "ambiguous"
                     if any(status == "ambiguous" for _, status in cmds)
@@ -329,7 +336,9 @@ def _project(  # noqa: C901, PLR0912, PLR0915
         == (anchor_publication is not None)
     )
 
-    def delivery(issue, receipt_name: str, flag: str, output_key: str) -> str:
+    def delivery(
+        issue: dict | None, receipt_name: str, flag: str, output_key: str
+    ) -> str:
         path = run_dir / "verify-receipts" / receipt_name
         delivered = rows[_DONE][flag]
         require(path.is_file() == delivered)
@@ -351,7 +360,7 @@ def _project(  # noqa: C901, PLR0912, PLR0915
             )
         else:
             require(outcome.get(output_key) is None)
-        return _delivery(issue, delivered)
+        return _delivery(issue, received=delivered)
 
     primary_delivery = delivery(
         publication, "primary-publication.json", "primaryReceipt", "publication"
@@ -362,7 +371,9 @@ def _project(  # noqa: C901, PLR0912, PLR0915
         "anchorReceipt",
         "anchorPublication",
     )
-    gate_delivery = _delivery(publication, rows[_GATE]["primaryReceipt"])
+    gate_delivery = _delivery(
+        publication, received=rows[_GATE]["primaryReceipt"]
+    )
     if _ANCHOR in rows:
         require(
             rows[_ANCHOR]["primaryReceipt"] == rows[_GATE]["primaryReceipt"]
@@ -379,7 +390,7 @@ def _project(  # noqa: C901, PLR0912, PLR0915
         outcome["mutationAttempted"]
     ]
 
-    def frame(phase: str, **fields) -> dict:
+    def frame(phase: str, **fields: object) -> dict:
         return {"phase": phase, "run": run_number, "bound": bound, **fields}
 
     def component(phase: str, delivery: str, *, final: bool = False) -> dict:
@@ -479,7 +490,7 @@ def _missing(observation: dict, state: str) -> list:
     )
 
 
-def _delivery(envelope: dict | None, received: bool) -> str:
+def _delivery(envelope: dict | None, *, received: bool) -> str:
     return (
         "present"
         if received

@@ -27,7 +27,7 @@
         ],
         "driver": {
           "runtime": "dotnet",
-          "entryPoint": "tests/private/app/workflow-delivery/BoundaryReplay/verify.sh",
+          "entryPoint": "src/private/app/workflow-delivery/verification/release/verify.sh",
           "subset": "release-boundary",
           "minimumCases": 8
         },
