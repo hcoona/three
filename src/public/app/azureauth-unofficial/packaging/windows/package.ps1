@@ -206,11 +206,34 @@ try {
         Copy-Item -LiteralPath (Join-Path $stage $name) -Destination $symbolsStage
     }
 
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+    function Write-DeterministicZip([string] $Source, [string] $Destination) {
+        [string[]] $names = @(Get-ChildItem -LiteralPath $Source -Recurse -File | ForEach-Object {
+                [IO.Path]::GetRelativePath($Source, $_.FullName).Replace('\', '/') })
+        [Array]::Sort($names, [StringComparer]::Ordinal)
+        $time = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+        $archive = [IO.Compression.ZipFile]::Open($Destination, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($name in $names) {
+                $entry = $archive.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
+                $entry.LastWriteTime = $time
+                $sourcePath = Join-Path $Source $name
+                $inputStream = [IO.File]::OpenRead($sourcePath)
+                try {
+                    $outputStream = $entry.Open()
+                    try { $inputStream.CopyTo($outputStream) }
+                    finally { $outputStream.Dispose() }
+                }
+                finally { $inputStream.Dispose() }
+            }
+        }
+        finally { $archive.Dispose() }
+    }
+
+    Write-DeterministicZip $stage $zip
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText("$zip.sha256", "$hash  $packageName.zip`n", [Text.UTF8Encoding]::new($false))
 
-    Compress-Archive -Path (Join-Path $symbolsStage '*') -DestinationPath $symbolsZip -CompressionLevel Optimal
+    Write-DeterministicZip $symbolsStage $symbolsZip
     $symbolsHash = (Get-FileHash -LiteralPath $symbolsZip -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText("$symbolsZip.sha256", "$symbolsHash  $packageName-symbols.zip`n",
         [Text.UTF8Encoding]::new($false))
