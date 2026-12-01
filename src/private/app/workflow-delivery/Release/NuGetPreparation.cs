@@ -67,9 +67,9 @@ internal static class NuGetPreparation
                 throw new InvalidDataException("Missing committed NuGet project entry.");
             project = Path.GetFullPath(Path.Combine(checkout, entry));
             QualitySelection? quality = await new QualitySelectionReader(checkout,
-                bound.ReadOptionalTextAsync).ReadAsync(DotNetRepositoryReader.Parent(entry),
+                bound.ReadOptionalTextAsync).ReadNativeAsync(DotNetRepositoryReader.Parent(entry),
                     "dotnet", token);
-            // Ordinary libraries keep their native CI checks and select no quality preset.
+            // Ordinary libraries keep their native baseline when they adopt verification.
             if (registered.Library ? quality is not null : quality?.Preset != Preset)
                 throw new InvalidDataException("Unsupported complete NuGet quality selection.");
             string selected = await ReleasePreparationContext.RequirePinnedSdkAsync(bound,

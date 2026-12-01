@@ -13,6 +13,8 @@ public sealed class NpmPreparationTests(TestContext context)
 {
     private static readonly string[] ProductChecks = ["native-input", "test", "build", "pack",
         "contents", "consumer", "original-bytes"];
+    private static readonly string[] SmokeChecks = ["native-input", "build", "test", "pack",
+        "contents", "consumer", "original-bytes"];
     // Every row varies only the request or controlled native answers and reads one
     // class-owned commit; preparation writes only to the row's own scratch.
     private static GitFixture? shared;
@@ -32,6 +34,34 @@ public sealed class NpmPreparationTests(TestContext context)
 
     [ClassCleanup]
     public static void Cleanup() => shared?.Dispose();
+
+    [TestMethod]
+    [DataRow("node/hcoona-release-smoke-npm-v1")]
+    [DataRow(null)]
+    public async Task RegisteredVerificationPreservesTheNpmPackageRecipe(string? nativePreset)
+    {
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        string basis = await Fixture.CommitAsync(repo);
+        string revision = await PreparationCheckout.CommitVerificationAsync(repo, "product",
+            "node", "npm:@hcoona/hcoona-release-smoke-npm", nativePreset, basis);
+        using var fixture = Fixture.Shared(repo, revision);
+        if (nativePreset is null)
+        {
+            InvalidDataException error = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                () => fixture.RunAsync(context.CancellationToken));
+            Assert.AreEqual("Unsupported selected npm quality recipe.", error.Message);
+            return;
+        }
+
+        ReleasePreparationResult result = await fixture.RunAsync(context.CancellationToken);
+
+        Assert.IsEmpty(result.Errors);
+        ReleaseCompletion.Validate(result.Prepared);
+        CollectionAssert.AreEqual(SmokeChecks, result.Prepared.RequiredChecks);
+        ReleaseFile original = Assert.ContainsSingle(result.Prepared.Files);
+        Assert.AreEqual(("npm-tarball", "1.2.3", "original/package.tgz"),
+            (original.Output, original.Version, original.Path));
+    }
 
     [TestMethod]
     public async Task SelectedPreparationQualifiesOriginalWithoutCiPlan()

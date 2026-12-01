@@ -45,6 +45,35 @@ public sealed class RubyPreparationTests(TestContext context)
     public static void Cleanup() => shared?.Dispose();
 
     [TestMethod]
+    [DataRow("ruby/rspec-gem-v1")]
+    [DataRow("ruby/rspec-v1")]
+    public async Task RegisteredVerificationPreservesTheRubyGemAndRSpecRecipe(string nativePreset)
+    {
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        await Fixture.StageRootAsync(repo);
+        await Fixture.StageProductAsync(repo, "latexmath", Fixture.Latexmath);
+        string revision = await PreparationCheckout.CommitVerificationAsync(repo, "latexmath",
+            "ruby", "ruby:latexmath", nativePreset);
+        using var fixture = Fixture.Shared(repo, revision, "latexmath", Fixture.Latexmath);
+        ReleasePreparationResult result = await fixture.RunAsync(context.CancellationToken);
+        if (nativePreset == "ruby/rspec-v1")
+        {
+            Assert.AreEqual(Quality, Assert.ContainsSingle(result.Errors));
+            Assert.IsEmpty(result.Commands);
+            Assert.IsEmpty(result.Prepared.Files);
+            return;
+        }
+
+        Assert.IsEmpty(result.Errors);
+        ReleaseCompletion.Validate(result.Prepared);
+        CollectionAssert.AreEqual(Tested, result.Prepared.RequiredChecks);
+        ReleaseFile original = Assert.ContainsSingle(result.Prepared.Files);
+        Assert.AreEqual((Fixture.Latexmath, "1.2.3"), (original.Name, original.Version));
+        Assert.ContainsSingle(result.Commands.Where(command =>
+            command.Command.Arguments.Contains("rspec")));
+    }
+
+    [TestMethod]
     [DataRow("product")]
     [DataRow("recipes/control")]
     [DataRow("product", "official", "rubygems", "refs/heads/main", false, false, false)]

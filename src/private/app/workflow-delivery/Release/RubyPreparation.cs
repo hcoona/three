@@ -203,7 +203,7 @@ internal static class RubyPreparation
             await read(entry, token) is null)
             throw new InvalidDataException("Missing committed adopted Ruby entry.");
         QualitySelection? quality = await new QualitySelectionReader(root, read)
-            .ReadAsync(directory, "ruby", token);
+            .ReadNativeAsync(directory, "ruby", token);
         if (quality?.Preset != ReleaseUnitCatalog.Ruby(unit.Id).Preset)
             throw new InvalidDataException("Unsupported complete Ruby quality selection.");
         return new(build, entry, directory);

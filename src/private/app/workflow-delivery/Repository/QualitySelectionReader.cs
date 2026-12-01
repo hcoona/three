@@ -1,3 +1,6 @@
+using System.Text.Json;
+using WorkflowDelivery.CI;
+using WorkflowDelivery.Platform;
 using static WorkflowDelivery.Repository.StrictYaml;
 
 namespace WorkflowDelivery.Repository;
@@ -10,12 +13,13 @@ internal sealed record QualitySelection(string Preset, string SourcePath,
         Verification.NativePreset is { } preset ? new(preset, SourcePath) : null;
 }
 
-// Only application-owned YAML is interpreted here. The caller supplies a materialized revision.
+// Resolve the nearest declaration and its static preset in the same materialized revision.
 internal sealed class QualitySelectionReader
 {
     private const string FileName = "workflow-delivery.quality.yml";
     private readonly string root;
     private readonly Func<string, CancellationToken, Task<string?>> read;
+    private readonly Dictionary<string, VerificationPreset> presets = new(StringComparer.Ordinal);
 
     internal QualitySelectionReader(string root)
         : this(root, async (path, token) =>
@@ -24,7 +28,8 @@ internal sealed class QualitySelectionReader
             {
                 return await File.ReadAllTextAsync(Path.Combine(root, path), token);
             }
-            catch (FileNotFoundException)
+            catch (IOException error) when (error is FileNotFoundException or
+                DirectoryNotFoundException)
             {
                 return null;
             }
@@ -62,13 +67,46 @@ internal sealed class QualitySelectionReader
             {
                 Dictionary<string, string> selections = ReadSelections(content, path);
                 if (selections.TryGetValue(ecosystem, out string? preset))
-                    return new(preset, path);
+                    return await ResolveAsync(new(preset, path), ecosystem, token);
             }
 
             if (directory == root)
                 return null;
             directory = Path.GetDirectoryName(directory)!;
         }
+    }
+
+    internal async Task<QualitySelection?> ReadNativeAsync(string directory, string ecosystem,
+        CancellationToken token) => (await ReadAsync(directory, ecosystem, token))?.NativeSelection;
+
+    private async Task<QualitySelection> ResolveAsync(QualitySelection selection, string ecosystem,
+        CancellationToken token)
+    {
+        string name = selection.Preset;
+        if (VerificationPreset.IsNative(ecosystem, name) ||
+            !name.StartsWith(ecosystem + "/", StringComparison.Ordinal) ||
+            name.Count(c => c == '/') != 1) return selection;
+        ImpactPlanner.ValidatePath(name);
+        if (!presets.TryGetValue(name, out VerificationPreset? preset))
+        {
+            string? text = await read(VerificationPreset.RegistrationPath(name), token);
+            // Each caller retains its own admission check for unregistered preset names.
+            if (text is null) return selection;
+            try
+            {
+                using JsonDocument document = StrictJson.Parse(text);
+                preset = document.RootElement.Deserialize(TransferJson.Default.VerificationPreset);
+            }
+            catch (JsonException exception)
+            {
+                throw new InvalidDataException("Invalid verification preset: " + name, exception);
+            }
+            if (preset is null || preset.Checks.Length == 0 || (preset.NativePreset is { } native &&
+                !VerificationPreset.IsNative(ecosystem, native)))
+                throw new InvalidDataException("Unresolved verification preset: " + name);
+            presets.Add(name, preset);
+        }
+        return selection with { Verification = preset };
     }
 
     private static Dictionary<string, string> ReadSelections(string content, string sourcePath)

@@ -169,8 +169,10 @@ endpoints resolve that name against the application-owned registrations under
 `Repository/verification-presets/<ecosystem>/<name>.json`. The
 [registration reader](Repository/VerificationPresetReader.cs) preserves the
 ordinary ecosystem preset named by `nativePreset`. A null value preserves the
-ecosystem's unadopted behavior. Each registered check supplies its native owner
-ID, check name and variant, runner, required flag, prerequisites and operation.
+ecosystem's unadopted behavior. Release preparation compares that same native
+preset with the registered package recipe. Each registered check supplies its
+native owner ID, check name and variant, runner, required flag, prerequisites
+and operation.
 The [endpoint scenario](../../../../tests/private/app/workflow-delivery/Repository/VerificationPresetReaderTests.cs)
 contains an example with two native owners and a shared model.
 

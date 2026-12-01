@@ -1,10 +1,23 @@
-using System.Text.Json;
 using WorkflowDelivery.CI;
 using WorkflowDelivery.Platform;
 
 namespace WorkflowDelivery.Repository;
 
-internal sealed record VerificationPreset(string? NativePreset, RegisteredVerification[] Checks);
+internal sealed record VerificationPreset(string? NativePreset, RegisteredVerification[] Checks)
+{
+    internal static string RegistrationPath(string preset) =>
+        $"src/private/app/workflow-delivery/Repository/verification-presets/{preset}.json";
+
+    internal static bool IsNative(string ecosystem, string preset) => ecosystem switch
+    {
+        "dotnet" => preset == DotNetPackageChecks.Preset,
+        "node" => preset == NodeQualityChecks.Preset,
+        "python" => preset == PythonPackageChecks.Preset,
+        "ruby" => preset == RubyProjectChecks.Preset || RubyPackageChecks.Presets.Contains(preset),
+        _ => false,
+    };
+}
+
 internal sealed record RegisteredVerification(CheckKey Key, string Runner, bool Required,
     CheckKey[] Prerequisites, string[] NativeProjects, VerificationOperation Operation);
 
@@ -46,44 +59,20 @@ internal sealed record VerificationInputs(string Revision, VerificationUnit[] Un
 // tree describes finite operations; its basis edges survive a rename or retirement.
 internal sealed class VerificationPresetReader(GitMaterialization checkout)
 {
-    private const string Catalog =
-        "src/private/app/workflow-delivery/Repository/verification-presets";
     private readonly QualitySelectionReader selections = new(checkout.Root,
         checkout.ReadOptionalTextAsync);
-    private readonly Dictionary<string, VerificationPreset> presets = new(StringComparer.Ordinal);
     private readonly Dictionary<string, QualitySelection> adoptions = new(StringComparer.Ordinal);
 
     internal async Task<QualitySelection?> ReadAsync(string directory, string ecosystem,
         CancellationToken token)
     {
         QualitySelection? selection = await selections.ReadAsync(directory, ecosystem, token);
-        if (selection is null || Ordinary(ecosystem, selection.Preset)) return selection;
-        string name = selection.Preset;
-        if (!name.StartsWith(ecosystem + "/", StringComparison.Ordinal) ||
-            name.Count(c => c == '/') != 1)
-            throw new InvalidDataException("Unknown verification preset: " + name);
-        ImpactPlanner.ValidatePath(name);
-        if (!presets.TryGetValue(name, out VerificationPreset? preset))
-        {
-            string? text = await checkout.ReadOptionalTextAsync(RegistrationPath(name), token);
-            if (text is null)
-                throw new InvalidDataException("Unknown verification preset: " + name);
-            try
-            {
-                using JsonDocument document = StrictJson.Parse(text);
-                preset = document.RootElement.Deserialize(TransferJson.Default.VerificationPreset);
-            }
-            catch (JsonException exception)
-            {
-                throw new InvalidDataException("Invalid verification preset: " + name, exception);
-            }
-            if (preset is null || preset.Checks.Length == 0 ||
-                (preset.NativePreset is { } native && !Ordinary(ecosystem, native)))
-                throw new InvalidDataException("Unresolved verification preset: " + name);
-            presets.Add(name, preset);
-        }
+        if (selection is null || VerificationPreset.IsNative(ecosystem, selection.Preset))
+            return selection;
+        if (selection.Verification is null)
+            throw new InvalidDataException("Unknown verification preset: " + selection.Preset);
         adoptions[directory] = selection;
-        return selection with { Verification = preset };
+        return selection;
     }
 
     internal async Task<VerificationInputs?> BindAsync(
@@ -98,8 +87,8 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         var resolved = new HashSet<QualitySelection>();
         var definitions = new List<(string Preset, RegisteredVerification Check)>();
         var keys = new HashSet<CheckKey>();
-        foreach ((string name, VerificationPreset preset) in presets)
-            foreach (RegisteredVerification check in preset.Checks)
+        foreach (QualitySelection selection in adoptions.Values.DistinctBy(item => item.Preset))
+            foreach (RegisteredVerification check in selection.Verification!.Checks)
             {
                 token.ThrowIfCancellationRequested();
                 ImpactPlanner.ValidateKey(check.Key);
@@ -108,7 +97,7 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                         check.Key.Target);
                 // A catalog may serve several projects. Each owner opts in at each endpoint.
                 if (!adoptions.TryGetValue(directory, out QualitySelection? adoption) ||
-                    adoption.Preset != name) continue;
+                    adoption.Preset != selection.Preset) continue;
                 if (!keys.Add(check.Key) ||
                     check.NativeProjects.Any(id => !directories.ContainsKey(id)))
                     throw new InvalidDataException("Unresolved verification owner, dependency " +
@@ -116,7 +105,7 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                 check.Operation.Validate(check.Runner);
                 resolved.Add(adoption);
                 foreach (string path in check.Operation.DirectInputs().Append(adoption.SourcePath)
-                    .Append(RegistrationPath(name)))
+                    .Append(VerificationPreset.RegistrationPath(selection.Preset)))
                 {
                     if (!entries.TryGetValue(path, out GitEntry? entry) ||
                         entry.ObjectType != "blob" || entry.Mode is not ("100644" or "100755"))
@@ -126,7 +115,7 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
                         bindings.Add(path, consumers = []);
                     consumers.Add(check.Key);
                 }
-                definitions.Add((name, check));
+                definitions.Add((selection.Preset, check));
             }
         if (!resolved.SetEquals(adoptions.Values))
             throw new InvalidDataException(
@@ -138,8 +127,8 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
         // The registry also chooses the ordinary baseline for every native owner governed
         // by the declaration. A registry edit can therefore change ordinary obligations.
         var nativePolicies = directories.Where(owner => adoptions.ContainsKey(owner.Value))
-            .ToLookup(owner => RegistrationPath(adoptions[owner.Value].Preset), owner => owner.Key,
-                StringComparer.Ordinal);
+            .ToLookup(owner => VerificationPreset.RegistrationPath(adoptions[owner.Value].Preset),
+                owner => owner.Key, StringComparer.Ordinal);
         return new(checkout.Revision.Commit, definitions.Select(item =>
         {
             RegisteredVerification check = item.Check;
@@ -175,15 +164,4 @@ internal sealed class VerificationPresetReader(GitMaterialization checkout)
             throw new InvalidDataException("Missing committed verification tool selection.");
         return versions;
     }
-
-    private static string RegistrationPath(string preset) => $"{Catalog}/{preset}.json";
-
-    private static bool Ordinary(string ecosystem, string preset) => ecosystem switch
-    {
-        "dotnet" => preset == DotNetPackageChecks.Preset,
-        "node" => preset == NodeQualityChecks.Preset,
-        "python" => preset == PythonPackageChecks.Preset,
-        "ruby" => preset == RubyProjectChecks.Preset || RubyPackageChecks.Presets.Contains(preset),
-        _ => false,
-    };
 }

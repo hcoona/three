@@ -13,6 +13,7 @@ namespace WorkflowDelivery.Tests.Release;
 public sealed class PythonPreparationTests(TestContext context)
 {
     private static readonly string[] DistributionKinds = ["python-wheel", "python-sdist"];
+    private static readonly string[] DistributionConsumers = ["wheel-consumer", "sdist-consumer"];
     private static readonly string[] GitStatusArguments =
         ["--no-optional-locks", "status", "--porcelain", "--untracked-files=all"];
 
@@ -41,6 +42,36 @@ public sealed class PythonPreparationTests(TestContext context)
 
     [ClassCleanup]
     public static void Cleanup() => shared?.Dispose();
+
+    [TestMethod]
+    [DataRow("python/hcoona-release-smoke-python-v1")]
+    [DataRow(null)]
+    public async Task RegisteredVerificationPreservesThePythonDistributionRecipe(
+        string? nativePreset)
+    {
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        string basis = await Fixture.CommitAsync(repo);
+        string revision = await PreparationCheckout.CommitVerificationAsync(repo, "product",
+            "python", "python-package:product", nativePreset, basis);
+        using var fixture = Fixture.Shared(repo, revision);
+        ReleasePreparationResult result = await fixture.RunAsync(context.CancellationToken);
+        if (nativePreset is null)
+        {
+            Assert.AreEqual("Unsupported complete Python quality selection.",
+                Assert.ContainsSingle(result.Errors));
+            Assert.IsEmpty(result.Commands);
+            Assert.IsEmpty(result.Prepared.Files);
+            return;
+        }
+
+        Assert.IsEmpty(result.Errors);
+        ReleaseCompletion.Validate(result.Prepared);
+        CollectionAssert.AreEquivalent(DistributionKinds,
+            result.Prepared.Files.Select(file => file.Kind).ToArray());
+        CollectionAssert.AreEquivalent(DistributionConsumers,
+            result.Commands.Where(command => command.Command.Arguments.Contains("consume"))
+                .Select(command => command.Check).ToArray());
+    }
 
     [TestMethod]
     public async Task CompletePairAndConsumersQualifyRelease()
