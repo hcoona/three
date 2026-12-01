@@ -72,7 +72,7 @@ gopass = "1.17.5"
 ripgrep = "latest"
 github-cli = "latest"
 "github:microsoft/apm" = "v0.39.1"
-"github:alibaba/open-code-review" = { version = "v1.14.3", bin = "ocr" }
+"github:alibaba/open-code-review" = { version = "v1.14.4", bin = "ocr" }
 
 #
 # Environment Variables
