@@ -263,6 +263,16 @@ public sealed class PythonRepositoryReaderTests(TestContext context)
             Assert.AreEqual("pytest:src/c/tests",
                 Assert.ContainsSingle(plan.Checks).Work.Key.Target);
 
+        if (change == "governed-input")
+        {
+            var checkout = await GitMaterialization.BindAsync(repo.Directory,
+                comparison.Candidate, token);
+            var rows = await CiScope.OwnersAsync(checkout, [helper], [],
+                (_, _) => Task.FromResult("[]"), (_, _) => Task.FromResult("[]"), token);
+            Assert.IsTrue(Assert.ContainsSingle(rows).Reasons.Any(reason =>
+                reason.Owner == "python" && reason.Target == Suite(nanopass) &&
+                reason.Rule == "declared-z3-proof-input"));
+        }
         PlannedCheck[] proofs = Proofs(plan);
         foreach (PlannedCheck check in proofs)
         {

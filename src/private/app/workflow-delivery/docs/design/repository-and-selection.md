@@ -349,7 +349,8 @@ is the adoption declaration. The Python integration discovers the suite at
 both committed endpoints, including suites owned by non-Python products.
 The project directory identifies the unit. Bind its declared case IDs,
 tracked suite directory, declared external inputs, runner and relevant
-shared controls. Basis-only file edges still select surviving suites.
+shared controls. The scope transfer identifies the declared proof consumer
+for other ecosystem callers, including inputs with non-Python extensions. Basis-only file edges still select surviving suites.
 A moved or removed module can execute only at its candidate location.
 The root dependency manifest and lock are conservative proof-tool inputs.
 
