@@ -286,6 +286,8 @@ public sealed class PythonRepositoryInputsTests
     [DataRow("tests/eng/test_svgedit_renovate.py",
         "src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1")]
     [DataRow("tests/eng/test_tla_tools.py", "eng/scripts/tla.py")]
+    [DataRow("tests/eng/test_check_workflow_delivery_models.py",
+        "eng/scripts/check_workflow_delivery_models.py")]
     [DataRow("tests/eng/test_alloy_tools.py", "eng/scripts/alloy.py")]
     [DataRow("tests/eng/test_tla_tools.py", "eng/linter/TlaSanyCheck.java")]
     [DataRow("tests/eng/test_tla_tools.py", "renovate.json")]
@@ -444,6 +446,18 @@ public sealed class PythonRepositoryInputsTests
             Entries = revision.Entries.Select(entry => entry.Path == path ? edit(entry) : entry)
                 .ToArray()
         };
+
+    [TestMethod]
+    public void RetiringTheModelRunnerAndItsPytestTargetKeepsBasisResponsibility()
+    {
+        const string path = "eng/scripts/check_workflow_delivery_models.py";
+        const string target = "tests/eng/test_check_workflow_delivery_models.py";
+        PythonFactsEndpoint basis = Facts(Endpoint([target, "tests/unrelated.py"], [path],
+            "before"));
+        PythonFactsEndpoint candidate = Facts(Endpoint(["tests/unrelated.py"], [], "after"));
+
+        Assert.IsEmpty(Plan(basis, candidate, path).Checks);
+    }
 
     [TestMethod]
     public void NewWorkflowInputDoesNotReviveARemovedPytestTarget()
