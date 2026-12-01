@@ -210,8 +210,10 @@ using `dotnet/github-release-windows-zip-v1` and the product's
 symbols ZIP and each ZIP's `.sha256` sidecar. The common GitHub Release path
 qualifies their original sizes and digests, uploads missing originals and verifies
 the bytes served on readback. Its selected branch and revision determine the
-native NBGV version; Buddy uses `buddy/azureauth-unofficial/v<SemVer2>`. Live Buddy packaging requires the public NBGV version
-from `main`. CI can qualify a non-public candidate in dry-run mode. Official admission remains subject to the product's
+native NBGV version; Buddy uses `buddy/azureauth-unofficial/v<SemVer2>`. Live
+Buddy requires a branch ref, and the product script requires a public NBGV
+version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
+non-public candidate only as a dry run. Official admission remains subject to the product's
 bring-your-own client registration and other release gates; bundling the Visual
 Studio Profile is an explicit opt-in exception for unsupported prereleases, not
 an Official authorization. See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).

@@ -115,7 +115,9 @@ selected ref and revision to the native NBGV projection and produces four origin
 `azureauth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
 and a `.sha256` sidecar for each ZIP. The Buddy tag is
 `buddy/azureauth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
-above apply. The application ZIP contains exactly the executable, `msalruntime.dll`,
+above apply. The product script requires a public NBGV version for a real release,
+so live AzureAuth Buddy preparation uses `refs/heads/main`; CI validates a
+non-public candidate only as a dry run. The application ZIP contains exactly the executable, `msalruntime.dll`,
 the opt-in `profiles/visual-studio-legacy-wam.json`, `README.md`, `COPYING`,
 `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt`, and
 `THIRD-PARTY-NOTICES.txt`. The bundled Visual Studio Profile is an owner exception
