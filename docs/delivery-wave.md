@@ -6,26 +6,23 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Promote and release VS Code Copilot Telegram Hook
+### Qualify five portable archives for VS Code Copilot Telegram Hook
 
-- **Work carrier:** [#2182](https://github.com/hcoona/three/issues/2182) and its
-  linked pull requests.
-- **Accepted inputs:** the notifier records routed by the
-  [application portal](README.md#applications) and the
-  [Delivery V3 portable Native AOT contract](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
-- **Advancement:** review the public scope, then move the cleared source, tests,
-  and records to the public namespace. Prepare Official 1.0.0 with consumer
-  documentation, versioning, licenses, and notices. Use the existing portable
-  recipe to produce five archives. Support `linux-x64` and `win-x64`. Produce
-  `linux-arm64`, `osx-arm64`, and `osx-x64` as build-only archives. Retain
-  exact roster and original-byte checks for every unit.
-- **Effects and closure:** allow credential-free local and governed CI
-  validation. Each release dispatch requires a separate explicit owner
-  instruction and live publication requires the existing Environment approval.
-  Exclude live Telegram, VS Code, or Copilot probing with user data, production
-  installation, credential or access changes, and paid or external proving
-  campaigns. Retire after the first Official release and all five archives are
-  verified.
+- **Work carrier:** [#2190](https://github.com/hcoona/three/pull/2190) and its
+  linked implementation pull requests.
+- **Accepted inputs:** the [notifier documentation](../src/public/app/vscode-copilot-telegram-hook/README.md)
+  and the [Delivery V3 portable Native AOT recipe](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
+- **Advancement and permitted effects:** extend Native AOT targets, archive
+  declarations, and documentation to cover five existing portable outputs.
+  Support `linux-x64` and `win-x64`. Produce `linux-arm64`, `osx-arm64`, and
+  `osx-x64` as build-only archives. Retain exact roster and original-byte
+  checks. Allow credential-free local checks and governed pull request CI,
+  including read-only native archive preparation.
+- **Exclusions and closure:** exclude release workflow dispatches, publication,
+  tag or GitHub Release changes, live Telegram, VS Code, or Copilot probing
+  with user data, production installation, credential or access changes, and
+  paid or external proving campaigns. Retire after the implementation and
+  qualification evidence for all five archives are accepted on `main`.
 
 ### Design and plan sheet-music recognition
 

@@ -12,7 +12,7 @@ internal sealed partial class Program
 {
     private const string ConfigurationPrefix = "HCOONA_CLOUDFLARE_DDNS_UPDATER_";
 
-    public static async Task<int> Main(string[] args)
+    public static async Task<int> Main()
     {
         using Activity? runActivity = CloudflareTelemetry.ActivitySource.StartActivity(
             CloudflareTelemetry.RunActivityName,
@@ -28,7 +28,7 @@ internal sealed partial class Program
         Console.CancelKeyPress += cancelKeyPressHandler;
         try
         {
-            using IHost host = CreateHost(args);
+            using IHost host = CreateHost();
             ILoggerFactory loggerFactory =
                 host.Services.GetRequiredService<ILoggerFactory>();
             logger = loggerFactory.CreateLogger("Program");
@@ -75,14 +75,12 @@ internal sealed partial class Program
         }
     }
 
-    private static IHost CreateHost(string[] args)
+    private static IHost CreateHost()
     {
-        HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
-
-        builder.Configuration.Sources.Clear();
+        HostApplicationBuilder builder = Host.CreateEmptyApplicationBuilder(settings: null);
         builder.Configuration.AddEnvironmentVariables(ConfigurationPrefix);
 
-        builder.Logging.ClearProviders();
+        builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
         builder.Logging.AddSimpleConsole(options =>
         {
             options.SingleLine = true;
