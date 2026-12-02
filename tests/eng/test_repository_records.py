@@ -281,6 +281,61 @@ def test_invalid_schema_and_unsafe_glob_fail_closed(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+@pytest.mark.parametrize(
+    "target", ["record", "record-without-schema", "schema", "family-schema"]
+)
+def test_json_inputs_reject_nonstandard_constants(
+    tmp_path: Path, constant: str, target: str
+) -> None:
+    """Reject non-JSON numeric literals while accepting the same quoted text."""
+    repo = FixtureRepo(tmp_path)
+    record = "src/public/lib/alpha/docs/record.json"
+    schema = "src/public/lib/alpha/schemas/record.schema.json"
+    binding = {
+        "id": "json-record",
+        "namespace": "src/public/lib/alpha",
+        "path": record,
+    }
+    if target != "record-without-schema":
+        binding["schema"] = schema
+    repo.catalog["bindings"].append(binding)
+    repo.save_catalog()
+    repo.write(record, '{"value": "valid"}')
+    repo.write(schema, '{"type": "object"}')
+
+    if target == "family-schema":
+        path = checker.FAMILY_SCHEMA
+        original = (tmp_path / path).read_text(encoding="utf-8")
+        template = original.replace("{", '{"x-test": VALUE,', 1)
+        expected_code, expected_path = (
+            "schema-input-invalid",
+            checker.FAMILY_CATALOG,
+        )
+    elif target == "schema":
+        path = schema
+        template = '{"type": "object", "x-test": VALUE}'
+        expected_code, expected_path = "record-schema-invalid", record
+    else:
+        path = record
+        template = '{"value": VALUE}'
+        expected_code, expected_path = "record-schema-invalid", record
+
+    repo.write(path, template.replace("VALUE", '"' + constant + '"'))
+    assert (
+        checker.check_repository(repo.root, repo.base, None)["diagnostics"]
+        == []
+    )
+    repo.write(path, template.replace("VALUE", constant))
+    diagnostics = checker.check_repository(repo.root, repo.base, None)[
+        "diagnostics"
+    ]
+    assert len(diagnostics) == 1
+    assert diagnostics[0]["code"] == expected_code
+    assert diagnostics[0]["path"] == expected_path
+    assert constant in diagnostics[0]["message"]
+
+
 def test_requirement_id_removal_retirement_and_duplicates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

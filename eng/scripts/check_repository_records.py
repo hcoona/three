@@ -44,6 +44,11 @@ class RecordError(ValueError):
     """Raised when a Git snapshot or record input cannot be read."""
 
 
+def _reject_json_constant(value: str) -> None:
+    msg = f"Invalid JSON constant: {value}"
+    raise ValueError(msg)
+
+
 def git(root: Path, *args: str, keep_index: bool = False) -> bytes:
     """Run Git against root without inheriting hook repository overrides."""
     env = {
@@ -334,23 +339,31 @@ def _validate_binding_schema(
     error: Any,  # noqa: ANN401 - Diagnostic callback.
 ) -> None:
     schema_path = binding.get("schema")
-    if not schema_path:
-        return
-    if not safe_path(schema_path) or schema_path not in current.modes:
+    if schema_path and (
+        not safe_path(schema_path) or schema_path not in current.modes
+    ):
         error("schema-reference-missing", binding["path"], schema_path)
         return
     try:
-        schema_doc = json.loads(current.read(schema_path).decode("utf-8"))
-        Draft202012Validator.check_schema(schema_doc)
-        validator = Draft202012Validator(schema_doc)
+        validator = None
+        if schema_path:
+            schema_doc = json.loads(
+                current.read(schema_path).decode("utf-8"),
+                parse_constant=_reject_json_constant,
+            )
+            Draft202012Validator.check_schema(schema_doc)
+            validator = Draft202012Validator(schema_doc)
         for sel in selected:
+            if not sel.endswith(".json") and validator is None:
+                continue
             raw = current.read(sel).decode("utf-8")
             doc = (
-                json.loads(raw)
+                json.loads(raw, parse_constant=_reject_json_constant)
                 if sel.endswith(".json")
                 else yaml.safe_load(raw)
             )
-            validator.validate(doc)
+            if validator is not None:
+                validator.validate(doc)
     except (
         RecordError,
         ValueError,
@@ -460,7 +473,10 @@ def check_repository(
     try:
         accepted = Snapshot(root, base) if base is not None else None
         current = Snapshot(root, candidate)
-        schema = json.loads(current.read(FAMILY_SCHEMA).decode("utf-8"))
+        schema = json.loads(
+            current.read(FAMILY_SCHEMA).decode("utf-8"),
+            parse_constant=_reject_json_constant,
+        )
         Draft202012Validator.check_schema(schema)
         catalog = yaml.safe_load(current.read(FAMILY_CATALOG).decode("utf-8"))
         issues = list(Draft202012Validator(schema).iter_errors(catalog))
