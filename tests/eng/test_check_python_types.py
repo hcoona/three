@@ -72,6 +72,7 @@ def workspace(tmp_path: Path) -> tuple[Path, str]:
         ("delete-member-file", True),
         ("rename-out-of-member", True),
         ("lock-only", True),
+        ("uv-config-only", True),
         ("scope-drift", True),
         ("unrelated", False),
         ("scholarly", False),
@@ -95,6 +96,8 @@ def test_type_check_selects_committed_inputs(
         (root / MODULE).rename(root / "moved.py")
     elif operation == "lock-only":
         (root / "uv.lock").write_text(LOCK + "\n# Changed lock\n")
+    elif operation == "uv-config-only":
+        (root / "uv.toml").write_text("no-build = true\n")
     elif operation == "scope-drift":
         (root / "pyproject.toml").write_text(
             CONFIG.replace("src/member", "wrong")

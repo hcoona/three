@@ -23,6 +23,7 @@ SHARED_INPUTS = {
     "mise.toml",
     "pyproject.toml",
     "uv.lock",
+    "uv.toml",
 }
 MEMBER_INPUT_NAMES = {
     "py.typed",
