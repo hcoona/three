@@ -88,6 +88,27 @@ exited before removing only that run's identified temporary directory. Never
 clear shared temporary roots or other runs' data. Native tool caches outside
 pytest's session directory follow their own lifecycle.
 
+### Workspace Type Checking
+
+Linux Source conformance runs Pyrefly from the root uv lock as part of the
+required Validate check. [The selector](../../eng/scripts/check_python_types.py)
+uses the committed comparison from CI, including deletions and both sides of
+renames. Explicit full mode selects the check. On affected runs it selects the
+check for changes to a member's Python files, stubs, notebooks, type metadata,
+package or Pyrefly configuration, applicable NBGV version inputs, or shared
+workspace configuration and locks. It derives member roots from both endpoint
+locks. Changes outside these inputs skip the type-check environment setup.
+
+Keep the root `[tool.pyrefly].project-includes` equal to the locked uv member
+roots. Pyrefly checks those directories recursively. The Azure Document
+Intelligence lab is outside this workspace scope. The scholarly publication
+plugin is also outside the workspace and retains its separate lint task.
+
+The type check uses a disposable environment in the ordinary Linux checkout.
+Source conformance provisions the locked Python and uv toolchain and restores
+the repository's pinned NBGV tool before installing the full locked uv
+workspace. This lets Pyrefly resolve real imports and generated version modules.
+
 ## .NET
 
 [dirs.proj](../../dirs.proj) is the active C# traversal for `src/`, `tests/` and

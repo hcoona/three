@@ -41,6 +41,11 @@ HK's `large` profile.
   outcomes in the Issue or PR; collect JUnit/CI timing and inode/temp metrics
   only when diagnosing performance or resource issues.
 
+The Linux Source conformance job also enforces
+[workspace Python type checking](workspaces.md#workspace-type-checking) using the
+same committed comparison as HK. HK continues to own file-level Python lint and
+format checks.
+
 ## Direct Command Execution, File Operands, and Lock Widening
 
 - **Shell-free `Config.Command`:** `hk.pkl` and `src/private/lib/hk/` execute

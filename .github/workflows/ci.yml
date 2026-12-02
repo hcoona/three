@@ -435,6 +435,17 @@ jobs:
               -- hk --profile small --profile medium --profile large check --check --no-stage --no-progress --no-fail-fast
           fi
 
+      - name: Type-check the Python workspace
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        shell: bash
+        env:
+          CI_BASE: ${{ needs.scope.outputs.base }}
+          CI_CANDIDATE: ${{ needs.scope.outputs.candidate }}
+          CI_FULL: ${{ needs.scope.outputs.full }}
+        run: >-
+          python eng/scripts/check_python_types.py
+          --base "$CI_BASE" --candidate "$CI_CANDIDATE" --full "$CI_FULL"
+
       - name: Reject canceled validation
         if: cancelled()
         shell: bash
