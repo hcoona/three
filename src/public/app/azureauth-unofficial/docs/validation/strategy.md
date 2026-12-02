@@ -565,7 +565,7 @@ Every `Authentication.Windows.Scenarios` test process allocates its own unique
 processes receiving per-scenario `TEMP` and `TMP` subdirectories) as
 [development validation](../research/experiment-safety.md#development-validation)
 permits; runner teardown or local temporary-directory cleanup removes `SuiteRoot`.
-The scenario test projects are framework-dependent and run on the selected `net10.0`
+The scenario test projects are framework-dependent and run on the selected `net11.0`
 runtime with roll-forward disabled. The Windows process scenarios launch the CLI
 from its self-contained `win-x64` build output through that `dotnet` host; these
 records make no claim about which runtime copy that launch loads.
@@ -643,7 +643,7 @@ condition, or an unresolved choice that cannot be called implementation-ready. R
 public toolchain/dependency contracts and supported alternatives before accepting an
 exception. Requirement acceptance does not establish compatibility of the current
 UI/MSAL host; the [concrete disposition](../designs/windows-ado-authentication.md#native-aot-target-disposition)
-selects Native AOT for the .NET 10 Windows x64 Win32 host. No non-AOT exception is
+selects Native AOT for the .NET 11 Windows x64 Win32 host. No non-AOT exception is
 accepted. That selection is separate from the later evidence required for support.
 
 The [Native AOT assessment](../research/experiments/windows-native-aot.md#windows-native-aot-assessment)

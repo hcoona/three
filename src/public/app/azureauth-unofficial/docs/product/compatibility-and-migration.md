@@ -15,6 +15,12 @@ adapter can rely on that published contract, not on indefinite support for older
 Protocol version and the V2 product-generation name are distinct. No public wire schema
 or supported protocol-major set is selected by this policy.
 
+## .NET 11 URI Parsing
+
+The .NET 11 runtime applies stricter URI parsing: IPv6 addresses containing CIDR
+notation and embedded IPv4 addresses using octal notation are rejected. GUID scopes
+and ordinary API and HTTPS scopes remain unchanged.
+
 ## Side-by-Side First
 
 Any future v2 artifact must:

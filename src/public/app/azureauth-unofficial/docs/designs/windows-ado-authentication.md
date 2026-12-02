@@ -19,8 +19,8 @@ applies to every operation, configuration, and failure path.
 
 | Choice                      | Concrete design and reason                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and UI              | C# on .NET 10 LTS, `net10.0-windows`, `win-x64`; SDK 10.0.403 and the runtime it bundles, 10.0.14, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                         |
-| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.83.1, with `Microsoft.Identity.Client.NativeInterop` 0.20.3. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
+| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.100 and runtime 11.0.0, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                         |
+| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.92.0, with `Microsoft.Identity.Client.NativeInterop` 0.20.7. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
 | Provider                    | Windows WAM only. One real-account discovery, at most one selected-account silent call for the two existing modes, and at most one permitted or explicitly required interactive call. Forced interaction skips silent acquisition. No application-level network retry or second provider.                                                                                                                     |
 | State                       | Broker-owned reusable state; a fresh in-memory MSAL application per invocation. No MSAL Extensions cache helper, serialized MSAL cache, shadow refresh-token store, engine account binding, or cross-process lock.                                                                                                                                                                                            |
 | Host                        | Windows 11 x64 in an active interactive user session, with WAM available. WSL 2 callers use normal Windows executable interoperability. Service, impersonated, disconnected desktop, and native Linux hosts are outside this Slice.                                                                                                                                                                           |
@@ -32,13 +32,13 @@ review/validation matrix.
 
 ### Native AOT Target Disposition
 
-Select **Native AOT** for the one .NET 10 `net10.0-windows` / `win-x64` executable
+Select **Native AOT** for the one .NET 11 `net11.0-windows` / `win-x64` executable
 with the small in-process Win32 host, under
 [V2-REQ-055](../product/requirements/quality-build-and-validation.md#v2-req-055-native-aot-publishing).
-Retain SDK 10.0.403 with its bundled runtime 10.0.14, MSAL/Broker 4.83.1 and
-NativeInterop 0.20.3.
-The existing Native AOT and real-host evidence is bound to the 10.0.12 runtime packs
-and the source revisions its records name; it is not evidence for 10.0.13 or 10.0.14.
+Use SDK 11.0.100, runtime, ILCompiler and ILLink 11.0.0, MSAL/Broker 4.92.0 and
+NativeInterop 0.20.7. The existing Native AOT and real-host evidence remains bound
+to the runtime packs and source revisions named in those records; it is not evidence
+for the .NET 11 candidate.
 No non-AOT exception is needed. This selection is not complete-application
 compatibility, release or support acceptance.
 
@@ -48,6 +48,19 @@ support this path without changing authentication dependencies or relaxing DLL s
 together with their limits. The [validation basis](../validation/strategy.md#native-aot-publishing)
 retains complete-application, WAM/UI, account/Profile, dynamic-dependency, symbol,
 performance, release and support obligations.
+
+For the runtime change, the scoped [RECHECK-008](../research/rechecks.yaml) disposition
+retains this selection. On 2026-12-02, the public [Native AOT guide](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/),
+[trimming incompatibilities](https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/incompatibilities),
+and MSAL issues [5226](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/5226)
+and [5248](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/5248)
+were checked; both issues were closed. These public sources describe constraints and
+reports, not observed compatibility of this candidate. A bounded local comparison using
+SDK 11.0.100 and the same authentication pins in both runtime arms ran 458 core, 181
+Windows and 13 timing scenarios per arm; the `win-x64` AOT publish and package also
+succeeded with temporary tooling. It used no real accounts and establishes no new host,
+WAM, release or support claim. The prior real-host observations remain separately bound
+to their recorded builds; the existing validation and release gates remain in force.
 
 The [public AOT assessment](../research/experiments/windows-native-aot.md#windows-native-aot-assessment)
 distinguishes the following alternatives:
@@ -75,9 +88,9 @@ arbitrary provider objects. These choices do not change the schemas or loosen in
 validation. MSAL's own .NET 8 asset uses its generated JSON context; the separate Broker
 asset targets .NET Standard 2.0 and does not inherit that AOT annotation automatically.
 
-The resolved graph selects the public net8.0 Client, netstandard2.0 Broker,
-net9.0 NativeInterop and `win-x64/msalruntime.dll` assets. Its loader/allocation evidence
-applies to those exact assets; the older .NET Standard loader report and package metadata
+The graph examined in the historical assessment selected the public net8.0 Client,
+netstandard2.0 Broker, net9.0 NativeInterop and `win-x64/msalruntime.dll` assets. Its
+loader/allocation evidence applies to those exact assessed assets; the older .NET Standard loader report and package metadata
 do not replace that observation. The actual application's resolved graph must retain
 reviewed public provenance and account for every native transitive requirement. Retain
 the three authentication pins; changes require the existing dependency review.
@@ -124,7 +137,7 @@ flowchart LR
             caller["Git or package adapter<br/>[External system instance]"]
         end
         subgraph windows["Windows interactive user session [Execution environment]"]
-            cli["Windows CLI + MSAL<br/>[Container instance: .NET 10 process]<br/>Native AOT; owns a hidden Win32 parent HWND, no controls"]
+            cli["Windows CLI + MSAL<br/>[Container instance: .NET 11 process]<br/>Native AOT; owns a hidden Win32 parent HWND, no controls"]
             profile[("Explicitly selected Profile file<br/>[External data store: caller-managed JSON]")]
             wam["WAM and protected reusable state<br/>[External OS system]"]
         end
