@@ -47,6 +47,6 @@ From the extracted directory on Linux, or when trying a macOS build, run `./cf-d
 
 ## Upgrade or remove
 
-To upgrade a manual installation, replace the executable with the one from the new archive. For systemd, stop the timer and service before replacing the executable, preserve the environment file, and start the timer again. Review unit file changes before replacing any locally customized unit.
+To upgrade a manual installation, replace the executable with the one from the new archive. For systemd, stop the timer and service before replacing the executable and preserve the environment file. Apply updates from the new service and timer examples to the installed units, accounting for local customizations. Run `sudo systemctl daemon-reload` and start the timer again.
 
 To remove a systemd installation, disable and stop the timer, stop the service, remove the installed executable and unit files, then run `sudo systemctl daemon-reload`. Remove the environment file and dedicated account when you no longer need them. Revoke the Cloudflare token if it has no other users. Removing the updater leaves existing DNS records in place.
