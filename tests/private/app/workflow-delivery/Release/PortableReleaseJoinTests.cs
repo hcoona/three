@@ -10,14 +10,17 @@ public sealed class PortableReleaseJoinTests(TestContext context)
         "osx-x64", "osx-arm64"];
 
     [TestMethod]
-    public async Task CompleteRosterJoinsInPlannedOrderAndKeepsExactBytes()
+    [DataRow("linux-x64,linux-arm64,win-x64,osx-x64,osx-arm64")]
+    [DataRow("linux-x64,win-x64")]
+    public async Task CompleteRosterJoinsInPlannedOrderAndKeepsExactBytes(string declaredRids)
     {
-        using var fixture = new JoinFixture();
+        string[] roster = declaredRids.Split(',');
+        using var fixture = new JoinFixture(roster);
         ReleaseFile[] files = await PortableReleaseJoin.JoinAsync(fixture.Subject, fixture.Expected,
             fixture.Deliveries.AsEnumerable().Reverse().ToArray(), fixture.Output,
             context.CancellationToken);
 
-        CollectionAssert.AreEqual(Roster, files.Select(file => file.Output).ToArray());
+        CollectionAssert.AreEqual(roster, files.Select(file => file.Output).ToArray());
         foreach (ReleaseFile file in files)
         {
             string extracted = Path.Combine(fixture.Output, file.Name);
@@ -31,6 +34,7 @@ public sealed class PortableReleaseJoinTests(TestContext context)
     [DataRow("missing producer")]
     [DataRow("duplicate producer")]
     [DataRow("unexpected producer")]
+    [DataRow("producer outside declared subset")]
     [DataRow("substituted producer")]
     [DataRow("duplicate artifact id")]
     [DataRow("previous run")]
@@ -68,6 +72,10 @@ public sealed class PortableReleaseJoinTests(TestContext context)
                 break;
             case "unexpected producer":
                 deliveries[^1] = last with { Producer = "unknown" };
+                break;
+            case "producer outside declared subset":
+                fixture.Expected.Remove("linux-arm64");
+                deliveries.RemoveAll(delivery => delivery.Producer == "win-x64");
                 break;
             case "substituted producer":
                 deliveries[^1] = last with { Part = deliveries[0].Part };
@@ -159,10 +167,10 @@ public sealed class PortableReleaseJoinTests(TestContext context)
         internal List<PortableReleaseDelivery> Deliveries { get; } = [];
         internal string Output { get; }
 
-        internal JoinFixture()
+        internal JoinFixture(string[]? roster = null)
         {
             Output = root.CreateSubdirectory("originals").FullName;
-            foreach (string rid in Roster)
+            foreach (string rid in roster ?? Roster)
             {
                 string kind = rid == "win-x64" ? "portable-zip" : "portable-tar-gz";
                 string extension = rid == "win-x64" ? "zip" : "tar.gz";
