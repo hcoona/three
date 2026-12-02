@@ -24,6 +24,8 @@ internal static class PythonRepositoryInputs
         ".github/workflows/release-buddy.yml", ".github/workflows/release-buddy.yaml",
         ".github/workflows/legacy-buddy.yml", ".github/workflows/legacy-buddy.yaml",
         ".github/workflows/workflow-delivery-v3-npm-release.yml"];
+    // Executed by the Renovate setup contract in tests/eng/test_general_ci_workflow.py.
+    internal const string RenovateCommandCheck = "eng/renovate/check-post-upgrade-commands.mjs";
     private static readonly string[] AzureRoots = [
         "src/private/app/azureauth-credprovider", "tests/private/app/azureauth-credprovider"];
     internal static PythonInputBinding[] Map(GitRevision revision,
@@ -158,7 +160,7 @@ internal static class PythonRepositoryInputs
         (target == "tests/eng/test_general_ci_workflow.py" &&
             (path is ".github/workflows/workflow-delivery-v3-nuget-reproducibility.yml" or
                 ".github/workflows/renovate.yml" or ".github/actions/setup-renovate/action.yml" or
-                "eng/renovate/.npmrc" ||
+                "eng/renovate/.npmrc" or RenovateCommandCheck ||
              BuddyGuardInputs.Contains(path, StringComparer.Ordinal))) ||
         (target == "tests/eng/test_z3_proofs.py" && path is
             "eng/scripts/z3_proofs.py" or "eng/scripts/locked_tool_versions.py") ||

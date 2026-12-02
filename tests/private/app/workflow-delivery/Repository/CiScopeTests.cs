@@ -494,6 +494,7 @@ public sealed class CiScopeTests
     [DataRow("eng/renovate/package-lock.json", true)]
     [DataRow("eng/renovate/.npmrc", true)]
     [DataRow("eng/renovate/verify-nbgv-python.sh", true)]
+    [DataRow("eng/renovate/check-post-upgrade-commands.mjs", true)]
     [DataRow(".github/actions/setup-renovate/action.yml", true)]
     [DataRow(".github/workflows/renovate.yml", true)]
     [DataRow(".github/renovate/global.cjs", true)]
@@ -519,6 +520,22 @@ public sealed class CiScopeTests
         Assert.AreEqual(expected, result.Renovate);
         if (expected) Assert.Contains(path, result.Reasons["renovate"]);
         else Assert.IsEmpty(result.Reasons["renovate"]);
+    }
+
+    [TestMethod]
+    [DataRow("eng/renovate/check-post-upgrade-commands.mjs", true)]
+    [DataRow("eng/renovate/verify-nbgv-python.sh", false)]
+    public void OnlyRenovateInputsConsumedByPytestReceivePythonResponsibility(
+        string path, bool expected)
+    {
+        GitRevision revision = Revision(path, "pyproject.toml");
+        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(revision, [path],
+            [], [], Tasks, Hk));
+
+        Assert.AreEqual(expected, row.Reasons.Any(reason => reason.Owner == "python" &&
+            reason.Rule == "native-python-caller-responsibility"));
+        Assert.IsTrue(row.Reasons.Any(reason => reason.Owner == "renovate" &&
+            reason.Target == ".github/workflows/ci.yml#renovate-compat"));
     }
 
     [TestMethod]

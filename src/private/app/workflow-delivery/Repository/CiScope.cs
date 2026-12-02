@@ -512,7 +512,8 @@ internal static partial class CiScope
             "eng/scripts/release_triage.py" or
             "eng/linter/TlaSanyCheck.java" or
             ".github/workflows/workflow-delivery-v3-python-release.yml" or
-            ".github/workflows/workflow-delivery-v3-ruby-release.yml" or ".typos.toml" ||
+            ".github/workflows/workflow-delivery-v3-ruby-release.yml" or ".typos.toml" or
+            PythonRepositoryInputs.RenovateCommandCheck ||
         PythonRepositoryInputs.IsSupplyChainPolicyInput(path) ||
         PythonRepositoryInputs.BuddyGuardInputs.Contains(path, StringComparer.Ordinal) ||
         PythonRepositoryInputs.IsWorkflow(path) ||
