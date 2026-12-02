@@ -45,7 +45,7 @@ def d2l_ai_filter_mdl_tab(
     for panel in document.find_all(
         "div",
         class_="mdl-tabs__panel",
-        id=lambda element_id: (
+        id=lambda element_id: bool(
             element_id and not element_id.startswith(tab_name)
         ),
     ):
