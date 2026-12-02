@@ -36,7 +36,8 @@ extend-exclude = [
   "src/public/lib/Hjg.Pngcs/Zlib/AZlibOutputStream.cs",
   "src/public/lib/Hjg.Pngcs/Zlib/ZlibStreamFactory.cs",
   "src/private/app/supermemo-mcp/references/Gdip_All.ahk",
-  "src/public/app/cf-ddns-updater/THIRD-PARTY-NOTICES.TXT", # Preserve upstream notice text.
+  "src/public/app/cf-ddns-updater/THIRD-PARTY-NOTICES.TXT",              # Preserve upstream notice text.
+  "src/public/app/vscode-copilot-telegram-hook/THIRD-PARTY-NOTICES.TXT",
   "**/generated/**/*",
 ]
 

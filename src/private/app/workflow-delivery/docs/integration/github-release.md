@@ -18,6 +18,9 @@ uses the [portable NativeAOT recipe](#portable-nativeaot-preparation) and
 declares the Official channel. Its two Linux archives also include the
 product's systemd examples.
 
+[`vscode-copilot-telegram-hook`](../../../../../public/app/vscode-copilot-telegram-hook/workflow-delivery.release-unit.yml)
+uses the same portable recipe for Official Linux x64 and Windows x64 archives.
+
 [`azureauth-unofficial`](../../../../../public/app/azureauth-unofficial/workflow-delivery.release-unit.yml)
 uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
 prerelease. Official remains gated by its product requirements, including
@@ -134,7 +137,8 @@ behavior.
 ### Portable NativeAOT preparation
 
 The `dotnet/github-release-portable-aot-v1` recipe declares one project entry
-point and five output IDs. Their RIDs and kinds are fixed by the recipe.
+point and a nonempty set of output IDs from the following roster. Each output
+must use its corresponding archive kind.
 
 | Output ID     | Format | Native runner      |
 | ------------- | ------ | ------------------ |
@@ -157,14 +161,15 @@ Git commit, both of which must match the bound NBGV projection before any
 archive is produced.
 
 The read-only preparation workflow binds the revision and version before
-product execution. The five jobs receive the same immutable control and plan
-artifacts, independently verify the native version, and each return one
-original and its checks. The join uses the artifact IDs returned by the
-expected jobs in that execution. It verifies run/attempt, subject, output
-identity, check coverage, size and digest before observation. Official portable
-preparation requires committed release notes. The GitHub Release observer,
-native gate, tag conventions, per-asset upload and byte-exact readback consume
-the resulting complete preparation.
+product execution. Each declared output selects its native runner job. Those
+jobs receive the same immutable control and plan artifacts, independently
+verify the native version, and each return one original and its checks. The
+join requires one artifact ID per declared output from that execution and
+rejects artifacts from undeclared producers. It verifies run/attempt, subject,
+output identity, check coverage, size and digest before observation. Official
+portable preparation requires committed release notes. The GitHub Release
+observer, native gate, tag conventions, per-asset upload and byte-exact readback
+consume the resulting complete preparation.
 
 For a partial live portable release, select `main` in a fresh live dispatch
 with the original unit and destination. Specify `recovery-run-id` and
@@ -172,15 +177,15 @@ with the original unit and destination. Specify `recovery-run-id` and
 `github-release-prepared-<run-id>-1` artifact. This route uses the current main
 control and binds the original target to the completed first attempt of the
 same-repository dispatch. It verifies the artifact's origin and transfer digest,
-then checks the qualification and each original's size and SHA-256. All five
-originals come from the single retained preparation, with 45 days requested
+then checks the qualification and each original's size and SHA-256. The
+complete declared set comes from the single retained preparation, with 45 days requested
 retention. The observe and publish jobs both require the existing compatible
 Release and tag, and the publisher uploads only the missing originals under
 current Environment approval. If the original artifact is unavailable, the
 [rebuild-based route](../design/release.md#recovery) can still recover an exact
 same-revision set.
 
-For this recipe, GitHub Release creation appends the five original SHA-256
+For this recipe, GitHub Release creation appends each original's SHA-256
 digests to the prepared notes before any upload. Both channels compare that
 body on observation and after the native gate. This commits to the whole set,
 including an original GitHub has yet to receive. A fresh same-revision build

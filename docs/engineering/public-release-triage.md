@@ -75,6 +75,10 @@ or exact runtime dependency pins:
   changes under the unit directory (including `packages.lock.json` and
   `Update-LocalSvgEditor.ps1`), referenced companion projects
   (`ProjectReference`), or root `global.json` compiler/runtime updates.
+- `dotnet/github-release-portable-aot-v1` (`cf-ddns-updater` and
+  `vscode-copilot-telegram-hook`): self-contained Native AOT archives for each
+  declared runtime. Uses the same product-source, project-reference, and
+  pinned SDK inputs.
 - `node/browser-extension-v1` (`steam-account-history-to-csv`): packaged Chrome,
   Firefox, and Edge extension archives. Surfaces on non-doc/non-test product,
   patch, script, `LICENSE`, WXT configuration, packaging-dependency (`wxt`,
@@ -108,7 +112,7 @@ only when:
 Triage resolves published Official baselines without publication, Environment,
 or browser-store credentials:
 
-- **GitHub Releases (`dotnet/github-release-assets-v1`):** latest non-draft,
+- **GitHub Releases:** latest non-draft,
   non-prerelease GitHub Release matching `release/<unit>/v*` and its tag commit.
 - **Browser stores (`node/browser-extension-v1`):** per-store GitHub Deployments
   in `workflow-delivery-v3-chrome-web-store`, `workflow-delivery-v3-firefox-amo`,
