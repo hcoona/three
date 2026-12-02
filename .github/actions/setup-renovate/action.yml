@@ -13,6 +13,9 @@ outputs:
   cli:
     description: Installed Renovate CLI entrypoint.
     value: ${{ steps.install.outputs.cli }}
+  validator:
+    description: Installed repository configuration validator.
+    value: ${{ steps.install.outputs.validator }}
 
 runs:
   using: composite
@@ -109,3 +112,4 @@ runs:
         "$CLI_NODE" "$CLI_ENTRY" --version
         "$CLI_NODE" "$VALIDATOR_ENTRY" --strict --no-global renovate.json
         "$CLI_NODE" "$VALIDATOR_ENTRY" --strict .github/renovate/global.cjs
+        "$CLI_NODE" eng/renovate/check-post-upgrade-commands.mjs "$CLI_ENTRY" renovate.json .github/renovate/global.cjs

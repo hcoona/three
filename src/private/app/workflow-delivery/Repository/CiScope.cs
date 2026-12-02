@@ -160,7 +160,10 @@ internal static partial class CiScope
             if (path == ".git-blame-ignore-revs")
                 Add("github", path, "native-git-blame-ignore-revs", path);
             if (RenovateInput(path))
-                Add("renovate", RenovateWorkflow, "native-renovate-configuration", path);
+                Add("renovate",
+                    path == PythonRepositoryInputs.RenovatePreviewWorkflow
+                        ? path : RenovateWorkflow,
+                    "native-renovate-configuration", path);
             if (tooling is not null)
                 foreach ((string source, string? text) in new[] {
                     (HkConfiguration, tooling.Hk), (RenovateConfiguration, tooling.Renovate) })
@@ -398,7 +401,8 @@ internal static partial class CiScope
 
     // Renovate's configuration, runtime and dedicated workflow.
     private static bool RenovateInput(string path) =>
-        path == RenovateConfiguration || path == RenovateWorkflow ||
+        path is RenovateConfiguration or RenovateWorkflow or
+            PythonRepositoryInputs.RenovatePreviewWorkflow ||
         path == "eng/scripts/locked_tool_versions.py" ||
         Under(path, ".github/renovate") || Under(path, ".github/actions/setup-renovate") ||
         Under(path, "eng/renovate");
@@ -512,7 +516,8 @@ internal static partial class CiScope
             "eng/scripts/release_triage.py" or
             "eng/linter/TlaSanyCheck.java" or
             ".github/workflows/workflow-delivery-v3-python-release.yml" or
-            ".github/workflows/workflow-delivery-v3-ruby-release.yml" or ".typos.toml" ||
+            ".github/workflows/workflow-delivery-v3-ruby-release.yml" or ".typos.toml" or
+            PythonRepositoryInputs.RenovateCommandCheck ||
         PythonRepositoryInputs.IsSupplyChainPolicyInput(path) ||
         PythonRepositoryInputs.BuddyGuardInputs.Contains(path, StringComparer.Ordinal) ||
         PythonRepositoryInputs.IsWorkflow(path) ||

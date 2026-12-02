@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1722,6 +1723,36 @@ def test_nuget_reproducibility_runs_on_dispatch_and_main_changes(workflow):
 # Renovate compatibility and its three-day cooldown
 
 
+def test_manual_renovate_preview_uses_trusted_code_and_read_only_credentials():
+    """Separate the immutable PR data fetch from the trusted lookup runtime."""
+    path = REPO_ROOT / ".github/workflows/renovate-preview.yml"
+    workflow = yaml.safe_load(path.read_text())
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {}
+    assert list(workflow["jobs"]) == ["lookup"]
+    job = workflow["jobs"]["lookup"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "read"}
+    assert job["if"] == (
+        "github.ref == format('refs/heads/{0}', "
+        "github.event.repository.default_branch)"
+    )
+    checkout = next(s for s in job["steps"] if "checkout@" in s.get("uses", ""))
+    assert checkout["with"] == {
+        "ref": "${{ github.sha }}",
+        "persist-credentials": False,
+    }
+    token_steps = [s for s in job["steps"] if "GH_TOKEN" in s.get("env", {})]
+    assert len(token_steps) == 1
+    assert "git/blobs/$blob" in token_steps[0]["run"]
+    assert "preview.sh" not in token_steps[0]["run"]
+    assert any(
+        "with-preview-network.sh bash eng/renovate/preview.sh"
+        in step.get("run", "")
+        for step in job["steps"]
+    )
+    assert "secrets." not in path.read_text()
+
+
 @pytest.fixture
 def renovate_action():
     """Load the composite runtime shared by PRs and scheduled Renovate."""
@@ -1793,6 +1824,155 @@ def test_renovate_compat_checks_locked_metadata_without_upgrading(workflow):
     )
     token = _action(scheduled, "actions/create-github-app-token")
     assert scheduled["steps"].index(preflight) < scheduled["steps"].index(token)
+
+
+@pytest.mark.parametrize(
+    ("case", "diagnostic"),
+    [
+        ("allowed", None),
+        ("top-level-typo", "renovate.json.postUpgradeTasks.commands[0]"),
+        (
+            "rule-typo",
+            "renovate.json: packageRules[0].postUpgradeTasks.commands[0]",
+        ),
+        (
+            "update-type-typo",
+            "renovate.json: major.postUpgradeTasks.commands[0]",
+        ),
+        (
+            "nested-manager-typo",
+            "renovate.json: npm.packageRules[0].postUpgradeTasks.commands[0]",
+        ),
+        (
+            "global-repository-typo",
+            (
+                ".github/renovate/global.cjs: repositories[0].group"
+                ".postUpgradeTasks.commands[0]"
+            ),
+        ),
+        ("invalid-regex", ".github/renovate/global.cjs: allowedCommands[0]"),
+    ],
+    ids=[
+        "allowed",
+        "top-level-typo",
+        "rule-typo",
+        "update-type-typo",
+        "nested-manager-typo",
+        "global-repository-typo",
+        "invalid-regex",
+    ],
+)
+def test_renovate_validation_checks_declared_post_upgrade_commands(
+    tmp_path, renovate_action, renovate_project, case, diagnostic
+):
+    """The shared validator catches literal commands outside the allow-list."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is unavailable on the Python test PATH")
+
+    script = renovate_project / "check-post-upgrade-commands.mjs"
+    shutil.copyfile(REPO_ROOT / script.relative_to(tmp_path), script)
+    cli = renovate_project / "renovate.cjs"
+    cli.touch()
+    options = cli.parent / "config/options"
+    options.mkdir(parents=True)
+    (options / "index.js").write_text(
+        'export const getOptions = () => [{name: "postUpgradeTasks"}];'
+    )
+    (options / "scopes.js").write_text(
+        "export const getAllowedParents = () => "
+        '[".", "packageRules", "major", "npm", "group"];'
+    )
+    validator = renovate_project / "validator.cjs"
+    validator.write_text("console.log(JSON.stringify(process.argv.slice(2)));")
+
+    top = "printf typo" if case == "top-level-typo" else "printf allowed"
+    rule = "printf typo" if case == "rule-typo" else "printf allowed"
+    major = "printf typo" if case == "update-type-typo" else "printf allowed"
+    nested = (
+        "printf typo" if case == "nested-manager-typo" else "printf allowed"
+    )
+    (tmp_path / "renovate.json").write_text(
+        json.dumps(
+            {
+                "postUpgradeTasks": {"commands": [top]},
+                "major": {"postUpgradeTasks": {"commands": [major]}},
+                "npm": {
+                    "packageRules": [
+                        {
+                            "matchDepNames": ["demo"],
+                            "postUpgradeTasks": {"commands": [nested]},
+                        }
+                    ]
+                },
+                "prBodyDefinitions": {
+                    "major": {
+                        "postUpgradeTasks": {"commands": ["printf data-only"]}
+                    }
+                },
+                "packageRules": [
+                    {
+                        "matchManagers": ["npm"],
+                        "postUpgradeTasks": {
+                            "commands": [rule, "printf {{depName}}"],
+                        },
+                    },
+                ],
+            }
+        )
+    )
+    global_config = tmp_path / ".github/renovate/global.cjs"
+    global_config.parent.mkdir(parents=True)
+    pattern = "[" if case == "invalid-regex" else "^printf (?<arg>allowed)$"
+    global_command = (
+        "printf typo" if case == "global-repository-typo" else "printf allowed"
+    )
+    exported = json.dumps(
+        {
+            "allowedCommands": [pattern],
+            "repositories": [
+                {
+                    "repository": "example/repo",
+                    "group": {
+                        "postUpgradeTasks": {"commands": [global_command]}
+                    },
+                }
+            ],
+        }
+    )
+    global_config.write_text(f"module.exports = () => ({exported});")
+
+    step = next(
+        step
+        for step in renovate_action["steps"]
+        if step["name"] == "Start Renovate and validate configuration"
+    )
+    result = run_step(
+        step,
+        cwd=tmp_path,
+        env={},
+        bindings={
+            "steps.install.outputs.cli": str(cli),
+            "steps.install.outputs.node": node,
+            "steps.install.outputs.validator": str(validator),
+        },
+    )
+
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        ["--strict", "--no-global", "renovate.json"],
+        ["--strict", ".github/renovate/global.cjs"],
+    ]
+    if diagnostic is None:
+        assert result.returncode == 0, result.stderr
+        assert (
+            "packageRules[0].postUpgradeTasks.commands[1]: Renovate checks"
+            in result.stderr
+        )
+        assert "expanded value at runtime" in result.stderr
+        assert "data-only" not in result.stderr
+    else:
+        assert result.returncode != 0
+        assert diagnostic in result.stderr
 
 
 @pytest.mark.parametrize(

@@ -185,8 +185,10 @@ public sealed class PythonRepositoryInputsTests
     [DataRow(".github/workflows/workflow-delivery-v3-python-release.yml", AnchorGatePytest)]
     [DataRow(".github/workflows/workflow-delivery-v3-ruby-release.yml", AnchorGatePytest)]
     [DataRow(".github/actions/setup-renovate/action.yml", GeneralCiPytest)]
+    [DataRow(".github/workflows/renovate-preview.yml", GeneralCiPytest)]
     [DataRow(".github/workflows/renovate.yml", GeneralCiPytest)]
     [DataRow("eng/renovate/.npmrc", GeneralCiPytest)]
+    [DataRow("eng/renovate/check-post-upgrade-commands.mjs", GeneralCiPytest)]
     public void EngineeringInputChangeSelectsRequiredContractCheck(string path, string target)
     {
         string[] targets = [target, RuntimePytest, "tests/eng/test_supply_chain_policy.py"];
@@ -344,6 +346,7 @@ public sealed class PythonRepositoryInputsTests
     [DataRow("tests/eng/test_python_runtime.py", ".github/workflows/nested/caller.yml")]
     [DataRow("tests/eng/test_general_ci_workflow.py",
         ".github/workflows/workflow-delivery-v3-nuget-release.yml")]
+    [DataRow(GeneralCiPytest, "eng/renovate/verify-nbgv-python.sh")]
     [DataRow(AnchorGatePytest, ".github/workflows/renovate.yml")]
     [DataRow(AnchorGatePytest,
         ".github/workflows/workflow-delivery-v3-github-release-preparation.yml")]
