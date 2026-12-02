@@ -5,12 +5,22 @@ using WorkflowDelivery.Repository;
 
 namespace WorkflowDelivery.Tests.Repository;
 
-// Committed pin files must agree wherever the application consumes one fact from two pins.
-// Each test reads the root configuration, so a pin change that breaks the agreement fails here.
+// Each test reads the root configuration and checks a committed toolchain contract.
 [TestClass]
 public sealed class RepositoryPinContractsTests
 {
     private const string Candidate = "cccccccccccccccccccccccccccccccccccccccc";
+
+    [TestMethod]
+    public void RootDotNetSdkRollForwardIsDisabled()
+    {
+        JsonNode? root = JsonNode.Parse(File.ReadAllText(Path.Combine(
+            RepositoryToolSelection.SourceRoot, "global.json")));
+        string? rollForward = root?["sdk"]?["rollForward"]?.GetValue<string>();
+        Assert.AreEqual("disable", rollForward,
+            "Root global.json must explicitly set sdk.rollForward to disable; " +
+            "see docs/engineering/workspaces.md.");
+    }
 
     // The Ruby preparation installs the nbgv CLI from the tool manifest, while .NET evaluation
     // restores the NBGV package; both must project the same version semantics.
