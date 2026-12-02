@@ -6,6 +6,27 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Promote and release VS Code Copilot Telegram Hook
+
+- **Work carrier:** [#2182](https://github.com/hcoona/three/issues/2182) and its
+  linked pull requests.
+- **Accepted inputs:** the notifier records routed by the
+  [application portal](README.md#applications) and the
+  [Delivery V3 portable Native AOT contract](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
+- **Advancement:** review the public scope, then move the cleared source, tests,
+  and records to the public namespace. Prepare Official 1.0.0 with consumer
+  documentation, versioning, licenses, and notices. Use the existing
+  `linux-x64` and `win-x64` targets. Allow the portable recipe to qualify a
+  declared subset of the existing runner IDs, retaining exact roster and
+  original-byte checks for every unit.
+- **Effects and closure:** allow credential-free local and governed CI
+  validation. Each release dispatch requires a separate explicit owner
+  instruction and live publication requires the existing Environment approval.
+  Exclude live Telegram, VS Code, or Copilot probing with user data, production
+  installation, credential or access changes, and paid or external proving
+  campaigns. Retire after the first Official release and both archives are
+  verified.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
