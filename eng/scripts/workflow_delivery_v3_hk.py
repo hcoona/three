@@ -201,6 +201,8 @@ def _step_uses_files(step: dict[str, object]) -> bool:
 def _linter_from_tokens(rest: list[str]) -> tuple[str, str] | None:
     if rest[:2] == ["uv", "run"]:
         provider, rest = "uv", rest[2:]
+        if rest[:1] == ["--locked"]:
+            rest = rest[1:]
     elif rest and rest[0].startswith(NODE_BIN_PREFIX):
         tool = rest[0].removeprefix(NODE_BIN_PREFIX)
         if "/" in tool:

@@ -45,6 +45,7 @@ from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 from fontTools.ttLib import TTFont, TTLibError
 from jsonschema import Draft202012Validator
+from tinycss2.ast import Declaration, QualifiedRule
 
 html5lib: Any = importlib.import_module("html5lib")
 
@@ -1128,7 +1129,8 @@ def validate_and_scope_stylesheet(content: str, profile: JsonObject, families: s
         rule_context = f"{context} rule {rule_index}"
         if rule.type == "error":
             fail(f"{rule_context} is invalid: {rule.message}")
-        require(rule.type == "qualified-rule", f"{rule_context} is not an allowed qualified rule")
+        if not isinstance(rule, QualifiedRule):
+            fail(f"{rule_context} is not an allowed qualified rule")
         selectors = [validate_selector(group, elements, surface, f"{rule_context} selector")
                      for group in split_css(rule.prelude, ",")]
         rendered: list[str] = []
@@ -1138,8 +1140,9 @@ def validate_and_scope_stylesheet(content: str, profile: JsonObject, families: s
             item_context = f"{rule_context} declaration {declaration_index}"
             if declaration.type == "error":
                 fail(f"{item_context} is invalid: {declaration.message}")
-            require(declaration.type == "declaration", f"{item_context} is not a CSS declaration")
-            name = str(declaration.lower_name)
+            if not isinstance(declaration, Declaration):
+                fail(f"{item_context} is not a CSS declaration")
+            name = declaration.lower_name
             require(not name.startswith("--"), f"{item_context} uses a custom property")
             require(name in properties, f"{item_context} uses undeclared property {name!r}")
             require(not declaration.important, f"{item_context} uses !important")

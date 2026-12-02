@@ -21,6 +21,7 @@ SEEDED = "SEEDED_FINDING"
 RUFF_FORMAT_ARGV = [
     "uv",
     "run",
+    "--locked",
     "ruff",
     "format",
     "--quiet",
@@ -33,6 +34,7 @@ STEPS: dict[str, dict[str, Any]] = {
             "argv": [
                 "uv",
                 "run",
+                "--locked",
                 "ruff",
                 "check",
                 "--force-exclude",
@@ -44,6 +46,7 @@ STEPS: dict[str, dict[str, Any]] = {
             "argv": [
                 "uv",
                 "run",
+                "--locked",
                 "ruff",
                 "check",
                 "--force-exclude",
@@ -593,7 +596,9 @@ def test_deleted_and_directory_replaced_operands_keep_unconditional_checks(
     """Deleted and directory-replaced paths skip linters; unconditional runs."""
     steps = {
         **STEPS,
-        "inventory": {"check": {"argv": ["uv", "run", "python", "check.py"]}},
+        "inventory": {
+            "check": {"argv": ["uv", "run", "--locked", "python", "check.py"]}
+        },
     }
     fixture["env"]["FIXTURE_STEPS"] = json.dumps(steps)
     repository: Path = fixture["repository"]
