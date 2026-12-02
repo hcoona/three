@@ -53,6 +53,9 @@ HK's `large` profile.
   `2.13.0+` natively filters out deleted and absent file operands before
   expanding `{{files}}` and skips filtered steps when no existing operands
   remain while still running unconditional checks.
+- **Python workspace lock:** HK runs workspace tools and guards with
+  `uv run --locked` so stale lockfiles fail validation before tool execution.
+  Use the `uv-lock` fix step to regenerate `uv.lock` after dependency changes.
 - **`eng/scripts/workflow_delivery_v3_hk.py`:** Passes NUL-delimited impact
   paths (`--files0`, retaining deletions and rename endpoints) from `--staged`
   or `--from-ref` / `--to-ref`, omits operands replaced on disk by regular

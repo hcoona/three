@@ -349,6 +349,7 @@ local dotnet_linters = new Mapping<String, Step> {
 
   ["dotnet-lock-verify"] = (Steps.dotnet_lock_verify) {
     profiles = List("medium")
+    exclude = apm_generated_output_list
     // Name the traversal project; `mise run slngen` adds main.sln to the repository root.
     check = new Command {
       argv = List("dotnet", "restore", "dirs.proj", "--locked-mode")
@@ -406,10 +407,21 @@ local python_linters = new Mapping<String, Step> {
     glob = all_python_files
     stage = all_python_files
     check = new Command {
-      argv = List("uv", "run", "ruff", "check", "--force-exclude", "--", "{{files}}")
+      argv = List("uv", "run", "--locked", "ruff", "check", "--force-exclude", "--", "{{files}}")
     }
     fix = new Command {
-      argv = List("uv", "run", "ruff", "check", "--force-exclude", "--fix", "--", "{{files}}")
+      argv =
+        List(
+          "uv",
+          "run",
+          "--locked",
+          "ruff",
+          "check",
+          "--force-exclude",
+          "--fix",
+          "--",
+          "{{files}}",
+        )
     }
   }
 
@@ -423,6 +435,7 @@ local python_linters = new Mapping<String, Step> {
         List(
           "uv",
           "run",
+          "--locked",
           "ruff",
           "format",
           "--quiet",
@@ -437,6 +450,7 @@ local python_linters = new Mapping<String, Step> {
         List(
           "uv",
           "run",
+          "--locked",
           "ruff",
           "format",
           "--quiet",
@@ -447,7 +461,18 @@ local python_linters = new Mapping<String, Step> {
         )
     }
     fix = new Command {
-      argv = List("uv", "run", "ruff", "format", "--quiet", "--force-exclude", "--", "{{files}}")
+      argv =
+        List(
+          "uv",
+          "run",
+          "--locked",
+          "ruff",
+          "format",
+          "--quiet",
+          "--force-exclude",
+          "--",
+          "{{files}}",
+        )
     }
   }
 }
@@ -485,7 +510,15 @@ local workflow_delivery_v3_validation = new Mapping<String, Step> {
   ["public-release-inventory"] {
     profiles = List("small")
     check = new Command {
-      argv = List("uv", "run", "python", "eng/scripts/release_triage.py", "--check-inventory")
+      argv =
+        List(
+          "uv",
+          "run",
+          "--locked",
+          "python",
+          "eng/scripts/release_triage.py",
+          "--check-inventory",
+        )
     }
   }
   ["markdown-links"] {
@@ -503,7 +536,7 @@ local workflow_delivery_v3_validation = new Mapping<String, Step> {
   ["supply-chain-policy"] {
     profiles = List("small")
     check = new Command {
-      argv = List("uv", "run", "python", "eng/scripts/check_supply_chain_policy.py")
+      argv = List("uv", "run", "--locked", "python", "eng/scripts/check_supply_chain_policy.py")
     }
   }
 }
