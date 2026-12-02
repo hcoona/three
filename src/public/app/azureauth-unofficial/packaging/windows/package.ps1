@@ -176,14 +176,21 @@ try {
     # Third-party notices: the fixed header, then the .NET runtime notices from the
     # ILCompiler runtime package that the lock file pins.
     $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json
-    $ilc = $lock.dependencies.'net11.0-windows7.0/win-x64'.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
+    $ilcEntries = @($lock.dependencies.PSObject.Properties | Where-Object {
+            $_.Name -like '*/win-x64' -and
+            $_.Value.PSObject.Properties.Name -contains 'runtime.win-x64.Microsoft.DotNet.ILCompiler'
+        })
+    if ($ilcEntries.Count -ne 1) { Fail "expected one win-x64 ILCompiler lock entry; found $($ilcEntries.Count)." }
+    $ilc = $ilcEntries[0].Value.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
+    if (-not $ilc) { Fail 'win-x64 ILCompiler lock entry has no resolved version.' }
     $packages = $env:NUGET_PACKAGES
     if (-not $packages) {
         $packages = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
     }
     $runtimeNotices = Join-Path $packages "runtime.win-x64.microsoft.dotnet.ilcompiler\$ilc\THIRD-PARTY-NOTICES.TXT"
     if (-not (Test-Path -LiteralPath $runtimeNotices)) { Fail "runtime notices not found: $runtimeNotices" }
-    $notices = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.header.txt')) +
+    $header = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.header.txt')
+    $notices = $header.Replace('@RUNTIME_VERSION@', $ilc) +
     (Get-Content -Raw -LiteralPath $runtimeNotices)
     Write-LfText $notices (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')
 
