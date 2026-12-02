@@ -175,19 +175,19 @@ try {
 
     # Third-party notices: the fixed header, then the .NET runtime notices from the
     # ILCompiler runtime package that the lock file pins.
-    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json
-    $ilcEntries = @($lock.dependencies.PSObject.Properties | Where-Object {
-            $_.Name -like '*/win-x64' -and
-            $_.Value.PSObject.Properties.Name -contains 'runtime.win-x64.Microsoft.DotNet.ILCompiler'
+    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json -AsHashtable
+    $ilcPackage = 'runtime.win-x64.Microsoft.DotNet.ILCompiler'
+    $ilcEntries = @($lock.dependencies.GetEnumerator() | Where-Object {
+            $_.Key -like '*/win-x64' -and $_.Value.ContainsKey($ilcPackage)
         })
-    if ($ilcEntries.Count -ne 1) { Fail "expected one win-x64 ILCompiler lock entry; found $($ilcEntries.Count)." }
-    $ilc = $ilcEntries[0].Value.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
+    if ($ilcEntries.Count -ne 1) { Fail "expected one win-x64 ILCompiler lock entry, found $($ilcEntries.Count)." }
+    $ilc = $ilcEntries[0].Value[$ilcPackage]['resolved']
     if (-not $ilc) { Fail 'win-x64 ILCompiler lock entry has no resolved version.' }
     $packages = $env:NUGET_PACKAGES
     if (-not $packages) {
         $packages = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
     }
-    $runtimeNotices = Join-Path $packages "runtime.win-x64.microsoft.dotnet.ilcompiler\$ilc\THIRD-PARTY-NOTICES.TXT"
+    $runtimeNotices = Join-Path $packages "$($ilcPackage.ToLowerInvariant())\$ilc\THIRD-PARTY-NOTICES.TXT"
     if (-not (Test-Path -LiteralPath $runtimeNotices)) { Fail "runtime notices not found: $runtimeNotices" }
     $header = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.header.txt')
     $notices = $header.Replace('@RUNTIME_VERSION@', $ilc) +
