@@ -13,6 +13,9 @@ outputs:
   cli:
     description: Installed Renovate CLI entrypoint.
     value: ${{ steps.install.outputs.cli }}
+  validator:
+    description: Installed repository configuration validator.
+    value: ${{ steps.install.outputs.validator }}
 
 runs:
   using: composite

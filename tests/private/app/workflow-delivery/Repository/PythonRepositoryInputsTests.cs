@@ -163,6 +163,7 @@ public sealed class PythonRepositoryInputsTests
     [DataRow(".github/workflows/workflow-delivery-v3-python-release.yml", AnchorGatePytest)]
     [DataRow(".github/workflows/workflow-delivery-v3-ruby-release.yml", AnchorGatePytest)]
     [DataRow(".github/actions/setup-renovate/action.yml", GeneralCiPytest)]
+    [DataRow(".github/workflows/renovate-preview.yml", GeneralCiPytest)]
     [DataRow(".github/workflows/renovate.yml", GeneralCiPytest)]
     [DataRow("eng/renovate/.npmrc", GeneralCiPytest)]
     [DataRow("eng/renovate/check-post-upgrade-commands.mjs", GeneralCiPytest)]

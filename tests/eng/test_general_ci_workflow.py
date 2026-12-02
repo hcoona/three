@@ -1697,6 +1697,31 @@ def test_nuget_reproducibility_runs_on_dispatch_and_main_changes(workflow):
 # Renovate compatibility and its three-day cooldown
 
 
+def test_manual_renovate_preview_uses_trusted_code_and_read_only_credentials():
+    """Separate the immutable PR data fetch from the trusted lookup runtime."""
+    path = REPO_ROOT / ".github/workflows/renovate-preview.yml"
+    workflow = yaml.safe_load(path.read_text())
+    assert set(workflow[True]) == {"workflow_dispatch"}
+    assert workflow["permissions"] == {}
+    assert list(workflow["jobs"]) == ["lookup"]
+    job = workflow["jobs"]["lookup"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "read"}
+    assert job["if"] == (
+        "github.ref == format('refs/heads/{0}', "
+        "github.event.repository.default_branch)"
+    )
+    checkout = next(s for s in job["steps"] if "checkout@" in s.get("uses", ""))
+    assert checkout["with"] == {
+        "ref": "${{ github.sha }}",
+        "persist-credentials": False,
+    }
+    token_steps = [s for s in job["steps"] if "GH_TOKEN" in s.get("env", {})]
+    assert len(token_steps) == 1
+    assert "git/blobs/$blob" in token_steps[0]["run"]
+    assert "preview.sh" not in token_steps[0]["run"]
+    assert "secrets." not in path.read_text()
+
+
 @pytest.fixture
 def renovate_action():
     """Load the composite runtime shared by PRs and scheduled Renovate."""

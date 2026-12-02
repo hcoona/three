@@ -298,9 +298,19 @@ jobs:
 
       - name: Set up and validate Renovate
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        id: renovate-runtime
         uses: ./.github/actions/setup-renovate
         with:
           repository-node: ${{ steps.tools.outputs.node }}
+
+      - name: Exercise the offline Renovate preview
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        env:
+          TOOL_NODE: ${{ steps.renovate-runtime.outputs.node }}
+          RENOVATE_CLI: ${{ steps.renovate-runtime.outputs.cli }}
+          RENOVATE_VALIDATOR: ${{ steps.renovate-runtime.outputs.validator }}
+        shell: bash
+        run: bash eng/renovate/test-preview.sh "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR"
 
       - name: Set up .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'

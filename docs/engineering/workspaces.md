@@ -33,6 +33,17 @@ without upgrading dependencies. This check gates Renovate SDK pull requests
 through `Validate`. The scheduled Renovate workflow restores the same local
 tools before running the Python lock upgrade in dry-run mode.
 
+To inspect a proposed `renovate.json`, run **Preview Renovate configuration**
+from the default branch and enter the number of an open PR targeting that
+branch. The workflow reads the JSON blob at the PR head and applies it to
+tracked manifests from the controller commit. It uses the locked CLI and the
+default branch's operator configuration with local lookup, disabled execution
+hooks and an empty credential environment. The run summary records both SHAs.
+The `renovate-lookup` JSON artifact contains discovered dependencies, proposed
+versions, branch names and lookup warnings. Private or rate-limited sources
+can lack results. Candidate manifests, global configuration, scripts and
+publication effects are outside this preview.
+
 ## Python
 
 [pyproject.toml](../../pyproject.toml) owns uv workspace membership. Projects live

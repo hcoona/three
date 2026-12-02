@@ -117,8 +117,9 @@ keeps confirmed absence.
 Five finite rules cover repository tooling configuration. `renovate.json`,
 `.github/renovate/**` and `.github/workflows/renovate.yml` receive owner
 `renovate`, target `.github/workflows/renovate.yml` and rule
-`native-renovate-configuration`. A present coordinate whose repository-relative
-path occurs as a complete path token in the endpoint's committed root
+`native-renovate-configuration`. The manual `.github/workflows/renovate-preview.yml`
+controller targets its own workflow and also selects Renovate compatibility.
+A present coordinate whose repository-relative path occurs as a complete path token in the endpoint's committed root
 `hk.pkl` or `renovate.json` receives owner `conformance`, target
 `.github/workflows/ci.yml#conformance` and rule `literal-tooling-reference`.
 A complete token is not preceded or followed by a path character, so
