@@ -310,7 +310,9 @@ jobs:
           RENOVATE_CLI: ${{ steps.renovate-runtime.outputs.cli }}
           RENOVATE_VALIDATOR: ${{ steps.renovate-runtime.outputs.validator }}
         shell: bash
-        run: bash eng/renovate/test-preview.sh "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR"
+        run: >-
+          bash eng/renovate/with-preview-network.sh bash eng/renovate/test-preview.sh
+          "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR"
 
       - name: Set up .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'

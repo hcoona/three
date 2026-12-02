@@ -38,7 +38,9 @@ from the default branch and enter the number of an open PR targeting that
 branch. The workflow reads the JSON blob at the PR head and applies it to
 tracked manifests from the controller commit. It uses the locked CLI and the
 default branch's operator configuration with local lookup, disabled execution
-hooks and an empty credential environment. The run summary records both SHAs.
+hooks and an empty credential environment. On the hosted runner, the lookup
+process and its descendants may reach the configured DNS resolvers and public
+IPv4 HTTP(S) endpoints. The run summary records both SHAs.
 The `renovate-lookup` JSON artifact contains discovered dependencies, proposed
 versions, branch names and lookup warnings. Private or rate-limited sources
 can lack results. Candidate manifests, global configuration, scripts and

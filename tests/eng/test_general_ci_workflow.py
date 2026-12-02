@@ -1719,6 +1719,11 @@ def test_manual_renovate_preview_uses_trusted_code_and_read_only_credentials():
     assert len(token_steps) == 1
     assert "git/blobs/$blob" in token_steps[0]["run"]
     assert "preview.sh" not in token_steps[0]["run"]
+    assert any(
+        "with-preview-network.sh bash eng/renovate/preview.sh"
+        in step.get("run", "")
+        for step in job["steps"]
+    )
     assert "secrets." not in path.read_text()
 
 

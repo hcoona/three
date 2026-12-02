@@ -160,7 +160,8 @@ internal static partial class CiScope
             if (path == ".git-blame-ignore-revs")
                 Add("github", path, "native-git-blame-ignore-revs", path);
             if (RenovateInput(path))
-                Add("renovate", path == PythonRepositoryInputs.RenovatePreviewWorkflow ? path : RenovateWorkflow,
+                Add("renovate",
+                    path == PythonRepositoryInputs.RenovatePreviewWorkflow ? path : RenovateWorkflow,
                     "native-renovate-configuration", path);
             if (tooling is not null)
                 foreach ((string source, string? text) in new[] {
@@ -399,7 +400,8 @@ internal static partial class CiScope
 
     // Renovate's configuration, runtime and dedicated workflow.
     private static bool RenovateInput(string path) =>
-        path is RenovateConfiguration or RenovateWorkflow or PythonRepositoryInputs.RenovatePreviewWorkflow ||
+        path is RenovateConfiguration or RenovateWorkflow or
+            PythonRepositoryInputs.RenovatePreviewWorkflow ||
         path == "eng/scripts/locked_tool_versions.py" ||
         Under(path, ".github/renovate") || Under(path, ".github/actions/setup-renovate") ||
         Under(path, "eng/renovate");

@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          bash eng/renovate/preview.sh "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR" \
+          bash eng/renovate/with-preview-network.sh bash eng/renovate/preview.sh "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR" \
             "$RUNNER_TEMP/candidate.json" "$RUNNER_TEMP/renovate-lookup.json"
 
       - name: Upload the dependency and update report
