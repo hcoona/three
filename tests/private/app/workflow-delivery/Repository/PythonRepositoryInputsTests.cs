@@ -155,6 +155,7 @@ public sealed class PythonRepositoryInputsTests
     }
 
     [TestMethod]
+    [DataRow("eng/scripts/check_lfs_pointers.py", "tests/eng/test_lfs_pointers.py")]
     [DataRow(".github/workflows/workflow-delivery-v3-anchor-gate.yml", AnchorGatePytest)]
     [DataRow(".github/workflows/workflow-delivery-v3-browser-store-release.yml", AnchorGatePytest)]
     [DataRow(".github/workflows/workflow-delivery-v3-github-release.yml", AnchorGatePytest)]

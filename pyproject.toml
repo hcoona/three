@@ -199,6 +199,7 @@ testpaths = [
   "tests/eng/test_release_batch_dispatch.py",
   "tests/eng/test_release_triage.py",
   "tests/eng/test_supply_chain_policy.py",
+  "tests/eng/test_lfs_pointers.py",
   "tests/eng/test_svgedit_renovate.py",
   "tests/eng/test_tla_tools.py",
   "tests/eng/test_alloy_tools.py",

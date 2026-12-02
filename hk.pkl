@@ -533,6 +533,12 @@ local workflow_delivery_v3_validation = new Mapping<String, Step> {
       argv = List("mise", "run", "records:check")
     }
   }
+  ["lfs-pointers"] {
+    profiles = List("small")
+    check = new Command {
+      argv = List("python", "eng/scripts/check_lfs_pointers.py")
+    }
+  }
   ["supply-chain-policy"] {
     profiles = List("small")
     check = new Command {

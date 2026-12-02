@@ -245,6 +245,15 @@ Install the repository-managed Git hooks after installing the toolchain:
 mise exec -- hk install --mise
 ```
 
+## Git LFS
+
+Commit regular files with an effective `filter=lfs` attribute as canonical Git
+LFS pointers. Git LFS represents an empty file with an empty blob. HK checks
+every matching path using the Git index for both attributes and content during
+pre-commit and hosted source conformance. The check uses Git and the
+repository's Python runtime. To repair a raw blob, configure Git LFS and
+stage the path again.
+
 ## Minimum Release Age
 
 Repository dependency and toolchain resolvers enforce a uniform three-day
