@@ -6,6 +6,8 @@ Update Cloudflare DNS records when the public IP address of your connection chan
 
 Extract the archive for your operating system and CPU architecture from the [GitHub Releases page](https://github.com/hcoona/three/releases). The NativeAOT executable includes its .NET runtime.
 
+The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)
+
 | Archive suffix       | Platform          | Support    |
 | -------------------- | ----------------- | ---------- |
 | `linux-x64.tar.gz`   | Linux x64         | Supported  |

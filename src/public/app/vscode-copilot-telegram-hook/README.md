@@ -9,6 +9,8 @@ standalone GitHub Copilot CLI and for VS Code's legacy Local harness.
 Choose the archive matching the host where Copilot runs. The Native AOT
 executable includes its .NET runtime. [GitHub Releases][releases]
 
+The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)
+
 | Host             | Archive                                                   |
 | ---------------- | --------------------------------------------------------- |
 | Windows x64      | `vscode-copilot-telegram-hook-<version>-win-x64.zip`      |
