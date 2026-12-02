@@ -161,7 +161,8 @@ internal static partial class CiScope
                 Add("github", path, "native-git-blame-ignore-revs", path);
             if (RenovateInput(path))
                 Add("renovate",
-                    path == PythonRepositoryInputs.RenovatePreviewWorkflow ? path : RenovateWorkflow,
+                    path == PythonRepositoryInputs.RenovatePreviewWorkflow
+                        ? path : RenovateWorkflow,
                     "native-renovate-configuration", path);
             if (tooling is not null)
                 foreach ((string source, string? text) in new[] {

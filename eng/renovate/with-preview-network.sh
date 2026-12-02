@@ -3,20 +3,18 @@
 # descendants, including Git and package clients outside Renovate's HTTP stack.
 set -Eeuo pipefail
 
+if [[ ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then
+  echo 'The network guard requires a disposable GitHub-hosted runner.' >&2
+  exit 1
+fi
+
+# Keep this group and its rules until VM teardown, including after the
+# foreground command exits. Subsequent runner steps use their ordinary group.
 group_name="rvpreview-$$"
 chain="RVPREVIEW_$$"
 runner_uid=$(id -u)
 sudo -n groupadd --system "$group_name"
 group_id=$(getent group "$group_name" | cut -d: -f3)
-cleanup() {
-  for firewall in iptables ip6tables; do
-    sudo -n "$firewall" -w -D OUTPUT -m owner --gid-owner "$group_id" -j "$chain" 2>/dev/null || :
-    sudo -n "$firewall" -w -F "$chain" 2>/dev/null || :
-    sudo -n "$firewall" -w -X "$chain" 2>/dev/null || :
-  done
-  sudo -n groupdel "$group_name"
-}
-trap cleanup EXIT
 
 for firewall in iptables ip6tables; do
   sudo -n "$firewall" -w -N "$chain"
@@ -50,11 +48,17 @@ done
 # Keep the checkout owner's file access and drop supplementary groups and the
 # ability to gain privileges. The lookup script builds its own clean tool env.
 sudo -n setpriv --reuid "$runner_uid" --regid "$group_id" --clear-groups \
-  --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all \
+  --no-new-privs --ambient-caps=-all --bounding-set=-all \
   env -i PATH=/usr/bin:/bin LANG=C.UTF-8 python3 - "$@" <<'PYTHON'
 import os
 import socket
 import sys
+from pathlib import Path
+
+capability_sets = (line for line in Path("/proc/self/status").read_text().splitlines()
+                   if line.startswith("Cap"))
+if any(int(line.split()[1], 16) for line in capability_sets):
+    raise SystemExit("Unexpected process capabilities in the preview.")
 
 # Check the effective kernel rule using only a listener this process owns.
 with socket.socket() as listener, socket.socket() as client:
