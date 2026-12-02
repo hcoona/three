@@ -2,6 +2,13 @@
 
 This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Prepare build-only Native AOT archives for Linux ARM64, Apple Silicon, and
+  Intel Macs.
+
 ## [1.0.0]
 
 ### Added

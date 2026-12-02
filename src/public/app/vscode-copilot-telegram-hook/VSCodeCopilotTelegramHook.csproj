@@ -7,18 +7,26 @@
     <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RuntimeIdentifiers>linux-x64;win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>linux-x64;linux-arm64;win-x64;osx-arm64;osx-x64</RuntimeIdentifiers>
 
     <AssemblyName>vscode-copilot-telegram-hook</AssemblyName>
     <RootNamespace>Hcoona.VsCodeCopilotTelegramHook</RootNamespace>
 
     <PublishAot>true</PublishAot>
+
+    <!-- The classic Xcode linker rejects unaligned pointers in the .NET 11 x64 GSSAPI library. -->
+    <UseLdClassicXCodeLinker Condition="'$(RuntimeIdentifier)' == 'osx-x64' and '$(UseLdClassicXCodeLinker)' == ''">false</UseLdClassicXCodeLinker>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
     <!-- Stabilize PE metadata and keep build paths out of the PDB reference. -->
     <LinkerArg Include="/Brepro" />
     <LinkerArg Include="/PDBALTPATH:%_PDB%" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'osx-x64'">
+    <!-- Normalize debug-map timestamps so the content-derived Mach-O UUID is stable. -->
+    <LinkerArg Include="-Wl,-reproducible" />
   </ItemGroup>
 
   <ItemGroup>
