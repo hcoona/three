@@ -42,13 +42,13 @@ nbgv-python = { workspace = true }
 [tool.pyrefly]
 # Keep type-check coverage aligned with the root uv workspace membership.
 project-includes = [
-  "src/private/app/html-sm-processor/**/*.py",
-  "src/private/app/sheet-music-omr/**/*.py",
-  "src/private/app/supermemo-mcp/**/*.py",
+  "src/private/app/html-sm-processor",
+  "src/private/app/sheet-music-omr",
+  "src/private/app/supermemo-mcp",
   "src/private/app/azureauth-credprovider/python",
-  "tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-python/**/*.py",
-  "src/public/lib/nbgv-python/**/*.py",
-  "src/sample/nbgv-hatch-demo/**/*.py",
+  "tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-python",
+  "src/public/lib/nbgv-python",
+  "src/sample/nbgv-hatch-demo",
 ]
 project-excludes = ['.venv/**', 'dist/**']
 disable-project-excludes-heuristics = true
@@ -194,6 +194,7 @@ testpaths = [
   "tests/eng/test_browser_store_release_caller.py",
   "tests/eng/test_official_anchor_gate.py",
   "tests/eng/test_general_ci_workflow.py",
+  "tests/eng/test_check_python_types.py",
   "tests/eng/test_node_release_schedule.py",
   "tests/eng/test_python_runtime.py",
   "tests/eng/test_release_batch_dispatch.py",

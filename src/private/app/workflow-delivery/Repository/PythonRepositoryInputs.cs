@@ -138,6 +138,7 @@ internal static class PythonRepositoryInputs
     private static bool Special(string target, string path) =>
         (path == "tests/eng/ci_workflow_shell.py" && target is
             "tests/eng/test_browser_store_release_caller.py" or
+            "tests/eng/test_check_python_types.py" or
             "tests/eng/test_general_ci_workflow.py" or
             "tests/eng/test_node_release_schedule.py" or
             "tests/eng/test_official_anchor_gate.py" or
@@ -160,6 +161,8 @@ internal static class PythonRepositoryInputs
                 ".github/workflows/renovate.yml" or ".github/actions/setup-renovate/action.yml" or
                 "eng/renovate/.npmrc" ||
              BuddyGuardInputs.Contains(path, StringComparer.Ordinal))) ||
+        (target == "tests/eng/test_check_python_types.py" &&
+            path == "eng/scripts/check_python_types.py") ||
         (target == "tests/eng/test_z3_proofs.py" && path is
             "eng/scripts/z3_proofs.py" or "eng/scripts/locked_tool_versions.py") ||
         (target == "tests/eng/test_typos_config.py" && path == ".typos.toml") ||

@@ -992,6 +992,32 @@ def test_validation_hk_uses_tested_comparison_and_propagates_failure(
     assert {"small", "medium", "large"} <= set(observed["profile"].split(","))
 
 
+@pytest.mark.parametrize("full", [True, False])
+def test_validation_propagates_python_type_check_failure(
+    ci_shell, tmp_path, full
+):
+    """Use the committed comparison and fail conformance on type errors."""
+    env = _commands(tmp_path)
+    mode = str(full).lower()
+    env["CI_MODE"] = mode
+    checker = "eng/scripts/check_python_types.py"
+    env["FAIL_COMMAND"] = json.dumps(["python", checker])
+
+    result = _run_validation(ci_shell, env)
+
+    assert result.returncode == CHILD_FAILURE, result.stderr
+    assert _calls(env)[-1] == [
+        "python",
+        checker,
+        "--base",
+        "a" * 40,
+        "--candidate",
+        "d" * 40,
+        "--full",
+        mode,
+    ]
+
+
 # Managed ecosystem CI groups: .NET, Node, Python, Ruby
 
 

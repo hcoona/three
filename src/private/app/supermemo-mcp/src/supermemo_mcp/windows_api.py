@@ -1152,7 +1152,7 @@ class WindowsAPI:
             dict: 包含来源控件信息的字典
         """  # noqa: D415
         try:
-            result = {
+            result: dict[str, int | str | None] = {
                 "source_control_hwnd": None,
                 "source_control_class": "",
                 "source_control_text": "",

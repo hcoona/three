@@ -58,6 +58,27 @@ public sealed class PythonRepositoryInputsTests
     }
 
     [TestMethod]
+    public void CheckerOnlyChangeSelectsItsPytestTarget()
+    {
+        const string path = "eng/scripts/check_python_types.py";
+        const string owner = "pytest:tests/eng/test_check_python_types.py";
+        string[] targets = ["tests/eng/test_check_python_types.py", GeneralCiPytest];
+        PythonFactsEndpoint basis = Facts(Endpoint(targets, [path], "before"));
+        PythonFactsEndpoint candidate = Facts(Endpoint(targets, [path], "after"));
+
+        PlannedCheck check = Assert.ContainsSingle(Plan(basis, candidate, path).Checks);
+
+        Assert.AreEqual(new CheckKey(owner, "python/pytest-v1", "default"), check.Work.Key);
+        CollectionAssert.AreEquivalent(
+            (SelectionReason[])[new(path, "before", owner), new(path, "after", owner)],
+            check.Reasons);
+        CollectionAssert.AreEquivalent(
+            targets.Select(target => "pytest:" + target).ToArray(),
+            Plan(basis, candidate, path, full: true).Checks.Select(item => item.Work.Key.Target)
+                .ToArray());
+    }
+
+    [TestMethod]
     public void RetiredQidianLabScriptOnBasisHasNoPythonOwner()
     {
         const string path = "src/lab/qidian-novel-downloader/poc_headless_login.py";
@@ -240,6 +261,8 @@ public sealed class PythonRepositoryInputsTests
         "src/private/Directory.Packages.props")]
     [DataRow("src/public/lib/nbgv-python/tests", "global.json")]
     [DataRow("tests/eng/test_general_ci_workflow.py", "tests/eng/ci_workflow_shell.py")]
+    [DataRow("tests/eng/test_check_python_types.py", "tests/eng/ci_workflow_shell.py")]
+    [DataRow("tests/eng/test_check_python_types.py", "eng/scripts/workflow_delivery_v3_hk.py")]
     [DataRow("tests/eng/test_general_ci_workflow.py",
         ".github/workflows/workflow-delivery-v3-nuget-reproducibility.yml")]
     [DataRow("tests/eng/test_general_ci_workflow.py", ".github/workflows/release-buddy.yml")]
