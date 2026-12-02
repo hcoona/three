@@ -31,7 +31,7 @@ overrides:
   '@opentelemetry/api': ~1.9.1
 
 patchedDependencies:
-  '@wxt-dev/auto-icons@1.1.2': src/public/lib/steam-account-history-to-csv/patches/@wxt-dev__auto-icons@1.1.2.patch
+  '@wxt-dev/auto-icons@2.0.0': src/public/lib/steam-account-history-to-csv/patches/@wxt-dev__auto-icons@2.0.0.patch
 
 saveWorkspaceProtocol: true
 
