@@ -262,11 +262,18 @@ description = "Lint and type-check the scholarly publication plugin"
 depends = ["scholarly-publication-plugin-source-check"]
 shell = "pwsh -NoLogo -Command"
 run = '''
-uvx ruff==0.16.5 check src/private/lib/scholarly-publication
+# Provision lint tools from the same locked dev group used by the workspace.
+$plugin = "src/private/lib/scholarly-publication"
+uv run --locked --isolated --only-group dev -- ruff check $plugin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-uvx ruff==0.16.5 format --check src/private/lib/scholarly-publication
+uv run --locked --isolated --only-group dev -- ruff format --check $plugin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-uv run --isolated --no-project --with defusedxml==0.7.1 --with pymupdf==1.26.6 --with fonttools==4.60.1 --with html5lib==1.1 --with playwright==1.56.0 --with jsonschema==4.25.1 --with PyYAML==6.0.2 --with tinycss2==1.4.0 --with pyrefly==1.0.0 pyrefly check src/private/lib/scholarly-publication
+# The inner environment supplies the plugin's Python and imports. It inherits
+# the locked Pyrefly executable on PATH from the outer environment.
+uv run --locked --isolated --only-group dev -- uv run --isolated --no-project --python 3.12.11 `
+  --with defusedxml==0.7.1 --with pymupdf==1.26.6 --with fonttools==4.60.1 --with html5lib==1.1 `
+  --with playwright==1.56.0 --with jsonschema==4.25.1 --with PyYAML==6.0.2 --with tinycss2==1.4.0 `
+  -- pyrefly check $plugin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 '''
 

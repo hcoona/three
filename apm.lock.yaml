@@ -212,7 +212,7 @@ dependencies:
     .agents/skills/scholarly-print-assembly/references/assembly-contract.md: sha256:f123b7ddb57be91a7e77d75a4204a83b041322c631d894135eaa2cb89cd2528e
     .agents/skills/scholarly-print-assembly/references/mixed-script-print.md: sha256:9bad50264392685eb970c2d3fd01c037c2854cef40c78eabd87a3e844cf885ff
     .agents/skills/scholarly-print-assembly/references/music-notation-markup.md: sha256:795558edf5480734ca3e0964f5e2c591ffcc22e687ab8e2611f58d357541d44f
-    .agents/skills/scholarly-print-assembly/scripts/assemble_print.py: sha256:ea6f15e3825d74709356b26d0a76d5d37c70ac9bb38ba86d39f086f240b9074b
+    .agents/skills/scholarly-print-assembly/scripts/assemble_print.py: sha256:b4e740ca36d5570df476ba9e7852d98f0befe6ff7035531df7b4311759168931
     .agents/skills/scholarly-render-qa/SKILL.md: sha256:775ebf5550c00a3bb13d605a907861daf87bfa312651ce41b8a4d076f7f28c2d
     .agents/skills/scholarly-render-qa/assets/assembly-manifest.schema.json: sha256:80528b0368071f409cba2244ffb6932cf4f368e6ae4659054f5699f7325debdf
     .agents/skills/scholarly-render-qa/assets/publication-profile.json: sha256:ba56046efd78fe5b8589ea429e20e777de06f7e759fba23bc3ef446ba4d2312c
@@ -223,7 +223,7 @@ dependencies:
     .agents/skills/scholarly-render-qa/scripts/audit_publication.py: sha256:3572300c31e8456a8268162c4b8692150ba82e33aac29bba7cbc3756a2df2c84
   source: local
   local_path: ./src/private/lib/scholarly-publication
-  content_hash: sha256:859e6cc37101061da92c02c647b56f122fc8765ee97ae9e4be7c56516690fa75
+  content_hash: sha256:cb25e64fd05bdc734a1390bf5acc4b075e49b72bf090112d366f6e57c06bd497
   package_targets:
   - copilot
   declared_license: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
@@ -5512,7 +5512,7 @@ deployments:
   owners:
   - ./src/private/lib/scholarly-publication
   active_owner: ./src/private/lib/scholarly-publication
-  content_hash: sha256:ea6f15e3825d74709356b26d0a76d5d37c70ac9bb38ba86d39f086f240b9074b
+  content_hash: sha256:b4e740ca36d5570df476ba9e7852d98f0befe6ff7035531df7b4311759168931
 - kind: project-relative
   target: codex
   value: .agents/skills/scholarly-render-qa
