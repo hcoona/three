@@ -18,7 +18,8 @@ public sealed class RepositoryPinContractsTests
             RepositoryToolSelection.SourceRoot, "global.json")));
         string? rollForward = root?["sdk"]?["rollForward"]?.GetValue<string>();
         Assert.AreEqual("disable", rollForward,
-            "Root global.json must explicitly set sdk.rollForward to disable; see docs/engineering/workspaces.md.");
+            "Root global.json must explicitly set sdk.rollForward to disable; " +
+            "see docs/engineering/workspaces.md.");
     }
 
     // The Ruby preparation installs the nbgv CLI from the tool manifest, while .NET evaluation
