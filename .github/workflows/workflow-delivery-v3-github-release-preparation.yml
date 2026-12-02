@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
     steps:
       - name: Check out exact source without credentials
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -54,7 +54,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $versions | Add-Content -LiteralPath $env:GITHUB_OUTPUT -Encoding utf8
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           install: false
@@ -80,7 +80,7 @@ jobs:
       - name: Retain actual control results
         id: control
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-control-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/control
@@ -95,7 +95,7 @@ jobs:
       - name: Retain the bound portable plan
         id: plan-packet
         if: steps.plan.outputs.portable == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-portable-plan-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/portable-plan
@@ -112,7 +112,7 @@ jobs:
       - name: Retain actual prepared results
         id: retain
         if: always() && steps.plan.outputs.portable != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prepared
@@ -244,54 +244,54 @@ jobs:
             [[ -z "$id" || "$id" =~ ^[1-9][0-9]*$ ]] || exit 1
           done
       - name: Download selected control by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.control-id }}
           path: ${{ runner.temp }}/control
           digest-mismatch: error
       - name: Download bound plan by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.plan-id }}
           path: ${{ runner.temp }}/portable-plan
           digest-mismatch: error
       - name: Download linux-x64 evidence by immutable artifact ID
         if: env.PART_LINUX_X64 != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.portable-linux-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/linux-x64
           digest-mismatch: error
       - name: Download linux-arm64 evidence by immutable artifact ID
         if: env.PART_LINUX_ARM64 != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/linux-arm64
           digest-mismatch: error
       - name: Download win-x64 evidence by immutable artifact ID
         if: env.PART_WIN_X64 != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.portable-win-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/win-x64
           digest-mismatch: error
       - name: Download osx-x64 evidence by immutable artifact ID
         if: env.PART_OSX_X64 != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.portable-osx-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/osx-x64
           digest-mismatch: error
       - name: Download osx-arm64 evidence by immutable artifact ID
         if: env.PART_OSX_ARM64 != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/osx-arm64
           digest-mismatch: error
       - name: Prepare runtime without product execution
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           install: false
@@ -337,7 +337,7 @@ jobs:
           "$DOTNET_EXECUTABLE" "$RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-join
       - name: Retain the exact joined preparation
         id: retain
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-prepared-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prepared

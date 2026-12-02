@@ -49,7 +49,7 @@ jobs:
       - name: Place NuGet packages in the runner temporary folder
         run: printf 'NUGET_PACKAGES=%s\n' "$RUNNER_TEMP/nuget-packages" >> "$GITHUB_ENV"
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -57,7 +57,7 @@ jobs:
         id: tools
         run: python eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
       - name: Setup candidate control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
@@ -81,13 +81,13 @@ jobs:
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/ci-control-inputs" "$GITHUB_EVENT_NAME" \
             "$GITHUB_EVENT_PATH" "$GITHUB_SHA"
       - name: Setup candidate resource SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ steps.materialize.outputs.candidate_directory }}/global.json
           dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
       - name: Setup basis resource SDK
         if: steps.materialize.outputs.basis_separate == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ steps.materialize.outputs.basis_directory }}/global.json
           dotnet-version: ${{ steps.tools.outputs.dotnet-frameworks }}
@@ -122,7 +122,7 @@ jobs:
             "${{ steps.control.outputs.transfer }}" artifacts/ci-scope.json
       - name: Retain selection and reasons
         id: retain
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-scope
           path: artifacts/ci-scope.json
@@ -130,7 +130,7 @@ jobs:
           retention-days: 7
       - name: Transfer original plan and complete native control output
         id: retain-dotnet
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-dotnet-plan
           path: ${{ steps.control.outputs.transfer }}/
@@ -138,7 +138,7 @@ jobs:
           retention-days: 7
       - name: Retain actual native MSBuild host identities
         if: ${{ always() && steps.dotnet-group.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dotnet-native-host-identities
           path: ${{ runner.temp }}/dotnet-group/planning/*-graph.json.host.log
@@ -243,7 +243,7 @@ jobs:
 
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up mise
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
@@ -286,7 +286,7 @@ jobs:
 
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -304,7 +304,7 @@ jobs:
 
       - name: Set up .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -352,7 +352,7 @@ jobs:
 
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -363,7 +363,7 @@ jobs:
 
       - name: Setup .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -376,7 +376,7 @@ jobs:
 
       - name: Set up Node.js
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.tools.outputs.node }}
           cache: pnpm
@@ -384,7 +384,7 @@ jobs:
 
       - name: Setup Python 3
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
 
@@ -470,27 +470,27 @@ jobs:
           [[ "$PLAN_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
 
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup candidate SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
 
       - name: Setup planned Python
         if: matrix.group.tools.python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.group.tools.python }}
 
       - name: Setup planned Node.js
         if: matrix.group.tools.node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.group.tools.node }}
 
@@ -533,7 +533,7 @@ jobs:
 
       - name: Retain native planning, execution and collection facts
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dotnet-group-results-${{ matrix.group.key }}
           path: ${{ runner.temp }}/dotnet-execution/
@@ -542,7 +542,7 @@ jobs:
 
       - name: Transfer the required group receipt as one immutable file
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ runner.temp }}/dotnet-execution/${{ matrix.group.key }}/dotnet-group-receipt-${{ matrix.group.key }}.json
           archive: false
@@ -578,14 +578,14 @@ jobs:
           [[ "$PLAN_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
 
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Setup candidate SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -626,7 +626,7 @@ jobs:
       - name: Transfer selected .NET verification
         id: retain-verification
         if: steps.verification.outputs.selected == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-dotnet-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification-dotnet/verification-dotnet.json
@@ -635,7 +635,7 @@ jobs:
 
       - name: Retain joined .NET results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dotnet-results
           path: ${{ runner.temp }}/dotnet-results/
@@ -696,13 +696,13 @@ jobs:
           fi
       - name: Checkout tested candidate
         if: steps.selection.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup candidate control SDK
         if: steps.selection.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -738,7 +738,7 @@ jobs:
       - name: Transfer the original candidate verification plan
         id: retain
         if: steps.selection.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-plan-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification-plan/verification-plan.json
@@ -771,13 +771,13 @@ jobs:
       JAVA_TOOL_OPTIONS: -Xmx4g
     steps:
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup candidate control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -824,7 +824,7 @@ jobs:
         run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "${{ runner.temp }}/verification-execution"
       - name: Transfer the original verification receipt
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: ${{ runner.temp }}/verification-execution/verification-receipt-${{ env.RECEIPT_PREFIX }}-${{ matrix.group.index }}.json
           archive: false
@@ -832,7 +832,7 @@ jobs:
           retention-days: 7
       - name: Retain verification traces, case reports and diagnostics
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: >-
             ${{ matrix.group.traceArtifact && github.run_attempt == '1' && matrix.group.traceArtifact
@@ -857,12 +857,12 @@ jobs:
       RECEIPT_PREFIX: ${{ needs.verification-plan.outputs.original_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup candidate control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -912,7 +912,7 @@ jobs:
             "$RUNNER_TEMP/verification-results" "$COMPARISON_BASIS" "$TESTED_CANDIDATE" "$RECEIPT_PREFIX"
       - name: Retain the observed verification verdict
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-results-${{ env.RECEIPT_PREFIX }}
           path: ${{ runner.temp }}/verification-results/
@@ -970,13 +970,13 @@ jobs:
 
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1028,7 +1028,7 @@ jobs:
 
       - name: Upload internal foundation artifact
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: azureauth-credprovider-foundation-internal-${{ matrix.build-os }}-${{ matrix.target-rid }}
           path: artifacts/azureauth-credprovider/foundation/azureauth-credprovider-foundation-internal-${{ matrix.build-os }}-${{ matrix.target-rid }}.zip
@@ -1037,7 +1037,7 @@ jobs:
 
       - name: Setup Python for deployment validation
         if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
 
@@ -1099,7 +1099,7 @@ jobs:
           test "$SELECTION_RESULT" = success
           [[ "$SCOPE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -1182,7 +1182,7 @@ jobs:
       - name: Transfer selected Node verification
         id: retain-verification
         if: steps.verification.outputs.selected == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-node-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification-node/verification-node.json
@@ -1190,7 +1190,7 @@ jobs:
           retention-days: 7
       - name: Retain actual planning and execution outcomes
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: node-group-results
           path: |
@@ -1251,7 +1251,7 @@ jobs:
 
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -1262,7 +1262,7 @@ jobs:
 
       - name: Setup .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1275,7 +1275,7 @@ jobs:
 
       - name: Set up Node.js
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -1318,7 +1318,7 @@ jobs:
 
       - name: Retain selected Node command diagnostics
         if: always() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: retained-node-${{ matrix.node-version }}
           path: |
@@ -1357,13 +1357,13 @@ jobs:
           esac
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1401,7 +1401,7 @@ jobs:
         run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE"
       - name: Retain prepared assets and native evidence
         if: always() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-native-preparation-windows
           path: artifacts/github-release-native-preparation
@@ -1438,17 +1438,17 @@ jobs:
           [[ "$SCOPE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$CONTROL_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Setup Python query interpreter
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
       - name: Setup candidate control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1471,13 +1471,13 @@ jobs:
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/python-scope/ci-scope.json" \
             "$RUNNER_TEMP/python-control" "$RUNNER_TEMP/python-group"
       - name: Setup basis NBGV SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ steps.endpoints.outputs.basis_directory }}/global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
       - name: Setup candidate NBGV and control SDK
         if: steps.endpoints.outputs.basis_separate == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ steps.endpoints.outputs.candidate_directory }}/global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1505,7 +1505,7 @@ jobs:
       - name: Transfer selected Python verification
         id: retain-verification
         if: steps.verification.outputs.selected == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-python-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification-python/verification-python.json
@@ -1513,7 +1513,7 @@ jobs:
           retention-days: 7
       - name: Retain original Python plan and actual results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-group-results
           path: |
@@ -1550,13 +1550,13 @@ jobs:
           [[ "$SCOPE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$CONTROL_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Setup candidate control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1630,7 +1630,7 @@ jobs:
         run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "$env:RUNNER_TEMP/native-preparation"
       - name: Retain original preparation plans, reports and packages
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-preparation-results
           path: |
@@ -1669,7 +1669,7 @@ jobs:
           [[ "$SCOPE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
           [[ "$CONTROL_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Checkout tested candidate
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -1687,7 +1687,7 @@ jobs:
           path: ${{ runner.temp }}/ruby-control
           merge-multiple: true
       - name: Setup candidate NBGV and control SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1705,7 +1705,7 @@ jobs:
             "$GITHUB_WORKSPACE" "$RUNNER_TEMP/ruby-scope/ci-scope.json" \
             "$RUNNER_TEMP/ruby-control" "$RUNNER_TEMP/ruby-group"
       - name: Setup basis NBGV SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: ${{ steps.endpoints.outputs.basis_directory }}/global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
@@ -1767,7 +1767,7 @@ jobs:
       - name: Transfer selected Ruby verification
         id: retain-verification
         if: steps.verification.outputs.selected == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ci-verification-ruby-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification-ruby/verification-ruby.json
@@ -1775,7 +1775,7 @@ jobs:
           retention-days: 7
       - name: Retain native planning, execution and collection outcomes
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ruby-group-results
           path: |
@@ -1809,7 +1809,7 @@ jobs:
           esac
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install uv
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0

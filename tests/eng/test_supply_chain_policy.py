@@ -137,6 +137,77 @@ def test_missing_ruby_executable_fails_closed() -> None:
     ]
 
 
+def test_action_pin_policy_checks_workflows_and_composites(
+    tmp_path: Path,
+) -> None:
+    """Reject movable refs and missing comments in executable uses fields."""
+    ws = _seed_workspace(tmp_path)
+    workflow = ws / ".github/workflows/test.yaml"
+    workflow.parent.mkdir(parents=True)
+    sha = "a" * 40
+    digest = "b" * 64
+    workflow.write_text(
+        f"""\
+jobs:
+  branch:
+    uses: owner/project/.github/workflows/build.yml@main
+  local:
+    uses: ./.github/workflows/local.yml
+  steps:
+    steps:
+      - uses: owner/action@abcdef0 # v1
+      - uses: 'owner/action@{sha}' # v1.2.3
+        with:
+          uses: ignored/not-an-action@v1
+      - uses: owner/other-action@{sha}
+      - uses: docker://owner/image:latest
+      - uses: docker://owner/image@sha256:{digest} # v1.2.3
+      - run: |
+          uses: ignored/script-text@v1
+""",
+        encoding="utf-8",
+    )
+    composite = ws / ".github/actions/nested/action.yml"
+    composite.parent.mkdir(parents=True)
+    composite.write_text(
+        f"""\
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+    - uses: owner/other-action@{sha} # Untagged upstream commit
+    - uses: ./.github/actions/local
+""",
+        encoding="utf-8",
+    )
+
+    errors = CHECKER.check_repository(ws, ruby_inspector=_active_inspector())
+
+    assert errors == [
+        (
+            ".github/actions/nested/action.yml:4: 'actions/setup-node@v7' "
+            "must use a full commit SHA or a Docker image digest."
+        ),
+        (
+            ".github/workflows/test.yaml:3: "
+            "'owner/project/.github/workflows/build.yml@main' "
+            "must use a full commit SHA or a Docker image digest."
+        ),
+        (
+            ".github/workflows/test.yaml:8: 'owner/action@abcdef0' "
+            "must use a full commit SHA or a Docker image digest."
+        ),
+        (
+            f".github/workflows/test.yaml:12: 'owner/other-action@{sha}' "
+            "needs an inline version or provenance comment."
+        ),
+        (
+            ".github/workflows/test.yaml:13: 'docker://owner/image:latest' "
+            "must use a full commit SHA or a Docker image digest."
+        ),
+    ]
+
+
 def test_detects_nbgv_pin_drift(tmp_path: Path) -> None:
     """Reject a stale CLI pin and a stale npm importer resolution."""
     ws = _seed_workspace(tmp_path)

@@ -24,6 +24,7 @@ import yaml
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import Version
+from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 ROOT = Path(__file__).resolve().parents[2]
 THREE_DAYS_MINUTES = 4320
@@ -404,6 +405,91 @@ def _check_renovate_public_floors(
                 "forbidden on public-library floors: "
                 f"{_strip_description(rule)!r}.",
             )
+
+
+def _yaml_member(mapping: Node | None, name: str) -> Node | None:
+    if isinstance(mapping, MappingNode):
+        for key, value in mapping.value:
+            if isinstance(key, ScalarNode) and key.value == name:
+                return value
+    return None
+
+
+def _action_uses(
+    document: Node | None, *, composite: bool
+) -> Iterator[ScalarNode]:
+    if composite:
+        jobs = [_yaml_member(document, "runs")]
+    else:
+        job_map = _yaml_member(document, "jobs")
+        jobs = (
+            [job for _, job in job_map.value]
+            if isinstance(job_map, MappingNode)
+            else []
+        )
+
+    for job in jobs:
+        callee = _yaml_member(job, "uses")
+        if isinstance(callee, ScalarNode):
+            yield callee
+        steps = _yaml_member(job, "steps")
+        if isinstance(steps, SequenceNode):
+            for step in steps.value:
+                action = _yaml_member(step, "uses")
+                if isinstance(action, ScalarNode):
+                    yield action
+
+
+def _check_github_action_pins(root: Path, errors: list[str]) -> None:
+    workflows = root / ".github/workflows"
+    actions = root / ".github/actions"
+    paths = sorted(
+        [
+            *workflows.glob("*.yml"),
+            *workflows.glob("*.yaml"),
+            *actions.rglob("action.yml"),
+            *actions.rglob("action.yaml"),
+        ],
+    )
+    for path in paths:
+        source = path.read_text(encoding="utf-8")
+        relative = path.relative_to(root).as_posix()
+        try:
+            document = yaml.compose(source, Loader=yaml.SafeLoader)
+        except yaml.YAMLError as error:
+            errors.append(f"{relative}: cannot check action pins: {error}")
+            continue
+        lines = source.splitlines()
+        for node in _action_uses(
+            document, composite=path.is_relative_to(actions)
+        ):
+            uses = node.value
+            if uses.startswith("./"):
+                continue
+            repo, _, ref = uses.rpartition("@")
+            pin = (
+                r"sha256:[a-fA-F0-9]{64}"
+                if uses.startswith("docker://")
+                else r"[a-fA-F0-9]{40}"
+            )
+            location = f"{relative}:{node.start_mark.line + 1}"
+            if not repo or not re.fullmatch(pin, ref):
+                errors.append(
+                    f"{location}: {uses!r} must use a full commit SHA "
+                    "or a Docker image digest.",
+                )
+            else:
+                end = node.end_mark
+                suffix = (
+                    lines[end.line][end.column :]
+                    if end.line < len(lines)
+                    else ""
+                )
+                if not re.match(r"^\s*[,}\]]*\s*#\s*\S", suffix):
+                    errors.append(
+                        f"{location}: {uses!r} needs an inline version "
+                        "or provenance comment.",
+                    )
 
 
 def _check_renovate(root: Path, errors: list[str]) -> None:
@@ -969,6 +1055,7 @@ def check_repository(
     _check_renovate_cli_npmrc(root, errors)
     _check_uv(root, errors)
     _check_renovate(root, errors)
+    _check_github_action_pins(root, errors)
     _check_public_python_floors(root, errors)
     _check_public_npm_floors(root, errors)
     _check_ruby(root, errors, inspector=ruby_inspector)

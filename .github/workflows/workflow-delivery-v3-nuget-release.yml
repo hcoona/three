@@ -41,7 +41,7 @@ jobs:
       preparation-id: ${{ steps.originals.outputs.artifact-id }}
     steps:
       - name: Check out exact source without credentials
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -55,7 +55,7 @@ jobs:
           $version = ($versions | Where-Object { $_ -like 'dotnet=*' }).Substring(7)
           "DOTNET_VERSION=$version" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
       - name: Prepare selected native tools
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           experimental: true
@@ -74,7 +74,7 @@ jobs:
       - name: Retain actual control results
         id: control
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-control-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/control
@@ -91,7 +91,7 @@ jobs:
       - name: Retain actual prepared results
         id: originals
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-prepared-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prepared
@@ -112,21 +112,21 @@ jobs:
     steps:
       - &control
         name: Download control by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.control-id }}
           path: ${{ runner.temp }}/control
           digest-mismatch: error
       - &prepared
         name: Download prepared by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.preparation-id }}
           path: ${{ runner.temp }}/prepared
           digest-mismatch: error
       - &runtime
         name: Prepare runtime without product execution
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           install: false
@@ -179,7 +179,7 @@ jobs:
       - name: Retain actual observation results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-observation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/observation
@@ -204,7 +204,7 @@ jobs:
       - *prepared
       - &initial-observation
         name: Download observation by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.observe.outputs.observation-id }}
           path: ${{ runner.temp }}/observation
@@ -225,7 +225,7 @@ jobs:
       - name: Retain actual publication results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-publication-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/publication
@@ -254,7 +254,7 @@ jobs:
       - *receive-publication
       - name: Exchange OIDC token for short-lived nuget.org key
         id: login
-        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
           user: ${{ vars.NUGET_USER }}
       - name: Refresh and invoke official NuGet publisher once
@@ -266,7 +266,7 @@ jobs:
       - name: Retain actual publication results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-publication-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/publication
@@ -293,7 +293,7 @@ jobs:
       - &nugetorg-publication
         name: Download nuget.org publication by immutable artifact ID
         if: needs.publish-nugetorg.outputs.publication-id != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.publish-nugetorg.outputs.publication-id }}
           path: ${{ runner.temp }}/publication
@@ -316,7 +316,7 @@ jobs:
       - name: Retain request-bound nuget.org verification
         id: retain
         if: steps.gate.outputs.permitted == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-anchor-proof-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/anchor-proof
@@ -341,7 +341,7 @@ jobs:
       - *initial-observation
       - *nugetorg-publication
       - name: Download nuget.org verification by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.anchor-gate.outputs.proof-id }}
           path: ${{ runner.temp }}/anchor-proof
@@ -363,7 +363,7 @@ jobs:
       - name: Retain actual anchor publication results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-anchor-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/anchor-publication
@@ -398,7 +398,7 @@ jobs:
         id: primary-receipt
         if: needs.publish-github-packages.outputs.publication-id != '' || needs.publish-nugetorg.outputs.publication-id != ''
         continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.publish-github-packages.outputs.publication-id || needs.publish-nugetorg.outputs.publication-id }}
           path: ${{ runner.temp }}/publication
@@ -407,7 +407,7 @@ jobs:
         id: anchor-receipt
         if: needs.publish-github-anchor.outputs.anchor-id != ''
         continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.publish-github-anchor.outputs.anchor-id }}
           path: ${{ runner.temp }}/anchor-publication
@@ -456,7 +456,7 @@ jobs:
           }
       - name: Retain actual verification results
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification

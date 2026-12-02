@@ -235,23 +235,9 @@
       "automerge": true
     },
     {
-      "description": "Pin third-party and security-sensitive GitHub Actions to immutable commits.",
+      "description": "Pin GitHub Actions to immutable commits.",
       "matchManagers": ["github-actions"],
-      "matchPackageNames": [
-        "ruby/setup-ruby",
-        "pnpm/action-setup",
-        "jdx/mise-action",
-        "astral-sh/setup-uv",
-        "pkl-community/setup-pkl",
-        "dcarbone/install-jq-action",
-        "dorny/paths-filter",
-        "actions/create-github-app-token",
-        "github/codeql-action",
-        "pypa/gh-action-pypi-publish",
-        "rubygems/configure-rubygems-credentials"
-      ],
-      "pinDigests": true,
-      "automerge": true
+      "pinDigests": true
     },
     {
       "description": "Do not apply release-age checks to GitHub Actions digest pinning because Renovate cannot reliably timestamp digest and pinDigest updates.",
