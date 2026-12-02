@@ -6,23 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Upgrade AzureAuth Unofficial Windows Native AOT to .NET 11
-
-- **Work carrier:** [#2112](https://github.com/hcoona/three/issues/2112) and its
-  implementation pull request.
-- **Accepted inputs:** The existing [Windows authentication design](../src/public/app/azureauth-unofficial/docs/designs/windows-ado-authentication.md),
-  [build requirements](../src/public/app/azureauth-unofficial/docs/product/requirements/quality-build-and-validation.md),
-  and [validation strategy](../src/public/app/azureauth-unofficial/docs/validation/strategy.md).
-- **Advancement and permitted effects:** Adopt .NET 11 for the `win-x64` Native
-  AOT CLI. Align its project and scenario targets, public dependency lock files,
-  Windows package preparation, and owning records. Preserve the CLI protocol,
-  authentication dependencies, distribution channels, and existing support
-  posture. Use ordinary pull request validation and the existing build evidence.
-- **Exclusions and closure:** No new real-account or broker experiments, release
-  workflow dispatches, publication, or new support claim. Retire this entry in
-  the implementation pull request once the migration and owning records are
-  ready to merge.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
