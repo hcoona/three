@@ -557,7 +557,7 @@ internal sealed partial class ProcessFixture : IDisposable
             "Authentication.Cli",
             "bin",
             configuration.Name,
-            "net10.0-windows",
+            "net11.0-windows",
             "win-x64",
             "azureauth-unofficial.dll"
         );

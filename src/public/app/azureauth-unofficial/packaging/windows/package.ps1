@@ -176,7 +176,7 @@ try {
     # Third-party notices: the fixed header, then the .NET runtime notices from the
     # ILCompiler runtime package that the lock file pins.
     $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json
-    $ilc = $lock.dependencies.'net10.0-windows7.0/win-x64'.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
+    $ilc = $lock.dependencies.'net11.0-windows7.0/win-x64'.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
     $packages = $env:NUGET_PACKAGES
     if (-not $packages) {
         $packages = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
