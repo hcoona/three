@@ -31,6 +31,10 @@
         "exiasr.hadolint",
         "hverlin.mise-vscode",
         "george-alisson.html-preview-vscode",
+        "ms-dotnettools.csharp",
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "Shopify.ruby-lsp",
         "biomejs.biome",
         "esbenp.prettier-vscode"
       ]
