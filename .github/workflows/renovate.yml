@@ -100,7 +100,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          mise install --locked pkl powershell pnpm uv ruby
+          mise install --locked pkl powershell pnpm uv ruby github:microsoft/apm
           mise reshim
 
           bundler_output="$(
@@ -134,6 +134,7 @@ jobs:
           uv --version
           ruby --version
           gem --version
+          mise exec --locked github:microsoft/apm -- apm --version
           for version in "${bundler_versions[@]}"; do
             bundle "_${version}_" --version
           done
