@@ -137,7 +137,7 @@
       "internalChecksFilter": "strict",
       "skipArtifactsUpdate": true,
       "postUpgradeTasks": {
-        "commands": ["mise exec --locked github:microsoft/apm -- apm install --no-frozen --no-policy"],
+        "commands": ["bash eng/renovate/update-apm-artifacts.sh"],
         "fileFilters": [
           "apm.lock.yaml",
           ".agents/plugins/**",
