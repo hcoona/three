@@ -252,7 +252,7 @@ dependencies:
   name: dotnet
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.2.6
   virtual_path: plugins/dotnet
   is_virtual: true
@@ -368,7 +368,7 @@ dependencies:
   name: dotnet-advanced
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.2.3
   virtual_path: plugins/dotnet-advanced
   is_virtual: true
@@ -445,7 +445,7 @@ dependencies:
   name: dotnet-ai
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.6
   virtual_path: plugins/dotnet-ai
   is_virtual: true
@@ -495,7 +495,7 @@ dependencies:
   name: dotnet-data
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.6
   virtual_path: plugins/dotnet-data
   is_virtual: true
@@ -542,7 +542,7 @@ dependencies:
   name: dotnet-diag
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.3
   virtual_path: plugins/dotnet-diag
   is_virtual: true
@@ -698,7 +698,7 @@ dependencies:
   name: dotnet-msbuild
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.12
   virtual_path: plugins/dotnet-msbuild
   is_virtual: true
@@ -972,7 +972,7 @@ dependencies:
   name: dotnet-nuget
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.1
   virtual_path: plugins/dotnet-nuget
   is_virtual: true
@@ -1020,7 +1020,7 @@ dependencies:
   name: dotnet-test
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 1.0.1
   virtual_path: plugins/dotnet-test
   is_virtual: true
@@ -1423,7 +1423,7 @@ dependencies:
   name: dotnet-test-migration
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.12
   virtual_path: plugins/dotnet-test-migration
   is_virtual: true
@@ -1506,7 +1506,7 @@ dependencies:
   name: dotnet-upgrade
   host: github.com
   resolved_commit: a273ceb823340c260b796ef49113b399430472a9
-  resolved_ref: main
+  resolved_ref: a273ceb823340c260b796ef49113b399430472a9
   version: 0.1.1
   virtual_path: plugins/dotnet-upgrade
   is_virtual: true
@@ -1820,7 +1820,7 @@ dependencies:
   name: microsoft-code-reference
   host: github.com
   resolved_commit: f0a9478a954c9b3a7c6525a5183466902ca60731
-  resolved_ref: main
+  resolved_ref: f0a9478a954c9b3a7c6525a5183466902ca60731
   version: unknown
   virtual_path: skills/microsoft-code-reference
   is_virtual: true
@@ -1841,7 +1841,7 @@ dependencies:
   name: microsoft-docs
   host: github.com
   resolved_commit: f0a9478a954c9b3a7c6525a5183466902ca60731
-  resolved_ref: main
+  resolved_ref: f0a9478a954c9b3a7c6525a5183466902ca60731
   version: unknown
   virtual_path: skills/microsoft-docs
   is_virtual: true
