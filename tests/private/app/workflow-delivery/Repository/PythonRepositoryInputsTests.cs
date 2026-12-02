@@ -165,6 +165,7 @@ public sealed class PythonRepositoryInputsTests
     [DataRow(".github/actions/setup-renovate/action.yml", GeneralCiPytest)]
     [DataRow(".github/workflows/renovate.yml", GeneralCiPytest)]
     [DataRow("eng/renovate/.npmrc", GeneralCiPytest)]
+    [DataRow("eng/scripts/check_lfs_pointers.py", "tests/eng/test_lfs_pointers.py")]
     public void EngineeringInputChangeSelectsRequiredContractCheck(string path, string target)
     {
         string[] targets = [target, RuntimePytest, "tests/eng/test_supply_chain_policy.py"];
