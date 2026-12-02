@@ -441,6 +441,7 @@ def _action_uses(
 
 
 def _check_github_action_pins(root: Path, errors: list[str]) -> None:
+    # Implements docs/engineering/workspaces.md#github-actions-dependency-pins.
     workflows = root / ".github/workflows"
     actions = root / ".github/actions"
     paths = sorted(
