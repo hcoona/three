@@ -741,7 +741,7 @@
       }
     },
     {
-      "description": "Require manual approval for .NET test platform major updates until the MTP 2 runner migration is ready.",
+      "description": "Open .NET test stack major update PRs automatically for manual merge.",
       "matchManagers": ["nuget"],
       "matchPackageNames": [
         "/^Microsoft\\.Testing\\./",
@@ -754,7 +754,6 @@
         "/^xunit\\.v3($|\\.)/"
       ],
       "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
       "automerge": false
     },
     {
