@@ -20,6 +20,7 @@
   "prHourlyLimit": 2,
   "rebaseWhen": "behind-base-branch",
   "enabledManagers": [
+    "apm",
     "bundler",
     "custom.regex",
     "devcontainer",
@@ -30,10 +31,35 @@
     "pep621",
     "pep723"
   ],
+  "apm": {
+    "includePaths": ["apm.yml"],
+    "lockFileMaintenance": { "enabled": false }
+  },
+  "nuget": {
+    "ignorePaths": [
+      ".agents/plugins/**",
+      "**/node_modules/**",
+      "**/bower_components/**",
+      "**/vendor/**",
+      "**/examples/**",
+      "**/__fixtures__/**",
+      "**/.mise/locks/**",
+      "**/.config/mise/locks/**"
+    ]
+  },
   "pep723": {
     "managerFilePatterns": ["/^(eng/scripts|tests/eng)/.*\\.py$/"]
   },
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["apm.yml"],
+      "matchStrings": [
+        "(?:^|\\r?\\n)    - git: https://github\\.com/(?<packageName>[\\w.-]+/[\\w.-]+)\\.git\\r?\\n      path: (?<depName>\\S+)\\r?\\n      ref: (?<currentDigest>[0-9a-f]{40}) # (?<currentValue>[\\w./-]+)"
+      ],
+      "datasourceTemplate": "github-digest",
+      "versioningTemplate": "exact"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": ["eng/dotnet-frameworks/mise.toml"],
@@ -84,6 +110,7 @@
     }
   ],
   "ignorePaths": [
+    ".agents/plugins/**",
     "**/node_modules/**",
     "**/bower_components/**",
     "**/vendor/**",
@@ -103,6 +130,42 @@
     "minimumGroupSize": 1
   },
   "packageRules": [
+    {
+      "description": "Deploy APM changes with the locked CLI after the selected upstream refs clear the release-age gate.",
+      "matchManagers": ["apm", "custom.regex"],
+      "matchFileNames": ["apm.yml"],
+      "internalChecksFilter": "strict",
+      "skipArtifactsUpdate": true,
+      "postUpgradeTasks": {
+        "commands": ["mise exec --locked github:microsoft/apm -- apm install --no-frozen --no-policy"],
+        "fileFilters": [
+          "apm.lock.yaml",
+          ".agents/plugins/**",
+          ".agents/skills/**",
+          ".codex/agents/**",
+          ".codex/config.toml",
+          ".github/agents/**",
+          ".github/copilot/settings.json",
+          ".github/lsp.json",
+          ".mcp.json"
+        ],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "description": "Keep all installed dotnet/skills packages on the same upstream commit.",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["apm.yml"],
+      "matchPackageNames": ["dotnet/skills"],
+      "groupName": ".NET APM Plugins"
+    },
+    {
+      "description": "Keep the two Microsoft Learn skills on the same upstream commit.",
+      "matchManagers": ["custom.regex"],
+      "matchFileNames": ["apm.yml"],
+      "matchPackageNames": ["microsoftdocs/mcp"],
+      "groupName": "Microsoft Learn APM Skills"
+    },
     {
       "description": "Update the installation-only .NET 10 framework provider without changing the compiler SDK in global.json.",
       "matchManagers": ["custom.regex"],
