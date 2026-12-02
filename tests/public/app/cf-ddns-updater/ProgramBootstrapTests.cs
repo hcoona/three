@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -8,6 +9,67 @@ namespace Hcoona.CfDdnsUpdater.Tests;
 [Collection(TestCollectionDefinition.Name)]
 public sealed class ProgramBootstrapTests
 {
+    [Fact]
+    public async Task MainReportsMissingTokenFromDirectoryWithMalformedAppSettings()
+    {
+        DirectoryInfo workingDirectory = Directory.CreateTempSubdirectory("cf-ddns-updater-");
+        try
+        {
+            File.WriteAllText(Path.Combine(workingDirectory.FullName, "appsettings.json"), "{");
+            var startInfo = new ProcessStartInfo(
+                Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
+            {
+                WorkingDirectory = workingDirectory.FullName,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            startInfo.ArgumentList.Add(typeof(Program).Assembly.Location);
+            foreach (string key in startInfo.Environment.Keys.ToArray())
+            {
+                if (key.StartsWith(
+                        "HCOONA_CLOUDFLARE_DDNS_UPDATER_",
+                        StringComparison.OrdinalIgnoreCase)
+                    || key.Equals("DOTNET_CONTENTROOT", StringComparison.OrdinalIgnoreCase))
+                {
+                    startInfo.Environment.Remove(key);
+                }
+            }
+
+            startInfo.Environment["HCOONA_CLOUDFLARE_DDNS_UPDATER_DOMAINS"] = "example.com";
+
+            using Process process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("The updater process could not start.");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
+                TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(30));
+            Task<string> output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            Task<string> error = process.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync(CancellationToken.None);
+                }
+            }
+
+            string diagnostics = await output + await error;
+            Assert.Equal(1, process.ExitCode);
+            Assert.Contains(
+                "Configuration validation failed.", diagnostics, StringComparison.Ordinal);
+            Assert.Contains("The API token is required.", diagnostics, StringComparison.Ordinal);
+        }
+        finally
+        {
+            workingDirectory.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void CreateHostReadsPrefixedEnvironmentVariablesAndStrictBooleanValues()
     {
@@ -44,8 +106,8 @@ public sealed class ProgramBootstrapTests
                 BindingFlags.NonPublic | BindingFlags.Static)!;
 
             using IHost host = (IHost)createHost.Invoke(
-                null,
-                new object?[] { Array.Empty<string>() })!;
+                obj: null,
+                parameters: null)!;
 
             CloudflareConfiguration configuration =
                 host.Services.GetRequiredService<CloudflareConfiguration>();
@@ -94,7 +156,7 @@ public sealed class ProgramBootstrapTests
                 Environment.SetEnvironmentVariable(keys[i], values[i]);
             }
 
-            int exitCode = await Program.Main(Array.Empty<string>());
+            int exitCode = await Program.Main();
 
             Assert.Equal(1, exitCode);
             Assert.DoesNotContain(
@@ -127,7 +189,7 @@ public sealed class ProgramBootstrapTests
             Environment.SetEnvironmentVariable(apiTokenName, "token");
             Environment.SetEnvironmentVariable(domainsName, "bad host name");
 
-            int exitCode = await Program.Main(Array.Empty<string>());
+            int exitCode = await Program.Main();
 
             Assert.Equal(1, exitCode);
             Assert.DoesNotContain(
