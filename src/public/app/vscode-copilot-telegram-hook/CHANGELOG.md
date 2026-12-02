@@ -2,6 +2,10 @@
 
 This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- Qualify the first public Native AOT archives.
+
 ## [1.0.0]
 
 ### Added

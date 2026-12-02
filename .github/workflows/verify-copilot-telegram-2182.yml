@@ -1,0 +1,13 @@
+name: Verify the Copilot Telegram Hook release candidate
+'on':
+  push:
+    branches: [verify/2182-copilot-telegram-hook]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    uses: ./.github/workflows/workflow-delivery-v3-github-release-preparation.yml
+    with:
+      destination: github-release
+      unit: vscode-copilot-telegram-hook
+      dry-run: true
