@@ -17,9 +17,11 @@ or supported protocol-major set is selected by this policy.
 
 ## .NET 11 URI Parsing
 
-The .NET 11 runtime applies stricter URI parsing: IPv6 addresses containing CIDR
-notation and embedded IPv4 addresses using octal notation are rejected. GUID scopes
-and ordinary API and HTTPS scopes remain unchanged.
+The .NET 11 runtime rejects IPv6 literals with CIDR prefixes and IPv4 segments in
+octal notation inside IPv6 literals in scope resource URIs. Use a standard IP literal
+when a resource URI needs an IP address. GUID resources and ordinary `api://` and
+HTTPS resource URIs retain their existing syntax.
+See the [.NET 11 URI parsing changes](https://learn.microsoft.com/en-us/dotnet/core/compatibility/networking/11/uri-parsing-validation).
 
 ## Side-by-Side First
 
