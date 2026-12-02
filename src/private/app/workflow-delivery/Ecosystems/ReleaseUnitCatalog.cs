@@ -66,10 +66,15 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
     internal static string PortableKind(string rid) => rid == "win-x64"
         ? "portable-zip" : "portable-tar-gz";
 
+    internal string[] DeclaredPortableRids =>
+        [.. PortableRids.Intersect(Source.Builds.Single().Outputs.Select(output => output.Id),
+            StringComparer.Ordinal)];
+
     internal ReleaseFile PortableOutput(string rid, string version)
     {
         ReleaseBuild build = Source.Builds.Single();
-        ReleaseOutput output = build.Outputs.Single(item => item.Id == rid);
+        ReleaseOutput output = build.Outputs.SingleOrDefault(item => item.Id == rid) ??
+            throw new InvalidDataException("Undeclared portable GitHub Release output.");
         string extension = output.Kind == "portable-zip" ? "zip" : "tar.gz";
         string name = $"{AssetPrefix}-{version}-{rid}.{extension}";
         return new(build.Id, output.Id, output.Kind, name, version, name, 0, "");
@@ -356,10 +361,11 @@ internal static class ReleaseUnitCatalog
             })
         {
             if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
-                build.Outputs.Length != GithubReleaseUnit.PortableRids.Length ||
-                GithubReleaseUnit.PortableRids.Any(rid => !build.Outputs.Any(output =>
-                    output.Id == rid && output.Role == "portable-package" &&
-                    output.Kind == GithubReleaseUnit.PortableKind(rid))))
+                build.Outputs.Length == 0 ||
+                build.Outputs.Any(output =>
+                    !GithubReleaseUnit.PortableRids.Contains(output.Id, StringComparer.Ordinal) ||
+                    output.Role != "portable-package" ||
+                    output.Kind != GithubReleaseUnit.PortableKind(output.Id)))
                 throw new InvalidDataException("Unsupported portable GitHub Release roster.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
                 build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);

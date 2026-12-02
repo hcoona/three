@@ -60,12 +60,12 @@ internal static class PortableArchivePreparation
     {
         PortableAssetsQualification recipe = unit.Portable ??
             throw new InvalidDataException("Missing portable archive recipe.");
+        ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         RequireRunner(rid);
         PortableReleasePlan actual = await PlanAsync(plan.Subject, unit, checkout, scratch, token);
         if (actual != plan)
             throw new InvalidDataException(
                 "Portable producer projection differs from the release plan.");
-        ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
         string product = Path.Combine(checkout, unit.ProductDirectory);
         string published = Directory.CreateDirectory(Path.Combine(scratch, "publish")).FullName;
@@ -145,7 +145,7 @@ internal static class PortableArchivePreparation
         PortableReleasePlan plan, GithubReleaseUnit unit,
         IReadOnlyList<PortableReleaseDelivery> parts, string originals, CancellationToken token)
     {
-        var expected = GithubReleaseUnit.PortableRids.ToDictionary(rid => rid,
+        var expected = unit.DeclaredPortableRids.ToDictionary(rid => rid,
             rid => unit.PortableOutput(rid, plan.Version), StringComparer.Ordinal);
         ReleaseFile[] files = await PortableReleaseJoin.JoinAsync(plan.Subject, expected, parts,
             originals, token);

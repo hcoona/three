@@ -125,10 +125,11 @@ jobs:
       dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
       preparation-id: ${{ steps.retain.outputs.artifact-id }}
       portable: ${{ steps.plan.outputs.portable }}
+      portable-rids: ${{ steps.plan.outputs.portable-rids }}
       plan-id: ${{ steps.plan-packet.outputs.artifact-id }}
   portable-linux-x64:
     needs: prepare
-    if: needs.prepare.outputs.portable == 'true'
+    if: contains(fromJSON(needs.prepare.outputs.portable-rids || '[]'), 'linux-x64')
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
@@ -144,7 +145,7 @@ jobs:
       dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
   portable-linux-arm64:
     needs: prepare
-    if: needs.prepare.outputs.portable == 'true'
+    if: contains(fromJSON(needs.prepare.outputs.portable-rids || '[]'), 'linux-arm64')
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
@@ -160,7 +161,7 @@ jobs:
       dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
   portable-win-x64:
     needs: prepare
-    if: needs.prepare.outputs.portable == 'true'
+    if: contains(fromJSON(needs.prepare.outputs.portable-rids || '[]'), 'win-x64')
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
@@ -176,7 +177,7 @@ jobs:
       dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
   portable-osx-x64:
     needs: prepare
-    if: needs.prepare.outputs.portable == 'true'
+    if: contains(fromJSON(needs.prepare.outputs.portable-rids || '[]'), 'osx-x64')
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
@@ -192,7 +193,7 @@ jobs:
       dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
   portable-osx-arm64:
     needs: prepare
-    if: needs.prepare.outputs.portable == 'true'
+    if: contains(fromJSON(needs.prepare.outputs.portable-rids || '[]'), 'osx-arm64')
     permissions:
       contents: read
     uses: ./.github/workflows/workflow-delivery-v3-github-portable-producer.yml
@@ -214,11 +215,20 @@ jobs:
       - portable-win-x64
       - portable-osx-x64
       - portable-osx-arm64
-    if: needs.prepare.outputs.portable == 'true'
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' &&
+      needs.prepare.outputs.portable == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
+      PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
+      PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
+      PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
+      PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
     outputs:
       preparation-id: ${{ steps.retain.outputs.artifact-id }}
     steps:
@@ -226,16 +236,12 @@ jobs:
         env:
           CONTROL_ID: ${{ needs.prepare.outputs.control-id }}
           PLAN_ID: ${{ needs.prepare.outputs.plan-id }}
-          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
-          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
-          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
-          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
-          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
         run: |
           set -Eeuo pipefail
-          for id in "$CONTROL_ID" "$PLAN_ID" "$PART_LINUX_X64" "$PART_LINUX_ARM64" \
+          [[ "$CONTROL_ID" =~ ^[1-9][0-9]*$ && "$PLAN_ID" =~ ^[1-9][0-9]*$ ]]
+          for id in "$PART_LINUX_X64" "$PART_LINUX_ARM64" \
             "$PART_WIN_X64" "$PART_OSX_X64" "$PART_OSX_ARM64"; do
-            [[ "$id" =~ ^[1-9][0-9]*$ ]] || exit 1
+            [[ -z "$id" || "$id" =~ ^[1-9][0-9]*$ ]] || exit 1
           done
       - name: Download selected control by immutable artifact ID
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -250,30 +256,35 @@ jobs:
           path: ${{ runner.temp }}/portable-plan
           digest-mismatch: error
       - name: Download linux-x64 evidence by immutable artifact ID
+        if: env.PART_LINUX_X64 != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.portable-linux-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/linux-x64
           digest-mismatch: error
       - name: Download linux-arm64 evidence by immutable artifact ID
+        if: env.PART_LINUX_ARM64 != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/linux-arm64
           digest-mismatch: error
       - name: Download win-x64 evidence by immutable artifact ID
+        if: env.PART_WIN_X64 != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.portable-win-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/win-x64
           digest-mismatch: error
       - name: Download osx-x64 evidence by immutable artifact ID
+        if: env.PART_OSX_X64 != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.portable-osx-x64.outputs.artifact-id }}
           path: ${{ runner.temp }}/portable-parts/osx-x64
           digest-mismatch: error
       - name: Download osx-arm64 evidence by immutable artifact ID
+        if: env.PART_OSX_ARM64 != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           artifact-ids: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
@@ -299,12 +310,6 @@ jobs:
         working-directory: ${{ runner.temp }}
       - name: Check refusal of substituted evidence and changed originals
         if: inputs.verify-join && inputs.dry-run && inputs.unit == 'workflow-delivery-portable-fixture'
-        env:
-          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
-          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
-          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
-          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
-          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
         run: |
           set -Eeuo pipefail
           control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
@@ -326,13 +331,7 @@ jobs:
             grep -F "$expected" "$probe/result"
             test ! -e "$probe/prepared/preparation.json"
           done
-      - name: Join and qualify all five originals
-        env:
-          PART_LINUX_X64: ${{ needs.portable-linux-x64.outputs.artifact-id }}
-          PART_LINUX_ARM64: ${{ needs.portable-linux-arm64.outputs.artifact-id }}
-          PART_WIN_X64: ${{ needs.portable-win-x64.outputs.artifact-id }}
-          PART_OSX_X64: ${{ needs.portable-osx-x64.outputs.artifact-id }}
-          PART_OSX_ARM64: ${{ needs.portable-osx-arm64.outputs.artifact-id }}
+      - name: Join and qualify all declared originals
         run: |
           set -Eeuo pipefail
           "$DOTNET_EXECUTABLE" "$RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-join

@@ -3,6 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WorkflowDelivery.Release;
 using WorkflowDelivery.Destinations;
 using WorkflowDelivery.Ecosystems;
+using WorkflowDelivery.Platform;
 
 namespace WorkflowDelivery.Tests.Release;
 
@@ -299,27 +300,104 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
-    public void CfDdnsUpdaterRequestUsesTheOfficialPortableDeclaration()
+    [DataRow("cf-ddns-updater", "linux-x64,linux-arm64,win-x64,osx-x64,osx-arm64")]
+    [DataRow("vscode-copilot-telegram-hook", "linux-x64,win-x64")]
+    public void OfficialPortableRequestUsesItsDeclaredRunnerRoster(string unit, string rids)
     {
         using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
         fixture.Env["DRY_RUN"] = "false";
         fixture.Env["GITHUB_RUN_ATTEMPT"] = "1";
         fixture.Env["GITHUB_REF"] = "refs/heads/main";
-        fixture.Env["UNIT"] = "cf-ddns-updater";
+        fixture.Env["UNIT"] = unit;
 
         fixture.Run("request");
 
         ReleaseSubject subject = fixture.Subject();
-        Assert.AreEqual("src/public/app/cf-ddns-updater/workflow-delivery.release-unit.yml",
+        Assert.AreEqual($"src/public/app/{unit}/workflow-delivery.release-unit.yml",
             subject.Declaration);
         Assert.AreEqual("official", subject.Channel);
-        Assert.IsNotNull(ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit.Portable);
+        GithubReleaseUnit admitted = ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
+        Assert.IsNotNull(admitted.Portable);
+        CollectionAssert.AreEqual(rids.Split(','), admitted.DeclaredPortableRids);
+    }
+
+    [TestMethod]
+    [DataRow("complete")]
+    [DataRow("missing")]
+    [DataRow("undeclared")]
+    public void CopilotPortableJoinRequiresExactlyItsDeclaredProducerArtifacts(string roster)
+    {
+        const string unitId = "vscode-copilot-telegram-hook";
+        const string version = "1.0.0";
+        using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
+        fixture.Env["DRY_RUN"] = "false";
+        fixture.Env["GITHUB_RUN_ATTEMPT"] = "1";
+        fixture.Env["GITHUB_REF"] = "refs/heads/main";
+        fixture.Env["UNIT"] = unitId;
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(unitId);
+        var request = new ReleaseSubject(fixture.Env["GITHUB_SHA"], fixture.Env["GITHUB_REF"],
+            unitId, unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, false);
+        PortableReleaseSubject subject = PortableReleaseSubject.From(request,
+            fixture.Env["GITHUB_RUN_ID"], fixture.Env["GITHUB_RUN_ATTEMPT"]);
+        var plan = new PortableReleasePlan(subject, version, version, true, "fixture-sdk",
+            "Release notes.");
+        Directory.CreateDirectory(fixture.At("portable-plan"));
+        File.WriteAllText(fixture.At("portable-plan/plan.json"),
+            JsonSerializer.Serialize(plan, TransferJson.Default.PortableReleasePlan));
+
+        WriteProducer("linux-x64", "PART_LINUX_X64", "11");
+        if (roster != "missing")
+            WriteProducer("win-x64", "PART_WIN_X64", "12");
+        if (roster == "undeclared")
+            fixture.Env["PART_LINUX_ARM64"] = "13";
+
+        string resultPath = fixture.At("prepared/preparation.json");
+        if (roster != "complete")
+        {
+            string reason = roster == "missing" ? "Missing caller input: PART_WIN_X64" :
+                "Undeclared portable producer artifact.";
+            Assert.AreEqual(reason, Assert.ThrowsExactly<InvalidDataException>(
+                () => fixture.Run("portable-join")).Message);
+            Assert.IsFalse(File.Exists(resultPath));
+            return;
+        }
+
+        fixture.Run("portable-join");
+        ReleasePreparationResult result = JsonSerializer.Deserialize(File.ReadAllText(resultPath),
+            TransferJson.Default.ReleasePreparationResult)!;
+        Assert.AreEqual("linux-x64,win-x64",
+            string.Join(',', result.Prepared.Files.Select(file => file.Output)));
+        foreach (ReleaseFile file in result.Prepared.Files)
+        {
+            string path = fixture.At("prepared/" + file.Path);
+            Assert.AreEqual(file.Output, File.ReadAllText(path));
+            Assert.AreEqual((file.Size, file.Sha256), OwnedFile.Measure(path));
+        }
+
+        void WriteProducer(string rid, string input, string artifactId)
+        {
+            fixture.Env[input] = artifactId;
+            string part = "portable-parts/" + rid;
+            Directory.CreateDirectory(fixture.At(part + "/originals"));
+            ReleaseFile output = unit.PortableOutput(rid, version);
+            string path = fixture.At(part + "/originals/" + output.Name);
+            File.WriteAllText(path, rid);
+            (long size, string digest) = OwnedFile.Measure(path);
+            ReleaseCheck[] checks = [.. PortableReleaseJoin.RequiredChecks.Select(
+                check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))];
+            var producer = new PortableReleasePart(subject, rid,
+                output with { Size = size, Sha256 = digest }, checks);
+            File.WriteAllText(fixture.At(part + "/part.json"),
+                JsonSerializer.Serialize(producer, TransferJson.Default.PortableReleasePart));
+        }
     }
 
     [TestMethod]
     [DataRow("github-release", "refs/heads/feature", "image-occlusion-editor")]
     [DataRow("github-release", "refs/heads/feature", "cf-ddns-updater")]
     [DataRow("github-release-prerelease", "refs/heads/main", "cf-ddns-updater")]
+    [DataRow("github-release", "refs/heads/feature", "vscode-copilot-telegram-hook")]
+    [DataRow("github-release-prerelease", "refs/heads/main", "vscode-copilot-telegram-hook")]
     [DataRow("github-release-prerelease", "refs/tags/v1", "image-occlusion-editor")]
     [DataRow("github-release-prerelease", "refs/heads/feature", "another-app")]
     [DataRow("github-packages", "refs/heads/main", "image-occlusion-editor")]

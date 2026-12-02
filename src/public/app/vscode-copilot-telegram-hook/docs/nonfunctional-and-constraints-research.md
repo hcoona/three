@@ -75,6 +75,8 @@ rather than primary business behavior.
 ## Confirmed Product Decisions (2026-03-13 to 2026-03-14)
 
 These decisions were explicitly confirmed after the initial research pass and should be treated as current design inputs.
+See [current VS Code compatibility](vscode-hook-inputs-research.md#current-vs-code-compatibility)
+for the later upstream change to the editor's default harness and hook discovery.
 
 ### Product boundary and support matrix
 

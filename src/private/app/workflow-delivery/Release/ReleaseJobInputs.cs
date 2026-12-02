@@ -181,6 +181,7 @@ internal static class ReleaseJobInputs
                     GithubReleaseUnit githubUnit =
                         ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
                     bool portable = githubUnit.Portable is not null;
+                    string outputs = "portable=false\n";
                     if (portable)
                     {
                         string target = Fresh("portable-plan");
@@ -190,9 +191,12 @@ internal static class ReleaseJobInputs
                             .GetAwaiter().GetResult();
                         Write(Path.Combine(target, "plan.json"), plan,
                             TransferJson.Default.PortableReleasePlan);
+                        var compact = new TransferJson(new JsonSerializerOptions());
+                        string rids = JsonSerializer.Serialize(githubUnit.DeclaredPortableRids,
+                            compact.StringArray);
+                        outputs = $"portable=true\nportable-rids={rids}\n";
                     }
-                    File.AppendAllText(Env("GITHUB_OUTPUT"),
-                        portable ? "portable=true\n" : "portable=false\n");
+                    File.AppendAllText(Env("GITHUB_OUTPUT"), outputs);
                     break;
                 }
             case ["portable-produce", var rid] when ecosystem == "github-release":
@@ -214,9 +218,15 @@ internal static class ReleaseJobInputs
                         ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
                     if (githubUnit.Portable is null)
                         throw new InvalidDataException("Unsupported portable Release Unit.");
-                    PortableReleaseDelivery[] deliveries = [.. GithubReleaseUnit.PortableRids
+                    static string ArtifactIdInput(string rid) =>
+                        "PART_" + rid.ToUpperInvariant().Replace('-', '_');
+                    string[] rids = githubUnit.DeclaredPortableRids;
+                    if (GithubReleaseUnit.PortableRids.Except(rids, StringComparer.Ordinal)
+                        .Any(rid => !string.IsNullOrEmpty(environment(ArtifactIdInput(rid)))))
+                        throw new InvalidDataException("Undeclared portable producer artifact.");
+                    PortableReleaseDelivery[] deliveries = [.. rids
                         .Select(rid => new PortableReleaseDelivery(rid,
-                            Env("PART_" + rid.ToUpperInvariant().Replace('-', '_')),
+                            Env(ArtifactIdInput(rid)),
                             At("portable-parts/" + rid + "/originals"),
                             Read(At("portable-parts/" + rid + "/part.json"),
                                 TransferJson.Default.PortableReleasePart)))];

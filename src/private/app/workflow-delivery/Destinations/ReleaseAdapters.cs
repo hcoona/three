@@ -437,13 +437,16 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
     }
 
     private static bool ValidPortableFiles(GithubReleaseUnit unit, PreparedRelease prepared,
-        string version) => prepared.Files.Length == GithubReleaseUnit.PortableRids.Length &&
-        GithubReleaseUnit.PortableRids.All(rid =>
+        string version)
+    {
+        string[] rids = unit.DeclaredPortableRids;
+        return prepared.Files.Length == rids.Length && rids.All(rid =>
         {
             ReleaseFile expected = unit.PortableOutput(rid, version);
             return prepared.Files.Count(file =>
                 (file with { Size = 0, Sha256 = "" }) == expected) == 1;
         });
+    }
 }
 
 internal sealed class GithubAnchorDestinationAdapter : IDestinationAdapter

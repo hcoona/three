@@ -27,6 +27,22 @@ Its goal is to answer a practical question for this repository:
 
 This document is intentionally concise and project-focused so that future work does not require rereading the full upstream documentation each time.
 
+## Current VS Code compatibility
+
+On 2026-12-02, the published VS Code 1.146 notes confirmed that new sessions
+default to the Copilot harness starting in 1.143. The notes schedule removal
+of the legacy Local harness for February 2027. The hooks documentation places
+`chat.hookFilesLocations` in the Local harness discovery path. The Copilot
+harness discovers its user hooks under `$COPILOT_HOME/hooks/` or the default
+Copilot home. See the
+[VS Code 1.146 release notes](https://code.visualstudio.com/updates/v1_146/#_copilot-harness-and-deprecation-of-the-local-harness)
+and [VS Code hook locations](https://code.visualstudio.com/docs/agent-customization/hooks#_choose-a-hook-source).
+
+The managed VS Code installer writes a separate hook file and sets
+`chat.hookFilesLocations`. Combining that source behavior with upstream's
+discovery rules places the managed integration in the Local harness. The inputs
+analyzed below belong to that implementation and its historical observations.
+
 ## Scope
 
 This research focuses on the hook events and input fields that are directly relevant to this project:

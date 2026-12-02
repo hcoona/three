@@ -22,7 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../src/private/app/vscode-copilot-telegram-hook/VSCodeCopilotTelegramHook.csproj" />
+    <ProjectReference Include="../../../../src/public/app/vscode-copilot-telegram-hook/VSCodeCopilotTelegramHook.csproj" />
   </ItemGroup>
 
   <ItemGroup>
