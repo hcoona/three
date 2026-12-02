@@ -9,7 +9,7 @@
   <ItemGroup Label="Direct">
     <PackageVersion Include="Azure.AI.Translation.Document" Version="3.0.0" />
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
-    <PackageVersion Include="coverlet.collector" Version="10.0.1" />
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="CsCheck" Version="5.0.2" Condition="'$(MSBuildProjectName)' == 'Hcoona.Nanopass.Tests' or '$(MSBuildProjectName)' == 'Memoization.Tests' or '$(MSBuildProjectName)' == 'CircularList.UnitTest' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
     <PackageVersion Include="FileSignatures" Version="7.3.0" />
     <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
@@ -37,10 +37,10 @@
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.7" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.9.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.65.1" />
     <!-- MSTest.Sdk owns these versions for SDK-style MSTest projects. -->
-    <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.10.0" Condition="'$(UsingMSTestSdk)' != 'true'" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.3.3" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
@@ -62,8 +62,8 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="System.Text.Json" Version="10.0.14" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
-    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 
