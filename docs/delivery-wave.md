@@ -6,24 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Qualify five portable archives for VS Code Copilot Telegram Hook
-
-- **Work carrier:** [#2190](https://github.com/hcoona/three/pull/2190) and its
-  linked implementation pull requests.
-- **Accepted inputs:** the [notifier documentation](../src/public/app/vscode-copilot-telegram-hook/README.md)
-  and the [Delivery V3 portable Native AOT recipe](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
-- **Advancement and permitted effects:** extend Native AOT targets, archive
-  declarations, and documentation to cover five existing portable outputs.
-  Support `linux-x64` and `win-x64`. Produce `linux-arm64`, `osx-arm64`, and
-  `osx-x64` as build-only archives. Retain exact roster and original-byte
-  checks. Allow credential-free local checks and governed pull request CI,
-  including read-only native archive preparation.
-- **Exclusions and closure:** exclude release workflow dispatches, publication,
-  tag or GitHub Release changes, live Telegram, VS Code, or Copilot probing
-  with user data, production installation, credential or access changes, and
-  paid or external proving campaigns. Retire after the implementation and
-  qualification evidence for all five archives are accepted on `main`.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),

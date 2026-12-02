@@ -10,6 +10,8 @@ namespace WorkflowDelivery.Tests.Release;
 [TestClass]
 public sealed class ReleaseJobInputsTests
 {
+    private const string FullPortableRoster = "linux-x64,linux-arm64,win-x64,osx-x64,osx-arm64";
+
     [TestMethod]
     [DataRow("ruby", "github-packages", "buddy", "github-packages-ruby")]
     [DataRow("ruby", "rubygems", "official", "rubygems")]
@@ -300,8 +302,8 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
-    [DataRow("cf-ddns-updater", "linux-x64,linux-arm64,win-x64,osx-x64,osx-arm64")]
-    [DataRow("vscode-copilot-telegram-hook", "linux-x64,win-x64")]
+    [DataRow("cf-ddns-updater", FullPortableRoster)]
+    [DataRow("vscode-copilot-telegram-hook", FullPortableRoster)]
     public void OfficialPortableRequestUsesItsDeclaredRunnerRoster(string unit, string rids)
     {
         using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
@@ -322,10 +324,37 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
-    [DataRow("complete")]
-    [DataRow("missing")]
-    [DataRow("undeclared")]
-    public void CopilotPortableJoinRequiresExactlyItsDeclaredProducerArtifacts(string roster)
+    [DataRow("", false)]
+    [DataRow("13", true)]
+    public void PortableProducerInputsRespectDeclaredSubset(string extraArtifactId, bool reject)
+    {
+        string[] declared = ["linux-x64", "win-x64"];
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["PART_LINUX_X64"] = "11",
+            ["PART_WIN_X64"] = "12",
+            ["PART_LINUX_ARM64"] = extraArtifactId,
+        };
+
+        if (reject)
+        {
+            var failure = Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseJobInputs.PortableProducerInputs(declared,
+                    name => environment.GetValueOrDefault(name)).ToArray());
+            Assert.AreEqual("Undeclared portable producer artifact.", failure.Message);
+            return;
+        }
+
+        (string, string)[] expected =
+            [("linux-x64", "PART_LINUX_X64"), ("win-x64", "PART_WIN_X64")];
+        CollectionAssert.AreEqual(expected, ReleaseJobInputs.PortableProducerInputs(declared,
+            name => environment.GetValueOrDefault(name)).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void CopilotPortableJoinRequiresExactlyItsDeclaredProducerArtifacts(bool complete)
     {
         const string unitId = "vscode-copilot-telegram-hook";
         const string version = "1.0.0";
@@ -346,18 +375,18 @@ public sealed class ReleaseJobInputsTests
             JsonSerializer.Serialize(plan, TransferJson.Default.PortableReleasePlan));
 
         WriteProducer("linux-x64", "PART_LINUX_X64", "11");
-        if (roster != "missing")
-            WriteProducer("win-x64", "PART_WIN_X64", "12");
-        if (roster == "undeclared")
-            fixture.Env["PART_LINUX_ARM64"] = "13";
+        WriteProducer("linux-arm64", "PART_LINUX_ARM64", "12");
+        WriteProducer("win-x64", "PART_WIN_X64", "13");
+        WriteProducer("osx-x64", "PART_OSX_X64", "14");
+        if (complete)
+            WriteProducer("osx-arm64", "PART_OSX_ARM64", "15");
 
         string resultPath = fixture.At("prepared/preparation.json");
-        if (roster != "complete")
+        if (!complete)
         {
-            string reason = roster == "missing" ? "Missing caller input: PART_WIN_X64" :
-                "Undeclared portable producer artifact.";
-            Assert.AreEqual(reason, Assert.ThrowsExactly<InvalidDataException>(
-                () => fixture.Run("portable-join")).Message);
+            var failure = Assert.ThrowsExactly<InvalidDataException>(
+                () => fixture.Run("portable-join"));
+            Assert.AreEqual("Missing caller input: PART_OSX_ARM64", failure.Message);
             Assert.IsFalse(File.Exists(resultPath));
             return;
         }
@@ -365,8 +394,8 @@ public sealed class ReleaseJobInputsTests
         fixture.Run("portable-join");
         ReleasePreparationResult result = JsonSerializer.Deserialize(File.ReadAllText(resultPath),
             TransferJson.Default.ReleasePreparationResult)!;
-        Assert.AreEqual("linux-x64,win-x64",
-            string.Join(',', result.Prepared.Files.Select(file => file.Output)));
+        CollectionAssert.AreEqual(FullPortableRoster.Split(','),
+            result.Prepared.Files.Select(file => file.Output).ToArray());
         foreach (ReleaseFile file in result.Prepared.Files)
         {
             string path = fixture.At("prepared/" + file.Path);

@@ -7,14 +7,18 @@ standalone GitHub Copilot CLI and for VS Code's legacy Local harness.
 ## Downloads and compatibility
 
 Choose the archive matching the host where Copilot runs. The Native AOT
-executable includes its .NET runtime. [GitHub Releases][releases]
+executable includes its .NET runtime. Each release page lists the available
+archives for that version. [GitHub Releases][releases]
 
 The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requirements](https://learn.microsoft.com/en-us/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)
 
-| Host             | Archive                                                   |
-| ---------------- | --------------------------------------------------------- |
-| Windows x64      | `vscode-copilot-telegram-hook-<version>-win-x64.zip`      |
-| WSL on Linux x64 | `vscode-copilot-telegram-hook-<version>-linux-x64.tar.gz` |
+| Archive suffix       | Host              | Support    |
+| -------------------- | ----------------- | ---------- |
+| `win-x64.zip`        | Windows x64       | Supported  |
+| `linux-x64.tar.gz`   | WSL on Linux x64  | Supported  |
+| `linux-arm64.tar.gz` | Linux ARM64       | Build only |
+| `osx-arm64.tar.gz`   | Apple Silicon Mac | Build only |
+| `osx-x64.tar.gz`     | Intel Mac         | Build only |
 
 Install inside WSL for sessions whose hooks run there. Each installation
 registers the integrations for the current user on that host.

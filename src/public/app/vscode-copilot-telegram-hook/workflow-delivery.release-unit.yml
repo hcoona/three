@@ -7,7 +7,10 @@ builds:
     entry-point: VSCodeCopilotTelegramHook.csproj
     outputs:
       - { id: linux-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: linux-arm64, role: portable-package, kind: portable-tar-gz }
       - { id: win-x64, role: portable-package, kind: portable-zip }
+      - { id: osx-x64, role: portable-package, kind: portable-tar-gz }
+      - { id: osx-arm64, role: portable-package, kind: portable-tar-gz }
     qualification:
       asset-prefix: vscode-copilot-telegram-hook
       executable: vscode-copilot-telegram-hook
