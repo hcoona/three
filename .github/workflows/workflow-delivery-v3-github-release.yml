@@ -70,7 +70,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RECOVERY_RUN_ID/attempts/1" > "$RUNNER_TEMP/original-run.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$RECOVERY_ARTIFACT_ID" > "$RUNNER_TEMP/original-artifact.json"
       - name: Check out current control without credentials
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -79,7 +79,7 @@ jobs:
         id: tools
         run: python eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks >> "$GITHUB_OUTPUT"
       - name: Prepare recovery control SDK
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           install_args: --jobs 1 dotnet
@@ -88,7 +88,7 @@ jobs:
       - name: Build current control
         run: dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$RUNNER_TEMP/control"
       - name: Fetch the retained joined preparation by run and artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.recovery-run-id }}
@@ -99,7 +99,7 @@ jobs:
         run: dotnet "$RUNNER_TEMP/control/WorkflowDelivery.dll" release job-inputs github-release portable-recover
       - name: Retain current recovery control
         id: control
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-control-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/control
@@ -107,7 +107,7 @@ jobs:
           retention-days: 45
       - name: Retain bound recovery preparation
         id: retain
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-recovery-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/prepared
@@ -139,21 +139,21 @@ jobs:
     steps:
       - &id001
         name: Download control by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepared.outputs.control-id }}
           path: ${{ runner.temp }}/control
           digest-mismatch: error
       - &id002
         name: Download prepared by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepared.outputs.preparation-id }}
           path: ${{ runner.temp }}/prepared
           digest-mismatch: error
       - &id003
         name: Prepare runtime without product execution
-        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca
+        uses: jdx/mise-action@2d8d4cafcbd33be2ea37d2b6f5ad595363d1f1ca # v5.1.1
         with:
           version: 2026.11.14
           install: false
@@ -197,7 +197,7 @@ jobs:
       - name: Retain actual observation results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-observation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/observation
@@ -217,7 +217,7 @@ jobs:
       - *id001
       - *id002
       - name: Download observation by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.observe.outputs.observation-id }}
           path: ${{ runner.temp }}/observation
@@ -237,7 +237,7 @@ jobs:
       - name: Retain actual publication results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-publication-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/publication
@@ -264,13 +264,13 @@ jobs:
       - *id001
       - *id002
       - name: Download observation by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.observe.outputs.observation-id }}
           path: ${{ runner.temp }}/observation
           digest-mismatch: error
       - name: Download publication by immutable artifact ID
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.publish.outputs.publication-id }}
           path: ${{ runner.temp }}/publication
@@ -306,7 +306,7 @@ jobs:
       - name: Retain actual verification results
         id: retain
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-release-verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verification

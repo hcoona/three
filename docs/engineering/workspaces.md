@@ -325,6 +325,16 @@ configuration:
 Any reduction below three days or addition to the timestamp-less Renovate
 exemption allowlist requires repository-owner approval.
 
+## GitHub Actions Dependency Pins
+
+Remote `uses` references in workflow files directly under `.github/workflows`
+and in composite action steps declared by `action.yml` or `action.yaml` under
+`.github/actions` must pin upstream Git actions and reusable workflows to a
+full 40-character commit SHA. Remote `docker://` image references must pin a
+`sha256` image digest. Include an inline comment identifying the upstream
+version for each pin. When a pin points to an untagged commit or an image
+without a version, use the inline comment to record its provenance.
+
 ## Public Library Minimum Dependency Floors
 
 Published libraries under `src/public/lib/**` declare the lowest compatible
@@ -358,5 +368,5 @@ vulnerability alerts active. Raising a published library's minimum dependency
 or language/engine floor narrows downstream compatibility and requires either
 security vulnerability remediation or an explicit owner-authorized compatibility
 change in [`docs/delivery-wave.md`](../delivery-wave.md). HK's
-`supply-chain-policy` check enforces both cross-ecosystem release-age alignment
-and public-library floor invariants mechanically.
+`supply-chain-policy` check enforces cross-ecosystem release-age alignment,
+GitHub Actions dependency pins, and public-library floor invariants mechanically.
