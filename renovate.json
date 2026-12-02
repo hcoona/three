@@ -505,11 +505,13 @@
       "groupName": "Microsoft.Extensions Packages"
     },
     {
-      "description": "Keep Microsoft.CodeAnalysis.CSharp aligned with the compiler bundled by the pinned .NET SDK until the SDK/compiler-host migration is reviewed.",
+      "description": "Keep the paired Roslyn packages on the compiler servicing line of the pinned .NET SDK.",
       "matchManagers": ["nuget"],
       "matchFileNames": ["Directory.Packages.props"],
-      "matchPackageNames": ["Microsoft.CodeAnalysis.CSharp"],
-      "enabled": false
+      "matchPackageNames": ["Microsoft.CodeAnalysis.CSharp", "Microsoft.CodeAnalysis.CSharp.Workspaces"],
+      "allowedVersions": "[5.12.0,5.13.0)",
+      "groupName": "Roslyn Compiler Packages",
+      "minimumGroupSize": 2
     },
     {
       "description": "Keep directly referenced NuGet client libraries on a compatible release.",
