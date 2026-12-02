@@ -19,26 +19,26 @@ applies to every operation, configuration, and failure path.
 
 | Choice                      | Concrete design and reason                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and UI              | C# on .NET 10 LTS, `net10.0-windows`, `win-x64`; SDK 10.0.403 and the runtime it bundles, 10.0.14, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                         |
-| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.83.1, with `Microsoft.Identity.Client.NativeInterop` 0.20.3. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
+| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.100 and runtime 11.0.0, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                                              |
+| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.92.0, with `Microsoft.Identity.Client.NativeInterop` 0.20.7. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
 | Provider                    | Windows WAM only. One real-account discovery, at most one selected-account silent call for the two existing modes, and at most one permitted or explicitly required interactive call. Forced interaction skips silent acquisition. No application-level network retry or second provider.                                                                                                                     |
 | State                       | Broker-owned reusable state; a fresh in-memory MSAL application per invocation. No MSAL Extensions cache helper, serialized MSAL cache, shadow refresh-token store, engine account binding, or cross-process lock.                                                                                                                                                                                            |
 | Host                        | Windows 11 x64 in an active interactive user session, with WAM available. WSL 2 callers use normal Windows executable interoperability. Service, impersonated, disconnected desktop, and native Linux hosts are outside this Slice.                                                                                                                                                                           |
 | Distribution                | An unsigned portable `win-x64` zip, `azureauth-unofficial-<version>-win-x64.zip`, that the user extracts into a directory of their choice; see [Portable Package and Version](#portable-package-and-version). The [registry](../operational-identities.yaml) owns the selected identities. `<windows-cli>` below denotes the caller-selected path of `azureauth-unofficial.exe`; nothing is placed on `PATH`. |
 
 The [dependency assessment](../research/experiments/windows-slice-validation.md#windows-slice-dependency-and-host-contracts)
-binds these choices to public source. Future upgrades must use the existing dependency
-review/validation matrix.
+records the original selection and its dependency versions. Apply the
+[dependency upgrade matrix](../validation/strategy.md#dependency-upgrade-matrix) to
+later changes.
 
 ### Native AOT Target Disposition
 
-Select **Native AOT** for the one .NET 10 `net10.0-windows` / `win-x64` executable
+Select **Native AOT** for the one .NET 11 `net11.0-windows` / `win-x64` executable
 with the small in-process Win32 host, under
 [V2-REQ-055](../product/requirements/quality-build-and-validation.md#v2-req-055-native-aot-publishing).
-Retain SDK 10.0.403 with its bundled runtime 10.0.14, MSAL/Broker 4.83.1 and
-NativeInterop 0.20.3.
-The existing Native AOT and real-host evidence is bound to the 10.0.12 runtime packs
-and the source revisions its records name; it is not evidence for 10.0.13 or 10.0.14.
+Use SDK 11.0.100 and version 11.0.0 of the runtime, ILCompiler and ILLink, with
+MSAL/Broker 4.92.0 and NativeInterop 0.20.7. Historical Native AOT and real-host
+observations apply to the runtime packs and source revisions in their records.
 No non-AOT exception is needed. This selection is not complete-application
 compatibility, release or support acceptance.
 
@@ -48,6 +48,23 @@ support this path without changing authentication dependencies or relaxing DLL s
 together with their limits. The [validation basis](../validation/strategy.md#native-aot-publishing)
 retains complete-application, WAM/UI, account/Profile, dynamic-dependency, symbol,
 performance, release and support obligations.
+
+For the runtime change, the scoped [RECHECK-008](../research/rechecks.yaml) disposition
+retains this selection. The public sources checked on 2026-12-02 identify the
+[Windows C++ toolchain for Native AOT](https://learn.microsoft.com/en-us/dotnet/core/deploying/native-aot/)
+and the [trimming limits of Windows Forms and WPF](https://learn.microsoft.com/en-us/dotnet/core/deploying/trimming/incompatibilities).
+MSAL issues [5226](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/5226)
+and [5248](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/issues/5248)
+were closed. These sources describe platform and dependency constraints.
+
+The credential-free comparison for [#2112](https://github.com/hcoona/three/issues/2112)
+used source `a578f3e1`, the target and packaging changes, and the same authentication
+packages with runtimes 10.0.15 and 11.0.0. Each runtime passed 458 core, 181 Windows,
+and 13 timing scenarios. Both `win-x64` Native AOT packages built and passed startup
+checks with temporary MSVC 14.52.37029 and Windows SDK 10.0.26100.8249 on Windows 11
+x64 build 26300. The comparison establishes build and synthetic behavior for that
+configuration. Real-host WAM compatibility and release support retain their existing
+evidence requirements.
 
 The [public AOT assessment](../research/experiments/windows-native-aot.md#windows-native-aot-assessment)
 distinguishes the following alternatives:
@@ -75,10 +92,10 @@ arbitrary provider objects. These choices do not change the schemas or loosen in
 validation. MSAL's own .NET 8 asset uses its generated JSON context; the separate Broker
 asset targets .NET Standard 2.0 and does not inherit that AOT annotation automatically.
 
-The resolved graph selects the public net8.0 Client, netstandard2.0 Broker,
-net9.0 NativeInterop and `win-x64/msalruntime.dll` assets. Its loader/allocation evidence
-applies to those exact assets; the older .NET Standard loader report and package metadata
-do not replace that observation. The actual application's resolved graph must retain
+Both runtimes in the local comparison resolved the same public net8.0 Client,
+netstandard2.0 Broker, net9.0 NativeInterop and `win-x64/msalruntime.dll` assets.
+The earlier loader and allocation observations apply to the binaries examined in the
+historical assessment. The actual application's resolved graph must retain
 reviewed public provenance and account for every native transitive requirement. Retain
 the three authentication pins; changes require the existing dependency review.
 
@@ -124,7 +141,7 @@ flowchart LR
             caller["Git or package adapter<br/>[External system instance]"]
         end
         subgraph windows["Windows interactive user session [Execution environment]"]
-            cli["Windows CLI + MSAL<br/>[Container instance: .NET 10 process]<br/>Native AOT; owns a hidden Win32 parent HWND, no controls"]
+            cli["Windows CLI + MSAL<br/>[Container instance: .NET 11 process]<br/>Native AOT; owns a hidden Win32 parent HWND, no controls"]
             profile[("Explicitly selected Profile file<br/>[External data store: caller-managed JSON]")]
             wam["WAM and protected reusable state<br/>[External OS system]"]
         end
@@ -204,12 +221,23 @@ with `fetch-depth: 0`.
 
 ### Release Workflow
 
-> [!NOTE]
-> Monorepo release onboarding under Workflow Delivery v3 is not yet established:
-> `src/public/app/azureauth-unofficial` is currently listed in `NON_RELEASE_PUBLIC_DIRS`
-> (`eng/scripts/release_triage.py`). The standalone workflow below is historical context
-> for the pre-consolidation `0.1.0-alpha` prereleases (through `v0.1.0-alpha.37`) built
-> in `hcoona/microsoft-authentication-cli` (`main-v2`) and was not imported.
+Workflow Delivery v3 admits `azureauth-unofficial` for Buddy GitHub prereleases
+using `dotnet/github-release-windows-zip-v1` and the product's
+`packaging/windows/package.ps1`. The four originals are the application ZIP, the
+symbols ZIP and each ZIP's `.sha256` sidecar. The common GitHub Release path
+qualifies their original sizes and digests, uploads missing originals and verifies
+the bytes served on readback. Its selected branch and revision determine the
+native NBGV version; Buddy uses `buddy/azureauth-unofficial/v<SemVer2>`. Live
+Buddy requires a branch ref, and the product script requires a public NBGV
+version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
+non-public candidate only as a dry run. Official admission remains subject to the product's
+bring-your-own client registration and other release gates; bundling the Visual
+Studio Profile is an explicit opt-in exception for unsupported prereleases, not
+an Official authorization. See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
+
+This integration permits controlled local qualification; it does not authorize
+real-account authentication, live dispatch or publication. Test evidence applies
+to the tested source and does not establish deployed behavior.
 
 In the former standalone repository (`hcoona/microsoft-authentication-cli` at
 [`f509276c`](https://github.com/hcoona/microsoft-authentication-cli/blob/f509276cad32c49b5764af906e8374f3f9b182ae/.github/workflows/release.yml)),
@@ -842,7 +870,7 @@ The exact source basis is MSAL 4.83.1 commit
 [UI-required classification](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/MsalUiRequiredException.cs),
 [broker translation](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/WamAdapters.cs),
 and [custom UI contract](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/Extensibility/ICustomWebUI.cs).
-The .NET 10 [HTTP cancellation contract](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.sendasync?view=net-10.0)
+The historical .NET 10 [HTTP cancellation contract](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.sendasync?view=net-10.0)
 and [network categories](https://learn.microsoft.com/dotnet/api/system.net.http.httprequesterror?view=net-10.0)
 supply the non-MSAL observations. These are source contracts and repository mapping
 choices; controlled exception/result fixtures cannot establish real denial, broker,

@@ -44,15 +44,21 @@ internal sealed record RubyReleaseUnit(string Id, string Declaration, string Pre
 
 internal sealed record GithubReleaseUnit(string Id, string Declaration, string ProductDirectory,
     string EntryPoint, string AssetPrefix, string Executable, string Editor,
-    ReleaseUnitDeclaration Source, PortableAssetsQualification? Portable = null)
+    ReleaseUnitDeclaration Source, PortableAssetsQualification? Portable = null,
+    WindowsProductZipRecipe? WindowsZip = null)
 {
     internal const string BuddyDestination = "github-release-prerelease";
     internal const string OfficialDestination = "github-release";
     internal const string BuildDefinition = "dotnet/github-release-assets-v1";
+    internal const string WindowsZipDefinition = "dotnet/github-release-windows-zip-v1";
     internal const string PortableDefinition = "dotnet/github-release-portable-aot-v1";
 
     internal static readonly string[] PortableRids =
         ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
+
+    internal string[] RepositoryInputs =>
+        Source.Builds.Single().Qualification is WindowsZipQualification zip ?
+            zip.RepositoryInputs : [];
 
     internal WindowsAssetsRecipe Native => new(AssetPrefix, Executable, Editor);
     internal string Asset(string kind, string version) => Native.Asset(kind, version);
@@ -60,10 +66,15 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
     internal static string PortableKind(string rid) => rid == "win-x64"
         ? "portable-zip" : "portable-tar-gz";
 
+    internal string[] DeclaredPortableRids =>
+        [.. PortableRids.Intersect(Source.Builds.Single().Outputs.Select(output => output.Id),
+            StringComparer.Ordinal)];
+
     internal ReleaseFile PortableOutput(string rid, string version)
     {
         ReleaseBuild build = Source.Builds.Single();
-        ReleaseOutput output = build.Outputs.Single(item => item.Id == rid);
+        ReleaseOutput output = build.Outputs.SingleOrDefault(item => item.Id == rid) ??
+            throw new InvalidDataException("Undeclared portable GitHub Release output.");
         string extension = output.Kind == "portable-zip" ? "zip" : "tar.gz";
         string name = $"{AssetPrefix}-{version}-{rid}.{extension}";
         return new(build.Id, output.Id, output.Kind, name, version, name, 0, "");
@@ -108,7 +119,8 @@ internal static class ReleaseUnitCatalog
 
     internal static IEnumerable<GithubReleaseUnit> GithubReleaseUnits =>
         ByDefinition(GithubReleaseUnit.BuildDefinition)
-            .Concat(ByDefinition(GithubReleaseUnit.PortableDefinition)).Select(ToGithubRelease);
+            .Concat(ByDefinition(GithubReleaseUnit.PortableDefinition))
+            .Concat(ByDefinition(GithubReleaseUnit.WindowsZipDefinition)).Select(ToGithubRelease);
 
     internal static IEnumerable<BrowserStoreUnit> BrowserStoreUnits =>
         ByDefinition("node/browser-extension-v1").Select(ToBrowserStore);
@@ -339,7 +351,7 @@ internal static class ReleaseUnitCatalog
             qual.Probe, decl);
     }
 
-    private static GithubReleaseUnit ToGithubRelease(ReleaseUnitDeclaration decl)
+    internal static GithubReleaseUnit ToGithubRelease(ReleaseUnitDeclaration decl)
     {
         ReleaseBuild build = decl.Builds.Single();
         if (build is
@@ -349,13 +361,31 @@ internal static class ReleaseUnitCatalog
             })
         {
             if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
-                build.Outputs.Length != GithubReleaseUnit.PortableRids.Length ||
-                GithubReleaseUnit.PortableRids.Any(rid => !build.Outputs.Any(output =>
-                    output.Id == rid && output.Role == "portable-package" &&
-                    output.Kind == GithubReleaseUnit.PortableKind(rid))))
+                build.Outputs.Length == 0 ||
+                build.Outputs.Any(output =>
+                    !GithubReleaseUnit.PortableRids.Contains(output.Id, StringComparer.Ordinal) ||
+                    output.Role != "portable-package" ||
+                    output.Kind != GithubReleaseUnit.PortableKind(output.Id)))
                 throw new InvalidDataException("Unsupported portable GitHub Release roster.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
                 build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);
+        }
+        if (build.Qualification is WindowsZipQualification zip &&
+            build.Definition == GithubReleaseUnit.WindowsZipDefinition)
+        {
+            if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
+                build.Outputs.Length != 4 || !build.Outputs.ToHashSet().SetEquals(
+                [
+                    new("win-x64", "portable-package", "portable-zip"),
+                    new("symbols", "debug-symbols", "symbols-zip"),
+                    new("package-checksum", "checksum", "package-sha256"),
+                    new("symbols-checksum", "checksum", "symbols-sha256"),
+                ]))
+                throw new InvalidDataException("Unsupported Windows portable ZIP roster.");
+            return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
+                build.EntryPoint, zip.AssetPrefix, zip.Executable, "", decl,
+                WindowsZip: new(zip.AssetPrefix, zip.Executable, zip.PackagingScript, zip.Payload,
+                    zip.SymbolNotices));
         }
         WindowsAssetsQualification qual = build.Qualification as WindowsAssetsQualification
             ?? throw new InvalidDataException("Missing GitHub Release qualification.");

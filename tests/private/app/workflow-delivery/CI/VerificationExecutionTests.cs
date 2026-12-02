@@ -6,6 +6,7 @@ namespace WorkflowDelivery.Tests.CI;
 [TestClass]
 public sealed class VerificationExecutionTests(TestContext context)
 {
+    private static readonly string[] PlannedSolverArgs = ["--solver-version", "test-version"];
     private static readonly string[] OracleRows = ["first|pass", "second|reject"];
 
     [TestMethod]
@@ -151,8 +152,173 @@ public sealed class VerificationExecutionTests(TestContext context)
             _ => Exited(exit, "Error: Invariant " + diagnostic + "\n"));
     }
 
+    [TestMethod]
+    [DataRow("complete", true, true)]
+    [DataRow("complete", false, true)]
+    [DataRow("short", false, false)]
+    [DataRow("extra", false, false)]
+    [DataRow("duplicate-test", false, false)]
+    [DataRow("duplicate-execution", false, false)]
+    [DataRow("skipped", false, false)]
+    [DataRow("counter-mismatch", false, false)]
+    [DataRow("missing-report", false, false)]
+    [DataRow("missing-binlog", false, false)]
+    [DataRow("restore-failure", true, false)]
+    public async Task NativeSubsetRequiresExactDistinctPassingRowsAndEvidence(
+        string observation, bool restore, bool passed)
+    {
+        const string project = "tests/Native.Tests.csproj";
+        const string fixture = "fixtures/Product.csproj";
+        const string filter = "TestCategory=NuGetNativePreparation&TestCategory=NuGetUnit:fixture";
+        string[] outputs = [NativeTestSubset.Report, NativeTestSubset.TestBinlog];
+        if (restore) outputs = [.. outputs, NativeTestSubset.RestoreBinlog];
+        var operation = new VerificationOperation(VerificationKind.NativeTestSubset,
+            "native-preparation", null, null, [], [], outputs,
+            NativeTest: new(project, filter, 2, restore ? fixture : null));
+        operation.Validate("windows-latest");
+        Assert.AreEqual("dotnet", Assert.ContainsSingle(operation.Tools()));
+        bool restored = false;
+        await VerifyAsync(operation, passed, command =>
+        {
+            Assert.AreEqual("dotnet", command.Executable);
+            string binaryLog = Assert.ContainsSingle(command.Arguments
+                .Where(argument => argument.StartsWith("-bl:", StringComparison.Ordinal)))[4..];
+            CollectionAssert.Contains(command.Arguments, "-p:RestoreLockedMode=true");
+            if (command.Arguments[0] == "restore")
+            {
+                Assert.IsTrue(restore);
+                Assert.AreEqual(Path.GetFullPath(fixture, command.Directory),
+                    command.Arguments[1]);
+                Assert.EndsWith(NativeTestSubset.RestoreBinlog, binaryLog);
+                restored = true;
+                if (observation == "restore-failure") return Exited(7);
+                File.WriteAllText(binaryLog, "restore log");
+                return Exited(0);
+            }
+            Assert.AreEqual(restore, restored, "The selected fixture restore must precede tests.");
+            string directory = Path.GetDirectoryName(binaryLog)!;
+            CollectionAssert.AreEqual(new[]
+            {
+                "test", "--project", Path.GetFullPath(project, command.Directory),
+                "-p:RestoreLockedMode=true", "--filter", filter, "--report-trx",
+                "--report-trx-filename", NativeTestSubset.Report, "--results-directory",
+                directory, "-bl:" + Path.Combine(directory, NativeTestSubset.TestBinlog),
+                "--minimum-expected-tests", "2"
+            }, command.Arguments);
+            if (observation != "missing-binlog") File.WriteAllText(binaryLog, "test log");
+            if (observation == "missing-report") return Exited(0);
+            int count = observation switch { "short" => 1, "extra" => 3, _ => 2 };
+            Guid firstTest = Guid.NewGuid();
+            Guid firstExecution = Guid.NewGuid();
+            string rows = string.Join("", Enumerable.Range(0, count).Select(i =>
+            {
+                Guid test = i == 0 || observation == "duplicate-test" ? firstTest : Guid.NewGuid();
+                Guid execution = i == 0 || observation == "duplicate-execution" ?
+                    firstExecution : Guid.NewGuid();
+                string outcome = i == 1 && observation == "skipped" ? "NotExecuted" : "Passed";
+                return $"""
+                    <UnitTestResult testId="{test}" executionId="{execution}" outcome="{outcome}" />
+                    """;
+            }));
+            int passedRows = observation is "counter-mismatch" or "skipped" ? count - 1 : count;
+            File.WriteAllText(Path.Combine(directory, NativeTestSubset.Report), $"""
+                <TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+                  <Results>{rows}</Results>
+                  <ResultSummary outcome="Completed">
+                    <Counters total="{count}" executed="{count}" passed="{passedRows}" />
+                  </ResultSummary>
+                </TestRun>
+                """);
+            return Exited(0);
+        }, "windows-latest");
+        Assert.AreEqual(restore, restored);
+    }
+
+    [TestMethod]
+    [DataRow("complete", true)]
+    [DataRow("missing-case", false)]
+    [DataRow("repeated-case", false)]
+    [DataRow("foreign-case", false)]
+    [DataRow("unknown-status", false)]
+    [DataRow("missing-report", false)]
+    [DataRow("nonzero-exit", false)]
+    public async Task Z3ExecutionRequiresExactPassingCaseEvidence(string observation, bool passed)
+    {
+        const string module = "src/sample/ProofFixture/proofs/z3/suite.py";
+        const string first = """{"id":"first","status":"passed"}""";
+        const string second = """{"id":"second","status":"passed"}""";
+        var operation = new VerificationOperation(VerificationKind.Z3Proof, "z3-proofs-linux",
+            module, null, [], ["first", "second"], ["verification-cases.json"]);
+        await VerifyAsync(operation, passed, command =>
+        {
+            Assert.AreEqual("uv", command.Executable);
+            Assert.AreEqual("1", command.Environment!["MISE_LOCKED"]);
+            Assert.AreEqual("0", command.Environment["MISE_EXEC_AUTO_INSTALL"]);
+            Assert.AreEqual("never", command.Environment["UV_PYTHON_DOWNLOADS"]);
+            string[] args = command.Arguments;
+            int reportOption = Array.IndexOf(args, "--report");
+            Assert.IsGreaterThanOrEqualTo(0, reportOption);
+            int reportIndex = reportOption + 1;
+            string reportPath = args[reportIndex];
+            Assert.IsTrue(Path.IsPathFullyQualified(reportPath));
+            Assert.AreEqual("verification-cases.json", Path.GetFileName(reportPath));
+            CollectionAssert.AreEqual(new[]
+            {
+                "run", "--isolated", "--locked", "--only-group", "z3", "--python",
+                "test-version", "--", "python", "-I",
+                Path.GetFullPath("eng/scripts/z3_proofs.py", command.Directory), "run", module,
+            }, args[..reportOption]);
+            CollectionAssert.AreEqual(PlannedSolverArgs, args[(reportIndex + 1)..]);
+            string? report = observation switch
+            {
+                "missing-case" => $"[{first}]",
+                "repeated-case" => $"[{first},{first}]",
+                "foreign-case" => $$"""[{{first}},{"id":"foreign","status":"passed"}]""",
+                "unknown-status" => $$"""[{{first}},{"id":"second","status":"unknown"}]""",
+                "missing-report" => null,
+                _ => $"[{first},{second}]",
+            };
+            if (report is not null) File.WriteAllText(reportPath, report);
+            return Exited(observation == "nonzero-exit" ? 1 : 0);
+        });
+    }
+
+    [TestMethod]
+    public async Task Z3ExecutionRejectsMismatchedToolBeforeInvokingProof()
+    {
+        using var files = new CiCallerState();
+        const string module = "src/sample/ProofFixture/proofs/z3/suite.py";
+        var operation = new VerificationOperation(VerificationKind.Z3Proof, "z3-proofs-linux",
+            module, null, [], ["first"], ["verification-cases.json"]);
+        var tools = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["python"] = "3.14.10",
+            ["uv"] = "0.13.10",
+            ["z3-solver"] = "5.4.1.0",
+        };
+        var key = new CheckKey("z3:src/sample/ProofFixture", "z3-proof", "linux");
+        var work = new CheckSpec(key, tools, "ubuntu-latest", true, [],
+            Verification: operation);
+        CiPlan plan = new(CiCallerState.Foreign, CiCallerState.Candidate, "verification-fixture",
+            [new(work, ["fixture"], [], [CheckOrigin.Preset])]);
+
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => VerificationExecution.RunAsync(files.Make("checkout"), files.Make("diagnostics"),
+                plan, [], tools, context.CancellationToken, (command, _) =>
+                {
+                    Assert.AreEqual("mise", command.Executable);
+                    return Task.FromResult(command.Arguments switch
+                    {
+                        ["current", "python"] => Exited(0, "3.14.10"),
+                        ["current", "uv"] => Exited(0, "0.13.9"),
+                        _ => throw new AssertFailedException("Unexpected command: " + command),
+                    });
+                }));
+        Assert.Contains("Verification tool uv differs from planned 0.13.10", failure.Message);
+    }
+
     private async Task VerifyAsync(VerificationOperation operation, bool passed,
-        Func<NativeCommand, NativeCommandResult> observe)
+        Func<NativeCommand, NativeCommandResult> observe, string runner = "ubuntu-latest")
     {
         using var files = new CiCallerState();
         files.Make("checkout/eng/scripts");
@@ -163,8 +329,8 @@ public sealed class VerificationExecutionTests(TestContext context)
         }
         var dimensions = operation.Tools().ToDictionary(tool => tool, _ => "test-version",
             StringComparer.Ordinal);
-        var key = new CheckKey("verified-app", "verification", "linux");
-        var work = new CheckSpec(key, dimensions, "ubuntu-latest", true, [],
+        var key = new CheckKey("verified-app", "verification", runner);
+        var work = new CheckSpec(key, dimensions, runner, true, [],
             Verification: operation);
         CiPlan plan = new(CiCallerState.Foreign, CiCallerState.Candidate, "verification-fixture",
             [new(work, ["fixture"], [], [CheckOrigin.Preset])]);

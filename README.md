@@ -58,9 +58,8 @@ for existing analyzer exceptions, build-property ownership and their consumers.
 
 ## GitHub Copilot Telegram notifications
 
-The [Telegram notification project](src/private/app/vscode-copilot-telegram-hook/README.md)
-owns supported host integration, installation, secret storage, session identity
-and notification behavior. Use its project documentation for current instructions.
+See the [Copilot Telegram notification tool](src/public/app/vscode-copilot-telegram-hook/README.md)
+for downloads, supported integrations, and installation instructions.
 
 [asciidoctor-upstream]: https://github.com/hcoona/asciidoctor-latexmath
 [asciidoctor-commit]: https://github.com/hcoona/asciidoctor-latexmath/commit/514d685558dc1c8215d0b1e42ff5ea2762ecd3b2

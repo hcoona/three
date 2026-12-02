@@ -25,6 +25,14 @@ def locked_version(root: Path, tool: str) -> str:
         source = "global.json sdk.version"
         sdk = json.loads((root / "global.json").read_text(encoding="utf-8"))
         versions = {sdk.get("sdk", {}).get("version")}
+    elif tool == "z3-solver":
+        source = "uv.lock z3-solver package"
+        lock = tomllib.loads((root / "uv.lock").read_text(encoding="utf-8"))
+        versions = {
+            package.get("version")
+            for package in lock["package"]
+            if package["name"] == tool
+        }
     else:
         profile = tool == "dotnet-frameworks"
         path = (

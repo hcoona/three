@@ -9,7 +9,7 @@ namespace PhiFailureDetector.Internal;
 
 /// <summary>
 /// Pure, stateless floating-point evaluators for the <c>phi</c> accrual failure
-/// detector survival functions verified in <c>scripts/verify_formal_spec.py</c>.
+/// detector survival functions verified in <c>proofs/z3/suite.py</c>.
 /// </summary>
 internal static class PhiMath
 {

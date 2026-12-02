@@ -127,7 +127,7 @@ WindowSnapshot(fSeq, bAggSeq) ==
 \*   and epoch-scoped finite-horizon liveness). It does NOT evaluate transcendental
 \*   IEEE-754 floating-point exp/log10; floating-point range safety, softplus tail
 \*   stability, post-outlier Float64 precision, and threshold-crossing bounds are
-\*   verified separately in Z3 (scripts/verify_formal_spec.py).
+\*   verified separately in Z3 (proofs/z3/suite.py).
 SuspectedFromSnapshot(mon, cnt, totalSum, varNum, elapsed) ==
     IF ~mon THEN FALSE
     ELSE IF cnt = 0 THEN elapsed > BootstrapMean

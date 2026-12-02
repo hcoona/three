@@ -121,6 +121,7 @@ internal sealed class PythonRepositoryReader
             target => ("pytest:" + target.Target, target.Member ?? ".")).Concat(packages.Select(
                 package => (package.Id, package.Directory))), token,
             native.Projects.Select(member => (member.Directory, member.Directory)));
+        verification = await Z3ProofReader.BindAsync(checkout, verification, token);
         PythonInputBinding[] inputs = [.. PythonInputConsumers.Map(checkout.Revision,
             checkout.Root, native.Projects, native.Passive, versions.ToArray(), quality,
             native.ConfigurationInputs), .. PythonRepositoryInputs.Map(checkout.Revision,

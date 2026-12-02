@@ -383,22 +383,25 @@ The Workflow Delivery test project's native MTP configuration excludes the
 `NuGetNativePreparation` and `NuGetNativeScenarios` categories by default, and
 the `GithubReleaseNativePreparation` category that the
 [GitHub Release integration](github-release.md#caller) owns.
-The Windows `NuGet native preparation (Windows)` CI job owns the preparation
-rows (real preparation, original package and clean consumer): two smoke rows and
-one row per registered library. Each row carries a `NuGetUnit:<unit>` category.
-Scope selection attributes a preparation input inside exactly one registered
-unit's roots (its project directory, the smoke fixture product, or the
-`Memoization.Generators` / `Nanopass.Generators` companion directories) to that
-unit, including an inherited input such as its `version.json`.
-A change under another fixture product selects only the smoke unit, and only
-when the smoke fixture consumes it. Any other consumed preparation input selects
-every unit. This covers Workflow Delivery source, and Workflow Delivery tests
-outside the fixture products, except the inert control `docs/` subtree and
-`README.md`. It also covers inherited .NET and shared CI inputs outside any
-single unit's roots, and explicit full validation. The scope job emits the
-native MTP filter, which always requires the `NuGetNativePreparation` category,
-and the exact selected row count; the job passes them to `--filter` and
-`--minimum-expected-tests`. Validate requires its result. Same-input .NET
+The adopted verification plan owns one required `NativeTestSubset` check per
+declared NuGet release unit. Each check runs on Windows in the
+`nuget-native-preparation-windows` producer, selecting the native MTP
+`NuGetNativePreparation` and `NuGetUnit:<unit>` categories. It requires a
+complete passing TRX with exactly two tests for the smoke unit and exactly one
+for each library unit; missing, skipped, extra or failed tests cannot pass. The
+checks exercise real preparation, the original package and a clean consumer.
+The producer restores the smoke product with locked dependencies before running
+the selected checks. Its named `nuget-native-preparation-windows` artifact
+retains diagnostics for 30 days, including available evidence on failure.
+
+Each check declares its native projects and consumed preparation inputs. The
+native project graph selects checks affected by project and inherited inputs;
+declared shared inputs select every affected unit, including Workflow Delivery
+source and tests, shared CI and tooling inputs. Unit-specific inputs include the
+product project and its companion generator projects where applicable. The
+adopted plan binds selection and execution to the candidate, and the existing
+verification result join and Validate enforce every selected check. The former
+retained NuGet preparation job and its scope filter are removed. Same-input .NET
 reproducibility was established once ([Issue #948](https://github.com/hcoona/three/issues/948),
 [PR #952](https://github.com/hcoona/three/pull/952)); by owner decision it is build-infrastructure behavior, not
 per-PR evidence. The Windows reproducibility workflow runs the three
@@ -411,8 +414,9 @@ Its run ID, source commit
 and 30-day artifact are the evidence carrier; no additional record is needed.
 The triggering PR's author, then the repository owner, owns a failed `main`
 run. Skipped intermediate `main` commits are acceptable because the next run
-covers the newer state; dispatch with `ref` can target a specific commit. Both
-Windows jobs retain original archives, DLLs, separate native portable PDBs,
+covers the newer state; dispatch with `ref` can target a specific commit. The
+adopted producer and reproducibility workflow retain original archives, DLLs,
+separate native portable PDBs,
 debug paths, TRX attachments and binlogs. `IncludeSymbols=false` does not
 promise a PDB inside the package. A run qualifies only its own source.
 Both override the default through MTP's ordinary command-line filter. Explicit

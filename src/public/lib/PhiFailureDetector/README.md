@@ -38,7 +38,7 @@ $10^{-12.2}$):
   seconds avoids subtracting squared sums, preventing 64-bit integer tick-squaring
   overflow, low-jitter cancellation, and post-outlier variance collapse upon eviction.
 - **Formal Specification & Verification**: Backed by Z3 real-arithmetic / IEEE-754
-  `Float64` proofs ([`scripts/verify_formal_spec.py`](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/scripts/verify_formal_spec.py)), a
+  `Float64` proofs ([`proofs/z3/suite.py`](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/proofs/z3/suite.py)), a
   TLC-checked TLA+ state-machine & concurrency model
   ([`docs/models/PhiAccrualFailureDetector.tla`](https://github.com/hcoona/three/blob/main/src/public/lib/PhiFailureDetector/docs/models/PhiAccrualFailureDetector.tla)),
   and `CsCheck` property-based tests.

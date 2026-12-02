@@ -9,6 +9,7 @@ using WorkflowDelivery.Destinations;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
+using WorkflowDelivery.Repository;
 using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 
 namespace WorkflowDelivery.Tests.Release;
@@ -17,7 +18,7 @@ namespace WorkflowDelivery.Tests.Release;
 // controlled native toolchain, then observation, publication and readback against a
 // controlled GitHub that keeps tags, releases and asset bytes.
 [TestClass]
-public sealed class GithubReleaseTests(TestContext context)
+public sealed partial class GithubReleaseTests(TestContext context)
 {
     private const string Revision = "0123456789abcdef0123456789abcdef01234567";
     private const string Version = "2.0.0-beta.5";
@@ -1355,6 +1356,58 @@ public sealed class GithubReleaseTests(TestContext context)
     private static string Name(string kind) =>
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
 
+    [TestMethod]
+    public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        ReleaseSubject subject = Subject(false) with
+        {
+            Unit = unit.Id,
+            Declaration = unit.Declaration,
+            SelectedRef = "refs/heads/main",
+        };
+        ReleaseBuild build = unit.Source.Builds.Single();
+        string digest = Convert.ToHexStringLower(SHA256.HashData(Portable));
+        ReleaseFile[] originals = [.. build.Outputs.Select(output =>
+        {
+            string name = unit.WindowsZip!.Asset(output.Kind, Version);
+            return new ReleaseFile(build.Id, output.Id, output.Kind, name, Version,
+                "originals/" + name, Portable.LongLength, digest);
+        })];
+        ReleasePreparationResult baseline = Preparation(false);
+        string[] checks = GithubReleasePreparation.ZipChecks;
+        var preparation = baseline with
+        {
+            Prepared = new(subject, originals, checks,
+                [.. checks.Select(id => new ReleaseCheck(id, ReleaseCheckStatus.Passed))]),
+            Native = new(baseline.Native)
+            {
+                ["name"] = unit.Id,
+                ["tag"] = GithubReleaseUnit.Tag(subject, Version),
+            },
+        };
+        ReleaseAdapters.GithubRelease.ValidatePreparation(preparation);
+        GithubReleaseTarget target = DestinationBindings.GithubRelease(preparation.Prepared);
+        Assert.IsTrue(target.RequireReleaseBodyMatch);
+        foreach (ReleaseFile original in originals)
+        {
+            Assert.Contains(original.Name, target.ReleaseNotes!);
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+                {
+                    Prepared = preparation.Prepared with
+                    {
+                        Files = originals.Where(file => file != original).ToArray(),
+                    },
+                }));
+        }
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+            {
+                Native = new(preparation.Native) { ["public-release"] = "false" },
+            }));
+    }
+
     private static ReleasePreparationResult Preparation(bool official)
     {
         ReleaseFile File(string output, string kind, byte[] bytes, string path) =>
@@ -1424,7 +1477,33 @@ public sealed class GithubReleaseTests(TestContext context)
         internal IReadOnlyCollection<string> Tags => tags.Keys;
         private readonly ScriptedHttpHandler handler;
 
-        internal FakeGithub() => handler = new((request, _, token) => RespondAsync(request, token));
+        internal sealed record Snapshot(long Next, Dictionary<string, string> Tags,
+            Hosted[] Releases);
+        internal List<CapturedWrite> CapturedWrites { get; } = [];
+
+        internal void Restore(Snapshot state)
+        {
+            next = state.Next;
+            foreach (var pair in state.Tags) tags.Add(pair.Key, pair.Value);
+            foreach (Hosted release in state.Releases) releases.Add(release.Tag, release);
+        }
+
+        internal Snapshot Save() => new(next, tags, [.. releases.Values]);
+
+        internal FakeGithub() => handler = new(async (request, _, token) =>
+        {
+            HttpResponseMessage response = await RespondAsync(request, token);
+            if (request.Method == HttpMethod.Post)
+            {
+                string action = request.RequestUri!.Host == "uploads.github.com" ?
+                    "upload" : "create";
+                string target = action == "upload" ?
+                    Uri.UnescapeDataString(request.RequestUri.Query["?name=".Length..]) :
+                    Release?.Tag ?? "";
+                CapturedWrites.Add(new("anchor", action, target, response.IsSuccessStatusCode));
+            }
+            return response;
+        });
 
         internal IReadOnlyList<ScriptedHttpHandler.Request> Requests => handler.Requests;
 

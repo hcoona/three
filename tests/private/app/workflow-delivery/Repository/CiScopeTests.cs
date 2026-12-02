@@ -541,109 +541,16 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
-    [DataRow("src/private/app/workflow-delivery/Release/NuGetPreparation.cs", true)]
-    [DataRow("tests/private/app/workflow-delivery/Release/NuGetPreparationNativeTests.cs", true)]
-    [DataRow("tests/private/app/workflow-delivery/fixtures/products/" +
-        "hcoona-release-smoke-github-packages/Smoke.cs", true)]
-    [DataRow("tests/private/app/workflow-delivery/fixtures/products/Directory.Build.props",
-        true)]
-    [DataRow("tests/private/app/workflow-delivery/fixtures/products/shared.cs", false)]
-    [DataRow("tests/private/app/workflow-delivery/fixtures/products/" +
-        "hcoona-release-smoke-ruby/.gitattributes", false)]
-    [DataRow("src/private/Directory.Build.targets", true)]
-    // Line endings and the packed README of a registered NuGet product are package inputs.
-    [DataRow("src/public/.gitattributes", true)]
-    [DataRow("src/public/lib/CircularList/CircularList.cs", true)]
-    [DataRow("src/public/lib/WebHdfs.Extensions.FileProviders/" +
-        "workflow-delivery.release-unit.yml", true)]
-    [DataRow("src/public/lib/Memoization.Generators/MemoizationGenerator.cs", true)]
-    [DataRow("src/public/lib/CircularList/README.md", true)]
-    [DataRow("src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/App.xaml.cs", false)]
-    [DataRow("src/public/lib/nbgv-python/nbgv.py", false)]
-    [DataRow("global.json", true)]
-    [DataRow("eng/dotnet-frameworks/mise.toml", true)]
-    [DataRow("eng/dotnet-frameworks/mise.lock", true)]
-    [DataRow("stylecop.json", true)]
-    [DataRow(".github/workflows/ci.yml", true)]
-    [DataRow(CiScope.SkippedTestSummary, true)]
-    [DataRow("pyproject.toml", false)]
-    [DataRow("docs/README.md", false)]
-    [DataRow("src/private/app/workflow-delivery/README.md", false)]
-    [DataRow("src/private/app/workflow-delivery/docs/requirements.md", false)]
-    [DataRow("src/private/app/workflow-delivery/docs/integration/dotnet.md", false)]
-    [DataRow("src/private/app/workflow-delivery/Native/Ruby/README.md", true)]
-    [DataRow("src/private/app/workflow-delivery/Native/x.cs", true)]
-    [DataRow("tests/private/app/workflow-delivery/docs/notes.md", true)]
-    [DataRow("eng/native-resource.json", true)]
-    public void NuGetNativePreparationFollowsItsManagedAndProductInputs(string path,
-        bool selected)
-    {
-        Assert.AreEqual(selected, CiScope.Select([path], Comparison(path), false,
-            ["eng/native-resource.json"]).NuGetNativePreparation);
-        Assert.IsTrue(CiScope.Select([], Comparison(), true, []).NuGetNativePreparation);
-    }
-
-    [TestMethod]
-    [DataRow("src/public/lib/CircularList/CircularList.cs", "circular-list")]
-    [DataRow("src/public/lib/Memoization.Generators/MemoizationGenerator.cs", "memoization")]
-    [DataRow("src/public/lib/Nanopass.Generators/NanopassGenerator.cs", "nanopass")]
-    [DataRow("src/public/lib/CircularList/CircularList.cs|src/public/lib/Hjg.Pngcs/PngReader.cs",
-        "circular-list|hjg-pngcs")]
-    [DataRow("tests/private/app/workflow-delivery/fixtures/products/" +
-        "hcoona-release-smoke-github-packages/Program.cs", "hcoona-release-smoke-github-packages")]
-    [DataRow("src/public/lib/CircularList/CircularList.cs|" +
-        "src/private/app/workflow-delivery/Native/x.cs", "*")]
-    [DataRow("src/public/lib/CircularList/CircularList.cs|" +
-        "tests/private/app/workflow-delivery/x.cs", "*")]
-    [DataRow("src/public/lib/CircularList/CircularList.cs|Directory.Packages.props", "*")]
-    [DataRow("src/public/lib/Directory.Build.props", "*")]
-    [DataRow("stylecop.json", "*")]
-    public void NuGetNativePreparationSelectsOnlyTheChangedUnitsRows(string changed,
-        string units)
-    {
-        string[] paths = changed.Split('|');
-        string[] all = [.. ReleaseUnitCatalog.NuGetUnits.Select(unit => unit.Id)];
-        string[] expected = units == "*" ? all : units.Split('|');
-        string[] selected = CiScope.Select(paths, Comparison(paths), false, [])
-            .NuGetPreparationUnits;
-        CollectionAssert.AreEquivalent(expected, selected);
-        CollectionAssert.AreEquivalent(all, CiScope.Select([], Comparison(), true, [])
-            .NuGetPreparationUnits);
-        (string filter, int tests) = DotNetCiCaller.NuGetPreparationTests(selected);
-        Assert.AreEqual(expected.Sum(unit => unit == "hcoona-release-smoke-github-packages"
-            ? 2 : 1), tests);
-        Assert.AreEqual("TestCategory=NuGetNativePreparation" + (units == "*" ? "" :
-            "&(" + string.Join('|', expected.Select(unit => "TestCategory=NuGetUnit:" + unit)) +
-            ")"), filter);
-    }
-
-    [TestMethod]
-    public void NuGetNativePreparationSelectsUnitsImpactedThroughEvaluatedTransitiveGraphs()
-    {
-        // Only a transitive MSBuild-evaluated dependency (LeafHelper -> MidCompanion ->
-        // CircularList.csproj) changed; CiScope selects circular-list from the evaluated plan.
-        const string leafPath = "src/private/lib/LeafHelper/Helper.cs";
-        const string leafProj = "src/private/lib/LeafHelper/LeafHelper.csproj";
-        const string midProj = "src/private/lib/MidCompanion/MidCompanion.csproj";
-        const string nugetProj = "src/public/lib/CircularList/CircularList.csproj";
-        ProjectFacts[] graph =
-        [
-            CI.Scenario.Project(leafProj, directory: "src/private/lib/LeafHelper"),
-            CI.Scenario.Project(midProj, dependencies: [leafProj],
-                directory: "src/private/lib/MidCompanion"),
-            CI.Scenario.Project(nugetProj, dependencies: [midProj],
-                directory: "src/public/lib/CircularList"),
-        ];
-        CiPlan evaluatedPlan = CiPlanner.Plan(CI.Scenario.Request(graph, leafPath));
-        string[] impactedProjects = [.. evaluatedPlan.Checks.Select(c => c.Work.Key.Target)
-            .Distinct(StringComparer.Ordinal)];
-
-        Assert.AreEqual("circular-list", Assert.ContainsSingle(
-            CiScope.Select([leafPath], Comparison(leafPath), false, [], impactedProjects)
-                .NuGetPreparationUnits));
-    }
-
-    [TestMethod]
+    [DataRow("COPYING", true)]
+    [DataRow("COPYING.LESSER", true)]
+    [DataRow("LICENSES/LGPL-3.0-linking-exception.txt", true)]
+    [DataRow("COPYING.bak", false)]
+    [DataRow("LICENSES/LGPL-3.0-or-later.txt", false)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/README.md", true)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/" +
+        "THIRD-PARTY-NOTICES.header.txt", true)]
+    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/profiles/" +
+        "visual-studio-legacy-wam.json", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/script/Setup.iss", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/App.xaml.cs",
         true)]
@@ -666,6 +573,26 @@ public sealed class CiScopeTests
         Assert.AreEqual(selected, CiScope.Select([path], Comparison(path), false,
             ["eng/native-resource.json"]).GithubReleaseNativePreparation);
         Assert.IsTrue(CiScope.Select([], Comparison(), true, []).GithubReleaseNativePreparation);
+    }
+
+    [TestMethod]
+    [DataRow("COPYING", true)]
+    [DataRow("COPYING.bak", false)]
+    public void GithubReleaseRepositoryInputsBindOnlyDeclaredCoordinates(string path,
+        bool declared)
+    {
+        const string declaration = "src/public/app/azureauth-unofficial/" +
+            "workflow-delivery.release-unit.yml";
+        ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(
+            Revision(path, declaration), [path], [], [], [], []));
+        ScopeResponsibility[] checks = row.Reasons.Where(reason =>
+            reason.Owner == "github-release").ToArray();
+        Assert.HasCount(declared ? 1 : 0, checks);
+        if (declared)
+        {
+            Assert.AreEqual(declaration, checks[0].Target);
+            CollectionAssert.AreEqual(new[] { path, declaration }, checks[0].Sources);
+        }
     }
 
     [TestMethod]
@@ -788,8 +715,7 @@ public sealed class CiScopeTests
         Assert.AreEqual(python, row.Reasons.Any(reason => reason.Owner == "python"), rows);
         Assert.AreEqual(python ? 2 : 1, row.Reasons.Length, rows);
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
-        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly ||
-            jobs.NuGetNativePreparation);
+        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly);
     }
 
     [TestMethod]
@@ -820,7 +746,7 @@ public sealed class CiScopeTests
         // The shell rule adds no retained job; only the existing Python input selects AzureAuth.
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
         Assert.AreEqual(python, jobs.AzureAuth, rows);
-        Assert.IsFalse(jobs.Mise || jobs.Scholarly || jobs.NuGetNativePreparation);
+        Assert.IsFalse(jobs.Mise || jobs.Scholarly);
     }
 
     // The .NET test jobs run the skipped-test summary; no Python test reads it, and a Python
@@ -877,8 +803,7 @@ public sealed class CiScopeTests
         Assert.AreEqual("native-hk-python-lint", reason.Rule);
         CollectionAssert.AreEquivalent(WorkflowLintSources, reason.Sources);
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
-        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly ||
-            jobs.NuGetNativePreparation);
+        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly);
     }
 
     [TestMethod]

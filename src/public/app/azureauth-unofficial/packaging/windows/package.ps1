@@ -175,15 +175,22 @@ try {
 
     # Third-party notices: the fixed header, then the .NET runtime notices from the
     # ILCompiler runtime package that the lock file pins.
-    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json
-    $ilc = $lock.dependencies.'net10.0-windows7.0/win-x64'.'runtime.win-x64.Microsoft.DotNet.ILCompiler'.resolved
+    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json -AsHashtable
+    $ilcPackage = 'runtime.win-x64.Microsoft.DotNet.ILCompiler'
+    $ilcEntries = @($lock.dependencies.GetEnumerator() | Where-Object {
+            $_.Key -like '*/win-x64' -and $_.Value.ContainsKey($ilcPackage)
+        })
+    if ($ilcEntries.Count -ne 1) { Fail "expected one win-x64 ILCompiler lock entry, found $($ilcEntries.Count)." }
+    $ilc = $ilcEntries[0].Value[$ilcPackage]['resolved']
+    if (-not $ilc) { Fail 'win-x64 ILCompiler lock entry has no resolved version.' }
     $packages = $env:NUGET_PACKAGES
     if (-not $packages) {
         $packages = ((dotnet nuget locals global-packages --list) -replace '^global-packages:\s*', '').Trim()
     }
-    $runtimeNotices = Join-Path $packages "runtime.win-x64.microsoft.dotnet.ilcompiler\$ilc\THIRD-PARTY-NOTICES.TXT"
+    $runtimeNotices = Join-Path $packages "$($ilcPackage.ToLowerInvariant())\$ilc\THIRD-PARTY-NOTICES.TXT"
     if (-not (Test-Path -LiteralPath $runtimeNotices)) { Fail "runtime notices not found: $runtimeNotices" }
-    $notices = (Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.header.txt')) +
+    $header = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'THIRD-PARTY-NOTICES.header.txt')
+    $notices = $header.Replace('@RUNTIME_VERSION@', $ilc) +
     (Get-Content -Raw -LiteralPath $runtimeNotices)
     Write-LfText $notices (Join-Path $stage 'THIRD-PARTY-NOTICES.txt')
 
@@ -206,11 +213,34 @@ try {
         Copy-Item -LiteralPath (Join-Path $stage $name) -Destination $symbolsStage
     }
 
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+    function Write-DeterministicZip([string] $Source, [string] $Destination) {
+        [string[]] $names = @(Get-ChildItem -LiteralPath $Source -Recurse -File | ForEach-Object {
+                [IO.Path]::GetRelativePath($Source, $_.FullName).Replace('\', '/') })
+        [Array]::Sort($names, [StringComparer]::Ordinal)
+        $time = [DateTimeOffset]::new(1980, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+        $archive = [IO.Compression.ZipFile]::Open($Destination, [IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($name in $names) {
+                $entry = $archive.CreateEntry($name, [IO.Compression.CompressionLevel]::Optimal)
+                $entry.LastWriteTime = $time
+                $sourcePath = Join-Path $Source $name
+                $inputStream = [IO.File]::OpenRead($sourcePath)
+                try {
+                    $outputStream = $entry.Open()
+                    try { $inputStream.CopyTo($outputStream) }
+                    finally { $outputStream.Dispose() }
+                }
+                finally { $inputStream.Dispose() }
+            }
+        }
+        finally { $archive.Dispose() }
+    }
+
+    Write-DeterministicZip $stage $zip
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText("$zip.sha256", "$hash  $packageName.zip`n", [Text.UTF8Encoding]::new($false))
 
-    Compress-Archive -Path (Join-Path $symbolsStage '*') -DestinationPath $symbolsZip -CompressionLevel Optimal
+    Write-DeterministicZip $symbolsStage $symbolsZip
     $symbolsHash = (Get-FileHash -LiteralPath $symbolsZip -Algorithm SHA256).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText("$symbolsZip.sha256", "$symbolsHash  $packageName-symbols.zip`n",
         [Text.UTF8Encoding]::new($false))

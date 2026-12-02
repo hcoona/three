@@ -196,6 +196,41 @@ six primary profiles and their `AnchorProfileFor` descriptors):
    forces `clearance = "unresolved"` (even if `verify` lost the Run 1 receipt)
    and blocks before `isolated-pub-primary` rather than double-submitting.
 
+### Replaying serialized release job boundaries
+
+The required `ReleaseBoundaryTraceReplay` check captures a controlled Official
+Chrome Web Store release with a GitHub Release anchor. Each job runs the
+release CLI in a fresh process. Preparation supplies fixture bytes through the
+existing test override. The CLI writes its ordinary envelopes. The two fake
+HTTP destinations retain their state across jobs and record issued writes.
+The verifier receives its own transferred copies of the available receipts.
+
+The [replay driver](../../verification/release/replay.py)
+checks four histories. Ordinary publication writes both destinations. A store
+refresh already reporting acceptance leaves the primary untouched. Losing the
+anchor receipt after upload gives an unknown result. After a container is
+created and the asset upload fails, a second run reproduces the original bytes,
+skips the satisfied primary and uploads the missing anchor asset.
+
+[CompositionTrace](models/CompositionTrace.tla) matches the ordered jobs,
+receipt delivery, refreshed state, effects, final readback and folded outcome
+against `OfficialAnchorComposition.Next`. Each observed receipt must satisfy the model's
+concrete publisher law for the refreshed missing operations before matching
+the quotient over issued and acknowledged operations. The Chrome upload and
+publish calls implement one model operation. [SinglePortTrace](models/SinglePortTrace.tla)
+also checks each run's primary receipt against `ReleaseComponentProtocol.Next`,
+including the internal publisher steps. TLC must reach the last observed
+frame for each positive trace. A cross-subject receipt, a reordered gate and a container creation
+after the refresh already found that container must be unreachable. A missing or truncated required observation produces an
+incomplete-evidence result before model checking.
+
+Run the [verification entry point](../../verification/release/verify.sh)
+with a fresh absolute evidence directory from a checkout with the pinned .NET
+and TLC tools. It retains the raw envelopes, original bytes, fake destination
+operations, projected frames and TLC logs. These cases exercise local process
+and serialization boundaries with simulated artifact transfer. Hosted artifact
+transport, cloud credentials and live store behavior require separate evidence.
+
 ## Self-contained left-port CI composition and two-level join
 
 In [`DeliveryPortAlgebra`](models/DeliveryPortAlgebra.tla), `ComposeCiPlan`

@@ -13,16 +13,16 @@ Delivery callers support a narrower set, which this table owns. The retired v1
 Official stack ([retired records](../validation/historical-readers.md#retired-records))
 is not an Official route.
 
-| Ecosystem       | Official destination | Implemented Official scope                                                                   |
-| --------------- | -------------------- | -------------------------------------------------------------------------------------------- |
-| Python          | PyPI                 | Smoke unit and `nbgv-python`; live publication only from `refs/heads/main`                   |
-| Ruby            | RubyGems.org         | Smoke unit and `asciidoctor-latexmath`; live publication only from `refs/heads/main`         |
-| npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                              |
-| NuGet           | nuget.org            | The nine library product units only; live publication only from `refs/heads/main`            |
-| GitHub Releases | GitHub release       | `image-occlusion-editor` and `cf-ddns-updater`; live publication only from `refs/heads/main` |
-| Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
-| Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
-| Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only |
+| Ecosystem       | Official destination | Implemented Official scope                                                                                                    |
+| --------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Python          | PyPI                 | Smoke unit and `nbgv-python`; live publication only from `refs/heads/main`                                                    |
+| Ruby            | RubyGems.org         | Smoke unit and `asciidoctor-latexmath`; live publication only from `refs/heads/main`                                          |
+| npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                                                               |
+| NuGet           | nuget.org            | The nine library product units only; live publication only from `refs/heads/main`                                             |
+| GitHub Releases | GitHub release       | `image-occlusion-editor`, `cf-ddns-updater`, and `vscode-copilot-telegram-hook`; live publication only from `refs/heads/main` |
+| Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                  |
+| Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                  |
+| Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                  |
 
 `ReleasePolicy.RequireEligible` is the one application ref check. Python, Ruby,
 GitHub Releases and the [browser stores](browser-store.md#caller-and-channel)
@@ -39,8 +39,9 @@ declared units, npm Official accepts only `hexo-renderer-asciidoc` live (leaving
 `hcoona-release-smoke-npm` as `official-dry-run` only), NuGet Official accepts
 only the library units [registered for the product
 recipe](dotnet.md#concrete-nuget-release-integration) (rejecting Buddy-only
-`hcoona-release-smoke-github-packages`), GitHub Releases accepts
-`image-occlusion-editor` and `cf-ddns-updater` ([GitHub Release integration](github-release.md)), and
+`hcoona-release-smoke-github-packages`), GitHub Releases admits `azureauth-unofficial` for Buddy only and
+`image-occlusion-editor`, `cf-ddns-updater`, and `vscode-copilot-telegram-hook`
+for Official ([GitHub Release integration](github-release.md)), and
 browser stores accept Buddy only as `buddy-dry-run`. Adding another Official ref
 or Ruby, Python, npm, NuGet or GitHub Releases Official unit, another NuGet
 Official destination, or another browser-extension product or store updates the

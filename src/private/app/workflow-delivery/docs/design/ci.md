@@ -65,7 +65,23 @@ or an oracle generation step. The work list still names each mandatory result.
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ModelCheck`          | Use the locked Java runtime and TLC or Alloy launcher on the selected Linux runner. Run the registered module and configuration or the Alloy module's commands.               | A positive TLC check completes successfully. A negative control produces its specified violation category and named property. Each required Alloy command gives its declared SAT or UNSAT expectation. A timeout, missing case or tool error fails the unit. |
 | `OracleConformance`   | Generate expected outcomes from the candidate model under locked TLC. Pass them to the registered C#, Python or JS/TS test subset on its native runner.                       | The real implementation produces matching outcomes for the required cases. Check the row identities and the executed native subset so an empty export, missing test or skipped comparison cannot pass.                                                       |
+| `NativeTestSubset`    | Run the declared native test project and subset on its selected runner.                                                                                                       | A complete passing TRX contains exactly the declared number of tests; skipped, missing, extra or failed tests fail the check.                                                                                                                                |
 | `BoundaryTraceReplay` | Invoke the registered project driver with locked TLC and its declared native runtime. Capture external observations, then replay them against the project's unmodified model. | Positive traces reach the final observation. Named controls must produce their designated rejection or incomplete classification. Required observer calibration must succeed. An incomplete positive trace or failed tool blocks qualification.              |
+
+The Linux `Z3Proof` operation uses the locked Python and uv versions to
+run the shared proof launcher with the isolated root Z3 dependency group.
+The plan includes the exact `z3-solver` distribution from the committed
+uv lock. The executor checks the installed solver version, successful
+process completion and a passing result for each original case ID. It
+retains command diagnostics and the case report with the partition.
+Missing, duplicate or unexpected cases, mismatched outcomes, timeouts and
+solver errors fail the suite. The existing required receipt join qualifies
+the selected suites on the candidate.
+
+The NuGet preparation checks use `NativeTestSubset` in the Windows
+`nuget-native-preparation-windows` producer. Its 30-day diagnostic artifact
+is collected alongside the adopted partition receipts; the original plan, join
+and Validate determine qualification.
 
 Each TLC model check can register a worker count from one through four. The
 default is one. The original plan binds the worker count for result collection.
@@ -172,7 +188,6 @@ prerequisites. The .NET rows show the
 | Node tests   | `node-tests`                        | Linux matrix   |
 | Python       | `python-tests`                      | Linux          |
 | Prep         | `native-preparation-tests`          | Linux          |
-| NuGet        | `nuget-native-preparation`          | Windows        |
 | GitHub       | `github-release-native-preparation` | Windows        |
 | Validate     | `validation`                        | Linux          |
 
@@ -195,13 +210,11 @@ sequenceDiagram
     participant NodeTests as Node tests
     participant Python
     participant Prep
-    participant NuGet
     participant Github as GitHub
     participant Validate
     Scope->>Scope: Build candidate control<br/>Read paired native facts<br/>Select work
     Scope->>Store: ci-scope
     Scope->>Store: ci-dotnet-plan
-    Scope-->>NuGet: nuget_native_preparation<br/>Applicability, row filter, count
     Scope-->>Github: github_release_native_preparation<br/>Applicability
     Scope-->>DotNet: dotnet_groups<br/>Planned tool groups
     par .NET
@@ -229,9 +242,6 @@ sequenceDiagram
         Store->>Prep: ci-scope,<br/>ci-dotnet-plan
         Prep->>Store: native-preparation-<br/>results
         Prep-->>Validate: job result
-    and NuGet preparation
-        NuGet->>Store: nuget-native-<br/>preparation-windows
-        NuGet-->>Validate: job result
     and GitHub preparation
         Github->>Store: github-release-native-<br/>preparation-windows
         Github-->>Validate: job result

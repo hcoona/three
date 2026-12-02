@@ -147,7 +147,11 @@ application must not claim isolation beyond that scope.
   implementation, native dependencies, shared build inputs or verification
   driver. Report the actual bounded result for each required check on the
   tested candidate. Incomplete evidence cannot satisfy a required comparison
-  or replay.
+  or replay. A project can also adopt solver proofs by committing a suite
+  under the repository proof convention. Discover each suite independently
+  of the product language, select its declared obligations on changes to
+  proof inputs or the locked proof toolchain, and require every named
+  outcome on the candidate.
 
 ### Release Delivery
 

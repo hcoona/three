@@ -164,7 +164,11 @@ scheduler or cache layer.
 
 #### Planning adopted verification
 
-A project opts in by naming a versioned preset in its nearest
+Committing a [Z3 proof suite](../../../../docs/engineering/workspaces.md#z3-proof-suites)
+opts it into Python verification planning. The project directory and its
+declared proof cases determine the required check without a preset registration.
+
+For registered checks, a project opts in by naming a versioned preset in its nearest
 `workflow-delivery.quality.yml` entry for the owning ecosystem. Both Git
 endpoints resolve that name against the application-owned registrations under
 `Repository/verification-presets/<ecosystem>/<name>.json`. The
@@ -330,12 +334,11 @@ comparison. A fresh registry observation runs in a separate read-only
 verification job. A successful upload alone cannot satisfy
 the request.
 
-The Windows `NuGet native preparation (Windows)` CI job and the
+The adopted Windows `nuget-native-preparation-windows` producer runs one
+`NativeTestSubset` check per selected NuGet unit; the separate
 [NuGet reproducibility workflow](../../../../.github/workflows/workflow-delivery-v3-nuget-reproducibility.yml)
-run the `NuGetNativePreparation` and `NuGetNativeScenarios` tests; the CI job
-runs only the selected units' preparation rows. Their row selection,
-triggers, evidence carrier, failure ownership and retained diagnostics are
-owned by the [native .NET CI group contract](docs/integration/dotnet.md#planning-execution-and-collection).
+runs `NuGetNativeScenarios`. The [native .NET CI group contract](docs/integration/dotnet.md#planning-execution-and-collection)
+owns selection, exact test counts and retained evidence.
 
 ### Ordinary Python Release
 
@@ -412,8 +415,8 @@ dotnet test --project tests/private/app/workflow-delivery/WorkflowDelivery.Tests
 ```
 
 The project's native MTP default excludes `NuGetNativePreparation`,
-`NuGetNativeScenarios` and `GithubReleaseNativePreparation`; the Windows jobs
-named above and in the
+`NuGetNativeScenarios` and `GithubReleaseNativePreparation`; the Windows producer and workflow
+named above and the Windows job in the
 [GitHub Release integration](docs/integration/github-release.md#caller) own
 them. It also excludes `PythonNativePreparation` and `PythonNativeContract`
 (which the Linux native-preparation job runs under
