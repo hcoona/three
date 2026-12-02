@@ -1809,9 +1809,32 @@ def test_renovate_compat_checks_locked_metadata_without_upgrading(workflow):
             "rule-typo",
             "renovate.json: packageRules[0].postUpgradeTasks.commands[0]",
         ),
+        (
+            "update-type-typo",
+            "renovate.json: major.postUpgradeTasks.commands[0]",
+        ),
+        (
+            "nested-manager-typo",
+            "renovate.json: npm.packageRules[0].postUpgradeTasks.commands[0]",
+        ),
+        (
+            "global-repository-typo",
+            (
+                ".github/renovate/global.cjs: repositories[0].group"
+                ".postUpgradeTasks.commands[0]"
+            ),
+        ),
         ("invalid-regex", ".github/renovate/global.cjs: allowedCommands[0]"),
     ],
-    ids=["allowed", "top-level-typo", "rule-typo", "invalid-regex"],
+    ids=[
+        "allowed",
+        "top-level-typo",
+        "rule-typo",
+        "update-type-typo",
+        "nested-manager-typo",
+        "global-repository-typo",
+        "invalid-regex",
+    ],
 )
 def test_renovate_validation_checks_declared_post_upgrade_commands(
     tmp_path, renovate_action, renovate_project, case, diagnostic
@@ -1825,15 +1848,42 @@ def test_renovate_validation_checks_declared_post_upgrade_commands(
     shutil.copyfile(REPO_ROOT / script.relative_to(tmp_path), script)
     cli = renovate_project / "renovate.cjs"
     cli.touch()
+    options = cli.parent / "config/options"
+    options.mkdir(parents=True)
+    (options / "index.js").write_text(
+        'export const getOptions = () => [{name: "postUpgradeTasks"}];'
+    )
+    (options / "scopes.js").write_text(
+        "export const getAllowedParents = () => "
+        '[".", "packageRules", "major", "npm", "group"];'
+    )
     validator = renovate_project / "validator.cjs"
     validator.write_text("console.log(JSON.stringify(process.argv.slice(2)));")
 
     top = "printf typo" if case == "top-level-typo" else "printf allowed"
     rule = "printf typo" if case == "rule-typo" else "printf allowed"
+    major = "printf typo" if case == "update-type-typo" else "printf allowed"
+    nested = (
+        "printf typo" if case == "nested-manager-typo" else "printf allowed"
+    )
     (tmp_path / "renovate.json").write_text(
         json.dumps(
             {
                 "postUpgradeTasks": {"commands": [top]},
+                "major": {"postUpgradeTasks": {"commands": [major]}},
+                "npm": {
+                    "packageRules": [
+                        {
+                            "matchDepNames": ["demo"],
+                            "postUpgradeTasks": {"commands": [nested]},
+                        }
+                    ]
+                },
+                "prBodyDefinitions": {
+                    "major": {
+                        "postUpgradeTasks": {"commands": ["printf data-only"]}
+                    }
+                },
                 "packageRules": [
                     {
                         "matchManagers": ["npm"],
@@ -1848,7 +1898,22 @@ def test_renovate_validation_checks_declared_post_upgrade_commands(
     global_config = tmp_path / ".github/renovate/global.cjs"
     global_config.parent.mkdir(parents=True)
     pattern = "[" if case == "invalid-regex" else "^printf (?<arg>allowed)$"
-    exported = json.dumps({"allowedCommands": [pattern]})
+    global_command = (
+        "printf typo" if case == "global-repository-typo" else "printf allowed"
+    )
+    exported = json.dumps(
+        {
+            "allowedCommands": [pattern],
+            "repositories": [
+                {
+                    "repository": "example/repo",
+                    "group": {
+                        "postUpgradeTasks": {"commands": [global_command]}
+                    },
+                }
+            ],
+        }
+    )
     global_config.write_text(f"module.exports = () => ({exported});")
 
     step = next(
@@ -1873,7 +1938,12 @@ def test_renovate_validation_checks_declared_post_upgrade_commands(
     ]
     if diagnostic is None:
         assert result.returncode == 0, result.stderr
+        assert (
+            "packageRules[0].postUpgradeTasks.commands[1]: Renovate checks"
+            in result.stderr
+        )
         assert "expanded value at runtime" in result.stderr
+        assert "data-only" not in result.stderr
     else:
         assert result.returncode != 0
         assert diagnostic in result.stderr

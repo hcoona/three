@@ -4,7 +4,22 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [cliEntry, repositoryPath, globalPath] = process.argv.slice(2);
-const requireFromRenovate = createRequire(resolve(cliEntry));
+const cliUrl = pathToFileURL(resolve(cliEntry));
+const requireFromRenovate = createRequire(cliUrl);
+const { getOptions } = await import(new URL('./config/options/index.js', cliUrl));
+const { getAllowedParents } = await import(new URL('./config/options/scopes.js', cliUrl));
+const taskOption = getOptions().find((option) => option.name === 'postUpgradeTasks');
+const taskParents = taskOption && getAllowedParents(taskOption);
+if (!taskParents?.includes('.') || !taskParents.includes('packageRules')) {
+  throw new Error('Unexpected postUpgradeTasks scopes in the locked Renovate CLI.');
+}
+
+// These global options contain complete repo configs. Other objects such as
+// customDatasources and manager-specific data are not configuration scopes.
+const configObjects = new Set(taskParents.filter((parent) => parent !== '.'));
+configObjects.add('force');
+configObjects.add('onboardingConfig');
+const configArrays = new Set(['packageRules', 'repositories']);
 
 // Renovate uses the installed RE2 addon when available and RegExp otherwise.
 let Regex = RegExp;
@@ -44,12 +59,22 @@ function checkCommands(config, location) {
   }
 }
 
-for (const [config, location] of [
-  [globalConfig, globalPath],
-  [repositoryConfig, repositoryPath],
-]) {
+function checkConfig(config, file, scope = '') {
+  const location = scope ? `${file}: ${scope}` : file;
   checkCommands(config, location);
-  for (const [index, rule] of (config.packageRules ?? []).entries()) {
-    checkCommands(rule, `${location}: packageRules[${index}]`);
+  for (const [key, value] of Object.entries(config)) {
+    const child = scope ? `${scope}.${key}` : key;
+    if (configArrays.has(key) && Array.isArray(value)) {
+      for (const [index, item] of value.entries()) {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          checkConfig(item, file, `${child}[${index}]`);
+        }
+      }
+    } else if (configObjects.has(key) && value && typeof value === 'object' && !Array.isArray(value)) {
+      checkConfig(value, file, child);
+    }
   }
 }
+
+checkConfig(globalConfig, globalPath);
+checkConfig(repositoryConfig, repositoryPath);
