@@ -32,6 +32,21 @@ Historical comparisons exclude the retired `net8.0` and `net9.0` assets.
 packages scope their `CP0021` suppressions to the approved `BeginScope`
 nullable constraints and exact framework pairs.
 
+## Roslyn compiler host compatibility
+
+The SDK in [global.json](../../global.json) supplies the Roslyn compiler used
+to build this repository. Memoization.Generators runs while building
+Memoization.Net. The NuGet package contains the compiled overloads, so its
+consumers do not need a Roslyn host for the generator. Hcoona.Nanopass ships
+its generator and code fix in the NuGet package and targets C# 15 on .NET 11.
+
+[Directory.Packages.props](../../Directory.Packages.props) pins the Roslyn
+packages used by these projects and their tests. The Workspaces package
+requires the matching CSharp version. [Renovate](../../renovate.json) proposes
+the two packages as a pair within the compiler's servicing line. When changing
+that line, review the paired pins and the bound against the compiler supplied
+by the candidate SDK and the host requirements of the shipped generator.
+
 ## Pre-existing before the root-layout migration
 
 | Scope                                                     | Exact files/settings                                                                                                                                                                                                                             | Rationale                                                                                                                                                                           | Expected exit path                                                                                                                          |
