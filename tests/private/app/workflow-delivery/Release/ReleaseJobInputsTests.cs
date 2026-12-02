@@ -324,6 +324,34 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
+    [DataRow("", false)]
+    [DataRow("13", true)]
+    public void PortableProducerInputsRespectDeclaredSubset(string extraArtifactId, bool reject)
+    {
+        string[] declared = ["linux-x64", "win-x64"];
+        var environment = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["PART_LINUX_X64"] = "11",
+            ["PART_WIN_X64"] = "12",
+            ["PART_LINUX_ARM64"] = extraArtifactId,
+        };
+
+        if (reject)
+        {
+            var failure = Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseJobInputs.PortableProducerInputs(declared,
+                    name => environment.GetValueOrDefault(name)).ToArray());
+            Assert.AreEqual("Undeclared portable producer artifact.", failure.Message);
+            return;
+        }
+
+        (string, string)[] expected =
+            [("linux-x64", "PART_LINUX_X64"), ("win-x64", "PART_WIN_X64")];
+        CollectionAssert.AreEqual(expected, ReleaseJobInputs.PortableProducerInputs(declared,
+            name => environment.GetValueOrDefault(name)).ToArray());
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void CopilotPortableJoinRequiresExactlyItsDeclaredProducerArtifacts(bool complete)

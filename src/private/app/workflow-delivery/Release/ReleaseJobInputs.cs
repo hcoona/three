@@ -218,17 +218,12 @@ internal static class ReleaseJobInputs
                         ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
                     if (githubUnit.Portable is null)
                         throw new InvalidDataException("Unsupported portable Release Unit.");
-                    static string ArtifactIdInput(string rid) =>
-                        "PART_" + rid.ToUpperInvariant().Replace('-', '_');
-                    string[] rids = githubUnit.DeclaredPortableRids;
-                    if (GithubReleaseUnit.PortableRids.Except(rids, StringComparer.Ordinal)
-                        .Any(rid => !string.IsNullOrEmpty(environment(ArtifactIdInput(rid)))))
-                        throw new InvalidDataException("Undeclared portable producer artifact.");
-                    PortableReleaseDelivery[] deliveries = [.. rids
-                        .Select(rid => new PortableReleaseDelivery(rid,
-                            Env(ArtifactIdInput(rid)),
-                            At("portable-parts/" + rid + "/originals"),
-                            Read(At("portable-parts/" + rid + "/part.json"),
+                    PortableReleaseDelivery[] deliveries = [.. PortableProducerInputs(
+                        githubUnit.DeclaredPortableRids, environment)
+                        .Select(input => new PortableReleaseDelivery(input.Rid,
+                            Env(input.ArtifactIdInput),
+                            At("portable-parts/" + input.Rid + "/originals"),
+                            Read(At("portable-parts/" + input.Rid + "/part.json"),
                                 TransferJson.Default.PortableReleasePart)))];
                     ReleasePreparationResult result = PortableArchivePreparation.JoinAsync(subject,
                         PortablePlan(), githubUnit, deliveries, Fresh("prepared"),
@@ -360,6 +355,17 @@ internal static class ReleaseJobInputs
                 throw new InvalidDataException("Unsupported ordinary Release caller operation.");
         }
         return 0;
+    }
+
+    internal static IEnumerable<(string Rid, string ArtifactIdInput)> PortableProducerInputs(
+        string[] declaredRids, Func<string, string?> environment)
+    {
+        static string ArtifactIdInput(string rid) =>
+            "PART_" + rid.ToUpperInvariant().Replace('-', '_');
+        if (GithubReleaseUnit.PortableRids.Except(declaredRids, StringComparer.Ordinal)
+            .Any(rid => !string.IsNullOrEmpty(environment(ArtifactIdInput(rid)))))
+            throw new InvalidDataException("Undeclared portable producer artifact.");
+        return declaredRids.Select(rid => (rid, ArtifactIdInput(rid)));
     }
 
     private static T Read<T>(string path, JsonTypeInfo<T> type) =>
