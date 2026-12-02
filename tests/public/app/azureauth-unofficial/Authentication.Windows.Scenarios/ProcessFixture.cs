@@ -527,24 +527,28 @@ internal sealed partial class ProcessFixture : IDisposable
         );
     });
 
-    // The CLI build output of this scenario build's configuration, at the fixed target
-    // framework and runtime identifier of Authentication.Cli. Walk up to the project's
-    // bin/<configuration> folder so optional RID segments do not break discovery.
+    // The CLI uses the same configuration and Windows target framework as this scenario.
+    // Walk up to bin/<configuration>/<framework> so an optional RID does not affect discovery.
     private static readonly Lazy<string> CliAssembly = new(() =>
     {
-        var configuration = new DirectoryInfo(
+        var framework = new DirectoryInfo(
             Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
         );
         while (
-            configuration is not null
-            && !string.Equals(configuration.Parent?.Name, "bin", StringComparison.OrdinalIgnoreCase)
+            framework is not null
+            && !string.Equals(
+                framework.Parent?.Parent?.Name,
+                "bin",
+                StringComparison.OrdinalIgnoreCase
+            )
         )
         {
-            configuration = configuration.Parent;
+            framework = framework.Parent;
         }
+        var configuration = framework?.Parent;
         var bin = configuration?.Parent;
         var repository = bin?.Parent?.Parent?.Parent?.Parent?.Parent?.Parent;
-        if (configuration is null || bin is null || repository is null)
+        if (framework is null || configuration is null || repository is null)
             throw new InvalidOperationException(
                 "The scenario build output layout is not recognized."
             );
@@ -557,7 +561,7 @@ internal sealed partial class ProcessFixture : IDisposable
             "Authentication.Cli",
             "bin",
             configuration.Name,
-            "net10.0-windows",
+            framework.Name,
             "win-x64",
             "azureauth-unofficial.dll"
         );

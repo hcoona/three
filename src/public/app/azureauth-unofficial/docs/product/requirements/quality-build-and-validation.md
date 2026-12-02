@@ -27,7 +27,7 @@ The validation strategy governs the evidence needed for support claims.
 
 ## V2-REQ-055: Native AOT Publishing
 
-Production .NET 10 executables must use Native AOT for each accepted runtime identifier
+Production .NET 11 executables must use Native AOT for each accepted runtime identifier
 unless the corresponding design accepts a target-specific exception. Assess every
 in-scope executable. An eligible target has a supported Native AOT toolchain and a
 compatible implementation and dependency path that preserves all applicable product

@@ -170,7 +170,7 @@ shared-cache format. Broker-owned state may satisfy reuse without an engine-owne
 flowchart LR
     caller["Calling tool or adapter<br/>[External software system]"]
     subgraph v2["AzureAuth Unofficial V2 [Software system]"]
-        cli["Authentication CLI<br/>[Container: native process]<br/>.NET 10 for the Windows Slice<br/>Request, acquisition, validation, and result"]
+        cli["Authentication CLI<br/>[Container: native process]<br/>.NET 11 for the Windows Slice<br/>Request, acquisition, validation, and result"]
         state[("Engine-owned reusable state, if needed<br/>[Container: secure data store]<br/>Realization unselected<br/>Owned state and integrity coordination")]
     end
     platform["Operating-system authentication services<br/>[External software system]<br/>Own broker state, secure storage, and platform UI"]
