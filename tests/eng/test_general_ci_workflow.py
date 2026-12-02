@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1767,6 +1768,85 @@ def test_renovate_compat_checks_locked_metadata_without_upgrading(workflow):
     )
     token = _action(scheduled, "actions/create-github-app-token")
     assert scheduled["steps"].index(preflight) < scheduled["steps"].index(token)
+
+
+@pytest.mark.parametrize(
+    ("case", "diagnostic"),
+    [
+        ("allowed", None),
+        ("top-level-typo", "renovate.json.postUpgradeTasks.commands[0]"),
+        (
+            "rule-typo",
+            "renovate.json: packageRules[0].postUpgradeTasks.commands[0]",
+        ),
+        ("invalid-regex", ".github/renovate/global.cjs: allowedCommands[0]"),
+    ],
+    ids=["allowed", "top-level-typo", "rule-typo", "invalid-regex"],
+)
+def test_renovate_validation_checks_declared_post_upgrade_commands(
+    tmp_path, renovate_action, renovate_project, case, diagnostic
+):
+    """The shared validator catches literal commands outside the allow-list."""
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is unavailable on the Python test PATH")
+
+    script = renovate_project / "check-post-upgrade-commands.mjs"
+    shutil.copyfile(REPO_ROOT / script.relative_to(tmp_path), script)
+    cli = renovate_project / "renovate.cjs"
+    cli.touch()
+    validator = renovate_project / "validator.cjs"
+    validator.write_text("console.log(JSON.stringify(process.argv.slice(2)));")
+
+    top = "printf typo" if case == "top-level-typo" else "printf allowed"
+    rule = "printf typo" if case == "rule-typo" else "printf allowed"
+    (tmp_path / "renovate.json").write_text(
+        json.dumps(
+            {
+                "postUpgradeTasks": {"commands": [top]},
+                "packageRules": [
+                    {
+                        "matchManagers": ["npm"],
+                        "postUpgradeTasks": {
+                            "commands": [rule, "printf {{depName}}"],
+                        },
+                    },
+                ],
+            }
+        )
+    )
+    global_config = tmp_path / ".github/renovate/global.cjs"
+    global_config.parent.mkdir(parents=True)
+    pattern = "[" if case == "invalid-regex" else "^printf (?<arg>allowed)$"
+    exported = json.dumps({"allowedCommands": [pattern]})
+    global_config.write_text(f"module.exports = () => ({exported});")
+
+    step = next(
+        step
+        for step in renovate_action["steps"]
+        if step["name"] == "Start Renovate and validate configuration"
+    )
+    result = run_step(
+        step,
+        cwd=tmp_path,
+        env={},
+        bindings={
+            "steps.install.outputs.cli": str(cli),
+            "steps.install.outputs.node": node,
+            "steps.install.outputs.validator": str(validator),
+        },
+    )
+
+    assert [json.loads(line) for line in result.stdout.splitlines()] == [
+        ["--strict", "--no-global", "renovate.json"],
+        ["--strict", ".github/renovate/global.cjs"],
+    ]
+    if diagnostic is None:
+        assert result.returncode == 0, result.stderr
+        assert "expanded value at runtime" in result.stderr
+    else:
+        assert result.returncode != 0
+        assert diagnostic in result.stderr
 
 
 @pytest.mark.parametrize(
