@@ -26,7 +26,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-          fetch-depth: 0
           filter: blob:none
 
       - name: Read locked tool versions
@@ -53,18 +52,21 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # The head contributes only Git objects. Fetch the event SHA even for forks.
           if [[ ! "$PR_BASE_SHA" =~ ^[0-9a-f]{40}$ || ! "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "Expected full commit SHAs in the pull request event."
             exit 1
           fi
-          if ! git cat-file -e "$PR_HEAD_SHA^{commit}" 2>/dev/null; then
-            git fetch --no-tags --filter=blob:none origin "$PR_HEAD_SHA"
-          fi
-          git merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA" >/dev/null
+          # Fetch both event commits from the base remote, which serves PR commits
+          # from forks. Keep the history in a bare repository outside the tool checkout.
+          origin=$(git remote get-url origin)
+          history=$(mktemp -d)
+          trap 'rm -rf -- "$history"' EXIT
+          git -C "$history" init --bare --quiet
+          git -C "$history" fetch --quiet --no-tags --filter=tree:0 "$origin" "$PR_BASE_SHA" "$PR_HEAD_SHA"
+          git -C "$history" merge-base "$PR_BASE_SHA" "$PR_HEAD_SHA" >/dev/null
 
           # Exclude every commit reachable from the base, including on diverged branches.
-          commits=$(git rev-list --reverse "$PR_BASE_SHA..$PR_HEAD_SHA" --)
+          commits=$(git -C "$history" rev-list --reverse "$PR_BASE_SHA..$PR_HEAD_SHA" --)
           if [[ -z "$commits" ]]; then
             echo "No commits are reachable only from the pull request head."
             exit 1
@@ -73,7 +75,7 @@ jobs:
           # Titles are squash subjects and must pass even if they resemble ignored
           # Git-generated commit messages.
           title_config=$(mktemp --suffix=.ts .commitlint-title.XXXXXXXX)
-          trap 'rm -f -- "$title_config"' EXIT
+          trap 'rm -rf -- "$history"; rm -f -- "$title_config"' EXIT
           cat > "$title_config" <<'CONFIG'
           import configuration from './commitlint.config.ts';
           export default { ...configuration, defaultIgnores: false };
@@ -92,7 +94,7 @@ jobs:
           # Read one message at a time. Commitlint's range reader drops blank messages.
           while IFS= read -r commit; do
             echo "Linting commit $commit."
-            if ! git show --no-patch --format=%B "$commit" -- |
+            if ! git -C "$history" show --no-patch --format=%B "$commit" -- |
               ./node_modules/.bin/commitlint --strict --config commitlint.config.ts 2>&1 | sed 's/^/commitlint: /'; then
               result=1
             fi
