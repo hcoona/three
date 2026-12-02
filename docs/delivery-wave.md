@@ -15,16 +15,16 @@ for when a grant is needed and how it ends.
   [Delivery V3 portable Native AOT contract](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-nativeaot-preparation).
 - **Advancement:** review the public scope, then move the cleared source, tests,
   and records to the public namespace. Prepare Official 1.0.0 with consumer
-  documentation, versioning, licenses, and notices. Use the existing
-  `linux-x64` and `win-x64` targets. Allow the portable recipe to qualify a
-  declared subset of the existing runner IDs, retaining exact roster and
-  original-byte checks for every unit.
+  documentation, versioning, licenses, and notices. Use the existing portable
+  recipe to produce five archives. Support `linux-x64` and `win-x64`. Produce
+  `linux-arm64`, `osx-arm64`, and `osx-x64` as build-only archives. Retain
+  exact roster and original-byte checks for every unit.
 - **Effects and closure:** allow credential-free local and governed CI
   validation. Each release dispatch requires a separate explicit owner
   instruction and live publication requires the existing Environment approval.
   Exclude live Telegram, VS Code, or Copilot probing with user data, production
   installation, credential or access changes, and paid or external proving
-  campaigns. Retire after the first Official release and both archives are
+  campaigns. Retire after the first Official release and all five archives are
   verified.
 
 ### Design and plan sheet-music recognition
