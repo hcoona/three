@@ -6,8 +6,30 @@ After=network-online.target
 [Service]
 Type=oneshot
 TimeoutStartSec=10min
+# Keep the pre-provisioned service account and its stable UID/GID (DynamicUser=no).
 User=cf-ddns-updater
 Group=cf-ddns-updater
 # See cf-ddns-updater.env.example for the required environment variables.
 EnvironmentFile=/etc/cf-ddns-updater/cf-ddns-updater.env
 ExecStart=/usr/local/bin/cf-ddns-updater
+
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictRealtime=yes
+MemoryDenyWriteExecute=yes
+# PrivateNetwork would isolate the service from its HTTPS endpoints and DNS.
+# Local resolvers can use AF_UNIX.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
