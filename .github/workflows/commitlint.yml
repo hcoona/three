@@ -85,7 +85,7 @@ jobs:
             echo "Expected a single nonempty title."
             result=1
           elif ! printf '%s\n' "$PR_TITLE" |
-            ./node_modules/.bin/commitlint --config "$title_config" 2>&1 | sed 's/^/commitlint: /'; then
+            ./node_modules/.bin/commitlint --strict --config "$title_config" 2>&1 | sed 's/^/commitlint: /'; then
             result=1
           fi
 
@@ -93,7 +93,7 @@ jobs:
           while IFS= read -r commit; do
             echo "Linting commit $commit."
             if ! git show --no-patch --format=%B "$commit" -- |
-              ./node_modules/.bin/commitlint --config commitlint.config.ts 2>&1 | sed 's/^/commitlint: /'; then
+              ./node_modules/.bin/commitlint --strict --config commitlint.config.ts 2>&1 | sed 's/^/commitlint: /'; then
               result=1
             fi
           done <<< "$commits"
