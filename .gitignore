@@ -828,7 +828,7 @@ build-iPhoneSimulator/
 ### Vim ###
 # Swap
 [._]*.s[a-v][a-z]
-!*.svg  # comment out if you don't need vector files
+!*.svg
 [._]*.sw[a-p]
 [._]s[a-rt-v][a-z]
 [._]ss[a-gi-z]
@@ -922,3 +922,9 @@ apm_modules/
 
 # Disposable test-agent execution state; durable evidence belongs in its work carrier.
 /.testagent/
+
+# Local mise configuration
+mise.local.toml
+.mise.local.toml
+mise.*.local.toml
+.mise.*.local.toml
