@@ -1265,7 +1265,7 @@ def _is_compound_meter(meter: Meter) -> bool:
     )
 
 
-def _candidate_tuplet_ratios_for_beam(  # noqa: PLR0911
+def _candidate_tuplet_ratios_for_beam(
     n_rhy: int, g_dur: Fraction, meter: Meter
 ) -> list[tuple[int, int, Fraction]]:
     """Return authorized ``(actual, normal, new_dur)`` option for one beam."""
@@ -1275,17 +1275,29 @@ def _candidate_tuplet_ratios_for_beam(  # noqa: PLR0911
     u = g_dur / n_rhy
     if u.numerator != 1 or not _is_dyadic_denom(u.denominator):
         return []
+    raw: list[tuple[int, int, Fraction]] = []
     if n_rhy == 3:  # noqa: PLR2004
-        return [(3, 2, u * 2)]
-    if n_rhy == 5 and not is_compound:  # noqa: PLR2004
-        return [(5, 4, u * 4)]
-    if n_rhy == 6:  # noqa: PLR2004
-        return [(6, 4, u * 4)]
-    if n_rhy == 7 and not is_compound:  # noqa: PLR2004
-        return [(7, 4, u * 4)]
-    if is_compound and n_rhy == 2:  # noqa: PLR2004
-        return [(2, 3, u * 3)]
-    return []
+        raw = [(3, 2, u * 2)]
+    elif n_rhy == 5:  # noqa: PLR2004
+        raw = [(5, 4, u * 4)]
+    elif n_rhy == 6:  # noqa: PLR2004
+        raw = [(6, 4, u * 4)]
+    elif n_rhy == 7:  # noqa: PLR2004
+        raw = [(7, 4, u * 4)]
+    elif is_compound and n_rhy == 2:  # noqa: PLR2004
+        raw = [(2, 3, u * 3)]
+    beat_dur = (
+        Fraction(3, meter.denominator)
+        if is_compound
+        else Fraction(1, meter.denominator)
+    )
+    return [
+        (a, n, d)
+        for a, n, d in raw
+        if d <= beat_dur
+        and (beat_dur / d).denominator == 1
+        and _is_dyadic_denom(d.denominator)
+    ]
 
 
 def _beat_grid_aligned(
@@ -1295,8 +1307,8 @@ def _beat_grid_aligned(
     frame: Frame,
 ) -> bool:
     if not (
-        _is_dyadic_denom(t_pos.denominator, max_denom=16)
-        and _is_dyadic_denom(end_pos.denominator, max_denom=16)
+        _is_dyadic_denom(t_pos.denominator)
+        and _is_dyadic_denom(end_pos.denominator)
     ):
         return False
     beat_dur = (
