@@ -93,10 +93,11 @@ inspect packages without Cloudsmith credentials.
 
 After this protocol and the workflow are accepted on `main`, record the
 reviewed revision, Environment and Cloudsmith service slug in
-[#1841](https://github.com/hcoona/three/issues/1841). Record the Cloudsmith
-plan and trial state observed at setup. Post-trial OIDC access is a planning
-assumption. Confirm the provider and repository-scoped Write before asking
-the owner for an explicit `identity-check` dispatch. Check the issue and
+[#1841](https://github.com/hcoona/three/issues/1841). Before each dispatch,
+confirm and record the current Cloudsmith plan and trial state in the issue.
+The result applies to that observed state. Post-trial OIDC access is a
+planning assumption. Confirm the provider and repository-scoped Write
+before asking the owner for an explicit `identity-check` dispatch. Check the issue and
 workflow history for all earlier identity-check starts, including cancelled
 runs, and record the available attempt count. Confirm that the dispatch
 selected the reviewed `main` revision and wait for the owner to approve the
