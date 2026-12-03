@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] (2.0.0)
+
+### Changed
+
+- Mount a configured HDFS root and preserve HTTP gateway prefixes while escaping
+  path segments individually. Only authoritative absence maps to a missing result.
+- Get immutable file metadata and single-request directory listings through the
+  provider. The concrete values use internal constructors and no longer implement
+  `IDisposable`. Obtain a fresh value in place of calling `Refresh()`.
+- Open a live, response-owned read stream with HTTP 307 validation and enforce
+  the response Content-Length when present.
+- Watch exact paths and case-sensitive flat globs with active callbacks and
+  outage recovery. See the [migration guide](README.md#migrating-from-1x) for
+  caller changes.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

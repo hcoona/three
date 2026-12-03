@@ -20,6 +20,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
 ""permission"":""755"",""replication"":0,""storagePolicy"":0,""type"":""DIRECTORY""}}
 ");
             Assert.Equal(0, fileStatus.Length);
+            Assert.Equal(16439, fileStatus.FileId);
             Assert.Equal(1506476570392, fileStatus.ModificationTime);
             Assert.Equal(WebHdfsFileType.DIRECTORY, fileStatus.Type);
         }
@@ -34,6 +35,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
 ""permission"":""644"",""replication"":4,""storagePolicy"":0,""type"":""FILE""}}
 ");
             Assert.Equal(1516, fileStatus.Length);
+            Assert.Equal(27525118, fileStatus.FileId);
             Assert.Equal(1501666036000, fileStatus.ModificationTime);
             Assert.Equal(WebHdfsFileType.FILE, fileStatus.Type);
         }

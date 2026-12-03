@@ -8,14 +8,10 @@ and `IChangeToken` contracts, whereas WebHDFS exposes non-transactional HTTP
 operations split across NameNode metadata (`GETFILESTATUS`, `LISTSTATUS`) and
 redirected DataNode byte streams (`OPEN` via HTTP `307`).
 
-This nonnormative design candidate and its finite TLA+ models provide an
-implementation-independent specification for analyzing
-`WebHdfs.Extensions.FileProviders`. The package [`README.md`](../../README.md)
-owns the currently published `1.x` behavior; this document neither describes
-the current code, alters published package contracts, nor authorizes
-implementation changes—any future public-contract or capability rewrite must be
-separately authorized in [`docs/delivery-wave.md`](../../../../../../docs/delivery-wave.md),
-reviewed, and merged.
+This record describes the `WebHdfs.Extensions.FileProviders` 2.0 contract.
+The package [`README.md`](../../README.md) explains usage and migration from
+1.x. The finite TLA+ models analyze the provider decisions independently of
+the C# implementation.
 
 [webhdfs]: https://hadoop.apache.org/docs/stable/hadoop-project-dist/hadoop-hdfs/WebHDFS.html
 [file-providers]: https://learn.microsoft.com/en-us/aspnet/core/fundamentals/file-providers
@@ -315,11 +311,11 @@ symlink resolution is disabled (fs.client.resolve.remote.symlinks).` (with
   `user.name`, delegation tokens, SPNEGO, or OAuth2) belong to the transport
   configuration boundary. The abstract machine consumes only the resulting
   decoded WebHDFS status/stream outcomes.
-- **Redirect trust boundary:** WebHDFS `OPEN` redirects from the NameNode to a
-  DataNode URI. Credential forwarding rules (for example not leaking
-  NameNode-scoped `Authorization` headers across untrusted origins while
-  preserving WebHDFS query-token parameters emitted in `Location`) belong to the
-  HTTP handler contract rather than filesystem state transitions.
+- **Redirect trust boundary:** The default transport follows one `307` for
+  WebHDFS `OPEN`. It preserves the redirect URI, including its query, and checks
+  the scheme before sending the redirected request. The provider requires a
+  final HTTP `200`. Supplied transports own redirect and credential-forwarding
+  policy, including NameNode-scoped authorization headers and DataNode query tokens.
 - **Concrete runtime structures:** Whether the implementation represents
   flat-directory signatures via sorted incremental hashing (`SHA-256` /
   `XxHash128`) or structural maps, and how a single provider-scoped background

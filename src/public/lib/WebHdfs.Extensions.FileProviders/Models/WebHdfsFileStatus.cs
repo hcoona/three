@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
+#nullable enable
+
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -44,58 +46,70 @@ namespace WebHdfs.Extensions.FileProviders.Models
         /// Gets or sets the number of bytes in a file. Zero for directories.
         /// </summary>
         [JsonPropertyName("length")]
+        [JsonRequired]
         public long Length { get; set; }
 
         /// <summary>
         /// Gets or sets the modification time as Unix timestamp in milliseconds.
         /// </summary>
         [JsonPropertyName("modificationTime")]
+        [JsonRequired]
         public long ModificationTime { get; set; }
+
+        /// <summary>
+        /// Gets or sets the inode identity, when supplied by the backend.
+        /// </summary>
+        [JsonPropertyName("fileId")]
+        public long? FileId { get; set; }
 
         /// <summary>
         /// Gets or sets the path suffix (relative to the requested path).
         /// May be null for some API responses.
         /// </summary>
         [JsonPropertyName("pathSuffix")]
-#if !NETSTANDARD2_0 && !NET462
         public string? PathSuffix { get; set; }
-#else
-        public string PathSuffix { get; set; }
-#endif
 
         /// <summary>
-        /// Gets or sets the type of the path object (FILE, DIRECTORY, SYMLINK).
+        /// Gets or sets the type name sent by WebHDFS.
         /// </summary>
         [JsonPropertyName("type")]
-        public WebHdfsFileType Type { get; set; }
+        [JsonRequired]
+        public string? WireType { get; set; }
 
-        /// <summary>
-        /// Gets an empty WebHdfsFileStatus instance for use as a default value.
-        /// </summary>
-        internal static WebHdfsFileStatus Empty { get; } = new WebHdfsFileStatus
+        internal WebHdfsFileType Type => this.WireType switch
         {
-            PathSuffix = string.Empty,
-            Type = WebHdfsFileType.Unspecified,
+            nameof(WebHdfsFileType.FILE) => WebHdfsFileType.FILE,
+            nameof(WebHdfsFileType.DIRECTORY) => WebHdfsFileType.DIRECTORY,
+            nameof(WebHdfsFileType.SYMLINK) => WebHdfsFileType.SYMLINK,
+            _ => WebHdfsFileType.Unspecified,
         };
 
-        /// <summary>
-        /// Parses a JSON string containing a FileStatus object from WebHDFS API response.
-        /// </summary>
-        /// <param name="json">The JSON string to parse.</param>
-        /// <returns>A WebHdfsFileStatus object, or null if parsing fails.</returns>
-#if !NETSTANDARD2_0 && !NET462
-        internal static WebHdfsFileStatus? ParseJson(string json)
-#else
         internal static WebHdfsFileStatus ParseJson(string json)
-#endif
         {
-            using (var document = JsonDocument.Parse(json))
+            using var document = JsonDocument.Parse(json);
+            var element = ReadProperty(document.RootElement, "FileStatus");
+            return element.Deserialize(WebHdfsJsonSerializerContext.Default.WebHdfsFileStatus)
+                ?? throw new JsonException("The WebHDFS file status is null.");
+        }
+
+        internal static WebHdfsFileStatus[] ParseListJson(string json)
+        {
+            using var document = JsonDocument.Parse(json);
+            var statuses = ReadProperty(document.RootElement, "FileStatuses");
+            var element = ReadProperty(statuses, "FileStatus");
+            return element.Deserialize(WebHdfsJsonSerializerContext.Default.WebHdfsFileStatusArray)
+                ?? throw new JsonException("The WebHDFS directory listing is null.");
+        }
+
+        private static JsonElement ReadProperty(JsonElement element, string name)
+        {
+            if (element.ValueKind != JsonValueKind.Object ||
+                !element.TryGetProperty(name, out var value))
             {
-                var fileStatusElement = document.RootElement.GetProperty("FileStatus");
-                return JsonSerializer.Deserialize(
-                    fileStatusElement.GetRawText(),
-                    WebHdfsJsonSerializerContext.Default.WebHdfsFileStatus);
+                throw new JsonException($"The WebHDFS response lacks the '{name}' property.");
             }
+
+            return value;
         }
     }
 }

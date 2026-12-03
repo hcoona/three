@@ -74,6 +74,14 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
             """;
 
         private static readonly Uri NameNodeUri = new Uri("http://namenode.test:9870");
+        private static readonly string[] ReusedOperationTargets =
+        {
+            "/webhdfs/v1/data/hello.txt?op=GETFILESTATUS",
+            "/webhdfs/v1/data/hello.txt?op=OPEN",
+            "/webhdfs/v1/data?op=LISTSTATUS",
+            "/webhdfs/v1/data/a.txt?op=OPEN",
+            "/webhdfs/v1/data/hello.txt?op=GETFILESTATUS",
+        };
 
         [Fact]
         public void ProviderReusesSuppliedHttpMessageHandlerAcrossOperations()
@@ -84,7 +92,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 handler,
                 disposeHandler: false);
 
-            var fileInfo = (WebHdfsFileInfo)provider.GetFileInfo("/data/hello.txt");
+            var fileInfo = provider.GetFileInfo("/data/hello.txt");
             Assert.True(fileInfo.Exists);
             Assert.False(fileInfo.IsDirectory);
             Assert.Equal(11, fileInfo.Length);
@@ -95,16 +103,16 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 Assert.Equal("hello world", reader.ReadToEnd());
             }
 
-            // Disposing WebHdfsFileInfo must not dispose the provider's shared HttpClient/handler.
-            fileInfo.Dispose();
+            Assert.False(fileInfo is IDisposable);
             Assert.False(handler.IsDisposed);
 
-            using var contents = (WebHdfsDirectoryContents)provider.GetDirectoryContents("/data");
+            var contents = provider.GetDirectoryContents("/data");
             Assert.True(contents.Exists);
+            Assert.False(contents is IDisposable);
             var entries = contents.ToList();
             Assert.Equal(2, entries.Count);
 
-            var childFile = (WebHdfsFileInfo)entries.Single(e => e.Name == "a.txt");
+            var childFile = entries.Single(e => e.Name == "a.txt");
             Assert.False(childFile.IsDirectory);
             using (var childStream = childFile.CreateReadStream())
             using (var childReader = new StreamReader(childStream))
@@ -112,23 +120,16 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 Assert.Equal("hello world", childReader.ReadToEnd());
             }
 
-            childFile.Dispose();
+            Assert.False(childFile is IDisposable);
             Assert.False(handler.IsDisposed);
 
             // Watch should also reuse the shared HttpClient.
             var token = provider.Watch("/data/hello.txt");
-            Assert.False(token.HasChanged);
+            Assert.True(token.ActiveChangeCallbacks);
 
-            Assert.Contains(
-                handler.RequestUris,
-                u => u.AbsoluteUri.Contains("OP=GETFILESTATUS", StringComparison.Ordinal));
-            Assert.Contains(
-                handler.RequestUris,
-                u => u.AbsoluteUri.Contains("OP=LISTSTATUS", StringComparison.Ordinal));
-            Assert.Contains(
-                handler.RequestUris,
-                u => u.AbsoluteUri.Contains("OP=OPEN", StringComparison.Ordinal));
-            Assert.True(handler.RequestUris.Count >= 6);
+            Assert.Equal(
+                ReusedOperationTargets,
+                handler.RequestUris.Select(uri => uri.PathAndQuery));
         }
 
         [Fact]
@@ -138,14 +139,13 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
             using var client = new HttpClient(handler, disposeHandler: false);
 
             var provider = new WebHdfsFileProvider(NameNodeUri, client, disposeClient: false);
-            var fileInfo = (WebHdfsFileInfo)provider.GetFileInfo("/data/hello.txt");
+            var fileInfo = provider.GetFileInfo("/data/hello.txt");
             Assert.True(fileInfo.Exists);
-            fileInfo.Dispose();
             provider.Dispose();
 
             // Caller-owned HttpClient must remain usable after provider.Dispose().
             using var response = await client.GetAsync(
-                new Uri(NameNodeUri, "/webhdfs/v1/data/hello.txt?OP=GETFILESTATUS"));
+                new Uri(NameNodeUri, "/webhdfs/v1/data/hello.txt?op=GETFILESTATUS"));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.False(handler.IsDisposed);
         }
@@ -162,7 +162,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
             Assert.True(handler.IsDisposed);
             await Assert.ThrowsAsync<ObjectDisposedException>(() =>
                 client.GetAsync(
-                    new Uri(NameNodeUri, "/webhdfs/v1/data/hello.txt?OP=GETFILESTATUS")));
+                    new Uri(NameNodeUri, "/webhdfs/v1/data/hello.txt?op=GETFILESTATUS")));
         }
 
         [Fact]
@@ -209,38 +209,19 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
         {
             using var provider = new WebHdfsFileProvider(NameNodeUri, default);
             Assert.Equal(TimeSpan.Zero, provider.DefaultPollingInterval);
+            Assert.Equal("/", provider.Root);
         }
 
         [Fact]
-        public void StandaloneDirectoryContentsGivesChildrenIndependentHttpClients()
+        public void FileMetadataHasNoPublicNetworkConstructorOrRefresh()
         {
-            using var handler = new StubWebHdfsHandler();
-            var standaloneClient = new HttpClient(handler, disposeHandler: true);
-            var directoryInfo = new WebHdfsFileInfo(
-                NameNodeUri,
-                "/data",
-                standaloneClient,
-                ownsHttpClient: true);
-
-            var contents = new WebHdfsDirectoryContents(directoryInfo);
-            var entries = contents.Cast<WebHdfsFileInfo>().ToList();
-            Assert.Equal(2, entries.Count);
-
-            // Disposing the standalone listing disposes the parent's HttpClient.
-            contents.Dispose();
-            Assert.True(handler.IsDisposed);
-
-            // Standalone children must own independent HttpClients so they are not invalidated.
-            foreach (var child in entries)
-            {
-                Assert.True(child.OwnsHttpClient);
-                Assert.NotSame(standaloneClient, child.HttpClient);
-                child.Dispose();
-            }
+            Assert.Null(
+                typeof(WebHdfsFileInfo).GetConstructor(new[] { typeof(Uri), typeof(string) }));
+            Assert.Null(typeof(WebHdfsFileInfo).GetMethod("Refresh"));
         }
 
         [Fact]
-        public void ProviderBackedDirectoryContentsSharesHttpClientAfterListingDispose()
+        public void ProviderBackedDirectoryContentsSharesHttpClientThroughRepeatedEnumeration()
         {
             using var handler = new StubWebHdfsHandler();
             using var provider = new WebHdfsFileProvider(
@@ -248,21 +229,21 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 handler,
                 disposeHandler: false);
 
-            var contents = (WebHdfsDirectoryContents)provider.GetDirectoryContents("/data");
-            var entries = contents.Cast<WebHdfsFileInfo>().ToList();
-            contents.Dispose();
+            var contents = provider.GetDirectoryContents("/data");
+            var entries = contents.ToList();
+            Assert.Equal(entries.Select(entry => entry.Name), contents.Select(entry => entry.Name));
+            Assert.Single(handler.RequestUris);
 
             Assert.False(handler.IsDisposed);
 
             var childFile = entries.Single(e => e.Name == "a.txt");
-            Assert.False(childFile.OwnsHttpClient);
             using (var stream = childFile.CreateReadStream())
             using (var reader = new StreamReader(stream))
             {
                 Assert.Equal("hello world", reader.ReadToEnd());
             }
 
-            childFile.Dispose();
+            Assert.Equal(2, handler.RequestUris.Count);
             Assert.False(handler.IsDisposed);
         }
 
@@ -274,6 +255,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
             Assert.Equal(11, status!.Length);
             Assert.Equal(1700000000000, status.ModificationTime);
             Assert.Equal(WebHdfsFileType.FILE, status.Type);
+            Assert.Null(status.FileId);
 
             using (var doc = JsonDocument.Parse(DirectoryListJson))
             {
@@ -321,7 +303,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 var query = request.RequestUri?.Query ?? string.Empty;
                 var path = request.RequestUri?.AbsolutePath ?? string.Empty;
 
-                if (query.Contains("OP=LISTSTATUS", StringComparison.Ordinal))
+                if (query == "?op=LISTSTATUS")
                 {
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                     {
@@ -332,7 +314,7 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                     });
                 }
 
-                if (query.Contains("OP=OPEN", StringComparison.Ordinal))
+                if (query == "?op=OPEN")
                 {
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                     {
