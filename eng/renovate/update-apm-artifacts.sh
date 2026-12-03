@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+# APM fetches these public packages anonymously and rejects credential-bearing
+# URL rewrites. Clear the injected configuration until Renovate can omit Git
+# authentication for this task.
+# https://github.com/renovatebot/renovate/discussions/48580
+unset GIT_CONFIG_COUNT "${!GIT_CONFIG_KEY_@}" "${!GIT_CONFIG_VALUE_@}"
+
 candidate_manifest=$(mktemp .apm-renovate.XXXXXX)
 cp -p -- apm.yml "$candidate_manifest"
 
