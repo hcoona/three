@@ -111,6 +111,47 @@ public sealed class ReleaseChangelogTests
     }
 
     [TestMethod]
+    [DataRow("2.1.0-g0123456")]
+    [DataRow("2.1.0-g0123456789")]
+    public void CommitStampedDryRunUsesItsStableReleaseSection(string version)
+    {
+        const string markdown = """
+            ## [Unreleased]
+
+            - Later work.
+
+            ## [2.1.0]
+
+            - Release candidate.
+
+            ## [2.0.0]
+
+            - Previous release.
+            """;
+        string expected =
+            "## [2.1.0]\n\n- Release candidate.\n\n## [2.0.0]\n\n- Previous release.\n\n" +
+            $"Full changelog: https://github.com/hcoona/three/blob/{Commit}/CHANGELOG.md";
+
+        Assert.AreEqual(expected, ReleaseChangelog.Extract(markdown, version, Commit,
+            "CHANGELOG.md", matchStableForCommitStampedVersion: true));
+    }
+
+    [TestMethod]
+    [DataRow("2.1.0-g0123456", false)]
+    [DataRow("2.1.0-g89abcde", true)]
+    [DataRow("2.1.0-beta.1", true)]
+    [DataRow("2.2.0-g0123456", true)]
+    public void StableSectionRequiresAnOptedInMatchForTheExactRevisionAndVersion(
+        string version, bool matchStable)
+    {
+        const string markdown = "## [2.1.0]\n\n- Release candidate.";
+
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseChangelog.Extract(markdown, version, Commit, "CHANGELOG.md",
+                matchStableForCommitStampedVersion: matchStable));
+    }
+
+    [TestMethod]
     [DataRow("# Changelog\n\n## [1.0.0]\n\n- Old.\n", "2.1.0")]
     [DataRow("# Changelog\n\n## [2.1.0]\n\n   \n## [1.0.0]\n\n- Old.\n", "2.1.0")]
     [DataRow("# Changelog\n\n## [2.1.0]\n\n<!-- empty -->\n### Added\n", "2.1.0")]

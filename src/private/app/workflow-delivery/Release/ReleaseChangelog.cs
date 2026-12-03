@@ -4,12 +4,13 @@ using WorkflowDelivery.Destinations;
 
 namespace WorkflowDelivery.Release;
 
-// Extracts a bounded 1-2 section Keep a Changelog body for GitHub Releases, failing closed
+// Extracts a bounded 1-2 section Keep a Changelog body for releases, failing closed
 // when the required release section is missing or carries no substantive content.
 internal static partial class ReleaseChangelog
 {
     internal static string Extract(string markdown, string version, string revision,
-        string repositoryPath, bool allowLatestForPrerelease = false)
+        string repositoryPath, bool allowLatestForPrerelease = false,
+        bool matchStableForCommitStampedVersion = false)
     {
         if (string.IsNullOrWhiteSpace(version))
             throw new InvalidDataException("Missing release changelog version.");
@@ -21,6 +22,15 @@ internal static partial class ReleaseChangelog
 
         int targetIndex = sections.FindIndex(section =>
             string.Equals(section.Id, version, StringComparison.Ordinal));
+        if (targetIndex < 0 && matchStableForCommitStampedVersion &&
+            CommitStampedStableVersion().Match(version) is { Success: true } stamped &&
+            revision.StartsWith(stamped.Groups["commit"].Value, StringComparison.Ordinal))
+        {
+            // NBGV stamps a stable version with the commit on a non-public ref.
+            string stableVersion = stamped.Groups["version"].Value;
+            targetIndex = sections.FindIndex(section =>
+                string.Equals(section.Id, stableVersion, StringComparison.Ordinal));
+        }
         if (targetIndex < 0 && !stable)
             targetIndex = sections.FindIndex(section => IsUnreleased(section.Id));
         if (targetIndex < 0 && !stable && allowLatestForPrerelease)
@@ -197,6 +207,9 @@ internal static partial class ReleaseChangelog
     // strictly of dot-separated numeric segments without prerelease/dev letters or hyphens.
     [GeneratedRegex(@"^(?:\d+!)?\d+(?:\.\d+)*$")]
     private static partial Regex StableVersion();
+
+    [GeneratedRegex(@"\A(?<version>[0-9]+\.[0-9]+\.[0-9]+)-g(?<commit>[0-9a-f]{7,40})\z")]
+    private static partial Regex CommitStampedStableVersion();
 
     [GeneratedRegex(@"^ {0,3}##\s+(.+?)\s*$")]
     private static partial Regex LevelTwoHeading();
