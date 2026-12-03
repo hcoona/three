@@ -130,6 +130,7 @@ class SystemDecodeResult:
     raw_logprob: float | None = None
     abstention_reason: AbstentionReason | None = None
     needs_person: bool = False
+    salvaged: bool = False
     carry_out_text: str | None = None
     carry_measure_tokens: int = 0
     rejections: tuple[BeamRejection, ...] = ()
@@ -624,6 +625,7 @@ def decode_system_constrained(  # noqa: PLR0913
                 text=s_txt,
                 raw_logprob=top_ranked[0].raw_logprob,
                 needs_person=True,
+                salvaged=True,
                 carry_out_text=write_carry_state(carry_out(s_doc)),
                 carry_measure_tokens=(
                     0
@@ -872,6 +874,7 @@ def _decode_segment_step(  # noqa: PLR0913
                 text=s_txt,
                 raw_logprob=top_ranked[0].raw_logprob,
                 needs_person=True,
+                salvaged=True,
                 carry_out_text=write_carry_state(carry_out(s_doc)),
                 carry_measure_tokens=(
                     0

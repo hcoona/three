@@ -251,7 +251,7 @@ def partition_oracle_systems(  # noqa: C901
                     ords_sorted = sorted(system.ordinals)
                     rev_slots = prediction.review_slots_by_crop.get(crop_id, ())
                     if rev_slots:
-                        tot_b = (
+                        tot_b = prediction.crop_total_bars.get(crop_id, 0) or (
                             next(
                                 (
                                     tb

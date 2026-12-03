@@ -15,6 +15,10 @@ from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.training import asset_locks, w7_ledgers, w8_ledgers
 from sheet_music_omr.training import ledgers as base_ledgers
+from sheet_music_omr.training.copista_per_system import (
+    OracleSystem,
+    partition_oracle_systems,
+)
 from sheet_music_omr.training.decoding import (
     MAX_MEASURE_TOKENS,
     BeamCandidate,
@@ -1586,3 +1590,76 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     )
     assert total_sys in wins[expected_pair]
     assert expected_pair not in wins[expected_pair]
+
+    # Marker-free cleanup rejected; salvaged flag local; mid-measure slots
+    marker_free_orphan = hdr + "m 1\n1.1: C4/1{tie@r1:end}\n2.1: C3/1\n"
+    res_mf = decode_system_constrained(
+        [BeamCandidate(-1.0, (marker_free_orphan,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert not res_mf.valid
+
+    c1_three_blk = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":1,"offset":"1/2",'
+        '"event_counts":{"1.1":1,"2.1":1},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        'm 1 from=1/2\n1.1: D4/2\n2.1: D3/2\nm 2\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
+        "m 3\n1.1: G4/1\n2.1: G3/1\n"
+    )
+    # Feed c0 clean + c1 with broken m2 so c1 is salvaged, then check salvaged
+    c1_broken_m2 = c1_three_blk.replace(
+        '1.1: ?(1)["x"]\n2.1: ?(1)', "1.1: E4/2\n2.1: E3/1"
+    )
+    piece_2 = decode_piece_systems_blind(
+        [(1, 1), (1, 2), (1, 3)],
+        lambda idx, _p, _c: [
+            BeamCandidate(
+                -0.5,
+                (
+                    c0_txt
+                    if idx == 0
+                    else (
+                        c1_broken_m2
+                        if idx == 1
+                        else c2_txt.replace(
+                            '"measure":3', '"measure":4'
+                        ).replace("m 3", "m 4")
+                    ),
+                ),
+            )
+        ],
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    assert piece_2.systems[0].valid
+    assert not piece_2.systems[0].salvaged
+    assert piece_2.systems[1].valid
+    assert piece_2.systems[1].salvaged
+    assert piece_2.systems[2].valid
+    assert piece_2.systems[2].needs_person
+    assert not piece_2.systems[2].salvaged
+    asm_norm, _, _ = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2)], piece_2.systems[:2], allow_review_markers=True
+    )
+    al_orc, fb_orc, _ = partition_oracle_systems(
+        {
+            1: [
+                (0, (0.0, 0.0, 100.0, 40.0, 2)),
+                (1, (0.0, 50.0, 100.0, 90.0, 2)),
+            ]
+        },
+        {
+            1: [
+                OracleSystem((0.0, 0.0, 100.0, 40.0), 1, 1),
+                OracleSystem((0.0, 50.0, 100.0, 90.0), 2, 3),
+            ]
+        },
+        asm_norm,
+    )
+    assert fb_orc == frozenset({expected_pair})
+    assert al_orc[expected_pair] == frozenset({total_sys})

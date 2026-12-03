@@ -536,36 +536,57 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
     error_reasons: dict[int, str] = {}
     review_slots_by_crop: dict[int, tuple[int, ...]] = {}
     crop_total_bars: dict[int, int] = {}
+    seen_valid_crops: set[int] = set()
     mid_measure_crops: set[int] = set()
+    open_measure_owner: tuple[int, int] | None = None
     for idx, res in enumerate(systems):
         if (
             res.valid
             and res.document is not None
             and (allow_review_markers or not res.needs_person)
         ):
-            crop_total_bars[idx] = len(res.document.blocks)
-            if (
+            seen_valid_crops.add(idx)
+            is_mid = (
                 idx > 0
                 and not res.preceded_by_gap
-                and (idx - 1) in crop_total_bars
+                and (idx - 1) in seen_valid_crops
                 and res.document.carry_in.offset > 0
-            ):
+            )
+            mid_shift = 1 if is_mid else 0
+            if is_mid:
                 mid_measure_crops.add(idx)
+            else:
+                open_measure_owner = None
+            owned_cnt = max(0, len(res.document.blocks) - mid_shift)
+            crop_total_bars[idx] = owned_cnt
+            incoming_owner = open_measure_owner
+            if owned_cnt > 0:
+                open_measure_owner = (idx, owned_cnt)
             if allow_review_markers:
                 rev_m_nums = {m.measure for m in review_markers(res.document)}
                 if rev_m_nums:
-                    rev_locs = tuple(
-                        loc_i
-                        for loc_i, b in enumerate(res.document.blocks, start=1)
-                        if b.number in rev_m_nums
-                    )
-                    if rev_locs:
-                        review_slots_by_crop[idx] = rev_locs
+                    own_revs: list[int] = []
+                    for loc_i, b in enumerate(res.document.blocks, start=1):
+                        if b.number not in rev_m_nums:
+                            continue
+                        if is_mid and loc_i == 1 and incoming_owner is not None:
+                            ow_c, ow_slot = incoming_owner
+                            prev_existing = review_slots_by_crop.get(ow_c, ())
+                            if ow_slot not in prev_existing:
+                                review_slots_by_crop[ow_c] = (
+                                    *prev_existing,
+                                    ow_slot,
+                                )
+                        elif loc_i > mid_shift:
+                            own_revs.append(loc_i - mid_shift)
+                    if own_revs:
+                        review_slots_by_crop[idx] = tuple(own_revs)
             if res.preceded_by_gap and cur_seg:
                 segments.append(cur_seg)
                 cur_seg = []
             cur_seg.append((idx, res.document))
         else:
+            open_measure_owner = None
             if cur_seg:
                 segments.append(cur_seg)
                 cur_seg = []
@@ -726,7 +747,11 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
         inv_loc.setdefault(g_ord, (c_i, orig_i))
     local_idx_pairs = tuple(
         (
-            inv_loc[ord_1][1],
+            max(
+                1,
+                inv_loc[ord_1][1]
+                - (1 if inv_loc[ord_1][0] in mid_measure_crops else 0),
+            ),
             max(1, crop_total_bars.get(inv_loc[ord_1][0], 1)),
         )
         if ord_1 in inv_loc
@@ -801,8 +826,6 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
     for c_i in range(len(blind_coords)):
         if c_i not in crop_tot_map:
             break
-        if c_i in prediction.crop_starts_mid_measure and run_off > 0:
-            run_off -= 1
         contig_offsets[c_i] = run_off
         run_off += crop_tot_map[c_i]
 
@@ -1258,7 +1281,7 @@ def _score_arm_post_freeze(  # noqa: PLR0913, PLR0915
                     if sr.document is not None
                     else 0
                 )
-                if sr.needs_person or rev_m_cnt > 0:
+                if sr.salvaged or rev_m_cnt > 0:
                     salvaged_review_systems += 1
                     review_marked_measures += rev_m_cnt
             elif sr.abstention_reason:

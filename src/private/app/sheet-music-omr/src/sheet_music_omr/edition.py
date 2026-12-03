@@ -1059,10 +1059,36 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
         if expected_page_system <= (prev.page, prev.system):
             return None
         cout = carry_out(prev)
-        if cout.offset != 0:
-            return None
         key, meter, clefs = header_state_after(prev)
-        r_str = format_rational(Fraction(meter.numerator, meter.denominator))
+        prev_len_opt = (
+            next(
+                (
+                    o
+                    for o in prev.blocks[-1].options
+                    if isinstance(o, LenOption)
+                ),
+                None,
+            )
+            if cout.offset > 0 and prev.blocks
+            else None
+        )
+        split_tot = (
+            prev_len_opt.value
+            if prev_len_opt is not None
+            else Fraction(meter.numerator, meter.denominator)
+        )
+        rem_len = split_tot - cout.offset
+        if rem_len <= 0:
+            return None
+        from_sfx = (
+            f" from={format_rational(cout.offset)}" if cout.offset > 0 else ""
+        )
+        len_sfx = (
+            f" len={format_rational(prev_len_opt.value)}"
+            if prev_len_opt is not None
+            else ""
+        )
+        r_str = format_rational(rem_len)
         base_hdr = (
             "format: text-score/2\n"
             f"key: {key}\n"
@@ -1073,9 +1099,15 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
             f"system: {expected_page_system[1]}\n"
             f"carry-in: {write_carry_state(cout)}\n"
         )
+        v_pairs = (
+            sorted({(vl.staff, vl.voice) for vl in prev.blocks[-1].voices})
+            if cout.offset > 0 and prev.blocks and prev.blocks[-1].voices
+            else [(1, 1), (2, 1)]
+        )
+        v_lines = "".join(f"{st}.{vc}: ?({r_str})\n" for st, vc in v_pairs)
         hdgs = [ln for ln in hdr_lines if ln.startswith("heading: ")]
         valid_hdgs: list[str] = []
-        tail = f"m {cout.measure}\n1.1: ?({r_str})\n2.1: ?({r_str})\n"
+        tail = f"m {cout.measure}{from_sfx}{len_sfx}\n{v_lines}"
         for h_ln in hdgs:
             trial_block = "".join(f"{h}\n" for h in [*valid_hdgs, h_ln])
             try:
@@ -1341,8 +1373,14 @@ def _parse_kept_measure_options(
 ) -> tuple[tuple[MeasureOption, ...], Fraction]:
     _, cur_meter, clefs, carry = _state_after_blocks(hdr_doc, prev_blocks)
     default_len = Fraction(cur_meter.numerator, cur_meter.denominator)
+    in_off = hdr_doc.carry_in.offset if not prev_blocks else Fraction(0)
+    fallback: tuple[tuple[MeasureOption, ...], Fraction] = (
+        ((FromOption(in_off),), default_len - in_off)
+        if 0 < in_off < default_len
+        else ((), default_len)
+    )
     if not opt_suffix:
-        return (), default_len
+        return fallback
     r_str = format_rational(default_len)
     probe = (
         "format: text-score/2\nkey: 0\n"
@@ -1356,9 +1394,9 @@ def _parse_kept_measure_options(
     try:
         doc = parse_document(probe)
     except TextScoreError:
-        return (), default_len
+        return fallback
     if not isinstance(doc, SystemDocument) or not doc.blocks:
-        return (), default_len
+        return fallback
     kept: list[MeasureOption] = []
     eff_len = default_len
     for opt in doc.blocks[0].options:
@@ -1370,6 +1408,9 @@ def _parse_kept_measure_options(
         elif isinstance(opt, LenOption) and 0 < opt.value <= default_len * 2:
             kept.append(opt)
             eff_len = opt.value
+    if 0 < in_off < eff_len:
+        kept.insert(0, FromOption(in_off))
+        eff_len -= in_off
     return tuple(kept), eff_len
 
 
@@ -1584,9 +1625,25 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 failed_spine = True
                 break
             prev_blks = base_doc.blocks if base_doc is not None else ()
-            kept_opts, eff_len = _parse_kept_measure_options(
-                opt_sfx, hdr_doc, prev_blks, m_num
-            )
+            if not prev_blks and hdr_doc.carry_in.offset > 0:
+                kept_opts = hdr_doc.blocks[0].options
+                h_ev0 = hdr_doc.blocks[0].voices[0].events[0]
+                eff_len = (
+                    h_ev0.duration
+                    if isinstance(h_ev0, TimedReview)
+                    else Fraction(
+                        hdr_doc.time.numerator, hdr_doc.time.denominator
+                    )
+                    - hdr_doc.carry_in.offset
+                )
+                rev_v_pairs = [
+                    (vl.staff, vl.voice) for vl in hdr_doc.blocks[0].voices
+                ]
+            else:
+                kept_opts, eff_len = _parse_kept_measure_options(
+                    opt_sfx, hdr_doc, prev_blks, m_num
+                )
+                rev_v_pairs = [(1, 1), (2, 1)]
             cands_dedup: list[str] = []
             if orig_m != 999999:  # noqa: PLR2004
                 for _, v_body, _, _ in slot_variants:
@@ -1598,11 +1655,18 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
             rev_blk = MeasureBlock(
                 m_num,
                 kept_opts,
-                (
+                tuple(
                     VoiceLine(
-                        1, 1, (TimedReview(eff_len, tuple(cands_dedup)),)
-                    ),
-                    VoiceLine(2, 1, (TimedReview(eff_len),)),
+                        st,
+                        vc,
+                        (
+                            TimedReview(
+                                eff_len,
+                                tuple(cands_dedup) if vi == 0 else (),
+                            ),
+                        ),
+                    )
+                    for vi, (st, vc) in enumerate(rev_v_pairs)
                 ),
             )
             next_doc = replace(
@@ -1636,7 +1700,9 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
             cur_doc = _renumber_local_relations(cur_doc)
         except TextScoreError, ValueError:
             continue
-        if validate_document(cur_doc):
+        if validate_document(cur_doc) or not any(
+            _block_has_review_marker(b) for b in cur_doc.blocks
+        ):
             continue
 
         rebased = rebase_segment_to_origin((*segment_systems, cur_doc))
