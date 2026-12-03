@@ -108,7 +108,13 @@ def test_uv_workflow_and_renovate_consumers_use_mise_projection():
                 assert step["with"]["version-file"] == config_path
                 assert "version" not in step["with"]
     rules = json.loads((ROOT / "renovate.json").read_text())["packageRules"]
-    uv_rule = next(rule for rule in rules if rule.get("groupName") == "Mise uv")
+    (uv_rule,) = [
+        rule
+        for rule in rules
+        if rule.get("matchManagers") == ["mise"]
+        and rule.get("matchDepNames") == ["uv"]
+        and "postUpgradeTasks" in rule
+    ]
     maintenance = next(
         rule
         for rule in rules
