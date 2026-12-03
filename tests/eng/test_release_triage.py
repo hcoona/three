@@ -55,10 +55,10 @@ def write(root: Path, path: str, text: str) -> None:
     target.write_text(text, encoding="utf-8")
 
 
-def commit(root: Path) -> str:
+def commit(root: Path, subject: str = "Set inputs") -> str:
     """Commit scenario inputs at a deterministic time."""
     git(root, "add", ".")
-    git(root, "commit", "-qm", "Set inputs")
+    git(root, "commit", "-qm", subject)
     return git(root, "rev-parse", "HEAD")
 
 
@@ -209,7 +209,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     )
     path = repo / project / triage.DESCRIPTOR
     path.write_text(path.read_text() + "channels: [buddy]\n")
-    commit(repo)
+    revision = commit(repo)
     units = triage.discover_public_units(repo)
     unit = next(unit for unit in units if unit.id == "azureauth-unofficial")
     assert unit.kind == "github-release"
@@ -217,7 +217,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     assert not services.evaluate(repo)
     assert (
         triage.render_report(
-            [triage.Pending(unit, "token", ("changed",))], REPO
+            [triage.Pending(unit, "token", ())], REPO, revision
         )
         == triage.NO_CHANGES
     )
@@ -490,7 +490,11 @@ def test_security_pr_can_surface_a_library_lockfile(
         "merge_commit_sha": merge,
         "head": {"sha": "1" * 40},
     }
-    assert [item.unit.id for item in services.evaluate(repo)] == ["memoization"]
+    [item] = services.evaluate(repo)
+    report = triage.render_report([item], REPO, merge)
+    assert item.unit.id == "memoization"
+    assert "**Project and packaged files**" in report
+    assert f"- Set inputs · [`{merge[:7]}`]" in report
     assert services.reads.count(SEARCH) == 1
 
     # Also advances the dismissal token when the library is unreleased.
@@ -520,25 +524,33 @@ def test_browser_stores_need_verified_current_runs(repo: Path) -> None:
     fake.store(chrome, 1, head, state="failure")
     fake.store(firefox, 2, head, conclusion="failure")
     fake.store(edge, 3, older)
-    [item] = fake.evaluate(repo)
-    assert item.reasons == (
-        "chrome-web-store: No verified v3 run yet",
-        "firefox-amo: No verified v3 run yet",
-        f"edge-addons: Delivery inputs changed ({older[:7]})",
+    report = triage.render_report(fake.evaluate(repo), REPO, head)
+    assert (
+        "**chrome-web-store, firefox-amo** · Review · "
+        "no verified Official deployment" in report
+    )
+    assert f"**edge-addons** · Review · [`{older[:7]}`]" in report
+    assert f"/compare/{older}...{head}" in report
+    assert "preview of recent project history" in report
+    assert report.count("-f channel=official -f dry-run=true") == len(
+        triage.STORES
     )
     fake.store(chrome, 4, head)
     fake.store(firefox, 5, head, run=4)
     fake.reads.clear()
-    [item] = fake.evaluate(repo)
-    assert item.reasons == (
-        f"edge-addons: Delivery inputs changed ({older[:7]})",
-    )
+    report = triage.render_report(fake.evaluate(repo), REPO, head)
+    assert "**chrome-web-store, firefox-amo** · Up to date" in report
+    assert "-f store=edge-addons -f channel=official -f dry-run=true" in report
+    assert "-f store=chrome-web-store" not in report
+    assert "-f store=firefox-amo" not in report
     assert fake.reads.count(f"{API}/actions/runs/4") == 1
     fake.store(edge, 6, head)
     edge_run = fake.api[f"{API}/actions/runs/6"]
     edge_run["path"] = ".github/workflows/ci.yml"
-    [item] = fake.evaluate(repo)
-    assert item.reasons == ("edge-addons: No verified v3 run yet",)
+    report = triage.render_report(fake.evaluate(repo), REPO, head)
+    assert (
+        "**edge-addons** · Review · no verified Official deployment" in report
+    )
     edge_run["path"] = f".github/workflows/{triage.STORE_WORKFLOW}"
     assert fake.evaluate(repo) == []
 
@@ -641,10 +653,9 @@ def test_dismissed_browser_ticket_ignores_docs_and_partial_verification(
 
     fake.store("chrome-web-store", 4, head)
     [partially_verified] = fake.evaluate(repo)
-    assert partially_verified.reasons == (
-        "firefox-amo: No verified v3 run yet",
-        "edge-addons: No verified v3 run yet",
-    )
+    report = triage.render_report([partially_verified], REPO, head)
+    assert "**chrome-web-store** · Up to date" in report
+    assert "**firefox-amo, edge-addons** · Review" in report
     assert partially_verified.token == original.token
     assert triage.main(args) == 0
     assert fake.writes == []
@@ -824,8 +835,15 @@ def test_nuget_uses_publication_date_without_a_local_commit(
         '<Project><PackageVersion Include="Runtime"'
         ' Version="[2.0,)"/></Project>',
     )
-    commit(repo)
-    assert [item.unit.id for item in services.evaluate(repo)] == ["memoization"]
+    head = commit(repo, "Update runtime dependency")
+    [item] = services.evaluate(repo)
+    report = triage.render_report([item], REPO, head)
+    assert item.unit.id == "memoization"
+    assert "`1.0.0` published `2026-03-02T00:00:00Z`" in report
+    assert "The list uses the publication time as its baseline." in report
+    assert "Update runtime dependency" in report
+    assert "Set inputs" not in report
+    assert "/compare/" not in report
 
 
 @pytest.mark.parametrize(
@@ -944,11 +962,86 @@ def test_dry_run_writes_summary_without_touching_issues(
     assert triage.main(args) == 0
     report = summary.read_text(encoding="utf-8")
     assert report == capsys.readouterr().out
+    assert "Repository owner, review the changes below" in report
+    assert (
+        "Close the issue when you have handled or deferred all items" in report
+    )
+    assert "approve its GitHub Environment" in report
+    assert "Review any changes after the scanned commit first." in report
     assert "gh workflow run workflow-delivery-v3-github-release.yml" in report
     assert "-f unit=image-occlusion-editor -f dry-run=true" in report
-    assert "-f unit=image-occlusion-editor -f dry-run=false" in report
+    assert "dry-run=false" not in report
     assert services.writes == []
     assert ISSUES not in services.reads
+
+
+def test_report_shows_project_and_packaged_changes_before_build_updates(
+    repo: Path,
+) -> None:
+    """Show retained changes since release even after newer tool updates."""
+    project = "src/public/app/cf-ddns-updater"
+    descriptor = repo / project / triage.DESCRIPTOR
+    service_file = "docs/systemd/example.service"
+    declare(
+        repo,
+        project,
+        "cf-ddns-updater",
+        "dotnet/github-release-portable-aot-v1",
+        ("Updater.csproj", "<Project />"),
+    )
+    descriptor.write_text(
+        descriptor.read_text()
+        + "    qualification:\n"
+        + "      payload: [CHANGELOG.md]\n"
+        + f"      linux-payload: [{service_file}]\n"
+    )
+    write(repo, f"{project}/{service_file}", "initial unit")
+    base = commit(repo, "First Official release")
+    tag = "release/cf-ddns-updater/v1.0.0"
+    git(repo, "tag", tag)
+    services = Services()
+    services.api[f"{API}/releases?per_page=100&page=1"] = [
+        {"tag_name": tag, "draft": False, "prerelease": False}
+    ]
+
+    write(repo, f"{project}/Program.cs", "updated startup")
+    startup = commit(repo, "Fix slow startup (#12)")
+    write(repo, f"{project}/{service_file}", "hardened unit")
+    systemd = commit(repo, "Harden the systemd example (#13)")
+    write(repo, f"{project}/docs/notes.md", "notes")
+    commit(repo, "Edit an unpackaged note")
+    write(repo, "global.json", '{"sdk":{"version":"11.0.100"}}')
+    commit(repo, "Update the previous SDK")
+    write(repo, f"{project}/version.json", '{"version":"1.1.0-beta"}')
+    write(repo, f"{project}/CHANGELOG.md", "Open a prerelease section")
+    commit(repo, "Start the prerelease")
+    write(repo, "global.json", '{"msbuild-sdks":{"MSTest.Sdk":"4.5.3"}}')
+    commit(repo, "Update test SDK")
+    write(repo, "global.json", '{"sdk":{"version":"11.0.101"}}')
+    revision = commit(repo, "Update runtime SDK")
+
+    report = triage.render_report(services.evaluate(repo), REPO, revision)
+    origin = f"https://github.com/{REPO}"
+    assert (
+        f"[Compare repository commits]({origin}/compare/{base}...{revision})"
+        in report
+    )
+    assert f"[`{revision[:12]}`]({origin}/commit/{revision})" in report
+    assert "**GitHub Release** · Review · `v1.0.0`" in report
+    assert "First Official release" not in report
+    assert "Edit an unpackaged note" not in report
+    assert "Update the previous SDK" not in report
+    visible, folded = report.split(
+        "<summary>Version, build and dependency inputs</summary>"
+    )
+    assert "**Project and packaged files**" in visible
+    assert f"Fix slow startup · [#12]({origin}/pull/12)" in visible
+    assert f"Harden the systemd example · [#13]({origin}/pull/13)" in visible
+    assert f"[`{startup[:7]}`]({origin}/commit/{startup})" in visible
+    assert f"[`{systemd[:7]}`]({origin}/commit/{systemd})" in visible
+    assert "Start the prerelease" in folded
+    assert "Update test SDK" in folded
+    assert "See the source links above for earlier changes." in folded
 
 
 def test_issue_lifecycle_dismisses_unchanged_inputs_and_notifies_advances(
@@ -970,13 +1063,13 @@ def test_issue_lifecycle_dismisses_unchanged_inputs_and_notifies_advances(
     [issue] = services.issues
     assert issue["assignees"] == ["hcoona"]
     assert issue["body"].startswith("@hcoona\n")
-    assert issue["body"].index("Tier 1:") < issue["body"].index("Tier 2:")
+    assert issue["body"].index("Tier 1") < issue["body"].index("Tier 2")
     assert (
-        "npm:registry=npmjs,unit=hexo-renderer-asciidoc,dry-run=true"
+        "-f registry=npmjs -f unit=hexo-renderer-asciidoc -f dry-run=true"
         in issue["body"]
     )
     assert (
-        "nuget:registry=nugetorg,unit=memoization,dry-run=false"
+        "-f registry=nugetorg -f unit=memoization -f dry-run=true"
         in issue["body"]
     )
 
@@ -1008,9 +1101,9 @@ def test_issue_lifecycle_dismisses_unchanged_inputs_and_notifies_advances(
     assert services.issues[0]["body"] == original_body
     updated = write_call[2]["body"]
     assert updated.startswith(
-        "@hcoona New or updated release changes (`hexo-renderer-asciidoc`):"
+        "@hcoona The release review has updates for `hexo-renderer-asciidoc`."
     )
-    assert "## Tier 1:" in updated
+    assert "## Tier 1" in updated
     assert "<!-- release-triage-state:" in updated
     services.writes.clear()
     # Pad page 1 with 105 human comments so the bot marker sits on page 2.
@@ -1048,6 +1141,7 @@ def test_issue_closes_when_all_official_baselines_catch_up(
     write(repo, f"{NPM}/src/index.ts", "next delivery")
     head = commit(repo)
     assert triage.main(args) == 0
+    assert services.issues[0]["title"] == "Review pending public releases"
     services.writes.clear()
     services.npm(head)
     assert triage.main(args) == 0

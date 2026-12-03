@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from fnmatch import fnmatchcase
 from functools import partial
+from html import escape
 from http import HTTPStatus
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
@@ -62,6 +63,9 @@ DEV_SCRIPTS = frozenset(
 PROPS = ("src/public/lib/Directory.Packages.props", "Directory.Packages.props")
 NO_CHANGES = "No untriaged public release changes.\n"
 LABEL = "release-triage"
+TITLE = "Review pending public releases"
+PROJECT_CHANGE_LIMIT = 5
+MAINTENANCE_CHANGE_LIMIT = 3
 type GitHub = Callable[[str, str, dict | None], dict | list | None]
 type ReadApi = Callable[[str], dict | list | None]
 type Fetch = Callable[[str], bytes | None]
@@ -87,6 +91,7 @@ class Unit:
     prerelease_tag: str | None = None
     static_version: str | None = None
     channels: frozenset[str] = frozenset({"buddy", "official"})
+    packaged_files: frozenset[str] = frozenset()
 
     @property
     def watched(self) -> tuple[str, ...]:
@@ -233,6 +238,11 @@ def _read_unit(root: Path, path: Path) -> Unit:
     tier = (
         "bundled" if kind in {"github-release", "browser-store"} else "library"
     )
+    qualification = (
+        (build.get("qualification") or {})
+        if definition == "dotnet/github-release-portable-aot-v1"
+        else {}
+    )
     unit = Unit(
         uid,
         directory,
@@ -244,6 +254,11 @@ def _read_unit(root: Path, path: Path) -> Unit:
         frozenset(),
         prerelease_tag=_prerelease_tag(root, dir_path),
         channels=frozenset(channels),
+        packaged_files=frozenset(
+            f"{directory}/{name}"
+            for key in ("payload", "linux-payload")
+            for name in qualification.get(key, ())
+        ),
     )
     return _read_manifest(root, unit, entry)
 
@@ -720,15 +735,15 @@ def _affects(git: Git, unit: Unit, path: str, old: str, new: str) -> bool:
 
 
 def _input_head(
-    git: Git, unit: Unit, base: Baseline, security: set[str]
+    git: Git, unit: Unit, base: Baseline, security: set[str], revision: str
 ) -> str | None:
     watched = unit.watched
     paths = None
     if base.sha:
         paths = {
             p
-            for p in _diff(git, base.sha, "HEAD", watched)
-            if _affects(git, unit, p, base.sha, "HEAD")
+            for p in _diff(git, base.sha, revision, watched)
+            if _affects(git, unit, p, base.sha, revision)
         }
         if not paths:
             unit_commits = (
@@ -736,7 +751,7 @@ def _input_head(
                     "log",
                     "--full-history",
                     "--format=%H",
-                    f"{base.sha}..HEAD",
+                    f"{base.sha}..{revision}",
                     "--",
                     unit.directory,
                 ).splitlines()
@@ -744,11 +759,11 @@ def _input_head(
                 else []
             )
             return next((sha for sha in unit_commits if sha in security), None)
-        revs = (f"{base.sha}..HEAD",)
+        revs = (f"{base.sha}..{revision}",)
     elif base.published:
-        revs = (f"--after={base.published}", "HEAD")
+        revs = (f"--after={base.published}", revision)
     else:
-        revs = ("HEAD",)
+        revs = (revision,)
     log = git("log", "--full-history", "--format=%H %P", *revs, "--", *watched)
     for line in log.splitlines():
         sha, _, parents = line.partition(" ")
@@ -761,12 +776,122 @@ def _input_head(
         ) or any(_affects(git, unit, p, parent, sha) for p in candidates):
             return sha
     if not (base.sha or base.published):
-        return git("rev-parse", "HEAD").strip()
+        return git("rev-parse", revision).strip()
     return (
-        git("log", "-1", "--format=%H", "HEAD", "--", *watched).strip()
+        git("log", "-1", "--format=%H", revision, "--", *watched).strip()
         if paths
         else None
     )
+
+
+@dataclass(frozen=True)
+class Change:
+    """A commit contributing to the report's project or maintenance history."""
+
+    sha: str
+    subject: str
+    maintenance: bool
+
+
+@dataclass(frozen=True)
+class Review:
+    """Destinations sharing a baseline and its review history."""
+
+    destinations: tuple[str, ...]
+    baseline: Baseline
+    changes: tuple[Change, ...] | None
+
+
+def _maintenance_path(unit: Unit, path: str) -> bool:
+    name = PurePosixPath(path).name
+    return (
+        path == unit.entry
+        or name
+        in {
+            "CHANGELOG.md",
+            "ChangeLog.md",
+            DESCRIPTOR,
+            "global.json",
+            "package.json",
+            "package-lock.json",
+            "packages.lock.json",
+            "pnpm-lock.yaml",
+            "uv.lock",
+            "version.json",
+            "version.rb",
+            "yarn.lock",
+        }
+        or name.endswith((".csproj", ".props", ".targets"))
+        or name.startswith(("wxt.config.", "tsdown.config."))
+        or path.removeprefix(f"{unit.directory}/").startswith(
+            ("scripts/", "script/", "patches/", "proofs/")
+        )
+    )
+
+
+def _review_changes(
+    git: Git, unit: Unit, base: Baseline, security: set[str], revision: str
+) -> tuple[Change, ...]:
+    watched = unit.watched
+    if base.sha:
+        revs = (f"{base.sha}..{revision}",)
+        net_paths = {
+            path
+            for path in _diff(git, base.sha, revision, watched)
+            if path in unit.packaged_files
+            or _affects(git, unit, path, base.sha, revision)
+        }
+    elif base.published:
+        revs = (f"--after={base.published}", revision)
+        net_paths = None
+    else:
+        # A missing baseline supports a recent history preview only.
+        revs = ("--max-count=40", revision)
+        watched = (unit.directory, *unit.companions)
+        net_paths = None
+
+    limits = {
+        False: PROJECT_CHANGE_LIMIT + 1,
+        True: MAINTENANCE_CHANGE_LIMIT + 1,
+    }
+    counts = dict.fromkeys(limits, 0)
+    changes = []
+    log = git(
+        "log",
+        "--first-parent",
+        "--format=%H%x00%P%x00%s",
+        *revs,
+        "--",
+        *watched,
+    )
+    for line in log.rstrip("\n").split("\n"):
+        if not line:
+            continue
+        sha, parents, subject = line.split("\0", 2)
+        parent = parents.partition(" ")[0]
+        paths = _diff(git, parent, sha, watched)
+        security_change = sha in security and any(
+            path.startswith(f"{unit.directory}/") for path in paths
+        )
+        if net_paths is not None:
+            paths &= net_paths
+        relevant = {
+            path
+            for path in paths
+            if path in unit.packaged_files
+            or _affects(git, unit, path, parent, sha)
+        }
+        if not (relevant or security_change):
+            continue
+        maintenance = not security_change and all(
+            _maintenance_path(unit, path) for path in relevant
+        )
+        if counts[maintenance] < limits[maintenance]:
+            changes.append(Change(sha, subject, maintenance))
+            counts[maintenance] += 1
+        if counts == limits:
+            break
+    return tuple(changes)
 
 
 @dataclass(frozen=True)
@@ -775,46 +900,39 @@ class Pending:
 
     unit: Unit
     token: str
-    reasons: tuple[str, ...]
-    latest: str = ""
+    reviews: tuple[Review, ...]
 
 
 def _pending(
-    git: Git, unit: Unit, bases: dict[str, Baseline], security: set[str]
+    git: Git,
+    unit: Unit,
+    bases: dict[str, Baseline],
+    security: set[str],
+    revision: str,
 ) -> Pending | None:
-    reasons, heads = [], set()
-    labels = {
-        "unverified": "No verified v3 run yet",
-        "unreleased": "No Official release in local history",
-    }
     inputs = {
-        base: _input_head(git, unit, base, security)
+        base: _input_head(git, unit, base, security, revision)
         for base in dict.fromkeys(bases.values())
     }
-    for channel, base in bases.items():
-        head = inputs[base]
-        if head is not None:
-            heads.add(head)
-            ver = f" ({base.version})" if base.version else ""
-            note = f" ({base.note})" if base.note else ""
-            reason = labels.get(base.key, f"Delivery inputs changed{ver}")
-            reasons.append(f"{channel}: {reason}{note}")
-    if not heads:
+    if not any(inputs.values()):
         return None
     unreleased = Baseline("unreleased")
     delivery_head = inputs.get(unreleased) or (
-        _input_head(git, unit, unreleased, security) or ""
-    )
-    latest = (
-        git("log", "-1", "--format=`%h` %s", delivery_head).strip()
-        if delivery_head
-        else ""
+        _input_head(git, unit, unreleased, security, revision) or ""
     )
     return Pending(
         unit,
         hashlib.sha256(delivery_head.encode()).hexdigest()[:16],
-        tuple(reasons),
-        latest,
+        tuple(
+            Review(
+                tuple(name for name, value in bases.items() if value == base),
+                base,
+                _review_changes(git, unit, base, security, revision)
+                if head
+                else None,
+            )
+            for base, head in inputs.items()
+        ),
     )
 
 
@@ -840,12 +958,14 @@ def _security(repo: str, call: GitHub, api: ReadApi) -> set[str]:
     return commits
 
 
-def evaluate(
+def evaluate(  # noqa: PLR0913 - detection and reporting share the scanned revision.
     root: Path,
     units: Sequence[Unit],
     repo: str,
     call: GitHub,
     read: Fetch,
+    *,
+    revision: str = "HEAD",
 ) -> list[Pending]:
     """Compare local delivery inputs with each unit's Official baseline."""
 
@@ -880,70 +1000,197 @@ def evaluate(
             case _:
                 bases = {unit.kind: _registry(unit, tags, exists, read)}
         flagged = security if unit.tier == "library" else set()
-        if item := _pending(git, unit, bases, flagged):
+        if item := _pending(git, unit, bases, flagged, revision):
             pending.append(item)
     return pending
 
 
-def _dispatch(unit: Unit) -> list[str]:
+def _dry_run(unit: Unit, destination: str, repo: str) -> tuple[str, str]:
     if unit.kind == "browser-store":
-        return [f"browser-store:store={s},channel=official" for s in STORES]
-    target = {
-        "npm": "npm:registry=npmjs",
-        "nuget": "nuget:registry=nugetorg",
-        "pypi": "python:registry=pypi",
-        "rubygems": "ruby:destination=rubygems",
-    }
-    return [f"{target[unit.kind]},unit={unit.id}"]
+        workflow = STORE_WORKFLOW
+        inputs = (f"store={destination}", "channel=official")
+    else:
+        caller, target = {
+            "github-release": ("github", "destination=github-release"),
+            "nuget": ("nuget", "registry=nugetorg"),
+            "npm": ("npm", "registry=npmjs"),
+            "pypi": ("python", "registry=pypi"),
+            "rubygems": ("ruby", "destination=rubygems"),
+        }[unit.kind]
+        workflow = f"workflow-delivery-v3-{caller}-release.yml"
+        inputs = (target, f"unit={unit.id}")
+    args = ["gh", "workflow", "run", workflow, "--repo", repo, "--ref", "main"]
+    for value in (*inputs, "dry-run=true"):
+        args.extend(("-f", value))
+    return workflow, shlex.join(args)
 
 
-def render_report(pending: Sequence[Pending], repo: str) -> str:
-    """Render the pending units and owner-run dry-run and live commands."""
+def _change_line(change: Change, url: str) -> str:
+    subject, pr = change.subject, None
+    if match := re.search(r" \(#(\d+)\)$", subject):
+        subject, pr = subject[: match.start()], match[1]
+    elif match := re.match(r"Merge pull request #(\d+) from ", subject):
+        pr = match[1]
+    if len(subject) > 160:  # noqa: PLR2004 - keep long subjects readable.
+        subject = f"{subject[:157]}..."
+    subject = escape(subject).replace("@", "&#64;")
+    subject = re.sub(r"([\\\`*_\[\]~])", r"\\\1", subject)
+    ref = f"[#{pr}]({url}/pull/{pr})" if pr else ""
+    commit = f"[`{change.sha[:7]}`]({url}/commit/{change.sha})"
+    return f"- {subject} · {ref + ' · ' if ref else ''}{commit}"
+
+
+def _baseline_label(base: Baseline, url: str) -> str:
+    if base.sha:
+        short = base.sha[:7]
+        link = f"[`{short}`]({url}/commit/{base.sha})"
+        return f"`{base.version}` at {link}" if base.version != short else link
+    if base.published:
+        return f"`{base.version}` published `{base.published}`"
+    if base.key == "unverified":
+        return "no verified Official deployment"
+    missing = "no Official release baseline found"
+    return f"{missing} ({base.note})" if base.note else missing
+
+
+def _change_groups(changes: Sequence[Change], url: str) -> list[str]:
+    lines = []
+    groups = (
+        (False, "Project and packaged files", PROJECT_CHANGE_LIMIT),
+        (
+            True,
+            "Version, build and dependency inputs",
+            MAINTENANCE_CHANGE_LIMIT,
+        ),
+    )
+    for collapsed, title, limit in groups:
+        group = [
+            change for change in changes if change.maintenance == collapsed
+        ]
+        if not group:
+            continue
+        if collapsed:
+            lines += ["", "<details>", f"<summary>{title}</summary>", ""]
+        else:
+            lines += ["", f"**{title}**", ""]
+        lines += [_change_line(change, url) for change in group[:limit]]
+        if len(group) > limit:
+            lines.append("- See the source links above for earlier changes.")
+        if collapsed:
+            lines += ["", "</details>"]
+    return lines
+
+
+def _review_lines(
+    unit: Unit, review: Review, url: str, revision: str
+) -> list[str]:
+    base = review.baseline
+    destinations = ", ".join(review.destinations)
+    baseline = _baseline_label(base, url)
+    status = (
+        "Up to date at the scanned commit"
+        if review.changes is None
+        else "Review"
+    )
+    lines = ["", f"**{destinations}** · {status} · {baseline}"]
+    if review.changes is None:
+        return lines
+
+    history = f"{url}/commits/{revision}/{quote(unit.directory)}"
+    links = [f"[Project history]({history})"]
+    if base.sha:
+        compare = f"{url}/compare/{base.sha}...{revision}"
+        links.append(f"[Compare repository commits]({compare})")
+    elif base.published:
+        lines += [
+            "",
+            "The list uses the publication time as its baseline.",
+        ]
+    else:
+        lines += ["", "This is a preview of recent project history."]
+    lines += ["", " · ".join(links)]
+
+    if review.changes:
+        lines += _change_groups(review.changes, url)
+    else:
+        lines += [
+            "",
+            "Use the source links above to review this destination.",
+        ]
+    return lines
+
+
+def render_report(pending: Sequence[Pending], repo: str, revision: str) -> str:
+    """Give the owner the release baselines, changes and next actions."""
     pending = [item for item in pending if "official" in item.unit.channels]
     if not pending:
         return NO_CHANGES
+    url = f"https://github.com/{quote(repo)}"
+    guide = f"{url}/blob/main/docs/engineering/public-release-triage.md"
     lines = [
-        "Public release units need review before their next Official release."
+        (
+            "Repository owner, review the changes below and choose which units "
+            "and destinations to release."
+        ),
+        "Use the latest bot report in this issue when an update is available.",
+        "",
+        (
+            f"Scanned commit [`{revision[:12]}`]({url}/commit/{revision}). "
+            "Changes are grouped by the files they touch."
+        ),
+        "",
+        (
+            "- **To release a unit**, prepare its version and notes as needed. "
+            "Run and check the dry run for the selected destination. "
+            "Then run the same workflow with dry-run unchecked and approve its "
+            "GitHub Environment."
+        ),
+        (
+            "- **To defer a unit**, leave it out of this release round. "
+            "Close the issue when you have handled or deferred all items "
+            "in the latest report. "
+            "The bot reminds you again when it detects a new delivery change."
+        ),
+        "",
+        (
+            "Dry-run commands resolve `main` at dispatch. "
+            "Review any changes after the scanned commit first."
+        ),
+        f"[How public release triage works]({guide}).",
     ]
     titles = {
         "bundled": "Bundled and exact-locked deliverables",
         "library": "Unbundled libraries",
     }
     for tier, (key, title) in enumerate(titles.items(), 1):
-        items = [
-            f"- **`{p.unit.id}`** — {'; '.join(p.reasons)}"
-            + (f"; latest change: {p.latest}." if p.latest else ".")
-            for p in pending
-            if p.unit.tier == key
-        ]
+        items = [item for item in pending if item.unit.tier == key]
         if items:
-            lines += ["", f"## Tier {tier}: {title}", "", *items]
-    lines += [
-        "",
-        "Run a dry run first. Choose which units and stores to release.",
-    ]
-    for mode, heading in (("true", "Dry run"), ("false", "Live release")):
-        lines += ["", f"### {heading}", "", "```sh"]
-        entries = [
-            shlex.quote(f"{spec},dry-run={mode}")
-            for p in pending
-            if p.unit.kind != "github-release"
-            for spec in _dispatch(p.unit)
-        ]
-        if entries:
-            batch = "uv run --script eng/scripts/release_batch_dispatch.py"
-            lines.append(f"{batch} --ref main {' '.join(entries)}")
-        # The GitHub Release caller has no "-release" suffix for the batch tool.
-        for item in pending:
-            if item.unit.kind == "github-release":
-                unit = shlex.quote(item.unit.id)
-                lines.append(
-                    "gh workflow run workflow-delivery-v3-github-release.yml "
-                    f"--repo {shlex.quote(repo)} --ref main "
-                    "-f destination=github-release "
-                    f"-f unit={unit} -f dry-run={mode}"
-                )
-        lines += ["```"]
+            lines += ["", f"## Tier {tier} · {title}"]
+        for item in items:
+            lines += ["", f"### `{item.unit.id}`"]
+            for review in item.reviews:
+                lines += _review_lines(item.unit, review, url, revision)
+            lines += [
+                "",
+                "<details>",
+                "<summary>Dry runs for this unit</summary>",
+                "",
+            ]
+            for review in item.reviews:
+                if review.changes is None:
+                    continue
+                for destination in review.destinations:
+                    workflow, cmd = _dry_run(item.unit, destination, repo)
+                    workflow_url = f"{url}/actions/workflows/{workflow}"
+                    lines += [
+                        f"[{destination} workflow]({workflow_url})",
+                        "",
+                        "```sh",
+                        cmd,
+                        "```",
+                        "",
+                    ]
+            lines.append("</details>")
     return "\n".join(lines) + "\n"
 
 
@@ -1008,8 +1255,8 @@ def sync_triage_issue(
         ]
         if opened and changed:
             note = (
-                f"@{assignee} New or updated release changes "
-                f"({', '.join(changed)}):"
+                f"@{assignee} The release review has updates for "
+                f"{', '.join(changed)}."
             )
             call("POST", path, {"body": f"{note}\n\n{report}\n{marker}"})
     if not opened and not all(
@@ -1020,7 +1267,7 @@ def sync_triage_issue(
             "POST",
             base,
             {
-                "title": "chore(release): Public Release Triage",
+                "title": TITLE,
                 "labels": [LABEL],
                 "assignees": [assignee],
                 "body": f"@{assignee}\n\n{report}\n{marker}",
@@ -1044,8 +1291,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         units = discover_public_units(args.root)
         if args.check_inventory:
             return 0
-        pending = evaluate(args.root, units, args.repo, gh, fetch)
-        report = render_report(pending, args.repo)
+        revision = _git(args.root, "rev-parse", "HEAD").strip()
+        pending = evaluate(
+            args.root, units, args.repo, gh, fetch, revision=revision
+        )
+        report = render_report(pending, args.repo, revision)
         if args.summary_file:
             args.summary_file.write_text(report, encoding="utf-8")
         if args.dry_run:
