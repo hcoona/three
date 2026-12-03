@@ -31,6 +31,7 @@ from sheet_music_omr.training.w7_ledgers import (
     reconcile_run_ledger,
 )
 from sheet_music_omr.training.w7_runner import (
+    combine_two_reader_blind_measures,
     derive_blind_draft_windows,
     rank_blind_draft_windowed,
     system_results_to_segmented_assembly,
@@ -1721,3 +1722,66 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert "m 3 to=1/2\n1.1: ?(1/2)" in (tie_piece.systems[1].text or "")
     assert tie_piece.systems[2].valid
     assert not tie_piece.systems[2].salvaged
+
+
+def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
+    """Verify 5-measure 20% flags prioritize clean and corroborated bars."""
+    gid = "gold-07"
+    clean_bar = 2
+    corr_bar = 3
+    # 1. Clean low-delta (m=2, delta=1) beats salvaged high-delta (m=1, delta=9)
+    #    with clean reader in primary or complement, across routed and max-union
+    r_salv_hi = [
+        stats.BlindDraftMeasure(
+            gid,
+            m,
+            9 if m == 1 else 0,
+            0.9 if m == 1 else 0.1,
+            salvaged_only=True,
+        )
+        for m in range(1, 6)
+    ]
+    r_clean_lo = [
+        stats.BlindDraftMeasure(
+            gid, m, 1 if m == clean_bar else 0, 0.2, salvaged_only=False
+        )
+        for m in range(1, 6)
+    ]
+    al_all = {gid: {1, 2, 3, 4, 5}}
+    for pri, comp in ((r_clean_lo, r_salv_hi), (r_salv_hi, r_clean_lo)):
+        routed, union_m = combine_two_reader_blind_measures(
+            pri, comp, primary_aligned=al_all, complement_aligned=al_all
+        )
+        assert stats.rank_second_reader_flags(routed)["at_20pct"] == {
+            (gid, clean_bar)
+        }
+        assert stats.rank_second_reader_flags(union_m)["at_20pct"] == {
+            (gid, clean_bar)
+        }
+
+    # 2. Two salvaged readers corroborating m=3 beat uncorroborated salvaged m=1
+    s_a = [
+        stats.BlindDraftMeasure(
+            gid,
+            m,
+            9 if m == 1 else (1 if m == corr_bar else 0),
+            0.8,
+            salvaged_only=True,
+        )
+        for m in range(1, 6)
+    ]
+    s_b = [
+        stats.BlindDraftMeasure(
+            gid, m, 1 if m == corr_bar else 0, 0.3, salvaged_only=True
+        )
+        for m in range(1, 6)
+    ]
+    routed_c, union_c = combine_two_reader_blind_measures(
+        s_a, s_b, primary_aligned=al_all, complement_aligned=al_all
+    )
+    assert stats.rank_second_reader_flags(routed_c)["at_20pct"] == {
+        (gid, corr_bar)
+    }
+    assert stats.rank_second_reader_flags(union_c)["at_20pct"] == {
+        (gid, corr_bar)
+    }
