@@ -33,6 +33,13 @@ without upgrading dependencies. This check gates Renovate SDK pull requests
 through `Validate`. The scheduled Renovate workflow restores the same local
 tools before running the Python lock upgrade in dry-run mode.
 
+Renovate opens routine update branches on Tuesdays in UTC. The main batches
+cover NuGet, JavaScript and pnpm, Python and uv, repository tooling, and APM
+plugins. Lockfile maintenance has its own Tuesday PR. SDK updates and package
+families with explicit version constraints can use dedicated branches. Major
+updates have separate branches, and vulnerability fixes can open on any day.
+GitHub automerges eligible PRs after the required checks pass.
+
 To inspect a proposed `renovate.json`, run **Preview Renovate configuration**
 from the default branch and enter the number of an open PR targeting that
 branch. The workflow reads the JSON blob at the PR head and applies it to

@@ -14,10 +14,10 @@
   "platformAutomerge": true,
   "automergeStrategy": "squash",
   "minimumReleaseAge": "3 days",
-  "separateMajorMinor": false,
+  "separateMajorMinor": true,
   "prConcurrentLimit": 8,
   "branchConcurrentLimit": 8,
-  "prHourlyLimit": 2,
+  "prHourlyLimit": 8,
   "rebaseWhen": "behind-base-branch",
   "enabledManagers": [
     "apm",
@@ -119,7 +119,7 @@
   ],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["before 6am on tuesday"],
+    "schedule": ["* * * * 2"],
     "automerge": true,
     "commitMessageAction": "Refresh",
     "commitMessageTopic": "Dependency Lock Files"
@@ -130,6 +130,12 @@
     "minimumGroupSize": 1
   },
   "packageRules": [
+    {
+      "description": "Open routine dependency update branches on Tuesdays in UTC.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "schedule": ["* * * * 2"],
+      "groupSingleUpdates": true
+    },
     {
       "description": "Deploy APM changes with the locked CLI after the selected upstream refs clear the release-age gate.",
       "matchManagers": ["apm", "custom.regex"],
@@ -153,18 +159,11 @@
       }
     },
     {
-      "description": "Keep all installed dotnet/skills packages on the same upstream commit.",
-      "matchManagers": ["custom.regex"],
+      "description": "Batch routine APM tag and digest updates with their regenerated deployment.",
+      "matchManagers": ["apm", "custom.regex"],
       "matchFileNames": ["apm.yml"],
-      "matchPackageNames": ["dotnet/skills"],
-      "groupName": ".NET APM Plugins"
-    },
-    {
-      "description": "Keep the two Microsoft Learn skills on the same upstream commit.",
-      "matchManagers": ["custom.regex"],
-      "matchFileNames": ["apm.yml"],
-      "matchPackageNames": ["microsoftdocs/mcp"],
-      "groupName": "Microsoft Learn APM Skills"
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "APM Plugins"
     },
     {
       "description": "Update the installation-only .NET 10 framework provider without changing the compiler SDK in global.json.",
@@ -262,40 +261,10 @@
       "automerge": true
     },
     {
-      "description": "Group GitHub Actions setup and CI tooling updates.",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": [
-        "actions/checkout",
-        "actions/setup-dotnet",
-        "actions/setup-go",
-        "actions/setup-java",
-        "actions/setup-node",
-        "actions/setup-python",
-        "ruby/setup-ruby",
-        "pnpm/action-setup",
-        "jdx/mise-action",
-        "astral-sh/setup-uv",
-        "pkl-community/setup-pkl",
-        "dcarbone/install-jq-action",
-        "dorny/paths-filter"
-      ],
-      "groupName": "GitHub Actions Setup and CI Tooling",
-      "automerge": true
-    },
-    {
-      "description": "Group GitHub Actions release, publishing, attestation, and security-sensitive updates.",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": [
-        "actions/upload-artifact",
-        "actions/download-artifact",
-        "actions/attest-build-provenance",
-        "actions/create-github-app-token",
-        "github/codeql-action",
-        "pypa/gh-action-pypi-publish",
-        "rubygems/configure-rubygems-credentials"
-      ],
-      "groupName": "GitHub Actions Release and Security Tooling",
-      "automerge": true
+      "description": "Batch routine CI, development environment, and repository tool updates.",
+      "matchManagers": ["github-actions", "mise", "bundler", "devcontainer"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Repository Tooling"
     },
     {
       "description": "Pin GitHub Actions to immutable commits.",
@@ -310,11 +279,10 @@
       "automerge": true
     },
     {
-      "description": "Group root repository JS tooling.",
+      "description": "Dedupe pnpm locks when root JavaScript tooling changes.",
       "matchManagers": ["npm"],
       "matchFileNames": ["package.json", "pnpm-workspace.yaml"],
       "matchDepTypes": ["devDependencies", "pnpm.catalog.default"],
-      "groupName": "Repo JS Tooling",
       "postUpdateOptions": ["pnpmDedupe"]
     },
     {
@@ -326,12 +294,10 @@
       "allowedVersions": "<1.10.0"
     },
     {
-      "description": "Group Biome updates across JavaScript workspaces.",
+      "description": "Dedupe pnpm locks when Biome changes across JavaScript workspaces.",
       "matchManagers": ["npm"],
       "matchPackageNames": ["@biomejs/biome"],
-      "groupName": "Biome",
-      "postUpdateOptions": ["pnpmDedupe"],
-      "automerge": true
+      "postUpdateOptions": ["pnpmDedupe"]
     },
     {
       "description": "Group Commitlint packages.",
@@ -405,10 +371,10 @@
       "enabled": false
     },
     {
-      "description": "Refresh uv.lock after Python dependency updates.",
+      "description": "Refresh uv.lock with the locked uv version after Python dependency updates.",
       "matchManagers": ["pep621"],
       "postUpgradeTasks": {
-        "commands": ["mise run --skip-tools --force update-uv-lock"],
+        "commands": ["mise install --locked uv", "mise run --skip-tools --force update-uv-lock"],
         "fileFilters": ["uv.lock"],
         "executionMode": "branch"
       }
@@ -429,61 +395,10 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Group Python lint, test, build, and type-check tooling from dependency groups.",
-      "matchManagers": ["pep621"],
-      "matchDepTypes": ["dependency-groups"],
-      "matchPackageNames": ["ruff", "pyrefly", "pytest", "hatch", "hatchling", "datamodel-code-generator"],
-      "groupName": "Python Dev Tooling Dependencies",
-      "automerge": true
-    },
-    {
-      "description": "Group Azure Python SDK updates.",
-      "matchManagers": ["pep621"],
-      "matchFileNames": [
-        "src/public/app/**/pyproject.toml",
-        "src/private/app/**/pyproject.toml",
-        "src/lab/**/pyproject.toml"
-      ],
-      "matchPackageNames": ["/^azure-/"],
-      "groupName": "Azure Python SDK",
-      "automerge": true
-    },
-    {
-      "description": "Group OpenAI Python application stack updates.",
-      "matchManagers": ["pep621"],
-      "matchFileNames": [
-        "src/public/app/**/pyproject.toml",
-        "src/private/app/**/pyproject.toml",
-        "src/lab/**/pyproject.toml"
-      ],
-      "matchPackageNames": ["openai", "openai-agents", "tiktoken", "pydantic"],
-      "groupName": "OpenAI Python Stack",
-      "automerge": true
-    },
-    {
-      "description": "Group MCP Python runtime updates.",
-      "matchManagers": ["pep621"],
-      "matchFileNames": [
-        "src/public/app/**/pyproject.toml",
-        "src/private/app/**/pyproject.toml",
-        "src/lab/**/pyproject.toml"
-      ],
-      "matchPackageNames": ["fastmcp"],
-      "groupName": "FastMCP Python",
-      "automerge": true
-    },
-    {
-      "description": "Group Python data application runtime updates.",
-      "matchManagers": ["pep621"],
-      "matchFileNames": [
-        "src/public/app/**/pyproject.toml",
-        "src/private/app/**/pyproject.toml",
-        "src/lab/**/pyproject.toml"
-      ],
-      "matchPackageNames": ["streamlit", "ortools", "aiohttp"],
-      "matchDepTypes": ["project.dependencies"],
-      "groupName": "Python Data Application Runtime",
-      "automerge": true
+      "description": "Batch routine Python workspace and script dependency updates.",
+      "matchManagers": ["pep621", "pep723"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Python Dependencies"
     },
     {
       "description": "Group Ruby development and test tooling updates.",
@@ -492,17 +407,44 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Group Ruby development and test tooling updates.",
-      "matchManagers": ["bundler"],
-      "matchPackageNames": ["rake", "rspec", "standard"],
-      "groupName": "Ruby Development Dependencies",
-      "automerge": true
-    },
-    {
-      "description": "Group Microsoft.Extensions updates.",
+      "description": "Migrate Microsoft.Extensions packages together on major releases.",
       "matchManagers": ["nuget"],
       "matchPackageNames": ["/^Microsoft\\.Extensions\\./", "Serilog.Extensions.Logging"],
+      "matchUpdateTypes": ["major"],
       "groupName": "Microsoft.Extensions Packages"
+    },
+    {
+      "description": "Keep MSBuild and repository build tooling migrations together and refresh their generated locks.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": [
+        "/^Microsoft\\.Build(?:\\.|$)/",
+        "DotNet.ReproducibleBuilds",
+        "DotNet.ReproducibleBuilds.Isolated",
+        "Microsoft.SourceLink.GitHub",
+        "Nerdbank.GitVersioning",
+        "System.IO.Hashing"
+      ],
+      "groupName": "MSBuild and Repository Build Tooling",
+      "postUpgradeTasks": {
+        "commands": [
+          "pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1"
+        ],
+        "fileFilters": ["mise.lock", "global.json", "**/packages.lock.json"],
+        "executionMode": "branch"
+      }
+    },
+    {
+      "description": "Group Windows UI platform package updates.",
+      "matchManagers": ["nuget"],
+      "matchPackageNames": ["Microsoft.Web.WebView2", "Microsoft.Windows.SDK.BuildTools", "Microsoft.WindowsAppSDK"],
+      "groupName": "Windows UI Platform Packages"
+    },
+    {
+      "description": "Batch routine NuGet updates while keeping the compiler SDK on its dedicated artifact path.",
+      "matchManagers": ["nuget"],
+      "matchDepTypes": ["!dotnet-sdk"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": ".NET Dependencies"
     },
     {
       "description": "Keep the paired Roslyn packages on the compiler servicing line of the pinned .NET SDK.",
@@ -528,68 +470,6 @@
       ],
       "groupName": "NuGet Client Libraries",
       "minimumGroupSize": 2
-    },
-    {
-      "description": "Group .NET test stack updates.",
-      "matchManagers": ["nuget"],
-      "matchPackageNames": [
-        "/^Microsoft\\.Testing\\./",
-        "/^MSTest\\./",
-        "coverlet.collector",
-        "Microsoft.NET.Test.Sdk",
-        "xunit",
-        "xunit.abstractions",
-        "xunit.runner.visualstudio",
-        "/^xunit\\.v3($|\\.)/"
-      ],
-      "groupName": ".NET Test Stack"
-    },
-    {
-      "description": "Group MSBuild and repository build tooling.",
-      "matchManagers": ["nuget"],
-      "matchPackageNames": [
-        "/^Microsoft\\.Build(?:\\.|$)/",
-        "DotNet.ReproducibleBuilds",
-        "DotNet.ReproducibleBuilds.Isolated",
-        "Microsoft.SourceLink.GitHub",
-        "Nerdbank.GitVersioning",
-        "System.IO.Hashing"
-      ],
-      "groupName": "MSBuild and Repository Build Tooling",
-      "postUpgradeTasks": {
-        "commands": [
-          "pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts.ps1"
-        ],
-        "fileFilters": ["mise.lock", "global.json", "**/packages.lock.json"],
-        "executionMode": "branch"
-      }
-    },
-    {
-      "description": "Update Nerdbank.GitVersioning packages and tools together.",
-      "matchManagers": ["nuget", "npm"],
-      "matchPackageNames": ["Nerdbank.GitVersioning", "nbgv", "nerdbank-gitversioning"],
-      "groupName": "Nerdbank.GitVersioning",
-      "automerge": true
-    },
-    {
-      "description": "Group Windows UI platform package updates.",
-      "matchManagers": ["nuget"],
-      "matchPackageNames": ["Microsoft.Web.WebView2", "Microsoft.Windows.SDK.BuildTools", "Microsoft.WindowsAppSDK"],
-      "groupName": "Windows UI Platform Packages"
-    },
-    {
-      "description": "Group Pkl generator mise updates separately.",
-      "matchManagers": ["mise"],
-      "matchDepNames": ["pkl"],
-      "groupName": "Mise Pkl Generator",
-      "automerge": true
-    },
-    {
-      "description": "Group language runtime mise updates.",
-      "matchManagers": ["mise"],
-      "matchDepNames": ["go", "java", "node", "powershell", "python", "ruby"],
-      "groupName": "Mise Language Runtimes",
-      "automerge": true
     },
     {
       "description": "Use range-aware semver for partial mise runtime selectors so lockfile updates are not misclassified as downgrades.",
@@ -626,7 +506,7 @@
       "postUpgradeTasks": {
         "commands": ["mise install --locked pnpm", "mise run --skip-tools --force update-pnpm-lockfiles"],
         "fileFilters": ["mise.lock", "**/mise.lock", "pnpm-lock.yaml", "**/pnpm-lock.yaml"],
-        "executionMode": "update"
+        "executionMode": "branch"
       },
       "automerge": true
     },
@@ -638,10 +518,29 @@
       "automerge": true
     },
     {
-      "description": "Group uv mise updates and refresh uv lockfile.",
+      "description": "Batch routine pnpm version updates with JavaScript dependencies.",
+      "matchManagers": ["github-actions", "mise"],
+      "matchDepNames": ["pnpm"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "JavaScript Dependencies"
+    },
+    {
+      "description": "Batch routine JavaScript dependencies with their workspace lockfiles.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "JavaScript Dependencies"
+    },
+    {
+      "description": "Update Nerdbank.GitVersioning packages and tools together.",
+      "matchManagers": ["nuget", "npm"],
+      "matchPackageNames": ["Nerdbank.GitVersioning", "nbgv", "nerdbank-gitversioning"],
+      "groupName": "Nerdbank.GitVersioning",
+      "automerge": true
+    },
+    {
+      "description": "Refresh the Python runtime projections and lockfile when uv changes.",
       "matchManagers": ["mise"],
       "matchDepNames": ["uv"],
-      "groupName": "Mise uv",
       "postUpgradeTasks": {
         "commands": [
           "mise install --locked uv",
@@ -654,28 +553,11 @@
       "automerge": true
     },
     {
-      "description": "Group repository utility mise updates.",
+      "description": "Batch routine uv updates with Python workspace and script dependencies.",
       "matchManagers": ["mise"],
-      "matchDepNames": [
-        "hk",
-        "aqua:jdx/hk",
-        "go:github.com/B1NARY-GR0UP/nwa",
-        "go:github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker",
-        "taplo",
-        "typos",
-        "go:github.com/rhysd/actionlint/cmd/actionlint",
-        "github:koalaman/shellcheck",
-        "go:mvdan.cc/sh/v3/cmd/shfmt",
-        "github:hadolint/hadolint",
-        "github:AlloyTools/org.alloytools.alloy",
-        "github:tlaplus/tlaplus",
-        "dotenv-linter",
-        "fd",
-        "ripgrep",
-        "github-cli"
-      ],
-      "groupName": "Mise Repository Tools",
-      "automerge": true
+      "matchDepNames": ["uv"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Python Dependencies"
     },
     {
       "description": "Track stable Alloy 6 release JARs on the admitted major version.",
@@ -694,6 +576,7 @@
       "matchManagers": ["mise", "custom.regex"],
       "matchDepNames": ["aqua:jdx/hk", "jdx/hk"],
       "groupName": "HK Runtime and Schema",
+      "separateMajorMinor": false,
       "automerge": true
     },
     {
@@ -756,6 +639,8 @@
         "/^xunit\\.v3($|\\.)/"
       ],
       "matchUpdateTypes": ["major"],
+      "groupName": ".NET Test Stack",
+      "groupSlug": "net-test-stack",
       "automerge": false
     },
     {
@@ -812,6 +697,13 @@
       "matchFileNames": ["src/public/lib/Directory.Packages.props"],
       "matchUpdateTypes": ["lockFileMaintenance"],
       "commitMessageTopic": "Public NuGet Library Minimum Dependency Versions Lock Files"
+    },
+    {
+      "description": "Raise each vulnerability fix promptly on its own branch.",
+      "matchJsonata": ["isVulnerabilityAlert = true"],
+      "groupName": null,
+      "minimumGroupSize": 1,
+      "schedule": ["at any time"]
     }
   ]
 }
