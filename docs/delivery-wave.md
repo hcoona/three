@@ -24,27 +24,6 @@ for when a grant is needed and how it ends.
   approval. Exclude credential, access, or release mechanism changes. Retire
   after the companion's first Official release and consumer acceptance are verified.
 
-### Prepare cf-ddns-updater APT delivery through Cloudsmith
-
-- Use [#1486](https://github.com/hcoona/three/issues/1486) and its sub-issues as
-  the work carrier. The [updater requirements](../src/public/app/cf-ddns-updater/docs/requirements.md)
-  and [Delivery V3 release requirements](../src/private/app/workflow-delivery/docs/requirements.md#release-delivery)
-  govern the preparation. Treat OIDC access after the Cloudsmith trial as a planning assumption.
-- Qualify `amd64` packages for Debian 13 and Ubuntu 24.04 and 26.04 LTS, including
-  the systemd lifecycle, migration, and user documentation. Implement and qualify
-  the Official Cloudsmith APT destination in Delivery V3 for this release unit.
-  Allow credential-free local and governed CI validation.
-- Establish one protected GitHub Environment in `hcoona/three` and one dedicated
-  Cloudsmith service account with `Write` access scoped to `hcoona/one`. Configure
-  one OIDC provider binding that identity to the reviewed release workflow on
-  `main` and its Environment. Under an accepted protocol and explicit owner
-  dispatch and Environment approval, permit up to two hosted identity-check
-  attempts, counting failed and aborted starts, with zero package uploads.
-- Exclude package publication, live release dispatches, production installs,
-  and changes to billing, signing keys, OSS registration, or unrelated access.
-  Retire after package and release preparation are accepted on `main` and the
-  owner has reviewed the OIDC verification result.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
