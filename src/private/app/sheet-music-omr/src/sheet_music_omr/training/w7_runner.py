@@ -552,7 +552,10 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
         if (
             res.valid
             and res.document is not None
-            and (allow_review_markers or not res.needs_person)
+            and (
+                allow_review_markers
+                or (not res.salvaged and not review_markers(res.document))
+            )
         ):
             if res.preceded_by_gap and seen_valid_crops:
                 cur_seg_grp += 1

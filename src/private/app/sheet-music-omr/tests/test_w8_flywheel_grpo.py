@@ -13,7 +13,13 @@ from sheet_music_omr.evaluation import copista, stats
 from sheet_music_omr.harness.stops import StopConditionError
 from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.parser import parse_document
-from sheet_music_omr.training import asset_locks, w7_ledgers, w8_ledgers
+from sheet_music_omr.semantics import validate_document
+from sheet_music_omr.training import (
+    asset_locks,
+    w7_ledgers,
+    w8_ledgers,
+    w8_runner,
+)
 from sheet_music_omr.training import ledgers as base_ledgers
 from sheet_music_omr.training.copista_per_system import (
     OracleSystem,
@@ -22,6 +28,7 @@ from sheet_music_omr.training.copista_per_system import (
 from sheet_music_omr.training.decoding import (
     MAX_MEASURE_TOKENS,
     BeamCandidate,
+    SystemDecodeResult,
     decode_piece_systems_blind,
     decode_system_constrained,
 )
@@ -404,6 +411,68 @@ def test_w8_ledgers_and_single_pilot_touch_gate(  # noqa: PLR0915
             s0_overlay_qa_path=req_p,
         )
 
+    # Preregistration gate rejects salvage eval lacking implicit_tuplet_recovery
+    stale_salvage = runs / "w8-eval-stale-salvage"
+    (stale_salvage / "report").mkdir(parents=True)
+    (stale_salvage / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "qualifies_for_w8_pilot_final": True,
+                "passes_g2_all_ok": True,
+                "strictly_beats_w7_formal4": True,
+                "salvage_measures": True,
+                "lineage_verified": True,
+                "evaluated_armb_checkpoint_sha256": {"a": "1"},
+                "parent_comparison_gate": {
+                    "passes_g2_vs_parent": True,
+                    "improves_over_parent": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (stale_salvage / "report" / "oof-calibrators.json").write_text(
+        "{}", encoding="utf-8"
+    )
+    with pytest.raises(
+        StopConditionError, match="requires passing parent gate"
+    ):
+        write_w8_pilot_final_preregistration(
+            base / "prereg-stale.json",
+            qualifying_eval_dir=stale_salvage,
+            arma_production_checkpoint=dummy_ckpt,
+            armb_production_checkpoint=None,
+            req012_manifest_path=req_p,
+            s0_overlay_qa_path=req_p,
+        )
+
+    # Malformed string "false" with salvage disabled is also rejected
+    malformed_unsalv = runs / "w8-eval-malformed-bool"
+    (malformed_unsalv / "report").mkdir(parents=True)
+    (malformed_unsalv / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "qualifies_for_w8_pilot_final": True,
+                "passes_g2_all_ok": True,
+                "strictly_beats_w7_formal4": True,
+                "salvage_measures": "false",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (malformed_unsalv / "report" / "oof-calibrators.json").write_text(
+        "{}", encoding="utf-8"
+    )
+    with pytest.raises(StopConditionError, match="non-boolean"):
+        write_w8_pilot_final_preregistration(
+            base / "prereg-malformed.json",
+            qualifying_eval_dir=malformed_unsalv,
+            arma_production_checkpoint=dummy_ckpt,
+            armb_production_checkpoint=None,
+            req012_manifest_path=req_p,
+            s0_overlay_qa_path=req_p,
+        )
+
     # Pilot.Issue records pilot_touch_index == 2 and blocks a 2nd start
     pilot_rid = issue_authoritative_pilot_test_lease(
         downloads,
@@ -425,6 +494,7 @@ def test_w8_ledgers_and_single_pilot_touch_gate(  # noqa: PLR0915
         (downloads / "w2-touch-log.jsonl").read_text("utf-8").splitlines()[-1]
     )
     assert line8["pilot_touch_index"] == 2  # noqa: PLR2004
+    assert line8["pilot_touch_cap"] == 5  # noqa: PLR2004
     # Crash recovery settles unsettled W8 pilot start with zero touch refund
     rec = reconcile_run_ledger(
         downloads, run_ledger_path=downloads / W8_RUN_LEDGER_NAME
@@ -447,6 +517,49 @@ def test_w8_ledgers_and_single_pilot_touch_gate(  # noqa: PLR0915
             preregistration_sha256="9" * 64,
             expected_spent_pilot=1,
             max_target_pilot_starts=1,
+        )
+
+    # Future waves can spend touches 3..5 / 5, while touch 6 is hard-blocked
+    fut_rl = downloads / "w9-run-ledger.jsonl"
+    for next_touch in (3, 4, 5):
+        issue_authoritative_pilot_test_lease(
+            downloads,
+            run_ledger_path=fut_rl,
+            run_id=f"future-pilot-{next_touch}",
+            git_commit="c" * 40,
+            code_tree_sha256="d" * 64,
+            reader_id="future-reader",
+            reader_sha256="e" * 64,
+            weights_sha256="f" * 64,
+            command=["run-future-pilot"],
+            purpose=f"W{next_touch + 6}-pilot-final",
+            preregistration_sha256="9" * 64,
+            expected_spent_pilot=None,
+            max_target_pilot_starts=None,
+        )
+        reconcile_run_ledger(downloads, run_ledger_path=fut_rl)
+    assert (
+        copista.verify_w2_touch_log_bytes(
+            (downloads / "w2-touch-log.jsonl").read_bytes(),
+            slice_b_run_ledger_path=downloads / "w6-slice-b-run-ledger.jsonl",
+        )
+        == copista.MAX_PILOT_TEST_TOUCHES
+    )
+    with pytest.raises(StopConditionError, match="5-touch pilot TEST cap"):
+        issue_authoritative_pilot_test_lease(
+            downloads,
+            run_ledger_path=fut_rl,
+            run_id="future-pilot-6",
+            git_commit="c" * 40,
+            code_tree_sha256="d" * 64,
+            reader_id="future-reader",
+            reader_sha256="e" * 64,
+            weights_sha256="f" * 64,
+            command=["run-future-pilot"],
+            purpose="W12-pilot-final",
+            preregistration_sha256="9" * 64,
+            expected_spent_pilot=None,
+            max_target_pilot_starts=None,
         )
 
 
@@ -1785,3 +1898,245 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
     assert stats.rank_second_reader_flags(union_c)["at_20pct"] == {
         (gid, corr_bar)
     }
+
+
+def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
+    """Verify unique beamed tuplet inference, simile context, and 5-cap."""
+    hdr4 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    # 1. Whole-system recovery of unnumbered 3:2, 5:4, and 7:4 beamed groups
+    whole_tup_txt = (
+        hdr4
+        + "m 1\n1.1: F4/8[beam1=start,up] E4/8[beam1=continue,up]"
+        + " D4/8[beam1=end,up] C5/2[down] G4/4[up]\n2.1: A3+C4/2[down]"
+        + " G3+C4/2[down]\n"
+        + "m 2\n1.1: "
+        + "C4/16[beam1=start,beam2=start,up] "
+        + " ".join("D4/16[beam1=continue,beam2=continue,up]" for _ in range(3))
+        + " E4/16[beam1=end,beam2=end,up] "
+        + "F4/16[beam1=start,beam2=start,up] "
+        + " ".join("G4/16[beam1=continue,beam2=continue,up]" for _ in range(5))
+        + " A4/16[beam1=end,beam2=end,up] C5/2[down]\n2.1: C3/1\n"
+    )
+    res_whole = decode_system_constrained(
+        [BeamCandidate(-0.5, (whole_tup_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_whole.valid
+    assert not res_whole.salvaged
+    assert not res_whole.needs_person
+    assert "3:2{" in (res_whole.text or "")
+    assert "5:4{" in (res_whole.text or "")
+    assert "7:4{" in (res_whole.text or "")
+
+    # 2. Compound 6/8 two-pair duplets (2:3) recover cleanly
+    hdr68 = hdr4.replace("time: 4/4", "time: 6/8")
+    dup_txt = (
+        hdr68
+        + "m 1\n1.1: E4/8[beam1=start,up] F4/8[beam1=end,up] "
+        + "G4/8[beam1=start,up] A4/8[beam1=end,up]\n"
+        + "2.1: C3/4.[up] G2/4.[up]\n"
+    )
+    res_dup = decode_system_constrained(
+        [BeamCandidate(-0.5, (dup_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_dup.valid
+    assert "2:3{" in (res_dup.text or "")
+
+    # 3. Ambiguous 2-group choice without context fails closed to ?(R), while
+    #    two dotted eighths (n_rhy=2 in 4/4) are NOT misclassified as 3:2
+    ambig_txt = (
+        hdr4
+        + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 2\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up] "
+        + "E4/8[beam1=end,up] r/8 F4/8[beam1=start,up] "
+        + "G4/8[beam1=continue,up] A4/8[beam1=end,up] B4/4[up]\n2.1: C3/1\n"
+        + "m 3\n1.1: C4/4 D4/8.[beam1=start,up] E4/8.[beam1=end,up] "
+        + "F4/2\n2.1: C3/1\n"
+    )
+    res_ambig = decode_system_constrained(
+        [BeamCandidate(-0.5, (ambig_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_ambig.valid
+    assert res_ambig.salvaged
+    assert (res_ambig.text or "").count("?(1)") == 4  # noqa: PLR2004
+
+    # 4. Prior-measure simile context disambiguates beat-1 3:2 uniquely!
+    sim_txt = ambig_txt.replace(
+        "m 1\n1.1: C4/1",
+        "m 1\n1.1: 3:2{C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        " E4/8[beam1=end,up]} F4/2.[up]",
+    )
+    res_sim = decode_system_constrained(
+        [BeamCandidate(-0.5, (sim_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_sim.valid
+    assert res_sim.salvaged
+    # m 2 is disambiguated into 3:2 on beat 1; only m 3 remains ?(1)!
+    assert (res_sim.text or "").count("?(1)") == 2  # noqa: PLR2004
+    assert copista.MAX_PILOT_TEST_TOUCHES == 5  # noqa: PLR2004
+
+    # 5. Edge-case invariants: mrest voice, off-beat 1/8..3/8 rejection,
+    #    conflicting len= rejection, cross-beam repair marker retention,
+    #    and local relation retiming order update
+    mrest_txt = (
+        hdr4
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] F4/2.[up]\n2.1: mrest\n"
+    )
+    assert decode_system_constrained(
+        [BeamCandidate(-0.5, (mrest_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    offbeat_txt = (
+        hdr4
+        + "m 1\n1.1: r/8 C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] r/8 r/2\n2.1: C3/1\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (offbeat_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    dup_len_txt = (
+        hdr4
+        + "m 1 len=7/8 len=1\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] F4/2.[up]\n2.1: C3/1\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (dup_len_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    # Cross-beam repair retains ?(1) on first broken spine slot
+    beam_a = (
+        hdr4
+        + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 2\n1.1: C4/4\n2.1: C3/1\n"
+        + "m 3\n1.1: C4/4\n2.1: C3/1\n"
+    )
+    beam_b = (
+        hdr4
+        + "m 1\n1.1: C4/4\n2.1: C3/1\n"
+        + "m 2\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] F4/2.[up]\n2.1: C3/1\n"
+        + "m 3\n1.1: G4/1\n2.1: G2/1\n"
+    )
+    res_xb = decode_system_constrained(
+        [BeamCandidate(-0.5, (beam_a,)), BeamCandidate(-0.8, (beam_b,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_xb.valid
+    assert res_xb.salvaged
+    assert "?(1)" in (res_xb.text or "")
+
+    # Unequal-unit beam, 6/8 cross-beat 1/4..1/2, and 4/4 multi-beat 0..1/2
+    unequal_txt = (
+        hdr4
+        + "m 1\n1.1: C4/16[beam1=start,beam2=hook-forward,up]"
+        + " D4/8[beam1=continue,up] E4/8.[beam1=end,up] F4/2.[up]\n2.1: C3/1\n"
+    )
+    assert [d.code for d in validate_document(parse_document(unequal_txt))] == [
+        "semantic/measure_fill"
+    ]
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (unequal_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    multibeat_txt = (
+        hdr4
+        + "m 1\n1.1: C4/8[beam1=start,up] "
+        + " ".join("D4/8[beam1=continue,up]" for _ in range(4))
+        + " E4/8[beam1=end,up] F4/2[up]\n2.1: C3/1\n"
+    )
+    assert [
+        d.code for d in validate_document(parse_document(multibeat_txt))
+    ] == ["semantic/measure_fill"]
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (multibeat_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    cross68_txt = (
+        hdr68
+        + "m 1\n1.1: r/4 C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] r/4\n2.1: C3/4.[up] G2/4.[up]\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (cross68_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    # Trailing zero-duration direction (<p>) at frame.end does NOT bias tie
+    trail_dir_txt = (
+        hdr4
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] r/4. F4/8[beam1=start,up]"
+        + " G4/8[beam1=continue,up] A4/8[beam1=end,up]\n2.1: C3/1 <p>\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (trail_dir_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    # Gap-resumed salvaged crop still taints its following intra-segment crop,
+    # even when the downstream marker-free crop inherits needs_person=True
+    assert w8_runner._tainted_post_salvage_crops(  # noqa: SLF001
+        [
+            SystemDecodeResult(valid=False, abstention_reason="parse_invalid"),
+            SystemDecodeResult(
+                valid=True,
+                salvaged=True,
+                needs_person=True,
+                preceded_by_gap=True,
+            ),
+            SystemDecodeResult(
+                valid=True,
+                document=res_whole.document,
+                salvaged=False,
+                needs_person=True,
+                preceded_by_gap=False,
+            ),
+        ]
+    ) == frozenset({2})

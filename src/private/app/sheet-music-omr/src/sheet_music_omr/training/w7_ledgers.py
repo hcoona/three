@@ -567,8 +567,8 @@ def issue_authoritative_pilot_test_lease(  # noqa: PLR0913
         spent_pilot = copista.verify_w2_touch_log_bytes(
             raw_touch, slice_b_run_ledger_path=slice_b_rl
         )
-        if spent_pilot >= 3:  # noqa: PLR2004
-            _stop("cumulative 3-touch pilot TEST cap exhausted")
+        if spent_pilot >= copista.MAX_PILOT_TEST_TOUCHES:
+            _stop("cumulative 5-touch pilot TEST cap exhausted")
         if (
             expected_spent_pilot is not None
             and spent_pilot != expected_spent_pilot
@@ -606,7 +606,7 @@ def issue_authoritative_pilot_test_lease(  # noqa: PLR0913
             "command": list(command),
             "purpose": purpose,
             "pilot_touch_index": next_idx,
-            "pilot_touch_cap": 3,
+            "pilot_touch_cap": copista.MAX_PILOT_TEST_TOUCHES,
             "preregistration_sha256": preregistration_sha256,
         }
         # Validate complete OMR-REQ-019/032 schema & open verified single-link

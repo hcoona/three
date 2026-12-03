@@ -55,6 +55,7 @@ from sheet_music_omr.model import (
     LineEnd,
     LineStart,
     MeasureBlock,
+    MeasureRest,
     Meter,
     Note,
     OttavaEnd,
@@ -83,7 +84,7 @@ from sheet_music_omr.musicxml_reverse import MusicXmlError, from_musicxml
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.relations import analyze_relations, new_order
 from sheet_music_omr.semantics import carry_out, validate_document
-from sheet_music_omr.timeline import build_timeline
+from sheet_music_omr.timeline import Frame, build_timeline, event_duration
 from sheet_music_omr.writer import (
     write_carry_state,
     write_document,
@@ -1201,6 +1202,402 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
     return doc
 
 
+def _is_dyadic_denom(n: int, *, max_denom: int = 64) -> bool:
+    return n > 0 and (n & (n - 1)) == 0 and n <= max_denom
+
+
+def _item_duration_in_frame(
+    item: Event | TupletItem, scale: Fraction, frame: Frame
+) -> Fraction | None:
+    if isinstance(item, Tuplet):
+        ratio = Fraction(item.normal, item.actual)
+        acc = Fraction(0)
+        for sub in item.items:
+            d_sub = _item_duration_in_frame(sub, scale * ratio, frame)
+            if d_sub is None:
+                return None
+            acc += d_sub
+        return acc
+    if isinstance(item, MeasureRest):
+        return (frame.end - frame.start) * scale
+    if isinstance(item, TimedReview):
+        return None
+    return event_duration(item, scale, frame)
+
+
+def _collect_doc_tuplet_context(
+    docs: Sequence[SystemDocument],
+) -> dict[tuple[int, int], set[tuple[Fraction, Fraction, int, int]]]:
+    """Collect explicit last-bar tuplet spans per ``(staff, voice)``."""
+    last_spans: dict[
+        tuple[int, int], set[tuple[Fraction, Fraction, int, int]]
+    ] = {}
+    for doc in docs:
+        tl = build_timeline(doc)
+        for frame in tl.frames:
+            bar_spans: dict[
+                tuple[int, int], set[tuple[Fraction, Fraction, int, int]]
+            ] = {}
+            for vl in frame.block.voices:
+                t_cur = frame.start
+                sv = (vl.staff, vl.voice)
+                sp_vl: set[tuple[Fraction, Fraction, int, int]] = set()
+                ok_vl = True
+                for ev in vl.events:
+                    d_ev = _item_duration_in_frame(ev, Fraction(1), frame)
+                    if d_ev is None:
+                        ok_vl = False
+                        break
+                    if isinstance(ev, Tuplet):
+                        sp_vl.add((t_cur, d_ev, ev.actual, ev.normal))
+                    t_cur += d_ev
+                if ok_vl:
+                    bar_spans[sv] = sp_vl
+            last_spans = bar_spans
+    return last_spans
+
+
+def _is_compound_meter(meter: Meter) -> bool:
+    return (
+        meter.denominator in {8, 16}
+        and meter.numerator >= 6  # noqa: PLR2004
+        and meter.numerator % 3 == 0
+    )
+
+
+def _candidate_tuplet_ratios_for_beam(
+    n_rhy: int, g_dur: Fraction, meter: Meter
+) -> list[tuple[int, int, Fraction]]:
+    """Return authorized ``(actual, normal, new_dur)`` option for one beam."""
+    is_compound = _is_compound_meter(meter)
+    if n_rhy < 2:  # noqa: PLR2004
+        return []
+    u = g_dur / n_rhy
+    if u.numerator != 1 or not _is_dyadic_denom(u.denominator):
+        return []
+    raw: list[tuple[int, int, Fraction]] = []
+    if n_rhy == 3:  # noqa: PLR2004
+        raw = [(3, 2, u * 2)]
+    elif n_rhy == 5:  # noqa: PLR2004
+        raw = [(5, 4, u * 4)]
+    elif n_rhy == 6:  # noqa: PLR2004
+        raw = [(6, 4, u * 4)]
+    elif n_rhy == 7:  # noqa: PLR2004
+        raw = [(7, 4, u * 4)]
+    elif is_compound and n_rhy == 2:  # noqa: PLR2004
+        raw = [(2, 3, u * 3)]
+    beat_dur = (
+        Fraction(3, meter.denominator)
+        if is_compound
+        else Fraction(1, meter.denominator)
+    )
+    return [
+        (a, n, d)
+        for a, n, d in raw
+        if d <= beat_dur
+        and (beat_dur / d).denominator == 1
+        and _is_dyadic_denom(d.denominator)
+    ]
+
+
+def _beat_grid_aligned(
+    t_pos: Fraction,
+    end_pos: Fraction,
+    new_d: Fraction,
+    frame: Frame,
+) -> bool:
+    if not (
+        _is_dyadic_denom(t_pos.denominator)
+        and _is_dyadic_denom(end_pos.denominator)
+    ):
+        return False
+    beat_dur = (
+        Fraction(3, frame.meter.denominator)
+        if _is_compound_meter(frame.meter)
+        else Fraction(1, frame.meter.denominator)
+    )
+    if new_d > beat_dur or (beat_dur / new_d).denominator != 1:
+        return False
+    meter_dur = Fraction(frame.meter.numerator, frame.meter.denominator)
+    if frame.length < meter_dur and frame.block.number == 1:
+        base = frame.length
+        s_b = (base - end_pos) // beat_dur
+        e_b = (base - t_pos - Fraction(1, 1024)) // beat_dur
+        return (
+            s_b == e_b
+            and ((base - end_pos) / new_d).denominator == 1
+            and ((base - t_pos) / new_d).denominator == 1
+        )
+    s_b = t_pos // beat_dur
+    e_b = (end_pos - Fraction(1, 1024)) // beat_dur
+    return (
+        s_b == e_b
+        and (t_pos / new_d).denominator == 1
+        and (end_pos / new_d).denominator == 1
+    )
+
+
+def _infer_vl_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912, PLR0915
+    vl: VoiceLine,
+    frame: Frame,
+    *,
+    prev_spans: set[tuple[Fraction, Fraction, int, int]],
+    companion_onsets: set[Fraction],
+) -> tuple[VoiceLine, set[tuple[Fraction, Fraction, int, int]]] | None:
+    target_len = frame.end - frame.start
+    durs: list[Fraction] = []
+    for ev in vl.events:
+        d_ev = _item_duration_in_frame(ev, Fraction(1), frame)
+        if d_ev is None:
+            return None
+        durs.append(d_ev)
+    total_w = sum(durs, Fraction(0))
+    if total_w == target_len:
+        cur_t = frame.start
+        ex_spans: set[tuple[Fraction, Fraction, int, int]] = set()
+        for ev, d_ev in zip(vl.events, durs, strict=True):
+            if isinstance(ev, Tuplet):
+                ex_spans.add((cur_t, d_ev, ev.actual, ev.normal))
+            cur_t += d_ev
+        return vl, ex_spans
+
+    groups: list[
+        tuple[int, int, Fraction, list[tuple[int, int, Fraction]]]
+    ] = []
+    start_i: int | None = None
+    n_rhy = 0
+    g_dur = Fraction(0)
+    unit_d: Fraction | None = None
+    equal_u = True
+    for idx, (ev, d_ev) in enumerate(zip(vl.events, durs, strict=True)):
+        if isinstance(ev, Tuplet):
+            start_i = None
+            continue
+        if not _is_non_grace_main_event(ev):
+            continue
+        st = _main_seq_l1_beam_state(ev)
+        if st is BeamState.START:
+            start_i = idx
+            n_rhy = 1
+            g_dur = d_ev
+            unit_d = d_ev
+            equal_u = True
+        elif st is BeamState.CONTINUE:
+            if start_i is None:
+                continue
+            n_rhy += 1
+            g_dur += d_ev
+            equal_u = equal_u and (d_ev == unit_d)
+        elif st is BeamState.END:
+            if start_i is None:
+                continue
+            n_rhy += 1
+            g_dur += d_ev
+            equal_u = equal_u and (d_ev == unit_d)
+            opts = (
+                _candidate_tuplet_ratios_for_beam(n_rhy, g_dur, frame.meter)
+                if equal_u
+                else []
+            )
+            if opts:
+                groups.append((start_i, idx, g_dur, opts))
+            start_i = None
+        else:
+            start_i = None
+    if not groups or len(groups) > 12:  # noqa: PLR2004
+        return None
+
+    need_delta = target_len - total_w
+    raw_sols: list[tuple[tuple[int, int, int, int, Fraction], ...]] = []
+    truncated = False
+
+    def dfs(
+        gi: int,
+        acc_d: Fraction,
+        chosen: list[tuple[int, int, int, int, Fraction]],
+    ) -> None:
+        nonlocal truncated
+        if truncated:
+            return
+        if gi == len(groups):
+            if acc_d == need_delta and chosen:
+                if len(raw_sols) >= 256:  # noqa: PLR2004
+                    truncated = True
+                    return
+                raw_sols.append(tuple(chosen))
+            return
+        s_i, e_i, g_d, opts = groups[gi]
+        dfs(gi + 1, acc_d, chosen)
+        for act, norm, new_d in opts:
+            dfs(
+                gi + 1,
+                acc_d + (new_d - g_d),
+                [*chosen, (s_i, e_i, act, norm, new_d)],
+            )
+
+    dfs(0, Fraction(0), [])
+    if truncated or not raw_sols:
+        return None
+
+    valid_sols: list[
+        tuple[
+            tuple[tuple[int, int, int, int, Fraction], ...],
+            set[tuple[Fraction, Fraction, int, int]],
+            int,
+        ]
+    ] = []
+    for sol in raw_sols:
+        by_s = {
+            s_i: (e_i, act, norm, new_d) for s_i, e_i, act, norm, new_d in sol
+        }
+        t_pos = frame.start
+        ok_grid = True
+        spans: set[tuple[Fraction, Fraction, int, int]] = set()
+        sync_hits = 0
+        idx = 0
+        while idx < len(vl.events):
+            if idx in by_s:
+                e_i, act, norm, new_d = by_s[idx]
+                end_pos = t_pos + new_d
+                if not _beat_grid_aligned(t_pos, end_pos, new_d, frame):
+                    ok_grid = False
+                    break
+                spans.add((t_pos, new_d, act, norm))
+                if t_pos in companion_onsets:
+                    sync_hits += 1
+                if end_pos in companion_onsets:
+                    sync_hits += 1
+                t_pos = end_pos
+                idx = e_i + 1
+            else:
+                ev_cur = vl.events[idx]
+                if isinstance(ev_cur, Tuplet):
+                    spans.add((t_pos, durs[idx], ev_cur.actual, ev_cur.normal))
+                t_pos += durs[idx]
+                idx += 1
+        if ok_grid and (t_pos - frame.start) == target_len:
+            valid_sols.append((sol, spans, sync_hits))
+    if not valid_sols:
+        return None
+
+    if len(valid_sols) > 1 and prev_spans:
+        by_prev = [x for x in valid_sols if x[1] <= prev_spans]
+        if by_prev:
+            valid_sols = by_prev
+    if len(valid_sols) > 1 and companion_onsets:
+        best_sync = max(x[2] for x in valid_sols)
+        by_sync = [x for x in valid_sols if x[2] == best_sync]
+        if len(by_sync) == 1 and best_sync > 0:
+            valid_sols = by_sync
+    if len(valid_sols) != 1:
+        return None
+
+    chosen_sol, chosen_spans, _ = valid_sols[0]
+    by_start = {s_i: (e_i, act, norm) for s_i, e_i, act, norm, _ in chosen_sol}
+    rebuilt_evs: list[Event] = []
+    idx = 0
+    while idx < len(vl.events):
+        if idx in by_start:
+            e_i, act, norm = by_start[idx]
+            tup_items = tuple(
+                cast("TupletItem", it) for it in vl.events[idx : e_i + 1]
+            )
+            rebuilt_evs.append(Tuplet(act, norm, tup_items))
+            idx = e_i + 1
+        else:
+            rebuilt_evs.append(vl.events[idx])
+            idx += 1
+    return replace(vl, events=tuple(rebuilt_evs)), chosen_spans
+
+
+_PROVISIONAL_TUPLET_DIAG_CODES = frozenset(
+    {
+        "semantic/measure_fill",
+        "semantic/relation_label",
+        "unsupported/beam_boundary",
+    }
+)
+
+
+def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
+    doc: SystemDocument,
+    prior_systems: Sequence[SystemDocument] = (),
+    *,
+    start_block_index: int = 0,
+) -> SystemDocument | None:
+    """Resolve omitted beamed tuplets when a unique fill reading exists."""
+    if not doc.blocks:
+        return None
+    orig_diags = validate_document(doc)
+    if not any(d.code == "semantic/measure_fill" for d in orig_diags) or any(
+        d.code not in _PROVISIONAL_TUPLET_DIAG_CODES for d in orig_diags
+    ):
+        return None
+    ctx_docs = [*prior_systems[-2:]] if prior_systems else []
+    if start_block_index > 0:
+        ctx_docs.append(replace(doc, blocks=doc.blocks[:start_block_index]))
+    prev_spans = _collect_doc_tuplet_context(ctx_docs)
+    tl = build_timeline(doc)
+    new_blocks = list(doc.blocks[:start_block_index])
+    any_changed = False
+    for b_idx in range(start_block_index, len(doc.blocks)):
+        frame = tl.frames[b_idx]
+        blk = frame.block
+        target_len = frame.end - frame.start
+        # Collect interior companion onsets from exact voice lines in this bar
+        comp_onsets: set[Fraction] = set()
+        for vl_c in blk.voices:
+            c_durs = [
+                _item_duration_in_frame(e, Fraction(1), frame)
+                for e in vl_c.events
+            ]
+            if all(d is not None for d in c_durs):
+                d_nn = [d for d in c_durs if d is not None]
+                if sum(d_nn, Fraction(0)) == target_len:
+                    t_c = frame.start
+                    for d_step in d_nn:
+                        if frame.start < t_c < frame.end and d_step > 0:
+                            comp_onsets.add(t_c)
+                        t_c += d_step
+        out_vls: list[VoiceLine] = []
+        bar_new_spans: dict[
+            tuple[int, int], set[tuple[Fraction, Fraction, int, int]]
+        ] = {}
+        for vl in blk.voices:
+            sv = (vl.staff, vl.voice)
+            inf = _infer_vl_implicit_tuplets(
+                vl,
+                frame,
+                prev_spans=prev_spans.get(sv, set()),
+                companion_onsets=comp_onsets,
+            )
+            if inf is None:
+                return None
+            new_vl, sp_vl = inf
+            if new_vl != vl:
+                any_changed = True
+            out_vls.append(new_vl)
+            bar_new_spans[sv] = sp_vl
+        prev_spans = bar_new_spans
+        new_blocks.append(replace(blk, voices=tuple(out_vls)))
+    if not any_changed:
+        return None
+    rebuilt = replace(doc, blocks=tuple(new_blocks))
+    try:
+        rebuilt = _renumber_local_relations(rebuilt)
+    except TextScoreError, ValueError:
+        return None
+    if validate_document(rebuilt):
+        return None
+    try:
+        reparsed = parse_document(write_document(rebuilt))
+    except TextScoreError:
+        return None
+    if not isinstance(reparsed, SystemDocument) or validate_document(reparsed):
+        return None
+    return reparsed
+
+
 def _state_after_blocks(
     hdr_doc: SystemDocument,
     blocks: Sequence[MeasureBlock],
@@ -1224,7 +1621,7 @@ def _state_after_blocks(
     return key, meter, (c1, c2), hdr_doc.carry
 
 
-def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913
+def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
     cur_doc: SystemDocument | None,
     hdr_doc: SystemDocument,
     m_num: int,
@@ -1232,6 +1629,7 @@ def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913
     body_lines: Sequence[str],
     *,
     allow_destructive_cleanup: bool = True,
+    prior_systems: Sequence[SystemDocument] = (),
 ) -> SystemDocument | None:
     if not body_lines:
         return None
@@ -1244,10 +1642,21 @@ def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913
     )
     try:
         cand_doc = parse_document(prefix_txt + raw_blk_txt)
-        if isinstance(cand_doc, SystemDocument) and not validate_document(
-            _renumber_local_relations(cand_doc)
-        ):
-            return cand_doc
+        if isinstance(cand_doc, SystemDocument):
+            norm_cand = _renumber_local_relations(cand_doc)
+            diags = validate_document(norm_cand)
+            if not diags:
+                return cand_doc
+            if any(d.code == "semantic/measure_fill" for d in diags) and all(
+                d.code in _PROVISIONAL_TUPLET_DIAG_CODES for d in diags
+            ):
+                inf_doc = infer_unique_implicit_tuplets(
+                    norm_cand,
+                    prior_systems,
+                    start_block_index=len(norm_cand.blocks) - 1,
+                )
+                if inf_doc is not None:
+                    return inf_doc
     except TextScoreError, ValueError:
         pass
     if not allow_destructive_cleanup:
@@ -1337,8 +1746,19 @@ def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913
             norm_doc = _renumber_local_relations(merged)
         except TextScoreError, ValueError:
             continue
-        if not validate_document(norm_doc):
+        diags_m = validate_document(norm_doc)
+        if not diags_m:
             return merged
+        if any(d.code == "semantic/measure_fill" for d in diags_m) and all(
+            d.code in _PROVISIONAL_TUPLET_DIAG_CODES for d in diags_m
+        ):
+            inf_m = infer_unique_implicit_tuplets(
+                norm_doc,
+                prior_systems,
+                start_block_index=len(norm_doc.blocks) - 1,
+            )
+            if inf_m is not None:
+                return inf_m
     return None
 
 
@@ -1347,6 +1767,8 @@ def _try_append_k_raw_measures(
     hdr_doc: SystemDocument,
     m_num_0: int,
     span_blocks: Sequence[tuple[int, str, list[str]]],
+    *,
+    prior_systems: Sequence[SystemDocument] = (),
 ) -> SystemDocument | None:
     """Validate ``k >= 2`` adjacent bars together for multi-bar beam runs."""
     if len(span_blocks) < 2 or any(not b[2] for b in span_blocks):  # noqa: PLR2004
@@ -1363,10 +1785,21 @@ def _try_append_k_raw_measures(
     )
     try:
         cand_doc = parse_document(prefix_txt + "\n".join(lines_out) + "\n")
-        if isinstance(cand_doc, SystemDocument) and not validate_document(
-            _renumber_local_relations(cand_doc)
-        ):
-            return cand_doc
+        if isinstance(cand_doc, SystemDocument):
+            norm_k = _renumber_local_relations(cand_doc)
+            diags_k = validate_document(norm_k)
+            if not diags_k:
+                return cand_doc
+            if any(d.code == "semantic/measure_fill" for d in diags_k) and all(
+                d.code in _PROVISIONAL_TUPLET_DIAG_CODES for d in diags_k
+            ):
+                inf_k = infer_unique_implicit_tuplets(
+                    norm_k,
+                    prior_systems,
+                    start_block_index=len(norm_k.blocks) - len(span_blocks),
+                )
+                if inf_k is not None:
+                    return inf_k
     except TextScoreError, ValueError:
         pass
     return None
@@ -1519,227 +1952,276 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
         if hdr_doc is None:
             continue
 
-        cur_doc: SystemDocument | None = None
-        good_count = 0
-        last_slot_toks = 0
-        failed_spine = False
         n_slots = len(spine_blocks)
         other_beams = [
             (b, oc_b, sc_b)
             for i_b, (_, b, oc_b, sc_b) in enumerate(parsed_beams)
             if i_b != spine_idx
         ]
-
         all_beam_tuples = [(spine_blocks, spine_oc, spine_sc), *other_beams]
-        slot_i = 0
-        while slot_i < n_slots:
-            orig_m, opt_sfx, body_0 = spine_blocks[slot_i]
-            m_num = m_start + slot_i
-            slot_variants: list[tuple[str, list[str], bool, int]] = [
-                (
-                    opt_sfx,
-                    body_0,
-                    slot_i in spine_oc,
-                    int(spine_sc.get(slot_i, 0)),
-                )
-            ]
-            for ob, oc_b, sc_b in other_beams:
-                for ob_slot, (om, o_opt, o_body) in enumerate(ob):
-                    if om == orig_m:
-                        slot_variants.append(
-                            (
-                                o_opt,
-                                o_body,
-                                ob_slot in oc_b,
-                                int(sc_b.get(ob_slot, 0)),
-                            )
-                        )
-                        break
 
-            # Pass 1: non-destructive 1..k-bar span across ranked beams
-            strict_doc: SystemDocument | None = None
-            strict_k = 0
-            strict_last_toks = 0
-            for b_blks, b_oc, b_sc in all_beam_tuples:
-                b_start = next(
+        cur_doc: SystemDocument | None = None
+        good_count = 0
+        last_slot_toks = 0
+        failed_spine = False
+        forced_review_slot: int | None = None
+        for _attempt in range(2):
+            cur_doc = None
+            good_count = 0
+            last_slot_toks = 0
+            failed_spine = False
+            repaired_slots: list[int] = []
+            slot_i = 0
+            while slot_i < n_slots:
+                orig_m, opt_sfx, body_0 = spine_blocks[slot_i]
+                m_num = m_start + slot_i
+                slot_variants: list[tuple[str, list[str], bool, int]] = [
                     (
-                        bi
-                        for bi, (bm, _, _) in enumerate(b_blks)
-                        if bm == orig_m
-                    ),
-                    -1,
-                )
-                if b_start < 0 or b_start in b_oc:
-                    continue
-                _, b_opt0, b_body0 = b_blks[b_start]
-                one_doc = _try_append_raw_measure(
-                    cur_doc,
-                    hdr_doc,
-                    m_num,
-                    b_opt0,
-                    b_body0,
-                    allow_destructive_cleanup=False,
-                )
-                if one_doc is not None:
-                    strict_doc = one_doc
-                    strict_k = 1
-                    strict_last_toks = int(b_sc.get(b_start, 0))
-                    break
-                max_k = min(n_slots - slot_i, len(b_blks) - b_start)
-                for k_len in range(2, max_k + 1):
-                    b_end = b_start + k_len - 1
-                    if (
-                        b_end in b_oc
-                        or b_blks[b_end][0]
-                        != spine_blocks[slot_i + k_len - 1][0]
-                    ):
-                        break
-                    span_doc = _try_append_k_raw_measures(
-                        cur_doc,
-                        hdr_doc,
-                        m_num,
-                        b_blks[b_start : b_start + k_len],
+                        opt_sfx,
+                        body_0,
+                        slot_i in spine_oc,
+                        int(spine_sc.get(slot_i, 0)),
                     )
-                    if span_doc is not None:
-                        strict_doc = span_doc
-                        strict_k = k_len
-                        strict_last_toks = int(b_sc.get(b_end, 0))
-                        break
-                if strict_doc is not None:
-                    break
-            if strict_doc is not None:
-                cur_doc = strict_doc
-                for b_added in strict_doc.blocks[-strict_k:]:
-                    if not _block_has_review_marker(b_added):
-                        good_count += 1
-                last_slot_toks = (
-                    0
-                    if _block_has_review_marker(strict_doc.blocks[-1])
-                    else strict_last_toks
-                )
-                slot_i += strict_k
-                continue
-
-            # Pass 2: destructive 1-bar cleanup fallback across beams
-            accepted_next: SystemDocument | None = None
-            accepted_toks = 0
-            for v_opt, v_body, is_capped_slot, v_toks in slot_variants:
-                if is_capped_slot:
-                    continue
-                accepted_next = _try_append_raw_measure(
-                    cur_doc, hdr_doc, m_num, v_opt, v_body
-                )
-                if accepted_next is not None:
-                    accepted_toks = v_toks
-                    break
-            if accepted_next is not None:
-                cur_doc = accepted_next
-                if not _block_has_review_marker(accepted_next.blocks[-1]):
-                    good_count += 1
-                    last_slot_toks = accepted_toks
-                else:
-                    last_slot_toks = 0
-                slot_i += 1
-                continue
-
-            # Wrap failed measure in ?(R)[candidates]
-            if (
-                orig_m == 999999  # noqa: PLR2004
-                and not is_final_system
-                and cur_doc is not None
-                and cur_doc.blocks
-                and any(
-                    isinstance(o, ToOption) for o in cur_doc.blocks[-1].options
-                )
-            ):
-                slot_i += 1
-                continue
-            base_doc = (
-                _prune_doc_open_right_edge(cur_doc, compact_labels=False)
-                if cur_doc is not None
-                else None
-            )
-            if cur_doc is not None and base_doc is None:
-                failed_spine = True
-                break
-            prev_blks = base_doc.blocks if base_doc is not None else ()
-            last_real_slot = n_slots - 2 if has_trunc_stub else n_slots - 1
-            allow_to = (
-                slot_i == last_real_slot
-                and not is_final_system
-                and orig_m != 999999  # noqa: PLR2004
-            )
-            kept_opts, eff_len = _parse_kept_measure_options(
-                opt_sfx,
-                hdr_doc,
-                prev_blks,
-                m_num,
-                allow_to_option=allow_to,
-            )
-            if not prev_blks and hdr_doc.carry_in.offset > 0:
-                rev_v_pairs = [
-                    (vl.staff, vl.voice) for vl in hdr_doc.blocks[0].voices
                 ]
-            elif any(isinstance(o, ToOption) for o in kept_opts):
-                parsed_vp = sorted(
-                    {
-                        (int(m_vp[1]), int(m_vp[2]))
-                        for ln_v in body_0
-                        if (m_vp := re.match(r"^([12])\.([1-4]):", ln_v))
-                    }
-                )
-                rev_v_pairs = parsed_vp or [(1, 1), (2, 1)]
-            else:
-                rev_v_pairs = [(1, 1), (2, 1)]
-            cands_dedup: list[str] = []
-            if orig_m != 999999:  # noqa: PLR2004
-                for _, v_body, _, _ in slot_variants:
-                    s_cand = _sanitize_candidate_body(v_body)
-                    if s_cand and s_cand not in cands_dedup:
-                        cands_dedup.append(s_cand)
-                    if len(cands_dedup) >= 3:  # noqa: PLR2004
-                        break
-            rev_blk = MeasureBlock(
-                m_num,
-                kept_opts,
-                tuple(
-                    VoiceLine(
-                        st,
-                        vc,
-                        (
-                            TimedReview(
-                                eff_len,
-                                tuple(cands_dedup) if vi == 0 else (),
+                for ob, oc_b, sc_b in other_beams:
+                    for ob_slot, (om, o_opt, o_body) in enumerate(ob):
+                        if om == orig_m:
+                            slot_variants.append(
+                                (
+                                    o_opt,
+                                    o_body,
+                                    ob_slot in oc_b,
+                                    int(sc_b.get(ob_slot, 0)),
+                                )
+                            )
+                            break
+
+                # Pass 1: non-destructive 1..k-bar span across ranked beams
+                strict_doc: SystemDocument | None = None
+                strict_k = 0
+                strict_last_toks = 0
+                strict_b_idx = 0
+                if slot_i != forced_review_slot:
+                    for b_idx, (b_blks, b_oc, b_sc) in enumerate(
+                        all_beam_tuples
+                    ):
+                        b_start = next(
+                            (
+                                bi
+                                for bi, (bm, _, _) in enumerate(b_blks)
+                                if bm == orig_m
                             ),
-                        ),
+                            -1,
+                        )
+                        if b_start < 0 or b_start in b_oc:
+                            continue
+                        _, b_opt0, b_body0 = b_blks[b_start]
+                        one_doc = _try_append_raw_measure(
+                            cur_doc,
+                            hdr_doc,
+                            m_num,
+                            b_opt0,
+                            b_body0,
+                            allow_destructive_cleanup=False,
+                            prior_systems=segment_systems,
+                        )
+                        if one_doc is not None:
+                            strict_doc = one_doc
+                            strict_k = 1
+                            strict_last_toks = int(b_sc.get(b_start, 0))
+                            strict_b_idx = b_idx
+                            break
+                        max_k = min(n_slots - slot_i, len(b_blks) - b_start)
+                        for k_len in range(2, max_k + 1):
+                            if (
+                                forced_review_slot is not None
+                                and slot_i
+                                <= forced_review_slot
+                                < slot_i + k_len
+                            ):
+                                break
+                            b_end = b_start + k_len - 1
+                            if (
+                                b_end in b_oc
+                                or b_blks[b_end][0]
+                                != spine_blocks[slot_i + k_len - 1][0]
+                            ):
+                                break
+                            span_doc = _try_append_k_raw_measures(
+                                cur_doc,
+                                hdr_doc,
+                                m_num,
+                                b_blks[b_start : b_start + k_len],
+                                prior_systems=segment_systems,
+                            )
+                            if span_doc is not None:
+                                strict_doc = span_doc
+                                strict_k = k_len
+                                strict_last_toks = int(b_sc.get(b_end, 0))
+                                strict_b_idx = b_idx
+                                break
+                        if strict_doc is not None:
+                            break
+                if strict_doc is not None:
+                    if strict_b_idx > 0:
+                        repaired_slots.append(slot_i)
+                    cur_doc = strict_doc
+                    for b_added in strict_doc.blocks[-strict_k:]:
+                        if not _block_has_review_marker(b_added):
+                            good_count += 1
+                    last_slot_toks = (
+                        0
+                        if _block_has_review_marker(strict_doc.blocks[-1])
+                        else strict_last_toks
                     )
-                    for vi, (st, vc) in enumerate(rev_v_pairs)
-                ),
-            )
-            next_doc = replace(
-                base_doc if base_doc is not None else hdr_doc,
-                blocks=(*prev_blks, rev_blk),
-            )
-            try:
-                reparsed = parse_document(write_document(next_doc))
-                comp_rep = (
-                    _renumber_local_relations(reparsed)
-                    if isinstance(reparsed, SystemDocument)
+                    slot_i += strict_k
+                    continue
+
+                # Pass 2: destructive 1-bar cleanup fallback across beams
+                accepted_next: SystemDocument | None = None
+                accepted_toks = 0
+                if slot_i != forced_review_slot:
+                    for (
+                        v_opt,
+                        v_body,
+                        is_capped_slot,
+                        v_toks,
+                    ) in slot_variants:
+                        if is_capped_slot:
+                            continue
+                        accepted_next = _try_append_raw_measure(
+                            cur_doc,
+                            hdr_doc,
+                            m_num,
+                            v_opt,
+                            v_body,
+                            prior_systems=segment_systems,
+                        )
+                        if accepted_next is not None:
+                            accepted_toks = v_toks
+                            break
+                if accepted_next is not None:
+                    repaired_slots.append(slot_i)
+                    cur_doc = accepted_next
+                    if not _block_has_review_marker(accepted_next.blocks[-1]):
+                        good_count += 1
+                        last_slot_toks = accepted_toks
+                    else:
+                        last_slot_toks = 0
+                    slot_i += 1
+                    continue
+
+                # Wrap failed measure in ?(R)[candidates]
+                if (
+                    orig_m == 999999  # noqa: PLR2004
+                    and not is_final_system
+                    and cur_doc is not None
+                    and cur_doc.blocks
+                    and any(
+                        isinstance(o, ToOption)
+                        for o in cur_doc.blocks[-1].options
+                    )
+                ):
+                    slot_i += 1
+                    continue
+                base_doc = (
+                    _prune_doc_open_right_edge(cur_doc, compact_labels=False)
+                    if cur_doc is not None
                     else None
                 )
-            except TextScoreError, ValueError:
-                failed_spine = True
-                break
+                if cur_doc is not None and base_doc is None:
+                    failed_spine = True
+                    break
+                prev_blks = base_doc.blocks if base_doc is not None else ()
+                last_real_slot = n_slots - 2 if has_trunc_stub else n_slots - 1
+                allow_to = (
+                    slot_i == last_real_slot
+                    and not is_final_system
+                    and orig_m != 999999  # noqa: PLR2004
+                )
+                kept_opts, eff_len = _parse_kept_measure_options(
+                    opt_sfx,
+                    hdr_doc,
+                    prev_blks,
+                    m_num,
+                    allow_to_option=allow_to,
+                )
+                if not prev_blks and hdr_doc.carry_in.offset > 0:
+                    rev_v_pairs = [
+                        (vl.staff, vl.voice) for vl in hdr_doc.blocks[0].voices
+                    ]
+                elif any(isinstance(o, ToOption) for o in kept_opts):
+                    parsed_vp = sorted(
+                        {
+                            (int(m_vp[1]), int(m_vp[2]))
+                            for ln_v in body_0
+                            if (m_vp := re.match(r"^([12])\.([1-4]):", ln_v))
+                        }
+                    )
+                    rev_v_pairs = parsed_vp or [(1, 1), (2, 1)]
+                else:
+                    rev_v_pairs = [(1, 1), (2, 1)]
+                cands_dedup: list[str] = []
+                if orig_m != 999999:  # noqa: PLR2004
+                    for _, v_body, _, _ in slot_variants:
+                        s_cand = _sanitize_candidate_body(v_body)
+                        if s_cand and s_cand not in cands_dedup:
+                            cands_dedup.append(s_cand)
+                        if len(cands_dedup) >= 3:  # noqa: PLR2004
+                            break
+                rev_blk = MeasureBlock(
+                    m_num,
+                    kept_opts,
+                    tuple(
+                        VoiceLine(
+                            st,
+                            vc,
+                            (
+                                TimedReview(
+                                    eff_len,
+                                    tuple(cands_dedup) if vi == 0 else (),
+                                ),
+                            ),
+                        )
+                        for vi, (st, vc) in enumerate(rev_v_pairs)
+                    ),
+                )
+                next_doc = replace(
+                    base_doc if base_doc is not None else hdr_doc,
+                    blocks=(*prev_blks, rev_blk),
+                )
+                try:
+                    reparsed = parse_document(write_document(next_doc))
+                    comp_rep = (
+                        _renumber_local_relations(reparsed)
+                        if isinstance(reparsed, SystemDocument)
+                        else None
+                    )
+                except TextScoreError, ValueError:
+                    failed_spine = True
+                    break
+                if (
+                    not isinstance(reparsed, SystemDocument)
+                    or comp_rep is None
+                    or validate_document(comp_rep)
+                ):
+                    failed_spine = True
+                    break
+                cur_doc = reparsed
+                last_slot_toks = 0
+                slot_i += 1
+
             if (
-                not isinstance(reparsed, SystemDocument)
-                or comp_rep is None
-                or validate_document(comp_rep)
+                not failed_spine
+                and cur_doc is not None
+                and good_count >= 1
+                and forced_review_slot is None
+                and not any(_block_has_review_marker(b) for b in cur_doc.blocks)
+                and repaired_slots
             ):
-                failed_spine = True
-                break
-            cur_doc = reparsed
-            last_slot_toks = 0
-            slot_i += 1
+                forced_review_slot = repaired_slots[0]
+                continue
+            break
 
         if failed_spine or cur_doc is None or good_count < 1:
             continue

@@ -75,8 +75,9 @@ for when a grant is needed and how it ends.
 - **Carrier and scope:** [#1500](https://github.com/hcoona/three/issues/1500)
   (W8) and [#1499](https://github.com/hcoona/three/issues/1499) (W7), under
   [#686 design and privacy bounds](#design-and-plan-sheet-music-recognition).
-  Provision the isolated CUDA-accelerated W8 GPU runtime, execute the W8
+  provision the isolated CUDA-accelerated W8 GPU runtime, execute the W8
   flywheel, silver-gating, verifiable-RL, and measure-level review-salvage
+  (including unique-solution context-based implicit-tuplet recovery)
   `TRAIN_DEV` evaluations, and (if
   passing the protocol's `TRAIN_DEV` improvement gate) execute one
   pre-registered `"W8-pilot-final"` `TEST` pass on local RTX 4090 (`24 GiB`).
@@ -88,7 +89,7 @@ for when a grant is needed and how it ends.
   `w8-run-ledger.jsonl` (`<= 5` `setup_venv` at `1,800 s`, `<= 40`
   `train_gpu_w8` at `4.0 h`, `<= 35` offline `unshare -rn` `eval_traindev_w8`
   at `300 s`/system-crop, `<= 1` pre-registered `pilot_test` `"W8-pilot-final"`
-  pass at `pilot_touch_index == 2` preserving touch `3 / 3`), `RUNS/w8-*`
+  pass at `pilot_touch_index == 2` preserving touches `3..5 / 5`), `RUNS/w8-*`
   `<= 60 GB` (`<= 2 GB`/run), and read-only W1–W7 ledgers (`w2-touch-log.jsonl`
   lines `1..7` bit-identical).
 - **Exclusions and closure:** `0` paid/cloud compute, external score uploads,

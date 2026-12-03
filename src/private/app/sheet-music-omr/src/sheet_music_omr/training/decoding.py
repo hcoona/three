@@ -20,6 +20,7 @@ from sheet_music_omr.assembly import (
 )
 from sheet_music_omr.diagnostics import TextScoreError
 from sheet_music_omr.edition import (
+    infer_unique_implicit_tuplets,
     rebase_segment_to_origin,
     salvage_system_measures,
 )
@@ -282,7 +283,7 @@ def _parse_rejection(
     return BeamRejection(candidate.raw_logprob, reason, codes)
 
 
-def _evaluate_beam(  # noqa: PLR0911, PLR0913
+def _evaluate_beam(  # noqa: C901, PLR0911, PLR0913
     candidate: BeamCandidate,
     prior_systems: Sequence[SystemDocument],
     *,
@@ -291,6 +292,7 @@ def _evaluate_beam(  # noqa: PLR0911, PLR0913
     carry_measure_tokens: int,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    infer_implicit_tuplets: bool = False,
 ) -> SystemDecodeResult | BeamRejection:
     if candidate.length_capped:
         return BeamRejection(candidate.raw_logprob, "length_cap")
@@ -313,7 +315,16 @@ def _evaluate_beam(  # noqa: PLR0911, PLR0913
     if not isinstance(document, SystemDocument):
         return _parse_rejection(candidate)
     if findings := validate_document(document):
-        return _parse_rejection(candidate, tuple(d.code for d in findings))
+        if infer_implicit_tuplets and any(
+            d.code == "semantic/measure_fill" for d in findings
+        ):
+            inferred = infer_unique_implicit_tuplets(document, prior_systems)
+            if inferred is not None:
+                document = inferred
+                text = write_document(document)
+                findings = ()
+        if findings:
+            return _parse_rejection(candidate, tuple(d.code for d in findings))
     prefix = validate_system_prefix(
         prior_systems,
         document,
@@ -589,6 +600,7 @@ def decode_system_constrained(  # noqa: PLR0913
             carry_measure_tokens=carry_measure_tokens,
             max_measure_tokens=max_measure_tokens,
             max_system_tokens=max_system_tokens,
+            infer_implicit_tuplets=salvage_measures,
         )
         if isinstance(result, BeamRejection):
             rejections.append(result)
@@ -712,6 +724,7 @@ def _evaluate_segment_beam(  # noqa: C901, PLR0911, PLR0912, PLR0913
     allow_self_header_restamp: bool = False,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    infer_implicit_tuplets: bool = False,
 ) -> SystemDecodeResult | BeamRejection:
     if candidate.length_capped:
         return BeamRejection(candidate.raw_logprob, "length_cap")
@@ -774,7 +787,16 @@ def _evaluate_segment_beam(  # noqa: C901, PLR0911, PLR0912, PLR0913
                 ("assembly/initial_carry",),
             )
     if findings := validate_document(document):
-        return _parse_rejection(candidate, tuple(d.code for d in findings))
+        if infer_implicit_tuplets and any(
+            d.code == "semantic/measure_fill" for d in findings
+        ):
+            inferred = infer_unique_implicit_tuplets(document, segment_systems)
+            if inferred is not None:
+                document = inferred
+                text = write_document(document)
+                findings = ()
+        if findings:
+            return _parse_rejection(candidate, tuple(d.code for d in findings))
     rebased = rebase_segment_to_origin((*segment_systems, document))
     prefix = validate_system_prefix(
         rebased[:-1],
@@ -837,6 +859,7 @@ def _decode_segment_step(  # noqa: PLR0913
             allow_self_header_restamp=allow_self_header_restamp,
             max_measure_tokens=max_measure_tokens,
             max_system_tokens=max_system_tokens,
+            infer_implicit_tuplets=salvage_measures,
         )
         if isinstance(res, BeamRejection):
             rejections.append(res)
