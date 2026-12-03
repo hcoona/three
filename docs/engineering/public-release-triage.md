@@ -98,7 +98,8 @@ Applies to `dotnet/nuget-package-v1`, `python/distribution-set-v1`,
 only when:
 
 - library source or packaging files (including referenced analyzer/generator
-  companion projects such as `src/public/lib/Memoization.Generators`, while
+  companion projects such as `src/public/lib/Memoization.Generators` and
+  explicitly included external C# source directories, while
   excluding docs, tests, and lockfiles) changed;
 - declared runtime dependency lower bounds or target-framework/engine contracts
   changed (`src/public/lib/Directory.Packages.props` or root

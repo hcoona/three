@@ -135,9 +135,17 @@ def _read_manifest(root: Path, unit: Unit, entry: Path) -> Unit:
                 entry.parent / r.attrib["Include"].replace("\\", "/")
                 for r in references
             )
-            companions = tuple(
+            companions = [
                 p.resolve().parent.relative_to(root).as_posix() for p in dirs
-            )
+            ]
+            for source in project.iterfind(".//{*}Compile[@Include]"):
+                include = source.attrib["Include"].replace("\\", "/")
+                if include.startswith("../") and "$" not in include:
+                    directory = include.split("*", 1)[0].rsplit("/", 1)[0]
+                    path = (
+                        (entry.parent / directory).resolve().relative_to(root)
+                    )
+                    companions.append(path.as_posix())
             if unit.kind == "nuget":
                 name = _required(
                     project.findtext(".//{*}PackageId"), "PackageId"
@@ -145,7 +153,7 @@ def _read_manifest(root: Path, unit: Unit, entry: Path) -> Unit:
             return replace(
                 unit,
                 package_name=name,
-                companions=companions,
+                companions=tuple(dict.fromkeys(companions)),
                 packages=packages,
             )
         case "npm" | "browser-store":
