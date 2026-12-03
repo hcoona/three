@@ -152,6 +152,7 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
 {
     private const string Api = "https://api.cloudsmith.io";
     private const string Audience = "cloudsmith";
+    private const int MetadataLimit = 64 * 1024;
     private string? credential;
 
     internal async Task CheckIdentityAsync(CancellationToken token)
@@ -161,7 +162,8 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
         string expected = Required("CLOUDSMITH_SERVICE_SLUG");
         using HttpRequestMessage request = Request(HttpMethod.Get, Api + "/v1/user/self/",
             await CredentialAsync(timeout.Token));
-        using HttpResponseMessage response = await client.SendAsync(request, timeout.Token);
+        using HttpResponseMessage response = await client.SendAsync(request,
+            HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         using JsonDocument identity = await ReadJsonAsync(response, timeout.Token);
         if (!identity.RootElement.GetProperty("authenticated").GetBoolean() ||
             identity.RootElement.GetProperty("slug").GetString() != expected)
@@ -192,7 +194,7 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
                 $"{Api}/v1/files/{CloudsmithAptRepository.Repository}/", bearer,
                 new { filename = file.Name, md5_checksum = md5, method = "post" });
             using HttpResponseMessage reservationResponse = await client.SendAsync(reserve,
-                timeout.Token);
+                HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             using JsonDocument reservation = await ReadJsonAsync(reservationResponse,
                 timeout.Token);
             string upload = RequiredString(reservation.RootElement, "upload_url");
@@ -210,7 +212,12 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
                 body.Add(new StringContent(value), field.Name);
             }
             body.Add(new StreamContent(artifact), "file", file.Name);
-            using HttpResponseMessage uploaded = await client.PostAsync(url, body, timeout.Token);
+            using var uploadRequest = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = body,
+            };
+            using HttpResponseMessage uploaded = await client.SendAsync(uploadRequest,
+                HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             uploaded.EnsureSuccessStatusCode();
             using var create = Request(HttpMethod.Post,
                 $"{Api}/v1/packages/{CloudsmithAptRepository.Repository}/upload/deb/", bearer,
@@ -222,7 +229,8 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
                     republish = false,
                 });
             stage = CloudsmithAptWriteStage.Create;
-            using HttpResponseMessage response = await client.SendAsync(create, timeout.Token);
+            using HttpResponseMessage response = await client.SendAsync(create,
+                HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             return Result((int)response.StatusCode);
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or
@@ -253,7 +261,8 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
         using var github = new HttpRequestMessage(HttpMethod.Get, audience.Uri);
         github.Headers.Authorization = new("Bearer", Required("ACTIONS_ID_TOKEN_REQUEST_TOKEN"));
         github.Headers.Accept.ParseAdd("application/json; api-version=2.0");
-        using HttpResponseMessage jwtResponse = await client.SendAsync(github, token);
+        using HttpResponseMessage jwtResponse = await client.SendAsync(github,
+            HttpCompletionOption.ResponseHeadersRead, token);
         using JsonDocument jwt = await ReadJsonAsync(jwtResponse, token);
         using var exchange = Request(HttpMethod.Post, Api + "/openid/hcoona/", null,
             new
@@ -261,7 +270,8 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
                 service_slug = Required("CLOUDSMITH_SERVICE_SLUG"),
                 oidc_token = RequiredString(jwt.RootElement, "value"),
             });
-        using HttpResponseMessage tokenResponse = await client.SendAsync(exchange, token);
+        using HttpResponseMessage tokenResponse = await client.SendAsync(exchange,
+            HttpCompletionOption.ResponseHeadersRead, token);
         using JsonDocument issued = await ReadJsonAsync(tokenResponse, token);
         return credential = RequiredString(issued.RootElement, "token");
     }
@@ -282,7 +292,9 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
     {
         response.EnsureSuccessStatusCode();
         await using Stream stream = await response.Content.ReadAsStreamAsync(token);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: token);
+        byte[] metadata = await RegistryBody.LimitedAsync(stream,
+            response.Content.Headers.ContentLength, MetadataLimit, token);
+        return JsonDocument.Parse(metadata);
     }
 
     private string Required(string name) => environment(name) is { Length: > 0 } value ? value :

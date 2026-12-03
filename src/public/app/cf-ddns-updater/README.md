@@ -19,7 +19,7 @@ The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requi
 Build-only downloads carry no runtime or deployment support commitment. Both Linux archives include systemd examples. The systemd deployment instructions apply to Linux x64.
 
 For package-managed installations, see [Install from APT](docs/apt.md).
-[Cloudsmith](https://cloudsmith.com/) provides free hosting for the public APT repository.
+The public APT repository uses [Cloudsmith](https://cloudsmith.com/)'s free open-source hosting allowance.
 
 ## Configuration
 

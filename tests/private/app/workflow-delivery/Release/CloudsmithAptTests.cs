@@ -89,6 +89,66 @@ public sealed class CloudsmithAptTests(TestContext context)
     }
 
     [TestMethod]
+    public void LiveReviewSummarizesOnlyMissingCoordinatesAsUploads()
+    {
+        ReleaseFile[] files = [.. CloudsmithAptRepository.Suites.Select(suite =>
+            suite.Package("1.1.0") with { Size = Debian.Size, Sha256 = Debian.Sha256 })];
+        string[] needed = CloudsmithAptPreparation.Required;
+        var preparation = new ReleasePreparationResult(new(Subject, files, needed,
+            [.. needed.Select(check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))]),
+            new() { ["SemVer2"] = "1.1.0" }, [], []);
+        string index = CloudsmithAptRepository.IndexCheck;
+        var observation = new ReleaseObservationResult(new(Subject,
+            [new(Debian.Output, Debian.Name, Debian.Version, ReleaseFileState.Exact,
+                Debian.Size, Debian.Sha256), .. files.Skip(1).Select(file =>
+                new ReleaseFileObservation(file.Output, file.Name, file.Version,
+                    ReleaseFileState.Absent, null, null))],
+            [index], [new(index, ReleaseCheckStatus.Passed)]), []);
+        DirectoryInfo scratch = Directory.CreateTempSubdirectory("cloudsmith-apt-review-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(scratch.FullName, "prepared"));
+            Directory.CreateDirectory(Path.Combine(scratch.FullName, "observation"));
+            File.WriteAllText(Path.Combine(scratch.FullName, "prepared", "preparation.json"),
+                JsonSerializer.Serialize(preparation,
+                    TransferJson.Default.ReleasePreparationResult));
+            File.WriteAllText(Path.Combine(scratch.FullName, "observation", "observation.json"),
+                JsonSerializer.Serialize(observation,
+                    TransferJson.Default.ReleaseObservationResult));
+            Dictionary<string, string> env = EnvironmentVariables();
+            env["RUNNER_TEMP"] = scratch.FullName;
+            env["GITHUB_SHA"] = Subject.Revision;
+            env["UNIT"] = Subject.Unit;
+            env["DESTINATION"] = Subject.Destination;
+            env["DRY_RUN"] = "false";
+            env["GITHUB_OUTPUT"] = Path.Combine(scratch.FullName, "output");
+            env["GITHUB_STEP_SUMMARY"] = Path.Combine(scratch.FullName, "summary");
+
+            Assert.AreEqual(0, ReleaseJobInputs.Run(
+                ["release", "job-inputs", "cloudsmith-apt", "state"], env.GetValueOrDefault));
+
+            Assert.Contains("write-needed=true", File.ReadAllText(env["GITHUB_OUTPUT"]));
+            string summary = File.ReadAllText(env["GITHUB_STEP_SUMMARY"]);
+            Assert.Contains(Subject.Revision, summary);
+            Assert.Contains("hcoona/one", summary);
+            string[] listings = [.. summary.Split('\n').Where(line => line.StartsWith("- "))];
+            Assert.HasCount(3, listings);
+            Assert.Contains("debian/trixie", listings[0]);
+            Assert.Contains("(Exact)", listings[0]);
+            foreach (string listing in listings.Skip(1))
+            {
+                Assert.Contains("ubuntu/", listing);
+                Assert.Contains(Debian.Sha256, listing);
+                Assert.Contains("(upload planned)", listing);
+            }
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void IdentityCheckUsesOnlyTheApprovedWorkflowAndConfirmsTheServiceSlug()
     {
         using var handler = new ScriptedHttpHandler((_, step) => Reply(HttpStatusCode.OK,
@@ -147,6 +207,21 @@ public sealed class CloudsmithAptTests(TestContext context)
         await Assert.ThrowsExactlyAsync<InvalidDataException>(
             () => publisher.CheckIdentityAsync(context.CancellationToken));
         Assert.HasCount(3, handler.Requests);
+    }
+
+    [TestMethod]
+    public async Task IdentityCheckStopsBeforeExchangeOnOversizedProviderMetadata()
+    {
+        using var handler = new ScriptedHttpHandler((_, _) => new(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent(new byte[70 * 1024]),
+        });
+        using var client = new HttpClient(handler);
+        var publisher = new CloudsmithAptPublication(client,
+            EnvironmentVariables().GetValueOrDefault);
+        await Assert.ThrowsExactlyAsync<IOException>(
+            () => publisher.CheckIdentityAsync(context.CancellationToken));
+        Assert.HasCount(1, handler.Requests);
     }
 
     [TestMethod]

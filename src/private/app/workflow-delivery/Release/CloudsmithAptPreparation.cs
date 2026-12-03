@@ -154,6 +154,7 @@ internal static partial class CloudsmithAptPreparation
                         throw new InvalidDataException("Debian field differs from the coordinate.");
                 }
                 string extracted = Path.Combine(scratch, "extracted", file.Output);
+                Directory.CreateDirectory(extracted);
                 await Run(new("dpkg-deb", scratch, ["--extract", path, extracted], 90));
                 if (await OwnedFile.MeasureAsync(Path.Combine(extracted, "usr", "bin", Unit), token)
                     != binaryIdentity)

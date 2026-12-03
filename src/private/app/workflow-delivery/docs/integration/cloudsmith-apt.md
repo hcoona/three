@@ -26,7 +26,9 @@ originals and digests for 45 days. The standard read/observe/describe and
 publish/complete transfer boundaries apply. Public `Packages` metadata and
 downloaded SHA-256 identity establish exact coordinates. Missing coordinates
 allow a proposed write. Conflicting bytes, malformed indexes, and unverified
-reads block it. The publisher re-reads after the Environment gate, sends the
+reads block it. The run summary presents the source revision, repository, suite,
+file and SHA-256 for each proposed write before Environment review. The
+publisher re-reads after the Environment gate, sends the
 qualified originals with Cloudsmith's republishing flag disabled, and stops
 after a failed or ambiguous package creation. A separate read-only job verifies
 the complete set from the public CDN, including a bounded indexing wait when
@@ -51,9 +53,11 @@ source revision and SHA-256 for recovery.
 
 After a partial or ambiguous attempt, inspect the public APT observation and
 the retained native outcomes. A fresh separately authorized request can
-submit only missing coordinates after re-observing the same candidate and
-verifying the prepared originals. Treat different bytes at the same version
-as a conflict. To replace a defective release, qualify and publish a higher,
+submit only missing coordinates while `main` still names the reviewed revision.
+The caller re-observes that candidate and verifies the prepared originals.
+Treat different bytes at the same version as a conflict. If `main` has advanced,
+record the remaining coordinates and ask the owner to choose the recovery
+disposition. To replace a defective release, qualify and publish a higher,
 fixed version. An operator who needs to restore before the fix is published
 can use `apt-cache policy cf-ddns-updater` to find the known-good version for
 their suite and explicitly install that version with `apt-get install
@@ -89,18 +93,25 @@ inspect packages without Cloudsmith credentials.
 
 After this protocol and the workflow are accepted on `main`, record the
 reviewed revision, Environment and Cloudsmith service slug in
-[#1841](https://github.com/hcoona/three/issues/1841). Confirm the provider and
-repository-scoped Write before asking the owner for an explicit
-`identity-check` dispatch. Confirm that the dispatch selected the reviewed
-`main` revision and wait for the owner to approve the protected job.
+[#1841](https://github.com/hcoona/three/issues/1841). Record the Cloudsmith
+plan and trial state observed at setup. Post-trial OIDC access is a planning
+assumption. Confirm the provider and repository-scoped Write before asking
+the owner for an explicit `identity-check` dispatch. Check the issue and
+workflow history for all earlier identity-check starts, including cancelled
+runs, and record the available attempt count. Confirm that the dispatch
+selected the reviewed `main` revision and wait for the owner to approve the
+protected job.
 
 The `identity-check` mode builds only the control, exchanges a GitHub OIDC
 token, and verifies the expected service slug with Cloudsmith's
 authenticated `GET /v1/user/self/`. It exercises zero package uploads or
 package mutations. Record the GitHub run ID, run attempt, selected revision,
-Environment approval and the identity check result in #1841. Keep token
-contents out of outputs and records. This verifies the hosted trust exchange
-and account identity, with permission scope verified in provider configuration.
+Environment approval and the identity check result in #1841. The issue
+retains the sanitized result and links to the approval and workflow run. The
+job retains its ordinary control artifact for 45 days and uses short-lived
+tokens in memory. Outputs and records contain no tokens or raw response
+bodies. This verifies the hosted trust exchange and account identity, with
+permission scope verified in provider configuration.
 
 The commissioning Wave authorizes at most two hosted identity-check starts,
 including failed and aborted attempts. Stop on an unexpected plan, trust, or
