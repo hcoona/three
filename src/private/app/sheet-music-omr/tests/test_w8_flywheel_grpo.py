@@ -31,7 +31,9 @@ from sheet_music_omr.training.w7_ledgers import (
     reconcile_run_ledger,
 )
 from sheet_music_omr.training.w7_runner import (
+    combine_two_reader_blind_measures,
     derive_blind_draft_windows,
+    rank_blind_draft_windowed,
     system_results_to_segmented_assembly,
 )
 from sheet_music_omr.training.w8_ledgers import (
@@ -1510,21 +1512,23 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert len(subs[0][0][1].blocks) == 1
     assert len(subs[1][0][1].blocks) == expected_pair
 
-    # Ambiguous review crop after abstained crop 0 leaves region unaligned
+    # Resumed review crop after abstained crop 0 aligns clean bars 4 & 6 while
+    # enforcing intra-crop review gap so reviewed bar 5 stays unaligned!
     res_abst = decode_system_constrained(
         [BeamCandidate(-5.0, ("bad",))],
         [],
         expected_page_system=(1, 1),
         salvage_measures=True,
     )
+    bar_16 = " ".join("G4/16" for _ in range(16))
     amb_txt = (
         "format: text-score/2\nkey: 0\ntime: 4/4\n"
         "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
         'carry-in: {"measure":4,"offset":"0","event_counts":{},'
         '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
-        "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
         'm 5\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
-        "m 6\n1.1: E4/1\n2.1: E3/1\n"
+        f"m 6\n1.1: {bar_16}\n2.1: C3/1\n"
     )
     res_amb = decode_system_constrained(
         [BeamCandidate(-0.5, (amb_txt,))],
@@ -1536,14 +1540,33 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     asm_amb, _, _ = system_results_to_segmented_assembly(
         [(1, 1), (1, 2)], [res_abst, res_amb], allow_review_markers=True
     )
-    wins_amb = derive_blind_draft_windows(
+    full_6_txt = (
+        hdr
+        + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 2\n1.1: D4/1\n2.1: C3/1\n"
+        + "m 3\n1.1: E4/1\n2.1: C3/1\n"
+        + f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
+        + f"m 5\n1.1: {bar_16}\n2.1: C3/1\n"
+        + f"m 6\n1.1: {bar_16}\n2.1: C3/1\n"
+    )
+    res_full_6 = decode_system_constrained(
+        [BeamCandidate(-0.1, (full_6_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    asm_draft_6, _, _ = system_results_to_segmented_assembly(
+        [(1, 1)], [res_full_6]
+    )
+    assert asm_draft_6.xml_text is not None
+    _, b_amb, al_amb = rank_blind_draft_windowed(
+        "gold-07",
         asm_amb,
         blind_coords=[(1, 1), (1, 2)],
-        draft_xml="<score-partwise/>",
-        draft_measure_count=6,
+        draft_xml=asm_draft_6.xml_text,
     )
-    assert wins_amb[1] == frozenset()
-    assert wins_amb[expected_pair] == frozenset()
+    assert al_amb == {4, 6}
+    assert all(m.salvaged_only for m in b_amb if m.draft_ordinal in al_amb)
 
     # Split measure across crops 0 & 1 does not shift draft exclusions on crop 2
     c0_txt = hdr + "m 1 to=1/2\n1.1: C4/2\n2.1: C3/2\n"
@@ -1699,3 +1722,66 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert "m 3 to=1/2\n1.1: ?(1/2)" in (tie_piece.systems[1].text or "")
     assert tie_piece.systems[2].valid
     assert not tie_piece.systems[2].salvaged
+
+
+def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
+    """Verify 5-measure 20% flags prioritize clean and corroborated bars."""
+    gid = "gold-07"
+    clean_bar = 2
+    corr_bar = 3
+    # 1. Clean low-delta (m=2, delta=1) beats salvaged high-delta (m=1, delta=9)
+    #    with clean reader in primary or complement, across routed and max-union
+    r_salv_hi = [
+        stats.BlindDraftMeasure(
+            gid,
+            m,
+            9 if m == 1 else 0,
+            0.9 if m == 1 else 0.1,
+            salvaged_only=True,
+        )
+        for m in range(1, 6)
+    ]
+    r_clean_lo = [
+        stats.BlindDraftMeasure(
+            gid, m, 1 if m == clean_bar else 0, 0.2, salvaged_only=False
+        )
+        for m in range(1, 6)
+    ]
+    al_all = {gid: {1, 2, 3, 4, 5}}
+    for pri, comp in ((r_clean_lo, r_salv_hi), (r_salv_hi, r_clean_lo)):
+        routed, union_m = combine_two_reader_blind_measures(
+            pri, comp, primary_aligned=al_all, complement_aligned=al_all
+        )
+        assert stats.rank_second_reader_flags(routed)["at_20pct"] == {
+            (gid, clean_bar)
+        }
+        assert stats.rank_second_reader_flags(union_m)["at_20pct"] == {
+            (gid, clean_bar)
+        }
+
+    # 2. Two salvaged readers corroborating m=3 beat uncorroborated salvaged m=1
+    s_a = [
+        stats.BlindDraftMeasure(
+            gid,
+            m,
+            9 if m == 1 else (1 if m == corr_bar else 0),
+            0.8,
+            salvaged_only=True,
+        )
+        for m in range(1, 6)
+    ]
+    s_b = [
+        stats.BlindDraftMeasure(
+            gid, m, 1 if m == corr_bar else 0, 0.3, salvaged_only=True
+        )
+        for m in range(1, 6)
+    ]
+    routed_c, union_c = combine_two_reader_blind_measures(
+        s_a, s_b, primary_aligned=al_all, complement_aligned=al_all
+    )
+    assert stats.rank_second_reader_flags(routed_c)["at_20pct"] == {
+        (gid, corr_bar)
+    }
+    assert stats.rank_second_reader_flags(union_c)["at_20pct"] == {
+        (gid, corr_bar)
+    }

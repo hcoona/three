@@ -533,6 +533,7 @@ class BlindDraftMeasure:
     draft_ordinal: int
     delta: int
     uncertainty: float
+    salvaged_only: bool = False
 
     @property
     def score(self) -> float:
@@ -540,11 +541,17 @@ class BlindDraftMeasure:
         return float(self.delta) * (0.5 + 0.5 * self.uncertainty)
 
     @property
-    def sort_key(self) -> tuple[int, float, float, str, int]:
+    def sort_key(self) -> tuple[int, float, int, float, str, int]:
         """Deterministic total-order sort key for second-reader ranking."""
+        disc_tier = (
+            2
+            if (self.delta > 0 and not self.salvaged_only)
+            else (1 if self.delta > 0 else 0)
+        )
         return (
-            -(1 if self.delta > 0 else 0),
+            -disc_tier,
             -self.score,
+            1 if self.salvaged_only else 0,
             -self.uncertainty,
             self.gold_id,
             self.draft_ordinal,
