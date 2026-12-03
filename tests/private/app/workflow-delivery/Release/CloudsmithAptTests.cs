@@ -182,6 +182,7 @@ public sealed class CloudsmithAptTests(TestContext context)
         Assert.Contains("audience=cloudsmith", handler.Requests[0].Uri.Query);
         Assert.AreEqual("fixture-request-token",
             handler.Requests[0].Headers.Authorization?.Parameter);
+        Assert.AreEqual("application/json", handler.Requests[1].ContentType);
         using JsonDocument exchange = JsonDocument.Parse(handler.Requests[1].Body);
         Assert.AreEqual(ServiceSlug, exchange.RootElement.GetProperty("service_slug").GetString());
         Assert.AreEqual("fixture-github-jwt",
@@ -258,11 +259,19 @@ public sealed class CloudsmithAptTests(TestContext context)
             Assert.AreEqual(new OperationId("cloudsmith-apt", "debian-trixie"), attempt.Operation);
             Assert.HasCount(5, handler.Requests);
             Assert.AreEqual("/v1/files/hcoona/one/", handler.Requests[2].Uri.AbsolutePath);
+            Assert.AreEqual("application/json", handler.Requests[2].ContentType);
+            using JsonDocument reservation = JsonDocument.Parse(handler.Requests[2].Body);
+            Assert.AreEqual(Debian.Name,
+                reservation.RootElement.GetProperty("filename").GetString());
+            Assert.AreEqual("5289df737df57326fcdd22597afb1fac",
+                reservation.RootElement.GetProperty("md5_checksum").GetString());
+            Assert.AreEqual("post", reservation.RootElement.GetProperty("method").GetString());
             Assert.AreEqual("multipart/form-data", handler.Requests[3].ContentType);
             Assert.Contains(Debian.Name, handler.Requests[3].Body);
             Assert.IsFalse(handler.Requests[3].Headers.Contains("X-Api-Key"));
             Assert.AreEqual("/v1/packages/hcoona/one/upload/deb/",
                 handler.Requests[4].Uri.AbsolutePath);
+            Assert.AreEqual("application/json", handler.Requests[4].ContentType);
             using JsonDocument payload = JsonDocument.Parse(handler.Requests[4].Body);
             Assert.AreEqual("reserved",
                 payload.RootElement.GetProperty("package_file").GetString());
