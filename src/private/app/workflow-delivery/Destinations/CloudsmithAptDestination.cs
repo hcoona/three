@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using WorkflowDelivery.Core;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
@@ -192,7 +193,12 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
             stage = CloudsmithAptWriteStage.Reserve;
             using var reserve = Request(HttpMethod.Post,
                 $"{Api}/v1/files/{CloudsmithAptRepository.Repository}/", bearer,
-                new { filename = file.Name, md5_checksum = md5, method = "post" });
+                new JsonObject
+                {
+                    ["filename"] = file.Name,
+                    ["md5_checksum"] = md5,
+                    ["method"] = "post",
+                });
             using HttpResponseMessage reservationResponse = await client.SendAsync(reserve,
                 HttpCompletionOption.ResponseHeadersRead, timeout.Token);
             using JsonDocument reservation = await ReadJsonAsync(reservationResponse,
@@ -221,12 +227,12 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
             uploaded.EnsureSuccessStatusCode();
             using var create = Request(HttpMethod.Post,
                 $"{Api}/v1/packages/{CloudsmithAptRepository.Repository}/upload/deb/", bearer,
-                new
+                new JsonObject
                 {
-                    package_file = RequiredString(reservation.RootElement, "identifier"),
-                    distribution = suite.Coordinate,
-                    component = "main",
-                    republish = false,
+                    ["package_file"] = RequiredString(reservation.RootElement, "identifier"),
+                    ["distribution"] = suite.Coordinate,
+                    ["component"] = "main",
+                    ["republish"] = false,
                 });
             stage = CloudsmithAptWriteStage.Create;
             using HttpResponseMessage response = await client.SendAsync(create,
@@ -265,10 +271,10 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
             HttpCompletionOption.ResponseHeadersRead, token);
         using JsonDocument jwt = await ReadJsonAsync(jwtResponse, token);
         using var exchange = Request(HttpMethod.Post, Api + "/openid/hcoona/", null,
-            new
+            new JsonObject
             {
-                service_slug = Required("CLOUDSMITH_SERVICE_SLUG"),
-                oidc_token = RequiredString(jwt.RootElement, "value"),
+                ["service_slug"] = Required("CLOUDSMITH_SERVICE_SLUG"),
+                ["oidc_token"] = RequiredString(jwt.RootElement, "value"),
             });
         using HttpResponseMessage tokenResponse = await client.SendAsync(exchange,
             HttpCompletionOption.ResponseHeadersRead, token);
@@ -277,12 +283,12 @@ internal sealed class CloudsmithAptPublication(HttpClient client, Func<string, s
     }
 
     private static HttpRequestMessage Request(HttpMethod method, string url, string? bearer,
-        object? payload = null)
+        JsonObject? payload = null)
     {
         var request = new HttpRequestMessage(method, url);
         if (bearer is not null) request.Headers.Add("X-Api-Key", "Bearer " + bearer);
         if (payload is not null)
-            request.Content = new StringContent(JsonSerializer.Serialize(payload),
+            request.Content = new StringContent(payload.ToJsonString(),
                 Encoding.UTF8, new MediaTypeHeaderValue("application/json"));
         return request;
     }
