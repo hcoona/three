@@ -1684,6 +1684,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
                     "raw_logprob": sys_res.raw_logprob,
                     "abstention_reason": sys_res.abstention_reason,
                     "needs_person": sys_res.needs_person,
+                    "salvaged": sys_res.salvaged,
                     "carry_out_text": sys_res.carry_out_text,
                     "segment_id": sys_res.segment_id,
                     "preceded_by_gap": sys_res.preceded_by_gap,

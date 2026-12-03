@@ -739,6 +739,9 @@ class SystemCropAssemblyResult:
     )
     crop_total_bars: dict[int, int] = field(default_factory=dict)
     crop_starts_mid_measure: frozenset[int] = frozenset()
+    salvaged_crops: frozenset[int] = frozenset()
+    salvaged_measure_ordinals: frozenset[int] = frozenset()
+    pred_measure_seg_slots: tuple[tuple[int, int], ...] = ()
 
 
 def concat_system_predictions(  # noqa: C901, PLR0912, PLR0915

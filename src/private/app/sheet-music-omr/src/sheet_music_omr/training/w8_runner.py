@@ -1936,6 +1936,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                             "raw_logprob": sr.raw_logprob,
                             "abstention_reason": sr.abstention_reason,
                             "needs_person": sr.needs_person,
+                            "salvaged": sr.salvaged,
                             "carry_out_text": sr.carry_out_text,
                             "segment_id": sr.segment_id,
                             "preceded_by_gap": sr.preceded_by_gap,

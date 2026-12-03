@@ -401,6 +401,10 @@ def _reconstruct_w7_system_results(
                     "AbstentionReason | None", item.get("abstention_reason")
                 ),
                 needs_person=bool(item.get("needs_person", False)),
+                salvaged=bool(
+                    item.get("salvaged", False)
+                    or (doc is not None and review_markers(doc))
+                ),
                 carry_out_text=cast("str | None", item.get("carry_out_text")),
                 segment_id=int(seg_raw) if isinstance(seg_raw, int) else None,
                 preceded_by_gap=bool(item.get("preceded_by_gap", False)),
@@ -538,6 +542,11 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
     crop_total_bars: dict[int, int] = {}
     seen_valid_crops: set[int] = set()
     mid_measure_crops: set[int] = set()
+    salvaged_crops: set[int] = set()
+    crop_seg_group: dict[int, int] = {}
+    crop_seg_offset: dict[int, int] = {}
+    cur_seg_grp = 0
+    cur_seg_off = 0
     open_measure_owner: tuple[int, int] | None = None
     for idx, res in enumerate(systems):
         if (
@@ -545,7 +554,12 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
             and res.document is not None
             and (allow_review_markers or not res.needs_person)
         ):
+            if res.preceded_by_gap and seen_valid_crops:
+                cur_seg_grp += 1
+                cur_seg_off = 0
             seen_valid_crops.add(idx)
+            if res.salvaged or bool(review_markers(res.document)):
+                salvaged_crops.add(idx)
             is_mid = (
                 idx > 0
                 and not res.preceded_by_gap
@@ -559,6 +573,9 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
                 open_measure_owner = None
             owned_cnt = max(0, len(res.document.blocks) - mid_shift)
             crop_total_bars[idx] = owned_cnt
+            crop_seg_group[idx] = cur_seg_grp
+            crop_seg_offset[idx] = cur_seg_off
+            cur_seg_off += owned_cnt
             incoming_owner = open_measure_owner
             if owned_cnt > 0:
                 open_measure_owner = (idx, owned_cnt)
@@ -587,6 +604,8 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
             cur_seg.append((idx, res.document))
         else:
             open_measure_owner = None
+            cur_seg_grp += 1
+            cur_seg_off = 0
             if cur_seg:
                 segments.append(cur_seg)
                 cur_seg = []
@@ -743,8 +762,14 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
             {},
         )
     inv_loc: dict[int, tuple[int, int]] = {}
+    salvaged_m_ords: set[int] = set()
     for (c_i, orig_i), g_ord in global_loc_map.items():
         inv_loc.setdefault(g_ord, (c_i, orig_i))
+        if c_i in salvaged_crops:
+            salvaged_m_ords.add(g_ord)
+    for ord_1, c_id in enumerate(all_crop_ids, start=1):
+        if c_id in salvaged_crops:
+            salvaged_m_ords.add(ord_1)
     local_idx_pairs = tuple(
         (
             max(
@@ -756,6 +781,41 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
         )
         if ord_1 in inv_loc
         else (1, max(1, crop_total_bars.get(c_id, 1)))
+        for ord_1, c_id in enumerate(all_crop_ids, start=1)
+    )
+    rev_seg_groups = {
+        crop_seg_group[c_r]
+        for c_r in review_slots_by_crop
+        if c_r in crop_seg_group
+    }
+    rev_abs_by_grp: dict[int, list[int]] = {}
+    for c_r, r_slots in review_slots_by_crop.items():
+        if c_r in crop_seg_group:
+            g_r = crop_seg_group[c_r]
+            off_r = crop_seg_offset.get(c_r, 0)
+            rev_abs_by_grp.setdefault(g_r, []).extend(
+                off_r + s for s in r_slots
+            )
+    seg_slot_pairs = tuple(
+        (
+            grp_id,
+            sum(
+                1
+                for r_pos in rev_abs_by_grp.get(grp_id, ())
+                if r_pos
+                < crop_seg_offset.get(
+                    inv_loc[ord_1][0] if ord_1 in inv_loc else c_id, 0
+                )
+                + local_idx_pairs[ord_1 - 1][0]
+            ),
+        )
+        if (
+            grp_id := crop_seg_group.get(
+                inv_loc[ord_1][0] if ord_1 in inv_loc else c_id, -1
+            )
+        )
+        in rev_seg_groups
+        else (-1, 0)
         for ord_1, c_id in enumerate(all_crop_ids, start=1)
     )
     return (
@@ -772,6 +832,9 @@ def system_results_to_segmented_assembly(  # noqa: C901, PLR0912, PLR0915
             review_slots_by_crop=review_slots_by_crop,
             crop_total_bars=crop_total_bars,
             crop_starts_mid_measure=frozenset(mid_measure_crops),
+            salvaged_crops=frozenset(salvaged_crops),
+            salvaged_measure_ordinals=frozenset(salvaged_m_ords),
+            pred_measure_seg_slots=seg_slot_pairs,
         ),
         all_scores,
         global_loc_map,
@@ -834,64 +897,43 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
         and run_off == draft_measure_count
     )
 
-    # Collect mapped draft ordinals of all ?(R) slots globally across crops;
-    # if a review-bearing crop lacks a bar-count-corroborated slot mapping,
-    # leave its entire plausible span unaligned across neighboring crops.
+    # Pin exact ?(R) draft ordinals when the crop's layout or piece-wide bar
+    # count is corroborated; on noisy Audiveris drafts with mismatched system
+    # or bar counts, retain local spatial windows and enforce intra-crop review
+    # step gaps inside _align_grand_staff_bars instead of wiping clean bars.
     global_rev_excl: set[int] = set()
-    ambiguous_rev_crops: set[int] = set()
     if has_locs or prediction.review_slots_by_crop:
         for c_i, rev_s in prediction.review_slots_by_crop.items():
             if not rev_s or c_i >= len(blind_coords):
                 continue
             pg_c, sy_c = blind_coords[c_i]
             tb_c = crop_tot_map.get(c_i, 0)
+            pinned_layout = False
             if pg_c in draft_sys_by_page and sys_ranges_d:
                 d_list_c = draft_sys_by_page[pg_c]
                 nb_c = max(1, blind_sys_count_by_page[pg_c])
-                r_pos = min(
-                    len(d_list_c) - 1,
-                    max(
-                        0,
-                        round(
-                            ((sy_c - 1) / max(1, nb_c - 1))
-                            * (len(d_list_c) - 1)
-                        ),
+                if len(d_list_c) == nb_c:
+                    d_fo_c, d_lo_c = sys_ranges_d[d_list_c[sy_c - 1]]
+                    start_ok = (
+                        c_i not in contig_offsets
+                        or d_fo_c == contig_offsets[c_i] + 1
                     )
-                    if nb_c > 1 and len(d_list_c) > 1
-                    else 0,
-                )
-                d_sys_idx = d_list_c[r_pos]
-                d_fo_c, d_lo_c = sys_ranges_d[d_sys_idx]
-                if (
-                    len(d_list_c) == nb_c
-                    and tb_c > 0
-                    and (d_lo_c - d_fo_c + 1) == tb_c
-                ):
-                    global_rev_excl.update(d_fo_c + r_i - 1 for r_i in rev_s)
-                    continue
-                ambiguous_rev_crops.add(c_i)
-                lo_amb = max(1, sys_ranges_d[max(0, d_sys_idx - 1)][0] - 1)
-                hi_amb = min(
-                    draft_measure_count,
-                    max(
-                        sys_ranges_d[min(len(sys_ranges_d) - 1, d_sys_idx + 1)][
-                            1
-                        ]
-                        + 1,
-                        d_fo_c + max(1, tb_c) - 1,
-                    ),
-                )
-                global_rev_excl.update(range(lo_amb, hi_amb + 1))
-                continue
-            if contig_corroborated and c_i in contig_offsets and tb_c > 0:
+                    if start_ok and tb_c > 0 and (d_lo_c - d_fo_c + 1) == tb_c:
+                        global_rev_excl.update(
+                            d_fo_c + r_i - 1 for r_i in rev_s
+                        )
+                        pinned_layout = True
+            if (
+                not pinned_layout
+                and contig_corroborated
+                and c_i in contig_offsets
+                and tb_c > 0
+            ):
                 global_rev_excl.update(
                     contig_offsets[c_i] + r_i
                     for r_i in rev_s
                     if 1 <= contig_offsets[c_i] + r_i <= draft_measure_count
                 )
-                continue
-            ambiguous_rev_crops.add(c_i)
-            global_rev_excl.update(range(1, draft_measure_count + 1))
 
     allowed: dict[int, frozenset[int]] = {}
     for cand_ord, (c_idx, pg, sy) in enumerate(
@@ -903,9 +945,6 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
         ),
         start=1,
     ):
-        if c_idx in ambiguous_rev_crops:
-            allowed[cand_ord] = frozenset()
-            continue
         rev_slots = prediction.review_slots_by_crop.get(c_idx, ())
         if pg in draft_sys_by_page and sys_ranges_d:
             d_sys_list = draft_sys_by_page[pg]
@@ -921,14 +960,30 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
             )
             center_s = d_sys_list[rel_pos]
             d_fo, d_lo = sys_ranges_d[center_s]
+            start_ok_c = (
+                c_idx not in contig_offsets or d_fo == contig_offsets[c_idx] + 1
+            )
             if (
                 has_locs
                 and rev_slots
+                and start_ok_c
+                and len(d_sys_list) == n_b
                 and (d_lo - d_fo + 1) == loc_pairs[cand_ord - 1][1]
             ):
                 loc_i, _ = loc_pairs[cand_ord - 1]
                 allowed[cand_ord] = (
                     frozenset({d_fo + loc_i - 1}) - global_rev_excl
+                )
+                continue
+            if (
+                has_locs
+                and rev_slots
+                and contig_corroborated
+                and c_idx in contig_offsets
+            ):
+                loc_i, _ = loc_pairs[cand_ord - 1]
+                allowed[cand_ord] = (
+                    frozenset({contig_offsets[c_idx] + loc_i}) - global_rev_excl
                 )
                 continue
             lo_s = max(0, center_s - 1)
@@ -939,9 +994,8 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
             if (
                 has_locs
                 and rev_slots
+                and contig_corroborated
                 and c_idx in contig_offsets
-                and contig_offsets[c_idx] + loc_pairs[cand_ord - 1][1]
-                <= draft_measure_count
             ):
                 loc_i, _ = loc_pairs[cand_ord - 1]
                 allowed[cand_ord] = (
@@ -1000,14 +1054,51 @@ def rank_blind_draft_windowed(
         draft_xml=draft_xml,
         draft_measure_count=d_cnt,
     )
+    loc_p = calibrated_prediction.pred_measure_local_indices
+    seg_p = calibrated_prediction.pred_measure_seg_slots
+    n_cands = len(calibrated_prediction.pred_measure_crop_indices)
+    crop_slots: dict[int, tuple[int, int]] | None = None
+    if calibrated_prediction.review_slots_by_crop:
+        if len(seg_p) == n_cands:
+            crop_slots = {
+                c_ord: grp_pair
+                for c_ord, grp_pair in enumerate(seg_p, start=1)
+                if grp_pair[0] >= 0
+            }
+        elif len(loc_p) == n_cands:
+            crop_slots = {
+                c_ord: (
+                    c_i,
+                    sum(
+                        1
+                        for r_s in calibrated_prediction.review_slots_by_crop[
+                            c_i
+                        ]
+                        if r_s < loc_i
+                    ),
+                )
+                for c_ord, (c_i, (loc_i, _)) in enumerate(
+                    zip(
+                        calibrated_prediction.pred_measure_crop_indices,
+                        loc_p,
+                        strict=True,
+                    ),
+                    start=1,
+                )
+                if c_i in calibrated_prediction.review_slots_by_crop
+            }
     score = score_prediction(
         calibrated_prediction.xml_text,
         draft_xml,
         allowed_ref_ordinals_by_cand=windows if windows else None,
+        cand_crop_slots=crop_slots if crop_slots else None,
     )
     measures_out: list[stats.BlindDraftMeasure] = []
     aligned_draft_ords: set[int] = set()
     confs = calibrated_prediction.pred_measure_raw_conf
+    crop_ids = calibrated_prediction.pred_measure_crop_indices
+    salv_crops = calibrated_prediction.salvaged_crops
+    salv_m_ords = calibrated_prediction.salvaged_measure_ordinals
     for ms in score.measures:
         m_ord = ms.measure_ordinal
         c_ord = ms.aligned_cand_ordinal
@@ -1015,7 +1106,16 @@ def rank_blind_draft_windowed(
             aligned_draft_ords.add(m_ord)
             dis = sum(ms.layer2_counts.values())
             unc = round(1.0 - float(confs[c_ord - 1]), 6)
-            measures_out.append(stats.BlindDraftMeasure(gid, m_ord, dis, unc))
+            is_salv = c_ord in salv_m_ords or (
+                crop_ids[c_ord - 1] in salv_crops
+                if c_ord <= len(crop_ids)
+                else False
+            )
+            measures_out.append(
+                stats.BlindDraftMeasure(
+                    gid, m_ord, dis, unc, salvaged_only=is_salv
+                )
+            )
         else:
             measures_out.append(stats.BlindDraftMeasure(gid, m_ord, 0, 0.0))
     return score, measures_out, aligned_draft_ords
@@ -1028,7 +1128,7 @@ def combine_two_reader_blind_measures(
     primary_aligned: Mapping[str, set[int]],
     complement_aligned: Mapping[str, set[int]],
 ) -> tuple[list[stats.BlindDraftMeasure], list[stats.BlindDraftMeasure]]:
-    """Combine two blind readers (primary-then-complement and max-union)."""
+    """Combine two blind readers (clean-first routed and max-union)."""
     comp_map = {(m.gold_id, m.draft_ordinal): m for m in complement}
     routed: list[stats.BlindDraftMeasure] = []
     union_max: list[stats.BlindDraftMeasure] = []
@@ -1037,30 +1137,90 @@ def combine_two_reader_blind_measures(
         c_m = comp_map[key]
         p_al = p_m.draft_ordinal in primary_aligned.get(p_m.gold_id, set())
         c_al = c_m.draft_ordinal in complement_aligned.get(p_m.gold_id, set())
-        if p_al and c_al:
-            corroborated = 1 if (p_m.delta > 0 and c_m.delta > 0) else 0
+        p_clean = p_al and not p_m.salvaged_only
+        c_clean = c_al and not c_m.salvaged_only
+        both_disc = p_al and c_al and p_m.delta > 0 and c_m.delta > 0
+        if p_clean:
+            corroborated = 1 if both_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     p_m.gold_id,
                     p_m.draft_ordinal,
                     p_m.delta + corroborated,
+                    max(p_m.uncertainty, c_m.uncertainty)
+                    if c_clean
+                    else p_m.uncertainty,
+                    salvaged_only=False,
+                )
+            )
+        elif c_clean:
+            corroborated = 1 if both_disc else 0
+            routed.append(
+                stats.BlindDraftMeasure(
+                    c_m.gold_id,
+                    c_m.draft_ordinal,
+                    c_m.delta + corroborated,
+                    c_m.uncertainty,
+                    salvaged_only=False,
+                )
+            )
+        elif both_disc:
+            routed.append(
+                stats.BlindDraftMeasure(
+                    p_m.gold_id,
+                    p_m.draft_ordinal,
+                    max(p_m.delta, c_m.delta) + 1,
                     max(p_m.uncertainty, c_m.uncertainty),
+                    salvaged_only=False,
+                )
+            )
+        elif c_al and (not p_al or c_m.delta > 0):
+            routed.append(
+                stats.BlindDraftMeasure(
+                    c_m.gold_id,
+                    c_m.draft_ordinal,
+                    c_m.delta,
+                    c_m.uncertainty,
+                    salvaged_only=True,
                 )
             )
         elif p_al:
-            routed.append(p_m)
-        elif c_al:
-            routed.append(c_m)
+            routed.append(
+                stats.BlindDraftMeasure(
+                    p_m.gold_id,
+                    p_m.draft_ordinal,
+                    p_m.delta,
+                    p_m.uncertainty,
+                    salvaged_only=True,
+                )
+            )
         else:
             routed.append(
                 stats.BlindDraftMeasure(p_m.gold_id, p_m.draft_ordinal, 0, 0.0)
             )
+        u_disc_clean = (
+            (p_clean and p_m.delta > 0)
+            or (c_clean and c_m.delta > 0)
+            or both_disc
+        )
+        u_has_disc = (p_al and p_m.delta > 0) or (c_al and c_m.delta > 0)
+        u_salv = (
+            (not u_disc_clean)
+            if u_has_disc
+            else (not (p_clean or c_clean) and (p_al or c_al))
+        )
         union_max.append(
             stats.BlindDraftMeasure(
                 p_m.gold_id,
                 p_m.draft_ordinal,
                 max(p_m.delta, c_m.delta),
-                max(p_m.uncertainty, c_m.uncertainty),
+                max(
+                    p_m.uncertainty if not p_m.salvaged_only else 0.0,
+                    c_m.uncertainty if not c_m.salvaged_only else 0.0,
+                )
+                if (p_clean or c_clean) and not u_salv
+                else max(p_m.uncertainty, c_m.uncertainty),
+                salvaged_only=u_salv,
             )
         )
     return routed, union_max
@@ -1701,6 +1861,7 @@ def run_w7_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                             "raw_logprob": sr.raw_logprob,
                             "abstention_reason": sr.abstention_reason,
                             "needs_person": sr.needs_person,
+                            "salvaged": sr.salvaged,
                             "carry_out_text": sr.carry_out_text,
                             "segment_id": sr.segment_id,
                             "preceded_by_gap": sr.preceded_by_gap,

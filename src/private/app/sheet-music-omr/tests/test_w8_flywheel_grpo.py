@@ -32,6 +32,7 @@ from sheet_music_omr.training.w7_ledgers import (
 )
 from sheet_music_omr.training.w7_runner import (
     derive_blind_draft_windows,
+    rank_blind_draft_windowed,
     system_results_to_segmented_assembly,
 )
 from sheet_music_omr.training.w8_ledgers import (
@@ -1510,21 +1511,23 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert len(subs[0][0][1].blocks) == 1
     assert len(subs[1][0][1].blocks) == expected_pair
 
-    # Ambiguous review crop after abstained crop 0 leaves region unaligned
+    # Resumed review crop after abstained crop 0 aligns clean bars 4 & 6 while
+    # enforcing intra-crop review gap so reviewed bar 5 stays unaligned!
     res_abst = decode_system_constrained(
         [BeamCandidate(-5.0, ("bad",))],
         [],
         expected_page_system=(1, 1),
         salvage_measures=True,
     )
+    bar_16 = " ".join("G4/16" for _ in range(16))
     amb_txt = (
         "format: text-score/2\nkey: 0\ntime: 4/4\n"
         "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
         'carry-in: {"measure":4,"offset":"0","event_counts":{},'
         '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
-        "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
         'm 5\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
-        "m 6\n1.1: E4/1\n2.1: E3/1\n"
+        f"m 6\n1.1: {bar_16}\n2.1: C3/1\n"
     )
     res_amb = decode_system_constrained(
         [BeamCandidate(-0.5, (amb_txt,))],
@@ -1536,14 +1539,33 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     asm_amb, _, _ = system_results_to_segmented_assembly(
         [(1, 1), (1, 2)], [res_abst, res_amb], allow_review_markers=True
     )
-    wins_amb = derive_blind_draft_windows(
+    full_6_txt = (
+        hdr
+        + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 2\n1.1: D4/1\n2.1: C3/1\n"
+        + "m 3\n1.1: E4/1\n2.1: C3/1\n"
+        + f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
+        + f"m 5\n1.1: {bar_16}\n2.1: C3/1\n"
+        + f"m 6\n1.1: {bar_16}\n2.1: C3/1\n"
+    )
+    res_full_6 = decode_system_constrained(
+        [BeamCandidate(-0.1, (full_6_txt,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    asm_draft_6, _, _ = system_results_to_segmented_assembly(
+        [(1, 1)], [res_full_6]
+    )
+    assert asm_draft_6.xml_text is not None
+    _, b_amb, al_amb = rank_blind_draft_windowed(
+        "gold-07",
         asm_amb,
         blind_coords=[(1, 1), (1, 2)],
-        draft_xml="<score-partwise/>",
-        draft_measure_count=6,
+        draft_xml=asm_draft_6.xml_text,
     )
-    assert wins_amb[1] == frozenset()
-    assert wins_amb[expected_pair] == frozenset()
+    assert al_amb == {4, 6}
+    assert all(m.salvaged_only for m in b_amb if m.draft_ordinal in al_amb)
 
     # Split measure across crops 0 & 1 does not shift draft exclusions on crop 2
     c0_txt = hdr + "m 1 to=1/2\n1.1: C4/2\n2.1: C3/2\n"

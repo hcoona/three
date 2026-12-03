@@ -169,6 +169,7 @@ def score_prediction(
     *,
     forbidden_ref_ordinals: frozenset[int] = frozenset(),
     allowed_ref_ordinals_by_cand: Mapping[int, frozenset[int]] | None = None,
+    cand_crop_slots: Mapping[int, tuple[int, int]] | None = None,
 ) -> PredictionScore:
     """Score ``candidate_xml`` against ``reference_xml`` under W2 rules.
 
@@ -233,6 +234,13 @@ def score_prediction(
             for c_ord, ref_set in allowed_ref_ordinals_by_cand.items()
             if 1 <= c_ord <= cand_m_count
         }
+    slot_0: dict[int, tuple[int, int]] | None = None
+    if cand_crop_slots is not None:
+        slot_0 = {
+            c_ord - 1: pair
+            for c_ord, pair in cand_crop_slots.items()
+            if 1 <= c_ord <= cand_m_count
+        }
     alignment = _align_grand_staff_bars(
         t_raw,
         y_score,
@@ -240,6 +248,7 @@ def score_prediction(
         ref_m_count,
         forbidden_0,
         allowed_ref_0_by_cand=allowed_0,
+        slot_0_by_cand=slot_0,
     )
 
     try:
@@ -459,7 +468,7 @@ def _pair_bar_cost(  # noqa: PLR0913, PLR0917
     return int(cost)
 
 
-def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
+def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913, PLR0915
     t_score: AnnotatedScore,
     y_score: AnnotatedScore,
     m_cand: int,
@@ -467,6 +476,7 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
     forbidden_ref_0: frozenset[int],
     *,
     allowed_ref_0_by_cand: Mapping[int, frozenset[int]] | None = None,
+    slot_0_by_cand: Mapping[int, tuple[int, int]] | None = None,
 ) -> BarAlignment:
     """Joint 2-staff Needleman-Wunsch DP alignment over measures."""
     t_bars = tuple(_indexed_bars(p) for p in t_score.annotated.part_list)
@@ -487,6 +497,12 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
         sum(_bar_size(y_bars[y_skeys[k]].get(j)) for k in common_keys)
         for j in range(m_ref)
     ]
+    ins_pref = [0]
+    for c_in in ins_costs:
+        ins_pref.append(ins_pref[-1] + c_in)
+    del_pref = [0]
+    for c_dl in del_costs:
+        del_pref.append(del_pref[-1] + c_dl)
 
     memo: dict[tuple[int, int], int] = {}
     inf = 10**12
@@ -494,6 +510,9 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
     bt = [
         [0] * (m_ref + 1) for _ in range(m_cand + 1)
     ]  # 1: match, 2: del(t), 3: ins(y)
+    match_dp = [[inf] * (m_ref + 1) for _ in range(m_cand + 1)]
+    match_jump: dict[tuple[int, int], tuple[str, int, int]] = {}
+    pref_min_by_i: dict[int, list[tuple[int, int]]] = {}
 
     for i in range(1, m_cand + 1):
         dp[i][0] = dp[i - 1][0] + del_costs[i - 1]
@@ -504,6 +523,15 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
 
     for i in range(1, m_cand + 1):
         ti = i - 1
+        cur_cs = slot_0_by_cand.get(ti) if slot_0_by_cand else None
+        i_first = i
+        if cur_cs is not None and slot_0_by_cand is not None:
+            while (
+                i_first > 1
+                and (prev_cs := slot_0_by_cand.get(i_first - 2)) is not None
+                and prev_cs[0] == cur_cs[0]
+            ):
+                i_first -= 1
         for j in range(1, m_ref + 1):
             yj = j - 1
             c_del = dp[i - 1][j] + del_costs[ti]
@@ -514,7 +542,7 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
             ):
                 c_sub = inf
             else:
-                c_sub = dp[i - 1][j - 1] + sum(
+                pair_cost = sum(
                     _pair_bar_cost(
                         t_score.annotated,
                         t_score.annotated.part_list[t_skeys[k]],
@@ -526,6 +554,38 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
                     )
                     for k in common_keys
                 )
+                if (
+                    cur_cs is not None
+                    and slot_0_by_cand is not None
+                    and i_first < i
+                ):
+                    best_prev = dp[i_first - 1][j - 1] + (
+                        del_pref[i - 1] - del_pref[i_first - 1]
+                    )
+                    best_src = ("entry", i_first - 1, j - 1)
+                    for i_prev in range(i_first, i):
+                        rev_holes = max(
+                            0,
+                            cur_cs[1] - slot_0_by_cand[i_prev - 1][1],
+                        )
+                        step_req = 1 + rev_holes
+                        j_lim = j - step_req
+                        if j_lim >= 1:
+                            v_min, j_p = pref_min_by_i[i_prev][j_lim]
+                            if v_min < inf:
+                                cand_prev = (
+                                    v_min
+                                    + ins_pref[j - 1]
+                                    + (del_pref[i - 1] - del_pref[i_prev])
+                                )
+                                if cand_prev <= best_prev:
+                                    best_prev = cand_prev
+                                    best_src = ("prev_match", i_prev, j_p)
+                    c_sub = best_prev + pair_cost
+                    match_jump[(i, j)] = best_src
+                else:
+                    c_sub = dp[i - 1][j - 1] + pair_cost
+                match_dp[i][j] = c_sub
             # Tie-break: prefer diagonal match (1) > insbar (3) > delbar (2)
             if c_sub <= c_ins and c_sub <= c_del:
                 dp[i][j] = c_sub
@@ -536,15 +596,42 @@ def _align_grand_staff_bars(  # noqa: C901, PLR0912, PLR0913
             else:
                 dp[i][j] = c_del
                 bt[i][j] = 2
+        if cur_cs is not None:
+            row_p: list[tuple[int, int]] = [(inf, 0)] * (m_ref + 1)
+            best_v, best_j = inf, 0
+            for j_p in range(1, m_ref + 1):
+                if match_dp[i][j_p] < inf:
+                    v_cur = match_dp[i][j_p] - ins_pref[j_p]
+                    if v_cur < best_v:
+                        best_v, best_j = v_cur, j_p
+                row_p[j_p] = (best_v, best_j)
+            pref_min_by_i[i] = row_p
 
     steps: list[tuple[int | None, int | None]] = []
     i, j = m_cand, m_ref
+    in_forced_match = False
     while i > 0 or j > 0:
-        move = bt[i][j]
+        move = 1 if in_forced_match else bt[i][j]
+        in_forced_match = False
         if move == 1:
             steps.append((i - 1, j - 1))
-            i -= 1
-            j -= 1
+            jmp = match_jump.get((i, j))
+            if jmp is None:
+                i -= 1
+                j -= 1
+            elif jmp[0] == "entry":
+                _, target_i, target_j = jmp
+                for k_d in range(i - 1, target_i, -1):
+                    steps.append((k_d - 1, None))
+                i, j = target_i, target_j
+            else:
+                _, i_prev, j_prev = jmp
+                for r_ins in range(j - 1, j_prev, -1):
+                    steps.append((None, r_ins - 1))
+                for k_d in range(i - 1, i_prev, -1):
+                    steps.append((k_d - 1, None))
+                i, j = i_prev, j_prev
+                in_forced_match = True
         elif move == 2:  # noqa: PLR2004
             steps.append((i - 1, None))
             i -= 1
