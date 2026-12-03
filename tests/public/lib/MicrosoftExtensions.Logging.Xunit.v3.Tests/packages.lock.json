@@ -190,11 +190,6 @@
         "resolved": "6.0.1",
         "contentHash": "IQ4NXP/B3Ayzvw0rDQzVTYsCKyy0Jp9KI6aYcK7UnGVlR9+Awz++TIPCQtPYfLJfOpm8ajowMR09V7quD3sEHw=="
       },
-      "xunit.abstractions": {
-        "type": "Transitive",
-        "resolved": "2.0.1",
-        "contentHash": "bDm/zdG5rnRDsobKuKwrvL4HccBdC0uvT12be6fG12P3d1U7u9Wkvfoq/PM2GeyIeb0Dtcmm/7k2oaawiqQ2Dg=="
-      },
       "xunit.analyzers": {
         "type": "Transitive",
         "resolved": "2.3.0",
@@ -253,11 +248,11 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
-      "microsoftextensions.logging.xunit": {
+      "microsoftextensions.logging.xunit.v3": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging": "[10.0.14, )",
-          "xunit.abstractions": "[2.0.1, )"
+          "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },
       "System.IO.Hashing": {

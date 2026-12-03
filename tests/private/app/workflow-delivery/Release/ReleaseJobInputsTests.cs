@@ -121,6 +121,8 @@ public sealed class ReleaseJobInputsTests
         "src/public/lib/MicrosoftExtensions.Logging.MSTest/")]
     [DataRow("microsoft-extensions-logging-xunit", "nugetorg",
         "src/public/lib/MicrosoftExtensions.Logging.Xunit/")]
+    [DataRow("microsoft-extensions-logging-xunit-v3", "nugetorg",
+        "src/public/lib/MicrosoftExtensions.Logging.Xunit.V3/")]
     [DataRow("microsoft-extensions-options-dedup-change-extensions", "nugetorg",
         "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/")]
     [DataRow("phi-failure-detector", "nugetorg", "src/public/lib/PhiFailureDetector/")]
@@ -144,6 +146,7 @@ public sealed class ReleaseJobInputsTests
 
     [TestMethod]
     [DataRow("hcoona-release-smoke-github-packages", "nugetorg")]
+    [DataRow("microsoft-extensions-logging-xunit-v3", "github-packages")]
     [DataRow("another-package", "github-packages")]
     [DataRow("circular-list", "github-packages-nuget")]
     [DataRow("", "github-packages")]

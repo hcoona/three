@@ -602,8 +602,9 @@ separate qualification responsibilities of the complete group.
 This contract selects one declared unit through the `unit` input of
 `.github/workflows/workflow-delivery-v3-nuget-release.yml`: the
 `hcoona-release-smoke-github-packages` fixture (`Hcoona.ReleaseSmoke.GithubPackages`,
-one `net10.0` `.nupkg`) or one of nine ordinary library products, each with a
-`workflow-delivery.release-unit.yml` beside its project under `src/public/lib`:
+one `net10.0` `.nupkg`) or an ordinary library product from the following list.
+Each product declares its unit in a `workflow-delivery.release-unit.yml`
+beside its project under `src/public/lib`.
 
 | Unit                                                   | Package ID                                            |
 | ------------------------------------------------------ | ----------------------------------------------------- |
@@ -612,6 +613,7 @@ one `net10.0` `.nupkg`) or one of nine ordinary library products, each with a
 | `memoization`                                          | `Memoization.Net`                                     |
 | `microsoft-extensions-logging-mstest`                  | `IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest` |
 | `microsoft-extensions-logging-xunit`                   | `MicrosoftExtensions.Logging.Xunit`                   |
+| `microsoft-extensions-logging-xunit-v3`                | `MicrosoftExtensions.Logging.Xunit.V3`                |
 | `microsoft-extensions-options-dedup-change-extensions` | `MicrosoftExtensions.Options.DedupChangeExtensions`   |
 | `nanopass`                                             | `Hcoona.Nanopass`                                     |
 | `phi-failure-detector`                                 | `PhiFailureDetector`                                  |
@@ -623,7 +625,8 @@ The `registry` input selects GitHub Packages NuGet
 (`https://api.nuget.org/v3/index.json`) as Official. `ReleaseUnitCatalog.AdmitNuGet`
 accepts only those two channel/destination pairs, a unit's own committed
 declaration and, for Official, a unit whose `workflow-delivery.release-unit.yml`
-declares `official` channel scope; the smoke unit declares `channels: [buddy]`.
+declares `official` channel scope. The smoke unit declares `channels: [buddy]`
+and `microsoft-extensions-logging-xunit-v3` declares `channels: [official]`.
 Unit and ref eligibility follow the
 [Official channel scope](common.md#official-channel-scope). The Buddy Environment
 `workflow-delivery-v3-nuget-github-packages` allows every branch and keeps its
@@ -641,8 +644,7 @@ companion roots from its native `.csproj` manifest via official MSBuild
 `ProjectRootElement` construction metadata, while native `dotnet msbuild`
 evaluation supplies the `TargetFrameworks` set and cross-verifies package and
 assembly identities during preparation. The smoke unit keeps its single-framework
-recipe. The nine
-products share one concrete multi-target library recipe because they have one
+recipe. The library products share one concrete multi-target recipe because they have one
 native shape: an SDK-style packable library with the repository's common package
 metadata, a `lib/<framework>/<assembly>.dll` payload per declared framework,
 ordinary `PackageReference` dependencies, optional declared `analyzers/`

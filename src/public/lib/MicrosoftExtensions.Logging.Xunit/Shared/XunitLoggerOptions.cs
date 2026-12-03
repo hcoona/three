@@ -5,7 +5,11 @@
 
 using System;
 
+#if XUNIT_V3
+namespace Microsoft.Extensions.Logging.Xunit.V3
+#else
 namespace Microsoft.Extensions.Logging.Xunit
+#endif
 {
     /// <summary>
     /// Options for configuring <see cref="XunitLogger"/> and <see cref="XunitLoggerProvider"/>.
@@ -28,7 +32,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// Gets or sets an optional filter predicate that determines whether a log message
         /// for a given category name and <see cref="LogLevel"/> should be logged.
         /// </summary>
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
         public Func<string, LogLevel, bool>? Filter { get; set; }
 #else
         public Func<string, LogLevel, bool> Filter { get; set; }

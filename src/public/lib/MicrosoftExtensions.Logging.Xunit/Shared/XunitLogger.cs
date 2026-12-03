@@ -6,9 +6,17 @@
 using System;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
+#if XUNIT_V3
+using Xunit;
+#else
 using Xunit.Abstractions;
+#endif
 
+#if XUNIT_V3
+namespace Microsoft.Extensions.Logging.Xunit.V3
+#else
 namespace Microsoft.Extensions.Logging.Xunit
+#endif
 {
     /// <summary>
     /// Logger implementation that forwards log messages to Xunit's
@@ -26,14 +34,14 @@ namespace Microsoft.Extensions.Logging.Xunit
             Environment.NewLine + MessagePadding;
 
         [ThreadStatic]
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
         private static StringBuilder? logBuilder;
 #else
         private static StringBuilder logBuilder;
 #endif
 
-        private readonly ITestOutputHelper testOutputHelper;
-#if !NETSTANDARD2_0 && !NET462
+        private readonly Action<string> writeLine;
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
         private readonly XunitLoggerOptions? options;
 #else
         private readonly XunitLoggerOptions options;
@@ -49,8 +57,8 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// </exception>
         public XunitLogger(ITestOutputHelper testOutputHelper, string name)
         {
-            this.testOutputHelper = testOutputHelper
-                ?? throw new ArgumentNullException(nameof(testOutputHelper));
+            this.writeLine = (testOutputHelper
+                ?? throw new ArgumentNullException(nameof(testOutputHelper))).WriteLine;
             this.Name = name ?? throw new ArgumentNullException(nameof(name));
         }
 
@@ -93,7 +101,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             ITestOutputHelper testOutputHelper,
             string name,
             XunitLoggerOptions options,
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
             IExternalScopeProvider? scopeProvider)
 #else
             IExternalScopeProvider scopeProvider)
@@ -113,7 +121,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// <summary>
         /// Gets or sets the external scope provider associated with this logger.
         /// </summary>
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
         internal IExternalScopeProvider? ScopeProvider { get; set; }
 #else
         internal IExternalScopeProvider ScopeProvider { get; set; }
@@ -128,7 +136,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         /// A disposable scope object from the configured <see cref="IExternalScopeProvider"/>,
         /// or <see cref="NullLogger.Instance"/>'s scope when no scope provider is configured.
         /// </returns>
-#if NET11_0_OR_GREATER
+#if XUNIT_V3 || NET11_0_OR_GREATER
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull
 #else
@@ -186,7 +194,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             LogLevel logLevel,
             EventId eventId,
             TState state,
-#if NET11_0_OR_GREATER
+#if XUNIT_V3 || NET11_0_OR_GREATER
             Exception? exception,
             Func<TState, Exception?, string> formatter)
 #else
@@ -230,7 +238,7 @@ namespace Microsoft.Extensions.Logging.Xunit
             string logName,
             int eventId,
             string message,
-#if NET11_0_OR_GREATER
+#if XUNIT_V3 || NET11_0_OR_GREATER
             Exception? exception)
 #else
             Exception exception)
@@ -301,11 +309,11 @@ namespace Microsoft.Extensions.Logging.Xunit
                 // Write formatted log message to test output
                 if (hasLevel)
                 {
-                    this.testOutputHelper.WriteLine(logLevelString + output);
+                    this.writeLine(logLevelString + output);
                 }
                 else
                 {
-                    this.testOutputHelper.WriteLine(output);
+                    this.writeLine(output);
                 }
             }
 

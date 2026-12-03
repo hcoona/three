@@ -1,0 +1,51 @@
+# MicrosoftExtensions.Logging.Xunit.V3
+
+[![NuGet](https://img.shields.io/nuget/v/MicrosoftExtensions.Logging.Xunit.V3.svg)](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit.V3/)
+
+Forward `Microsoft.Extensions.Logging` messages to the `Xunit.ITestOutputHelper`
+injected into xUnit v3 tests. The package includes `netstandard2.0` and `net11.0`
+assets. It requires `xunit.v3.extensibility.core` 4.0.3 or later and
+`Microsoft.Extensions.Logging` 10.0.14 or later.
+
+For xUnit v2, install [MicrosoftExtensions.Logging.Xunit](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit/).
+
+## Installation
+
+In an existing xUnit v3 test project, run the following command.
+
+```shell
+dotnet add package MicrosoftExtensions.Logging.Xunit.V3
+```
+
+## Usage
+
+```csharp
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Xunit.V3;
+using Xunit;
+
+public class SampleTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void LogsToXunitOutput()
+    {
+        using var provider = new XunitLoggerProvider(output);
+        ILogger logger = provider.CreateLogger(nameof(SampleTests));
+        logger.LogInformation("Processed {ItemCount} items", 42);
+    }
+}
+```
+
+When configuring an `ILoggingBuilder`, call `builder.AddXunit(output)`. Use
+`XunitLoggerOptions` to include scopes, set a minimum level, or filter by
+category and level.
+
+## Links
+
+- [Source](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3)
+- [Changelog](https://github.com/hcoona/three/blob/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3/CHANGELOG.md)
+- [Issue tracker](https://github.com/hcoona/three/issues)
+
+## License
+
+`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`. See the [license exception](https://github.com/hcoona/three/blob/main/LICENSES/LGPL-3.0-linking-exception.txt) for details.
