@@ -18,6 +18,9 @@ The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requi
 
 Build-only downloads carry no runtime or deployment support commitment. Both Linux archives include systemd examples. The systemd deployment instructions apply to Linux x64.
 
+For package-managed installations, see [Install from APT](docs/apt.md).
+The public APT repository uses [Cloudsmith](https://cloudsmith.com/)'s free open-source hosting allowance.
+
 ## Configuration
 
 Create a Cloudflare API token with read access to zones and read and edit access to DNS records. Restrict its resources to the zones you intend to update. Keep the token out of repositories, example files and logs.

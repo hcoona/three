@@ -33,6 +33,9 @@ internal static class ReleaseJobInputs
         ["browser-store"] = new(ReleaseAdapters.BrowserStore,
             unit => ReleaseUnitCatalog.BrowserStore(unit).Declaration,
             subject => ReleaseUnitCatalog.AdmitBrowserStore(subject)),
+        [CloudsmithAptPreparation.Destination] = new(ReleaseAdapters.CloudsmithApt,
+            unit => ReleaseUnitCatalog.GithubRelease(unit).Declaration,
+            subject => CloudsmithAptPreparation.Admit(subject)),
     };
 
     internal static int? Run(string[] args, Func<string, string?>? environment = null)
@@ -57,7 +60,8 @@ internal static class ReleaseJobInputs
                 (true, destination),
             ("ruby", "rubygems") or ("python", "pypi") or ("npm", "npmjs") or
                 ("nuget", "nugetorg") or
-                ("github-release", GithubReleaseUnit.OfficialDestination) =>
+                ("github-release", GithubReleaseUnit.OfficialDestination) or
+                (CloudsmithAptPreparation.Destination, CloudsmithAptPreparation.Destination) =>
                 (false, destination),
             // Browser stores are Official destinations; a Buddy request is a dry run.
             ("browser-store", BrowserStorePreparation.ChromeWebStore or
@@ -308,6 +312,20 @@ internal static class ReleaseJobInputs
                         (anchorNeeded && preflightProceeds ? "true" : "false") + "\n";
                 }
                 File.AppendAllText(Env("GITHUB_OUTPUT"), outputLines);
+                if (ecosystem == CloudsmithAptPreparation.Destination && !subject.DryRun)
+                {
+                    string[] planned = needed && preflightProceeds
+                        ? ReleaseEngine.PlannedOutputs(route.Adapter, statePrep, observed,
+                            "Cloudsmith APT preflight did not proceed.")
+                        : [];
+                    File.AppendAllLines(Env("GITHUB_STEP_SUMMARY"),
+                        ["## Cloudsmith APT preflight",
+                            $"Revision `{subject.Revision}`",
+                            $"Repository `{CloudsmithAptRepository.Repository}`, " +
+                                "component `main`, architecture `amd64`",
+                            .. statePrep.Prepared.Files.Select(file => DescribeAptFile(
+                                file, observed, planned))]);
+                }
                 if (recovery is not null)
                 {
                     string[] missing = needed && preflightProceeds
@@ -355,6 +373,17 @@ internal static class ReleaseJobInputs
                 throw new InvalidDataException("Unsupported ordinary Release caller operation.");
         }
         return 0;
+    }
+
+    private static string DescribeAptFile(ReleaseFile file, ReleaseObservationResult observed,
+        string[] planned)
+    {
+        AptSuite suite = CloudsmithAptRepository.Suites.Single(candidate =>
+            candidate.Output == file.Output);
+        ReleaseFileState state = observed.Observation.Files.Single(candidate =>
+            candidate.Output == file.Output).State;
+        string result = planned.Contains(file.Output) ? "upload planned" : state.ToString();
+        return $"- `{suite.Coordinate}` `{file.Name}` — `{file.Sha256}` ({result})";
     }
 
     internal static IEnumerable<(string Rid, string ArtifactIdInput)> PortableProducerInputs(

@@ -75,13 +75,8 @@ internal static class PortableArchivePreparation
         Dictionary<string, string?> environment = NativeEnvironment(plan.Subject, scratch);
         await qualification.CheckAsync("publish", async () =>
         {
-            NativeCommandResult result = await qualification.RunAsync(new("dotnet", product,
-                ["publish", unit.EntryPoint, "-c", "Release", "-r", rid, "--self-contained", "true",
-                    "-p:PublishAot=true", "-p:RestoreLockedMode=true",
-                    "-p:GitVersionBaseDirectory=" + product,
-                    "-getProperty:AssemblyInformationalVersion,GitCommitId", "-o", published],
-                2400,
-                environment));
+            NativeCommandResult result = await qualification.RunAsync(PublishCommand(product,
+                unit.EntryPoint, rid, published, environment));
             RequirePublishedVersion(result.Stdout, plan.InformationalVersion,
                 plan.Subject.Revision);
             string native = Path.Combine(published, executable);
@@ -176,6 +171,15 @@ internal static class PortableArchivePreparation
                 .. recipe.Payload.Concat(recipe.LinuxPayload)
                     .Select(path => unit.ProductDirectory + "/" + path)], token);
     }
+
+    internal static NativeCommand PublishCommand(string product, string entryPoint, string rid,
+        string published, IReadOnlyDictionary<string, string?> environment) =>
+        new("dotnet", product,
+            ["publish", entryPoint, "-c", "Release", "-r", rid, "--self-contained", "true",
+                "-p:PublishAot=true", "-p:RestoreLockedMode=true",
+                "-p:GitVersionBaseDirectory=" + product,
+                "-getProperty:AssemblyInformationalVersion,GitCommitId", "-o", published], 2400,
+            environment);
 
     internal static void RequirePublishedVersion(string output, string expected, string revision)
     {

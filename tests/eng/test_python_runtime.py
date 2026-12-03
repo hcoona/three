@@ -438,7 +438,7 @@ def test_standalone_delivery_workflows_provision_framework_provider():
     release_workflows = sorted(
         workflows_dir.glob("workflow-delivery-v3-*-release.yml")
     )
-    assert len(release_workflows) == 6
+    assert len(release_workflows) == 7
     for path in release_workflows:
         workflow = yaml.safe_load(path.read_text())
         prepare = workflow["jobs"]["prepare"]

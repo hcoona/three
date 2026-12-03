@@ -27,3 +27,10 @@ builds:
         - docs/systemd/cf-ddns-updater.service.example
         - docs/systemd/cf-ddns-updater.timer.example
       smoke-exit-code: '1'
+  - id: apt
+    definition: dotnet/cloudsmith-apt-v1
+    entry-point: CfDdnsUpdater.csproj
+    outputs:
+      - { id: debian-trixie, role: primary-package, kind: deb-amd64 }
+      - { id: ubuntu-noble, role: primary-package, kind: deb-amd64 }
+      - { id: ubuntu-resolute, role: primary-package, kind: deb-amd64 }

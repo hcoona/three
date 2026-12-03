@@ -155,6 +155,11 @@ internal static class ReleaseCli
                 ObserveBrowserStore(prepPath, originals, output, overrides),
             ("publish-browser-store", [var prepPath, var originals, var initialObsPath]) =>
                 PublishBrowserStore(prepPath, originals, initialObsPath, output, overrides),
+            ("observe-cloudsmith-apt", [var prepPath, var originals, var publicationPath]) =>
+                ObserveCloudsmithApt(prepPath, originals, publicationPath, output, overrides),
+            ("publish-cloudsmith-apt", [var prepPath, var originals, var initialObsPath]) =>
+                PublishCloudsmithApt(prepPath, originals, initialObsPath, output, overrides),
+            ("check-cloudsmith-apt-identity", []) => CheckCloudsmithAptIdentity(output, overrides),
             _ => null,
         };
     }
@@ -171,6 +176,8 @@ internal static class ReleaseCli
                 GithubReleasePreparation.PrepareAsync),
             "browser-store" => (ReleaseAdapters.BrowserStore,
                 BrowserStorePreparation.PrepareAsync),
+            CloudsmithAptPreparation.Destination => (ReleaseAdapters.CloudsmithApt,
+                CloudsmithAptPreparation.PrepareAsync),
             _ => (null, null),
         };
 
@@ -184,6 +191,8 @@ internal static class ReleaseCli
             "ruby" => (ReleaseAdapters.Ruby, null),
             "github-release" => (ReleaseAdapters.GithubRelease, null),
             "browser-store" => (ReleaseAdapters.BrowserStore, null),
+            CloudsmithAptPreparation.Destination => (ReleaseAdapters.CloudsmithApt,
+                CloudsmithAptPreparation.Destination),
             _ => (null, null),
         };
 
@@ -191,6 +200,76 @@ internal static class ReleaseCli
     {
         if (expected is not null && subject.Destination != expected)
             throw new InvalidDataException("Unsupported destination for release route.");
+    }
+
+    private static int ObserveCloudsmithApt(string preparationPath, string originals,
+        string publicationPath, TextWriter output, ReleaseCliOverrides? overrides)
+    {
+        ReleasePreparationResult preparation = Preparation(preparationPath);
+        IDestinationAdapter adapter = ReleaseAdapters.CloudsmithApt;
+        adapter.ValidatePreparation(preparation);
+        adapter.VerifyOriginals(preparation, originals);
+        ReleasePublicationResult? attempt = ReadOptional(publicationPath,
+            TransferJson.Default.ReleasePublicationResult);
+        if (attempt is not null && (preparation.Prepared.Subject.DryRun ||
+            attempt.Subject != preparation.Prepared.Subject))
+            throw new InvalidDataException("Transferred Cloudsmith APT publication mismatch.");
+        using HttpClient client = overrides?.HttpClientFactory?.Invoke() ??
+            RegistryHttpClient.Create();
+        var observer = new CloudsmithAptObservation(client);
+        bool settle = attempt?.Steps.Any(step => step.Acknowledged || step.Ambiguous) == true;
+        ReleaseObservationResult result = ReleaseEngine.SettleAsync(preparation.Prepared,
+            (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
+            settle ? ReleaseEngine.DefaultSettleDeadline : TimeSpan.Zero,
+            overrides?.SettleInterval ?? ReleaseEngine.DefaultSettleInterval,
+            CancellationToken.None).GetAwaiter().GetResult();
+        return EmitObservation(adapter, preparation, result, output);
+    }
+
+    private static int PublishCloudsmithApt(string preparationPath, string originals,
+        string initialPath, TextWriter output, ReleaseCliOverrides? overrides)
+    {
+        ReleasePreparationResult preparation = Preparation(preparationPath);
+        Func<string, string?> environment = overrides?.Environment ??
+            Environment.GetEnvironmentVariable;
+        RequireCloudsmithAptCaller(environment);
+        using HttpClient observerClient = overrides?.HttpClientFactory?.Invoke() ??
+            RegistryHttpClient.Create();
+        using HttpClient writerClient = overrides?.HttpClientFactory?.Invoke() ??
+            RegistryHttpClient.CreateNoRedirect();
+        var observer = new CloudsmithAptObservation(observerClient);
+        var publisher = new CloudsmithAptPublication(writerClient, environment);
+        ReleasePublicationResult result = ReleaseEngine.PublishAsync(ReleaseAdapters.CloudsmithApt,
+            preparation, originals, Observation(initialPath),
+            DestinationPublishPlan.Files(preparation.Prepared,
+                (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
+                (file, token) => publisher.PublishAsync(file, originals, token)),
+            CancellationToken.None).GetAwaiter().GetResult();
+        return EmitPublication(result, output);
+    }
+
+    private static int CheckCloudsmithAptIdentity(TextWriter output, ReleaseCliOverrides? overrides)
+    {
+        Func<string, string?> environment = overrides?.Environment ??
+            Environment.GetEnvironmentVariable;
+        RequireCloudsmithAptCaller(environment);
+        using HttpClient client = overrides?.HttpClientFactory?.Invoke() ??
+            RegistryHttpClient.CreateNoRedirect();
+        new CloudsmithAptPublication(client, environment).CheckIdentityAsync(CancellationToken.None)
+            .GetAwaiter().GetResult();
+        output.WriteLine("Cloudsmith authenticated the configured APT publisher.");
+        return 0;
+    }
+
+    private static void RequireCloudsmithAptCaller(Func<string, string?> environment)
+    {
+        if (environment("GITHUB_REPOSITORY") != "hcoona/three" ||
+            environment("GITHUB_REF") != LiveReleaseRef.Official ||
+            environment("GITHUB_WORKFLOW_REF") != "hcoona/three/.github/workflows/" +
+                "workflow-delivery-v3-cloudsmith-apt-release.yml@refs/heads/main" ||
+            environment("GITHUB_EVENT_NAME") != "workflow_dispatch" ||
+            environment("GITHUB_RUN_ATTEMPT") != "1")
+            throw new InvalidDataException("Cloudsmith access requires an initial main dispatch.");
     }
 
     private static int ObserveNuGet(string preparationPath, string originals,
