@@ -6,6 +6,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,45 @@ GENERATOR = f"{LIB}/Memoization.Generators"
 PICO = f"{LIB}/Hjg.Pngcs"
 EXTENSION = f"{LIB}/steam-account-history-to-csv"
 REGISTRY = "https://api.nuget.org"
+
+
+def test_shared_compile_source_selects_both_nuget_packages(repo: Path) -> None:
+    """Shared source changes surface both packages after their baseline."""
+    shared = "eng/shared/xunit-logging/XunitLogger.cs"
+    write(repo, shared, "before")
+    for name in ("LoggingV2", "LoggingV3"):
+        directory = f"{LIB}/{name}"
+        declare(
+            repo,
+            directory,
+            name.lower(),
+            "dotnet/nuget-package-v1",
+            (
+                f"{name}.csproj",
+                (
+                    f"<Project><PropertyGroup><PackageId>{name}</PackageId>"
+                    '</PropertyGroup><ItemGroup><Compile Include="'
+                    '../../../../eng/shared/xunit-logging/*.cs" />'
+                    "</ItemGroup></Project>"
+                ),
+            ),
+        )
+    baseline = commit(repo)
+    write(repo, shared, "after")
+    candidate = commit(repo, "Change shared logger")
+    units = triage.discover_public_units(repo)
+    git_reader = partial(triage._git, repo)  # noqa: SLF001
+    for unit in units:
+        assert (
+            triage._input_head(  # noqa: SLF001
+                git_reader,
+                unit,
+                triage.Baseline(baseline, sha=baseline),
+                set(),
+                candidate,
+            )
+            == candidate
+        )
 
 
 def git(root: Path, *args: str) -> str:
