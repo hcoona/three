@@ -30,7 +30,7 @@ env:
   DRY_RUN: ${{ inputs.dry-run }}
 jobs:
   prepare:
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 35
     permissions:
       contents: read
@@ -100,7 +100,7 @@ jobs:
           overwrite: false
   observe:
     needs: prepare
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 10
     permissions:
       contents: read
@@ -191,7 +191,7 @@ jobs:
     needs:
       - prepare
       - observe
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 15
     environment: workflow-delivery-v3-nuget-github-packages
     permissions:
@@ -237,7 +237,7 @@ jobs:
     needs:
       - prepare
       - observe
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 15
     environment: workflow-delivery-v3-nuget-nugetorg
     permissions:
@@ -279,7 +279,7 @@ jobs:
       always() && !cancelled() && inputs.registry == 'nugetorg' && inputs.dry-run == false &&
       needs.prepare.result == 'success' && needs.observe.result == 'success' &&
       needs.publish-nugetorg.result != 'cancelled' && needs.observe.outputs.anchor-write-needed == 'true'
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 30
     permissions:
       contents: read
@@ -326,7 +326,7 @@ jobs:
   publish-github-anchor:
     needs: [prepare, observe, publish-nugetorg, anchor-gate]
     if: always() && !cancelled() && needs.anchor-gate.result == 'success' && needs.anchor-gate.outputs.permitted == 'true'
-    runs-on: windows-2022
+    runs-on: windows-2025
     timeout-minutes: 35
     permissions:
       contents: write
@@ -378,7 +378,7 @@ jobs:
       - publish-github-packages
       - publish-nugetorg
       - publish-github-anchor
-    runs-on: windows-2022
+    runs-on: windows-2025
     # nuget.org validation can delay visibility of an accepted upload for several minutes.
     timeout-minutes: 60
     permissions:
