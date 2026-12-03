@@ -521,6 +521,8 @@ def _reconstruct_eval_piece_tables(  # noqa: PLR0913
         msg = f"{eval_p.name} SHA-256 mismatch in {eval_dir.name}"
         raise StopConditionError(msg)
     arma_raw = json.loads(raw_bytes.decode("utf-8"))["arma_resumed"]
+    eval_obj = json.loads(eval_bytes.decode("utf-8"))
+    allow_rev = bool(eval_obj.get("salvage_measures", False))
     manifest = json.loads(
         td_root.read_verified_leaf_bytes("traindev-manifest.json")
     )
@@ -533,7 +535,7 @@ def _reconstruct_eval_piece_tables(  # noqa: PLR0913
         gid = str(pm["gold_id"])
         sys_res = _reconstruct_w7_system_results(arma_raw[gid])
         asm, _, _ = system_results_to_segmented_assembly(
-            coords_by_gid.get(gid, ()), sys_res
+            coords_by_gid.get(gid, ()), sys_res, allow_review_markers=allow_rev
         )
         pg_idx_set = set(blind_by_gid.get(gid, {}).keys())
         oracle_pages = _oracle_partition(pm, pg_idx_set)
@@ -1367,6 +1369,7 @@ def _decode_arm_across_folds(  # noqa: PLR0913
     max_measure_tokens: int,
     max_system_tokens: int,
     num_beams: int,
+    salvage_measures: bool = False,
     tiny_fixture: bool,
     namespace_prefix: Sequence[str],
 ) -> dict[str, list[SystemDecodeResult]]:
@@ -1391,6 +1394,7 @@ def _decode_arm_across_folds(  # noqa: PLR0913
             "checkpoint_dir": str(ckpt.absolute()),
             "zero_shot_e0": False,
             "resume_after_gap": True,
+            "salvage_measures": salvage_measures,
             "heartbeat_per_system": True,
             "require_w8_cuda_kernels": not tiny_fixture,
             "max_new_tokens": max_system_tokens,
@@ -1437,6 +1441,7 @@ def _decode_arm_across_folds(  # noqa: PLR0913
             "checkpoint_dir": str(fold_checkpoints[f].absolute()),
             "zero_shot_e0": False,
             "resume_after_gap": True,
+            "salvage_measures": salvage_measures,
             "heartbeat_per_system": True,
             "require_w8_cuda_kernels": not tiny_fixture,
             "max_new_tokens": max_system_tokens,
@@ -1468,16 +1473,23 @@ def _decode_arm_across_folds(  # noqa: PLR0913
     return results
 
 
-def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
+def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
     *,
     purpose: str,
     eval_ckpt_shas: Mapping[str, dict[str, str]],
     armb_eval_sha: dict[str, str] | None,
     parent_eval_dir: Path | None,
     train_run_dirs: Sequence[Path] | None,
+    salvage_measures: bool = False,
+    max_measure_tokens: int = W8_MAX_MEASURE_TOKENS,
+    max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
+    num_beams: int = 3,
 ) -> tuple[dict[str, object] | None, bool]:
     """Verify lineage and return (source_train_recipe, derived_synth_only)."""
     if purpose == "w8_0_zero_retrain":
+        if salvage_measures:
+            msg = "w8_0_zero_retrain cannot enable --salvage-measures"
+            raise StopConditionError(msg)
         if (
             any(
                 sh != PINNED_W6_ARMA_50K_FILES_SHA256
@@ -1488,7 +1500,7 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
             msg = "w8_0_zero_retrain must evaluate pinned W6 Arm A & Arm B 50k"
             raise StopConditionError(msg)
         return None, True
-    if parent_eval_dir is None or not train_run_dirs:
+    if parent_eval_dir is None or (not train_run_dirs and not salvage_measures):
         msg = "non-W8-0 eval requires --parent-eval-dir and --train-run-dirs"
         raise StopConditionError(msg)
 
@@ -1505,7 +1517,53 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
     if set(parent_shas.keys()) != expected_fold_keys:
         msg = "parent_eval_dir missing complete 0..3 fold checkpoint SHA-256s"
         raise StopConditionError(msg)
+    if salvage_measures:
+        parent_armb_sha = parent_ev.get("evaluated_armb_checkpoint_sha256")
+        parent_raw_sha_ev = parent_ev.get("raw_system_predictions_sha256")
+        parent_raw_p_ev = (
+            parent_eval_dir / "logs" / "raw-system-predictions.json"
+        )
+        parent_reverified = (
+            parent_ev.get("lineage_verified") is not False
+            and bool(train_run_dirs)
+            and isinstance(parent_raw_sha_ev, str)
+            and parent_raw_p_ev.is_file()
+            and sha256_file(parent_raw_p_ev) == parent_raw_sha_ev
+        )
+        if (
+            bool(parent_ev.get("salvage_measures", False))
+            or (
+                parent_ev.get("lineage_verified") is not True
+                and not parent_reverified
+            )
+            or not armb_eval_sha
+            or not isinstance(parent_armb_sha, dict)
+            or not parent_armb_sha
+            or any(
+                parent_shas[str(f)] != eval_ckpt_shas[str(f)] for f in range(4)
+            )
+            or parent_armb_sha != armb_eval_sha
+            or parent_ev.get("max_measure_tokens") != max_measure_tokens
+            or parent_ev.get("max_system_tokens") != max_system_tokens
+            or parent_ev.get("num_beams") != num_beams
+        ):
+            msg = (
+                "--salvage-measures requires a 1:1 matched unsalvaged "
+                "--parent-eval-dir with verified lineage, non-empty Arm A & "
+                "Arm B checkpoints, and identical decode caps"
+            )
+            raise StopConditionError(msg)
+        if not train_run_dirs:
+            return (
+                cast(
+                    "dict[str, object] | None",
+                    parent_ev.get("source_train_recipe"),
+                ),
+                bool(parent_ev.get("is_synthetic_only", False)),
+            )
+
     parent_is_synth = parent_ev.get("is_synthetic_only") is True
+    assert train_run_dirs is not None  # noqa: S101
     if len(train_run_dirs) == 1:
         grpo_p = train_run_dirs[0] / "grpo-summary.json"
         fw_p = train_run_dirs[0] / "flywheel-summary.json"
@@ -1530,7 +1588,9 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
         if any(sh != best_sha for sh in eval_ckpt_shas.values()):
             msg = "evaluated checkpoint SHA-256 mismatch vs training summary"
             raise StopConditionError(msg)
-        if any(parent_shas[k] != p_sha for k in expected_fold_keys):
+        if not salvage_measures and any(
+            parent_shas[k] != p_sha for k in expected_fold_keys
+        ):
             msg = "single-run parent SHA-256 must match all 4 parent_eval folds"
             raise StopConditionError(msg)
         return (
@@ -1551,7 +1611,11 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0915
         if (
             fw.get("held_out_fold") != f
             or fw.get("best_checkpoint_files_sha256") != eval_ckpt_shas[str(f)]
-            or fw.get("parent_checkpoint_files_sha256") != parent_shas[str(f)]
+            or (
+                not salvage_measures
+                and fw.get("parent_checkpoint_files_sha256")
+                != parent_shas[str(f)]
+            )
         ):
             msg = f"fold {f} training summary lineage mismatch"
             raise StopConditionError(msg)
@@ -1675,6 +1739,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     max_measure_tokens: int = W8_MAX_MEASURE_TOKENS,
     max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
     num_beams: int = 3,
+    salvage_measures: bool = False,
     purpose: str = "w8_traindev_eval",
     formal: bool = True,
     tiny_fixture: bool = False,
@@ -1738,6 +1803,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             or prev_ev.get("max_measure_tokens") != max_measure_tokens
             or prev_ev.get("max_system_tokens") != max_system_tokens
             or prev_ev.get("num_beams") != num_beams
+            or bool(prev_ev.get("salvage_measures", False)) != salvage_measures
         ):
             msg = "reused Arm B predictions drifted or used different settings"
             raise StopConditionError(msg)
@@ -1754,6 +1820,10 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             armb_eval_sha=armb_eval_sha,
             parent_eval_dir=parent_eval_dir,
             train_run_dirs=train_run_dirs,
+            salvage_measures=salvage_measures,
+            max_measure_tokens=max_measure_tokens,
+            max_system_tokens=max_system_tokens,
+            num_beams=num_beams,
         )
         if (
             is_synthetic_only is not None
@@ -1818,6 +1888,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
                 num_beams=num_beams,
+                salvage_measures=salvage_measures,
                 tiny_fixture=tiny_fixture,
                 namespace_prefix=namespace_prefix,
             )
@@ -1849,6 +1920,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     max_measure_tokens=max_measure_tokens,
                     max_system_tokens=max_system_tokens,
                     num_beams=num_beams,
+                    salvage_measures=salvage_measures,
                     tiny_fixture=tiny_fixture,
                     namespace_prefix=namespace_prefix,
                 )
@@ -1895,7 +1967,9 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 loc_maps_by_arm[arm_key] = {}
                 for gid in sorted(draft_xml_by_gid):
                     asm, r_sc, lmap = system_results_to_segmented_assembly(
-                        coords_by_gid.get(gid, []), sys_map[gid]
+                        coords_by_gid.get(gid, []),
+                        sys_map[gid],
+                        allow_review_markers=salvage_measures,
                     )
                     assemblies_by_arm[arm_key][gid] = asm
                     raw_scores_by_arm[arm_key][gid] = r_sc
@@ -2390,36 +2464,63 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             )
 
             parent_gate: dict[str, object] | None = None
-            passes_parent = purpose == "w8_0_zero_retrain"
+            passes_parent = (
+                purpose == "w8_0_zero_retrain" and not salvage_measures
+            )
             if parent_eval_dir is not None:
                 parent_ev = json.loads(
                     (
                         parent_eval_dir / "report" / "w8-traindev-eval.json"
                     ).read_text(encoding="utf-8")
                 )
+                parent_raw_sha = parent_ev.get("raw_system_predictions_sha256")
+                parent_raw_file = (
+                    parent_eval_dir / "logs" / "raw-system-predictions.json"
+                )
+                if not isinstance(parent_raw_sha, str) or not (
+                    parent_raw_file.is_file()
+                ):
+                    msg = (
+                        "parent_eval_dir missing raw-system-predictions.json "
+                        "or SHA-256"
+                    )
+                    raise StopConditionError(msg)
                 parent_tables = _reconstruct_eval_piece_tables(
                     parent_eval_dir,
                     td_root,
                     blind_by_gid,
                     coords_by_gid,
+                    expected_raw_sha256=parent_raw_sha,
                 )
-                g2_parent = stats.g2_recall_table(cand_conv_list, parent_tables)
-                ok_g2_p = bool(g2_parent) and all(
-                    v.get("passes_g2") is True
-                    for v in g2_parent.values()
-                    if v.get("status") == "ok"
+                g2_parent = (
+                    stats.g2_recall_table(cand_conv_list, parent_tables)
+                    if parent_tables
+                    else {}
+                )
+                ok_groups_p = [
+                    v for v in g2_parent.values() if v.get("status") == "ok"
+                ]
+                ok_g2_p = bool(ok_groups_p) and all(
+                    v.get("passes_g2") is True for v in ok_groups_p
                 )
                 p_zero = int(parent_ev["candidate_converged_zero_error_l1"])
                 p_sr20 = float(
                     parent_ev["candidate_best_converged_sr20_recall"]
                 )
-                p_valid = int(
-                    parent_ev["arms"]["arma_resumed"]["valid_systems"]
+                p_arma = cast(
+                    "Mapping[str, Any]", parent_ev["arms"]["arma_resumed"]
                 )
-                c_valid = int(arma_sum["valid_systems"])
+                p_clean = int(
+                    p_arma.get("fully_clean_systems", p_arma["valid_systems"])
+                )
+                c_clean = int(
+                    arma_sum.get(
+                        "fully_clean_systems", arma_sum["valid_systems"]
+                    )
+                )
                 improves_parent = (
                     (
-                        c_valid > p_valid
+                        c_clean > p_clean
                         or cand_zero_err > p_zero
                         or best_sr20 > p_sr20 + 1e-12
                     )
@@ -2449,10 +2550,12 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "run_id": run.name,
                 "purpose": purpose,
                 "is_synthetic_only": synth_only,
+                "lineage_verified": bool(formal and not tiny_fixture),
                 "git_commit": src["commit"],
                 "max_measure_tokens": max_measure_tokens,
                 "max_system_tokens": max_system_tokens,
                 "num_beams": num_beams,
+                "salvage_measures": salvage_measures,
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
@@ -2561,6 +2664,21 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
     ):
         msg = "refusing W8 preregistration: candidate failed TRAIN_DEV/G2 gate"
         raise StopConditionError(msg)
+    if ev.get("salvage_measures") and (
+        ev.get("lineage_verified") is not True
+        or not ev.get("evaluated_armb_checkpoint_sha256")
+        or not (
+            ev.get("parent_comparison_gate")
+            and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
+                "passes_g2_vs_parent"
+            )
+            and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
+                "improves_over_parent"
+            )
+        )
+    ):
+        msg = "salvage-enabled W8 preregistration requires passing parent gate"
+        raise StopConditionError(msg)
 
     arma_files = _checkpoint_files_sha256(arma_production_checkpoint.absolute())
     eval_shas = cast(
@@ -2620,6 +2738,7 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         "max_measure_tokens": int(ev["max_measure_tokens"]),
         "max_system_tokens": int(ev["max_system_tokens"]),
         "num_beams": int(ev["num_beams"]),
+        "salvage_measures": bool(ev.get("salvage_measures", False)),
         "resume_after_gap": True,
         "g2_recall_vs_w7_formal4": ev["g2_recall_vs_w7_formal4"],
         "req012_manifest_sha256": sha256_file(req012_manifest_path),
@@ -2697,6 +2816,8 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         or prereg.get("max_measure_tokens") != qual_ev.get("max_measure_tokens")
         or prereg.get("max_system_tokens") != qual_ev.get("max_system_tokens")
         or prereg.get("num_beams") != qual_ev.get("num_beams")
+        or bool(prereg.get("salvage_measures", False))
+        != bool(qual_ev.get("salvage_measures", False))
         or prereg.get("armb_checkpoint_files_sha256")
         != qual_ev.get("evaluated_armb_checkpoint_sha256")
     ):
@@ -2883,6 +3004,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     page_items, scratch / "blind_crops", write_budget, run
                 )
             )
+            use_salvage = bool(prereg.get("salvage_measures", False))
             raw_sys_by_arm: dict[str, dict[str, list[SystemDecodeResult]]] = {}
             raw_sys_by_arm["arma_resumed"] = _decode_arm_across_folds(
                 arm="arm-a",
@@ -2897,6 +3019,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 max_measure_tokens=int(prereg["max_measure_tokens"]),
                 max_system_tokens=int(prereg["max_system_tokens"]),
                 num_beams=int(prereg["num_beams"]),
+                salvage_measures=use_salvage,
                 tiny_fixture=tiny_fixture,
                 namespace_prefix=namespace_prefix,
             )
@@ -2914,6 +3037,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     max_measure_tokens=int(prereg["max_measure_tokens"]),
                     max_system_tokens=int(prereg["max_system_tokens"]),
                     num_beams=int(prereg["num_beams"]),
+                    salvage_measures=use_salvage,
                     tiny_fixture=tiny_fixture,
                     namespace_prefix=namespace_prefix,
                 )
@@ -2963,7 +3087,9 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 al_map: dict[str, set[int]] = {}
                 for gid in sorted(draft_xml_by_gid):
                     asm, _, _ = system_results_to_segmented_assembly(
-                        coords_by_gid.get(gid, []), sys_map[gid]
+                        coords_by_gid.get(gid, []),
+                        sys_map[gid],
+                        allow_review_markers=use_salvage,
                     )
                     cal_asm = _apply_oof_calibrator(asm, p_cal)
                     assemblies_by_arm[arm_key][gid] = asm

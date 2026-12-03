@@ -225,7 +225,7 @@ class OracleSystem:
         return frozenset(range(self.first_ordinal, self.last_ordinal + 1))
 
 
-def partition_oracle_systems(
+def partition_oracle_systems(  # noqa: C901
     blind_by_page: Mapping[int, Sequence[tuple[int, PredictedBox]]],
     oracle_by_page: Mapping[int, Sequence[OracleSystem]],
     prediction: SystemCropAssemblyResult,
@@ -233,8 +233,11 @@ def partition_oracle_systems(
     """Apply W5 exact matching and bind every candidate measure to its crop."""
     surviving = set(prediction.pred_measure_crop_indices)
     allowed_by_crop: dict[int, frozenset[int]] = {}
+    oracle_ords_by_crop: dict[int, list[int]] = {}
     forbidden: set[int] = set()
     reports = []
+    loc_pairs = prediction.pred_measure_local_indices
+    has_locs = len(loc_pairs) == len(prediction.pred_measure_crop_indices)
     for page, oracle in oracle_by_page.items():
         blind = blind_by_page.get(page, ())
         counts, pairs = w5_detectors.match_page_boxes_with_pairs(
@@ -245,15 +248,61 @@ def partition_oracle_systems(
             if i in pairs:
                 crop_id = blind[pairs[i]][0]
                 if crop_id in surviving:
+                    ords_sorted = sorted(system.ordinals)
+                    rev_slots = prediction.review_slots_by_crop.get(crop_id, ())
+                    if rev_slots:
+                        tot_b = prediction.crop_total_bars.get(crop_id, 0) or (
+                            next(
+                                (
+                                    tb
+                                    for cid, (_, tb) in zip(
+                                        prediction.pred_measure_crop_indices,
+                                        loc_pairs,
+                                        strict=True,
+                                    )
+                                    if cid == crop_id
+                                ),
+                                0,
+                            )
+                            if has_locs
+                            else 0
+                        )
+                        if tot_b > 0 and len(ords_sorted) == tot_b:
+                            oracle_ords_by_crop[crop_id] = ords_sorted
+                            for r_i in rev_slots:
+                                if 1 <= r_i <= tot_b:
+                                    forbidden.add(ords_sorted[r_i - 1])
+                            allowed_by_crop[crop_id] = (
+                                system.ordinals - forbidden
+                            )
+                            continue
+                        # Fail closed when review-bearing crop bar count differs
+                        forbidden.update(system.ordinals)
+                        allowed_by_crop[crop_id] = frozenset()
+                        continue
                     allowed_by_crop[crop_id] = system.ordinals
                     continue
             forbidden.update(system.ordinals)
-    allowed = {
-        ordinal: allowed_by_crop.get(crop_id, frozenset())
-        for ordinal, crop_id in enumerate(
-            prediction.pred_measure_crop_indices, 1
-        )
-    }
+    allowed: dict[int, frozenset[int]] = {}
+    for ordinal, crop_id in enumerate(prediction.pred_measure_crop_indices, 1):
+        ords_c = oracle_ords_by_crop.get(crop_id)
+        rev_slots = prediction.review_slots_by_crop.get(crop_id, ())
+        if has_locs and rev_slots:
+            if ords_c is None:
+                allowed[ordinal] = frozenset()
+                continue
+            loc_i, tot_b = loc_pairs[ordinal - 1]
+            if len(ords_c) == tot_b and 1 <= loc_i <= tot_b:
+                target_o = ords_c[loc_i - 1]
+                allowed[ordinal] = (
+                    frozenset({target_o})
+                    if target_o not in forbidden
+                    else frozenset()
+                )
+                continue
+            allowed[ordinal] = frozenset()
+            continue
+        allowed[ordinal] = allowed_by_crop.get(crop_id, frozenset())
     return allowed, frozenset(forbidden), reports
 
 

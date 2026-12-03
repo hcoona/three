@@ -8,19 +8,31 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from sheet_music_omr.edition import split_segment_around_review_markers
 from sheet_music_omr.evaluation import copista, stats
 from sheet_music_omr.harness.stops import StopConditionError
+from sheet_music_omr.model import SystemDocument
+from sheet_music_omr.parser import parse_document
 from sheet_music_omr.training import asset_locks, w7_ledgers, w8_ledgers
 from sheet_music_omr.training import ledgers as base_ledgers
+from sheet_music_omr.training.copista_per_system import (
+    OracleSystem,
+    partition_oracle_systems,
+)
 from sheet_music_omr.training.decoding import (
     MAX_MEASURE_TOKENS,
     BeamCandidate,
     decode_piece_systems_blind,
+    decode_system_constrained,
 )
 from sheet_music_omr.training.models import TextScore2DomainTokenizer
 from sheet_music_omr.training.w7_ledgers import (
     issue_authoritative_pilot_test_lease,
     reconcile_run_ledger,
+)
+from sheet_music_omr.training.w7_runner import (
+    derive_blind_draft_windows,
+    system_results_to_segmented_assembly,
 )
 from sheet_music_omr.training.w8_ledgers import (
     W8_RUN_LEDGER_NAME,
@@ -43,7 +55,7 @@ from sheet_music_omr.training.w8_worker import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
     from pathlib import Path
 
 
@@ -908,3 +920,782 @@ def test_w8_irreversible_cap_prefix_and_cap_aware_stopper(  # noqa: C901, PLR091
     assert _retained_prefix([*capped_16[2:], 2, 2, 2]) == _retained_prefix(
         [*capped_16[2:], 5]
     )
+
+
+def test_w8_measure_level_review_salvage_and_subsegment_scoring() -> None:  # noqa: PLR0915
+    """Verify intra-system ?(R)[candidates] salvage, scoring & routing."""
+    from sheet_music_omr.assembly import (  # noqa: PLC0415
+        AssemblyStatus,
+        assemble,
+    )
+    from sheet_music_omr.evaluation.scorer import (  # noqa: PLC0415
+        score_prediction,
+    )
+    from sheet_music_omr.musicxml_forward import (  # noqa: PLC0415
+        ReviewRequiredError,
+        to_musicxml_text,
+    )
+    from sheet_music_omr.parser import parse_document  # noqa: PLC0415
+    from sheet_music_omr.review import review_markers  # noqa: PLC0415
+    from sheet_music_omr.training.decoding import (  # noqa: PLC0415
+        BeamCandidate,
+        build_w7_sidecar_rows,
+        decode_piece_systems_blind,
+        validate_w7_sidecar_row,
+    )
+    from sheet_music_omr.training.w7_runner import (  # noqa: PLC0415
+        combine_two_reader_blind_measures,
+        rank_blind_draft_windowed,
+        system_results_to_segmented_assembly,
+    )
+
+    # 4-measure gold piece across 2 systems (m2 is a rest bar to verify that
+    # ?(R) on m2 still incurs insbar and never gets free rest-bar credit!)
+    gold_s1 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1\n1.1: C4/4 D4/4 E4/4 F4/4\n2.1: C3/1\n"
+        "m 2\n1.1: r/1\n2.1: r/1\n"
+        "m 3\n1.1: G4/2 E4/2\n2.1: G2/1\n"
+    )
+    gold_s2 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 2\n"
+        'carry-in: {"measure":4,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 4 right=final\n1.1: C5/1\n2.1: C3/1\n"
+    )
+    gold_joined = assemble([parse_document(gold_s1), parse_document(gold_s2)])  # type: ignore[list-item]
+    assert gold_joined.status is AssemblyStatus.SUCCESS
+    assert gold_joined.score is not None
+    gold_xml = to_musicxml_text(gold_joined.score)
+
+    # Draft has an error in m 3 (A4/2 instead of G4/2) and m 2 (D4/1 vs R!)
+    draft_s1 = gold_s1.replace("1.1: r/1", "1.1: D4/1", 1).replace(
+        "G4/2 E4/2", "A4/2 E4/2"
+    )
+    draft_joined = assemble(
+        [parse_document(draft_s1), parse_document(gold_s2)]  # type: ignore[list-item]
+    )
+    assert draft_joined.score is not None
+    draft_xml = to_musicxml_text(draft_joined.score)
+
+    # System 1 candidates: m1 has tie into broken m2 (duration_invalid 3/4),
+    # m3 has dangling tie_end from m2 yet valid notes matching gold!
+    bad_s1_b0 = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1\n1.1: C4/4 D4/4 E4/4 F4{tie@r1:start}/4\n2.1: C3/1\n"
+        "m 2\n1.1: F4{tie@r1:end}/4 G4/4 A4/4\n2.1: C3/1\n"
+        "m 3\n1.1: G4{tie@r2:end}/2 E4/2\n2.1: G2/1\n"
+    )
+    bad_s1_b1 = bad_s1_b0.replace("G4/4 A4/4", "B4/4")
+
+    def _gen(idx: int, _prompt: object, _carry: int) -> list[BeamCandidate]:
+        if idx == 0:
+            return [
+                BeamCandidate(-1.0, (bad_s1_b0,)),
+                BeamCandidate(-2.0, (bad_s1_b1,)),
+            ]
+        return [BeamCandidate(-0.5, (gold_s2,))]
+
+    # Without salvage_measures: System 1 completely abstains
+    unsalvaged = decode_piece_systems_blind(
+        [(1, 1), (1, 2)],
+        _gen,
+        resume_after_gap=True,
+        salvage_measures=False,
+    )
+    assert not unsalvaged.systems[0].valid
+
+    # With salvage_measures=True: m1 & m3 rescued, m2 wrapped in ?(1)[...],
+    # and System 2 continues cleanly in the same segment!
+    salvaged = decode_piece_systems_blind(
+        [(1, 1), (1, 2)],
+        _gen,
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    assert salvaged.systems[0].valid
+    assert salvaged.systems[0].needs_person
+    assert salvaged.systems[1].valid
+    assert salvaged.systems[1].segment_id == salvaged.systems[0].segment_id
+
+    doc0 = salvaged.systems[0].document
+    assert doc0 is not None
+    mks = review_markers(doc0)
+    assert {m.measure for m in mks} == {2}
+    assert len(mks[0].marker.candidates) == 2  # noqa: PLR2004
+
+    # Forward converter still refuses unresolved review markers directly
+    whole = assemble([doc0, salvaged.systems[1].document])  # type: ignore[list-item]
+    assert whole.status is AssemblyStatus.NEEDS_PERSON
+    assert whole.score is not None
+    with pytest.raises(ReviewRequiredError):
+        _ = to_musicxml_text(whole.score)
+
+    # Sub-segment MusicXML export emits m1, m3, m4 and omits ?(R) m2
+    asm, _, lmap = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2)],
+        salvaged.systems,
+        allow_review_markers=True,
+    )
+    assert asm.parse_valid
+    assert len(asm.pred_measure_crop_indices) == 3  # noqa: PLR2004
+    assert (0, 1) in lmap
+    assert (0, 2) not in lmap
+    assert (0, 3) in lmap
+
+    # Gold scoring: m1, m3, m4 have 0 L1 errors; m2 (even though gold is R!)
+    # gets insbar error and NOT free zero-error credit!
+    sc_gold = score_prediction(asm.xml_text, gold_xml)
+    zero_err_ords = [
+        ms.measure_ordinal for ms in sc_gold.measures if not ms.layer1_counts
+    ]
+    assert zero_err_ords == [1, 3, 4]
+    assert sc_gold.measures[1].aligned_cand_ordinal is None
+    assert bool(sc_gold.measures[1].layer1_counts)
+
+    # Second-reader alignment: m1, m3, m4 align (catching draft error in m3!),
+    # while m2 is NOT primary_aligned so complement reader covers m2!
+    _, b_primary, al_primary = rank_blind_draft_windowed(
+        "gold-07",
+        asm,
+        blind_coords=[(1, 1), (1, 2)],
+        draft_xml=draft_xml,
+    )
+    assert al_primary == {1, 3, 4}
+    assert b_primary[2].delta > 0  # m3 draft error detected!
+    assert b_primary[1].delta == 0  # m2 excluded from fake rest discrepancy!
+
+    # Complement reader (Arm B) aligns on m2 -> routed picks up m2 from Arm B!
+    _, b_comp, al_comp = rank_blind_draft_windowed(
+        "gold-07",
+        system_results_to_segmented_assembly(
+            [(1, 1), (1, 2)],
+            decode_piece_systems_blind(
+                [(1, 1), (1, 2)],
+                lambda i, _p, _c: [
+                    BeamCandidate(-0.5, (gold_s1 if i == 0 else gold_s2,))
+                ],
+                resume_after_gap=True,
+            ).systems,
+        )[0],
+        blind_coords=[(1, 1), (1, 2)],
+        draft_xml=draft_xml,
+    )
+    routed, _ = combine_two_reader_blind_measures(
+        b_primary,
+        b_comp,
+        primary_aligned={"gold-07": al_primary},
+        complement_aligned={"gold-07": al_comp},
+    )
+    assert routed[1].delta > 0  # m2 draft error caught via complement!
+    assert routed[2].delta > 0  # m3 draft error caught via salvaged primary!
+
+    # Sidecar schema validation passes on salvaged system with ?(R)
+    sc_rows = build_w7_sidecar_rows(
+        salvaged.systems[0],
+        run_id="w8-test",
+        sample_or_piece_id="gold-07",
+        split="TRAIN_DEV",
+        page_index=1,
+        system_index=0,
+        page_system_bbox_px=(0.0, 0.0, 100.0, 50.0),
+    )
+    for row in sc_rows:
+        validate_w7_sidecar_row(row)
+
+
+def test_w8_salvage_slot_pinning_caps_crossbar_beams_and_lineage(  # noqa: PLR0915
+    tmp_path: Path,
+) -> None:
+    """Verify slot pinning, token caps, cross-bar beams, headings & gates."""
+    from sheet_music_omr.assembly import assemble  # noqa: PLC0415
+    from sheet_music_omr.musicxml_forward import (  # noqa: PLC0415
+        to_musicxml_text,
+    )
+    from sheet_music_omr.parser import parse_document  # noqa: PLC0415
+    from sheet_music_omr.review import review_markers  # noqa: PLC0415
+    from sheet_music_omr.training.copista_per_system import (  # noqa: PLC0415
+        OracleSystem,
+        score_oracle_partitioned_prediction,
+    )
+    from sheet_music_omr.training.decoding import (  # noqa: PLC0415
+        BeamCandidate,
+        decode_piece_systems_blind,
+        decode_system_constrained,
+    )
+    from sheet_music_omr.training.w7_runner import (  # noqa: PLC0415
+        rank_blind_draft_windowed,
+        system_results_to_segmented_assembly,
+    )
+    from sheet_music_omr.training.w8_runner import (  # noqa: PLC0415
+        PINNED_W6_ARMA_50K_FILES_SHA256,
+        PINNED_W6_ARMB_50K_FILES_SHA256,
+        _verify_eval_lineage,
+    )
+
+    # 1. Three identical bars with heading on m1 and broken m3 -> slot 3 pinned!
+    ident_gold = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        'heading: "Allegro"\n'
+        "m 1\n1.1: C4/1\n2.1: C3/1\n"
+        "m 2\n1.1: C4/1\n2.1: C3/1\n"
+        "m 3 right=final\n1.1: C4/1\n2.1: C3/1\n"
+    )
+    g_score = assemble([parse_document(ident_gold)]).score  # type: ignore[list-item]
+    assert g_score is not None
+    ident_xml = to_musicxml_text(g_score)
+
+    broken_m3 = ident_gold.replace(
+        "m 3 right=final\n1.1: C4/1", "m 3 right=final\n1.1: C4/2"
+    )
+    dec_ident = decode_piece_systems_blind(
+        [(1, 1)],
+        lambda _i, _p, _c: [BeamCandidate(-1.0, (broken_m3,))],
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    asm_i, _, _ = system_results_to_segmented_assembly(
+        [(1, 1)], dec_ident.systems, allow_review_markers=True
+    )
+    assert asm_i.xml_text is not None
+    assert "Allegro" in asm_i.xml_text
+    sc_oracle = score_oracle_partitioned_prediction(
+        asm_i,
+        ident_xml,
+        {1: [(0, (0.0, 0.0, 100.0, 50.0, 2))]},
+        {1: [OracleSystem((0.0, 0.0, 100.0, 50.0), 1, 3)]},
+    )
+    # Bars 1 & 2 align with 0 errors (including Allegro heading!), bar 3 insbar!
+    assert not sc_oracle.measures[0].layer1_counts
+    assert not sc_oracle.measures[1].layer1_counts
+    assert sc_oracle.measures[2].aligned_cand_ordinal is None
+    assert bool(sc_oracle.measures[2].layer1_counts)
+
+    _, _, blind_al = rank_blind_draft_windowed(
+        "gold-07", asm_i, blind_coords=[(1, 1)], draft_xml=ident_xml
+    )
+    assert blind_al == {1, 2}
+
+    # 2. Legal cross-bar beam across m1 -> m2 survives when m3 is broken
+    cross_beam = (
+        "format: text-score/2\nkey: 0\ntime: 2/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 1\n1.1: C4/4 D4/8[beam1=start] E4/8[beam1=continue]\n2.1: C3/2\n"
+        "m 2\n1.1: F4/8[beam1=end] r/8 r/4\n2.1: C3/2\n"
+        "m 3 right=final\n1.1: G4/4\n2.1: C3/2\n"
+    )
+    res_cb = decode_system_constrained(
+        [BeamCandidate(-1.0, (cross_beam,))],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_cb.valid
+    assert res_cb.document is not None
+    assert res_cb.text is not None
+    assert "beam1=start" in res_cb.text
+    assert "beam1=end" in res_cb.text
+    assert {m.measure for m in review_markers(res_cb.document)} == {3}
+
+    # 3. Over-cap measure cannot be salvaged as clean
+    hdr_cap = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    toks_over = (
+        hdr_cap,
+        "m 1\n",
+        "1.1: C4/1\n2.1: C3/1\n",
+        "m 2 right=final\n",
+        "1.1: ",
+        *tuple("C4/16 " for _ in range(15)),
+        "C4/16\n2.1: C3/1\n",
+    )
+    res_cap = decode_system_constrained(
+        [BeamCandidate(-1.0, toks_over)],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        max_measure_tokens=6,
+        max_system_tokens=64,
+        salvage_measures=True,
+    )
+    assert res_cap.valid
+    assert res_cap.document is not None
+    assert {m.measure for m in review_markers(res_cap.document)} == {2}
+
+    # 4. Lineage rejects salvage on w8_0_zero_retrain and mismatched parent
+    with pytest.raises(StopConditionError, match="cannot enable"):
+        _verify_eval_lineage(
+            purpose="w8_0_zero_retrain",
+            eval_ckpt_shas=dict.fromkeys(
+                ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+            ),
+            armb_eval_sha=PINNED_W6_ARMB_50K_FILES_SHA256,
+            parent_eval_dir=None,
+            train_run_dirs=None,
+            salvage_measures=True,
+        )
+    p_dir = tmp_path / "parent-ev"
+    (p_dir / "report").mkdir(parents=True)
+    (p_dir / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "evaluated_armb_checkpoint_sha256": (
+                    PINNED_W6_ARMB_50K_FILES_SHA256
+                ),
+                "max_measure_tokens": 768,
+                "max_system_tokens": 3072,
+                "num_beams": 2,  # mismatch vs num_beams=3!
+                "salvage_measures": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(StopConditionError, match="1:1 matched unsalvaged"):
+        _verify_eval_lineage(
+            purpose="w8_salvage_ablation",
+            eval_ckpt_shas=dict.fromkeys(
+                ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+            ),
+            armb_eval_sha=PINNED_W6_ARMB_50K_FILES_SHA256,
+            parent_eval_dir=p_dir,
+            train_run_dirs=None,
+            salvage_measures=True,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+        )
+
+    # Absent Arm B on both parent and candidate is rejected
+    no_armb_dir = tmp_path / "parent-no-armb"
+    (no_armb_dir / "report").mkdir(parents=True)
+    (no_armb_dir / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "evaluated_armb_checkpoint_sha256": None,
+                "lineage_verified": True,
+                "max_measure_tokens": 768,
+                "max_system_tokens": 3072,
+                "num_beams": 3,
+                "salvage_measures": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(StopConditionError, match="non-empty Arm A & Arm B"):
+        _verify_eval_lineage(
+            purpose="w8_salvage_ablation",
+            eval_ckpt_shas=dict.fromkeys(
+                ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+            ),
+            armb_eval_sha=None,
+            parent_eval_dir=no_armb_dir,
+            train_run_dirs=None,
+            salvage_measures=True,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+        )
+
+    # Matching Arm A & Arm B hashes with omitted parent lineage_verified fails
+    omitted_lv_dir = tmp_path / "parent-omitted-lv"
+    (omitted_lv_dir / "report").mkdir(parents=True)
+    (omitted_lv_dir / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "evaluated_armb_checkpoint_sha256": (
+                    PINNED_W6_ARMB_50K_FILES_SHA256
+                ),
+                "max_measure_tokens": 768,
+                "max_system_tokens": 3072,
+                "num_beams": 3,
+                "salvage_measures": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(StopConditionError, match="verified lineage"):
+        _verify_eval_lineage(
+            purpose="w8_salvage_ablation",
+            eval_ckpt_shas=dict.fromkeys(
+                ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+            ),
+            armb_eval_sha=PINNED_W6_ARMB_50K_FILES_SHA256,
+            parent_eval_dir=omitted_lv_dir,
+            train_run_dirs=None,
+            salvage_measures=True,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+        )
+
+    # Preregistration rejects salvage report whose lineage_verified is False
+    unver_eval = tmp_path / "unverified-salvage-eval"
+    (unver_eval / "report").mkdir(parents=True)
+    (unver_eval / "report" / "oof-calibrators.json").write_text(
+        '{"production_oof_calibrator":{}}', encoding="utf-8"
+    )
+    (unver_eval / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "run_id": "w8-eval-salv",
+                "qualifies_for_w8_pilot_final": True,
+                "passes_g2_all_ok": True,
+                "strictly_beats_w7_formal4": True,
+                "salvage_measures": True,
+                "lineage_verified": False,
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"), PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "evaluated_armb_checkpoint_sha256": (
+                    PINNED_W6_ARMB_50K_FILES_SHA256
+                ),
+                "parent_comparison_gate": {
+                    "passes_g2_vs_parent": True,
+                    "improves_over_parent": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    d_ckpt = tmp_path / "dckpt"
+    d_ckpt.mkdir()
+    (d_ckpt / "f.safetensors").write_bytes(b"1")
+    d_req = tmp_path / "req.json"
+    d_req.write_text("{}", encoding="utf-8")
+    with pytest.raises(StopConditionError, match="requires passing parent"):
+        write_w8_pilot_final_preregistration(
+            tmp_path / "prereg_unver.json",
+            qualifying_eval_dir=unver_eval,
+            arma_production_checkpoint=d_ckpt,
+            armb_production_checkpoint=d_ckpt,
+            req012_manifest_path=d_req,
+            s0_overlay_qa_path=d_req,
+        )
+
+
+def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # noqa: PLR0915
+    """Verify salvage boundary, split-measure, slur, and multibar beam cases."""
+    hdr = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    cap_two = 2
+    per_call_yields: list[int] = []
+
+    def _stream(_max_s: int, cb: object) -> Iterator[str]:
+        tok_fn = cb  # type: ignore[assignment]
+        seq = [
+            hdr,
+            "m 1\n1.1: C4/1\n2.1: C3/1\n",
+            *["m 2\n1.1: D4/1\n2.1: D3/1\n" for _ in range(62)],
+        ]
+        cnt = 0
+        try:
+            for tk in seq:
+                tok_fn(tk)  # type: ignore[operator]
+                cnt += 1
+                yield tk
+        finally:
+            per_call_yields.append(cnt)
+
+    res_cap = decode_system_constrained(
+        [BeamCandidate(-1.0, _stream)],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        carry_measure_tokens=0,
+        max_measure_tokens=16,
+        max_system_tokens=cap_two,
+        salvage_measures=True,
+    )
+    assert per_call_yields == [cap_two, cap_two]
+    assert res_cap.valid
+    assert res_cap.needs_person
+    assert "?(1)" in (res_cap.text or "")
+    assert res_cap.document is not None
+    expected_pair = 2
+    assert len(res_cap.document.blocks) == expected_pair
+
+    # Plain single-use iterator replay + r2 slur compaction after pruned r1
+    iter_slur_txt = (
+        hdr
+        + "m 1\n1.1: C4/1[rel=slur@r1:start]\n2.1: C3/1\n"
+        + "m 2\n1.1: D4/2\n2.1: D3/1\n"
+        + "m 3\n1.1: E4/1[rel=slur@r2:start]\n2.1: E3/1\n"
+        + "m 4\n1.1: F4/1[rel=slur@r2:end]\n2.1: F3/1\n"
+    )
+    res_iter = decode_system_constrained(
+        [BeamCandidate(-0.5, iter([iter_slur_txt]))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        carry_measure_tokens=0,
+        salvage_measures=True,
+    )
+    assert res_iter.valid
+    assert res_iter.needs_person
+    assert "rel=slur@r1:start" in (res_iter.text or "")
+    assert "rel=slur@r1:end" in (res_iter.text or "")
+
+    # Alternate-beam 3-bar cross-barline beam survives when both beams fail m 4
+    bad_b0 = (
+        hdr
+        + "m 1\n1.1: C4/2\n2.1: C3/1\n"
+        + "m 2\n1.1: D4/2\n2.1: D3/1\n"
+        + "m 3\n1.1: E4/2\n2.1: E3/1\n"
+        + "m 4\n1.1: F4/2\n2.1: F3/1\n"
+    )
+    good_b1 = (
+        hdr
+        + "m 1\n1.1: r/2 r/4 r/8 C4/8[beam1=start]\n2.1: C3/1\n"
+        + "m 2\n1.1: "
+        + " ".join("D4/8[beam1=continue]" for _ in range(8))
+        + "\n2.1: D3/1\n"
+        + "m 3\n1.1: E4/8[beam1=end] r/8 r/4 r/2\n2.1: E3/1\n"
+        + "m 4\n1.1: F4/2\n2.1: F3/1\n"
+    )
+    res_alt = decode_system_constrained(
+        [BeamCandidate(-0.5, (bad_b0,)), BeamCandidate(-1.5, (good_b1,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        carry_measure_tokens=0,
+        salvage_measures=True,
+    )
+    assert res_alt.valid
+    assert res_alt.needs_person
+    assert "beam1=start" in (res_alt.text or "")
+    assert "?(1)" in (res_alt.text or "")
+
+    # Upper-staff beamed rests + slur crossing reviewed bar 2 keep bars 1, 3, 4
+    beam_slur_doc = parse_document(
+        hdr
+        + "m 1\n1.1: G4/2[rel=slur@r1:start] r/4 r/8[beam1=start]"
+        + " C4/8[beam1=continue]\n2.1: C3/1\n"
+        + "m 2\n1.1: "
+        + " ".join("D4/8[beam1=continue]" for _ in range(8))
+        + '\n2.1: ?(1)["bad"]\n'
+        + "m 3\n1.1: E4/8[beam1=continue] r/8[beam1=end] r/4 r/2\n2.1: E3/1\n"
+        + "m 4\n1.1: F4/1[rel=slur@r1:end]\n2.1: F3/1\n"
+    )
+    assert isinstance(beam_slur_doc, SystemDocument)
+    subs = split_segment_around_review_markers([(0, beam_slur_doc)])
+    assert len(subs) == expected_pair
+    assert len(subs[0][0][1].blocks) == 1
+    assert len(subs[1][0][1].blocks) == expected_pair
+
+    # Ambiguous review crop after abstained crop 0 leaves region unaligned
+    res_abst = decode_system_constrained(
+        [BeamCandidate(-5.0, ("bad",))],
+        [],
+        expected_page_system=(1, 1),
+        salvage_measures=True,
+    )
+    amb_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":4,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        'm 5\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
+        "m 6\n1.1: E4/1\n2.1: E3/1\n"
+    )
+    res_amb = decode_system_constrained(
+        [BeamCandidate(-0.5, (amb_txt,))],
+        [],
+        expected_page_system=(1, 2),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    asm_amb, _, _ = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2)], [res_abst, res_amb], allow_review_markers=True
+    )
+    wins_amb = derive_blind_draft_windows(
+        asm_amb,
+        blind_coords=[(1, 1), (1, 2)],
+        draft_xml="<score-partwise/>",
+        draft_measure_count=6,
+    )
+    assert wins_amb[1] == frozenset()
+    assert wins_amb[expected_pair] == frozenset()
+
+    # Split measure across crops 0 & 1 does not shift draft exclusions on crop 2
+    c0_txt = hdr + "m 1 to=1/2\n1.1: C4/2\n2.1: C3/2\n"
+    c1_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":1,"offset":"1/2",'
+        '"event_counts":{"1.1":1,"2.1":1},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        'm 1 from=1/2\n1.1: D4/2\n2.1: D3/2\nm 2\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
+    )
+    c2_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 3\n"
+        'carry-in: {"measure":3,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 3\n1.1: G4/1\n2.1: G3/1\n"
+    )
+    s_list = []
+    prior_d = []
+    total_sys = 3
+    for si, stxt in enumerate([c0_txt, c1_txt, c2_txt], start=1):
+        r_s = decode_system_constrained(
+            [BeamCandidate(-0.5, (stxt,))],
+            prior_d,
+            expected_page_system=(1, si),
+            is_final_system=(si == total_sys),
+            carry_measure_tokens=0,
+            salvage_measures=True,
+        )
+        assert r_s.valid
+        assert r_s.document is not None
+        prior_d.append(r_s.document)
+        s_list.append(r_s)
+    asm_sp, _, _ = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2), (1, 3)], s_list, allow_review_markers=True
+    )
+    assert asm_sp.parse_valid
+    wins = derive_blind_draft_windows(
+        asm_sp,
+        blind_coords=[(1, 1), (1, 2), (1, 3)],
+        draft_xml="<score-partwise/>",
+        draft_measure_count=total_sys,
+    )
+    assert total_sys in wins[expected_pair]
+    assert expected_pair not in wins[expected_pair]
+
+    # Marker-free cleanup rejected; salvaged flag local; mid-measure slots
+    marker_free_orphan = hdr + "m 1\n1.1: C4{tie@r1:end}/1\n2.1: C3/1\n"
+    res_mf = decode_system_constrained(
+        [BeamCandidate(-1.0, (marker_free_orphan,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert not res_mf.valid
+
+    c1_three_blk = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":1,"offset":"1/2",'
+        '"event_counts":{"1.1":1,"2.1":1},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        'm 1 from=1/2\n1.1: D4/2\n2.1: D3/2\nm 2\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
+        "m 3\n1.1: G4/1\n2.1: G3/1\n"
+    )
+    # Feed c0 clean + c1 with broken m2 so c1 is salvaged, then check salvaged
+    c1_broken_m2 = c1_three_blk.replace(
+        '1.1: ?(1)["x"]\n2.1: ?(1)', "1.1: E4/2\n2.1: E3/1"
+    )
+    piece_2 = decode_piece_systems_blind(
+        [(1, 1), (1, 2), (1, 3)],
+        lambda idx, _p, _c: [
+            BeamCandidate(
+                -0.5,
+                (
+                    c0_txt
+                    if idx == 0
+                    else (
+                        c1_broken_m2
+                        if idx == 1
+                        else c2_txt.replace(
+                            '"measure":3', '"measure":4'
+                        ).replace("m 3", "m 4")
+                    ),
+                ),
+            )
+        ],
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    assert piece_2.systems[0].valid
+    assert not piece_2.systems[0].salvaged
+    assert piece_2.systems[1].valid
+    assert piece_2.systems[1].salvaged
+    assert piece_2.systems[2].valid
+    assert piece_2.systems[2].needs_person
+    assert not piece_2.systems[2].salvaged
+    asm_norm, _, _ = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2)], piece_2.systems[:2], allow_review_markers=True
+    )
+    al_orc, fb_orc, _ = partition_oracle_systems(
+        {
+            1: [
+                (0, (0.0, 0.0, 100.0, 40.0, 2)),
+                (1, (0.0, 50.0, 100.0, 90.0, 2)),
+            ]
+        },
+        {
+            1: [
+                OracleSystem((0.0, 0.0, 100.0, 40.0), 1, 1),
+                OracleSystem((0.0, 50.0, 100.0, 90.0), 2, 3),
+            ]
+        },
+        asm_norm,
+    )
+    assert fb_orc == frozenset({expected_pair})
+    assert al_orc[expected_pair] == frozenset({total_sys})
+
+    # Incoming tie across system boundary + failed trailing to=1/2 fragment
+    s0_tie = hdr + "m 1\n1.1: C4{tie@r1:start}/1\n2.1: C3/1\n"
+
+    def _tie_gen(idx: int, prompt: object, _carry: int) -> list[BeamCandidate]:
+        cin_t = getattr(prompt, "carry_in_text", "")
+        if idx == 0:
+            return [BeamCandidate(-0.5, (s0_tie,))]
+        if idx == 1:
+            txt1 = (
+                "format: text-score/2\nkey: 0\ntime: 4/4\n"
+                "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+                f"carry-in: {cin_t}\n"
+                "m 2\n1.1: C4{tie@r1:end}/1\n2.1: C3/1\n"
+                "m 3 to=1/2\n1.1: D4/4\n2.1: D3/2\n"
+            )
+            return [BeamCandidate(-0.5, (txt1,))]
+        txt2 = (
+            "format: text-score/2\nkey: 0\ntime: 4/4\n"
+            "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 3\n"
+            f"carry-in: {cin_t}\n"
+            "m 3 from=1/2\n1.1: E4/2\n2.1: E3/2\n"
+        )
+        return [BeamCandidate(-0.5, (txt2,))]
+
+    tie_piece = decode_piece_systems_blind(
+        [(1, 1), (1, 2), (1, 3)],
+        _tie_gen,
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    assert tie_piece.systems[1].valid
+    assert tie_piece.systems[1].salvaged
+    assert "m 3 to=1/2\n1.1: ?(1/2)" in (tie_piece.systems[1].text or "")
+    assert tie_piece.systems[2].valid
+    assert not tie_piece.systems[2].salvaged

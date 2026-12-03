@@ -647,7 +647,19 @@ and
 reproducible `token-cap-audit.json` over `w6-crops-50k/synth_val/crops.jsonl`
 and support `(max_measure_tokens = 768, max_system_tokens = 3,072)` so valid
 polyphonic measures are not truncated prematurely while runaway loops still fail
-closed with `"length_cap"`; (c) evaluate on `4`-fold plate-group-disjoint
+closed with `"length_cap"`, plus opt-in intra-system measure-level review
+salvage (`--salvage-measures`, defaulting to `False`) that preserves valid
+measures within partially invalid system candidates while wrapping only failed
+measures in `?(R)["cand1", ...]` timed review markers (`AssemblyStatus.NEEDS_PERSON`,
+blocking whole-score `Complete` delivery under
+[OMR-REQ-032](#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery)
+and keeping `to_musicxml` strict under
+[OMR-REQ-006](#omr-req-006-explicit-failure) by
+assembling only review-free measure sub-runs for candidate MusicXML scoring and
+blind `draft.musicxml` window alignment while pinning surviving bar slots so
+`?(R)` measures remain unaligned `insbar`-penalized against gold and requiring a
+`1:1` matched unsalvaged `TRAIN_DEV` control comparing `fully_clean_systems`,
+zero-error L1, and second-reader recall before any `TEST` pre-registration); (c) evaluate on `4`-fold plate-group-disjoint
 `TRAIN_DEV` (`TRAINDEV_FOLDS_4`, where fold `1` `G6` isolates `book2`, with `0`
 `TEST` touches and fold-excluded calibration applied **before** `FreezeFlags`
 on every branch — fitting on `{0, 1, 2, 3} \ {f}` for synthetic-only branches
