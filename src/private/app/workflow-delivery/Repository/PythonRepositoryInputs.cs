@@ -167,6 +167,9 @@ internal static class PythonRepositoryInputs
              BuddyGuardInputs.Contains(path, StringComparer.Ordinal))) ||
         (target == "tests/eng/test_check_python_types.py" &&
             path == "eng/scripts/check_python_types.py") ||
+        (target == "tests/eng/test_cf_ddns_apt_packaging.py" &&
+            (Under(path, "src/public/app/cf-ddns-updater/packaging/deb") ||
+                Under(path, "src/public/app/cf-ddns-updater/docs/systemd"))) ||
         (target == "tests/eng/test_z3_proofs.py" && path is
             "eng/scripts/z3_proofs.py" or "eng/scripts/locked_tool_versions.py") ||
         (target == "tests/eng/test_typos_config.py" && path == ".typos.toml") ||
