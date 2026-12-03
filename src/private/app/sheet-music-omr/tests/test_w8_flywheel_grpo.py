@@ -1592,7 +1592,7 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert expected_pair not in wins[expected_pair]
 
     # Marker-free cleanup rejected; salvaged flag local; mid-measure slots
-    marker_free_orphan = hdr + "m 1\n1.1: C4/1{tie@r1:end}\n2.1: C3/1\n"
+    marker_free_orphan = hdr + "m 1\n1.1: C4{tie@r1:end}/1\n2.1: C3/1\n"
     res_mf = decode_system_constrained(
         [BeamCandidate(-1.0, (marker_free_orphan,))],
         [],
@@ -1663,3 +1663,39 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     )
     assert fb_orc == frozenset({expected_pair})
     assert al_orc[expected_pair] == frozenset({total_sys})
+
+    # Incoming tie across system boundary + failed trailing to=1/2 fragment
+    s0_tie = hdr + "m 1\n1.1: C4{tie@r1:start}/1\n2.1: C3/1\n"
+
+    def _tie_gen(idx: int, prompt: object, _carry: int) -> list[BeamCandidate]:
+        cin_t = getattr(prompt, "carry_in_text", "")
+        if idx == 0:
+            return [BeamCandidate(-0.5, (s0_tie,))]
+        if idx == 1:
+            txt1 = (
+                "format: text-score/2\nkey: 0\ntime: 4/4\n"
+                "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+                f"carry-in: {cin_t}\n"
+                "m 2\n1.1: C4{tie@r1:end}/1\n2.1: C3/1\n"
+                "m 3 to=1/2\n1.1: D4/4\n2.1: D3/2\n"
+            )
+            return [BeamCandidate(-0.5, (txt1,))]
+        txt2 = (
+            "format: text-score/2\nkey: 0\ntime: 4/4\n"
+            "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 3\n"
+            f"carry-in: {cin_t}\n"
+            "m 3 from=1/2\n1.1: E4/2\n2.1: E3/2\n"
+        )
+        return [BeamCandidate(-0.5, (txt2,))]
+
+    tie_piece = decode_piece_systems_blind(
+        [(1, 1), (1, 2), (1, 3)],
+        _tie_gen,
+        resume_after_gap=True,
+        salvage_measures=True,
+    )
+    assert tie_piece.systems[1].valid
+    assert tie_piece.systems[1].salvaged
+    assert "m 3 to=1/2\n1.1: ?(1/2)" in (tie_piece.systems[1].text or "")
+    assert tie_piece.systems[2].valid
+    assert not tie_piece.systems[2].salvaged

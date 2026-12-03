@@ -1089,7 +1089,7 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
             else ""
         )
         r_str = format_rational(rem_len)
-        base_hdr = (
+        hdr_prefix = (
             "format: text-score/2\n"
             f"key: {key}\n"
             f"time: {meter.numerator}/{meter.denominator}\n"
@@ -1097,7 +1097,11 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
             f"carry: {cout.accidental_scope.value}\n"
             f"page: {expected_page_system[0]}\n"
             f"system: {expected_page_system[1]}\n"
-            f"carry-in: {write_carry_state(cout)}\n"
+        )
+        base_hdr = hdr_prefix + f"carry-in: {write_carry_state(cout)}\n"
+        probe_hdr = (
+            hdr_prefix
+            + f"carry-in: {write_carry_state(replace(cout, open=()))}\n"
         )
         v_pairs = (
             sorted({(vl.staff, vl.voice) for vl in prev.blocks[-1].voices})
@@ -1111,7 +1115,7 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
         for h_ln in hdgs:
             trial_block = "".join(f"{h}\n" for h in [*valid_hdgs, h_ln])
             try:
-                t_doc = parse_document(base_hdr + trial_block + tail)
+                t_doc = parse_document(probe_hdr + trial_block + tail)
             except TextScoreError:
                 continue
             if isinstance(t_doc, SystemDocument) and not validate_document(
@@ -1120,14 +1124,17 @@ def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
                 valid_hdgs.append(h_ln)
         final_hdg = "".join(f"{h}\n" for h in valid_hdgs)
         try:
+            probe_doc = parse_document(probe_hdr + final_hdg + tail)
             doc = parse_document(base_hdr + final_hdg + tail)
         except TextScoreError:
             return None
-        return (
-            doc
-            if isinstance(doc, SystemDocument) and not validate_document(doc)
-            else None
-        )
+        if (
+            not isinstance(probe_doc, SystemDocument)
+            or validate_document(probe_doc)
+            or not isinstance(doc, SystemDocument)
+        ):
+            return None
+        return doc
 
     carry_mode = "octave"
     time_frac = Fraction(4, 4)
@@ -1365,18 +1372,34 @@ def _try_append_k_raw_measures(
     return None
 
 
-def _parse_kept_measure_options(
+def _parse_kept_measure_options(  # noqa: C901, PLR0912
     opt_suffix: str,
     hdr_doc: SystemDocument,
     prev_blocks: Sequence[MeasureBlock],
     m_num: int,
+    *,
+    allow_to_option: bool = False,
 ) -> tuple[tuple[MeasureOption, ...], Fraction]:
     _, cur_meter, clefs, carry = _state_after_blocks(hdr_doc, prev_blocks)
     default_len = Fraction(cur_meter.numerator, cur_meter.denominator)
     in_off = hdr_doc.carry_in.offset if not prev_blocks else Fraction(0)
+    hdr_len_opt = (
+        next(
+            (o for o in hdr_doc.blocks[0].options if isinstance(o, LenOption)),
+            None,
+        )
+        if not prev_blocks and in_off > 0 and hdr_doc.blocks
+        else None
+    )
+    base_bar_len = hdr_len_opt.value if hdr_len_opt is not None else default_len
+    base_opts: list[MeasureOption] = []
+    if 0 < in_off < base_bar_len:
+        base_opts.append(FromOption(in_off))
+        if hdr_len_opt is not None:
+            base_opts.append(hdr_len_opt)
     fallback: tuple[tuple[MeasureOption, ...], Fraction] = (
-        ((FromOption(in_off),), default_len - in_off)
-        if 0 < in_off < default_len
+        (tuple(base_opts), base_bar_len - in_off)
+        if 0 < in_off < base_bar_len
         else ((), default_len)
     )
     if not opt_suffix:
@@ -1398,20 +1421,35 @@ def _parse_kept_measure_options(
     if not isinstance(doc, SystemDocument) or not doc.blocks:
         return fallback
     kept: list[MeasureOption] = []
-    eff_len = default_len
+    seen_time_len: Fraction | None = None
+    seen_explicit_len: Fraction | None = None
+    to_opt: ToOption | None = None
     for opt in doc.blocks[0].options:
-        if isinstance(opt, KeyOption):
+        if in_off == 0 and isinstance(opt, KeyOption):
             kept.append(opt)
-        elif isinstance(opt, TimeOption):
+        elif in_off == 0 and isinstance(opt, TimeOption):
             kept.append(opt)
-            eff_len = Fraction(opt.meter.numerator, opt.meter.denominator)
-        elif isinstance(opt, LenOption) and 0 < opt.value <= default_len * 2:
-            kept.append(opt)
-            eff_len = opt.value
-    if 0 < in_off < eff_len:
+            seen_time_len = Fraction(opt.meter.numerator, opt.meter.denominator)
+        elif in_off == 0 and isinstance(opt, LenOption):
+            seen_explicit_len = opt.value
+        elif allow_to_option and isinstance(opt, ToOption):
+            to_opt = opt
+    meter_ref = seen_time_len if seen_time_len is not None else base_bar_len
+    bound_ref = max(default_len, meter_ref)
+    bar_len = meter_ref
+    if seen_explicit_len is not None and 0 < seen_explicit_len <= bound_ref * 2:
+        kept.append(LenOption(seen_explicit_len))
+        bar_len = seen_explicit_len
+    if 0 < in_off < bar_len:
         kept.insert(0, FromOption(in_off))
-        eff_len -= in_off
-    return tuple(kept), eff_len
+        if hdr_len_opt is not None:
+            kept.append(hdr_len_opt)
+    end_off = bar_len
+    if to_opt is not None and in_off < to_opt.value < bar_len:
+        kept.append(to_opt)
+        end_off = to_opt.value
+    eff_len = end_off - (in_off if 0 < in_off < bar_len else Fraction(0))
+    return (tuple(kept), eff_len) if eff_len > 0 else fallback
 
 
 def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
@@ -1625,24 +1663,33 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 failed_spine = True
                 break
             prev_blks = base_doc.blocks if base_doc is not None else ()
+            last_real_slot = n_slots - 2 if has_trunc_stub else n_slots - 1
+            allow_to = (
+                slot_i == last_real_slot
+                and not is_final_system
+                and orig_m != 999999  # noqa: PLR2004
+            )
+            kept_opts, eff_len = _parse_kept_measure_options(
+                opt_sfx,
+                hdr_doc,
+                prev_blks,
+                m_num,
+                allow_to_option=allow_to,
+            )
             if not prev_blks and hdr_doc.carry_in.offset > 0:
-                kept_opts = hdr_doc.blocks[0].options
-                h_ev0 = hdr_doc.blocks[0].voices[0].events[0]
-                eff_len = (
-                    h_ev0.duration
-                    if isinstance(h_ev0, TimedReview)
-                    else Fraction(
-                        hdr_doc.time.numerator, hdr_doc.time.denominator
-                    )
-                    - hdr_doc.carry_in.offset
-                )
                 rev_v_pairs = [
                     (vl.staff, vl.voice) for vl in hdr_doc.blocks[0].voices
                 ]
-            else:
-                kept_opts, eff_len = _parse_kept_measure_options(
-                    opt_sfx, hdr_doc, prev_blks, m_num
+            elif any(isinstance(o, ToOption) for o in kept_opts):
+                parsed_vp = sorted(
+                    {
+                        (int(m_vp[1]), int(m_vp[2]))
+                        for ln_v in body_0
+                        if (m_vp := re.match(r"^([12])\.([1-4]):", ln_v))
+                    }
                 )
+                rev_v_pairs = parsed_vp or [(1, 1), (2, 1)]
+            else:
                 rev_v_pairs = [(1, 1), (2, 1)]
             cands_dedup: list[str] = []
             if orig_m != 999999:  # noqa: PLR2004
