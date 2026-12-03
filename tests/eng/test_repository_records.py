@@ -2,7 +2,7 @@
 # requires-python = ">=3.13"
 # dependencies = [
 #   "PyYAML==6.0.4", "jsonschema==4.26.0", "markdown-it-py==4.3.0",
-#   "pytest==8.3.4",
+#   "pytest==9.2.0",
 # ]
 # ///
 """Scenario and invariant tests for check_repository_records.py."""
