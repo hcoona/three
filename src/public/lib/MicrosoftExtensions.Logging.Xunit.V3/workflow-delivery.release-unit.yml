@@ -1,0 +1,13 @@
+schema: workflow-delivery/v3/release-unit
+release-unit: microsoft-extensions-logging-xunit-v3
+channels: [official]
+builds:
+  - id: nuget-package
+    definition: dotnet/nuget-package-v1
+    entry-point: MicrosoftExtensions.Logging.Xunit.V3.csproj
+    outputs:
+      - id: nuget-package
+        role: primary-package
+        kind: nuget-package
+    qualification:
+      probe: typeof(Microsoft.Extensions.Logging.Xunit.V3.XunitLoggerProvider).Assembly.GetName().Name

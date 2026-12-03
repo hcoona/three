@@ -4,10 +4,16 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
+#if XUNIT_V3
+using Xunit;
+
+namespace Microsoft.Extensions.Logging.Xunit.V3
+#else
 using Microsoft.Extensions.Logging.Xunit;
 using Xunit.Abstractions;
 
 namespace Microsoft.Extensions.Logging
+#endif
 {
     /// <summary>
     /// Extension methods for registering <see cref="XunitLoggerProvider"/>

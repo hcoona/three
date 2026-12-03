@@ -5,9 +5,17 @@
 
 using System;
 using System.Collections.Concurrent;
+#if XUNIT_V3
+using Xunit;
+#else
 using Xunit.Abstractions;
+#endif
 
+#if XUNIT_V3
+namespace Microsoft.Extensions.Logging.Xunit.V3
+#else
 namespace Microsoft.Extensions.Logging.Xunit
+#endif
 {
     /// <summary>
     /// Logger provider that creates loggers which output to xUnit test output.
@@ -18,7 +26,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         private readonly ConcurrentDictionary<string, XunitLogger> loggers =
             new ConcurrentDictionary<string, XunitLogger>(StringComparer.Ordinal);
 
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
         private readonly XunitLoggerOptions? options;
         private IExternalScopeProvider? scopeProvider;
 #else
@@ -80,7 +88,7 @@ namespace Microsoft.Extensions.Logging.Xunit
         public XunitLoggerProvider(
             ITestOutputHelper testOutputHelper,
             XunitLoggerOptions options,
-#if !NETSTANDARD2_0 && !NET462
+#if XUNIT_V3 || (!NETSTANDARD2_0 && !NET462)
             IExternalScopeProvider? scopeProvider)
 #else
             IExternalScopeProvider scopeProvider)

@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../src/public/lib/MicrosoftExtensions.Logging.Xunit/MicrosoftExtensions.Logging.Xunit.csproj" />
+    <ProjectReference Include="../../../../src/public/lib/MicrosoftExtensions.Logging.Xunit.V3/MicrosoftExtensions.Logging.Xunit.V3.csproj" />
   </ItemGroup>
 
 </Project>

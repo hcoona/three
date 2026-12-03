@@ -4,9 +4,11 @@
 
 An xUnit v2 (`xunit.abstractions`) integration library for `Microsoft.Extensions.Logging` that forwards log messages to `Xunit.Abstractions.ITestOutputHelper`.
 
+For xUnit v3, install the [MicrosoftExtensions.Logging.Xunit.V3 companion package](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3).
+
 ## Scope
 
-- Targets **xUnit v2** (`Xunit.Abstractions.ITestOutputHelper` from `xunit.abstractions` 2.0.3), which is distinct from xUnit v3's `Xunit.ITestOutputHelper`.
+- Targets **xUnit v2** (`Xunit.Abstractions.ITestOutputHelper` from `xunit.abstractions`).
 - Implements `ILoggerProvider`, `ISupportExternalScope` (`XunitLoggerProvider`), and `ILogger` (`XunitLogger`) with formatted log levels, category names, event IDs, optional scopes, filtering, and exception stack traces.
 - Supports `ILoggingBuilder` registration via `AddXunit(...)` extensions and configuration via `XunitLoggerOptions` (`IncludeScopes`, `MinLevel`, `Filter`).
 - Multi-targeting: `netstandard2.0`, `netstandard2.1`, `net462`, `net10.0`, and `net11.0`.
