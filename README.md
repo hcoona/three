@@ -61,13 +61,15 @@ last intact Git trees and replacement guidance), see
 ### Canonical Repository Layout
 
 - `src/` contains active monorepo projects organized under `public/`,
-  `private/`, `lab/`, and `sample/`. Migrated OneDotNet public C# projects live
-  under `src/public/`, and Python workspace members live under `src/` (declared
-  in root [`pyproject.toml`](pyproject.toml); there is no top-level `OnePython/`
-  or `OneDotNet/` directory).
-- `tests/` contains matching test projects organized under `public/`,
-  `private/`, and `eng/` (including migrated OneDotNet public C# tests under
-  `tests/public/`).
+  `private/`, and `sample/` (`lab/` is reserved for experiments when present;
+  retired labs are indexed in [`docs/retired-projects.md`](docs/retired-projects.md)).
+  Migrated OneDotNet public C# projects live under `src/public/`, and Python
+  workspace members live under `src/` with internal Workflow Delivery fixtures
+  under `tests/` (declared in root [`pyproject.toml`](pyproject.toml); there is
+  no top-level `OnePython/` or `OneDotNet/` directory).
+- `tests/` contains matching test projects and internal Workflow Delivery
+  fixtures organized under `public/`, `private/`, and `eng/` (including migrated
+  OneDotNet public C# tests under `tests/public/`).
 - `docs/` holds repository governance, shared engineering guides, and the
   [documentation portal](docs/README.md). Project-specific documentation stays
   with its owning project directory.
@@ -111,6 +113,7 @@ details.
 
     ```bash
     pnpm install
+    pnpm run typecheck
     pnpm run build
     pnpm run test
     ```
