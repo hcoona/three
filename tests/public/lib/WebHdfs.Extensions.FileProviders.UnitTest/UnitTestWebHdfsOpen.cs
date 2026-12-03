@@ -15,6 +15,8 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
 {
     public class UnitTestWebHdfsOpen
     {
+        private const string NameNodeOpenTarget = "https://namenode.test/webhdfs/v1/file?op=OPEN";
+
         private static readonly Uri NameNodeUri = new Uri("https://namenode.test");
         private static readonly string[] OpenOperationTargets =
         {
@@ -132,6 +134,59 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
             Assert.Equal(1, response.DisposeCount);
             Assert.All(transport.RequestUris, uri => Assert.Equal("namenode.test", uri.Host));
             Assert.Equal(2, transport.RequestUris.Length);
+        }
+
+        [Fact]
+        public void OpenFollowsHttpsRedirectWithItsExactLocationAndDisposesTheFirstResponse()
+        {
+            const string Location =
+                "https://datanode.test/proxy/webhdfs/v1/file%20snapshot" +
+                "?op=OPEN&delegation=A%2FB%2BC%3D&opaque=%26%23";
+            using var redirect = new TrackedResponse(HttpStatusCode.TemporaryRedirect);
+            redirect.Headers.Location = new Uri(Location);
+            using var body = new MemoryStream("data"u8.ToArray());
+            using var data = new TrackedResponse(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(body),
+            };
+            using var transport = new WebHdfsTestTransport(uri =>
+            {
+                if (uri.Host == "namenode.test")
+                {
+                    return redirect;
+                }
+
+                Assert.Equal(1, redirect.DisposeCount);
+                return data;
+            });
+            using var client = new HttpClient(transport, disposeHandler: false);
+            var protocol = new WebHdfsProtocol(NameNodeUri, client, followOpenRedirects: true);
+
+            using var stream = protocol.OpenFile("/file");
+            Assert.Equal(0L, body.Position);
+            using var reader = new StreamReader(stream);
+            Assert.Equal("data", reader.ReadToEnd());
+            Assert.Collection(
+                transport.RequestUris,
+                uri => Assert.Equal(NameNodeOpenTarget, uri.AbsoluteUri),
+                uri => Assert.Equal(Location, uri.AbsoluteUri));
+        }
+
+        [Fact]
+        public void OpenRefusesHttpsDowngradeBeforeContactingTheDataNode()
+        {
+            using var redirect = new TrackedResponse(HttpStatusCode.TemporaryRedirect);
+            redirect.Headers.Location = new Uri("http://datanode.test/webhdfs/v1/file?op=OPEN");
+            using var transport = new WebHdfsTestTransport(_ => redirect);
+            using var client = new HttpClient(transport, disposeHandler: false);
+            var protocol = new WebHdfsProtocol(NameNodeUri, client, followOpenRedirects: true);
+
+            var exception = Assert.Throws<HttpRequestException>(() => protocol.OpenFile("/file"));
+            Assert.Equal(HttpStatusCode.TemporaryRedirect, exception.StatusCode);
+            Assert.Equal(1, redirect.DisposeCount);
+            Assert.Equal(
+                NameNodeOpenTarget,
+                Assert.Single(transport.RequestUris).AbsoluteUri);
         }
 
         [Theory]
