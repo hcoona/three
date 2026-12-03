@@ -21,6 +21,7 @@ internal static class ReleaseAdapters
     internal static readonly GithubReleaseDestinationAdapter GithubRelease = new();
     internal static readonly GithubAnchorDestinationAdapter GithubAnchor = new();
     internal static readonly BrowserStoreDestinationAdapter BrowserStore = new();
+    internal static readonly CloudsmithAptDestinationAdapter CloudsmithApt = new();
 
     internal static ReleasePreparationResult AnchorPreparation(
         ReleasePreparationResult preparation)
@@ -87,6 +88,7 @@ internal static class ReleaseAdapters
         "ruby" => Ruby,
         "github-release" => GithubRelease,
         "browser-store" => BrowserStore,
+        CloudsmithAptPreparation.Destination => CloudsmithApt,
         _ => throw new InvalidDataException("Unsupported Release caller ecosystem."),
     };
 }
@@ -483,6 +485,41 @@ internal sealed class GithubAnchorDestinationAdapter : IDestinationAdapter
         GithubReleaseDestination destination, CancellationToken token) =>
         ReleaseAdapters.PublishGithubAsync(this, anchorPreparation, originals, initial, destination,
             allowedSiblingAssets, token);
+}
+
+internal sealed class CloudsmithAptDestinationAdapter : IDestinationAdapter
+{
+    public PublicationBinding BindPublication(ReleasePreparationResult preparation) =>
+        PublicationBinding.Files(this, preparation, "cloudsmith-apt");
+
+    public DestinationProfile Profile(ReleaseSubject subject) =>
+        new(DestinationVerificationMode.ExactBytes, DestinationVisibilityMode.BoundedSettle);
+
+    public void ValidatePreparation(ReleasePreparationResult preparation)
+    {
+        PreparedRelease prepared = preparation.Prepared;
+        _ = CloudsmithAptPreparation.Admit(prepared.Subject);
+        ReleaseCompletion.Validate(prepared);
+        if (!preparation.Native.TryGetValue("SemVer2", out string? upstream) ||
+            !prepared.RequiredChecks.SequenceEqual(CloudsmithAptPreparation.Required) ||
+            !ReleasePolicy.Qualified(prepared.RequiredChecks, prepared.Checks) ||
+            prepared.Anchor is not null || preparation.Errors.Length != 0)
+            throw new InvalidDataException("Incomplete Cloudsmith APT preparation.");
+        string version = CloudsmithAptPreparation.RequireVersion(prepared.Subject, upstream);
+        if (!prepared.Files.Select(file => file with { Size = 0, Sha256 = "" }).SequenceEqual(
+                CloudsmithAptRepository.Suites.Select(suite => suite.Package(version))))
+            throw new InvalidDataException("Prepared Debian coordinates differ from the route.");
+    }
+
+    public void ValidateObservation(ReleasePreparationResult preparation,
+        ReleaseObservationResult observed)
+    {
+        if (!observed.Observation.RequiredChecks.SequenceEqual(
+                [CloudsmithAptRepository.IndexCheck]))
+            throw new InvalidDataException("Missing Cloudsmith APT index observations.");
+        ReleaseCompletion.ValidateObservation(preparation.Prepared, observed.Observation,
+            Profile(preparation.Prepared.Subject));
+    }
 }
 
 internal sealed class BrowserStoreDestinationAdapter : IDestinationAdapter

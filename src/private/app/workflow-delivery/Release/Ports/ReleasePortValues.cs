@@ -78,6 +78,11 @@ internal sealed record ReleaseUpload(string Output, NativeCommandResult Command)
 internal sealed record NativeLibraryResult(bool ReturnedSuccessfully, bool Cancelled,
     string? FailureType, double DurationSeconds);
 
+internal enum CloudsmithAptWriteStage { Exchange, Reserve, Upload, Create }
+
+internal sealed record CloudsmithAptWriteResult(CloudsmithAptWriteStage Stage, int? Status,
+    bool Cancelled, double DurationSeconds);
+
 internal sealed record ReleaseWriteStep(
     string Kind,
     string Target,
@@ -91,7 +96,9 @@ internal sealed record ReleaseWriteStep(
     bool MaskForwardingFailed = false,
     bool Cancelled = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    bool Ambiguous = false)
+    bool Ambiguous = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    CloudsmithAptWriteResult? CloudsmithApt = null)
 {
     internal static ReleaseWriteStep FromUpload(ReleaseUpload upload,
         bool maskForwardingFailed = false) =>
@@ -113,6 +120,19 @@ internal sealed record ReleaseWriteStep(
     internal static ReleaseWriteStep FromStore(string operation, bool succeeded, string detail,
         bool ambiguous = false) => new("store", operation, succeeded, succeeded, 0, detail,
             Ambiguous: ambiguous);
+
+    internal static ReleaseWriteStep FromCloudsmithApt(string target,
+        CloudsmithAptWriteResult write)
+    {
+        bool creating = write.Stage == CloudsmithAptWriteStage.Create;
+        bool accepted = creating && write.Status is >= 200 and < 300 && !write.Cancelled;
+        bool ambiguous = creating && write.Status is (null or >= 500);
+        string detail = write.Status is { } status
+            ? $"Cloudsmith {write.Stage} returned HTTP {status}."
+            : $"Cloudsmith {write.Stage} did not complete.";
+        return new("cloudsmith-apt", target, accepted, accepted, write.DurationSeconds, detail,
+            Cancelled: write.Cancelled, Ambiguous: ambiguous, CloudsmithApt: write);
+    }
 }
 
 internal static class LiveReleaseRef

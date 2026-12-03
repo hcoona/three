@@ -156,6 +156,13 @@ Apple Silicon macOS and Intel macOS. The build-only archives receive standard
 archive qualification and carry no product runtime or deployment support
 commitment.
 
+APT delivery provides the Linux x64 executable and systemd units in signed
+repositories for Debian 13, Ubuntu 24.04 LTS, and Ubuntu 26.04 LTS. Installation
+keeps the timer disabled until the operator configures and enables it. Package
+upgrades preserve operator configuration, local overrides, and timer
+enablement. The [APT guide](apt.md) owns the installation and migration
+procedures.
+
 ## Deployment Artifacts
 
 The MVP should include Linux deployment examples for:

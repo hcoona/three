@@ -57,6 +57,10 @@ KINDS = {
 }
 STORES = ("chrome-web-store", "firefox-amo", "edge-addons")
 STORE_WORKFLOW = "workflow-delivery-v3-browser-store-release.yml"
+CF_DDNS_BUILDS = {
+    "dotnet/github-release-portable-aot-v1",
+    "dotnet/cloudsmith-apt-v1",
+}
 DEV_SCRIPTS = frozenset(
     {"lint", "typecheck", "test", "test-cov", "format", "hooks", "dev", "clean"}
 )
@@ -218,6 +222,20 @@ def _read_unit(root: Path, path: Path) -> Unit:
         message = "invalid release-unit channels"
         raise InventoryError(message)
     builds = data["builds"]
+    if (
+        uid == "cf-ddns-updater"
+        and isinstance(builds, list)
+        and len(builds) == len(CF_DDNS_BUILDS)
+        and {build["definition"] for build in builds} == CF_DDNS_BUILDS
+        and builds[0]["entry-point"] == builds[1]["entry-point"]
+    ):
+        # This scanner's baseline is the portable GitHub Release and its tag.
+        # APT publication has its own three-suite authoritative observations.
+        builds = [
+            build
+            for build in builds
+            if build["definition"] == "dotnet/github-release-portable-aot-v1"
+        ]
     if not isinstance(builds, list) or len(builds) != 1:
         message = "expected exactly one build"
         raise InventoryError(message)

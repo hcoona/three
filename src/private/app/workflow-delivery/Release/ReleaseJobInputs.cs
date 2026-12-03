@@ -33,6 +33,9 @@ internal static class ReleaseJobInputs
         ["browser-store"] = new(ReleaseAdapters.BrowserStore,
             unit => ReleaseUnitCatalog.BrowserStore(unit).Declaration,
             subject => ReleaseUnitCatalog.AdmitBrowserStore(subject)),
+        [CloudsmithAptPreparation.Destination] = new(ReleaseAdapters.CloudsmithApt,
+            unit => ReleaseUnitCatalog.GithubRelease(unit).Declaration,
+            subject => CloudsmithAptPreparation.Admit(subject)),
     };
 
     internal static int? Run(string[] args, Func<string, string?>? environment = null)
@@ -57,7 +60,8 @@ internal static class ReleaseJobInputs
                 (true, destination),
             ("ruby", "rubygems") or ("python", "pypi") or ("npm", "npmjs") or
                 ("nuget", "nugetorg") or
-                ("github-release", GithubReleaseUnit.OfficialDestination) =>
+                ("github-release", GithubReleaseUnit.OfficialDestination) or
+                (CloudsmithAptPreparation.Destination, CloudsmithAptPreparation.Destination) =>
                 (false, destination),
             // Browser stores are Official destinations; a Buddy request is a dry run.
             ("browser-store", BrowserStorePreparation.ChromeWebStore or

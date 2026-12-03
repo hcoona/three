@@ -56,8 +56,13 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
     internal static readonly string[] PortableRids =
         ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
 
+    internal static bool IsDefinition(string definition) =>
+        definition is BuildDefinition or WindowsZipDefinition or PortableDefinition;
+
+    internal ReleaseBuild Build => Source.Builds.Single(build => IsDefinition(build.Definition));
+
     internal string[] RepositoryInputs =>
-        Source.Builds.Single().Qualification is WindowsZipQualification zip ?
+        Build.Qualification is WindowsZipQualification zip ?
             zip.RepositoryInputs : [];
 
     internal WindowsAssetsRecipe Native => new(AssetPrefix, Executable, Editor);
@@ -67,12 +72,12 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
         ? "portable-zip" : "portable-tar-gz";
 
     internal string[] DeclaredPortableRids =>
-        [.. PortableRids.Intersect(Source.Builds.Single().Outputs.Select(output => output.Id),
+        [.. PortableRids.Intersect(Build.Outputs.Select(output => output.Id),
             StringComparer.Ordinal)];
 
     internal ReleaseFile PortableOutput(string rid, string version)
     {
-        ReleaseBuild build = Source.Builds.Single();
+        ReleaseBuild build = Build;
         ReleaseOutput output = build.Outputs.SingleOrDefault(item => item.Id == rid) ??
             throw new InvalidDataException("Undeclared portable GitHub Release output.");
         string extension = output.Kind == "portable-zip" ? "zip" : "tar.gz";
@@ -118,9 +123,9 @@ internal static class ReleaseUnitCatalog
         ByDefinition("ruby/gem-v1").Select(ToRuby);
 
     internal static IEnumerable<GithubReleaseUnit> GithubReleaseUnits =>
-        ByDefinition(GithubReleaseUnit.BuildDefinition)
-            .Concat(ByDefinition(GithubReleaseUnit.PortableDefinition))
-            .Concat(ByDefinition(GithubReleaseUnit.WindowsZipDefinition)).Select(ToGithubRelease);
+        Snapshot.Value.Declarations.Values.Where(declaration => declaration.Builds.Any(
+            build => GithubReleaseUnit.IsDefinition(build.Definition)))
+            .OrderBy(declaration => declaration.Id, StringComparer.Ordinal).Select(ToGithubRelease);
 
     internal static IEnumerable<BrowserStoreUnit> BrowserStoreUnits =>
         ByDefinition("node/browser-extension-v1").Select(ToBrowserStore);
@@ -353,7 +358,13 @@ internal static class ReleaseUnitCatalog
 
     internal static GithubReleaseUnit ToGithubRelease(ReleaseUnitDeclaration decl)
     {
-        ReleaseBuild build = decl.Builds.Single();
+        ReleaseBuild[] githubBuilds = [.. decl.Builds.Where(build =>
+            GithubReleaseUnit.IsDefinition(build.Definition))];
+        if (githubBuilds is not [var build] || decl.Builds.Length != 1 &&
+            (decl.Id != CloudsmithAptPreparation.Unit || decl.Builds.Length != 2 ||
+                !decl.Builds.Any(candidate =>
+                    candidate.Definition == CloudsmithAptPreparation.Definition)))
+            throw new InvalidDataException("Unsupported GitHub Release build set.");
         if (build is
             {
                 Definition: GithubReleaseUnit.PortableDefinition,
