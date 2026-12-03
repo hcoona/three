@@ -19,6 +19,7 @@ Implements OMR-REQ-032(a) and (c) against ``ScoreObservations.tla``,
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from typing import TYPE_CHECKING, cast
@@ -29,34 +30,50 @@ from sheet_music_omr.assembly import (
     SourceDiagnostic,
     assemble,
     header_state_after,
+    validate_system_prefix,
 )
 from sheet_music_omr.diagnostics import Location, TextScoreError, assembly
+from sheet_music_omr.lexical import format_rational
 from sheet_music_omr.model import (
     ArpeggioRelation,
+    Beam,
+    BeamState,
+    CarryMode,
     CarryState,
+    Clef,
+    ClefChange,
     DashesEnd,
     DashesStart,
     EndpointRole,
     ExtendedTrillRelation,
+    FromOption,
+    Grace,
     HairpinEnd,
     HairpinStart,
+    KeyOption,
+    LenOption,
     LineEnd,
     LineStart,
     MeasureBlock,
+    Meter,
     Note,
     OttavaEnd,
     OttavaStart,
     PedalAction,
     PedalLine,
+    Rest,
     SlurRelation,
+    Spacer,
     SystemDocument,
     TimedReview,
+    TimeOption,
     ToOption,
     TremoloRelation,
     TremoloRole,
     TrillEnd,
     Tuplet,
     UntimedReview,
+    VoiceLine,
 )
 from sheet_music_omr.musicxml_forward import (
     ReviewRequiredError,
@@ -67,6 +84,7 @@ from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import carry_out, validate_document
 from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.writer import (
+    write_carry_state,
     write_document,
     write_event,
 )
@@ -74,7 +92,7 @@ from sheet_music_omr.writer import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from sheet_music_omr.model import Event, NoteFlag, TupletItem
+    from sheet_music_omr.model import Event, MeasureOption, NoteFlag, TupletItem
 
 
 @dataclass(frozen=True, slots=True)
@@ -685,3 +703,1492 @@ def _renumber_local_relations(doc: SystemDocument) -> SystemDocument:
         msg = "expected SystemDocument after relation compaction"
         raise TypeError(msg)
     return parsed
+
+
+_RAW_MEASURE_HDR_RE = re.compile(r"^m ([1-9][0-9]*)(?:\s+(.*))?$")
+
+
+def _fmt_clef(c: Clef) -> str:
+    return f"{c.sign.value}{c.line}" + {1: "+8", -1: "-8"}.get(
+        c.octave_change, ""
+    )
+
+
+def _split_raw_system_text(
+    raw_txt: str,
+) -> tuple[list[str], list[tuple[int, str, list[str]]]] | None:
+    lines = [ln.rstrip() for ln in raw_txt.splitlines()]
+    hdr: list[str] = []
+    blocks: list[tuple[int, str, list[str]]] = []
+    cur_m: int | None = None
+    cur_opt = ""
+    cur_body: list[str] = []
+    for ln in lines:
+        if not ln:
+            continue
+        m = _RAW_MEASURE_HDR_RE.match(ln)
+        if m is not None:
+            if cur_m is not None:
+                blocks.append((cur_m, cur_opt, cur_body))
+            cur_m = int(m.group(1))
+            cur_opt = (m.group(2) or "").strip()
+            cur_body = []
+        elif cur_m is None:
+            hdr.append(ln)
+        else:
+            cur_body.append(ln)
+    if cur_m is not None:
+        blocks.append((cur_m, cur_opt, cur_body))
+    if not blocks:
+        return None
+    return hdr, blocks
+
+
+_ASCII_SPACE = 0x20
+_ASCII_DEL = 0x7F
+
+
+def _sanitize_candidate_body(body_lines: Sequence[str]) -> str:
+    joined = " | ".join(ln.strip() for ln in body_lines if ln.strip())
+    ascii_clean = "".join(
+        ch for ch in joined if _ASCII_SPACE <= ord(ch) < _ASCII_DEL
+    )
+    compact = " ".join(ascii_clean.split())
+    return compact[:180]
+
+
+def _collect_block_started_labels(blk: MeasureBlock) -> set[int]:  # noqa: C901
+    started: set[int] = set()
+
+    def scan(ev: Event | TupletItem) -> None:
+        if isinstance(ev, Note):
+            for p in ev.pitches:
+                if p.tie_start is not None:
+                    started.add(p.tie_start)
+                started.update(p.arc_starts)
+            for fl in ev.flags:
+                if (
+                    isinstance(fl, SlurRelation | ExtendedTrillRelation)
+                    and fl.role is EndpointRole.START
+                ) or (
+                    isinstance(fl, TremoloRelation)
+                    and fl.role is TremoloRole.TWO_START
+                ):
+                    started.add(fl.label)
+        elif isinstance(ev, Tuplet):
+            for it in ev.items:
+                scan(it)
+        elif isinstance(
+            ev, HairpinStart | OttavaStart | DashesStart | LineStart
+        ) or (
+            isinstance(ev, PedalLine) and ev.action is PedalAction.LINE_START
+        ):
+            started.add(ev.label)
+
+    for vl in blk.voices:
+        for ev in vl.events:
+            scan(ev)
+    return started
+
+
+def _strip_dangling_left_ends_in_block(
+    blk: MeasureBlock,
+) -> MeasureBlock:
+    """Drop relation ends and cross-bar beam tails lacking a local start."""
+    local_starts = _collect_block_started_labels(blk)
+
+    def rw_item(ev: Event | TupletItem) -> Event | TupletItem | None:
+        if isinstance(ev, Note):
+            ps = tuple(
+                replace(
+                    p,
+                    tie_end=(p.tie_end if p.tie_end in local_starts else None),
+                )
+                for p in ev.pitches
+            )
+            had_dangling_trem = any(
+                isinstance(fl, TremoloRelation)
+                and fl.role is TremoloRole.TWO_END
+                and fl.label not in local_starts
+                for fl in ev.flags
+            )
+            new_dur = (
+                replace(ev.duration, base=ev.duration.base * 2)
+                if had_dangling_trem
+                else ev.duration
+            )
+            fls = tuple(
+                fl
+                for fl in ev.flags
+                if not (
+                    (
+                        isinstance(fl, SlurRelation | ExtendedTrillRelation)
+                        and fl.role is not EndpointRole.START
+                        and fl.label not in local_starts
+                    )
+                    or (
+                        isinstance(fl, TremoloRelation)
+                        and fl.role is TremoloRole.TWO_END
+                        and fl.label not in local_starts
+                    )
+                )
+            )
+            return replace(ev, duration=new_dur, pitches=ps, flags=fls)
+        if isinstance(ev, Tuplet):
+            its = tuple(
+                cast("TupletItem", r)
+                for it in ev.items
+                if (r := rw_item(it)) is not None
+            )
+            return replace(ev, items=its)
+        if isinstance(
+            ev, HairpinEnd | OttavaEnd | DashesEnd | LineEnd | TrillEnd
+        ):
+            return ev if ev.label in local_starts else None
+        if (
+            isinstance(ev, PedalLine)
+            and ev.action is not PedalAction.LINE_START
+        ):
+            return ev if ev.label in local_starts else None
+        return ev
+
+    rel_cleaned = replace(
+        blk,
+        voices=tuple(
+            replace(
+                vl,
+                events=tuple(
+                    cast("Event", r)
+                    for ev in vl.events
+                    if (r := rw_item(ev)) is not None
+                ),
+            )
+            for vl in blk.voices
+        ),
+    )
+    return _strip_subrun_boundary_beams(
+        (rel_cleaned,), strip_left=True, strip_right=False
+    )[0]
+
+
+def _prune_doc_open_right_edge(doc: SystemDocument) -> SystemDocument | None:
+    """Close open right-edge relations and beams before a ``?(R)`` bar."""
+    if not doc.blocks:
+        return doc
+    cur = replace(
+        doc,
+        blocks=tuple(
+            _strip_subrun_boundary_beams(
+                doc.blocks, strip_left=False, strip_right=True
+            )
+        ),
+    )
+    for _ in range(3):
+        try:
+            cur = _renumber_local_relations(cur)
+        except TextScoreError, ValueError:
+            return None
+        if validate_document(cur):
+            return None
+        cout = carry_out(cur)
+        carry_in_labels = {op.label for op in cur.carry_in.open}
+        open_labels = frozenset(
+            op.label for op in cout.open if op.label not in carry_in_labels
+        )
+        if not open_labels:
+            return cur
+        new_blocks: list[MeasureBlock] = []
+        for blk in cur.blocks:
+            opts = tuple(o for o in blk.options if not isinstance(o, ToOption))
+            vls = tuple(
+                replace(
+                    vl,
+                    events=tuple(
+                        cast("Event", rew)
+                        for ev in vl.events
+                        if (rew := _strip_open_starts_in_event(ev, open_labels))
+                        is not None
+                    ),
+                )
+                for vl in blk.voices
+            )
+            new_blocks.append(replace(blk, options=opts, voices=vls))
+        cur = replace(cur, blocks=tuple(new_blocks))
+    return cur if not validate_document(cur) else None
+
+
+def _max_relation_label_in_doc(doc: SystemDocument) -> int:  # noqa: C901
+    max_lbl = max((op.label for op in doc.carry_in.open), default=0)
+
+    def scan(ev: Event | TupletItem) -> None:
+        nonlocal max_lbl
+        if isinstance(ev, Note):
+            for p in ev.pitches:
+                for t_l in (p.tie_end, p.tie_start, *p.arc_starts):
+                    if t_l is not None and t_l > max_lbl:
+                        max_lbl = t_l
+            for fl in ev.flags:
+                if isinstance(
+                    fl,
+                    SlurRelation
+                    | TremoloRelation
+                    | ArpeggioRelation
+                    | ExtendedTrillRelation,
+                ):
+                    max_lbl = max(max_lbl, fl.label)
+        elif isinstance(ev, Tuplet):
+            for it in ev.items:
+                scan(it)
+        elif isinstance(
+            ev,
+            HairpinStart
+            | HairpinEnd
+            | OttavaStart
+            | OttavaEnd
+            | PedalLine
+            | DashesStart
+            | DashesEnd
+            | LineStart
+            | LineEnd
+            | TrillEnd,
+        ):
+            max_lbl = max(max_lbl, ev.label)
+
+    for blk in doc.blocks:
+        for vl in blk.voices:
+            for ev in vl.events:
+                scan(ev)
+    return max_lbl
+
+
+def _shift_block_relation_labels(
+    blk: MeasureBlock, offset: int
+) -> MeasureBlock:
+    if offset <= 0:
+        return blk
+
+    def rw(ev: Event | TupletItem) -> Event | TupletItem:
+        if isinstance(ev, Note):
+            ps = tuple(
+                replace(
+                    p,
+                    tie_end=(None if p.tie_end is None else p.tie_end + offset),
+                    tie_start=(
+                        None if p.tie_start is None else p.tie_start + offset
+                    ),
+                    arc_starts=tuple(a + offset for a in p.arc_starts),
+                )
+                for p in ev.pitches
+            )
+            fls = tuple(
+                replace(fl, label=fl.label + offset)
+                if isinstance(
+                    fl,
+                    SlurRelation
+                    | TremoloRelation
+                    | ArpeggioRelation
+                    | ExtendedTrillRelation,
+                )
+                else fl
+                for fl in ev.flags
+            )
+            return replace(ev, pitches=ps, flags=fls)
+        if isinstance(ev, Tuplet):
+            return replace(
+                ev, items=tuple(cast("TupletItem", rw(it)) for it in ev.items)
+            )
+        if isinstance(
+            ev,
+            HairpinStart
+            | HairpinEnd
+            | OttavaStart
+            | OttavaEnd
+            | PedalLine
+            | DashesStart
+            | DashesEnd
+            | LineStart
+            | LineEnd
+            | TrillEnd,
+        ):
+            return replace(ev, label=ev.label + offset)
+        return ev
+
+    return replace(
+        blk,
+        voices=tuple(
+            replace(vl, events=tuple(cast("Event", rw(e)) for e in vl.events))
+            for vl in blk.voices
+        ),
+    )
+
+
+def _build_salvage_header_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
+    hdr_lines: Sequence[str],
+    m_start: int,
+    segment_systems: Sequence[SystemDocument],
+    *,
+    expected_page_system: tuple[int, int],
+    allow_self_header_restamp: bool,
+) -> SystemDocument | None:
+    if segment_systems:
+        prev = segment_systems[-1]
+        if expected_page_system <= (prev.page, prev.system):
+            return None
+        cout = carry_out(prev)
+        if cout.offset != 0:
+            return None
+        key, meter, clefs = header_state_after(prev)
+        r_str = format_rational(Fraction(meter.numerator, meter.denominator))
+        base_hdr = (
+            "format: text-score/2\n"
+            f"key: {key}\n"
+            f"time: {meter.numerator}/{meter.denominator}\n"
+            f"clefs: {' '.join(_fmt_clef(c) for c in clefs)}\n"
+            f"carry: {cout.accidental_scope.value}\n"
+            f"page: {expected_page_system[0]}\n"
+            f"system: {expected_page_system[1]}\n"
+            f"carry-in: {write_carry_state(cout)}\n"
+        )
+        hdgs = [ln for ln in hdr_lines if ln.startswith("heading: ")]
+        valid_hdgs: list[str] = []
+        tail = f"m {cout.measure}\n1.1: ?({r_str})\n2.1: ?({r_str})\n"
+        for h_ln in hdgs:
+            trial_block = "".join(f"{h}\n" for h in [*valid_hdgs, h_ln])
+            try:
+                t_doc = parse_document(base_hdr + trial_block + tail)
+            except TextScoreError:
+                continue
+            if isinstance(t_doc, SystemDocument) and not validate_document(
+                t_doc
+            ):
+                valid_hdgs.append(h_ln)
+        final_hdg = "".join(f"{h}\n" for h in valid_hdgs)
+        try:
+            doc = parse_document(base_hdr + final_hdg + tail)
+        except TextScoreError:
+            return None
+        return (
+            doc
+            if isinstance(doc, SystemDocument) and not validate_document(doc)
+            else None
+        )
+
+    carry_mode = "octave"
+    time_frac = Fraction(4, 4)
+    rebuilt_hdr: list[str] = []
+    saw_pg = False
+    saw_sys = False
+    parsed_pg = 0
+    parsed_sys = 0
+    for ln in hdr_lines:
+        if ln.startswith("carry: "):
+            val = ln[7:].strip()
+            if val in {"octave", "letter"}:
+                carry_mode = val
+            rebuilt_hdr.append(ln)
+        elif ln.startswith("time: "):
+            parts = ln[6:].strip().split("/")
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():  # noqa: PLR2004
+                den = int(parts[1])
+                if den > 0:
+                    time_frac = Fraction(int(parts[0]), den)
+            rebuilt_hdr.append(ln)
+        elif ln.startswith("page: ") and ln[6:].strip().isdigit():
+            parsed_pg = int(ln[6:].strip())
+            saw_pg = True
+            rebuilt_hdr.append(ln)
+        elif ln.startswith("system: ") and ln[8:].strip().isdigit():
+            parsed_sys = int(ln[8:].strip())
+            saw_sys = True
+            rebuilt_hdr.append(ln)
+        elif ln.startswith("carry-in: "):
+            cin_str = (
+                f'{{"measure":{m_start},"offset":"0","event_counts":{{}},'
+                f'"accidental_scope":"{carry_mode}","accidentals":[],"open":[]}}'
+            )
+            rebuilt_hdr.append(f"carry-in: {cin_str}")
+        else:
+            rebuilt_hdr.append(ln)
+    if not (saw_pg and saw_sys):
+        return None
+    if allow_self_header_restamp and (parsed_pg, parsed_sys) == (1, 1):
+        rebuilt_hdr = [
+            f"page: {expected_page_system[0]}"
+            if ln.startswith("page: ")
+            else (
+                f"system: {expected_page_system[1]}"
+                if ln.startswith("system: ")
+                else ln
+            )
+            for ln in rebuilt_hdr
+        ]
+    elif (parsed_pg, parsed_sys) != expected_page_system:
+        return None
+    r_str = format_rational(time_frac)
+    probe = (
+        "\n".join(rebuilt_hdr)
+        + f"\nm {m_start}\n1.1: ?({r_str})\n2.1: ?({r_str})\n"
+    )
+    try:
+        doc = parse_document(probe)
+    except TextScoreError:
+        return None
+    if not isinstance(doc, SystemDocument) or validate_document(doc):
+        return None
+    return doc
+
+
+def _state_after_blocks(
+    hdr_doc: SystemDocument,
+    blocks: Sequence[MeasureBlock],
+) -> tuple[int, Meter, tuple[Clef, Clef], CarryMode]:
+    key = hdr_doc.key
+    meter = hdr_doc.time
+    c1, c2 = hdr_doc.clefs
+    for blk in blocks:
+        for opt in blk.options:
+            if isinstance(opt, KeyOption):
+                key = opt.fifths
+            elif isinstance(opt, TimeOption):
+                meter = opt.meter
+        for vl in blk.voices:
+            for ev in vl.events:
+                if isinstance(ev, ClefChange):
+                    if vl.staff == 1:
+                        c1 = ev.clef
+                    else:
+                        c2 = ev.clef
+    return key, meter, (c1, c2), hdr_doc.carry
+
+
+def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0913
+    cur_doc: SystemDocument | None,
+    hdr_doc: SystemDocument,
+    m_num: int,
+    opt_suffix: str,
+    body_lines: Sequence[str],
+    *,
+    allow_destructive_cleanup: bool = True,
+) -> SystemDocument | None:
+    if not body_lines:
+        return None
+    m_line = f"m {m_num}" + (f" {opt_suffix}" if opt_suffix else "")
+    raw_blk_txt = "\n".join([m_line, *body_lines]) + "\n"
+    prefix_txt = (
+        write_document(cur_doc)
+        if cur_doc is not None
+        else write_document(hdr_doc).rsplit("\nm ", 1)[0] + "\n"
+    )
+    try:
+        cand_doc = parse_document(prefix_txt + raw_blk_txt)
+        if isinstance(cand_doc, SystemDocument) and not validate_document(
+            cand_doc
+        ):
+            return cand_doc
+    except TextScoreError:
+        pass
+    if not allow_destructive_cleanup:
+        return None
+
+    # Standalone barline parse + strip dangling left-edge ends (and trailing
+    # open cross-barline beams if the next measure cannot close them)
+    prev_blocks = cur_doc.blocks if cur_doc is not None else ()
+    key, meter, clefs, carry = _state_after_blocks(hdr_doc, prev_blocks)
+    solo_txt = (
+        "format: text-score/2\n"
+        f"key: {key}\n"
+        f"time: {meter.numerator}/{meter.denominator}\n"
+        f"clefs: {' '.join(_fmt_clef(c) for c in clefs)}\n"
+        f"carry: {carry.value}\n"
+        "page: 1\nsystem: 1\n"
+        f'carry-in: {{"measure":{m_num},"offset":"0","event_counts":{{}},'
+        f'"accidental_scope":"{carry.value}","accidentals":[],"open":[]}}\n'
+        + raw_blk_txt
+    )
+    try:
+        solo_doc = parse_document(solo_txt)
+    except TextScoreError:
+        return None
+    if not isinstance(solo_doc, SystemDocument) or len(solo_doc.blocks) != 1:
+        return None
+    cleaned_left = _strip_dangling_left_ends_in_block(solo_doc.blocks[0])
+    cleaned_both = _strip_subrun_boundary_beams(
+        (cleaned_left,), strip_left=False, strip_right=True
+    )[0]
+    for cand_blk in (cleaned_left, cleaned_both):
+        for base_prev in (
+            [cur_doc]
+            if cur_doc is None
+            else [cur_doc, _prune_doc_open_right_edge(cur_doc)]
+        ):
+            if base_prev is None and cur_doc is not None:
+                continue
+            lbl_off = (
+                _max_relation_label_in_doc(base_prev)
+                if base_prev is not None
+                else _max_relation_label_in_doc(hdr_doc)
+            )
+            shifted_blk = _shift_block_relation_labels(cand_blk, lbl_off)
+            merged = replace(
+                base_prev if base_prev is not None else hdr_doc,
+                blocks=(
+                    (*base_prev.blocks, shifted_blk)
+                    if base_prev is not None
+                    else (shifted_blk,)
+                ),
+            )
+            try:
+                norm_doc = _renumber_local_relations(merged)
+            except TextScoreError, ValueError:
+                continue
+            if not validate_document(norm_doc):
+                return norm_doc
+    return None
+
+
+def _try_append_k_raw_measures(
+    cur_doc: SystemDocument | None,
+    hdr_doc: SystemDocument,
+    m_num_0: int,
+    span_blocks: Sequence[tuple[int, str, list[str]]],
+) -> SystemDocument | None:
+    """Validate ``k >= 2`` adjacent bars together for multi-bar beam runs."""
+    if len(span_blocks) < 2 or any(not b[2] for b in span_blocks):  # noqa: PLR2004
+        return None
+    lines_out: list[str] = []
+    for off, (_, opt_s, body_s) in enumerate(span_blocks):
+        m_ln = f"m {m_num_0 + off}" + (f" {opt_s}" if opt_s else "")
+        lines_out.append(m_ln)
+        lines_out.extend(body_s)
+    prefix_txt = (
+        write_document(cur_doc)
+        if cur_doc is not None
+        else write_document(hdr_doc).rsplit("\nm ", 1)[0] + "\n"
+    )
+    try:
+        cand_doc = parse_document(prefix_txt + "\n".join(lines_out) + "\n")
+        if isinstance(cand_doc, SystemDocument) and not validate_document(
+            cand_doc
+        ):
+            return cand_doc
+    except TextScoreError:
+        pass
+    return None
+
+
+def _parse_kept_measure_options(
+    opt_suffix: str,
+    hdr_doc: SystemDocument,
+    prev_blocks: Sequence[MeasureBlock],
+    m_num: int,
+) -> tuple[tuple[MeasureOption, ...], Fraction]:
+    _, cur_meter, clefs, carry = _state_after_blocks(hdr_doc, prev_blocks)
+    default_len = Fraction(cur_meter.numerator, cur_meter.denominator)
+    if not opt_suffix:
+        return (), default_len
+    r_str = format_rational(default_len)
+    probe = (
+        "format: text-score/2\nkey: 0\n"
+        f"time: {cur_meter.numerator}/{cur_meter.denominator}\n"
+        f"clefs: {' '.join(_fmt_clef(c) for c in clefs)}\n"
+        f"carry: {carry.value}\npage: 1\nsystem: 1\n"
+        f'carry-in: {{"measure":{m_num},"offset":"0","event_counts":{{}},'
+        f'"accidental_scope":"{carry.value}","accidentals":[],"open":[]}}\n'
+        f"m {m_num} {opt_suffix}\n1.1: ?({r_str})\n2.1: ?({r_str})\n"
+    )
+    try:
+        doc = parse_document(probe)
+    except TextScoreError:
+        return (), default_len
+    if not isinstance(doc, SystemDocument) or not doc.blocks:
+        return (), default_len
+    kept: list[MeasureOption] = []
+    eff_len = default_len
+    for opt in doc.blocks[0].options:
+        if isinstance(opt, KeyOption):
+            kept.append(opt)
+        elif isinstance(opt, TimeOption):
+            kept.append(opt)
+            eff_len = Fraction(opt.meter.numerator, opt.meter.denominator)
+        elif isinstance(opt, LenOption) and 0 < opt.value <= default_len * 2:
+            kept.append(opt)
+            eff_len = opt.value
+    return tuple(kept), eff_len
+
+
+def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
+    candidate_texts: Sequence[str],
+    segment_systems: Sequence[SystemDocument],
+    *,
+    expected_page_system: tuple[int, int],
+    is_final_system: bool,
+    allow_self_header_restamp: bool = False,
+    over_cap_slots_by_beam: Sequence[frozenset[int]] | None = None,
+    slot_token_counts_by_beam: Sequence[Mapping[int, int]] | None = None,
+) -> tuple[SystemDocument, str, int] | None:
+    """Salvage valid measures and wrap failed ones in ``?(R)[candidates]``."""
+    parsed_beams: list[
+        tuple[
+            list[str],
+            list[tuple[int, str, list[str]]],
+            frozenset[int],
+            Mapping[int, int],
+        ]
+    ] = []
+    for idx_t, txt in enumerate(candidate_texts):
+        sp = _split_raw_system_text(txt)
+        if sp is None:
+            continue
+        oc = (
+            over_cap_slots_by_beam[idx_t]
+            if (
+                over_cap_slots_by_beam is not None
+                and idx_t < len(over_cap_slots_by_beam)
+            )
+            else frozenset()
+        )
+        sc = (
+            slot_token_counts_by_beam[idx_t]
+            if (
+                slot_token_counts_by_beam is not None
+                and idx_t < len(slot_token_counts_by_beam)
+            )
+            else {}
+        )
+        parsed_beams.append((sp[0], sp[1], oc, sc))
+    if not parsed_beams:
+        return None
+
+    for spine_idx, (hdr_lines, spine_blocks, spine_oc, spine_sc) in enumerate(
+        parsed_beams
+    ):
+        if len(spine_blocks) > 16:  # noqa: PLR2004
+            continue
+        m_start = (
+            carry_out(segment_systems[-1]).measure
+            if segment_systems
+            else (1 if expected_page_system == (1, 1) else spine_blocks[0][0])
+        )
+        hdr_doc = _build_salvage_header_doc(
+            hdr_lines,
+            m_start,
+            segment_systems,
+            expected_page_system=expected_page_system,
+            allow_self_header_restamp=allow_self_header_restamp,
+        )
+        if hdr_doc is None:
+            continue
+
+        cur_doc: SystemDocument | None = None
+        good_count = 0
+        last_slot_toks = 0
+        failed_spine = False
+        n_slots = len(spine_blocks)
+        other_beams = [
+            (b, oc_b, sc_b)
+            for i_b, (_, b, oc_b, sc_b) in enumerate(parsed_beams)
+            if i_b != spine_idx
+        ]
+
+        all_beam_tuples = [(spine_blocks, spine_oc, spine_sc), *other_beams]
+        slot_i = 0
+        while slot_i < n_slots:
+            orig_m, opt_sfx, body_0 = spine_blocks[slot_i]
+            m_num = m_start + slot_i
+            slot_variants: list[tuple[str, list[str], bool, int]] = [
+                (
+                    opt_sfx,
+                    body_0,
+                    slot_i in spine_oc,
+                    int(spine_sc.get(slot_i, 0)),
+                )
+            ]
+            for ob, oc_b, sc_b in other_beams:
+                for ob_slot, (om, o_opt, o_body) in enumerate(ob):
+                    if om == orig_m:
+                        slot_variants.append(
+                            (
+                                o_opt,
+                                o_body,
+                                ob_slot in oc_b,
+                                int(sc_b.get(ob_slot, 0)),
+                            )
+                        )
+                        break
+
+            # Pass 1: non-destructive 1..k-bar span across ranked beams
+            strict_doc: SystemDocument | None = None
+            strict_k = 0
+            strict_last_toks = 0
+            for b_blks, b_oc, b_sc in all_beam_tuples:
+                b_start = next(
+                    (
+                        bi
+                        for bi, (bm, _, _) in enumerate(b_blks)
+                        if bm == orig_m
+                    ),
+                    -1,
+                )
+                if b_start < 0 or b_start in b_oc:
+                    continue
+                _, b_opt0, b_body0 = b_blks[b_start]
+                one_doc = _try_append_raw_measure(
+                    cur_doc,
+                    hdr_doc,
+                    m_num,
+                    b_opt0,
+                    b_body0,
+                    allow_destructive_cleanup=False,
+                )
+                if one_doc is not None:
+                    strict_doc = one_doc
+                    strict_k = 1
+                    strict_last_toks = int(b_sc.get(b_start, 0))
+                    break
+                max_k = min(n_slots - slot_i, len(b_blks) - b_start)
+                for k_len in range(2, max_k + 1):
+                    b_end = b_start + k_len - 1
+                    if (
+                        b_end in b_oc
+                        or b_blks[b_end][0]
+                        != spine_blocks[slot_i + k_len - 1][0]
+                    ):
+                        break
+                    span_doc = _try_append_k_raw_measures(
+                        cur_doc,
+                        hdr_doc,
+                        m_num,
+                        b_blks[b_start : b_start + k_len],
+                    )
+                    if span_doc is not None:
+                        strict_doc = span_doc
+                        strict_k = k_len
+                        strict_last_toks = int(b_sc.get(b_end, 0))
+                        break
+                if strict_doc is not None:
+                    break
+            if strict_doc is not None:
+                cur_doc = strict_doc
+                for b_added in strict_doc.blocks[-strict_k:]:
+                    if not _block_has_review_marker(b_added):
+                        good_count += 1
+                last_slot_toks = (
+                    0
+                    if _block_has_review_marker(strict_doc.blocks[-1])
+                    else strict_last_toks
+                )
+                slot_i += strict_k
+                continue
+
+            # Pass 2: destructive 1-bar cleanup fallback across beams
+            accepted_next: SystemDocument | None = None
+            accepted_toks = 0
+            for v_opt, v_body, is_capped_slot, v_toks in slot_variants:
+                if is_capped_slot:
+                    continue
+                accepted_next = _try_append_raw_measure(
+                    cur_doc, hdr_doc, m_num, v_opt, v_body
+                )
+                if accepted_next is not None:
+                    accepted_toks = v_toks
+                    break
+            if accepted_next is not None:
+                cur_doc = accepted_next
+                if not _block_has_review_marker(accepted_next.blocks[-1]):
+                    good_count += 1
+                    last_slot_toks = accepted_toks
+                else:
+                    last_slot_toks = 0
+                slot_i += 1
+                continue
+
+            # Wrap failed measure in ?(R)[candidates]
+            base_doc = (
+                _prune_doc_open_right_edge(cur_doc)
+                if cur_doc is not None
+                else None
+            )
+            if cur_doc is not None and base_doc is None:
+                failed_spine = True
+                break
+            prev_blks = base_doc.blocks if base_doc is not None else ()
+            kept_opts, eff_len = _parse_kept_measure_options(
+                opt_sfx, hdr_doc, prev_blks, m_num
+            )
+            cands_dedup: list[str] = []
+            for _, v_body, _, _ in slot_variants:
+                s_cand = _sanitize_candidate_body(v_body)
+                if s_cand and s_cand not in cands_dedup:
+                    cands_dedup.append(s_cand)
+                if len(cands_dedup) >= 3:  # noqa: PLR2004
+                    break
+            rev_blk = MeasureBlock(
+                m_num,
+                kept_opts,
+                (
+                    VoiceLine(
+                        1, 1, (TimedReview(eff_len, tuple(cands_dedup)),)
+                    ),
+                    VoiceLine(2, 1, (TimedReview(eff_len),)),
+                ),
+            )
+            next_doc = replace(
+                base_doc if base_doc is not None else hdr_doc,
+                blocks=(*prev_blks, rev_blk),
+            )
+            try:
+                reparsed = parse_document(write_document(next_doc))
+            except TextScoreError:
+                failed_spine = True
+                break
+            if not isinstance(reparsed, SystemDocument) or validate_document(
+                reparsed
+            ):
+                failed_spine = True
+                break
+            cur_doc = reparsed
+            last_slot_toks = 0
+            slot_i += 1
+
+        if failed_spine or cur_doc is None or good_count < 1:
+            continue
+
+        rebased = rebase_segment_to_origin((*segment_systems, cur_doc))
+        prefix = validate_system_prefix(
+            rebased[:-1],
+            rebased[-1],
+            expected_page_system=(1, len(rebased)),
+            is_final_system=is_final_system,
+        )
+        if prefix.status not in {
+            AssemblyStatus.SUCCESS,
+            AssemblyStatus.NEEDS_PERSON,
+        }:
+            pruned_end = _prune_doc_open_right_edge(cur_doc)
+            if pruned_end is None:
+                continue
+            rebased = rebase_segment_to_origin((*segment_systems, pruned_end))
+            prefix = validate_system_prefix(
+                rebased[:-1],
+                rebased[-1],
+                expected_page_system=(1, len(rebased)),
+                is_final_system=is_final_system,
+            )
+            if prefix.status not in {
+                AssemblyStatus.SUCCESS,
+                AssemblyStatus.NEEDS_PERSON,
+            }:
+                continue
+            cur_doc = pruned_end
+            last_slot_toks = 0
+        out_txt = write_document(cur_doc)
+        return cur_doc, out_txt, last_slot_toks
+    return None
+
+
+def _block_has_review_marker(blk: MeasureBlock) -> bool:
+    def has_rev(ev: Event | TupletItem) -> bool:
+        if isinstance(ev, TimedReview | UntimedReview):
+            return True
+        if isinstance(ev, Tuplet):
+            return any(has_rev(it) for it in ev.items)
+        return False
+
+    return any(has_rev(ev) for vl in blk.voices for ev in vl.events)
+
+
+def _open_labels_entering_block(  # noqa: C901
+    doc: SystemDocument, block_index: int
+) -> frozenset[int]:
+    """Return relation labels open before ``doc.blocks[block_index]``."""
+    open_lbls: set[int] = {op.label for op in doc.carry_in.open}
+
+    def scan_ev(ev: Event | TupletItem) -> None:  # noqa: C901, PLR0912
+        if isinstance(ev, Note):
+            for p in ev.pitches:
+                if p.tie_end is not None:
+                    open_lbls.discard(p.tie_end)
+                if p.tie_start is not None:
+                    open_lbls.add(p.tie_start)
+                open_lbls.update(p.arc_starts)
+            for fl in ev.flags:
+                if isinstance(fl, SlurRelation | ExtendedTrillRelation):
+                    if fl.role is EndpointRole.END:
+                        open_lbls.discard(fl.label)
+                    elif fl.role is EndpointRole.START:
+                        open_lbls.add(fl.label)
+                elif isinstance(fl, TremoloRelation):
+                    if fl.role is TremoloRole.TWO_END:
+                        open_lbls.discard(fl.label)
+                    elif fl.role is TremoloRole.TWO_START:
+                        open_lbls.add(fl.label)
+        elif isinstance(ev, Tuplet):
+            for it in ev.items:
+                scan_ev(it)
+        elif isinstance(
+            ev, HairpinStart | OttavaStart | DashesStart | LineStart
+        ):
+            open_lbls.add(ev.label)
+        elif isinstance(
+            ev, HairpinEnd | OttavaEnd | DashesEnd | LineEnd | TrillEnd
+        ):
+            open_lbls.discard(ev.label)
+        elif isinstance(ev, PedalLine):
+            if ev.action is PedalAction.LINE_START:
+                open_lbls.add(ev.label)
+            elif ev.action in {
+                PedalAction.LINE_RELEASE,
+                PedalAction.LINE_OPEN,
+            }:
+                open_lbls.discard(ev.label)
+
+    for blk in doc.blocks[:block_index]:
+        for vl in blk.voices:
+            for ev in vl.events:
+                scan_ev(ev)
+    return frozenset(open_lbls)
+
+
+def _is_non_grace_main_event(item: Event | TupletItem) -> bool:
+    """Return whether ``item`` belongs to a voice line's non-grace main run."""
+    if isinstance(item, Note):
+        return not any(isinstance(fl, Grace) for fl in item.flags)
+    return isinstance(item, Rest | Spacer | TimedReview)
+
+
+def _main_seq_l1_beam_state(item: Event | TupletItem) -> BeamState | None:
+    """Return level-1 beam state on a non-grace main-sequence event."""
+    if isinstance(item, Note | Rest) and _is_non_grace_main_event(item):
+        for fl in item.flags:
+            if isinstance(fl, Beam) and fl.level == 1:
+                return fl.state
+    elif isinstance(item, Spacer):
+        for bm in item.beams:
+            if bm.level == 1:
+                return bm.state
+    return None
+
+
+def _clear_main_seq_beams(item: Event | TupletItem) -> Event | TupletItem:
+    """Remove all beam flags from a non-grace main-sequence event."""
+    if isinstance(item, Note) and _is_non_grace_main_event(item):
+        return replace(
+            item,
+            flags=tuple(fl for fl in item.flags if not isinstance(fl, Beam)),
+        )
+    if isinstance(item, Rest):
+        return replace(
+            item,
+            flags=tuple(fl for fl in item.flags if not isinstance(fl, Beam)),
+        )
+    if isinstance(item, Spacer):
+        return replace(item, beams=())
+    return item
+
+
+def _strip_subrun_boundary_beams(  # noqa: C901, PLR0912
+    blocks: Sequence[MeasureBlock],
+    *,
+    strip_left: bool,
+    strip_right: bool,
+) -> list[MeasureBlock]:
+    """Strip cross-barline beams severed at left or right sub-run boundaries."""
+    cur = list(blocks)
+    if not cur:
+        return cur
+
+    def collect_into(
+        ev: Event | TupletItem, out_states: list[BeamState | None]
+    ) -> None:
+        if isinstance(ev, Tuplet):
+            for it in ev.items:
+                collect_into(it, out_states)
+        elif _is_non_grace_main_event(ev):
+            out_states.append(_main_seq_l1_beam_state(ev))
+
+    def rewrite_with(
+        ev: Event | TupletItem, drop_set: set[int], pos_ref: list[int]
+    ) -> Event | TupletItem:
+        if isinstance(ev, Tuplet):
+            return replace(
+                ev,
+                items=tuple(
+                    cast("TupletItem", rewrite_with(it, drop_set, pos_ref))
+                    for it in ev.items
+                ),
+            )
+        if _is_non_grace_main_event(ev):
+            cur_p = pos_ref[0]
+            pos_ref[0] += 1
+            if cur_p in drop_set:
+                return _clear_main_seq_beams(ev)
+        return ev
+
+    keys = {(vl.staff, vl.voice) for blk in cur for vl in blk.voices}
+    for sv in keys:
+        states: list[BeamState | None] = []
+        for blk in cur:
+            for vl in blk.voices:
+                if (vl.staff, vl.voice) == sv:
+                    for ev in vl.events:
+                        collect_into(ev, states)
+        if not states:
+            continue
+        drop_indices: set[int] = set()
+        if strip_left and states[0] in {BeamState.CONTINUE, BeamState.END}:
+            for idx_s, st in enumerate(states):
+                if st is None:
+                    break
+                drop_indices.add(idx_s)
+                if st is BeamState.END:
+                    break
+        if strip_right:
+            open_start: int | None = None
+            is_open = False
+            for idx_s, st in enumerate(states):
+                if st is BeamState.START:
+                    open_start = idx_s
+                    is_open = True
+                elif st in {BeamState.END, None}:
+                    is_open = False
+            if is_open and open_start is not None:
+                drop_indices.update(range(open_start, len(states)))
+        if not drop_indices:
+            continue
+
+        pos_box = [0]
+        for b_i, blk in enumerate(cur):
+            new_vls: list[VoiceLine] = []
+            for vl in blk.voices:
+                if (vl.staff, vl.voice) != sv:
+                    new_vls.append(vl)
+                    continue
+                new_vls.append(
+                    replace(
+                        vl,
+                        events=tuple(
+                            cast(
+                                "Event",
+                                rewrite_with(ev, drop_indices, pos_box),
+                            )
+                            for ev in vl.events
+                        ),
+                    )
+                )
+            cur[b_i] = replace(blk, voices=tuple(new_vls))
+    if strip_left:
+        cur[0] = replace(
+            cur[0],
+            options=tuple(
+                o for o in cur[0].options if not isinstance(o, FromOption)
+            ),
+        )
+    return cur
+
+
+def _remap_carried_labels_in_blocks(  # noqa: C901
+    blocks: Sequence[MeasureBlock],
+    carried_map: Mapping[int, int],
+    removed_carried: frozenset[int],
+    local_shift: int,
+) -> tuple[MeasureBlock, ...]:
+    """Remap carried endpoint labels after upstream pruning/compaction."""
+    active_removed: set[int] = set(removed_carried)
+
+    def map_l(lbl: int, *, is_start: bool) -> int:
+        if is_start:
+            active_removed.discard(lbl)
+        elif lbl in carried_map:
+            return carried_map[lbl]
+        return lbl + local_shift
+
+    def rw_ev(ev: Event | TupletItem) -> Event | TupletItem | None:  # noqa: C901
+        if isinstance(ev, Note):
+            ps = tuple(
+                replace(
+                    p,
+                    tie_end=(
+                        None
+                        if (p.tie_end is None or p.tie_end in active_removed)
+                        else map_l(p.tie_end, is_start=False)
+                    ),
+                    tie_start=(
+                        None
+                        if p.tie_start is None
+                        else map_l(p.tie_start, is_start=True)
+                    ),
+                    arc_starts=tuple(
+                        map_l(a, is_start=True) for a in p.arc_starts
+                    ),
+                )
+                for p in ev.pitches
+            )
+            had_rem_trem = any(
+                isinstance(fl, TremoloRelation)
+                and fl.role is TremoloRole.TWO_END
+                and fl.label in active_removed
+                for fl in ev.flags
+            )
+            dur = (
+                replace(ev.duration, base=ev.duration.base * 2)
+                if had_rem_trem
+                else ev.duration
+            )
+            fls: list[NoteFlag] = []
+            for fl in ev.flags:
+                if isinstance(fl, SlurRelation | ExtendedTrillRelation):
+                    if (
+                        fl.role is not EndpointRole.START
+                        and fl.label in active_removed
+                    ):
+                        continue
+                    fls.append(
+                        replace(
+                            fl,
+                            label=map_l(
+                                fl.label,
+                                is_start=fl.role is EndpointRole.START,
+                            ),
+                        )
+                    )
+                elif isinstance(fl, TremoloRelation):
+                    if (
+                        fl.role is TremoloRole.TWO_END
+                        and fl.label in active_removed
+                    ):
+                        continue
+                    fls.append(
+                        replace(
+                            fl,
+                            label=map_l(
+                                fl.label,
+                                is_start=fl.role is TremoloRole.TWO_START,
+                            ),
+                        )
+                    )
+                elif isinstance(fl, ArpeggioRelation):
+                    fls.append(
+                        replace(fl, label=map_l(fl.label, is_start=True))
+                    )
+                else:
+                    fls.append(fl)
+            return replace(ev, duration=dur, pitches=ps, flags=tuple(fls))
+        if isinstance(ev, Tuplet):
+            its = tuple(
+                cast("TupletItem", r)
+                for it in ev.items
+                if (r := rw_ev(it)) is not None
+            )
+            return replace(ev, items=its)
+        if isinstance(
+            ev, HairpinStart | OttavaStart | DashesStart | LineStart
+        ) or (
+            isinstance(ev, PedalLine) and ev.action is PedalAction.LINE_START
+        ):
+            return replace(ev, label=map_l(ev.label, is_start=True))
+        if isinstance(
+            ev,
+            HairpinEnd | OttavaEnd | DashesEnd | LineEnd | TrillEnd | PedalLine,
+        ):
+            if ev.label in active_removed:
+                return None
+            return replace(ev, label=map_l(ev.label, is_start=False))
+        return ev
+
+    return tuple(
+        replace(
+            blk,
+            voices=tuple(
+                replace(
+                    vl,
+                    events=tuple(
+                        cast("Event", r)
+                        for e in vl.events
+                        if (r := rw_ev(e)) is not None
+                    ),
+                )
+                for vl in blk.voices
+            ),
+        )
+        for blk in blocks
+    )
+
+
+def _prune_subrun_open_tails_across_systems(  # noqa: C901, PLR0911
+    built_run: list[tuple[int, SystemDocument, tuple[int, ...]]],
+) -> list[tuple[int, SystemDocument, tuple[int, ...]]] | None:
+    """Strip spanners left open at the end of ``built_run`` from any system."""
+    cur = list(built_run)
+    for _ in range(4):
+        if not cur:
+            return None
+        final_open = carry_out(cur[-1][1]).open
+        if not final_open:
+            return cur
+        dangling_keys = {(op.kind, op.start) for op in final_open}
+        next_cur: list[tuple[int, SystemDocument, tuple[int, ...]]] = []
+        prev_sys: SystemDocument | None = None
+        for sys_pos, (c_idx, doc, locs) in enumerate(cur, start=1):
+            if prev_sys is None:
+                rebound = doc
+            else:
+                kp, mp, cp = header_state_after(prev_sys)
+                cout_p = carry_out(prev_sys)
+                new_by_key = {
+                    (op.kind, op.start): op.label for op in cout_p.open
+                }
+                c_map = {
+                    old_op.label: new_by_key[(old_op.kind, old_op.start)]
+                    for old_op in doc.carry_in.open
+                    if (old_op.kind, old_op.start) in new_by_key
+                }
+                removed_c = frozenset(
+                    old_op.label
+                    for old_op in doc.carry_in.open
+                    if (old_op.kind, old_op.start) not in new_by_key
+                )
+                shift = max((op.label for op in cout_p.open), default=0) + 10
+                remapped_blks = _remap_carried_labels_in_blocks(
+                    doc.blocks, c_map, removed_c, shift
+                )
+                rebound = replace(
+                    doc,
+                    key=kp,
+                    time=mp,
+                    clefs=cp,
+                    carry=cout_p.accidental_scope,
+                    system=sys_pos,
+                    carry_in=cout_p,
+                    blocks=remapped_blks,
+                )
+            try:
+                rebound = _renumber_local_relations(rebound)
+            except TextScoreError, ValueError:
+                return None
+            if validate_document(rebound):
+                return None
+            cin_keys = {(op.kind, op.start) for op in rebound.carry_in.open}
+            local_dangling = frozenset(
+                op.label
+                for op in carry_out(rebound).open
+                if (op.kind, op.start) in dangling_keys
+                and (op.kind, op.start) not in cin_keys
+            )
+            if local_dangling:
+                stripped_blks = tuple(
+                    replace(
+                        blk,
+                        options=tuple(
+                            o
+                            for o in blk.options
+                            if not isinstance(o, ToOption)
+                        ),
+                        voices=tuple(
+                            replace(
+                                vl,
+                                events=tuple(
+                                    cast("Event", rew)
+                                    for ev in vl.events
+                                    if (
+                                        rew := _strip_open_starts_in_event(
+                                            ev, local_dangling
+                                        )
+                                    )
+                                    is not None
+                                ),
+                            )
+                            for vl in blk.voices
+                        ),
+                    )
+                    for blk in rebound.blocks
+                )
+                try:
+                    rebound = _renumber_local_relations(
+                        replace(rebound, blocks=stripped_blks)
+                    )
+                except TextScoreError, ValueError:
+                    return None
+                if validate_document(rebound):
+                    return None
+            next_cur.append((c_idx, rebound, locs))
+            prev_sys = rebound
+        cur = next_cur
+    return cur if not carry_out(cur[-1][1]).open else None
+
+
+def split_segment_around_review_markers(  # noqa: C901, PLR0912, PLR0915
+    seg: Sequence[tuple[int, SystemDocument]],
+) -> list[list[tuple[int, SystemDocument, tuple[int, ...]]]]:
+    """Split ``seg`` at review-marked bars into clean multi-system sub-runs."""
+    if not seg:
+        return []
+    first_doc = seg[0][1]
+    cur_key = first_doc.key
+    cur_meter = first_doc.time
+    c1, c2 = first_doc.clefs
+    cur_carry = first_doc.carry
+    doc_by_c: dict[int, SystemDocument] = dict(seg)
+
+    runs: list[
+        list[
+            tuple[
+                int,
+                int,
+                MeasureBlock,
+                tuple[int, Meter, tuple[Clef, Clef], CarryMode],
+            ]
+        ]
+    ] = []
+    cur_run: list[
+        tuple[
+            int,
+            int,
+            MeasureBlock,
+            tuple[int, Meter, tuple[Clef, Clef], CarryMode],
+        ]
+    ] = []
+
+    for c_idx, doc in seg:
+        for loc_i, blk in enumerate(doc.blocks, start=1):
+            state_before = (cur_key, cur_meter, (c1, c2), cur_carry)
+            for opt in blk.options:
+                if isinstance(opt, KeyOption):
+                    cur_key = opt.fifths
+                elif isinstance(opt, TimeOption):
+                    cur_meter = opt.meter
+            for vl in blk.voices:
+                for ev in vl.events:
+                    if isinstance(ev, ClefChange):
+                        if vl.staff == 1:
+                            c1 = ev.clef
+                        else:
+                            c2 = ev.clef
+
+            if _block_has_review_marker(blk):
+                if cur_run:
+                    runs.append(cur_run)
+                    cur_run = []
+                continue
+            if not cur_run and any(
+                isinstance(o, FromOption) for o in blk.options
+            ):
+                continue
+            cur_run.append((c_idx, loc_i, blk, state_before))
+    if cur_run:
+        runs.append(cur_run)
+
+    out_subsegs: list[list[tuple[int, SystemDocument, tuple[int, ...]]]] = []
+    for run in runs:
+        items = list(run)
+        while items and any(
+            isinstance(o, ToOption) for o in items[-1][2].options
+        ):
+            items.pop()
+        if not items:
+            continue
+        # Group consecutive items by source system c_idx
+        grouped: list[
+            tuple[
+                int,
+                list[
+                    tuple[
+                        int,
+                        MeasureBlock,
+                        tuple[int, Meter, tuple[Clef, Clef], CarryMode],
+                    ]
+                ],
+            ]
+        ] = []
+        for c_idx, loc_i, blk, st_b in items:
+            if grouped and grouped[-1][0] == c_idx:
+                grouped[-1][1].append((loc_i, blk, st_b))
+            else:
+                grouped.append((c_idx, [(loc_i, blk, st_b)]))
+
+        built_run: list[tuple[int, SystemDocument, tuple[int, ...]]] = []
+        prev_doc: SystemDocument | None = None
+        run_ok = True
+        for sys_pos, (c_idx, g_items) in enumerate(grouped, start=1):
+            loc_indices = tuple(li for li, _, _ in g_items)
+            blks = [b for _, b, _ in g_items]
+            kept_headings = (
+                doc_by_c[c_idx].headings if loc_indices[0] == 1 else ()
+            )
+            if prev_doc is None:
+                key0, meter0, clefs0, carry0 = g_items[0][2]
+                orig_d0 = doc_by_c[c_idx]
+                rem_0 = _open_labels_entering_block(orig_d0, loc_indices[0] - 1)
+                blks_0 = _strip_subrun_boundary_beams(
+                    _remap_carried_labels_in_blocks(blks, {}, rem_0, 0),
+                    strip_left=True,
+                    strip_right=(loc_indices[-1] < len(orig_d0.blocks)),
+                )
+                cin = CarryState(
+                    blks_0[0].number, Fraction(0), (), carry0, (), ()
+                )
+                cand_sys = SystemDocument(
+                    key0,
+                    meter0,
+                    clefs0,
+                    carry0,
+                    1,
+                    sys_pos,
+                    cin,
+                    kept_headings,
+                    tuple(blks_0),
+                )
+            else:
+                key_p, meter_p, clefs_p = header_state_after(prev_doc)
+                cout_p = carry_out(prev_doc)
+                orig_d_cur = doc_by_c[c_idx]
+                orig_cin_open = orig_d_cur.carry_in.open
+                new_by_key = {
+                    (op.kind, op.start): op.label for op in cout_p.open
+                }
+                c_map = {
+                    old_op.label: new_by_key[(old_op.kind, old_op.start)]
+                    for old_op in orig_cin_open
+                    if (old_op.kind, old_op.start) in new_by_key
+                }
+                rem_c = frozenset(
+                    old_op.label
+                    for old_op in orig_cin_open
+                    if (old_op.kind, old_op.start) not in new_by_key
+                )
+                shift = max((op.label for op in cout_p.open), default=0) + 10
+                remapped_blks = tuple(
+                    _strip_subrun_boundary_beams(
+                        _remap_carried_labels_in_blocks(
+                            blks, c_map, rem_c, shift
+                        ),
+                        strip_left=False,
+                        strip_right=(loc_indices[-1] < len(orig_d_cur.blocks)),
+                    )
+                )
+                cand_sys = SystemDocument(
+                    key_p,
+                    meter_p,
+                    clefs_p,
+                    cout_p.accidental_scope,
+                    1,
+                    sys_pos,
+                    cout_p,
+                    kept_headings,
+                    remapped_blks,
+                )
+            try:
+                norm_sys = _renumber_local_relations(cand_sys)
+            except TextScoreError, ValueError:
+                run_ok = False
+                break
+            if validate_document(norm_sys):
+                run_ok = False
+                break
+            built_run.append((c_idx, norm_sys, loc_indices))
+            prev_doc = norm_sys
+
+        if run_ok and built_run:
+            pruned_run = _prune_subrun_open_tails_across_systems(built_run)
+            if pruned_run:
+                out_subsegs.append(pruned_run)
+    return out_subsegs

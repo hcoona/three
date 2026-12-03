@@ -17,7 +17,7 @@ from __future__ import annotations
 import copy
 import math
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -733,6 +733,12 @@ class SystemCropAssemblyResult:
     pred_measure_systems: tuple[int, ...]
     pred_measure_raw_conf: tuple[float, ...]
     error_reasons: dict[int, str]
+    pred_measure_local_indices: tuple[tuple[int, int], ...] = ()
+    review_slots_by_crop: dict[int, tuple[int, ...]] = field(
+        default_factory=dict
+    )
+    crop_total_bars: dict[int, int] = field(default_factory=dict)
+    crop_starts_mid_measure: frozenset[int] = frozenset()
 
 
 def concat_system_predictions(  # noqa: C901, PLR0912, PLR0915

@@ -447,7 +447,8 @@ def _make_arm_a_score_recorder(  # noqa: PLR0913
             if tok is not None and eos_list:
                 g_len = int(input_ids.shape[-1]) - prompt_len
                 if (
-                    g_len + carry_measure_tokens > max_measure_tokens
+                    g_len <= max_system_tokens
+                    and g_len + carry_measure_tokens > max_measure_tokens
                     and g_len % 16 == 0
                 ):
                     rows = input_ids[:, prompt_len:].cpu().tolist()
@@ -607,10 +608,12 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
         max_measure_tokens=max_measure_tokens,
         max_system_tokens=max_system_tokens,
     )
+    eff_cap = min(max_new_tokens, max_system_tokens)
+    lookahead_extra = 4 if max_new_tokens >= max_system_tokens else 0
     with torch.inference_mode():
         gen = model.generate(
             **inputs,
-            max_new_tokens=min(max_new_tokens, max_system_tokens),
+            max_new_tokens=eff_cap + lookahead_extra,
             num_beams=num_beams,
             num_return_sequences=num_beams,
             do_sample=False,
@@ -639,28 +642,43 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
         hit_eos = False
         for step_i, tid in enumerate(seq_ids):
             lp = step_lps[step_i] if step_i < len(step_lps) else 0.0
-            if math.isfinite(lp):
-                total_lp += lp
             if tid in eos_set:
                 hit_eos = True
-                if pieces and (rem := inc_dec.flush_remainder()):
+                if not capped and math.isfinite(lp):
+                    total_lp += lp
+                if not capped and pieces and (rem := inc_dec.flush_remainder()):
                     pieces[-1] += rem
-                if not mb.can_end(max_measure_tokens):
+                if not capped and not mb.can_end(max_measure_tokens):
                     capped = True
                 break
             if tid == pad_id and step_i > 0:
                 continue
             piece = inc_dec.push(tid)
-            pieces.append(piece)
-            if len(pieces) > max_system_tokens or not mb.advance(
-                piece, len(pieces), max_measure_tokens
-            ):
-                capped = True
-                break
+            if not capped:
+                next_len = len(pieces) + 1
+                if next_len > eff_cap:
+                    capped = True
+                    pieces.append(piece)
+                    if not lookahead_extra:
+                        break
+                elif not mb.advance(piece, next_len, max_measure_tokens):
+                    if math.isfinite(lp):
+                        total_lp += lp
+                    capped = True
+                    pieces.append(piece)
+                    break
+                else:
+                    if math.isfinite(lp):
+                        total_lp += lp
+                    pieces.append(piece)
+            else:
+                pieces.append(piece)
+                if len(pieces) >= eff_cap + lookahead_extra:
+                    break
         if not hit_eos:
-            if pieces and (rem := inc_dec.flush_remainder()):
+            if not capped and pieces and (rem := inc_dec.flush_remainder()):
                 pieces[-1] += rem
-            if len(pieces) >= min(max_new_tokens, max_system_tokens):
+            if len(pieces) >= eff_cap:
                 capped = True
         if zero_shot_e0 and pieces and not capped:
             cleaned = _strip_markdown_fences("".join(pieces))
@@ -687,7 +705,7 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
     return candidates
 
 
-def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
+def _generate_arm_b_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
     model: Any,  # noqa: ANN401
     tokenizer: TextScore2DomainTokenizer,
     crop: Image.Image,
@@ -788,7 +806,11 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
                         piece_str, next_step, max_measure_tokens
                     ):
                         cap_pruned.append(
-                            BeamCandidate(new_score, (), length_capped=True)
+                            BeamCandidate(
+                                new_score,
+                                (*ids, int(tid))[len(prefix_ids) :],
+                                length_capped=True,
+                            )
                         )
                         continue
                     if kept < beam_width:
@@ -806,9 +828,39 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0913, PLR0915
                 not active or completed[-1].raw_logprob >= active[0][2]
             ):
                 break
-    return sorted([*completed, *cap_pruned[:1]], key=lambda c: -c.raw_logprob)[
-        : max(1, beam_width)
-    ]
+        cap_pruned.sort(key=lambda c: -c.raw_logprob)
+        top_out = sorted(
+            [*completed, *cap_pruned[:1]], key=lambda c: -c.raw_logprob
+        )[: max(1, beam_width)]
+        for idx_c, top_c in enumerate(top_out):
+            if not top_c.length_capped:
+                continue
+            top_toks = tuple(top_c.tokens)  # type: ignore[arg-type]
+            if len(top_toks) != max_system_tokens + 1:
+                continue
+            ext_ids = [*prefix_ids, *(int(x) for x in top_toks)]
+            max_dec = int(getattr(model.decoder, "max_seq_len", 4096))
+            mem_1 = memory[:1]
+            for _ in range(3):
+                if len(ext_ids) >= max_dec:
+                    break
+                st_t = torch.tensor([ext_ids], dtype=torch.long, device=device)
+                lg_1 = model.decoder(st_t, mem_1)[0, -1, :].float()
+                nxt = int(torch.argmax(lg_1).item())
+                if nxt in (
+                    tokenizer.eos_token_id,
+                    tokenizer.bos_token_id,
+                    tokenizer.prompt_sep_token_id,
+                    tokenizer.pad_token_id,
+                ):
+                    break
+                ext_ids.append(nxt)
+            top_out[idx_c] = BeamCandidate(
+                top_c.raw_logprob,
+                tuple(ext_ids[len(prefix_ids) :]),
+                length_capped=True,
+            )
+    return top_out
 
 
 def _eval_arm_a_val_loss(  # noqa: PLR0913
@@ -1607,6 +1659,7 @@ def _run_infer_recognizer(  # noqa: C901, PLR0915
             resume_after_gap=bool(cfg.get("resume_after_gap", False)),
             max_measure_tokens=max_meas,
             max_system_tokens=max_sys,
+            salvage_measures=bool(cfg.get("salvage_measures", False)),
         )
         tail_units = (
             list(range(len(coords))) if per_system_hb else pages_in_piece

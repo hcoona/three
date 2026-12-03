@@ -450,6 +450,11 @@ def _add_w8_subparsers(sub: Any) -> None:  # noqa: ANN401, PLR0915
         "--max-system-tokens", type=_positive_int, default=W8_MAX_SYSTEM_TOKENS
     )
     w8_ev.add_argument("--num-beams", type=int, choices=(1, 2, 3), default=3)
+    w8_ev.add_argument(
+        "--salvage-measures",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+    )
     w8_ev.add_argument("--purpose", type=str, default="w8_traindev_eval")
 
     w8_pre = sub.add_parser(
@@ -750,6 +755,7 @@ def _run_w8_command(  # noqa: PLR0911
             max_measure_tokens=args.max_measure_tokens,
             max_system_tokens=args.max_system_tokens,
             num_beams=args.num_beams,
+            salvage_measures=args.salvage_measures,
             purpose=args.purpose,
         )
     if args.command == "preregister-w8-pilot-final":

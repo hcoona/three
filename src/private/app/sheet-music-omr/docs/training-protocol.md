@@ -1171,6 +1171,28 @@ duration_valid + 0.15 * clean_eos + 0.30 * (1 - d_norm)`) gated
            strictly against its SFT parent on `4`-fold `TRAIN_DEV` (`no W2
 category regression` as defined below and improved valid-system / L1
            / second-reader metrics).
+        5. **Intra-system measure-level `?(R)[candidates]` salvage ablation
+           (`--salvage-measures`, `#1499` / `#1500`):** after completing the
+           unsalvaged `TRAIN_DEV` flywheel matrix above, when a whole-system
+           beam candidate fails syntax or measure-duration validation on
+           individual measures while `>= 1` sibling review-free measure in the
+           same system validates cleanly within `max_measure_tokens`, opt-in
+           `--salvage-measures` preserves the validated measures and wraps only
+           the failed measure(s) in `?(R)["cand1", ...]` timed review markers
+           carrying deduplicated cross-beam candidate readings
+           (`AssemblyStatus.NEEDS_PERSON`, keeping whole-score `Complete`
+           delivery blocked and `to_musicxml` strict by assembling contiguous
+           review-free measure sub-runs for MusicXML scoring and blind
+           `draft.musicxml` alignment while pinning surviving bar slots so `?(R)`
+           measures remain unaligned `insbar`-penalized against gold and
+           excluded from `primary_aligned` in two-reader routing, reporting
+           `fully_clean_systems`, `salvaged_review_systems`, and
+           `review_marked_measures`); strictly gated on `4`-fold `TRAIN_DEV`
+           against a `1:1` matched unsalvaged evaluation of the identical Arm A
+           and Arm B checkpoints and decoding parameters (comparing
+           `fully_clean_systems`, converged zero-error L1 measures, and `20%`
+           second-reader recall with `passes_g2 == True`) before any
+           `"W8-pilot-final"` pre-registration.
 3. **Bounds, pre-registered `"W8-pilot-final"` `TEST` gate and cleanup:**
     - **Ledger & disk bounds:** every W8 start acquires `.w8-disk.lock`, shared
       `.w8-run-ledger.jsonl.lock` (used identically by `reserve_w8_run`,

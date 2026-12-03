@@ -76,7 +76,8 @@ for when a grant is needed and how it ends.
   (W8) and [#1499](https://github.com/hcoona/three/issues/1499) (W7), under
   [#686 design and privacy bounds](#design-and-plan-sheet-music-recognition).
   Provision the isolated CUDA-accelerated W8 GPU runtime, execute the W8
-  flywheel, silver-gating, and verifiable-RL `TRAIN_DEV` evaluations, and (if
+  flywheel, silver-gating, verifiable-RL, and measure-level review-salvage
+  `TRAIN_DEV` evaluations, and (if
   passing the protocol's `TRAIN_DEV` improvement gate) execute one
   pre-registered `"W8-pilot-final"` `TEST` pass on local RTX 4090 (`24 GiB`).
 - **Bounds:** accept

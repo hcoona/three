@@ -19,12 +19,17 @@ from sheet_music_omr.assembly import (
     validate_system_prefix,
 )
 from sheet_music_omr.diagnostics import TextScoreError
-from sheet_music_omr.edition import rebase_segment_to_origin
+from sheet_music_omr.edition import (
+    rebase_segment_to_origin,
+    salvage_system_measures,
+)
 from sheet_music_omr.model import SystemDocument
 from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import carry_out, validate_document
 from sheet_music_omr.timeline import build_timeline
-from sheet_music_omr.training.models import TextScore2DomainTokenizer
+from sheet_music_omr.training.models import (
+    TextScore2DomainTokenizer,
+)
 from sheet_music_omr.writer import write_carry_state, write_document
 
 if TYPE_CHECKING:
@@ -338,6 +343,163 @@ def _evaluate_beam(  # noqa: PLR0911, PLR0913
     )
 
 
+def _raw_candidate_for_salvage(  # noqa: C901, PLR0912, PLR0915
+    candidate: BeamCandidate,
+    carry_measure_tokens: int,
+    *,
+    max_measure_tokens: int,
+    max_system_tokens: int,
+) -> tuple[str, frozenset[int], dict[int, int]] | None:
+    """Decode tokens and attribute token-budget overflows per measure slot."""
+    tok = TextScore2DomainTokenizer()
+    dec = codecs.getincrementaldecoder("utf-8")(errors="ignore")
+    pieces: list[str] = []
+    over_cap: set[int] = set()
+    slot_counts: dict[int, int] = {}
+
+    # Character-exact scanner matching _MeasureBudget boundary charging
+    cur_slot = -1
+    in_measure = False
+    line_start = True
+    pending: tuple[int, ...] = ()
+    saw_space = False
+    count = 0
+    last_charged = 0
+    steps = 0
+
+    overflow_seen = False
+    clean_overflow_boundary = False
+    overflow_buf = ""
+    line_start_at_cap = True
+    prefix_at_cap = ""
+
+    def _charge(st: int) -> None:
+        nonlocal count, last_charged
+        if not in_measure or last_charged == st:
+            return
+        last_charged = st
+        count += 1
+        if cur_slot >= 0:
+            slot_counts[cur_slot] = count
+            if count > max_measure_tokens:
+                over_cap.add(cur_slot)
+
+    def _feed_salvage_token(t: Token) -> bool:  # noqa: C901, PLR0912, PLR0915
+        """Process one token; return False once overflow boundary is known."""
+        nonlocal cur_slot, in_measure, line_start, pending, saw_space
+        nonlocal count, last_charged, steps
+        nonlocal overflow_seen, clean_overflow_boundary, overflow_buf
+        nonlocal line_start_at_cap, prefix_at_cap
+
+        steps += 1
+        control_tok = False
+        if isinstance(t, int):
+            raw = tok.token_bytes(t)
+            control_tok = not raw
+            piece = dec.decode(raw)
+        else:
+            piece = dec.decode(b"", final=True) + t
+
+        if steps > max_system_tokens:
+            if not overflow_seen:
+                overflow_seen = True
+                line_start_at_cap = line_start or bool(pending)
+                prefix_at_cap = ("m " if saw_space else "m") if pending else ""
+            overflow_buf += piece
+            probe = prefix_at_cap + overflow_buf
+            req = "m " if line_start_at_cap else "\nm "
+            if len(probe) > len(req) and probe.startswith(req):
+                clean_overflow_boundary = probe[len(req)] in "123456789"
+                return False
+            partials = (
+                ("", "m", "m ")
+                if line_start_at_cap
+                else ("", "\n", "\nm", "\nm ")
+            )
+            return probe in partials and steps < max_system_tokens + 4
+
+        pieces.append(piece)
+        if control_tok:
+            return True
+        if not piece:
+            if pending:
+                pending = (*pending, steps)
+            else:
+                _charge(steps)
+        for ch in piece:
+            if pending:
+                if not saw_space and ch == " ":
+                    pending = (*pending, steps)
+                    saw_space = True
+                    continue
+                if saw_space and ch in "123456789":
+                    cur_slot += 1
+                    count = carry_measure_tokens if not in_measure else 0
+                    in_measure = True
+                    last_charged = 0
+                for mk in pending:
+                    _charge(mk)
+                pending = ()
+                saw_space = False
+            elif line_start and ch == "m":
+                pending = (steps,)
+                saw_space = False
+                line_start = False
+                continue
+            _charge(steps)
+            line_start = ch == "\n"
+        return True
+
+    if callable(candidate.tokens):
+        cb_steps = 0
+
+        def _cap_cb(t: Token) -> bool:
+            nonlocal cb_steps
+            cb_steps += 1
+            if not _feed_salvage_token(t):
+                raise _LengthCapError
+            return True
+
+        try:
+            for y_idx, t in enumerate(
+                candidate.tokens(max_system_tokens, _cap_cb)
+            ):
+                if y_idx < cb_steps:
+                    continue
+                if not _feed_salvage_token(t):
+                    break
+        except _LengthCapError, Exception:  # noqa: BLE001, S110
+            pass
+    else:
+        for t in candidate.tokens:
+            if not _feed_salvage_token(t):
+                break
+
+    if steps == 0:
+        return None
+    if not overflow_seen:
+        pieces.append(dec.decode(b"", final=True))
+    out = "".join(pieces)
+    if overflow_seen:
+        if clean_overflow_boundary:
+            if prefix_at_cap and out.endswith(prefix_at_cap):
+                out = out[: -len(prefix_at_cap)]
+        else:
+            for mk in pending:
+                _charge(mk)
+            if cur_slot < 0:
+                return None
+            over_cap.add(cur_slot)
+    else:
+        for mk in pending:
+            _charge(mk)
+        if cur_slot >= 0 and candidate.length_capped and not over_cap:
+            over_cap.add(cur_slot)
+    if not out.strip():
+        return None
+    return out, frozenset(over_cap), slot_counts
+
+
 def decode_system_constrained(  # noqa: PLR0913
     candidates: Iterable[BeamCandidate],
     prior_systems: Sequence[SystemDocument] = (),
@@ -347,6 +509,7 @@ def decode_system_constrained(  # noqa: PLR0913
     carry_measure_tokens: int = 0,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    salvage_measures: bool = False,
 ) -> SystemDecodeResult:
     """Try three beams in score order and accept the first valid one."""
     if not 0 <= carry_measure_tokens <= max_measure_tokens:
@@ -356,8 +519,9 @@ def decode_system_constrained(  # noqa: PLR0913
     if any(not math.isfinite(c.raw_logprob) for c in ranked):
         msg = "candidate log probabilities must be finite"
         raise ValueError(msg)
+    top_ranked = sorted(ranked, key=lambda c: -c.raw_logprob)[:BEAM_SIZE]
     rejections: list[BeamRejection] = []
-    for candidate in sorted(ranked, key=lambda c: -c.raw_logprob)[:BEAM_SIZE]:
+    for candidate in top_ranked:
         result = _evaluate_beam(
             candidate,
             prior_systems,
@@ -371,6 +535,44 @@ def decode_system_constrained(  # noqa: PLR0913
             rejections.append(result)
         else:
             return replace(result, rejections=tuple(rejections))
+    if salvage_measures and top_ranked:
+        raw_triples = [
+            tr
+            for c in top_ranked
+            if (
+                tr := _raw_candidate_for_salvage(
+                    c,
+                    carry_measure_tokens,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                )
+            )
+            is not None
+        ]
+        salvaged = salvage_system_measures(
+            [txt for txt, _, _ in raw_triples],
+            prior_systems,
+            expected_page_system=expected_page_system,
+            is_final_system=is_final_system,
+            over_cap_slots_by_beam=[oc for _, oc, _ in raw_triples],
+            slot_token_counts_by_beam=[sc for _, _, sc in raw_triples],
+        )
+        if salvaged is not None:
+            s_doc, s_txt, carry_toks_out = salvaged
+            return SystemDecodeResult(
+                valid=True,
+                document=s_doc,
+                text=s_txt,
+                raw_logprob=top_ranked[0].raw_logprob,
+                needs_person=True,
+                carry_out_text=write_carry_state(carry_out(s_doc)),
+                carry_measure_tokens=(
+                    0
+                    if build_timeline(s_doc).frames[-1].owns_end
+                    else carry_toks_out
+                ),
+                rejections=tuple(rejections),
+            )
     first = rejections[0] if rejections else None
     return SystemDecodeResult(
         valid=False,
@@ -554,13 +756,15 @@ def _decode_segment_step(  # noqa: PLR0913
     max_attempts: int = BEAM_SIZE,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    salvage_measures: bool = False,
 ) -> SystemDecodeResult:
     ranked = list(candidates)
     if any(not math.isfinite(c.raw_logprob) for c in ranked):
         msg = "candidate log probabilities must be finite"
         raise ValueError(msg)
+    top_ranked = sorted(ranked, key=lambda c: -c.raw_logprob)[:max_attempts]
     rejections: list[BeamRejection] = []
-    for cand in sorted(ranked, key=lambda c: -c.raw_logprob)[:max_attempts]:
+    for cand in top_ranked:
         res = _evaluate_segment_beam(
             cand,
             segment_systems,
@@ -575,6 +779,45 @@ def _decode_segment_step(  # noqa: PLR0913
             rejections.append(res)
         else:
             return replace(res, rejections=tuple(rejections))
+    if salvage_measures and top_ranked:
+        raw_triples = [
+            tr
+            for c in top_ranked
+            if (
+                tr := _raw_candidate_for_salvage(
+                    c,
+                    carry_measure_tokens,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                )
+            )
+            is not None
+        ]
+        salvaged = salvage_system_measures(
+            [txt for txt, _, _ in raw_triples],
+            segment_systems,
+            expected_page_system=expected_page_system,
+            is_final_system=is_final_system,
+            allow_self_header_restamp=allow_self_header_restamp,
+            over_cap_slots_by_beam=[oc for _, oc, _ in raw_triples],
+            slot_token_counts_by_beam=[sc for _, _, sc in raw_triples],
+        )
+        if salvaged is not None:
+            s_doc, s_txt, carry_toks_out = salvaged
+            return SystemDecodeResult(
+                valid=True,
+                document=s_doc,
+                text=s_txt,
+                raw_logprob=top_ranked[0].raw_logprob,
+                needs_person=True,
+                carry_out_text=write_carry_state(carry_out(s_doc)),
+                carry_measure_tokens=(
+                    0
+                    if build_timeline(s_doc).frames[-1].owns_end
+                    else carry_toks_out
+                ),
+                rejections=tuple(rejections),
+            )
     first = rejections[0] if rejections else None
     return SystemDecodeResult(
         valid=False,
@@ -584,12 +827,13 @@ def _decode_segment_step(  # noqa: PLR0913
     )
 
 
-def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
+def _decode_piece_resumed(  # noqa: C901, PLR0912, PLR0915
     page_systems: Sequence[tuple[int, int]],
     generate: _BudgetedGenerator,
     *,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    salvage_measures: bool = False,
 ) -> PieceDecodeResult:
     results: list[SystemDecodeResult] = []
     seg_docs: list[SystemDocument] = []
@@ -611,6 +855,7 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 carry_measure_tokens=carry_tokens,
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
+                salvage_measures=salvage_measures,
             )
             if res.valid and res.document is not None:
                 seg_docs.append(res.document)
@@ -637,6 +882,7 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 carry_measure_tokens=0,
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
+                salvage_measures=salvage_measures,
             )
             if res0.valid and res0.document is not None:
                 seg_docs = [res0.document]
@@ -654,6 +900,8 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
 
         # Resuming after abstained system(s) within <= 3 total attempts
         res_try: SystemDecodeResult | None = None
+        cands_1: tuple[BeamCandidate, ...] = ()
+        cands_2: tuple[BeamCandidate, ...] = ()
         remaining = BEAM_SIZE
         if last_header is not None:
             p1_budget = max(1, BEAM_SIZE - 1)
@@ -673,6 +921,7 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 max_attempts=p1_budget,
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
+                salvage_measures=False,
             )
             remaining -= max(1, len(cands_1))
         if (res_try is None or not res_try.valid) and remaining > 0:
@@ -688,6 +937,7 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                 max_attempts=remaining,
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
+                salvage_measures=False,
             )
             if res_fb.valid or res_try is None:
                 prior_rejs = res_try.rejections if res_try is not None else ()
@@ -699,6 +949,26 @@ def _decode_piece_resumed(  # noqa: PLR0912, PLR0915
                     res_try,
                     rejections=(*res_try.rejections, *res_fb.rejections),
                 )
+        if (
+            salvage_measures
+            and (res_try is None or not res_try.valid)
+            and (cands_1 or cands_2)
+        ):
+            res_salv = _decode_segment_step(
+                (*cands_1, *cands_2),
+                (),
+                expected_page_system=coords,
+                is_final_system=is_final,
+                carry_measure_tokens=0,
+                allow_self_header_restamp=True,
+                max_attempts=BEAM_SIZE,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
+                salvage_measures=True,
+            )
+            if res_salv.valid:
+                prior_rejs = res_try.rejections if res_try is not None else ()
+                res_try = replace(res_salv, rejections=prior_rejs)
         assert res_try is not None  # noqa: S101
         if res_try.valid and res_try.document is not None:
             seg_id += 1
@@ -731,6 +1001,7 @@ def decode_piece_systems_blind(  # noqa: PLR0913
     resume_after_gap: bool = False,
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
+    salvage_measures: bool = False,
 ) -> PieceDecodeResult:
     """Decode in order, passing the zero-based index and open-measure budget.
 
@@ -767,6 +1038,7 @@ def decode_piece_systems_blind(  # noqa: PLR0913
             generate,
             max_measure_tokens=max_measure_tokens,
             max_system_tokens=max_system_tokens,
+            salvage_measures=salvage_measures,
         )
     for i, coords in enumerate(page_systems):
         if results and not results[-1].valid:
@@ -791,6 +1063,7 @@ def decode_piece_systems_blind(  # noqa: PLR0913
             carry_measure_tokens=carry_tokens,
             max_measure_tokens=max_measure_tokens,
             max_system_tokens=max_system_tokens,
+            salvage_measures=salvage_measures,
         )
         results.append(result)
         if result.document is not None:
