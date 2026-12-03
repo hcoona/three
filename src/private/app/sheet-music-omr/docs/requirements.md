@@ -668,7 +668,9 @@ blocking whole-score `Complete` delivery under
 and keeping `to_musicxml` strict under
 [OMR-REQ-006](#omr-req-006-explicit-failure) by
 assembling only review-free measure sub-runs for candidate MusicXML scoring and
-blind `draft.musicxml` window alignment while pinning surviving bar slots so
+blind `draft.musicxml` window alignment — keeping auxiliary `Arm B`
+`MonkeyOCRv2-S` whole-system review-free and routing two-reader flags from
+hole-free primary whole systems first — while pinning surviving bar slots so
 `?(R)` measures remain unaligned `insbar`-penalized against gold and requiring a
 `1:1` matched unsalvaged `TRAIN_DEV` control comparing `fully_clean_systems`,
 zero-error L1, and second-reader recall before any `TEST` pre-registration); (c) evaluate on `4`-fold plate-group-disjoint

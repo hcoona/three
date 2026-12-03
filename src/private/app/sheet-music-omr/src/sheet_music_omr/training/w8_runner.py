@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from PIL import Image
 
+from sheet_music_omr.assembly import review_markers
 from sheet_music_omr.comparison import CONTENT_CATEGORIES
 from sheet_music_omr.evaluation import copista, stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
@@ -1798,15 +1799,16 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             reuse_armb_eval_dir / "logs" / "raw-system-predictions.json"
         )
         prev_salvage = _strict_report_bool(prev_ev, "salvage_measures")
-        prev_tuplet = _strict_report_bool(prev_ev, "implicit_tuplet_recovery")
+        prev_armb_salvage = _strict_report_bool(
+            prev_ev, "armb_salvage_measures", default=prev_salvage
+        )
         if (
             sha256_file(prev_raw_p)
             != prev_ev.get("raw_system_predictions_sha256")
             or prev_ev.get("max_measure_tokens") != max_measure_tokens
             or prev_ev.get("max_system_tokens") != max_system_tokens
             or prev_ev.get("num_beams") != num_beams
-            or prev_salvage != salvage_measures
-            or prev_tuplet != salvage_measures
+            or prev_armb_salvage
         ):
             msg = "reused Arm B predictions drifted or used different settings"
             raise StopConditionError(msg)
@@ -1923,7 +1925,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     max_measure_tokens=max_measure_tokens,
                     max_system_tokens=max_system_tokens,
                     num_beams=num_beams,
-                    salvage_measures=salvage_measures,
+                    salvage_measures=False,
                     tiny_fixture=tiny_fixture,
                     namespace_prefix=namespace_prefix,
                 )
@@ -1969,11 +1971,12 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 assemblies_by_arm[arm_key] = {}
                 raw_scores_by_arm[arm_key] = {}
                 loc_maps_by_arm[arm_key] = {}
+                allow_rev = salvage_measures and arm_key.startswith("arma")
                 for gid in sorted(draft_xml_by_gid):
                     asm, r_sc, lmap = system_results_to_segmented_assembly(
                         coords_by_gid.get(gid, []),
                         sys_map[gid],
-                        allow_review_markers=salvage_measures,
+                        allow_review_markers=allow_rev,
                     )
                     assemblies_by_arm[arm_key][gid] = asm
                     raw_scores_by_arm[arm_key][gid] = r_sc
@@ -2062,10 +2065,31 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 and "armb_resumed" in raw_sys_by_arm
             )
             if has_both:
+                prim_m_route, prim_al_route = (
+                    _build_clean_primary_blind_for_routing(
+                        raw_sys_by_arm["arma_resumed"],
+                        salvage_assemblies=assemblies_by_arm["arma_resumed"],
+                        coords_by_gid=coords_by_gid,
+                        draft_xml_by_gid=draft_xml_by_gid,
+                        cal_by_gid={
+                            g: cal_arma[_FOLD_BY_GID[g]]
+                            for g in draft_xml_by_gid
+                        },
+                        salvage_blind_measures=blind_measures_by_arm[
+                            "arma_resumed"
+                        ],
+                        salvage_aligned=aligned_draft_by_arm["arma_resumed"],
+                    )
+                    if salvage_measures
+                    else (
+                        blind_measures_by_arm["arma_resumed"],
+                        aligned_draft_by_arm["arma_resumed"],
+                    )
+                )
                 routed_m, union_m = combine_two_reader_blind_measures(
-                    blind_measures_by_arm["arma_resumed"],
+                    prim_m_route,
                     blind_measures_by_arm["armb_resumed"],
-                    primary_aligned=aligned_draft_by_arm["arma_resumed"],
+                    primary_aligned=prim_al_route,
                     complement_aligned=aligned_draft_by_arm["armb_resumed"],
                 )
                 flags_by_arm["multi_routed_arma_then_armb"] = (
@@ -2560,6 +2584,8 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "max_system_tokens": max_system_tokens,
                 "num_beams": num_beams,
                 "salvage_measures": salvage_measures,
+                "armb_salvage_measures": False,
+                "clean_primary_routing": salvage_measures,
                 "implicit_tuplet_recovery": salvage_measures,
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
@@ -2641,6 +2667,80 @@ def _verify_production_refit_matches_recipe(
         raise StopConditionError(msg)
 
 
+def _tainted_post_salvage_crops(
+    sys_list: Sequence[SystemDecodeResult],
+) -> frozenset[int]:
+    tainted: set[int] = set()
+    seg_tainted = False
+    for c_i, sr in enumerate(sys_list):
+        if not sr.valid or sr.preceded_by_gap:
+            seg_tainted = False
+        if sr.valid:
+            own_marker = sr.salvaged or (
+                bool(review_markers(sr.document))
+                if sr.document is not None
+                else sr.needs_person
+            )
+            if own_marker:
+                seg_tainted = True
+            elif seg_tainted:
+                tainted.add(c_i)
+    return frozenset(tainted)
+
+
+def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
+    sys_by_gid: Mapping[str, Sequence[SystemDecodeResult]],
+    *,
+    salvage_assemblies: Mapping[str, SystemCropAssemblyResult],
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    draft_xml_by_gid: Mapping[str, str],
+    cal_by_gid: Mapping[str, Calibrator],
+    salvage_blind_measures: Sequence[stats.BlindDraftMeasure],
+    salvage_aligned: Mapping[str, set[int]],
+) -> tuple[list[stats.BlindDraftMeasure], dict[str, set[int]]]:
+    """Build hole-free primary blind measures for two-reader routing."""
+    salv_map = {(m.gold_id, m.draft_ordinal): m for m in salvage_blind_measures}
+    out_measures: list[stats.BlindDraftMeasure] = []
+    out_aligned: dict[str, set[int]] = {}
+    for gid in sorted(draft_xml_by_gid):
+        sys_list = sys_by_gid[gid]
+        salv_asm = salvage_assemblies[gid]
+        tainted_crops = _tainted_post_salvage_crops(sys_list)
+        clean_asm, _, _ = system_results_to_segmented_assembly(
+            coords_by_gid.get(gid, []),
+            sys_list,
+            allow_review_markers=False,
+        )
+        clean_asm = replace(
+            clean_asm,
+            review_slots_by_crop=salv_asm.review_slots_by_crop,
+            crop_total_bars={
+                **clean_asm.crop_total_bars,
+                **salv_asm.crop_total_bars,
+            },
+            salvaged_crops=clean_asm.salvaged_crops | tainted_crops,
+        )
+        cal_clean = _apply_oof_calibrator(clean_asm, cal_by_gid[gid])
+        _, c_ms, c_ords = rank_blind_draft_windowed(
+            gid,
+            cal_clean,
+            blind_coords=coords_by_gid.get(gid, []),
+            draft_xml=draft_xml_by_gid[gid],
+        )
+        s_ords = salvage_aligned.get(gid, set())
+        out_aligned[gid] = set(c_ords) | set(s_ords)
+        for m in c_ms:
+            if m.draft_ordinal in c_ords or m.draft_ordinal not in s_ords:
+                out_measures.append(m)
+            else:
+                out_measures.append(
+                    replace(
+                        salv_map[(gid, m.draft_ordinal)], salvaged_only=True
+                    )
+                )
+    return out_measures, out_aligned
+
+
 def _strict_report_bool(
     mapping: Mapping[str, Any], key: str, *, default: bool = False
 ) -> bool:
@@ -2683,18 +2783,27 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         raise StopConditionError(msg)
     ev_salvage = _strict_report_bool(ev, "salvage_measures")
     ev_tuplet = _strict_report_bool(ev, "implicit_tuplet_recovery")
-    if ev_salvage != ev_tuplet or (
-        ev_salvage
-        and (
-            ev.get("lineage_verified") is not True
-            or not ev.get("evaluated_armb_checkpoint_sha256")
-            or not (
-                ev.get("parent_comparison_gate")
-                and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
-                    "passes_g2_vs_parent"
-                )
-                and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
-                    "improves_over_parent"
+    ev_armb_salvage = _strict_report_bool(
+        ev, "armb_salvage_measures", default=ev_salvage
+    )
+    ev_clean_routing = _strict_report_bool(ev, "clean_primary_routing")
+    if (
+        ev_salvage != ev_tuplet
+        or ev_armb_salvage
+        or ev_clean_routing != ev_salvage
+        or (
+            ev_salvage
+            and (
+                ev.get("lineage_verified") is not True
+                or not ev.get("evaluated_armb_checkpoint_sha256")
+                or not (
+                    ev.get("parent_comparison_gate")
+                    and cast(
+                        "Mapping[str, Any]", ev["parent_comparison_gate"]
+                    ).get("passes_g2_vs_parent")
+                    and cast(
+                        "Mapping[str, Any]", ev["parent_comparison_gate"]
+                    ).get("improves_over_parent")
                 )
             )
         )
@@ -2761,6 +2870,8 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         "max_system_tokens": int(ev["max_system_tokens"]),
         "num_beams": int(ev["num_beams"]),
         "salvage_measures": ev_salvage,
+        "armb_salvage_measures": False,
+        "clean_primary_routing": ev_clean_routing,
         "implicit_tuplet_recovery": ev_tuplet,
         "resume_after_gap": True,
         "g2_recall_vs_w7_formal4": ev["g2_recall_vs_w7_formal4"],
@@ -2834,6 +2945,10 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     qual_ev = json.loads(qual_eval_p.read_text(encoding="utf-8"))
     qual_salvage = _strict_report_bool(qual_ev, "salvage_measures")
     qual_tuplet = _strict_report_bool(qual_ev, "implicit_tuplet_recovery")
+    qual_armb_salvage = _strict_report_bool(
+        qual_ev, "armb_salvage_measures", default=qual_salvage
+    )
+    qual_clean_routing = _strict_report_bool(qual_ev, "clean_primary_routing")
     if (
         not qual_ev.get("qualifies_for_w8_pilot_final")
         or not qual_ev.get("passes_g2_all_ok")
@@ -2843,9 +2958,15 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         or prereg.get("num_beams") != qual_ev.get("num_beams")
         or type(prereg.get("salvage_measures")) is not bool
         or type(prereg.get("implicit_tuplet_recovery")) is not bool
+        or prereg.get("armb_salvage_measures") is not False
+        or type(prereg.get("clean_primary_routing")) is not bool
+        or qual_armb_salvage
         or prereg.get("salvage_measures") is not qual_salvage
         or prereg.get("implicit_tuplet_recovery") is not qual_tuplet
+        or prereg.get("clean_primary_routing") is not qual_clean_routing
         or prereg.get("implicit_tuplet_recovery")
+        is not prereg.get("salvage_measures")
+        or prereg.get("clean_primary_routing")
         is not prereg.get("salvage_measures")
         or prereg.get("armb_checkpoint_files_sha256")
         != qual_ev.get("evaluated_armb_checkpoint_sha256")
@@ -3066,7 +3187,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     max_measure_tokens=int(prereg["max_measure_tokens"]),
                     max_system_tokens=int(prereg["max_system_tokens"]),
                     num_beams=int(prereg["num_beams"]),
-                    salvage_measures=use_salvage,
+                    salvage_measures=False,
                     tiny_fixture=tiny_fixture,
                     namespace_prefix=namespace_prefix,
                 )
@@ -3114,11 +3235,12 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 cal_assemblies_by_arm[arm_key] = {}
                 b_list: list[stats.BlindDraftMeasure] = []
                 al_map: dict[str, set[int]] = {}
+                allow_rev_t = use_salvage and arm_key.startswith("arma")
                 for gid in sorted(draft_xml_by_gid):
                     asm, _, _ = system_results_to_segmented_assembly(
                         coords_by_gid.get(gid, []),
                         sys_map[gid],
-                        allow_review_markers=use_salvage,
+                        allow_review_markers=allow_rev_t,
                     )
                     cal_asm = _apply_oof_calibrator(asm, p_cal)
                     assemblies_by_arm[arm_key][gid] = asm
@@ -3139,10 +3261,28 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "arma_resumed" in raw_sys_by_arm
                 and "armb_resumed" in raw_sys_by_arm
             ):
+                prim_m_rt, prim_al_rt = (
+                    _build_clean_primary_blind_for_routing(
+                        raw_sys_by_arm["arma_resumed"],
+                        salvage_assemblies=assemblies_by_arm["arma_resumed"],
+                        coords_by_gid=coords_by_gid,
+                        draft_xml_by_gid=draft_xml_by_gid,
+                        cal_by_gid=dict.fromkeys(draft_xml_by_gid, prod_cal_a),
+                        salvage_blind_measures=blind_measures_by_arm[
+                            "arma_resumed"
+                        ],
+                        salvage_aligned=aligned_draft_by_arm["arma_resumed"],
+                    )
+                    if use_salvage
+                    else (
+                        blind_measures_by_arm["arma_resumed"],
+                        aligned_draft_by_arm["arma_resumed"],
+                    )
+                )
                 routed_m, union_m = combine_two_reader_blind_measures(
-                    blind_measures_by_arm["arma_resumed"],
+                    prim_m_rt,
                     blind_measures_by_arm["armb_resumed"],
-                    primary_aligned=aligned_draft_by_arm["arma_resumed"],
+                    primary_aligned=prim_al_rt,
                     complement_aligned=aligned_draft_by_arm["armb_resumed"],
                 )
                 flags_by_arm["multi_routed_arma_then_armb"] = (

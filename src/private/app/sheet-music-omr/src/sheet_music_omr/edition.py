@@ -1227,12 +1227,8 @@ def _item_duration_in_frame(
 
 def _collect_doc_tuplet_context(
     docs: Sequence[SystemDocument],
-) -> tuple[
-    set[tuple[int, int]],
-    dict[tuple[int, int], set[tuple[Fraction, Fraction, int, int]]],
-]:
-    """Collect explicit ``(actual, normal)`` ratios and last-bar spans."""
-    seen_ratios: set[tuple[int, int]] = set()
+) -> dict[tuple[int, int], set[tuple[Fraction, Fraction, int, int]]]:
+    """Collect explicit last-bar tuplet spans per ``(staff, voice)``."""
     last_spans: dict[
         tuple[int, int], set[tuple[Fraction, Fraction, int, int]]
     ] = {}
@@ -1253,13 +1249,12 @@ def _collect_doc_tuplet_context(
                         ok_vl = False
                         break
                     if isinstance(ev, Tuplet):
-                        seen_ratios.add((ev.actual, ev.normal))
                         sp_vl.add((t_cur, d_ev, ev.actual, ev.normal))
                     t_cur += d_ev
                 if ok_vl:
                     bar_spans[sv] = sp_vl
             last_spans = bar_spans
-    return seen_ratios, last_spans
+    return last_spans
 
 
 def _is_compound_meter(meter: Meter) -> bool:
@@ -1311,10 +1306,9 @@ def _beat_grid_aligned(
     )
     if new_d > beat_dur or (beat_dur / new_d).denominator != 1:
         return False
-    target_len = frame.end - frame.start
     meter_dur = Fraction(frame.meter.numerator, frame.meter.denominator)
-    if target_len < meter_dur and not (frame.owns_start and not frame.owns_end):
-        base = frame.end
+    if frame.length < meter_dur and frame.block.number == 1:
+        base = frame.length
         s_b = (base - end_pos) // beat_dur
         e_b = (base - t_pos - Fraction(1, 1024)) // beat_dur
         return (
@@ -1322,12 +1316,12 @@ def _beat_grid_aligned(
             and ((base - end_pos) / new_d).denominator == 1
             and ((base - t_pos) / new_d).denominator == 1
         )
-    s_b = (t_pos - frame.start) // beat_dur
-    e_b = (end_pos - frame.start - Fraction(1, 1024)) // beat_dur
+    s_b = t_pos // beat_dur
+    e_b = (end_pos - Fraction(1, 1024)) // beat_dur
     return (
         s_b == e_b
-        and ((t_pos - frame.start) / new_d).denominator == 1
-        and ((end_pos - frame.start) / new_d).denominator == 1
+        and (t_pos / new_d).denominator == 1
+        and (end_pos / new_d).denominator == 1
     )
 
 
@@ -1335,19 +1329,15 @@ def _infer_vl_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912, PLR0915
     vl: VoiceLine,
     frame: Frame,
     *,
-    seen_ratios: set[tuple[int, int]],
     prev_spans: set[tuple[Fraction, Fraction, int, int]],
     companion_onsets: set[Fraction],
 ) -> tuple[VoiceLine, set[tuple[Fraction, Fraction, int, int]]] | None:
     target_len = frame.end - frame.start
     durs: list[Fraction] = []
-    local_ratios: set[tuple[int, int]] = set()
     for ev in vl.events:
         d_ev = _item_duration_in_frame(ev, Fraction(1), frame)
         if d_ev is None:
             return None
-        if isinstance(ev, Tuplet):
-            local_ratios.add((ev.actual, ev.normal))
         durs.append(d_ev)
     total_w = sum(durs, Fraction(0))
     if total_w == target_len:
@@ -1482,15 +1472,6 @@ def _infer_vl_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912, PLR0915
         by_prev = [x for x in valid_sols if x[1] <= prev_spans]
         if by_prev:
             valid_sols = by_prev
-    all_ctx_ratios = seen_ratios | local_ratios
-    if len(valid_sols) > 1 and all_ctx_ratios:
-        by_rat = [
-            x
-            for x in valid_sols
-            if all((act, norm) in all_ctx_ratios for _, _, act, norm, _ in x[0])
-        ]
-        if by_rat:
-            valid_sols = by_rat
     if len(valid_sols) > 1 and companion_onsets:
         best_sync = max(x[2] for x in valid_sols)
         by_sync = [x for x in valid_sols if x[2] == best_sync]
@@ -1543,7 +1524,7 @@ def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
     ctx_docs = [*prior_systems[-2:]] if prior_systems else []
     if start_block_index > 0:
         ctx_docs.append(replace(doc, blocks=doc.blocks[:start_block_index]))
-    seen_ratios, prev_spans = _collect_doc_tuplet_context(ctx_docs)
+    prev_spans = _collect_doc_tuplet_context(ctx_docs)
     tl = build_timeline(doc)
     new_blocks = list(doc.blocks[:start_block_index])
     any_changed = False
@@ -1563,7 +1544,7 @@ def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
                 if sum(d_nn, Fraction(0)) == target_len:
                     t_c = frame.start
                     for d_step in d_nn:
-                        if t_c > frame.start:
+                        if frame.start < t_c < frame.end and d_step > 0:
                             comp_onsets.add(t_c)
                         t_c += d_step
         out_vls: list[VoiceLine] = []
@@ -1575,7 +1556,6 @@ def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
             inf = _infer_vl_implicit_tuplets(
                 vl,
                 frame,
-                seen_ratios=seen_ratios,
                 prev_spans=prev_spans.get(sv, set()),
                 companion_onsets=comp_onsets,
             )
@@ -1586,8 +1566,6 @@ def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
                 any_changed = True
             out_vls.append(new_vl)
             bar_new_spans[sv] = sp_vl
-            for _, _, a_r, n_r in sp_vl:
-                seen_ratios.add((a_r, n_r))
         prev_spans = bar_new_spans
         new_blocks.append(replace(blk, voices=tuple(out_vls)))
     if not any_changed:

@@ -1191,7 +1191,10 @@ category regression` as defined below and improved valid-system / L1
            readings (`AssemblyStatus.NEEDS_PERSON`, keeping whole-score
            `Complete` delivery blocked and `to_musicxml` strict by assembling
            contiguous review-free measure sub-runs for MusicXML scoring and
-           blind `draft.musicxml` alignment while pinning surviving bar slots so
+           blind `draft.musicxml` alignment — keeping auxiliary `Arm B`
+           `MonkeyOCRv2-S` whole-system review-free and routing two-reader
+           discrepancies from hole-free primary whole systems before `?(R)`
+           sub-runs — while pinning surviving bar slots so
            `?(R)` measures remain unaligned `insbar`-penalized against gold and
            excluded from `primary_aligned` in two-reader routing, reporting
            `fully_clean_systems`, `salvaged_review_systems`, and
