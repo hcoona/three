@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../MicrosoftExtensions.Logging.Xunit/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../../../../eng/shared/xunit-logging/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
