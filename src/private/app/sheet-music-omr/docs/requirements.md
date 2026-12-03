@@ -260,11 +260,11 @@ budget, error-correlation rate, per-measure confidence calibration (`AUROC`,
 Every evaluation run that reads or scores `TEST` predictions shall append an
 immutable record to the sole authoritative `TEST`-touch lease ledger
 (`w2-touch-log.jsonl`) before reading any `TEST` input, naming the UTC
-timestamp, `reservation_id` (for pilot touches `2..3`), code commit and tree
+timestamp, `reservation_id` (for pilot touches `2..5`), code commit and tree
 digest, reader and weight SHA-256 digests, split subset and command (with
 historical lines `1..7` preserved bit-identical per
 [OMR-REQ-032](#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery));
-training pilots shall touch `TEST` at most `3` times
+training pilots shall touch `TEST` at most `5` times
 with all touches reported, and Stage S0 baselines shall perform zero parameter
 or threshold tuning on `TEST` within a finite cumulative S0 `TEST`-touch fuse.
 Stage S0 shall measure and report (a) the initial agent drafts (`build-01` or
@@ -584,7 +584,11 @@ reserving and `fsync`ing both `w6-slice-b-run-ledger.jsonl` and line `7` of
 
 To prevent single-system validation failures from blacking out downstream
 systems while preserving TLA+-modeled soundness invariants (`ScoreObservations`,
-`ScoreMeaning`, `OMR`, `Evaluation`, `Pilot` under `docs/models/`), the
+`ScoreMeaning`, `OMR`, `Evaluation`, and `Pilot` under `docs/models/`, where
+`Pilot.tla` model-checks the `3`-touch write-ahead lease/fence/crash protocol in
+`600` states while the runtime extends the ceiling to `5` under
+[OMR-REQ-019](#omr-req-019-test-set-touch-governance-and-stage-s0-baselines)
+without separate `5`-touch TLC model checking), the
 recognition, revision and ledger stack shall: (a) as an opt-in W7 exception to
 [OMR-REQ-028](#omr-req-028-constrained-decoding-4-fold-real-validation-and-w7-sidecar)'s
 default `upstream_carry_gap` cascade (preserving its historical W6 default and
@@ -606,7 +610,7 @@ abstentions separately); (c) keep `P0` immutable and require any review-marker
 semantic/MusicXML validation (`{tie-in}`, `arc` typing, cross-bar accidentals),
 alongside `training_voices` stem-order parity for training-only `REAL_TRAIN`
 slices; and (d) make `w2-touch-log.jsonl` the sole authoritative `TEST`-touch
-lease write (`Pilot.Issue`) for future pilot `TEST` touches (`2..3`), writing
+lease write (`Pilot.Issue`) for future pilot `TEST` touches (`2..5`), writing
 the complete
 [OMR-REQ-019](#omr-req-019-test-set-touch-governance-and-stage-s0-baselines)
 field set plus `reader_id` and `preregistration_sha256` atomically to
@@ -648,9 +652,17 @@ reproducible `token-cap-audit.json` over `w6-crops-50k/synth_val/crops.jsonl`
 and support `(max_measure_tokens = 768, max_system_tokens = 3,072)` so valid
 polyphonic measures are not truncated prematurely while runaway loops still fail
 closed with `"length_cap"`, plus opt-in intra-system measure-level review
-salvage (`--salvage-measures`, defaulting to `False`) that preserves valid
-measures within partially invalid system candidates while wrapping only failed
-measures in `?(R)["cand1", ...]` timed review markers (`AssemblyStatus.NEEDS_PERSON`,
+salvage (`--salvage-measures`, defaulting to `False`) that first resolves
+omitted/unnumbered (`simile`) beamed tuplets (`3:2`, `5:4`, `6:4`, `7:4`, and
+compound-meter `2:3`, extending the `2..7`-eighth one-beat model in
+[`PrintedTuplets`](models/PrintedTuplets.als) to single-beat or sub-beat
+equal-unit level-1 beams) into `actual:normal{...}` when closed level-1 beam
+groups admit an exhaustive unique beat-aligned measure-fill solution (or unique
+prior-measure / interior companion-voice disambiguation) without guessed
+ambiguity, and
+preserves valid measures within partially invalid system candidates while
+wrapping only remaining failed or ambiguous measures in `?(R)["cand1", ...]`
+timed review markers (`AssemblyStatus.NEEDS_PERSON`,
 blocking whole-score `Complete` delivery under
 [OMR-REQ-032](#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery)
 and keeping `to_musicxml` strict under

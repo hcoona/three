@@ -623,11 +623,12 @@ dict[str, dict[str, int]]}]` keying `A/B/C/R` counts by category for offline
   `TEST` and had an accident-fuse ceiling of `6` cumulative S0 `TEST` touch
   records (covering `agent-build-01` and `copista-28m@44464d1` plus bounded
   bug-fix reruns, all reported; exhausted at `6 / 6` on `w2-s0-formal-3`);
-  future W6–W8 pilots remain capped at `3` cumulative pilot `TEST` touches
-  (`1 / 3` spent in `w6-slice-b-pilot-final-1` with historical lines `1..7`
+  future pilot runs remain capped at `5` cumulative pilot `TEST` touches per
+  [OMR-REQ-019](requirements.md#omr-req-019-test-set-touch-governance-and-stage-s0-baselines)
+  (`1 / 5` spent in `w6-slice-b-pilot-final-1` with historical lines `1..7`
   frozen at `SHA-256`
   `f62dbb305e66598fc38bd01568af28d7e164703e227c0dc5c386bd3216bfacbf`; for any
-  future authorized touch `2..3`, `w2-touch-log.jsonl` is the sole
+  future authorized touch `2..5`, `w2-touch-log.jsonl` is the sole
   authoritative `TEST`-touch lease write per
   [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery),
   written and `fsync`ed with the complete

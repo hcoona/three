@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from PIL import Image
 
 from sheet_music_omr.comparison import CONTENT_CATEGORIES
-from sheet_music_omr.evaluation import stats, w5_detectors
+from sheet_music_omr.evaluation import copista, stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
     check_no_symlink_under,
     sha256_file,
@@ -1797,13 +1797,16 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
         prev_raw_p = (
             reuse_armb_eval_dir / "logs" / "raw-system-predictions.json"
         )
+        prev_salvage = _strict_report_bool(prev_ev, "salvage_measures")
+        prev_tuplet = _strict_report_bool(prev_ev, "implicit_tuplet_recovery")
         if (
             sha256_file(prev_raw_p)
             != prev_ev.get("raw_system_predictions_sha256")
             or prev_ev.get("max_measure_tokens") != max_measure_tokens
             or prev_ev.get("max_system_tokens") != max_system_tokens
             or prev_ev.get("num_beams") != num_beams
-            or bool(prev_ev.get("salvage_measures", False)) != salvage_measures
+            or prev_salvage != salvage_measures
+            or prev_tuplet != salvage_measures
         ):
             msg = "reused Arm B predictions drifted or used different settings"
             raise StopConditionError(msg)
@@ -2557,6 +2560,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "max_system_tokens": max_system_tokens,
                 "num_beams": num_beams,
                 "salvage_measures": salvage_measures,
+                "implicit_tuplet_recovery": salvage_measures,
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
@@ -2637,6 +2641,18 @@ def _verify_production_refit_matches_recipe(
         raise StopConditionError(msg)
 
 
+def _strict_report_bool(
+    mapping: Mapping[str, Any], key: str, *, default: bool = False
+) -> bool:
+    if key not in mapping:
+        return default
+    val = mapping[key]
+    if type(val) is not bool:
+        msg = f"non-boolean {key!r} flag in W8 report/preregistration"
+        raise StopConditionError(msg)
+    return val
+
+
 def write_w8_pilot_final_preregistration(  # noqa: PLR0913
     output_path: Path,
     *,
@@ -2665,16 +2681,21 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
     ):
         msg = "refusing W8 preregistration: candidate failed TRAIN_DEV/G2 gate"
         raise StopConditionError(msg)
-    if ev.get("salvage_measures") and (
-        ev.get("lineage_verified") is not True
-        or not ev.get("evaluated_armb_checkpoint_sha256")
-        or not (
-            ev.get("parent_comparison_gate")
-            and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
-                "passes_g2_vs_parent"
-            )
-            and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
-                "improves_over_parent"
+    ev_salvage = _strict_report_bool(ev, "salvage_measures")
+    ev_tuplet = _strict_report_bool(ev, "implicit_tuplet_recovery")
+    if ev_salvage != ev_tuplet or (
+        ev_salvage
+        and (
+            ev.get("lineage_verified") is not True
+            or not ev.get("evaluated_armb_checkpoint_sha256")
+            or not (
+                ev.get("parent_comparison_gate")
+                and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
+                    "passes_g2_vs_parent"
+                )
+                and cast("Mapping[str, Any]", ev["parent_comparison_gate"]).get(
+                    "improves_over_parent"
+                )
             )
         )
     ):
@@ -2739,7 +2760,8 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         "max_measure_tokens": int(ev["max_measure_tokens"]),
         "max_system_tokens": int(ev["max_system_tokens"]),
         "num_beams": int(ev["num_beams"]),
-        "salvage_measures": bool(ev.get("salvage_measures", False)),
+        "salvage_measures": ev_salvage,
+        "implicit_tuplet_recovery": ev_tuplet,
         "resume_after_gap": True,
         "g2_recall_vs_w7_formal4": ev["g2_recall_vs_w7_formal4"],
         "req012_manifest_sha256": sha256_file(req012_manifest_path),
@@ -2810,6 +2832,8 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         msg = "qualifying W8 TRAIN_DEV report drifted before Pilot.Issue"
         raise StopConditionError(msg)
     qual_ev = json.loads(qual_eval_p.read_text(encoding="utf-8"))
+    qual_salvage = _strict_report_bool(qual_ev, "salvage_measures")
+    qual_tuplet = _strict_report_bool(qual_ev, "implicit_tuplet_recovery")
     if (
         not qual_ev.get("qualifies_for_w8_pilot_final")
         or not qual_ev.get("passes_g2_all_ok")
@@ -2817,8 +2841,12 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         or prereg.get("max_measure_tokens") != qual_ev.get("max_measure_tokens")
         or prereg.get("max_system_tokens") != qual_ev.get("max_system_tokens")
         or prereg.get("num_beams") != qual_ev.get("num_beams")
-        or bool(prereg.get("salvage_measures", False))
-        != bool(qual_ev.get("salvage_measures", False))
+        or type(prereg.get("salvage_measures")) is not bool
+        or type(prereg.get("implicit_tuplet_recovery")) is not bool
+        or prereg.get("salvage_measures") is not qual_salvage
+        or prereg.get("implicit_tuplet_recovery") is not qual_tuplet
+        or prereg.get("implicit_tuplet_recovery")
+        is not prereg.get("salvage_measures")
         or prereg.get("armb_checkpoint_files_sha256")
         != qual_ev.get("evaluated_armb_checkpoint_sha256")
     ):
@@ -3353,7 +3381,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "schema": "omr-w8-pilot-final-public-v1",
                 "purpose": "W8-pilot-final",
                 "pilot_touch_index": 2,
-                "remaining_pilot_touches": 1,
+                "remaining_pilot_touches": copista.MAX_PILOT_TEST_TOUCHES - 2,
                 "git_commit": src["commit"],
                 "preregistration_sha256": prereg_sha,
                 "frozen_flags_before_reveal_sha256": freeze_sha,
