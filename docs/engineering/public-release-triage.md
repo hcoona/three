@@ -132,6 +132,27 @@ or browser-store credentials:
   commits when present, and falling back to commits after the published
   version's registry timestamp otherwise.
 
+## Release Review Report
+
+The report asks the repository owner to choose which units and destinations to
+release or defer. Each section identifies the scanned commit and the Official
+baseline for each destination. It links to project history and, when the
+baseline commit is available, a repository comparison. A date-only baseline
+uses the publication time. A missing baseline shows recent project history.
+
+The report uses commit subjects and links to recognized pull requests. It shows
+up to five changes to project and packaged files and folds up to three version,
+build, and dependency changes. The classification uses the files touched by each
+commit. The history includes paths declared in portable archive payloads, such
+as the Linux systemd examples. Use the linked history or comparison to inspect
+earlier changes.
+
+The owner can start with the dry-run command for a selected destination and
+inspect the prepared result before an Official dispatch. The command resolves
+`main` at dispatch, so check for changes since the scanned commit. To defer
+items, leave them out of the release round and close the issue after handling
+or deferring the items in the latest report.
+
 ## Scheduled Mechanism and Ephemeral Ticket Lifecycle
 
 Per [GOV-007](../governance/governance-system.md#gov-007-trigger-bound-deferral):
