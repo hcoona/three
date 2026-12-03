@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
 using System;
+using System.IO;
 using WebHdfs.Extensions.FileProviders;
 using Xunit;
 
@@ -30,12 +31,13 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 return;
             }
 
-            var directoryFileInfo = new WebHdfsFileInfo(
-                this.nameNodeUri, this.settings.DirectoryPath);
-            Assert.True(directoryFileInfo.Exists);
-            Assert.Equal(0, directoryFileInfo.Length);
-            Assert.True(directoryFileInfo.LastModified > DateTimeOffset.Parse("2010/1/1"));
-            Assert.True(directoryFileInfo.IsDirectory);
+            using var provider = new WebHdfsFileProvider(this.nameNodeUri);
+            Assert.True(provider.GetDirectoryContents(this.settings.DirectoryPath).Exists);
+
+            var directoryFileInfo = provider.GetFileInfo(this.settings.DirectoryPath);
+            Assert.False(directoryFileInfo.Exists);
+            Assert.Equal(-1, directoryFileInfo.Length);
+            Assert.False(directoryFileInfo.IsDirectory);
         }
 
         [Fact]
@@ -46,7 +48,8 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 return;
             }
 
-            var fileFileInfo = new WebHdfsFileInfo(this.nameNodeUri, this.settings.FilePath);
+            using var provider = new WebHdfsFileProvider(this.nameNodeUri);
+            var fileFileInfo = provider.GetFileInfo(this.settings.FilePath);
             Assert.True(fileFileInfo.Exists);
             Assert.True(fileFileInfo.Length > 0);
             Assert.True(fileFileInfo.LastModified > DateTimeOffset.Parse("2010/1/1"));
@@ -61,11 +64,12 @@ namespace WebHdfs.Extensions.FileProviders.UnitTest
                 return;
             }
 
-            var notExistingFileInfo = new WebHdfsFileInfo(
-                this.nameNodeUri, this.settings.NotExistingPath);
+            using var provider = new WebHdfsFileProvider(this.nameNodeUri);
+            var notExistingFileInfo = provider.GetFileInfo(this.settings.NotExistingPath);
             Assert.False(notExistingFileInfo.Exists);
-            Assert.Equal(0L, notExistingFileInfo.Length);
+            Assert.Equal(-1L, notExistingFileInfo.Length);
             Assert.False(notExistingFileInfo.IsDirectory);
+            Assert.Throws<FileNotFoundException>(notExistingFileInfo.CreateReadStream);
         }
     }
 }

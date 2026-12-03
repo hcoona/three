@@ -95,21 +95,3 @@ for when a grant is needed and how it ends.
   live-workflow/release/credential changes. Publish `scan-public-report`-clean,
   independently reviewed results to #1500, #1499 and #686, update
   portal/handoff, and delete this entry on completion or stop.
-
-### Implement the WebHDFS file provider 2.0.0 contract
-
-- **Work carrier:** [Issue #2049](https://github.com/hcoona/three/issues/2049)
-  and its implementation pull request.
-- **Accepted inputs:** The [provider-semantics design and models](../src/public/lib/WebHdfs.Extensions.FileProviders/docs/design/provider-semantics.md)
-  and the existing [package contract](../src/public/lib/WebHdfs.Extensions.FileProviders/README.md)
-  as the migration baseline.
-- **Advancement and permitted effects:** Implement the 2.0.0 read-only contract
-  for rooted path handling, immutable file and directory metadata, WebHDFS and
-  HttpFS response mapping, live streams, polling, and provider ownership. Align
-  the owning records, compatibility and version metadata, and use local
-  fixtures and ordinary pull request validation to exercise the new behavior.
-- **Exclusions and closure:** No credentialed or live cluster experiments,
-  supported target framework or distribution scope changes, release workflow
-  dispatches, or publication. Retire this entry in the implementation pull
-  request once the contract, migration guidance, and validation are ready to
-  merge.

@@ -7,7 +7,6 @@ using System.Text.Json.Serialization;
 
 namespace WebHdfs.Extensions.FileProviders.Models
 {
-    [JsonSourceGenerationOptions(UseStringEnumConverter = true)]
     [JsonSerializable(typeof(WebHdfsErrorResponse))]
     [JsonSerializable(typeof(WebHdfsFileStatus))]
     [JsonSerializable(typeof(WebHdfsFileStatus[]))]

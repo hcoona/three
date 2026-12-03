@@ -3,6 +3,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
+#nullable enable
+
 using System.Text.Json.Serialization;
 
 namespace WebHdfs.Extensions.FileProviders.Models
@@ -24,10 +26,6 @@ namespace WebHdfs.Extensions.FileProviders.Models
         /// Gets or sets the remote exception details.
         /// </summary>
         [JsonPropertyName(nameof(RemoteException))]
-#if !NETSTANDARD2_0 && !NET462
         public WebHdfsRemoteException? RemoteException { get; set; }
-#else
-        public WebHdfsRemoteException RemoteException { get; set; }
-#endif
     }
 }
