@@ -2,7 +2,17 @@
 
 This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.1.0] - 2026-12-03
+
+### Added
+
+- Add APT packages for Debian 13 and Ubuntu 24.04 and 26.04 LTS on amd64, with
+  installation and systemd migration instructions.
+
+### Changed
+
+- Apply tighter systemd sandboxing to the Linux service and document CPU
+  requirements for the .NET 11 NativeAOT builds.
 
 ### Fixed
 
