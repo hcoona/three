@@ -127,8 +127,7 @@ csharp_style_namespace_declarations = block_scoped:silent
 csharp_style_prefer_method_group_conversion = true:silent
 csharp_style_prefer_top_level_statements = true:silent
 
-[{src,tests}/public/lib/{CircularList*,Memoization*,MicrosoftExtensions*,PhiFailureDetector*,WebHdfs.Extensions.FileProviders*}/**.cs]
+[{src,tests}/public/lib/{CircularList*,Memoization*,MicrosoftExtensions*,Nanopass*,PhiFailureDetector*,WebHdfs.Extensions.FileProviders*}/**.cs]
 file_header_template = Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.\nAll rights reserved.\n\nSPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 # IDE0073 checks the full header against the scoped template.
 dotnet_diagnostic.IDE0073.severity = warning
-dotnet_diagnostic.SA1636.severity = none
