@@ -478,6 +478,70 @@ public sealed class CiCallerTests(TestContext context)
     }
 
     [TestMethod]
+    public async Task NodeRetainedRunsTypecheckTestAndBuildAcrossSelectedMembers()
+    {
+        using var files = new State();
+        string root = files.Make("checkout");
+        string pnpm = files.At("pnpm-shim");
+        const string adopted = "tests/fixtures/smoke-npm";
+        const string probe = "src/public/lib/hexo-renderer-asciidoc";
+        const string steam = "src/public/lib/steam-account-history-to-csv";
+
+        List<NativeCommand> steamOnly = [];
+        await NodeCiCaller.RetainedAsync(root, files.At("steam-only"), [steam], adopted, probe,
+            pnpm, context.CancellationToken, (command, _) =>
+            {
+                steamOnly.Add(command);
+                return Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 0, "", "",
+                    1, null));
+            });
+        Assert.HasCount(3, steamOnly);
+        CollectionAssert.AreEqual(
+            new[] { "--filter", "./" + steam, "--filter", "!./" + adopted, "--recursive",
+                "--if-present", "run", "typecheck" },
+            steamOnly[0].Arguments.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "--filter", "./" + steam, "--filter", "!./" + adopted, "--recursive",
+                "--if-present", "run", "test" },
+            steamOnly[1].Arguments.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "--filter", "./" + steam, "--filter", "!./" + adopted, "--recursive",
+                "--if-present", "run", "build" },
+            steamOnly[2].Arguments.ToArray());
+
+        List<NativeCommand> withProbe = [];
+        await NodeCiCaller.RetainedAsync(root, files.At("with-probe"), [probe, steam], adopted,
+            probe, pnpm, context.CancellationToken, (command, _) =>
+            {
+                withProbe.Add(command);
+                return Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 0, "", "",
+                    1, null));
+            });
+        Assert.HasCount(4, withProbe);
+        CollectionAssert.AreEqual(
+            new[] { "--filter", "./" + probe, "--filter", "./" + steam, "--filter", "!./" + adopted,
+                "--recursive", "--if-present", "run", "typecheck" },
+            withProbe[0].Arguments.ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "--dir", probe, "run", "validate:packed-artifact" },
+            withProbe[3].Arguments.ToArray());
+
+        List<NativeCommand> failed = [];
+        IOException error = await Assert.ThrowsExactlyAsync<IOException>(() =>
+            NodeCiCaller.RetainedAsync(root, files.At("failed-typecheck"), [steam], adopted, probe,
+                pnpm, context.CancellationToken, (command, _) =>
+                {
+                    failed.Add(command);
+                    return Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 1, "",
+                        "TS2322: type error", 1, null));
+                }));
+        Assert.Contains("typecheck", error.Message);
+        Assert.HasCount(1, failed);
+        Assert.AreEqual("TS2322: type error",
+            File.ReadAllText(files.At("failed-typecheck/typecheck.stderr")));
+    }
+
+    [TestMethod]
     public void PythonAzureBundleSelectsOnlyTheActualNativeConsumer()
     {
         PlannedCheck Target(string target) => Check("root", "python/pytest-v1", target,

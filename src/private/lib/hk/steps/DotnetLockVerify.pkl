@@ -2,6 +2,7 @@ import "../Config.pkl"
 
 local GlobList =
   List(
+    "dirs.proj",
     "*.csproj",
     "*.props",
     "*.targets",

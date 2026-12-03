@@ -7,7 +7,6 @@
     "(^|/)LICENSE$",
     "(^|/)src/public/lib/Hjg\\.Pngcs/Chunks/(PngChunk|PngChunkCHRM|PngChunkICCP|PngChunkSingle|PngChunkTEXT)\\.cs$",
     "(^|/)src/public/lib/Hjg\\.Pngcs/Chunks/(ChunkHelper|ChunkLoadBehaviour|ChunkPredicateId2|ChunkRaw|ChunksList|ChunksListForWrite|PngChunkIDAT|PngChunkITXT|PngChunkPHYS|PngChunkZTXT|PngMetadata)\\.cs$",
-    "(^|/)src/public/lib/Hjg\\.Pngcs/CompatibilitySuppressions\\.xml$",
     "(^|/)src/public/lib/Hjg\\.Pngcs/(FilterWriteStrategy|ImageInfo|ImageLine|ImageLineHelper|ImageLines)\\.cs$",
     "(^|/)src/public/lib/Hjg\\.Pngcs/(FileHelper|FilterType|PngDeinterlacer|PngHelperInternal|PngIDatChunkInputStream)\\.cs$",
     "(^|/)src/public/lib/Hjg\\.Pngcs/Zlib/(AZlibInputStream|AZlibOutputStream|ZlibStreamFactory)\\.cs$",

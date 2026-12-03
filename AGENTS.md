@@ -1,7 +1,8 @@
 # Instructions for Current Repository
 
-This polyglot monorepo manages active projects under `src/`, `src/lab/`,
-`src/sample/`, and `tests/`:
+This polyglot monorepo manages active projects under `src/` (`public/`,
+`private/`, `sample/`, with `lab/` reserved for experiments when present) and
+`tests/`:
 
 1. **C#:** `global.json`, `dirs.proj`, Central Package Management, `dotnet build`,
    and `dotnet format` (versioned via Nerdbank.GitVersioning; general C# CI runs

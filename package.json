@@ -9,6 +9,7 @@
   "scripts": {
     "bootstrap": "pnpm install",
     "build": "pnpm -r build",
+    "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "lint": "pnpm -r --if-present lint",
     "format": "pnpm -r --if-present format"

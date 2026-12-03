@@ -32,8 +32,6 @@ enforces two deterministic invariants:
    `src/public/app/` and `src/public/lib/` either commits
    `workflow-delivery.release-unit.yml` or is explicitly listed in the
    non-release allowlist:
-    - `src/public/app/azureauth-unofficial` — Windows alpha portable-plus-symbols
-      CLI not yet onboarded to Workflow Delivery v3 GitHub Release recipes.
     - `src/public/lib/Memoization.Generators` — Roslyn source-generator build
       component packed inside `Memoization`.
     - `src/public/lib/Nanopass.Generators` — Roslyn source-generator and
@@ -43,12 +41,15 @@ enforces two deterministic invariants:
 2. **Fail-closed recipe classification:** every discovered
    `src/public/**/workflow-delivery.release-unit.yml` must resolve cleanly to a
    supported triage tier and credential-free baseline reader from its existing
-   `builds[].definition` and `entry-point` manifest (for `ruby/gem-v1`, the gem
-   coordinate is `release-unit` per `RubyReleaseUnits`—verified at build time by
-   native Ruby CI—and `--check-inventory` checks only that the declared
-   `.gemspec` exists as non-empty UTF-8 text without parsing or executing Ruby).
-   Unknown build definitions or unreadable manifests fail validation at
-   pull-request time.
+   `builds[].definition`, `channels`, and `entry-point` manifest (for
+   `ruby/gem-v1`, the gem coordinate is `release-unit` per `RubyReleaseUnits`—
+   verified at build time by native Ruby CI—and `--check-inventory` checks only
+   that the declared `.gemspec` exists as non-empty UTF-8 text without parsing
+   or executing Ruby). Units whose declared `channels` omit `official` (such as
+   Buddy-only `azureauth-unofficial` using
+   `dotnet/github-release-windows-zip-v1`) are validated by `--check-inventory`
+   and excluded from Official triage reports. Unknown build definitions or
+   unreadable manifests fail validation at pull-request time.
 
 ## Triage Tiers and Advisory Scope Boundary
 

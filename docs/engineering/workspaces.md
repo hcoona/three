@@ -11,11 +11,11 @@ rather than maintaining a second project database.
 lockfile/linking and peer-dependency settings (`autoInstallPeers` and
 `strictPeerDependencies`), and the
 default `catalog` for shared workspace development tooling. [Root scripts](../../package.json) define the build,
-test, lint and format fan-out. Use [mise](../../mise.toml) for tool version intent
+typecheck, test, lint and format fan-out. Use [mise](../../mise.toml) for tool version intent
 and the lockfile for resolved tool versions.
 
 From the repository root, `pnpm install` prepares the workspace. `pnpm run build`
-runs package builds; the test, lint and format scripts use `--if-present` for
+runs package builds; the typecheck, test, lint and format scripts use `--if-present` for
 packages without those scripts. Review needed install scripts with
 `pnpm approve-builds`; do not globally disable the package-manager checks.
 
@@ -114,9 +114,8 @@ workspace configuration and locks. It derives member roots from both endpoint
 locks. Changes outside these inputs skip the type-check environment setup.
 
 Keep the root `[tool.pyrefly].project-includes` equal to the locked uv member
-roots. Pyrefly checks those directories recursively. The Azure Document
-Intelligence lab is outside this workspace scope. The scholarly publication
-plugin is also outside the workspace and retains its separate lint task.
+roots. Pyrefly checks those directories recursively. The scholarly publication
+plugin is outside the workspace and retains its separate lint task.
 
 The type check uses a disposable environment in the ordinary Linux checkout.
 Source conformance provisions the locked Python and uv toolchain and restores
@@ -125,8 +124,8 @@ workspace. This lets Pyrefly resolve real imports and generated version modules.
 
 ## .NET
 
-[dirs.proj](../../dirs.proj) is the active C# traversal for `src/`, `tests/` and
-`src/lab/`. Shared SDK and package selection use
+[dirs.proj](../../dirs.proj) is the active C# traversal for `src/` and `tests/`.
+Shared SDK and package selection use
 [global.json](../../global.json) and
 [Directory.Packages.props](../../Directory.Packages.props).
 The [compatibility rationale](dotnet-compatibility.md) explains retained local

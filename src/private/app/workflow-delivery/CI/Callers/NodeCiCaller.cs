@@ -189,7 +189,8 @@ internal static class NodeCiCaller
     }
 
     internal static async Task RetainedAsync(string root, string directory, string[] members,
-        string adopted, string probe, string pnpm, CancellationToken token)
+        string adopted, string probe, string pnpm, CancellationToken token,
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? execute = null)
     {
         CiCallerTransfer.External(root, directory);
         foreach (string member in members.Append(adopted).Append(probe))
@@ -203,14 +204,15 @@ internal static class NodeCiCaller
         CiCallerTransfer.Fresh(directory);
         string[] filters = [.. members.SelectMany(member => new[] { "--filter", "./" + member }),
             "--filter", "!./" + adopted];
-        if (members.Contains(probe)) await Run("typecheck", ["--dir", probe, "run", "typecheck"]);
+        await Run("typecheck", [.. filters, "--recursive", "--if-present", "run", "typecheck"]);
         await Run("test", [.. filters, "--recursive", "--if-present", "run", "test"]);
         await Run("build", [.. filters, "--recursive", "--if-present", "run", "build"]);
         if (members.Contains(probe)) await Run("packed", ["--dir", probe, "run",
             "validate:packed-artifact"]);
         Task<NativeCommandResult> Run(string label, string[] arguments) =>
             CiCallerTransfer.RunAsync(
-            new(CiCallerTransfer.Absolute(pnpm), root, arguments, 900), directory, label, token);
+            new(CiCallerTransfer.Absolute(pnpm), root, arguments, 900), directory, label, token,
+            execute);
     }
 
     private static bool OwnerPresent(GitRevision revision)

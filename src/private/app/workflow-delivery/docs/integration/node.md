@@ -243,9 +243,10 @@ candidate control directly; it does not build the CLI again.
 The retained Node matrix depends one-way on scope and this group. Successful
 planning supplies explicit retained-member selections/reasons and applicability;
 failed/missing group planning cannot become a skip. Exclude exactly the group-owned
-fixture using PNPM's native negative directory filter for recursive build/test,
-while preserving full frozen installation, every eligible workspace member,
-if-present test behavior and the Hexo typecheck/packed probes. The plan supplies
+fixture using PNPM's native negative directory filter for recursive
+typecheck/test/build, while preserving full frozen installation, every eligible
+workspace member, if-present typecheck/test behavior and the Hexo packed probe.
+The plan supplies
 the member list per Node selector; a selector with no retained members performs
 no retained setup or execution.
 Resolve any real generated-output prerequisite before crossing this boundary.
