@@ -230,8 +230,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: 6dc3eb067071c01e7234ac6032a9f7d656a29f84
-  resolved_ref: v1.8.8
+  resolved_commit: d4f568f71d3a9d5c5ec972791b1509e40cd31ad1
+  resolved_ref: v1.14.4
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
@@ -242,8 +242,8 @@ dependencies:
   - .agents/skills/open-code-review-delegate/SKILL.md
   deployed_file_hashes:
     .agents/skills/open-code-review-delegate/LICENSE: sha256:1945665fdb6968a66ea29438ddee0aee23035365c862e5c4a75b62b303340acf
-    .agents/skills/open-code-review-delegate/SKILL.md: sha256:ead2ddb1b8db584051c81a2b5cdd6b6abe361c133b032a6b3a84567a8329d71f
-  content_hash: sha256:6205387988c610a92d749b851e587dcd5fb4377a92ea7abc7a4a3a3015ad5343
+    .agents/skills/open-code-review-delegate/SKILL.md: sha256:34d1febcd0723124c5f435002a33e70c36dd079ae6e7b0b4b26e4e9d7b1d8b56
+  content_hash: sha256:cacc67b20e4ed143ad922f2f8f091cb6a0e67862c978ee86f0220d17aaa2db3f
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -1662,8 +1662,8 @@ dependencies:
 - repo_url: mattpocock/skills
   name: grill-me
   host: github.com
-  resolved_commit: d574778f94cf620fcc8ce741584093bc650a61d3
-  resolved_ref: v1.1.0
+  resolved_commit: d1478fcb140db0b93c0c8df17bcfd311844749d0
+  resolved_ref: v1.3.2
   version: unknown
   virtual_path: skills/productivity/grill-me
   is_virtual: true
@@ -1672,10 +1672,12 @@ dependencies:
   - .agents/skills/grill-me
   - .agents/skills/grill-me/LICENSE
   - .agents/skills/grill-me/SKILL.md
+  - .agents/skills/grill-me/agents/openai.yaml
   deployed_file_hashes:
     .agents/skills/grill-me/LICENSE: sha256:0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5
-    .agents/skills/grill-me/SKILL.md: sha256:6189dfceb7304a6e5558f75d87e68fa3bc7fcf7ba120e44f21f8a61fe01eba54
-  content_hash: sha256:f225bfafe6f1141ab96850dda2b95d28ce61023ff58e794cd65bb17b19524e6f
+    .agents/skills/grill-me/SKILL.md: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
+    .agents/skills/grill-me/agents/openai.yaml: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
+  content_hash: sha256:eb2880386e9259f4ca51167f518c81cea969850d8f45bd8f79f579dcbbad902e
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -1683,9 +1685,9 @@ dependencies:
 - repo_url: microsoft/win-dev-skills
   name: winui
   host: github.com
-  resolved_commit: f1028dd5bb19af59df400cb4a2ab867e40a40a4a
-  resolved_ref: v0.5.0
-  version: 0.5.0
+  resolved_commit: 2e8c902e9ba675e4c57550e066fc7e48b64c49b0
+  resolved_ref: v0.7.1
+  version: 0.7.1
   virtual_path: plugins/winui
   is_virtual: true
   package_type: marketplace_plugin
@@ -1700,13 +1702,9 @@ dependencies:
   - .agents/skills/winui-design/references/brushes-and-icons.md
   - .agents/skills/winui-design/references/layout-review.md
   - .agents/skills/winui-design/references/theme-accessibility.md
-  - .agents/skills/winui-design/winui-search.exe
   - .agents/skills/winui-dev-workflow
-  - .agents/skills/winui-dev-workflow/BuildAndRun.ps1
   - .agents/skills/winui-dev-workflow/LICENSE
   - .agents/skills/winui-dev-workflow/SKILL.md
-  - .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.dll
-  - .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.targets
   - .agents/skills/winui-packaging
   - .agents/skills/winui-packaging/LICENSE
   - .agents/skills/winui-packaging/SKILL.md
@@ -1727,33 +1725,29 @@ dependencies:
   - .codex/agents/winui-dev.toml
   deployed_file_hashes:
     .agents/skills/winui-code-review/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-code-review/SKILL.md: sha256:63ad45a2cbdf1289747bc0480272176cc11182bb45fe1fc2b6ae96706fa4b90c
+    .agents/skills/winui-code-review/SKILL.md: sha256:0613d60013cd310791f55ec97c8708349f240e5a67481e833c6138d234d772ae
     .agents/skills/winui-code-review/references/quality-rules.md: sha256:9f4c258078ab1b5ef4da5973277d31c2e59dc137590768c1cdc185b3ece9f262
     .agents/skills/winui-design/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-design/SKILL.md: sha256:f205f46bf8385039e150a5da065249fa94c24ad6f9e49d6d697267c7c5fab089
-    .agents/skills/winui-design/references/brushes-and-icons.md: sha256:7ebce795a714a6479320bd0f07ba21b26b5689edb3dd96a5227192e9e352a878
+    .agents/skills/winui-design/SKILL.md: sha256:3bd47be91b1787de6a4bcae1d4a24b1f9115181e500f0ac24c5b63cde79e158f
+    .agents/skills/winui-design/references/brushes-and-icons.md: sha256:6ad5799cf4e6fcdd6afa64442af62103f0a156594d46890885a6c2de65286142
     .agents/skills/winui-design/references/layout-review.md: sha256:12210e16f1562687c6d02762c433c689cbabd7f4c3e5d9457e44928127fe2542
     .agents/skills/winui-design/references/theme-accessibility.md: sha256:79179212801c3edc16566941b1667f3e6b2c819a3bdd32e941c47531d11ed1fc
-    .agents/skills/winui-design/winui-search.exe: sha256:c0b897e97a1832111c7fada164d5c7da0062470ff46453a6b0b3d5668f529b8b
-    .agents/skills/winui-dev-workflow/BuildAndRun.ps1: sha256:8e0adfb55609913c91c86cff3d48de4376067b50f34304795ded3513b9772d08
     .agents/skills/winui-dev-workflow/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-dev-workflow/SKILL.md: sha256:7ae06a5b0ba0ccb2235e702bf86945341802a82a4436a0388699edcd7d057093
-    .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.dll: sha256:e989099a0e369a1f2c114b4d86a82789f1006d73efc719db96e9bbe45d88671c
-    .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.targets: sha256:80e801c7d787248009cf365268a8dbdd16a30399806b3fe85a7fe87badba3727
+    .agents/skills/winui-dev-workflow/SKILL.md: sha256:079fff8b5630308323d637116fee0c5129dc878df1eff96b1f2e972f042cdb55
     .agents/skills/winui-packaging/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-packaging/SKILL.md: sha256:83e9685062d9ae7ef25e9bc4f1dce771ab4207ad6276e3d98ec8ffbd7766cf0a
-    .agents/skills/winui-packaging/references/sourcegen-patterns.md: sha256:a022b5dc66e63ef2652eb5aeac986e9b80fd86fa207f25fef4cc41470d3a3267
-    .agents/skills/winui-session-report/Analyze-Session.ps1: sha256:e06f4b3ef041d02ed1e5af593ba7c8edf62aa20a35322363f3328d3a4fed0af5
+    .agents/skills/winui-packaging/SKILL.md: sha256:b9d2546bb27317bfcfc19bf60ce51738ad7552b622294ec69ac5f79ee1f32040
+    .agents/skills/winui-packaging/references/sourcegen-patterns.md: sha256:7220bd6cef89f025d1aef64b7dec3ecab9b3443a32588ebc5f931bb23a626ee6
+    .agents/skills/winui-session-report/Analyze-Session.ps1: sha256:dfe3d6470b6c7103eb416d3d726599cde01f6fe35f9833ba0b698a470d74e70e
     .agents/skills/winui-session-report/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-session-report/SKILL.md: sha256:00e1ebc5da3ad4fd158624fbd96f6a1a0ea57d8a6f6592d3236193932528fa86
+    .agents/skills/winui-session-report/SKILL.md: sha256:f59c4825fe58b90c6fdbd425574c4001c9823280534d7c75ea1ab1ef431696c2
     .agents/skills/winui-setup/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-setup/SKILL.md: sha256:cdaf1e76576bcdacc67ec8d347918d6d2c2242df588c3c49c1f9569fa46e0808
+    .agents/skills/winui-setup/SKILL.md: sha256:39d75532547d32052f90500e95576d929198881ac21e3d91c715ea8b6e60203f
     .agents/skills/winui-ui-testing/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-ui-testing/SKILL.md: sha256:1b6164a6b6cd26dbc4d154530030ce05e17f1c421e5389872efb0cf5b91afb42
+    .agents/skills/winui-ui-testing/SKILL.md: sha256:444ae99dfe6dbef6226d83df4b0e03809fee644d142b9194e50e56260209c901
     .agents/skills/winui-wpf-migration/LICENSE: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-    .agents/skills/winui-wpf-migration/SKILL.md: sha256:3f0de39015b2ebd204214036dcda4418cdaeb5b3e5b8ab9193bfc6e3aad446d3
-    .codex/agents/winui-dev.toml: sha256:74bfa756416ea839bb428f70262163b93a7710c0cc7c8166d247cb47df552546
-  content_hash: sha256:82b24763dee232cf8d763ccb80a244c8d8a9ac67f24c6c188071596b5ed71ece
+    .agents/skills/winui-wpf-migration/SKILL.md: sha256:b8756a23a41df2b5b0905821d3d23bb4735eb81d791a9ca2a24072b5c69ffe11
+    .codex/agents/winui-dev.toml: sha256:21b0e6621bfde8eed94a545a21c34385373a081b50e8fd9486eceb066860fd3b
+  content_hash: sha256:875ca930fb2aac65d7e74b82c7a219830d64f4eab9bf7dba0a9f23c007ac40c0
   declared_license: MIT
   carried_licenses:
   - path: .apm/skills/winui-code-review/LICENSE
@@ -1783,34 +1777,34 @@ dependencies:
   - path: LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-code-review/LICENSE
+  - path: agent-plugin/skills/winui-code-review/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-design/LICENSE
+  - path: agent-plugin/skills/winui-design/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-dev-workflow/LICENSE
+  - path: agent-plugin/skills/winui-dev-workflow/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-packaging/LICENSE
+  - path: agent-plugin/skills/winui-packaging/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-session-report/LICENSE
+  - path: agent-plugin/skills/winui-session-report/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-setup/LICENSE
+  - path: agent-plugin/skills/winui-setup/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-ui-testing/LICENSE
+  - path: agent-plugin/skills/winui-ui-testing/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
-  - path: skills/winui-wpf-migration/LICENSE
+  - path: agent-plugin/skills/winui-wpf-migration/LICENSE
     source: LICENSE
     hash: sha256:c421b2a5e0ee627bb1c5d859bbca37d7654c02f63d626e753644484a9054c2d1
   native_plugin:
     name: winui
     root: .agents/plugins/winui
-    fingerprint: sha256:89b82dccf304f32c22810f86a2b925d982444da0a14864804d42f71bcadf81b3
+    fingerprint: sha256:a52d5a6f57e0655f72dc2649ba3bcaeb1f61f3707c1009f197d0f14970c1cacc
     marketplace:
       name: apm-p-7be41609
       path: ./.agents/plugins
@@ -3694,7 +3688,16 @@ deployments:
   owners:
   - mattpocock/skills/skills/productivity/grill-me
   active_owner: mattpocock/skills/skills/productivity/grill-me
-  content_hash: sha256:6189dfceb7304a6e5558f75d87e68fa3bc7fcf7ba120e44f21f8a61fe01eba54
+  content_hash: sha256:caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637
+- kind: project-relative
+  target: codex
+  value: .agents/skills/grill-me/agents/openai.yaml
+  runtime: null
+  scope: project
+  owners:
+  - mattpocock/skills/skills/productivity/grill-me
+  active_owner: mattpocock/skills/skills/productivity/grill-me
+  content_hash: sha256:c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b
 - kind: project-relative
   target: codex
   value: .agents/skills/including-generated-files
@@ -4783,7 +4786,7 @@ deployments:
   owners:
   - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
   active_owner: alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
-  content_hash: sha256:ead2ddb1b8db584051c81a2b5cdd6b6abe361c133b032a6b3a84567a8329d71f
+  content_hash: sha256:34d1febcd0723124c5f435002a33e70c36dd079ae6e7b0b4b26e4e9d7b1d8b56
 - kind: project-relative
   target: codex
   value: .agents/skills/optimizing-ef-core-queries
@@ -6160,7 +6163,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:63ad45a2cbdf1289747bc0480272176cc11182bb45fe1fc2b6ae96706fa4b90c
+  content_hash: sha256:0613d60013cd310791f55ec97c8708349f240e5a67481e833c6138d234d772ae
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-code-review/references/quality-rules.md
@@ -6196,7 +6199,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:f205f46bf8385039e150a5da065249fa94c24ad6f9e49d6d697267c7c5fab089
+  content_hash: sha256:3bd47be91b1787de6a4bcae1d4a24b1f9115181e500f0ac24c5b63cde79e158f
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-design/references/brushes-and-icons.md
@@ -6205,7 +6208,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:7ebce795a714a6479320bd0f07ba21b26b5689edb3dd96a5227192e9e352a878
+  content_hash: sha256:6ad5799cf4e6fcdd6afa64442af62103f0a156594d46890885a6c2de65286142
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-design/references/layout-review.md
@@ -6226,15 +6229,6 @@ deployments:
   content_hash: sha256:79179212801c3edc16566941b1667f3e6b2c819a3bdd32e941c47531d11ed1fc
 - kind: project-relative
   target: codex
-  value: .agents/skills/winui-design/winui-search.exe
-  runtime: null
-  scope: project
-  owners:
-  - microsoft/win-dev-skills/plugins/winui
-  active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:c0b897e97a1832111c7fada164d5c7da0062470ff46453a6b0b3d5668f529b8b
-- kind: project-relative
-  target: codex
   value: .agents/skills/winui-dev-workflow
   runtime: null
   scope: project
@@ -6242,15 +6236,6 @@ deployments:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
   content_hash: null
-- kind: project-relative
-  target: codex
-  value: .agents/skills/winui-dev-workflow/BuildAndRun.ps1
-  runtime: null
-  scope: project
-  owners:
-  - microsoft/win-dev-skills/plugins/winui
-  active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:8e0adfb55609913c91c86cff3d48de4376067b50f34304795ded3513b9772d08
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-dev-workflow/LICENSE
@@ -6268,25 +6253,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:7ae06a5b0ba0ccb2235e702bf86945341802a82a4436a0388699edcd7d057093
-- kind: project-relative
-  target: codex
-  value: .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.dll
-  runtime: null
-  scope: project
-  owners:
-  - microsoft/win-dev-skills/plugins/winui
-  active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:e989099a0e369a1f2c114b4d86a82789f1006d73efc719db96e9bbe45d88671c
-- kind: project-relative
-  target: codex
-  value: .agents/skills/winui-dev-workflow/analyzer/Microsoft.WindowsAppSDK.Analyzers.targets
-  runtime: null
-  scope: project
-  owners:
-  - microsoft/win-dev-skills/plugins/winui
-  active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:80e801c7d787248009cf365268a8dbdd16a30399806b3fe85a7fe87badba3727
+  content_hash: sha256:079fff8b5630308323d637116fee0c5129dc878df1eff96b1f2e972f042cdb55
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-packaging
@@ -6313,7 +6280,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:83e9685062d9ae7ef25e9bc4f1dce771ab4207ad6276e3d98ec8ffbd7766cf0a
+  content_hash: sha256:b9d2546bb27317bfcfc19bf60ce51738ad7552b622294ec69ac5f79ee1f32040
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-packaging/references/sourcegen-patterns.md
@@ -6322,7 +6289,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:a022b5dc66e63ef2652eb5aeac986e9b80fd86fa207f25fef4cc41470d3a3267
+  content_hash: sha256:7220bd6cef89f025d1aef64b7dec3ecab9b3443a32588ebc5f931bb23a626ee6
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-session-report
@@ -6340,7 +6307,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:e06f4b3ef041d02ed1e5af593ba7c8edf62aa20a35322363f3328d3a4fed0af5
+  content_hash: sha256:dfe3d6470b6c7103eb416d3d726599cde01f6fe35f9833ba0b698a470d74e70e
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-session-report/LICENSE
@@ -6358,7 +6325,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:00e1ebc5da3ad4fd158624fbd96f6a1a0ea57d8a6f6592d3236193932528fa86
+  content_hash: sha256:f59c4825fe58b90c6fdbd425574c4001c9823280534d7c75ea1ab1ef431696c2
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-setup
@@ -6385,7 +6352,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:cdaf1e76576bcdacc67ec8d347918d6d2c2242df588c3c49c1f9569fa46e0808
+  content_hash: sha256:39d75532547d32052f90500e95576d929198881ac21e3d91c715ea8b6e60203f
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-ui-testing
@@ -6412,7 +6379,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:1b6164a6b6cd26dbc4d154530030ce05e17f1c421e5389872efb0cf5b91afb42
+  content_hash: sha256:444ae99dfe6dbef6226d83df4b0e03809fee644d142b9194e50e56260209c901
 - kind: project-relative
   target: codex
   value: .agents/skills/winui-wpf-migration
@@ -6439,7 +6406,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:3f0de39015b2ebd204214036dcda4418cdaeb5b3e5b8ab9193bfc6e3aad446d3
+  content_hash: sha256:b8756a23a41df2b5b0905821d3d23bb4735eb81d791a9ca2a24072b5c69ffe11
 - kind: project-relative
   target: codex
   value: .agents/skills/writing-mstest-tests
@@ -6619,7 +6586,7 @@ deployments:
   owners:
   - microsoft/win-dev-skills/plugins/winui
   active_owner: microsoft/win-dev-skills/plugins/winui
-  content_hash: sha256:74bfa756416ea839bb428f70262163b93a7710c0cc7c8166d247cb47df552546
+  content_hash: sha256:21b0e6621bfde8eed94a545a21c34385373a081b50e8fd9486eceb066860fd3b
 - kind: project-relative
   target: copilot
   value: .github/agents/test-migration.agent.md

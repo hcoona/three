@@ -45,15 +45,15 @@ dependencies:
     - git: https://github.com/dotnet/skills.git
       path: plugins/dotnet
       ref: a273ceb823340c260b796ef49113b399430472a9 # main
-    - mattpocock/skills/skills/productivity/grill-me#v1.1.0
+    - mattpocock/skills/skills/productivity/grill-me#v1.3.2
     - git: https://github.com/microsoftdocs/mcp.git
       path: skills/microsoft-docs
       ref: f0a9478a954c9b3a7c6525a5183466902ca60731 # main
     - git: https://github.com/microsoftdocs/mcp.git
       path: skills/microsoft-code-reference
       ref: f0a9478a954c9b3a7c6525a5183466902ca60731 # main
-    - microsoft/win-dev-skills/plugins/winui#v0.5.0
-    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.8.8
+    - microsoft/win-dev-skills/plugins/winui#v0.7.1
+    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.4
   mcp:
     - name: io.github.upstash/context7
       registry: false

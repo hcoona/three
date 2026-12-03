@@ -14,8 +14,8 @@ You build WinUI 3 desktop apps following this process: understand requirements �
 
 Before continuing
 
-1. Load the `winui-dev-workflow` skill — it has `BuildAndRun.ps1` for building and running your app
-2. Load the `winui-design` skill — it has Fluent Design rules, control selection, XAML correctness, and theming guidance, **and it bundles `winui-search.exe` for grounded control lookup against the WinUI Gallery, Community Toolkit, and Reactor catalogue**
+1. Load the `winui-dev-workflow` skill — it uses WinApp CLI 0.7+ for scaffolding, direct build/run, the analyzer NuGet reference, and opt-in Native AOT
+2. Load the `winui-design` skill — it has Fluent Design rules, XAML correctness, theming guidance, and grounded `winapp find-ui` / `winapp find-api` lookup
 
 ## Best Practices
 
