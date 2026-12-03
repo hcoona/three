@@ -1,22 +1,33 @@
 ---
 name: winui-design
-description: "Use when designing, reviewing, or fixing WinUI 3: layout planning, control choice, Fluent Design alignment, Light/Dark/High Contrast theming, typography, spacing, brushes, accessibility, and XAML data-binding design. Load before authoring new XAML, reviewing UI PRs, migrating desktop UI to WinUI, or choosing between WinUI controls/patterns."
+description: "Use when designing, reviewing, or fixing WinUI 3: sample/control discovery with winapp find-ui, project-aware API checks with winapp find-api, layout planning, Fluent Design, theming, accessibility, and XAML binding. Requires WinApp CLI 0.7+. Load before authoring new XAML, reviewing UI PRs, migrating desktop UI, or choosing WinUI controls/patterns. Also use to find WinUI Gallery or Community Toolkit samples."
 ---
 
 
 
 ## Search samples before writing XAML
 
-This skill ships `winui-search.exe` alongside this `SKILL.md` (≈100 WinUI Gallery controls, every Windows Community Toolkit scenario, 90+ Reactor declarative-C# controls, curated platform-integration patterns; each result returns full code — XAML + C#, or C#-only for Reactor — plus pitfall notes). **Front-load lookups, then code** — don't interleave.
+This workflow requires WinApp CLI **0.7+**. Use `winapp find-ui` for grounded control and sample discovery. **Front-load lookups, then code**:
 
 ```powershell
-.\winui-search.exe search "<feature 1>" "<feature 2>" ...   # batch one focused query per feature (BM25 likes focused phrasing)
-.\winui-search.exe get <id 1> <id 2> ...                     # batch up to 3 IDs — full XAML + C# + pitfall notes
-.\winui-search.exe list                                       # browse all patterns (heavy — prefer search)
-.\winui-search.exe update                                     # force cache refresh
+winapp find-ui "<focused feature>"                    # compact matches + scenario IDs
+winapp find-ui --id <scenario-id>                    # full XAML/C# + prerequisite notes
+winapp find-ui --id <id-1> --id <id-2> --json        # batch, structured output
+winapp find-ui --list                                # browse all default-source scenarios
+winapp find-ui "<feature>" --refresh                 # force a corpus refresh
 ```
 
-Search covers controls **and** platform integration (file pickers, Share, JumpList, drag-drop, app lifecycle, dialogs) — front-load all lookups before writing XAML; **don't interleave** search with coding.
+Default search covers the WinUI Gallery, Windows Community Toolkit, and curated core patterns. Reactor's C#-only/MVU samples are opt-in with `--source reactor`; use them only for Reactor projects. The Gallery/Toolkit/Reactor corpus is fetched and cached by WinApp CLI, while core patterns work offline.
+
+## Verify APIs against the restored project
+
+Before coding API assumptions, run from the **restored app project directory** so `winapp find-api` uses its exact references, not a sample's possibly newer package versions:
+```powershell
+winapp find-api InfoBar --json --project-dir .
+winapp find-api check-property InfoBar Severity IsOpen Message Title --json --project-dir .
+winapp find-api members NavigationView --filter selected --json --project-dir .
+```
+Use **either** `--project-dir <app-directory>` (defaults to cwd) **or** `--project <name>` to select among multiple projects, never both. An unscoped query from a repo root or sibling project may target the wrong API surface. `--project sdk` searches only the installed machine SDK, not the app's NuGet references. If results look stale, check restore/project selection before refreshing. Use `winapp find-api --help` for discovery/index commands rather than guessing an API from memory; use `find-ui` for the usage pattern.
 
 ## App-shape anchors
 
@@ -40,7 +51,7 @@ Before writing XAML, map the requirement to a platform control. These mappings e
 - **Input:** Text → `TextBox`; number → `NumberBox`; search → `AutoSuggestBox`; date → `CalendarDatePicker`; boolean → `ToggleSwitch`; pick one from 2–3 → `RadioButtons`; pick one from 4+ → `ComboBox`.
 - **Feedback:** Blocking decision → `ContentDialog`; contextual action → `Flyout` / `MenuFlyout`; onboarding / hint → `TeachingTip`; inline status / async progress → `InfoBar`; system notification → `AppNotification`.
 
-If the mapping above doesn't fit, search `winui-search.exe` before improvising.
+If the mapping above doesn't fit, run `winapp find-ui "<intent>"` before improvising.
 
 ## Window sizing (WinUI 3 specifics)
 
@@ -81,14 +92,18 @@ Don't size the window by setting `Width`/`Height` on the root `Grid` — that cl
 
 ## XAML landmines (the things you'll otherwise ship broken)
 
-### `x:Bind` defaults to `OneTime`
+### Check the effective `x:Bind` mode
+
+`x:Bind` defaults to `OneTime` **unless an inherited `x:DefaultBindMode` changes it**. Use `OneWay`/`TwoWay` plus change notifications for dynamic data; explicit `Mode` overrides the inherited default. Stable command/event bindings need no blanket mode rewrite.
 
 ```xml
-<!-- ❌ silently never updates -->
+<!-- Without an inherited default, this is OneTime -->
 <TextBlock Text="{x:Bind Vm.Status}" />
-<!-- ✅ -->
+<!-- Updates when Vm raises the relevant change notifications -->
 <TextBlock Text="{x:Bind Vm.Status, Mode=OneWay}" />
 ```
+
+In a page/window, `x:Bind` resolves against code-behind (e.g., its `Vm` property), not `DataContext`. Use `x:DataType` on typed **DataTemplates**, not on `Page` to set a VM. Runtime `{Binding}`/`DisplayMemberPath` can be appropriate; for AOT, their source classes may need `partial` plus `[WinRT.GeneratedBindableCustomProperty]`. See `winui-packaging`'s `references/sourcegen-patterns.md` instead of treating all runtime binding as unsupported.
 
 ### `TextBox` two-way needs `UpdateSourceTrigger=PropertyChanged`
 

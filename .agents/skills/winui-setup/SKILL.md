@@ -1,146 +1,170 @@
 ---
 name: winui-setup
-description: "Install and verify the prerequisites the win-dev-skills WinUI 3 toolchain depends on — .NET SDK 10, the WinApp CLI, the WinUI 3 .NET templates, and Developer Mode. Use when setting up a new machine, after a Windows reset, or when another winui skill reports a missing prerequisite (e.g., `winapp` not found, `dotnet` not found, the WinUI 3 templates are missing, or Developer Mode is off)."
-disable-model-invocation: true
+description: "Install and verify WinUI 3 prerequisites — .NET SDK 8.0.100+, WinApp CLI 0.7+, and Developer Mode; identify additional Native AOT and Windows Sandbox requirements. Use when the user asks to set up or repair the toolchain, or when another WinUI skill finds a missing or outdated prerequisite."
 ---
 
 ### Purpose
 
-Install and verify the prerequisites every other `winui-*` skill assumes are already present on the machine.
+Install and verify the prerequisites every other `winui-*` skill assumes. WinApp CLI 0.7 owns WinUI template discovery and installation through `winapp new`; **do not install the template pack separately**. The project's target framework may require a newer .NET SDK than the CLI's minimum.
 
-This skill is **idempotent** — every step checks first, skips if already satisfied, prints `[OK] already installed` and moves on. Re-running on a fully set-up machine is a fast no-op.
+> [!IMPORTANT]
+> Install per-user prerequisites (WinApp CLI) without asking, and tell the user what changed. **Ask before anything that needs admin rights (UAC) or a large toolchain** — the .NET SDK, Developer Mode, and Native AOT build tools. Windows Sandbox enablement is the user's to do.
+
+This skill is idempotent: detect everything first, install or upgrade only what is needed, and print one final summary.
 
 ### Steps
 
-The first thing to do is **batch all detection up front** — run every check in parallel/together so you can show the user the full picture before installing anything. Then install only what's missing.
-
 #### Detect everything
 
-Run all of these together; collect the results:
+Run these checks together so the user sees the full state before anything changes:
 
 ```powershell
-# .NET SDK — accept any installed SDK >= 8.0
-$dotnetSdks = (& dotnet --list-sdks 2>$null) -replace ' \[.*$',''
-$dotnetOk   = $dotnetSdks | ForEach-Object { [version]($_ -split '-')[0] } |
-              Where-Object { $_.Major -ge 8 } | Select-Object -First 1
+$minimumDotNet = [version]'8.0.100'
+$minimumWinApp = [version]'0.7.0'
 
-# WinApp CLI — needs to be present AND >= 0.3
+# .NET SDK — project-mode winapp run requires SDK 8.0.100+
+$dotnetSdks = @(& dotnet --list-sdks 2>$null) | ForEach-Object {
+    $text = ($_ -replace ' \[.*$','').Trim()
+    $parsed = $null
+    if ([version]::TryParse(($text -split '-')[0], [ref]$parsed)) { $parsed }
+}
+$dotnetVersion = $dotnetSdks |
+    Where-Object { $_ -ge $minimumDotNet } |
+    Sort-Object -Descending |
+    Select-Object -First 1
+$dotnetOk = $null -ne $dotnetVersion
+
+# WinApp CLI — require released 0.7+ for the migrated workflows
+$winappCmd = Get-Command winapp -ErrorAction SilentlyContinue
 $winappVersion = $null
-$winappOk      = $false
-$winappCmd     = Get-Command winapp -ErrorAction SilentlyContinue
+$winappPrerelease = $false
 if ($winappCmd) {
-    $raw = (& winapp --version 2>$null) -as [string]
-    if ($raw) {
-        $base = ($raw -split '-')[0]   # strip "-prerelease.N" if present
-        try {
-            $winappVersion = [version]$base
-            $winappOk      = $winappVersion -ge [version]'0.3'
-        } catch {}
+    foreach ($line in @(& winapp --version 2>$null)) {
+        $match = [regex]::Match(
+            [string]$line,
+            '^\s*v?(?<version>\d+\.\d+\.\d+)(?:-(?<prerelease>[0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?\s*$'
+        )
+        if ($match.Success) {
+            $parsed = $null
+            if ([version]::TryParse($match.Groups['version'].Value, [ref]$parsed)) {
+                $winappVersion = $parsed
+                $winappPrerelease = $match.Groups['prerelease'].Success
+            }
+        }
     }
 }
-
-# WinUI 3 templates
-$templatesOk = [bool](dotnet new list winui 2>$null | Select-String 'winui-mvvm' -Quiet)
+$winappOk = ($winappVersion -ge $minimumWinApp) -and -not $winappPrerelease
 
 # Developer Mode
 $devModeOk = ((Get-ItemProperty `
-  -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' `
-  -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue
+    -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' `
+    -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue
 ).AllowDevelopmentWithoutDevLicense) -eq 1
 ```
 
-Print a one-shot status table so the user sees what you're about to do:
+Print a one-shot status table:
 
+```text
+.NET SDK >= 8.0.100     [OK] found 10.0.100
+WinApp CLI >= 0.7.0     [!] found 0.6.0 — will upgrade
+Developer Mode          [X] disabled — needs admin to enable
 ```
-.NET SDK ≥ 8           ✅ found 10.0.100   (or ❌ missing — will install Microsoft.DotNet.SDK.10)
-WinApp CLI             ⚠ found 0.3.1 — will upgrade to latest
-                       (or ❌ missing/too old — will install Microsoft.WinAppCLI)
-WinUI 3 templates      ✅ found — will reinstall to make sure they're at latest
-Developer Mode         ❌ disabled — needs admin to enable
-```
-
-> **Always upgrade WinApp CLI and the WinUI templates** even when they're already present — they ship breaking changes between releases and the rest of the `winui-*` skills assume latest. The minimum bar is "WinApp CLI ≥ 0.3 and templates installed at all"; the goal is "both at latest".
 
 #### Install what's missing
 
-Skip anything already-OK from detection. The remaining steps:
+##### .NET SDK (ask first)
 
-##### .NET SDK (only if no SDK ≥ 8.0 was found)
+The SDK installer is machine-wide and triggers UAC. **Ask the user first.** When they agree and no SDK at or above `8.0.100` was found, install the recommended SDK:
 
 ```powershell
 winget install --id Microsoft.DotNet.SDK.10 --exact --silent --accept-package-agreements --accept-source-agreements
 ```
 
-`.NET 8.0` is the floor. If the user already has 8.0, 9.0, or 10.0 installed (any patch), the requirement is met — do not install another SDK side-by-side.
+Do not install another SDK when one already satisfies both the CLI minimum and
+the requested project's target framework / `global.json`. The CLI's minimum
+does not let an 8.x SDK build a `net10.0-windows` app.
+If the base check passed but the requested project needs another SDK, report
+that requirement and offer to install its matching SDK rather than declaring
+the project ready. If the user declines, print the command for later use.
 
-##### WinApp CLI — install if missing/old, then always upgrade
+##### WinApp CLI (no admin needed)
 
-If `$winappOk` is false (missing or `< 0.3`), install it. Then **always** run `winget upgrade` regardless, so even already-present installs get bumped to latest:
-
-```powershell
-# Install only if missing or too old
-winget install --id Microsoft.WinAppCLI --exact --silent --accept-package-agreements --accept-source-agreements
-
-# Always — upgrade to latest (no-op if already at latest)
-winget upgrade --id Microsoft.WinAppCLI --exact --silent --accept-package-agreements --accept-source-agreements
-```
-
-##### Refresh `$env:Path`
-
-If you installed the .NET SDK or anything else via winget in this session, **refresh PATH** so subsequent steps can find the new tools. Without this, `dotnet new install` will fail with "command not found" even though the SDK is on disk:
+WinApp CLI is a per-user MSIX package, so install or upgrade it **without asking** and tell the user what changed. If `winapp` is missing, install it. If it is below released 0.7.0, upgrade it. Skip both when the installed version already meets the minimum:
 
 ```powershell
-$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+# When winapp is missing
+winget install --id Microsoft.WinAppCli --exact --silent --accept-package-agreements --accept-source-agreements
+
+# When winapp does not meet the released 0.7.0 minimum
+winget upgrade --id Microsoft.WinAppCli --exact --silent --accept-package-agreements --accept-source-agreements
 ```
 
-##### WinUI 3 .NET templates — always reinstall to get latest
-
-Run this every time, whether or not `$templatesOk` was true. `dotnet new install` against an already-installed template package upgrades it in place to the latest version:
+Refresh PATH after any winget install or upgrade:
 
 ```powershell
-dotnet new install Microsoft.WindowsAppSDK.WinUI.CSharp.Templates
+$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path','User')
 ```
 
-##### Developer Mode (ask the user first!)
+Run the version detection again. If a released `0.7.0` or later is still unavailable, report the actual version and mark setup blocked; do not fall back to older commands. A prerelease doesn't meet the requirement unless the user asks for preview validation.
 
-Developer Mode is the DWORD `AllowDevelopmentWithoutDevLicense` under `HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock`. Setting it requires admin, which means a UAC prompt will pop up. **Do not just trigger UAC out of nowhere — ask the user first** so they're not surprised by the elevation prompt. Use language like:
+##### Developer Mode (ask first)
 
-> Developer Mode is currently disabled. Enabling it requires a one-time admin elevation (a UAC prompt will appear). Would you like me to enable it now? (yes / no / I'll do it later)
-
-Only if the user agrees, re-elevate **only this step** via UAC:
+Developer Mode requires admin elevation. **Ask the user before triggering UAC.** Only if they agree, elevate this one operation:
 
 ```powershell
 Start-Process powershell -Verb RunAs -ArgumentList @(
-  '-NoProfile','-Command',
-  "New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Force | Out-Null; " +
-  "Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' " +
-  "-Name AllowDevelopmentWithoutDevLicense -Type DWord -Value 1"
+    '-NoProfile','-Command',
+    "New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Force | Out-Null; " +
+    "Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' " +
+    "-Name AllowDevelopmentWithoutDevLicense -Type DWord -Value 1"
 ) -Wait
 ```
 
-If the user declines (either says no, or accepts but then dismisses the UAC prompt), do not abort the whole skill. Print the literal command above so they can run it later from an elevated PowerShell, and continue to the summary.
+If the user declines or dismisses UAC, continue to the summary and print the command for later use.
 
-### Final summary — always print this
+#### Additional requirements for the requested workflow
 
-After everything, print a single-table summary so the user knows exactly what changed:
+| Workflow | Additional requirements |
+|---|---|
+| Native AOT publish/run | Windows native compiler/linker toolchain: Visual Studio or Build Tools with **Desktop development with C++**, including the target architecture's tools and Windows SDK. See [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/). These are not required for normal JIT iteration. |
+| Windows Sandbox app runs and UI automation (preferred when available) | WinApp's integration requires Windows 11 24H2+, hardware virtualization, and a working Windows Sandbox feature/client. Supported editions include **Pro, Enterprise, and Education; not Home**. Input/capture needs an unlocked host and a connected, non-minimized client. See [WinApp Sandbox prerequisites](https://github.com/microsoft/winappCli/blob/main/docs/sandbox-execution.md#prerequisites). |
 
-```
+Report these separately from the base toolchain. `winapp target snapshot sandbox --json` inspects an existing
+guest without starting or repairing it; "no target running" alone does not
+mean the Windows feature is unavailable. `winui-ui-testing`
+Step 1 defines what to do when Windows Sandbox is unavailable.
+
+Enabling Windows Sandbox is a **user action** (admin plus a reboot): ask the user
+to open **Turn Windows features on or off**, select **Windows Sandbox**, and
+restart if prompted. Hardware virtualization must be enabled; a VM may also
+require nested virtualization. See Microsoft's
+[supported editions](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/)
+and [installation steps](https://learn.microsoft.com/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-install).
+
+### Final summary
+
+Always print a single summary:
+
+```text
 ==== winui-setup summary ====
-.NET SDK ≥ 8               ⏭ already present (9.0.313)
-WinApp CLI                 ✅ upgraded to 0.4.0  (or ✅ installed, ⏭ already at latest, ❌ failed)
-WinUI 3 templates          ✅ updated to latest
-Developer Mode             ✅ enabled  (or ⏭ skipped — user declined, or ❌ failed: <reason>)
-
-You're ready. Try:
-  copilot --agent winui:winui-dev -p "build me a WinUI 3 markdown editor"
+.NET SDK >= 8.0.100     [>] already present (10.0.100)
+WinApp CLI >= 0.7.0     [OK] upgraded to 0.7.0
+Developer Mode          [OK] enabled
 ```
+
+Only report readiness for the workflows whose requirements passed. If the current harness exposes the `winui-dev` orchestrator agent,
+start a fresh session with that agent and ask it to build a WinUI app. Otherwise,
+start a fresh session in the current harness and ask it to perform the WinUI task;
+it will load the relevant `winui-*` skills on demand.
+
+For GitHub Copilot CLI, for example:
+
+    copilot --agent winui:winui-dev -p "build me a WinUI 3 markdown editor"
 
 ### Things to NOT do
 
-- ❌ **Do not install Visual Studio.** It is not required — these skills build and run with the dotnet and winapp clis.
-- ❌ **Do not install GitHub Copilot CLI.** If this skill is running, it's already installed.
-- ❌ **Do not elevate the entire session** — only step 5 needs admin. Elevating earlier steps would install winget packages into the admin user's profile instead of the user's, which is wrong.
-- ❌ **Do not skip the PATH refresh** — agents that skip it install the SDK and then immediately fail on `dotnet new install`.
-- ❌ **Do not trigger UAC for Developer Mode without asking the user first** — the prompt is jarring if it pops up unannounced. Always confirm before elevating.
-- ❌ **Do not silently retry on failure.** If a `winget install` fails (no network, package source down, permissions), record the error in the summary table and move on. Let the user see what failed.
-- ❌ **Do not install .NET 10 if the machine already has any .NET SDK ≥ 8.0** — the floor is 8.0, and adding another SDK side-by-side wastes disk space.
+- Do not install Visual Studio; it is optional. Native AOT needs only the MSVC C++ build tools, a separate, explicitly approved setup.
+- Do not install or upgrade the user's AI coding harness; this skill manages Windows/WinUI development prerequisites only.
+- Do not elevate the entire session; request elevation only for the specific approved setup operation.
+- Do not silently retry failed installs.
