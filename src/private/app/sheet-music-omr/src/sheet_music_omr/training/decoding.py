@@ -33,7 +33,7 @@ from sheet_music_omr.training.models import (
 from sheet_music_omr.writer import write_carry_state, write_document
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Mapping, Sequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 
     from sheet_music_omr.model import Clef, Meter
     from sheet_music_omr.training.models import Box
@@ -343,6 +343,51 @@ def _evaluate_beam(  # noqa: PLR0911, PLR0913
     )
 
 
+class _ReplayIterable:
+    """Lazy demand-driven replay buffer for single-use token iterators."""
+
+    def __init__(self, source: Iterable[Token]) -> None:
+        self._source = source
+        self._it: Iterator[Token] | None = None
+        self._buf: list[Token] = []
+        self._done = False
+        self._exc: Exception | None = None
+
+    def __iter__(self) -> Iterator[Token]:
+        idx = 0
+        while True:
+            if idx < len(self._buf):
+                yield self._buf[idx]
+                idx += 1
+                continue
+            if self._done:
+                if self._exc is not None:
+                    raise self._exc
+                return
+            try:
+                if self._it is None:
+                    self._it = iter(self._source)
+                nxt = next(self._it)
+            except StopIteration:
+                self._done = True
+                return
+            except Exception as exc:
+                self._exc = exc
+                self._done = True
+                raise
+            self._buf.append(nxt)
+            idx += 1
+            yield nxt
+
+
+def _wrap_replay_candidate(candidate: BeamCandidate) -> BeamCandidate:
+    if callable(candidate.tokens) or isinstance(
+        candidate.tokens, (tuple, list, _ReplayIterable)
+    ):
+        return candidate
+    return replace(candidate, tokens=_ReplayIterable(candidate.tokens))
+
+
 def _raw_candidate_for_salvage(  # noqa: C901, PLR0912, PLR0915
     candidate: BeamCandidate,
     carry_measure_tokens: int,
@@ -471,9 +516,12 @@ def _raw_candidate_for_salvage(  # noqa: C901, PLR0912, PLR0915
         except _LengthCapError, Exception:  # noqa: BLE001, S110
             pass
     else:
-        for t in candidate.tokens:
-            if not _feed_salvage_token(t):
-                break
+        try:
+            for t in candidate.tokens:
+                if not _feed_salvage_token(t):
+                    break
+        except TextScoreError, UnicodeError, ValueError:
+            pass
 
     if steps == 0:
         return None
@@ -482,8 +530,14 @@ def _raw_candidate_for_salvage(  # noqa: C901, PLR0912, PLR0915
     out = "".join(pieces)
     if overflow_seen:
         if clean_overflow_boundary:
+            if cur_slot < 0:
+                return None
             if prefix_at_cap and out.endswith(prefix_at_cap):
                 out = out[: -len(prefix_at_cap)]
+            if not out.endswith("\n"):
+                out += "\n"
+            out += "m 999999\n1.1: ?\n"
+            over_cap.add(cur_slot + 1)
         else:
             for mk in pending:
                 _charge(mk)
@@ -521,9 +575,13 @@ def decode_system_constrained(  # noqa: PLR0913
         raise ValueError(msg)
     top_ranked = sorted(ranked, key=lambda c: -c.raw_logprob)[:BEAM_SIZE]
     rejections: list[BeamRejection] = []
+    salvage_pool: list[BeamCandidate] = []
     for candidate in top_ranked:
+        eval_cand = (
+            _wrap_replay_candidate(candidate) if salvage_measures else candidate
+        )
         result = _evaluate_beam(
-            candidate,
+            eval_cand,
             prior_systems,
             expected_page_system=expected_page_system,
             is_final_system=is_final_system,
@@ -533,12 +591,13 @@ def decode_system_constrained(  # noqa: PLR0913
         )
         if isinstance(result, BeamRejection):
             rejections.append(result)
+            salvage_pool.append(eval_cand)
         else:
             return replace(result, rejections=tuple(rejections))
-    if salvage_measures and top_ranked:
+    if salvage_measures and salvage_pool:
         raw_triples = [
             tr
-            for c in top_ranked
+            for c in salvage_pool
             if (
                 tr := _raw_candidate_for_salvage(
                     c,
@@ -764,9 +823,11 @@ def _decode_segment_step(  # noqa: PLR0913
         raise ValueError(msg)
     top_ranked = sorted(ranked, key=lambda c: -c.raw_logprob)[:max_attempts]
     rejections: list[BeamRejection] = []
+    salvage_pool: list[BeamCandidate] = []
     for cand in top_ranked:
+        eval_cand = _wrap_replay_candidate(cand) if salvage_measures else cand
         res = _evaluate_segment_beam(
-            cand,
+            eval_cand,
             segment_systems,
             expected_page_system=expected_page_system,
             is_final_system=is_final_system,
@@ -777,12 +838,13 @@ def _decode_segment_step(  # noqa: PLR0913
         )
         if isinstance(res, BeamRejection):
             rejections.append(res)
+            salvage_pool.append(eval_cand)
         else:
             return replace(res, rejections=tuple(rejections))
-    if salvage_measures and top_ranked:
+    if salvage_measures and salvage_pool:
         raw_triples = [
             tr
-            for c in top_ranked
+            for c in salvage_pool
             if (
                 tr := _raw_candidate_for_salvage(
                     c,
@@ -912,6 +974,8 @@ def _decode_piece_resumed(  # noqa: C901, PLR0912, PLR0915
                 max_candidates=p1_budget,
             )
             cands_1 = tuple(generate(i, p1, 0))[:p1_budget]
+            if salvage_measures:
+                cands_1 = tuple(_wrap_replay_candidate(c) for c in cands_1)
             res_try = _decode_segment_step(
                 cands_1,
                 (),
@@ -927,6 +991,8 @@ def _decode_piece_resumed(  # noqa: C901, PLR0912, PLR0915
         if (res_try is None or not res_try.valid) and remaining > 0:
             p2 = SystemPromptState((1, 1), "", "", max_candidates=remaining)
             cands_2 = tuple(generate(i, p2, 0))[:remaining]
+            if salvage_measures:
+                cands_2 = tuple(_wrap_replay_candidate(c) for c in cands_2)
             res_fb = _decode_segment_step(
                 cands_2,
                 (),

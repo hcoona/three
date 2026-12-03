@@ -81,6 +81,7 @@ from sheet_music_omr.musicxml_forward import (
 )
 from sheet_music_omr.musicxml_reverse import MusicXmlError, from_musicxml
 from sheet_music_omr.parser import parse_document
+from sheet_music_omr.relations import analyze_relations, new_order
 from sheet_music_omr.semantics import carry_out, validate_document
 from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.writer import (
@@ -627,17 +628,25 @@ def prune_segment_cut_tails(
     return tuple(rebased)
 
 
-def _renumber_local_relations(doc: SystemDocument) -> SystemDocument:
-    """Compact remaining ``@rN`` labels in ``doc`` after pruning open starts."""
-    carry_labels = {op.label for op in doc.carry_in.open}
-    next_id = (max(carry_labels) + 1) if carry_labels else 1
-    mapping: dict[int, int] = {lbl: lbl for lbl in carry_labels}
+def _renumber_local_relations(doc: SystemDocument) -> SystemDocument:  # noqa: C901
+    """Compact remaining ``@rN`` labels in semantic relation order."""
+    analysis = analyze_relations(doc, build_timeline(doc))
+    relations = analysis.relations.values()
+    used = {r.label for r in relations if r.carried is not None}
+    mapping: dict[int, int] = {lbl: lbl for lbl in used}
+    for relation in sorted(
+        (r for r in relations if r.carried is None), key=new_order
+    ):
+        expected = next(n for n in range(1, len(used) + 2) if n not in used)
+        used.add(expected)
+        mapping[relation.label] = expected
+    next_fallback = (max(used) + 1) if used else 1
 
     def map_lbl(old: int) -> int:
-        nonlocal next_id
+        nonlocal next_fallback
         if old not in mapping:
-            mapping[old] = next_id
-            next_id += 1
+            mapping[old] = next_fallback
+            next_fallback += 1
         return mapping[old]
 
     def rw_ev(ev: Event | TupletItem) -> Event | TupletItem:
@@ -871,7 +880,9 @@ def _strip_dangling_left_ends_in_block(
     )[0]
 
 
-def _prune_doc_open_right_edge(doc: SystemDocument) -> SystemDocument | None:
+def _prune_doc_open_right_edge(  # noqa: PLR0911
+    doc: SystemDocument, *, compact_labels: bool = True
+) -> SystemDocument | None:
     """Close open right-edge relations and beams before a ``?(R)`` bar."""
     if not doc.blocks:
         return doc
@@ -883,20 +894,19 @@ def _prune_doc_open_right_edge(doc: SystemDocument) -> SystemDocument | None:
             )
         ),
     )
+    carry_in_labels = {op.label for op in cur.carry_in.open}
     for _ in range(3):
         try:
-            cur = _renumber_local_relations(cur)
+            compacted = _renumber_local_relations(cur)
         except TextScoreError, ValueError:
             return None
-        if validate_document(cur):
+        if validate_document(compacted):
             return None
-        cout = carry_out(cur)
-        carry_in_labels = {op.label for op in cur.carry_in.open}
-        open_labels = frozenset(
-            op.label for op in cout.open if op.label not in carry_in_labels
+        open_labels = (
+            _open_labels_entering_block(cur, len(cur.blocks)) - carry_in_labels
         )
         if not open_labels:
-            return cur
+            return compacted if compact_labels else cur
         new_blocks: list[MeasureBlock] = []
         for blk in cur.blocks:
             opts = tuple(o for o in blk.options if not isinstance(o, ToOption))
@@ -914,7 +924,13 @@ def _prune_doc_open_right_edge(doc: SystemDocument) -> SystemDocument | None:
             )
             new_blocks.append(replace(blk, options=opts, voices=vls))
         cur = replace(cur, blocks=tuple(new_blocks))
-    return cur if not validate_document(cur) else None
+    try:
+        final_compacted = _renumber_local_relations(cur)
+    except TextScoreError, ValueError:
+        return None
+    if validate_document(final_compacted):
+        return None
+    return final_compacted if compact_labels else cur
 
 
 def _max_relation_label_in_doc(doc: SystemDocument) -> int:  # noqa: C901
@@ -962,26 +978,34 @@ def _max_relation_label_in_doc(doc: SystemDocument) -> int:  # noqa: C901
 
 
 def _shift_block_relation_labels(
-    blk: MeasureBlock, offset: int
+    blk: MeasureBlock,
+    offset: int,
+    *,
+    only_labels: frozenset[int] | None = None,
 ) -> MeasureBlock:
     if offset <= 0:
         return blk
+
+    def sh(lbl: int) -> int:
+        return (
+            lbl + offset if only_labels is None or lbl in only_labels else lbl
+        )
 
     def rw(ev: Event | TupletItem) -> Event | TupletItem:
         if isinstance(ev, Note):
             ps = tuple(
                 replace(
                     p,
-                    tie_end=(None if p.tie_end is None else p.tie_end + offset),
+                    tie_end=(None if p.tie_end is None else sh(p.tie_end)),
                     tie_start=(
-                        None if p.tie_start is None else p.tie_start + offset
+                        None if p.tie_start is None else sh(p.tie_start)
                     ),
-                    arc_starts=tuple(a + offset for a in p.arc_starts),
+                    arc_starts=tuple(sh(a) for a in p.arc_starts),
                 )
                 for p in ev.pitches
             )
             fls = tuple(
-                replace(fl, label=fl.label + offset)
+                replace(fl, label=sh(fl.label))
                 if isinstance(
                     fl,
                     SlurRelation
@@ -1010,7 +1034,7 @@ def _shift_block_relation_labels(
             | LineEnd
             | TrillEnd,
         ):
-            return replace(ev, label=ev.label + offset)
+            return replace(ev, label=sh(ev.label))
         return ev
 
     return replace(
@@ -1161,7 +1185,7 @@ def _state_after_blocks(
     return key, meter, (c1, c2), hdr_doc.carry
 
 
-def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0913
+def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0912, PLR0913
     cur_doc: SystemDocument | None,
     hdr_doc: SystemDocument,
     m_num: int,
@@ -1182,10 +1206,10 @@ def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0913
     try:
         cand_doc = parse_document(prefix_txt + raw_blk_txt)
         if isinstance(cand_doc, SystemDocument) and not validate_document(
-            cand_doc
+            _renumber_local_relations(cand_doc)
         ):
             return cand_doc
-    except TextScoreError:
+    except TextScoreError, ValueError:
         pass
     if not allow_destructive_cleanup:
         return None
@@ -1211,38 +1235,71 @@ def _try_append_raw_measure(  # noqa: C901, PLR0911, PLR0913
         return None
     if not isinstance(solo_doc, SystemDocument) or len(solo_doc.blocks) != 1:
         return None
-    cleaned_left = _strip_dangling_left_ends_in_block(solo_doc.blocks[0])
+    raw_blk0 = solo_doc.blocks[0]
+    raw_right_trimmed = _strip_subrun_boundary_beams(
+        (raw_blk0,), strip_left=False, strip_right=True
+    )[0]
+    cleaned_left = _strip_dangling_left_ends_in_block(raw_blk0)
     cleaned_both = _strip_subrun_boundary_beams(
         (cleaned_left,), strip_left=False, strip_right=True
     )[0]
-    for cand_blk in (cleaned_left, cleaned_both):
-        for base_prev in (
-            [cur_doc]
-            if cur_doc is None
-            else [cur_doc, _prune_doc_open_right_edge(cur_doc)]
-        ):
+    base_candidates = (
+        [cur_doc]
+        if cur_doc is None
+        else [
+            cur_doc,
+            _prune_doc_open_right_edge(cur_doc, compact_labels=False),
+        ]
+    )
+    unshifted_trials: list[tuple[SystemDocument | None, MeasureBlock]] = []
+    shifted_trials: list[tuple[SystemDocument | None, MeasureBlock]] = []
+    for cand_blk in (raw_blk0, raw_right_trimmed, cleaned_left, cleaned_both):
+        for base_prev in base_candidates:
             if base_prev is None and cur_doc is not None:
                 continue
             lbl_off = (
-                _max_relation_label_in_doc(base_prev)
+                _max_relation_label_in_doc(base_prev) + 1000
                 if base_prev is not None
-                else _max_relation_label_in_doc(hdr_doc)
+                else _max_relation_label_in_doc(hdr_doc) + 1000
             )
-            shifted_blk = _shift_block_relation_labels(cand_blk, lbl_off)
-            merged = replace(
-                base_prev if base_prev is not None else hdr_doc,
-                blocks=(
-                    (*base_prev.blocks, shifted_blk)
-                    if base_prev is not None
-                    else (shifted_blk,)
-                ),
+            unshifted_trials.append((base_prev, cand_blk))
+            if base_prev is not None:
+                prev_an = analyze_relations(
+                    base_prev, build_timeline(base_prev)
+                )
+                closed_prev = {
+                    r.label
+                    for r in prev_an.relations.values()
+                    if r.carried is None and not r.is_open
+                }
+                if closed_prev:
+                    closed_fs = frozenset(closed_prev)
+                    sh_prev = replace(
+                        base_prev,
+                        blocks=tuple(
+                            _shift_block_relation_labels(
+                                b_p, lbl_off, only_labels=closed_fs
+                            )
+                            for b_p in base_prev.blocks
+                        ),
+                    )
+                    unshifted_trials.append((sh_prev, cand_blk))
+            shifted_trials.append(
+                (base_prev, _shift_block_relation_labels(cand_blk, lbl_off))
             )
-            try:
-                norm_doc = _renumber_local_relations(merged)
-            except TextScoreError, ValueError:
-                continue
-            if not validate_document(norm_doc):
-                return norm_doc
+    for t_prev, t_blk in (*unshifted_trials, *shifted_trials):
+        merged = replace(
+            t_prev if t_prev is not None else hdr_doc,
+            blocks=(
+                (*t_prev.blocks, t_blk) if t_prev is not None else (t_blk,)
+            ),
+        )
+        try:
+            norm_doc = _renumber_local_relations(merged)
+        except TextScoreError, ValueError:
+            continue
+        if not validate_document(norm_doc):
+            return merged
     return None
 
 
@@ -1268,10 +1325,10 @@ def _try_append_k_raw_measures(
     try:
         cand_doc = parse_document(prefix_txt + "\n".join(lines_out) + "\n")
         if isinstance(cand_doc, SystemDocument) and not validate_document(
-            cand_doc
+            _renumber_local_relations(cand_doc)
         ):
             return cand_doc
-    except TextScoreError:
+    except TextScoreError, ValueError:
         pass
     return None
 
@@ -1362,7 +1419,11 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
     for spine_idx, (hdr_lines, spine_blocks, spine_oc, spine_sc) in enumerate(
         parsed_beams
     ):
-        if len(spine_blocks) > 16:  # noqa: PLR2004
+        has_trunc_stub = bool(
+            spine_blocks and spine_blocks[-1][0] == 999999  # noqa: PLR2004
+        )
+        src_block_count = len(spine_blocks) - (1 if has_trunc_stub else 0)
+        if src_block_count > 16:  # noqa: PLR2004
             continue
         m_start = (
             carry_out(segment_systems[-1]).measure
@@ -1503,8 +1564,19 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 continue
 
             # Wrap failed measure in ?(R)[candidates]
+            if (
+                orig_m == 999999  # noqa: PLR2004
+                and not is_final_system
+                and cur_doc is not None
+                and cur_doc.blocks
+                and any(
+                    isinstance(o, ToOption) for o in cur_doc.blocks[-1].options
+                )
+            ):
+                slot_i += 1
+                continue
             base_doc = (
-                _prune_doc_open_right_edge(cur_doc)
+                _prune_doc_open_right_edge(cur_doc, compact_labels=False)
                 if cur_doc is not None
                 else None
             )
@@ -1516,12 +1588,13 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 opt_sfx, hdr_doc, prev_blks, m_num
             )
             cands_dedup: list[str] = []
-            for _, v_body, _, _ in slot_variants:
-                s_cand = _sanitize_candidate_body(v_body)
-                if s_cand and s_cand not in cands_dedup:
-                    cands_dedup.append(s_cand)
-                if len(cands_dedup) >= 3:  # noqa: PLR2004
-                    break
+            if orig_m != 999999:  # noqa: PLR2004
+                for _, v_body, _, _ in slot_variants:
+                    s_cand = _sanitize_candidate_body(v_body)
+                    if s_cand and s_cand not in cands_dedup:
+                        cands_dedup.append(s_cand)
+                    if len(cands_dedup) >= 3:  # noqa: PLR2004
+                        break
             rev_blk = MeasureBlock(
                 m_num,
                 kept_opts,
@@ -1538,11 +1611,18 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
             )
             try:
                 reparsed = parse_document(write_document(next_doc))
-            except TextScoreError:
+                comp_rep = (
+                    _renumber_local_relations(reparsed)
+                    if isinstance(reparsed, SystemDocument)
+                    else None
+                )
+            except TextScoreError, ValueError:
                 failed_spine = True
                 break
-            if not isinstance(reparsed, SystemDocument) or validate_document(
-                reparsed
+            if (
+                not isinstance(reparsed, SystemDocument)
+                or comp_rep is None
+                or validate_document(comp_rep)
             ):
                 failed_spine = True
                 break
@@ -1551,6 +1631,12 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
             slot_i += 1
 
         if failed_spine or cur_doc is None or good_count < 1:
+            continue
+        try:
+            cur_doc = _renumber_local_relations(cur_doc)
+        except TextScoreError, ValueError:
+            continue
+        if validate_document(cur_doc):
             continue
 
         rebased = rebase_segment_to_origin((*segment_systems, cur_doc))
@@ -1597,56 +1683,15 @@ def _block_has_review_marker(blk: MeasureBlock) -> bool:
     return any(has_rev(ev) for vl in blk.voices for ev in vl.events)
 
 
-def _open_labels_entering_block(  # noqa: C901
+def _open_labels_entering_block(
     doc: SystemDocument, block_index: int
 ) -> frozenset[int]:
     """Return relation labels open before ``doc.blocks[block_index]``."""
-    open_lbls: set[int] = {op.label for op in doc.carry_in.open}
-
-    def scan_ev(ev: Event | TupletItem) -> None:  # noqa: C901, PLR0912
-        if isinstance(ev, Note):
-            for p in ev.pitches:
-                if p.tie_end is not None:
-                    open_lbls.discard(p.tie_end)
-                if p.tie_start is not None:
-                    open_lbls.add(p.tie_start)
-                open_lbls.update(p.arc_starts)
-            for fl in ev.flags:
-                if isinstance(fl, SlurRelation | ExtendedTrillRelation):
-                    if fl.role is EndpointRole.END:
-                        open_lbls.discard(fl.label)
-                    elif fl.role is EndpointRole.START:
-                        open_lbls.add(fl.label)
-                elif isinstance(fl, TremoloRelation):
-                    if fl.role is TremoloRole.TWO_END:
-                        open_lbls.discard(fl.label)
-                    elif fl.role is TremoloRole.TWO_START:
-                        open_lbls.add(fl.label)
-        elif isinstance(ev, Tuplet):
-            for it in ev.items:
-                scan_ev(it)
-        elif isinstance(
-            ev, HairpinStart | OttavaStart | DashesStart | LineStart
-        ):
-            open_lbls.add(ev.label)
-        elif isinstance(
-            ev, HairpinEnd | OttavaEnd | DashesEnd | LineEnd | TrillEnd
-        ):
-            open_lbls.discard(ev.label)
-        elif isinstance(ev, PedalLine):
-            if ev.action is PedalAction.LINE_START:
-                open_lbls.add(ev.label)
-            elif ev.action in {
-                PedalAction.LINE_RELEASE,
-                PedalAction.LINE_OPEN,
-            }:
-                open_lbls.discard(ev.label)
-
-    for blk in doc.blocks[:block_index]:
-        for vl in blk.voices:
-            for ev in vl.events:
-                scan_ev(ev)
-    return frozenset(open_lbls)
+    if block_index <= 0:
+        return frozenset(op.label for op in doc.carry_in.open)
+    prefix_doc = replace(doc, blocks=doc.blocks[:block_index])
+    analysis = analyze_relations(prefix_doc, build_timeline(prefix_doc))
+    return frozenset(r.label for r in analysis.relations.values() if r.is_open)
 
 
 def _is_non_grace_main_event(item: Event | TupletItem) -> bool:

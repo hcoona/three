@@ -806,8 +806,16 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
         contig_offsets[c_i] = run_off
         run_off += crop_tot_map[c_i]
 
-    # Collect mapped draft ordinals of all ?(R) slots globally across crops
+    contig_corroborated = (
+        len(contig_offsets) == len(blind_coords)
+        and run_off == draft_measure_count
+    )
+
+    # Collect mapped draft ordinals of all ?(R) slots globally across crops;
+    # if a review-bearing crop lacks a bar-count-corroborated slot mapping,
+    # leave its entire plausible span unaligned across neighboring crops.
     global_rev_excl: set[int] = set()
+    ambiguous_rev_crops: set[int] = set()
     if has_locs or prediction.review_slots_by_crop:
         for c_i, rev_s in prediction.review_slots_by_crop.items():
             if not rev_s or c_i >= len(blind_coords):
@@ -829,16 +837,38 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
                     if nb_c > 1 and len(d_list_c) > 1
                     else 0,
                 )
-                d_fo_c, d_lo_c = sys_ranges_d[d_list_c[r_pos]]
-                if tb_c > 0 and (d_lo_c - d_fo_c + 1) == tb_c:
+                d_sys_idx = d_list_c[r_pos]
+                d_fo_c, d_lo_c = sys_ranges_d[d_sys_idx]
+                if (
+                    len(d_list_c) == nb_c
+                    and tb_c > 0
+                    and (d_lo_c - d_fo_c + 1) == tb_c
+                ):
                     global_rev_excl.update(d_fo_c + r_i - 1 for r_i in rev_s)
                     continue
-            if c_i in contig_offsets:
+                ambiguous_rev_crops.add(c_i)
+                lo_amb = max(1, sys_ranges_d[max(0, d_sys_idx - 1)][0] - 1)
+                hi_amb = min(
+                    draft_measure_count,
+                    max(
+                        sys_ranges_d[min(len(sys_ranges_d) - 1, d_sys_idx + 1)][
+                            1
+                        ]
+                        + 1,
+                        d_fo_c + max(1, tb_c) - 1,
+                    ),
+                )
+                global_rev_excl.update(range(lo_amb, hi_amb + 1))
+                continue
+            if contig_corroborated and c_i in contig_offsets and tb_c > 0:
                 global_rev_excl.update(
                     contig_offsets[c_i] + r_i
                     for r_i in rev_s
                     if 1 <= contig_offsets[c_i] + r_i <= draft_measure_count
                 )
+                continue
+            ambiguous_rev_crops.add(c_i)
+            global_rev_excl.update(range(1, draft_measure_count + 1))
 
     allowed: dict[int, frozenset[int]] = {}
     for cand_ord, (c_idx, pg, sy) in enumerate(
@@ -850,6 +880,9 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
         ),
         start=1,
     ):
+        if c_idx in ambiguous_rev_crops:
+            allowed[cand_ord] = frozenset()
+            continue
         rev_slots = prediction.review_slots_by_crop.get(c_idx, ())
         if pg in draft_sys_by_page and sys_ranges_d:
             d_sys_list = draft_sys_by_page[pg]
@@ -1162,7 +1195,7 @@ def _emit_w7_sidecar_and_discrepancy_logs(  # noqa: C901, PLR0913
     return len(sidecar_rows), len(disc_rows)
 
 
-def _score_arm_post_freeze(  # noqa: C901, PLR0913, PLR0915
+def _score_arm_post_freeze(  # noqa: PLR0913, PLR0915
     *,
     label: str,
     assemblies: Mapping[str, SystemCropAssemblyResult],
@@ -1220,13 +1253,14 @@ def _score_arm_post_freeze(  # noqa: C901, PLR0913, PLR0915
             emitted_systems += 1
             if sr.valid:
                 valid_systems += 1
-                if sr.document is not None:
-                    rev_m_cnt = len(
-                        {m.measure for m in review_markers(sr.document)}
-                    )
-                    if rev_m_cnt > 0:
-                        salvaged_review_systems += 1
-                        review_marked_measures += rev_m_cnt
+                rev_m_cnt = (
+                    len({m.measure for m in review_markers(sr.document)})
+                    if sr.document is not None
+                    else 0
+                )
+                if sr.needs_person or rev_m_cnt > 0:
+                    salvaged_review_systems += 1
+                    review_marked_measures += rev_m_cnt
             elif sr.abstention_reason:
                 abstention_counts[sr.abstention_reason] += 1
 

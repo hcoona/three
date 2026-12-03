@@ -807,7 +807,9 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     ):
                         cap_pruned.append(
                             BeamCandidate(
-                                new_score,
+                                score
+                                if next_step > max_system_tokens
+                                else new_score,
                                 (*ids, int(tid))[len(prefix_ids) :],
                                 length_capped=True,
                             )
@@ -829,9 +831,10 @@ def _generate_arm_b_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
             ):
                 break
         cap_pruned.sort(key=lambda c: -c.raw_logprob)
-        top_out = sorted(
-            [*completed, *cap_pruned[:1]], key=lambda c: -c.raw_logprob
-        )[: max(1, beam_width)]
+        target_w = max(1, beam_width)
+        top_out = list(completed[:target_w])
+        if len(top_out) < target_w and cap_pruned:
+            top_out.extend(cap_pruned[: target_w - len(top_out)])
         for idx_c, top_c in enumerate(top_out):
             if not top_c.length_capped:
                 continue

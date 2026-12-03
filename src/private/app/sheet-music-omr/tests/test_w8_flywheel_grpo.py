@@ -1433,9 +1433,31 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     assert per_call_yields == [cap_two, cap_two]
     assert res_cap.valid
     assert res_cap.needs_person
-    assert "?" not in (res_cap.text or "")
+    assert "?(1)" in (res_cap.text or "")
     assert res_cap.document is not None
-    assert len(res_cap.document.blocks) == 1
+    expected_pair = 2
+    assert len(res_cap.document.blocks) == expected_pair
+
+    # Plain single-use iterator replay + r2 slur compaction after pruned r1
+    iter_slur_txt = (
+        hdr
+        + "m 1\n1.1: C4/1[rel=slur@r1:start]\n2.1: C3/1\n"
+        + "m 2\n1.1: D4/2\n2.1: D3/1\n"
+        + "m 3\n1.1: E4/1[rel=slur@r2:start]\n2.1: E3/1\n"
+        + "m 4\n1.1: F4/1[rel=slur@r2:end]\n2.1: F3/1\n"
+    )
+    res_iter = decode_system_constrained(
+        [BeamCandidate(-0.5, iter([iter_slur_txt]))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        carry_measure_tokens=0,
+        salvage_measures=True,
+    )
+    assert res_iter.valid
+    assert res_iter.needs_person
+    assert "rel=slur@r1:start" in (res_iter.text or "")
+    assert "rel=slur@r1:end" in (res_iter.text or "")
 
     # Alternate-beam 3-bar cross-barline beam survives when both beams fail m 4
     bad_b0 = (
@@ -1480,10 +1502,44 @@ def test_salvage_stream_cutoff_split_bars_and_alt_multibar_beams() -> None:  # n
     )
     assert isinstance(beam_slur_doc, SystemDocument)
     subs = split_segment_around_review_markers([(0, beam_slur_doc)])
-    expected_pair = 2
     assert len(subs) == expected_pair
     assert len(subs[0][0][1].blocks) == 1
     assert len(subs[1][0][1].blocks) == expected_pair
+
+    # Ambiguous review crop after abstained crop 0 leaves region unaligned
+    res_abst = decode_system_constrained(
+        [BeamCandidate(-5.0, ("bad",))],
+        [],
+        expected_page_system=(1, 1),
+        salvage_measures=True,
+    )
+    amb_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":4,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        'm 5\n1.1: ?(1)["x"]\n2.1: ?(1)\n'
+        "m 6\n1.1: E4/1\n2.1: E3/1\n"
+    )
+    res_amb = decode_system_constrained(
+        [BeamCandidate(-0.5, (amb_txt,))],
+        [],
+        expected_page_system=(1, 2),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    asm_amb, _, _ = system_results_to_segmented_assembly(
+        [(1, 1), (1, 2)], [res_abst, res_amb], allow_review_markers=True
+    )
+    wins_amb = derive_blind_draft_windows(
+        asm_amb,
+        blind_coords=[(1, 1), (1, 2)],
+        draft_xml="<score-partwise/>",
+        draft_measure_count=6,
+    )
+    assert wins_amb[1] == frozenset()
+    assert wins_amb[expected_pair] == frozenset()
 
     # Split measure across crops 0 & 1 does not shift draft exclusions on crop 2
     c0_txt = hdr + "m 1 to=1/2\n1.1: C4/2\n2.1: C3/2\n"
