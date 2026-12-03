@@ -116,7 +116,7 @@ internal static partial class CloudsmithAptPreparation
             string changelog = unit.ProductDirectory + "/CHANGELOG.md";
             notes = ReleaseChangelog.Extract(await bound.ReadOptionalTextAsync(changelog, token) ??
                 throw new InvalidDataException("Missing committed changelog."), version,
-                subject.Revision, changelog);
+                subject.Revision, changelog, matchStableForCommitStampedVersion: subject.DryRun);
         });
         await qualification.CheckAsync("build", async () =>
         {
