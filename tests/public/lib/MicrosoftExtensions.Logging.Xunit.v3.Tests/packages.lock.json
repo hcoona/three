@@ -251,8 +251,8 @@
       "microsoftextensions.logging.xunit.v3": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Extensions.Logging": "[10.0.14, )",
-          "xunit.v3.extensibility.core": "[4.0.3, )"
+          "Microsoft.Extensions.Logging": "[8.0.0, )",
+          "xunit.v3.extensibility.core": "[1.0.0, )"
         }
       },
       "System.IO.Hashing": {
