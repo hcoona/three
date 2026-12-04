@@ -34,7 +34,7 @@ module Asciidoctor
         :nocache,
         :keep_artifacts,
         :raw_attributes,
-        keyword_init: true
+        keyword_init: true # standard:disable Style/RedundantStructKeywordInit -- Preserve keyword-only initialization.
       )
 
       def initialize(document, logger: Asciidoctor::LoggerManager.logger)
