@@ -230,8 +230,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: d4f568f71d3a9d5c5ec972791b1509e40cd31ad1
-  resolved_ref: v1.14.4
+  resolved_commit: 9791d18ca4efa33e750492351ca764d655128d81
+  resolved_ref: v1.14.6
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
