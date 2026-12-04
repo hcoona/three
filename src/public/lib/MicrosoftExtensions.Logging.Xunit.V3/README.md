@@ -4,8 +4,9 @@
 
 Forward `Microsoft.Extensions.Logging` messages to the `Xunit.ITestOutputHelper`
 injected into xUnit v3 tests. The package includes `netstandard2.0` and `net11.0`
-assets. It requires `xunit.v3.extensibility.core` 4.0.3 or later and
-`Microsoft.Extensions.Logging` 10.0.14 or later.
+assets. It requires `xunit.v3.extensibility.core` 1.0.0 or later. The
+`netstandard2.0` asset requires `Microsoft.Extensions.Logging` 2.1.0 or later,
+and the `net11.0` asset requires version 8.0.0 or later.
 
 For xUnit v2, install [MicrosoftExtensions.Logging.Xunit](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit/).
 
