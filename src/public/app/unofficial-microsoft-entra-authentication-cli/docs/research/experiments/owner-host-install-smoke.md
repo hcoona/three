@@ -7,36 +7,34 @@ accepted on `main`. It covers one sequential campaign on the repository owner's 
 Windows 11 x64 host and its existing signed-in Windows user session. WSL may orchestrate
 Windows commands; Windows owns the process, broker, account state and installation.
 
-The subject is the Windows x64 portable package built from commit
-`a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95` of `hcoona/three` using the committed
-`packaging/windows/package.ps1`, `global.json`, lockfiles, package sources and version
-configuration. Record the full commit, .NET SDK, MSAL and Broker versions, OS build,
-package filename, archive SHA-256, and extracted file hashes before installation.
-The existing package cache may be used; no public-restore claim follows. Use a clean,
-full-history detached checkout at that exact commit and `-AllowNonPublicRelease` for
-this owner-authorized local development package. This explicit owner instruction makes
-an exception for this campaign to the packaging script's main-ref guidance for real-host
-subjects; do not set a public-release override or publish the resulting package.
+The subject is `azureauth-unofficial-0.1.0-alpha.1001.ga9b3fcb3e3-win-x64.zip` from
+GitHub Actions run `47421499161`, artifact `github-release-native-preparation-windows`
+(`15889771250`), under `azureauth-release-native/`. Its preparation record identifies
+commit `a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95`, SDK `11.0.100`, and SHA-256
+`bb019673926089ced7e9149b9b8c73c2358427b0989b68de200fbf0505e9fa74`. Verify the
+downloaded bytes against that digest, the retained checksum and preparation record;
+record the full commit, SDK, MSAL and Broker versions, OS build, package filename,
+archive digest, and extracted file hashes before installation. The CI test
+`NativeAzureAuthBuddyPreparationRetainsQualifiedOriginal` passed, but the overall CI
+job and run failed in an unrelated ImageOcclusionEditor preparation test. This is an
+owner-approved, unpublished development package, not a release or public-restore claim.
 
 ## Bounds and Preflight
 
 The campaign permits one replacement sequence, including any rollback, and at most one
 real authentication process start, including failed or interrupted starts. The startup
-checks permit at most one each of package-script version check, installed `--version`,
-installed `--help`, and installed malformed request. Each starts at most once; each
-installed startup check has a 30-second timeout, and the authentication call has a
-130-second wall-clock timeout. The package-script version check is bounded by the
-package build's 1,800-second timeout. Record each attempt as
-started in a local sanitized ledger before invoking the process; if prior consumption or
+checks permit at most one each of installed `--version`, installed `--help`, and
+installed malformed request. Each starts at most once and has a 30-second timeout; the
+authentication call has a 130-second wall-clock timeout. Record each attempt as started
+in a local sanitized ledger before invoking the process; if prior consumption or
 termination is uncertain, stop rather than retry. No concurrent campaign is permitted.
-Charge the package-script version check before starting the script, even if the script
-exits before invoking the executable.
+No earlier host experiment starts were consumed before this artifact-route amendment.
 
 Preflight reads the exact accepted grant and protocol revision, identifies the active
-Windows session and toolchain, and verifies the source commit and a clean checkout. Stop
-if the pinned SDK, Windows Native AOT prerequisites, locked restore, package checks, or
-source verification fail. Do not configure private feeds or disable package audit. No
-installation or broker access occurs during preflight or build.
+Windows session, and verifies the CI run, artifact, commit, preparation record, checksums
+and archive. Stop if any identity, hash, package check or source verification fails. No
+local build, private feed, package publication, installation or broker access occurs
+during preflight.
 
 ## Replacement and Recovery
 
