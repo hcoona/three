@@ -4,6 +4,10 @@ module.exports = {
   onboarding: false,
   requireConfig: 'required',
   binarySource: 'global',
+  // Mise safe mode ignores project settings, including idiomatic SDK discovery.
+  customEnvVariables: {
+    MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: 'dotnet',
+  },
   allowedCommands: [
     String.raw`^bash eng/renovate/update-apm-artifacts\.sh$`,
     String.raw`^pwsh -NoLogo -NoProfile -NonInteractive -File eng/scripts/Update-RenovateGlobalJsonArtifacts\.ps1$`,
