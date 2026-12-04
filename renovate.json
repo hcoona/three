@@ -701,7 +701,9 @@
     {
       "description": "Preserve the pinned packages in the xUnit v3 minimum-dependency test fixture.",
       "matchManagers": ["nuget"],
-      "matchFileNames": ["tests/public/lib/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests/Directory.Packages.props"],
+      "matchFileNames": [
+        "tests/public/lib/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests/Directory.Packages.props"
+      ],
       "matchDepTypes": ["nuget"],
       "enabled": false
     },
