@@ -13,14 +13,14 @@ for when a grant is needed and how it ends.
 - **Accepted inputs:** the [credential provider records](../src/private/app/azureauth-credprovider/docs/project-breakdown.md),
   the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
   and shared [engineering principles](engineering/engineering-principles.md).
-- **Advancement and permitted effects:** start with layered TLA+ specifications
-  and checked refinements for delegated authentication, broker failure and
-  lifecycle behavior, and host-tool boundaries including Python keyring.
-  Implement the complete cutover to the unofficial Entra CLI on Windows x64,
-  WSL 2, and native Linux x64, including Linux browser and headless sign-in and
-  later silent reuse. Extend the CLI and internal packaging as needed. Keep
-  host-tool adapters in the credential provider and retain explicit Azure
-  Pipelines token handling. Remove official AzureAuth invocation, installation
+- **Advancement and permitted effects:** use layered TLA+ specifications for
+  delegated authentication, broker failure and lifecycle behavior, and host-tool
+  boundaries including Python keyring. Check the relevant refinements before
+  implementing each increment of the cutover to the unofficial Entra CLI on
+  Windows x64, WSL 2, and native Linux x64, including Linux browser sign-in,
+  headless sign-in, and later silent reuse. Extend the CLI and internal packaging
+  as needed. Keep host-tool adapters in the credential provider and retain explicit
+  Azure Pipelines token handling. Remove official AzureAuth invocation, installation
   requirements, workarounds, and superseded configuration. Permit
   credential-free local and CI validation and internal build artifacts.
 - **Exclusions and closure:** real sign-in, host installation, external account
