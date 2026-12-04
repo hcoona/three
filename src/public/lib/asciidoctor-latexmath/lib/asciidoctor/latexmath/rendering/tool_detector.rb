@@ -28,7 +28,7 @@ module Asciidoctor
         def emit_tool_summary
           self.class.emit_summary_once do
             summary = SUMMARY_IDENTIFIERS.map do |identifier|
-              record = summary_record(identifier)
+              record = memoized_lookup(identifier)
               "#{identifier}=#{record.available ? "ok" : "missing"}"
             end.join(" ")
             Asciidoctor::LoggerManager.logger&.info { "latexmath.tools: #{summary}" }
@@ -173,11 +173,7 @@ module Asciidoctor
           command = override_command || identifier.to_s
           self.class.lookup(identifier, command) do
             path = find_executable(command)
-            if override_command
-              ToolchainRecord.new(id: identifier, available: !path.nil?, path: path)
-            else
-              ToolchainRecord.new(id: identifier, available: true, path: path || command)
-            end
+            ToolchainRecord.new(id: identifier, available: !path.nil?, path: path || command)
           end
         end
 
@@ -271,14 +267,6 @@ module Asciidoctor
 
           tool_presence_map[record.id] = record.available
           record
-        end
-
-        def summary_record(identifier)
-          command = identifier.to_s
-          self.class.lookup(identifier, command) do
-            path = find_executable(command)
-            ToolchainRecord.new(id: identifier, available: !path.nil?, path: path || command)
-          end
         end
 
         def canonical_engine_id(command)

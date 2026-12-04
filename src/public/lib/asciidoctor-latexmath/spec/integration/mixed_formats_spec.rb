@@ -79,4 +79,34 @@ RSpec.describe "Mixed format rendering" do
       end
     end
   end
+
+  it "does not reuse an automatic PNG target between distinct raster resolutions" do
+    within_tmpdir do |dir|
+      Dir.chdir(dir) do
+        stub_tool_availability(pdftoppm: true)
+        source = <<~ADOC
+          [latexmath, format=png]
+          ++++
+          x^2
+          ++++
+
+          [latexmath, format=png, ppi=200]
+          ++++
+          x^2
+          ++++
+        ADOC
+        runner = SpecSupport::FakeCommandRunner.new
+
+        html = Asciidoctor::Latexmath::CommandRunner.with_backend(runner) do
+          convert_with_extension(source, attributes: {"imagesdir" => "images"})
+        end
+
+        references = html.scan(/\bsrc="([^"]+\.png)"/).flatten
+        expect(references.uniq.size).to eq(2)
+        expect(Dir.glob("images/*.png")).to match_array(references)
+        conversions = runner.commands.select { |command| File.basename(command.first) == "pdftoppm" }
+        expect(conversions.map { |command| command.fetch(command.index("-r") + 1) }).to eq(%w[300 200])
+      end
+    end
+  end
 end

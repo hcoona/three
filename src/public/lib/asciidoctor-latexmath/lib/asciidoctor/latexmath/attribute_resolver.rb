@@ -48,7 +48,8 @@ module Asciidoctor
         options = Array(options)
 
         format = infer_format(normalized)
-        engine = infer_engine(normalized)
+        engine_family = determine_engine_name(normalized)
+        engine = resolve_engine_command(engine_family, normalized).to_s.strip
         ppi = infer_ppi(normalized, format)
         timeout = infer_timeout(normalized)
         nocache = infer_nocache(normalized, options)
@@ -70,6 +71,7 @@ module Asciidoctor
           expression: expression,
           format: format,
           engine: engine,
+          engine_family: engine_family,
           preamble: preamble,
           fontsize: fontsize,
           ppi: ppi,
@@ -133,12 +135,6 @@ module Asciidoctor
         return normalized if %i[svg pdf png].include?(normalized)
 
         raise UnsupportedFormatError, "Unsupported format '#{value}'"
-      end
-
-      def infer_engine(attrs)
-        engine_name = determine_engine_name(attrs)
-        command = resolve_engine_command(engine_name, attrs)
-        command.to_s.strip
       end
 
       def infer_preamble(attrs)
@@ -302,6 +298,8 @@ module Asciidoctor
       end
 
       def infer_nocache(attrs, options)
+        return true if options.include?("nocache")
+
         if attrs.key?("cache")
           parsed = parse_boolean(attrs["cache"])
           return !parsed unless parsed.nil?
@@ -311,8 +309,6 @@ module Asciidoctor
           parsed = parse_boolean(attrs["nocache"])
           return parsed unless parsed.nil?
         end
-
-        return true if options.include?("nocache")
 
         doc_value = document && parse_boolean(document.attr("latexmath-cache"))
         return !doc_value unless doc_value.nil?

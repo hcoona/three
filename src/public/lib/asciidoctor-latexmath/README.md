@@ -50,7 +50,7 @@ This extension assumes a trusted documentation source (a version-controlled repo
 1. Disable `asciidoctor-latexmath` for that pipeline; OR
 2. Run in a container, chroot, or sandbox restricting filesystem writes.
 
-Shell escape is never enabled. The cache key excludes engine and converter tool names/versions; pin a single toolchain if you need identical byte output across environments.
+Shell escape is never enabled. The cache key includes the selected engine family and its normalized configured command. Installed tool versions and converter selection do not enter the key. Pin the toolchain and invalidate the cache when changing its installed versions if you need identical output across environments.
 
 ## How It Works
 
@@ -216,9 +216,13 @@ Set attributes via the CLI (`-a latexmath-format=png`) or inside the document he
 
 All generated images respect Asciidoctor's standard image directory rules. Use `imagesoutdir` to control the physical output location and `imagesdir` to influence how assets are referenced in HTML. Inline math inside literal table cells is also supported—the processor injects the rendered `<span class="image math">…</span>` markup automatically.
 
+Automatic filenames use a hash of the formula and render configuration. This gives distinct filenames to variants that use the same format with different preambles, engines, font sizes, or raster resolutions. Default-resolution outputs can share a stem across formats, which have distinct extensions. Use an explicit target if other documents need to link to a stable, caller-chosen filename.
+
 ## Caching
 
-The renderer persists every successful compilation so repeated conversions can reuse the existing SVG/PNG/PDF payloads without invoking your LaTeX toolchain again. Cache entries hash the following ordered fields with SHA256: extension version, normalized content hash, output format, preamble hash, font-size hash, PPI (PNG only, otherwise `-`), and entry type (`block` | `inline`). Delimiter changes, engine switches, or tool swaps do **not** affect the cache key, so switching `pdflatex` → `xelatex` with other factors constant reuses the same cache entry. Inline rendering via `-a latexmath-inline` reuses the cached inline markup; enabling `-a data-uri` does not invalidate cached images.
+The renderer caches successful compilations by extension version, formula, format, preamble, font size, PNG resolution, entry type, and engine configuration. Switching from `pdflatex` to `xelatex` or changing the effective compiler arguments selects a different cache entry. Equivalent normalized commands share an entry. A valid hit starts no LaTeX tools and restores the selected artifact if the referenced file is missing or has different bytes. The [cache key contract](specs/001-asciidoctor-latexmath-asciidoctor/contracts/cache_key.md) defines the full identity. Inline embedding and `-a data-uri` reuse the existing cached artifact.
+
+The engine-aware key format regenerates legacy shared-cache entries on demand. Regenerate the HTML and images together when upgrading, because automatic filenames also incorporate the render configuration. Existing files stay on disk until removed explicitly.
 
 By default, cache files live under `<outdir>/.asciidoctor/latexmath`. Override this location with `-a latexmath-cachedir=path/to/cache` (legacy `-a latexmath-cache-dir=...` still works but logs a deprecation message) or disable caching altogether with `-a latexmath-cache=false` when you need a clean rebuild. Removing the cache directory forces the next run to regenerate every formula.
 

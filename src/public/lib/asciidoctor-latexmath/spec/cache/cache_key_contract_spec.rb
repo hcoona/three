@@ -16,20 +16,27 @@ RSpec.describe Asciidoctor::Latexmath::Cache::CacheKey do
       preamble_hash: "def456",
       fontsize_hash: "font789",
       ppi: "-",
-      entry_type: :block
+      entry_type: :block,
+      engine_family: :pdflatex,
+      engine_arguments: ["pdflatex", "-synctex=1"]
     }
   end
 
-  it "defines the expected field order" do
-    expect(described_class::FIELDS_ORDER)
-      .to eq(%i[ext_version content_hash format preamble_hash fontsize_hash ppi entry_type])
+  it "keeps render identity stable across gem versions while separating disk entries" do
+    key = described_class.new(**inputs)
+    upgraded = described_class.new(**inputs.merge(ext_version: "0.0.2"))
+
+    expect(key.render_digest).to eq(upgraded.render_digest)
+    expect(key.digest).not_to eq(upgraded.digest)
   end
 
-  it "computes digest as SHA256 joined by newlines" do
-    key = described_class.new(**inputs)
+  it "keeps distinct argument boundaries in the cache key" do
+    multiline_argument = ["pdflatex", "--label=a\nb"]
+    separate_arguments = ["pdflatex", "--label=a", "b"]
+    first_key = described_class.new(**inputs.merge(engine_arguments: multiline_argument))
+    second_key = described_class.new(**inputs.merge(engine_arguments: separate_arguments))
 
-    expected = Digest::SHA256.hexdigest(%w[0.0.1 abc123 svg def456 font789 - block].join("\n"))
-    expect(key.digest).to eq(expected)
+    expect(first_key.digest).not_to eq(second_key.digest)
   end
 
   it "changes digest when preamble hash changes" do
@@ -39,11 +46,11 @@ RSpec.describe Asciidoctor::Latexmath::Cache::CacheKey do
     expect(key_a.digest).not_to eq(key_b.digest)
   end
 
-  it "does not change digest when engine metadata changes" do
-    key_a = described_class.new(**inputs)
-    key_b = described_class.new(**inputs)
+  it "changes the cache key when the engine family changes with unchanged arguments" do
+    key = described_class.new(**inputs)
+    different_family = described_class.new(**inputs.merge(engine_family: :xelatex))
 
-    expect(key_a.digest).to eq(key_b.digest)
+    expect(key.digest).not_to eq(different_family.digest)
   end
 
   it "changes digest when fontsize hash changes" do

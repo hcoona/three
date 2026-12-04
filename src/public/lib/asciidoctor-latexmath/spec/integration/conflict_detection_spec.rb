@@ -31,4 +31,31 @@ RSpec.describe "Conflict detection" do
       end
     end
   end
+
+  it "raises before compiling a conflicting engine at a reused explicit target" do
+    within_tmpdir do |dir|
+      Dir.chdir(dir) do
+        source = <<~ADOC
+          [latexmath, target=equation, format=pdf, engine=pdflatex]
+          ++++
+          x^2
+          ++++
+
+          [latexmath, target=equation, format=pdf, engine=xelatex]
+          ++++
+          x^2
+          ++++
+        ADOC
+
+        runner = SpecSupport::FakeCommandRunner.new
+        Asciidoctor::Latexmath::CommandRunner.with_backend(runner) do
+          expect {
+            convert_with_extension(source, attributes: {"imagesdir" => "images"})
+          }.to raise_error(Asciidoctor::Latexmath::TargetConflictError, /conflicting target 'images\/equation\.pdf'/)
+        end
+
+        expect(runner.commands.map(&:first)).to eq(["pdflatex"])
+      end
+    end
+  end
 end

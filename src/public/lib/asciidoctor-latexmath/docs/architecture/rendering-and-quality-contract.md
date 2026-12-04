@@ -64,14 +64,26 @@ Rules:
 - Rendering pipeline MUST be pure: output = f(content, normalized_attributes, fixed_stage_list) with no ambient state or hidden globals.
 - Stage list MUST be fixed per output format (svg|pdf|png) for a released version. Any addition, removal or reordering of stages MUST trigger an extension version bump (SemVer) before release.
 - Implementation MUST NOT dynamically insert, drop or reorder stages at runtime based on tool availability, environment, cache hit status, or heuristics. Missing required tools MUST raise an actionable error (fail fast) rather than mutating the stage list.
-- Cache key MUST include ONLY: content hash, normalized attribute signature (sorted & filtered), output format, preamble hash (if any), PPI (for raster), entrypoint type (block|inline), extension (gem) version. (See spec FR-011 for ordering.)
-- Cache key MUST NOT include: LaTeX engine or converter tool names, nor their versions, nor absolute filesystem paths, nor timeout values, nor stage list fingerprints (the version bump encodes those changes implicitly).
-- Switching LaTeX engine or converter tool (with included cache key fields unchanged) MUST yield a cache hit (no external process invocation).
-- Documentation MUST warn that differing toolchains MAY produce byte-level output diffs (fonts/metadata). Teams needing strict byte-for-byte reproducibility MUST pin a single toolchain or opt into a future strict mode.
+- Cache identity MUST include the selected engine family and normalized configured
+  command along with the other fields defined by FR-011 and the
+  [cache key contract](../../specs/001-asciidoctor-latexmath-asciidoctor/contracts/cache_key.md).
+- Configured executable and argument tokens may contain explicit paths. The key
+  excludes generated paths, installed versions, converter identity, timeout, and
+  stage-list fingerprints.
+- Changing the selected engine family or its effective configured command MUST
+  select a different cache entry. Equivalent requests with valid entries reuse
+  them, including across converter selection changes.
+- Documentation MUST warn that differing toolchains can produce byte-level
+  differences. For strict reproducibility, pin the installed toolchain and use
+  a fresh cache when changing it.
 - On cache hit MUST skip external tool execution entirely (zero process spawn).
+- On cache hit MUST deliver the selected artifact at the referenced path. The
+  existing target can be reused when its bytes match that artifact.
 - Shell execution MUST enforce argument allow‑listing, timeout, and resource limits; MUST NOT enable shell-escape.
 - Inline embedding (data URI / embedded SVG) is OPTIONAL and disabled by default; enabling it is an additive behavior not altering cache key unless new differentiating fields are introduced via future principle update.
-  Rationale: Fixed stage list + minimal cache key guarantees deterministic reuse while maximizing cache stability across engine/tool switches. Version bumps form the explicit contract boundary for structural pipeline changes; excluding tool identity prevents unnecessary cache invalidations.
+
+The fixed stage list and configured engine identity support deterministic reuse
+for matching requests. Version bumps mark structural pipeline changes.
 
 ## Merge and Release Quality Gates
 

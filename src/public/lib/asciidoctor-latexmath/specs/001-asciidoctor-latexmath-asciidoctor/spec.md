@@ -38,6 +38,10 @@
 - Q: 其它引擎 (xelatex / lualatex / tectonic) 的命令解析与自动附加策略？ → A: 选 B：`xelatex` 与 `lualatex` 采用与 pdflatex 等价的分层与双标志自动追加策略（检测并追加 `-interaction=nonstopmode` 与 `-file-line-error`，顺序同 pdflatex；已存在任一则不重复追加）；`tectonic` 原样执行（不追加这两个标志）；三类引擎均支持元素级 `<engine>=`、文档级 `:latexmath-<engine>:`、全局 `:<engine>:` 分层；默认命令：`xelatex -interaction=nonstopmode -file-line-error`、`lualatex -interaction=nonstopmode -file-line-error`、`tectonic`；未检测到 `<engine>=` / `:latexmath-<engine>:` / `:<engine>:` 时回退默认；tectonic 跳过自动追加逻辑。
 - Q: 缓存键中“工具版本签名”与引擎/转换工具差异是否纳入？ → A: 选 C：不记录任何参与工具/引擎版本，也不区分编译引擎与转换/PNG/SVG 转换工具名称；因此 pdflatex ↔ xelatex 等切换或 dvisvgm ↔ pdf2svg 切换不触发缓存失效（最大化命中）；风险：不同工具链可能产出细节差异（字体嵌入、警告、分辨率）需由用户避免在同一构建中混用；未来若出现兼容性问题将通过新增属性（例如 `:latexmath-strict-cache:`）启用严格模式而不破坏默认。
 
+The historical answers above retain their original wording. Current cache
+identity, target naming, and engine normalization are specified in
+FR-010, FR-011, FR-013, and FR-048 through FR-050 below.
+
 ### Session 2025-10-02 (Supplemental Clarifications)
 
 - Q: 显式目标基名中包含路径分隔符 / `..` 的安全与越界策略？ → A: 选 原问题 Option “不处理，信任用户” + 二级子选 A (= 完全放开)。即：对块首位置属性提供的显式基名不做任何清洗 / 过滤 / 沙箱；允许包含相对子目录与任意数量的 `..` 段；路径按相对 `imagesoutdir` 解析后可逃逸其根目录（写入到其上级乃至外部目录）。该决策依赖 FR-036 的“受控仓库可信”模型；README 需添加 SECURITY NOTE（实现阶段）；FR-008 / FR-009 添加例外说明；自动生成的哈希基名（FR-010）仍强制落在 `imagesoutdir` 内，不受此例外影响。
@@ -98,17 +102,18 @@
     5. 以上决策仅影响物理写入位置；HTML 引用使用 `imagesdir` / 节点级 `imagesdir`（当启用 `autoimagesdir` 时可能被节点覆写）；当启用 `data-uri` 或节点 `inline` 选项时引用改为绝对路径或内联但仍按上述位置生成文件。
        当用户通过块首位置属性显式提供基名且其中包含相对路径段（可含子目录或 `..` 段）时，按 Supplemental Clarifications 决策：不做清洗 / 限制；该相对路径以步骤 (1)/(2)/(3) 得出的“输出目录”作为解析锚点（即：若使用 `imagesoutdir` 则相对 `imagesoutdir`，否则相对 R）；这可能使最终路径越出 `imagesoutdir`（显式覆写例外）；自动生成哈希基名（FR-010）不享受此例外，始终落在步骤 (1)/(2)/(3) 计算出的基础输出目录（不附加额外越界子路径）。
 - **FR-009**: MUST 对块首个位置属性解释为目标基名，第二个位置属性可解释为格式（与 asciidoctor-diagram 中块行为一致）；不适用块宏语法。显式基名允许包含路径分隔符与任意数量 `..` 段（不清洗，不拒绝）；当基名包含扩展：若末尾扩展 ∈ {svg,pdf,png} 且与目标格式匹配 → 保留；若末尾扩展 ∈ {svg,pdf,png} 但与目标格式不匹配 → “替换”该扩展为目标格式（WARN）；若末尾扩展不在集合 → 追加正确扩展（形成双扩展，WARN）。WARN 级别日志应指明原始名称与最终采用名称。冲突检测与缓存键逻辑基于最终文件名与 FR-011 组成。
-- **FR-010**: MUST 为未指定目标名的表达式生成稳定且基于内容哈希的文件基名：算法 = 取得“正规化内容” (Normalization-E)：仅移除 UTF-8 BOM；其余字节序列（含制表符、CRLF 或混合行结尾、行尾空白、前后导空白）全部保留原样；计算 SHA256，对其十六进制串取前 16 个字符，加前缀 `lm-` 得基名（例：`lm-a1b2c3d4e5f6a7b8`）。文件扩展名由最终格式决定；用户显式提供基名时跳过此规则。冲突处理（替换旧“数字后缀”策略）：
-    1. 若 16 字符截断与另一不同内容/配置表达式冲突 → 升级为前 32 字符截断（`lm-<32hex>`）并记录一次 WARN（含原前缀）。
-    2. 若极低概率 32 字符仍冲突 → 使用完整 64 字符（`lm-<sha256>`）并记录第二条 WARN；再次冲突可视为实现边界，抛出与 FR-040 模板一致的可操作错误（无需再增加长度或数字后缀）。
-    3. 缓存键始终使用完整 SHA256，不受截断/升级影响。
-    4. 不再声明统计概率（移除“极低概率”措辞），完全以确定性升级规则定义行为。
-       对应测试（T063）需模拟 16 字符冲突并断言升级到 32 字符；64 字符路径测试可选（stub）。
-- **FR-011**: MUST 缓存键包含（按稳定顺序）: `ext_version`、`content_hash`（同 FR-010 Normalization-E）、`format`、`preamble_hash`、`ppi`（非 png 时记占位 `-`）、`entry_type`（块/内联）。MUST NOT 包含：编译引擎名称、转换工具名称、任何工具或引擎版本、路径（除自动生成基名外）、日志级别、超时值（仅当其实际导致输出差异时才另行引入新字段）。因此在同一表达式上切换引擎（pdflatex↔xelatex↔lualatex↔tectonic）或 SVG/PNG 转换工具（dvisvgm↔pdf2svg，pdftoppm↔magick↔gs）不会触发缓存失效；用户若需强制重渲染需修改 preamble、格式、PPI 或手动清理缓存。未来若引入“严格模式”将新增字段而不改变上述默认集合；当通过 `:stem: latexmath` 使用 stem 别名时不在缓存键中区分 stem 与 latexmath 名称。任何列入字段值变化（含 preamble、格式、PPI、entry_type 或 ext_version 升级）MUST 触发重新渲染。_本条同时吸收原 FR-005 命中复用语义。_
+- **FR-010**: MUST derive an automatic target stem from a stable SHA256 digest of the render configuration. Use the ordered JSON array of the normalized content hash, preamble hash, font-size hash, entry type, configured engine family, normalized engine arguments, and target PPI. Use `-` for the target PPI on non-PNG outputs and default-resolution PNG outputs. The format is expressed by the file extension, so equivalent requests share a stem across formats at default resolution. The extension version affects cache storage only. Explicit target names follow FR-009 and FR-040.
+    1. Normalization-E removes an initial UTF-8 BOM and preserves the remaining bytes exactly.
+    2. Start with `lm-` and the first 16 hexadecimal digits. On collisions within a document, try 32 and then 64 digits with an actionable warning on each escalation. Exhausting all prefixes raises the FR-040 conflict error.
+    3. Cache storage always uses the full key, independent of target-name truncation.
+- **FR-011**: MUST partition the cache by extension version and effective render configuration. The render digest is SHA256 of a JSON array containing, in order, normalized content hash, format, effective preamble hash, font-size hash, PPI (`-` for non-PNG), entry type, selected engine family, and normalized engine argument tokens. The disk key is SHA256 of `latexmath-cache-v2`, the extension version, and the render digest joined with newlines. See the [cache key contract](contracts/cache_key.md) for serialization.
+    1. Different engine families or different effective configured arguments MUST use different cache entries. Equivalent normalized commands MUST reuse valid entries. Stable configured executable tokens, including an explicit path, are part of that identity.
+    2. Converter selection, installed executable versions, generated source and output paths, log level, and timeout are outside the key. Requests with a valid matching key skip external execution. The `stem` alias shares the key with the matching `latexmath` entry type.
+    3. Legacy engine-agnostic keys are cold misses. Older entries remain subject to FR-039. _This requirement retains the FR-005 hit semantics._
 
 <!-- FR-012 merged into FR-011 → moved to Reserved / Merged Requirement Numbers section -->
 
-- **FR-013**: MUST 在并行运行（多进程）中防止竞争条件：采用内容哈希命名 + 先写入临时文件（同目录 `<name>.tmp-<pid>`）后原子重命名；目标文件已存在即视为成功并跳过；需避免半写文件、脏读；可选基于锁文件 `<hash>.lock`（获取失败时指数退避重试 ≤ 5 次）。
+- **FR-013**: MUST protect concurrent publication from partial writes and inconsistent reads. Write each file to a temporary file in its destination directory and atomically rename it. A cache reader requires both the artifact and matching checksum metadata. A render may hold the per-key lock during lookup and storage, with up to five attempts and exponential backoff. On a cache hit, reuse the final target only if its bytes match the selected artifact. An absent or mismatched target requires atomic materialization from that artifact. FR-051 governs unconditional replacement on a miss.
 - **FR-014**: MUST 在渲染失败时（非 0 退出码）输出：执行命令、退出码、日志文件路径、建议下一步。
     - NOTE: 与 FR-045/FR-046 协同；当当前作用域（元素→文档）解析 `on-error=abort` 时触发 fail-fast；否则记录错误并生成占位（占位结构见 FR-046，策略见 FR-045）。
 - **FR-015**: (Merged into FR-007; no separate normative text — see Reserved / Merged Requirement Numbers) (D1)
@@ -201,26 +206,23 @@
     4. 选择或失败均不影响缓存键（与 FR-011 一致）。
     5. 未来若需用户显式覆写将新增属性（`svg-tool=`）引入：默认值 `auto` 保持当前优先顺序；该未来变更不会改变现有默认语义。
     6. Debug 级别可额外记录探测矩阵（可用工具列表），但非 MUST；测试只断言 info 主行与错误行稳定格式。
-- **FR-048**: MUST 将 `tectonic` 视为普通可选编译引擎之一，不引入专有网络策略：扩展不阻断其在线按需包获取，也不强制离线；未缓存包导致的首次网络下载行为不写入或修改缓存键（缓存键不包含工具/引擎名称或版本，见 FR-011）；若在严格离线 / 断网环境构建失败应提示用户改用其它引擎或预先本地预热 tectonic 缓存；网络失败（超时、无法解析域名等）按引擎失败处理（FR-014/FR-045）。实现不探测“是否使用网络”或包下载事件——仅依据进程退出码；未来如需策略化（强制离线等）将新增独立属性；切换至/离开 tectonic 不会使既有缓存失效（Clarifications 已阐述风险）。Test Coverage: v1 **不提供专门自动化测试**（U2 决策）；通过其它引擎切换与缓存键固定策略测试 (T062, 未来可能的严格模式) 间接验证；如出现回归再追加专用任务。
-- **FR-049**: MUST 解析 `pdflatex` 基线命令时采用层级优先级：元素级 `pdflatex=` > 文档级 `:latexmath-pdflatex:` > 全局 `:pdflatex:` > 默认 `pdflatex -interaction=nonstopmode -file-line-error`；解析出首个可用命令串后执行规范化：
-    1. 若不含子串 `-interaction=`（任意形式，如 `-interaction=batchmode` 亦视为已含）则追加 `-interaction=nonstopmode`；
-    2. 再检查是否含 `-file-line-error`；若缺失追加 `-file-line-error`；
-    3. 追加顺序固定（interaction 优先，file-line-error 次之），确保生成命令稳定；
-    4. 只追加缺失标志，不改写已存在值；
-    5. 追加不改变缓存键（见 FR-011 键组成），视为命令规范化；
-    6. 若用户命令包含管道/重定向亦整体扫描子串；
-    7. 该规范化当前仅适用于 `pdflatex`（其它引擎规则见 FR-050）。
-- **FR-050**: MUST 对 `xelatex` 与 `lualatex` 采用与 FR-049 等价的分层与双标志自动附加逻辑：元素级 `xelatex=` / `lualatex=` > 文档级 `:latexmath-xelatex:` / `:latexmath-lualatex:` > 全局 `:xelatex:` / `:lualatex:` > 默认 `xelatex -interaction=nonstopmode -file-line-error` / `lualatex -interaction=nonstopmode -file-line-error`；规范化流程：若缺少 `-interaction=` 则追加 `-interaction=nonstopmode`，随后若缺少 `-file-line-error` 再追加；顺序与 FR-049 一致；仅追加缺失项，不改写已有；追加不改变缓存键（见 FR-011）；`tectonic` 层级：元素级 `tectonic=` > 文档级 `:latexmath-tectonic:` > 全局 `:tectonic:` > 默认 `tectonic`，无任何自动追加（参见 FR-048）；切换上述任意引擎不使缓存失效（Clarifications 说明风险与理由）。
+- **FR-048**: MUST support `tectonic` as an optional engine with its ordinary package-download behavior. The extension leaves network policy to the engine and environment. Offline users may prewarm the Tectonic package cache or select another engine. Downloaded package lists and installed tool versions are outside cache identity under FR-011. Engine errors and timeouts follow FR-014, FR-023, and FR-045.
+- **FR-049**: MUST resolve the `pdflatex` command in order from the element, document `:latexmath-pdflatex:`, global `:pdflatex:`, then the default executable. Apply the engine normalization rules below to the resolved command.
+- **FR-050**: MUST resolve the `xelatex`, `lualatex`, or `tectonic` command in order from the element, document `:latexmath-<engine>:`, global `:<engine>:`, the document or global `pdflatex` override, then the selected default executable. Apply the same tokenization and the executable-specific normalization rules below. Under FR-011, switching the selected family or changing the normalized configured invocation changes cache identity.
 
 #### Engine Normalization Common Rules (D4)
 
-适用于 FR-049 / FR-050：
-
-1. 规范化仅“追加”缺失标志，不替换已存在值。
-2. 标志追加顺序固定：`-interaction=nonstopmode` → `-file-line-error`。
-3. 追加操作不进入缓存键（与 FR-011 保持稳定）。
-4. 任意引擎命令串包含管道或重定向时仍基于子串扫描判定是否需要追加。
-5. `tectonic` 不做自动追加；其非零退出不触发对其它引擎的回退尝试（与 FR-047 的“无静默降级”一致）。
+1. Tokenize the configured command into the executable and ordered arguments.
+2. Remove user flags that enable shell escape. For executables recognized as
+   `pdflatex`, `xelatex`, or `lualatex`, normalize the fixed flags in order
+   to `-interaction=nonstopmode`, `-halt-on-error`, `-file-line-error`, and
+   `-no-shell-escape`. Equivalent explicitly configured flags and implicit
+   defaults yield the same effective arguments.
+3. Remove configured output-directory arguments. Append the generated
+   directory and source path only at invocation. For `tectonic` use
+   `--outdir`. Other commands use `-output-directory`.
+4. Apply FR-011 to the selected family and these normalized configured tokens.
+   The generated per-render arguments do not take part in identity.
 
 - **FR-051**: MUST 当渲染需写入产物且该目标文件路径已存在而当前不是缓存命中（即需实际渲染）时，无条件覆盖：使用临时文件写入后原子重命名替换旧文件；不计算旧文件哈希、不提示冲突、不计为 cache hit；记录 debug 级日志（含旧文件存在的提示）。此策略不影响 FR-040（仅针对同一文档多表达式显式同名冲突的早期检测）。
 
@@ -313,10 +315,10 @@ SECURITY NOTE: 处理不可信（用户上传 / 外部来源）文档时应禁�
 - **Math Expression**: 用户在文档中的原始 LaTeX 公式文本（块/宏/内联）。
 - **Rendering Request**: 一次独立渲染操作的抽象，绑定表达式、格式、工具链选择与归一化属性集合。
 - **Output Artifact**: 最终产物文件 (svg/pdf/png) 及可选调试文件集合。
-- **Cache Entry**: 由缓存键映射到产物路径与元数据（命中次数、生成时间）；不存储或解析工具/引擎版本或名称（见 Clarifications 工具版本签名决策）。
+- **Cache Entry** maps an FR-011 disk key to an artifact and its metadata. See the [cache key contract](contracts/cache_key.md) for the stored fields and validation.
 - **Toolchain Configuration**: 用户声明的引擎与转换工具组合；决定管线步骤。
 - **Statistics Record**: 可选聚合指标（渲染次数、平均耗时、命中率）。
-- **Pipeline Signature**: 渲染阶段序列与关键规范字段的摘要（不含引擎/工具名称），用于与缓存键字段集合一致性校验。
+- **Render Identity** pairs the request fields in FR-011 with the normalized engine configuration.
 - **Disk Cache Store**: 管理多个缓存条目的持久化、原子写入与并发控制的抽象（区别于单个 Cache Entry）。
 
 ---
