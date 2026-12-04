@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Shuai Zhang
+# SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
+
+# Remove this entry when a released actionlint version supports the label.
+# https://github.com/rhysd/actionlint/issues/682
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
