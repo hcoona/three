@@ -9,7 +9,13 @@ require_relative "errors"
 module Asciidoctor
   module Latexmath
     class CommandRunner
-      Result = Struct.new(:stdout, :stderr, :exit_status, :duration, keyword_init: true)
+      Result = Struct.new(
+        :stdout,
+        :stderr,
+        :exit_status,
+        :duration,
+        keyword_init: true # standard:disable Style/RedundantStructKeywordInit -- Preserve keyword-only initialization.
+      )
 
       class << self
         attr_writer :backend

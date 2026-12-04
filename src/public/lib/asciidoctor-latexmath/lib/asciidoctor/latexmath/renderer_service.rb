@@ -39,7 +39,7 @@ module Asciidoctor
         :alt_text,
         :attributes,
         :placeholder_html,
-        keyword_init: true
+        keyword_init: true # standard:disable Style/RedundantStructKeywordInit -- Preserve keyword-only initialization.
       )
 
       AUTO_BASENAME_LENGTHS = [16, 32, 64].freeze
@@ -57,7 +57,7 @@ module Asciidoctor
         :public_target,
         :final_path,
         :extension,
-        keyword_init: true
+        keyword_init: true # standard:disable Style/RedundantStructKeywordInit -- Preserve keyword-only initialization.
       )
 
       # @param document [::Asciidoctor::Document] owning Asciidoctor document

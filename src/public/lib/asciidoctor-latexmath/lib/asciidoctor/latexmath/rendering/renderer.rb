@@ -7,7 +7,12 @@
 module Asciidoctor
   module Latexmath
     module Rendering
-      RendererResult = Struct.new(:output_path, :format, :intermediate, keyword_init: true)
+      RendererResult = Struct.new(
+        :output_path,
+        :format,
+        :intermediate,
+        keyword_init: true # standard:disable Style/RedundantStructKeywordInit -- Preserve keyword-only initialization.
+      )
 
       class Renderer
         def name
