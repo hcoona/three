@@ -33,7 +33,9 @@
   ],
   "apm": {
     "includePaths": ["apm.yml"],
-    "lockFileMaintenance": { "enabled": false }
+    "lockFileMaintenance": {
+      "enabled": false
+    }
   },
   "nuget": {
     "ignorePaths": [
@@ -713,6 +715,23 @@
       "groupName": null,
       "minimumGroupSize": 1,
       "schedule": ["at any time"]
+    },
+    {
+      "description": "Use a readable Ubuntu display name in update subjects.",
+      "matchDepNames": ["ubuntu"],
+      "commitMessageTopic": "Dependency Ubuntu"
+    },
+    {
+      "description": "Keep editorconfig-checker update subjects concise.",
+      "matchDepNames": ["go:github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker"],
+      "commitMessageTopic": "Dependency Editorconfig Checker"
     }
-  ]
+  ],
+  "major": {
+    "commitMessageExtra": "to Version {{newMajor}}",
+    "prTitleStrict": true,
+    "group": {
+      "commitMessageSuffix": " (Major)"
+    }
+  }
 }
