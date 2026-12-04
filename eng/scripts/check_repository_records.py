@@ -417,6 +417,44 @@ def _validate_bindings(  # noqa: C901 - Single-pass binding verification.
             )
 
 
+def _namespace_moves(
+    accepted: Snapshot,
+    current: Snapshot,
+    base_bindings: list[dict[str, Any]],
+    active_bindings: list[dict[str, Any]],
+) -> tuple[dict[str, set[str]], list[str]]:
+    """Recognize namespace moves through retained explicit bindings."""
+    # A retained, explicitly bound project record can identify a namespace
+    # move. Require the same relative record path and a one-to-one move;
+    # wildcard bindings and still-existing old namespaces do not qualify.
+    current_by_id = {b.get("id"): b for b in active_bindings}
+    moves: dict[str, set[str]] = defaultdict(set)
+    for old in base_bindings:
+        new = current_by_id.get(old.get("id"))
+        if (
+            not new
+            or old.get("state", "current") != "current"
+            or new.get("state", "current") != "current"
+        ):
+            continue
+        old_ns, new_ns = old.get("namespace", ""), new.get("namespace", "")
+        old_path, new_path = old.get("path", ""), new.get("path", "")
+        if (
+            old_ns != new_ns
+            and "*" not in old_ns + new_ns + old_path + new_path
+            and old_path.startswith(old_ns + "/")
+            and new_path == new_ns + old_path[len(old_ns) :]
+            and not current.directory(old_ns)
+            and not accepted.directory(new_ns)
+            and current.directory(new_ns)
+        ):
+            moves[old_ns].add(new_ns)
+    destinations = [
+        dest for candidates in moves.values() for dest in candidates
+    ]
+    return moves, destinations
+
+
 def _validate_identifiers(
     accepted: Snapshot | None,
     current: Snapshot,
@@ -444,7 +482,16 @@ def _validate_identifiers(
     )
     if isinstance(base_bindings, list):
         old_ids, _, _ = collect_identifiers(accepted, base_bindings)
+        moves, destinations = _namespace_moves(
+            accepted, current, base_bindings, active_bindings
+        )
         for key in sorted(set(old_ids) - set(new_ids)):
+            candidates = moves.get(key[0], set())
+            if len(candidates) == 1 and any(
+                destinations.count(dest) == 1 and (dest, key[1]) in new_ids
+                for dest in candidates
+            ):
+                continue
             error(
                 "established-identifier-removed",
                 old_ids[key][0],

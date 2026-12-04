@@ -23,7 +23,7 @@ uses the same portable recipe for five archive outputs. The
 [notifier download guide](../../../../../public/app/vscode-copilot-telegram-hook/README.md#downloads-and-compatibility)
 identifies the supported and build-only targets.
 
-[`azureauth-unofficial`](../../../../../public/app/azureauth-unofficial/workflow-delivery.release-unit.yml)
+[`azureauth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
 uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
 prerelease. Official remains gated by its product requirements, including
 bring-your-own client registration.

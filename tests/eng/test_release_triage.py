@@ -239,7 +239,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     repo: Path, services: Services
 ) -> None:
     """Keep Buddy-only units out of both evaluation and Official commands."""
-    project = "src/public/app/azureauth-unofficial"
+    project = "src/public/app/unofficial-microsoft-entra-authentication-cli"
     declare(
         repo,
         project,

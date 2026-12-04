@@ -6,20 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Rename the unofficial authentication CLI
-
-- **Work carrier:** [PR #2277](https://github.com/hcoona/three/pull/2277)
-  and its implementation PR.
-- **Accepted inputs and scope:** repository governance and the existing
-  `azureauth-unofficial` project records. Rename the product's public display
-  name to **Unofficial Microsoft Entra Authentication CLI**, move its source
-  and test directories to `unofficial-microsoft-entra-authentication-cli`, and
-  update references and record bindings. Describe the project as inspired by
-  <https://aka.ms/azureauth>, retaining its unofficial status and provenance.
-- **Exclusions and closure:** retain the existing command, package, release
-  unit and tag identities; no release, publication, credential or access changes.
-  Remove this entry in the implementation PR when the rename is complete.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),

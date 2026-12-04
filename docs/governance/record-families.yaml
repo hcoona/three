@@ -37,20 +37,20 @@ bindings:
   # Project-specific companion record paths outside standard docs/ roots
   - {
       id: azureauth-unofficial-packaging-interface,
-      namespace: src/public/app/azureauth-unofficial,
-      path: src/public/app/azureauth-unofficial/packaging/windows/README.md,
+      namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
+      path: src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/README.md,
     }
   - {
       id: azureauth-unofficial-operational-identities,
-      namespace: src/public/app/azureauth-unofficial,
-      path: src/public/app/azureauth-unofficial/docs/operational-identities.yaml,
-      schema: src/public/app/azureauth-unofficial/schemas/operational-identities.schema.json,
+      namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
+      path: src/public/app/unofficial-microsoft-entra-authentication-cli/docs/operational-identities.yaml,
+      schema: src/public/app/unofficial-microsoft-entra-authentication-cli/schemas/operational-identities.schema.json,
     }
   - {
       id: azureauth-unofficial-rechecks,
-      namespace: src/public/app/azureauth-unofficial,
-      path: src/public/app/azureauth-unofficial/docs/research/rechecks.yaml,
-      schema: src/public/app/azureauth-unofficial/schemas/rechecks.schema.json,
+      namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
+      path: src/public/app/unofficial-microsoft-entra-authentication-cli/docs/research/rechecks.yaml,
+      schema: src/public/app/unofficial-microsoft-entra-authentication-cli/schemas/rechecks.schema.json,
     }
   - {
       id: azureauth-python-interface,

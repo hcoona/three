@@ -35,17 +35,17 @@ package manifests remain the canonical source of build membership.
 Standalone repositories consolidated into `three` retain their upstream
 provenance below:
 
-| Project                       | Directory                                      | Upstream                      | Commit                         |
-| ----------------------------- | ---------------------------------------------- | ----------------------------- | ------------------------------ |
-| Asciidoctor LaTeXMath         | `src/public/lib/asciidoctor-latexmath/`        | [Repo][asciidoctor-upstream]  | [514d685][asciidoctor-commit]  |
-| AzureAuth Unofficial V2       | `src/public/app/azureauth-unofficial/`         | [Repo][azureauth-v2-upstream] | [f509276][azureauth-v2-commit] |
-| ImageOcclusionEditor          | `src/public/app/ImageOcclusionEditor/`         | [Repo][ioe-upstream]          | [e08f834][ioe-commit]          |
-| OneDotNet (historical import) | git history only                               | [Repo][onedotnet-upstream]    | [17f2224][onedotnet-commit]    |
-| Steam Account History to CSV  | `src/public/lib/steam-account-history-to-csv/` | [Repo][steamhist-upstream]    | [b759a52][steamhist-commit]    |
-| Hexo Renderer AsciiDoc        | `src/public/lib/hexo-renderer-asciidoc/`       | [Repo][hexo-upstream]         | [d98f8d5][hexo-commit]         |
+| Project                                       | Directory                                                       | Upstream                      | Commit                         |
+| --------------------------------------------- | --------------------------------------------------------------- | ----------------------------- | ------------------------------ |
+| Asciidoctor LaTeXMath                         | `src/public/lib/asciidoctor-latexmath/`                         | [Repo][asciidoctor-upstream]  | [514d685][asciidoctor-commit]  |
+| Unofficial Microsoft Entra Authentication CLI | `src/public/app/unofficial-microsoft-entra-authentication-cli/` | [Repo][azureauth-v2-upstream] | [f509276][azureauth-v2-commit] |
+| ImageOcclusionEditor                          | `src/public/app/ImageOcclusionEditor/`                          | [Repo][ioe-upstream]          | [e08f834][ioe-commit]          |
+| OneDotNet (historical import)                 | git history only                                                | [Repo][onedotnet-upstream]    | [17f2224][onedotnet-commit]    |
+| Steam Account History to CSV                  | `src/public/lib/steam-account-history-to-csv/`                  | [Repo][steamhist-upstream]    | [b759a52][steamhist-commit]    |
+| Hexo Renderer AsciiDoc                        | `src/public/lib/hexo-renderer-asciidoc/`                        | [Repo][hexo-upstream]         | [d98f8d5][hexo-commit]         |
 
 Earlier repository imports used `git subtree add --squash`; retired standalone
-lines consolidated permanently into `three` (such as `AzureAuth Unofficial V2`
+lines consolidated permanently into `three` (such as `Unofficial Microsoft Entra Authentication CLI`
 from `main-v2`) use linear verbatim snapshot commits followed by monorepo
 adaptation.
 
