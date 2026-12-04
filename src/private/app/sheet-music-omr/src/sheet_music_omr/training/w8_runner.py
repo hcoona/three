@@ -468,6 +468,8 @@ def _extract_blind_crops_into_scratch(
     pages_by_gid: dict[str, set[int]] = {}
     for gid, pg_idx, raw_png in sorted(page_items):
         pages_by_gid.setdefault(gid, set()).add(pg_idx)
+        coords_by_gid.setdefault(gid, [])
+        crop_boxes_by_gid.setdefault(gid, [])
         with Image.open(io.BytesIO(raw_png)) as im:
             gray = im.convert("L")
             est_sp = _estimate_page_staff_space_blind(gray)
@@ -1466,6 +1468,9 @@ def _optimal_gpu_infer_workers(  # noqa: C901
     return min(4, max_shards, by_ram, by_vram)
 
 
+_SHARD_STAGGER_SECONDS = 2.5
+
+
 def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
     *,
     arm: Literal["arm-a", "arm-b"],
@@ -1542,6 +1547,8 @@ def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
     per_shard_cap = rem_pool // len(shards)
     write_budget.charge(per_shard_cap * len(shards))
     cancel_ev = CancelToken()
+    settled_shards: set[int] = set()
+    settled_lock = threading.Lock()
 
     def _exec_shard(
         s_idx: int,
@@ -1553,7 +1560,7 @@ def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
             msg = "worker shard cancelled before launch"
             raise StopConditionError(msg)
         if n_workers > 1 and not tiny_fixture and s_idx > 0:
-            delay_s = min(s_idx, n_workers - 1) * 2.5
+            delay_s = min(s_idx, n_workers - 1) * _SHARD_STAGGER_SECONDS
             if cancel_ev.wait(timeout=delay_s):
                 msg = "worker shard cancelled during staggered startup"
                 raise StopConditionError(msg)
@@ -1583,6 +1590,8 @@ def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
             cfg["arm_a_family"] = _REPO_TO_ARM_A_FAMILY[lock_a.repo_id]
             cfg["weights_dir"] = str(w_dir_a) if w_dir_a.is_dir() else None
             cfg["lora"] = True
+        with settled_lock:
+            settled_shards.add(s_idx)
         _run_w7_worker_budgeted(
             gpu_py,
             cfg,
@@ -1603,46 +1612,67 @@ def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
             for p in sub_pieces
         }
 
-    if n_workers <= 1 or len(shards) <= 1:
-        for s_idx, (lbl, ck, sp) in enumerate(shards):
-            results.update(_exec_shard(s_idx, lbl, ck, sp))
-        return results
-
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_workers)
-    futs: list[
-        concurrent.futures.Future[dict[str, list[SystemDecodeResult]]]
-    ] = []
-    with trap_sigterm_for_cleanup(cancel_ev):
-        try:
+    first_unreaped: WorkerUnreapedError | None = None
+    try:
+        if n_workers <= 1 or len(shards) <= 1:
             for s_idx, (lbl, ck, sp) in enumerate(shards):
-                futs.append(pool.submit(_exec_shard, s_idx, lbl, ck, sp))
-            pending_futs = set(futs)
-            while pending_futs:
-                if cancel_ev.is_set():
-                    cancel_ev.set()
-                    for f_rem in futs:
-                        f_rem.cancel()
-                done_futs, pending_futs = concurrent.futures.wait(
-                    pending_futs,
-                    timeout=0.25,
-                    return_when=concurrent.futures.FIRST_EXCEPTION,
-                )
-                for d_fut in done_futs:
-                    if not d_fut.cancelled():
-                        results.update(d_fut.result())
-        except BaseException:
-            cancel_ev.set()
-            for f_rem in futs:
-                f_rem.cancel()
-            raise
-        finally:
-            cancel_ev.set()
-            pool.shutdown(wait=True, cancel_futures=True)
-            for f_done in futs:
-                if not f_done.cancelled() and f_done.done():
-                    exc_f = f_done.exception()
-                    if isinstance(exc_f, WorkerUnreapedError):
-                        raise exc_f
+                results.update(_exec_shard(s_idx, lbl, ck, sp))
+            return results
+
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_workers)
+        futs: list[
+            concurrent.futures.Future[dict[str, list[SystemDecodeResult]]]
+        ] = []
+        with trap_sigterm_for_cleanup(cancel_ev):
+            try:
+                for s_idx, (lbl, ck, sp) in enumerate(shards):
+                    futs.append(pool.submit(_exec_shard, s_idx, lbl, ck, sp))
+                pending_futs = set(futs)
+                while pending_futs:
+                    if cancel_ev.is_set():
+                        cancel_ev.set()
+                        for f_rem in futs:
+                            f_rem.cancel()
+                    done_futs, pending_futs = concurrent.futures.wait(
+                        pending_futs,
+                        timeout=0.25,
+                        return_when=concurrent.futures.FIRST_EXCEPTION,
+                    )
+                    for d_fut in done_futs:
+                        if not d_fut.cancelled():
+                            results.update(d_fut.result())
+            except StopConditionError:
+                cancel_ev.set()
+                for f_rem in futs:
+                    f_rem.cancel()
+                if cancel_ev.signal_received:
+                    msg = "parallel decode shards terminated by SIGTERM"
+                    raise StopConditionError(msg) from None
+                raise
+            except BaseException:
+                cancel_ev.set()
+                for f_rem in futs:
+                    f_rem.cancel()
+                raise
+            finally:
+                cancel_ev.set()
+                pool.shutdown(wait=True, cancel_futures=True)
+                for f_done in futs:
+                    if not f_done.cancelled() and f_done.done():
+                        exc_f = f_done.exception()
+                        if (
+                            isinstance(exc_f, WorkerUnreapedError)
+                            and first_unreaped is None
+                        ):
+                            first_unreaped = exc_f
+    finally:
+        with settled_lock:
+            done_ids = set(settled_shards)
+        for s_i in range(len(shards)):
+            if s_i not in done_ids:
+                write_budget.release_unused_reservation(per_shard_cap, 0)
+        if first_unreaped is not None:
+            raise first_unreaped
     if cancel_ev.signal_received:
         msg = "parallel decode shards terminated by SIGTERM"
         raise StopConditionError(msg)
@@ -2038,7 +2068,11 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 formal
                 and not tiny_fixture
                 and (
-                    prev_ev.get("lineage_verified") is False
+                    prev_ev.get("lineage_verified") is not True
+                    or not isinstance(
+                        prev_ev.get("armb_blind_crops_sha256"), str
+                    )
+                    or not prev_ev.get("armb_blind_crops_sha256")
                     or prev_ev.get("evaluated_armb_checkpoint_sha256")
                     != PINNED_W6_ARMB_50K_FILES_SHA256
                 )
@@ -3086,7 +3120,13 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
         s_ords = salvage_aligned.get(gid, set())
         out_aligned[gid] = set(c_ords) | set(s_ords)
         for m in c_ms:
-            if m.draft_ordinal in c_ords or m.draft_ordinal not in s_ords:
+            in_salv_bar = (
+                m.draft_ordinal in s_ords
+                and salv_map[(gid, m.draft_ordinal)].salvaged_only
+            )
+            if (m.draft_ordinal in c_ords and not in_salv_bar) or (
+                m.draft_ordinal not in s_ords
+            ):
                 out_measures.append(m)
             else:
                 out_measures.append(

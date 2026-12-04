@@ -1616,15 +1616,11 @@ def _infer_consensus_meter_from_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
                 in_beam = False
             else:
                 in_beam = False
-                if d_e == Fraction(3, 8):
-                    comp_ev += 1
-                elif d_e in {Fraction(1, 4), Fraction(1, 2)}:
-                    simp_ev += 1
-    if comp_ev == simp_ev:
+    if (comp_ev == 0 and simp_ev == 0) or (comp_ev > 0 and simp_ev > 0):
         return None
     if best_d == Fraction(3, 4):
-        return Meter(6, 8) if comp_ev > simp_ev else Meter(3, 4)
-    return Meter(12, 8) if comp_ev > simp_ev else Meter(6, 4)
+        return Meter(6, 8) if comp_ev > 0 else Meter(3, 4)
+    return Meter(12, 8) if comp_ev > 0 else Meter(6, 4)
 
 
 def infer_consensus_system_meter(  # noqa: PLR0911
@@ -2121,6 +2117,7 @@ def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
             list[tuple[int, str, list[str]]],
             frozenset[int],
             Mapping[int, int],
+            bool,
         ]
     ] = []
     for spine_idx, (hdr_lines, spine_blocks, spine_oc, spine_sc) in enumerate(
@@ -2147,7 +2144,7 @@ def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
         if base_hdr_doc is None:
             continue
         spine_trials.append(
-            (base_hdr_doc, spine_idx, spine_blocks, spine_oc, spine_sc)
+            (base_hdr_doc, spine_idx, spine_blocks, spine_oc, spine_sc, False)
         )
         if (
             not segment_systems
@@ -2165,6 +2162,7 @@ def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
                         spine_blocks,
                         spine_oc,
                         spine_sc,
+                        True,
                     )
                 )
 
@@ -2177,6 +2175,7 @@ def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
         spine_blocks,
         spine_oc,
         spine_sc,
+        is_meter_restamp,
     ) in enumerate(spine_trials):
         next_spine_idx = (
             spine_trials[trial_pos + 1][1]
@@ -2453,7 +2452,10 @@ def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
                 and good_count >= 1
                 and forced_review_slot is None
                 and not any(_block_has_review_marker(b) for b in cur_doc.blocks)
-                and (repaired_slots or len(cur_doc.blocks) >= 2)  # noqa: PLR2004
+                and (
+                    repaired_slots
+                    or (is_meter_restamp and len(cur_doc.blocks) >= 2)  # noqa: PLR2004
+                )
             ):
                 pre_pin_good = good_count
                 forced_review_slot = (
