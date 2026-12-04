@@ -6,6 +6,25 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Honor the configured LaTeX engine in the default cache
+
+- **Work carrier** [Issue #79](https://github.com/hcoona/three/issues/79) and
+  its linked implementation pull request.
+- **Accepted inputs** The owner selected engine-configuration keys by default.
+  Use the project's [requirements](../src/public/lib/asciidoctor-latexmath/specs/001-asciidoctor-latexmath-asciidoctor/spec.md)
+  and [rendering contract](../src/public/lib/asciidoctor-latexmath/docs/architecture/rendering-and-quality-contract.md)
+  as the baseline.
+- **Advancement and permitted effects** Implement default cache keys for the
+  selected engine family and normalized configured invocation. Treat old shared
+  entries as cold misses and preserve zero subprocesses on a warm hit. Align
+  final output with the selected artifact and distinguish automatic targets for
+  different render identities. Fix converter detection and cache bypass under
+  their existing requirements. Update the owning records, models, and
+  regressions. Permit routine local and hosted pull request validation.
+- **Exclusions and closure** Exclude installed tool-version probing for cache
+  identity, release dispatches, publication, and access or credential changes.
+  Retire with the accepted implementation after its validation passes.
+
 ### Deliver native xUnit v3 test logging
 
 - **Work carrier:** [#2037](https://github.com/hcoona/three/issues/2037) and its
