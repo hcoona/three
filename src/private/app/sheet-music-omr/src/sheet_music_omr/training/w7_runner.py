@@ -1080,6 +1080,7 @@ def rank_blind_draft_windowed(
     *,
     blind_coords: Sequence[tuple[int, int]],
     draft_xml: str,
+    include_layer1_disagreements: bool = False,
 ) -> tuple[PredictionScore, list[stats.BlindDraftMeasure], set[int]]:
     """Rank draft suspicion using calibrated confidences and system windows."""
     d_valid, d_cnt = _inspect_draft_xml_text(draft_xml)
@@ -1153,7 +1154,13 @@ def rank_blind_draft_windowed(
         c_ord = ms.aligned_cand_ordinal
         if score.parse_valid and c_ord is not None and 1 <= c_ord <= len(confs):
             aligned_draft_ords.add(m_ord)
-            dis = sum(ms.layer2_counts.values())
+            dis = sum(
+                (
+                    ms.layer1_counts
+                    if include_layer1_disagreements
+                    else ms.layer2_counts
+                ).values()
+            )
             unc = round(1.0 - float(confs[c_ord - 1]), 6)
             is_salv = c_ord in salv_m_ords or (
                 crop_ids[c_ord - 1] in salv_crops
@@ -1191,12 +1198,14 @@ def combine_two_reader_blind_measures(
         both_disc = p_al and c_al and p_m.delta > 0 and c_m.delta > 0
         both_clean_disc = p_clean and c_clean and both_disc
         if p_clean:
-            corroborated = 1 if both_clean_disc else 0
+            routed_delta = (
+                max(p_m.delta, c_m.delta) + 1 if both_clean_disc else p_m.delta
+            )
             routed.append(
                 stats.BlindDraftMeasure(
                     p_m.gold_id,
                     p_m.draft_ordinal,
-                    p_m.delta + corroborated,
+                    routed_delta,
                     max(p_m.uncertainty, c_m.uncertainty)
                     if c_clean
                     else p_m.uncertainty,
@@ -1204,12 +1213,11 @@ def combine_two_reader_blind_measures(
                 )
             )
         elif c_clean:
-            corroborated = 1 if both_clean_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     c_m.gold_id,
                     c_m.draft_ordinal,
-                    c_m.delta + corroborated,
+                    c_m.delta,
                     c_m.uncertainty,
                     salvaged_only=False,
                 )

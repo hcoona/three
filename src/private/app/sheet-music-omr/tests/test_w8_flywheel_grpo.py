@@ -1911,10 +1911,11 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
     }
 
     # 3. Same-bar disagreement: clean+salvaged keeps exact clean delta (no +1),
-    #    whereas clean+clean corroboration receives +1
+    #    whereas clean+clean corroboration is monotonic (max(p, c) + 1)
     clean_2 = [stats.BlindDraftMeasure(gid, 1, 2, 0.2, salvaged_only=False)]
     salv_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.8, salvaged_only=True)]
     clean_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.3, salvaged_only=False)]
+    unaligned_a: dict[str, set[int]] = {gid: set()}
     al_1 = {gid: {1}}
     r_cs, _ = combine_two_reader_blind_measures(
         clean_2, salv_5, primary_aligned=al_1, complement_aligned=al_1
@@ -1925,9 +1926,13 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
     r_cc, _ = combine_two_reader_blind_measures(
         clean_2, clean_5, primary_aligned=al_1, complement_aligned=al_1
     )
+    r_b_only, _ = combine_two_reader_blind_measures(
+        clean_2, clean_5, primary_aligned=unaligned_a, complement_aligned=al_1
+    )
     assert r_cs[0].delta == 2  # noqa: PLR2004
     assert r_sc[0].delta == 2  # noqa: PLR2004
-    assert r_cc[0].delta == 3  # noqa: PLR2004
+    assert r_cc[0].delta == 6  # noqa: PLR2004
+    assert r_cc[0].delta > r_b_only[0].delta
 
 
 def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
@@ -2646,6 +2651,162 @@ def test_routing_clean_after_salvage_and_concurrent_shard_lifecycle(  # noqa: PL
     assert by_ord[1].salvaged_only is True
     assert by_ord[3].salvaged_only is False
     assert by_ord[4].salvaged_only is False
+
+    # 1b. Layer-1-only (fingering) discrepancy is counted for full-vocabulary
+    #     Arm A (include_layer1_disagreements=True) and ignored for Arm B
+    fng_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: C4f1/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(2, 5)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    assert fng_sys.valid
+    fng_asm, _, _ = system_results_to_segmented_assembly([(1, 1)], [fng_sys])
+    _, fng_l2, _ = rank_blind_draft_windowed(
+        "gold-07",
+        fng_asm,
+        blind_coords=[(1, 1)],
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=False,
+    )
+    _, fng_l1, _ = rank_blind_draft_windowed(
+        "gold-07",
+        fng_asm,
+        blind_coords=[(1, 1)],
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=True,
+    )
+    assert fng_l2[0].delta == 0
+    assert fng_l1[0].delta > 0
+
+    # 1c. Clean crop 0 -> salvaged crop 1 -> clean crop 2: crop 2 keeps
+    #     salvaged_only=False even though clean_asm cannot bridge m 1 -> m 4
+    c0_ok = decode_system_constrained(
+        [BeamCandidate(-0.2, (hdr + f"m 1\n1.1: {bar_16}\n2.1: C3/1\n",))],
+        [],
+        expected_page_system=(1, 1),
+        salvage_measures=True,
+    )
+    c1_salv_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":2,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        f"m 2\n1.1: {bar_16}\n2.1: C3/1\n"
+        "m 3\n1.1: D4/2\n2.1: C3/1\n"
+    )
+    c1_salv = decode_system_constrained(
+        [BeamCandidate(-0.4, (c1_salv_txt,))],
+        [c0_ok.document] if c0_ok.document is not None else [],
+        expected_page_system=(1, 2),
+        salvage_measures=True,
+    )
+    c2_ok_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 3\n"
+        'carry-in: {"measure":4,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
+    )
+    c2_ok = decode_system_constrained(
+        [BeamCandidate(-0.2, (c2_ok_txt,))],
+        [d for d in (c0_ok.document, c1_salv.document) if d is not None],
+        expected_page_system=(1, 3),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    coords3 = [(1, 1), (1, 2), (1, 3)]
+    salv3, _, _ = system_results_to_segmented_assembly(
+        coords3, [c0_ok, c1_salv, c2_ok], allow_review_markers=True
+    )
+    _, sm3, so3 = rank_blind_draft_windowed(
+        "gold-07",
+        salv3,
+        blind_coords=coords3,
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=True,
+    )
+    rm3, ro3 = _build_clean_primary_blind_for_routing(
+        {"gold-07": [c0_ok, c1_salv, c2_ok]},
+        salvage_assemblies={"gold-07": salv3},
+        coords_by_gid={"gold-07": coords3},
+        draft_xml_by_gid={"gold-07": draft_asm.xml_text},
+        cal_by_gid={"gold-07": cal_id},
+        salvage_blind_measures=sm3,
+        salvage_aligned={"gold-07": so3},
+    )
+    by_ord3 = {m.draft_ordinal: m for m in rm3}
+    assert ro3["gold-07"] == {1, 2, 4}
+    assert by_ord3[1].salvaged_only is False
+    assert by_ord3[2].salvaged_only is True
+    assert by_ord3[4].salvaged_only is False
+
+    # 1d. _verify_eval_lineage rejects unverified legacy parent across BOTH
+    #     salvage and non-salvage GRPO paths on valid synthetic GRPO ancestry
+    stale_rank_parent = tmp_path / "parent-stale-rank"
+    (stale_rank_parent / "report").mkdir(parents=True)
+    (stale_rank_parent / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"),
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256,
+                ),
+                "evaluated_armb_checkpoint_sha256": (
+                    PINNED_W6_ARMB_50K_FILES_SHA256
+                ),
+                "is_synthetic_only": True,
+                "lineage_verified": True,
+                "max_measure_tokens": 768,
+                "max_system_tokens": 3072,
+                "num_beams": 3,
+                "salvage_measures": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    grpo_d = tmp_path / "grpo-tr"
+    grpo_d.mkdir()
+    (grpo_d / "grpo-summary.json").write_text(
+        json.dumps(
+            {
+                "best_checkpoint_files_sha256": (
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "parent_checkpoint_files_sha256": (
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    for salv_flag in (False, True):
+        with pytest.raises(StopConditionError, match="matching ranking"):
+            w8_runner._verify_eval_lineage(  # noqa: SLF001
+                purpose="w8_grpo",
+                eval_ckpt_shas=dict.fromkeys(
+                    ("0", "1", "2", "3"),
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256,
+                ),
+                armb_eval_sha=PINNED_W6_ARMB_50K_FILES_SHA256,
+                parent_eval_dir=stale_rank_parent,
+                train_run_dirs=[grpo_d],
+                salvage_measures=salv_flag,
+                max_measure_tokens=768,
+                max_system_tokens=3072,
+                num_beams=3,
+            )
 
     # 2. Zero-system piece extraction initializes [] & formal Arm B reuse
     #    rejects missing armb_blind_crops_sha256 or lineage_verified=False
