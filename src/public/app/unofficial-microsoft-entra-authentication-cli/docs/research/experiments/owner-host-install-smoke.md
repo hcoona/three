@@ -13,8 +13,10 @@ The subject is the Windows x64 portable package built from commit
 configuration. Record the full commit, .NET SDK, MSAL and Broker versions, OS build,
 package filename, archive SHA-256, and extracted file hashes before installation.
 The existing package cache may be used; no public-restore claim follows. Use a clean,
-full-history checkout on a local `main` ref at that exact commit, without a public-release
-override. The package script's own self-check is included in the execution counts below.
+full-history detached checkout at that exact commit and `-AllowNonPublicRelease` for
+this owner-authorized local development package. This explicit owner instruction makes
+an exception for this campaign to the packaging script's main-ref guidance for real-host
+subjects; do not set a public-release override or publish the resulting package.
 
 ## Bounds and Preflight
 
@@ -26,6 +28,8 @@ startup check has a 30-second timeout, and the authentication call has a 130-sec
 wall-clock timeout. Package build has a 1,800-second timeout. Record each attempt as
 started in a local sanitized ledger before invoking the process; if prior consumption or
 termination is uncertain, stop rather than retry. No concurrent campaign is permitted.
+Charge the package-script version check before starting the script, even if the script
+exits before invoking the executable.
 
 Preflight reads the exact accepted grant and protocol revision, identifies the active
 Windows session and toolchain, and verifies the source commit and a clean checkout. Stop
@@ -60,20 +64,32 @@ selection privately. The UPN is not written to the ledger or public evidence. Us
 installed `profiles\visual-studio-legacy-wam.json`, public cloud, tenant `common`, and
 Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`. Invoke
 `authenticate --protocol 1` with that profile, `--account-email`, `--scope`, and
-`--interaction non-interactive-only`. The existing work account and broker cache may be
+`--interaction non-interactive-only` and `--telemetry off`. The existing work account and broker cache may be
 read and receive ordinary session or cache updates. No account addition, sign-out,
 consent change, cache clearing or downstream resource call is allowed. Stop immediately
 on any unexpected interactive surface, timeout or unexpected state effect; terminate
-and reap the process tree without launching a replacement.
+and reap the process tree without launching a replacement. An attending owner observes
+the Windows desktop during the call; stop on any unexpected prompt they report. This
+does not establish that all possible broker UI is automatically observable.
 
-The launcher captures stdout and stderr only in bounded process memory, parses the JSON
-locally, and prints or retains only the exit code, fixed result status/reason and whether
-expected fields are present. Never print, persist, transmit, or place in shell history
+The Windows-native launcher concurrently drains stdout and stderr into separate buffers
+of at most 64 KiB each. On overflow it kills and reaps its own process tree, discards both
+buffers, and reports only `output_overflow`. On timeout it does the same and reports
+only `timeout`. It parses JSON locally and prints or retains only the exit code,
+schema-enumerated result status/reason and booleans for expected fields. Unrecognized
+values become `unrecognized`; no raw exception or process output is printed. The
+launcher must first be exercised with synthetic success, overflow and timeout cases.
+Never print, persist, transmit, or place in shell history
 or logs the UPN, raw stdout/stderr, broker diagnostics, access token, account identifiers,
 or credentials. Treat successful silent acquisition and typed interaction-required as
 observations with different outcomes; do not infer account or service support from either.
 Do not decode a token or send it to a resource. Unknown broker and account state limits
 interpretation.
+
+The launcher and CLI both run as native Windows processes; WSL is only the control
+shell and does not invoke the CLI directly. This campaign does not select or claim a
+WSL caller or Linux broker path. Before execution, review the triggers in the accepted
+`rechecks.yaml`, record their applicability, and complete any fired rechecks.
 
 ## Evidence and Completion
 
