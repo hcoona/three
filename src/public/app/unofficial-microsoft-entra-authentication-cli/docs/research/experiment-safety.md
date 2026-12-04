@@ -93,9 +93,19 @@ account store, or create another planned side effect.
 
 ### Source and Build
 
-- Pin source-built subjects to a recorded commit in a detached checkout; record the
-  dependency versions and any probe changes. For a released binary, record its public
-  provenance, version, and artifact identity.
+- Pin source-built subjects to a recorded commit in a clean detached checkout; record the
+  dependency versions and any probe changes. When an accepted protocol builds a non-public
+  portable package (for example, an unmerged candidate or a protocol-scoped local test
+  package using `-AllowNonPublicRelease`), keep it in a detached checkout, do not use a
+  `PublicRelease` override, and do not publish the resulting archive.
+- When an accepted protocol specifically tests a locally built public-release portable
+  package whose versioning requires `HEAD` on `refs/heads/main` (see the
+  [portable package version rules](../designs/windows-ado-authentication.md#portable-package-and-version)),
+  it may instead use a fresh, clean, non-shallow clone with a local `main` branch reset to
+  and checked out at the exact recorded commit from `main`. Before building, record and
+  verify the full commit hash, confirm the commit is on `main`, and verify `HEAD` on
+  `refs/heads/main` with a clean worktree; do not use a `PublicRelease` override.
+- For a released binary, record its public provenance, version, and artifact identity.
 - A claim that public restore works requires an empty package cache and no inherited
   package-source credentials. Do not use a cached private package to support that claim.
 - For other experiment preparation, declare public dependency sources, existing cache
