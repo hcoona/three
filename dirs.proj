@@ -2,9 +2,9 @@
   <ItemGroup>
     <WindowsOnlyProjectReference Include="src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/ImageOcclusionEditorWinUI3.csproj" />
     <WindowsOnlyProjectReference Include="tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj" />
-    <WindowsOnlyProjectReference Include="src/public/app/azureauth-unofficial/Authentication.Windows/Authentication.Windows.csproj" />
-    <WindowsOnlyProjectReference Include="src/public/app/azureauth-unofficial/Authentication.Cli/Authentication.Cli.csproj" />
-    <WindowsOnlyProjectReference Include="tests/public/app/azureauth-unofficial/Authentication.Windows.Scenarios/Authentication.Windows.Scenarios.csproj" />
+    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows/Authentication.Windows.csproj" />
+    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Cli/Authentication.Cli.csproj" />
+    <WindowsOnlyProjectReference Include="tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios/Authentication.Windows.Scenarios.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(OS)' == 'Windows_NT'">

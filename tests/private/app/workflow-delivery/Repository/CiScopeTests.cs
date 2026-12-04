@@ -566,11 +566,12 @@ public sealed class CiScopeTests
     [DataRow("LICENSES/LGPL-3.0-linking-exception.txt", true)]
     [DataRow("COPYING.bak", false)]
     [DataRow("LICENSES/LGPL-3.0-or-later.txt", false)]
-    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/README.md", true)]
-    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/" +
+    [DataRow("src/public/app/unofficial-microsoft-entra-authentication-cli/" +
+        "packaging/windows/README.md", true)]
+    [DataRow("src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/" +
         "THIRD-PARTY-NOTICES.header.txt", true)]
-    [DataRow("src/public/app/azureauth-unofficial/packaging/windows/profiles/" +
-        "visual-studio-legacy-wam.json", true)]
+    [DataRow("src/public/app/unofficial-microsoft-entra-authentication-cli/" +
+        "packaging/windows/profiles/visual-studio-legacy-wam.json", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/script/Setup.iss", true)]
     [DataRow("src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/App.xaml.cs",
         true)]
@@ -601,7 +602,7 @@ public sealed class CiScopeTests
     public void GithubReleaseRepositoryInputsBindOnlyDeclaredCoordinates(string path,
         bool declared)
     {
-        const string declaration = "src/public/app/azureauth-unofficial/" +
+        const string declaration = "src/public/app/unofficial-microsoft-entra-authentication-cli/" +
             "workflow-delivery.release-unit.yml";
         ScopeCoordinate row = Assert.ContainsSingle(CiScope.Owners(
             Revision(path, declaration), [path], [], [], [], []));

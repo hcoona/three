@@ -336,6 +336,61 @@ def test_json_inputs_reject_nonstandard_constants(
     assert constant in diagnostics[0]["message"]
 
 
+def test_project_namespace_move_preserves_established_ids(
+    tmp_path: Path,
+) -> None:
+    """Preserve established IDs only through an unambiguous project move."""
+    repo = FixtureRepo(tmp_path)
+    binding = {
+        "id": "alpha-packaging",
+        "namespace": "src/public/lib/alpha",
+        "path": "src/public/lib/alpha/packaging/README.md",
+    }
+    repo.catalog["bindings"].append(binding)
+    repo.write(binding["path"], "# Packaging\n")
+    repo.save_catalog()
+    repo.base = repo.commit("Bind alpha packaging")
+
+    shutil.move(
+        tmp_path / "src/public/lib/alpha", tmp_path / "src/public/lib/beta"
+    )
+    binding["namespace"] = "src/public/lib/beta"
+    binding["path"] = "src/public/lib/beta/packaging/README.md"
+    repo.save_catalog()
+    assert codes(checker.check_repository(repo.root, repo.base, None)) == []
+
+    repo.write("src/public/lib/beta/README.md", "# Beta\n")
+    assert "established-identifier-removed" in codes(
+        checker.check_repository(repo.root, repo.base, None)
+    )
+
+
+def test_existing_namespace_cannot_mask_removed_requirement(
+    tmp_path: Path,
+) -> None:
+    """Preserve established IDs only through an unambiguous project move."""
+    repo = FixtureRepo(tmp_path)
+    binding = {
+        "id": "alpha-packaging",
+        "namespace": "src/public/lib/alpha",
+        "path": "src/public/lib/alpha/packaging/README.md",
+    }
+    repo.catalog["bindings"].append(binding)
+    repo.write(binding["path"], "# Packaging\n")
+    repo.write("src/public/lib/beta/README.md", "# Beta\n\n## REQ-001 Other\n")
+    repo.save_catalog()
+    repo.base = repo.commit("Bind projects")
+
+    shutil.rmtree(tmp_path / "src/public/lib/alpha")
+    binding["namespace"] = "src/public/lib/beta"
+    binding["path"] = "src/public/lib/beta/packaging/README.md"
+    repo.write(binding["path"], "# Packaging\n")
+    repo.save_catalog()
+    assert "established-identifier-removed" in codes(
+        checker.check_repository(repo.root, repo.base, None)
+    )
+
+
 def test_requirement_id_removal_retirement_and_duplicates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

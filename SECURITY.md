@@ -17,7 +17,7 @@ requests, or discussions.
 This advisory form is the repository-wide private intake channel unless an
 owning project authority explicitly retains an additional project-specific
 contact route or upstream-vendor reporting requirement (for example,
-[`azureauth-unofficial`](src/public/app/azureauth-unofficial/docs/project.md#security-reporting),
+[`azureauth-unofficial`](src/public/app/unofficial-microsoft-entra-authentication-cli/docs/project.md#security-reporting),
 which retains private maintainer-email contact and separate Microsoft-upstream
 reporting guidance).
 
@@ -44,7 +44,7 @@ routes to the accepted repository authorities:
   its current active release line on `main` (and ship as its next Official
   release when the unit is admitted to Official Workflow Delivery). Unreleased
   or explicitly unsupported public projects (such as
-  [`azureauth-unofficial`](src/public/app/azureauth-unofficial/docs/project.md#support-and-release))
+  [`azureauth-unofficial`](src/public/app/unofficial-microsoft-entra-authentication-cli/docs/project.md#support-and-release))
   carry no supported release commitment, and older major/minor lines or
   historical Git tags do not receive backported security releases.
 - **Out of public support scope:** internal tooling under `src/private/`,
