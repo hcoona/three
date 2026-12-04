@@ -19,9 +19,9 @@
       },
       "IO.Github.Hcoona.Pngcs": {
         "type": "Direct",
-        "requested": "[1.3.1, )",
-        "resolved": "1.3.1",
-        "contentHash": "M4Ct6x5NzZ3blowkyv/oLGBLHt9sbGhgu8GmH92kx8WscdiDNetyx8jSFuGYXDoqEERGUTtTZ/U9jac7ZY7oSw=="
+        "requested": "[1.4.0, )",
+        "resolved": "1.4.0",
+        "contentHash": "e2oNWWk93xPH5Od38g2SiEVfKv4b/0qJe1YfINEcqdKSBQQnIw3Lo2H47jJIcF759zSohsBfzmi3gPt+v+QzYA=="
       },
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",

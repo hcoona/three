@@ -18,7 +18,7 @@
       "rollForward": false
     },
     "microsoft.visualstudio.slngen.tool": {
-      "version": "13.0.3",
+      "version": "13.0.4",
       "commands": ["slngen"],
       "rollForward": false
     }
