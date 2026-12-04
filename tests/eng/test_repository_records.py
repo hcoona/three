@@ -391,6 +391,74 @@ def test_existing_namespace_cannot_mask_removed_requirement(
     )
 
 
+@pytest.mark.parametrize("scheduled_side", ["old", "new"])
+def test_scheduled_binding_does_not_prove_namespace_move(
+    tmp_path: Path,
+    scheduled_side: str,
+) -> None:
+    """Scheduled bindings cannot establish identity continuity."""
+    repo = FixtureRepo(tmp_path)
+    old = {
+        "id": "packaging",
+        "namespace": "src/public/lib/alpha",
+        "path": "src/public/lib/alpha/packaging/README.md",
+    }
+    new = {
+        "id": "packaging",
+        "namespace": "src/public/lib/beta",
+        "path": "src/public/lib/beta/packaging/README.md",
+    }
+    (old if scheduled_side == "old" else new)["state"] = "scheduled"
+    shutil.move(
+        tmp_path / "src/public/lib/alpha", tmp_path / "src/public/lib/beta"
+    )
+    moves, _ = checker._namespace_moves(  # noqa: SLF001 - Exercise move inference boundaries.
+        checker.Snapshot(repo.root, repo.base),
+        checker.Snapshot(repo.root),
+        [old],
+        [new],
+    )
+    assert not moves
+
+
+def test_split_move_counts_all_shared_destinations(tmp_path: Path) -> None:
+    """A split source cannot mask another source's ambiguous destination."""
+    repo = FixtureRepo(tmp_path)
+    repo.write("src/public/lib/beta/README.md", "# Beta\n")
+    repo.base = repo.commit("Add beta")
+    shutil.rmtree(tmp_path / "src/public/lib/alpha")
+    shutil.rmtree(tmp_path / "src/public/lib/beta")
+    repo.write("src/public/lib/gamma/README.md", "# Gamma\n")
+    repo.write("src/public/lib/delta/README.md", "# Delta\n")
+    old = [
+        {
+            "id": i,
+            "namespace": f"src/public/lib/{ns}",
+            "path": f"src/public/lib/{ns}/{i}.txt",
+        }
+        for i, ns in [("a", "alpha"), ("b", "alpha"), ("c", "beta")]
+    ]
+    new = [
+        {
+            "id": i,
+            "namespace": f"src/public/lib/{ns}",
+            "path": f"src/public/lib/{ns}/{i}.txt",
+        }
+        for i, ns in [("a", "gamma"), ("b", "delta"), ("c", "gamma")]
+    ]
+    moves, destinations = checker._namespace_moves(  # noqa: SLF001 - Exercise move inference boundaries.
+        checker.Snapshot(repo.root, repo.base),
+        checker.Snapshot(repo.root),
+        old,
+        new,
+    )
+    assert moves["src/public/lib/alpha"] == {
+        "src/public/lib/gamma",
+        "src/public/lib/delta",
+    }
+    assert destinations.count("src/public/lib/gamma") == 2
+
+
 def test_requirement_id_removal_retirement_and_duplicates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

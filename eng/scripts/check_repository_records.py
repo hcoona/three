@@ -431,7 +431,11 @@ def _namespace_moves(
     moves: dict[str, set[str]] = defaultdict(set)
     for old in base_bindings:
         new = current_by_id.get(old.get("id"))
-        if not new:
+        if (
+            not new
+            or old.get("state", "current") != "current"
+            or new.get("state", "current") != "current"
+        ):
             continue
         old_ns, new_ns = old.get("namespace", ""), new.get("namespace", "")
         old_path, new_path = old.get("path", ""), new.get("path", "")
@@ -445,7 +449,9 @@ def _namespace_moves(
             and current.directory(new_ns)
         ):
             moves[old_ns].add(new_ns)
-    destinations = [next(iter(v)) for v in moves.values() if len(v) == 1]
+    destinations = [
+        dest for candidates in moves.values() for dest in candidates
+    ]
     return moves, destinations
 
 
