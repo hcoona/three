@@ -248,7 +248,7 @@
           "xunit.v3.runner.common": "[4.0.3]"
         }
       },
-      "microsoftextensions.logging.xunit.v3": {
+      "Hcoona.Extensions.Logging.Xunit.V3": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging": "[8.0.0, )",

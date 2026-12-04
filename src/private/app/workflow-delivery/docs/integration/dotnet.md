@@ -613,7 +613,7 @@ beside its project under `src/public/lib`.
 | `memoization`                                          | `Memoization.Net`                                     |
 | `microsoft-extensions-logging-mstest`                  | `IO.Github.Hcoona.MicrosoftExtensions.Logging.MSTest` |
 | `microsoft-extensions-logging-xunit`                   | `MicrosoftExtensions.Logging.Xunit`                   |
-| `microsoft-extensions-logging-xunit-v3`                | `MicrosoftExtensions.Logging.Xunit.V3`                |
+| `microsoft-extensions-logging-xunit-v3`                | `Hcoona.Extensions.Logging.Xunit.V3`                  |
 | `microsoft-extensions-options-dedup-change-extensions` | `MicrosoftExtensions.Options.DedupChangeExtensions`   |
 | `nanopass`                                             | `Hcoona.Nanopass`                                     |
 | `phi-failure-detector`                                 | `PhiFailureDetector`                                  |

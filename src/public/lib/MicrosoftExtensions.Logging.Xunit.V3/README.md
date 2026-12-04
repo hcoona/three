@@ -1,6 +1,6 @@
-# MicrosoftExtensions.Logging.Xunit.V3
+# Hcoona.Extensions.Logging.Xunit.V3
 
-[![NuGet](https://img.shields.io/nuget/v/MicrosoftExtensions.Logging.Xunit.V3.svg)](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit.V3/)
+[![NuGet](https://img.shields.io/nuget/v/Hcoona.Extensions.Logging.Xunit.V3.svg)](https://www.nuget.org/packages/Hcoona.Extensions.Logging.Xunit.V3/)
 
 Forward `Microsoft.Extensions.Logging` messages to the `Xunit.ITestOutputHelper`
 injected into xUnit v3 tests. The package includes `netstandard2.0` and `net11.0`
@@ -8,14 +8,14 @@ assets. It requires `xunit.v3.extensibility.core` 1.0.0 or later. The
 `netstandard2.0` asset requires `Microsoft.Extensions.Logging` 2.1.0 or later,
 and the `net11.0` asset requires version 8.0.0 or later.
 
-For xUnit v2, install [MicrosoftExtensions.Logging.Xunit](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit/).
+For xUnit v2, use the companion package [MicrosoftExtensions.Logging.Xunit](https://www.nuget.org/packages/MicrosoftExtensions.Logging.Xunit/), which accepts `Xunit.Abstractions.ITestOutputHelper`.
 
 ## Installation
 
 In an existing xUnit v3 test project, run the following command.
 
 ```shell
-dotnet add package MicrosoftExtensions.Logging.Xunit.V3
+dotnet add package Hcoona.Extensions.Logging.Xunit.V3
 ```
 
 ## Usage
