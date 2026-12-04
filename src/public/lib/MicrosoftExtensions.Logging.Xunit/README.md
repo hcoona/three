@@ -4,7 +4,7 @@
 
 An xUnit v2 (`xunit.abstractions`) integration library for `Microsoft.Extensions.Logging` that forwards log messages to `Xunit.Abstractions.ITestOutputHelper`.
 
-For xUnit v3, see the [Hcoona.Extensions.Logging.Xunit.V3 companion package](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3), which accepts `Xunit.ITestOutputHelper`. Its [NuGet page](https://www.nuget.org/packages/Hcoona.Extensions.Logging.Xunit.V3/) becomes available after its first release.
+For xUnit v3, use the [Hcoona.Extensions.Logging.Xunit.V3 companion package](https://www.nuget.org/packages/Hcoona.Extensions.Logging.Xunit.V3/), which accepts `Xunit.ITestOutputHelper`. Its [source and documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3) are also available.
 
 ## Scope
 
