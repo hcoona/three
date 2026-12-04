@@ -687,16 +687,23 @@
     {
       "description": "Preserve intentional minimum dependency floors in public NuGet libraries; lock-file maintenance refreshes resolved versions.",
       "matchManagers": ["nuget"],
-      "matchFileNames": ["src/public/lib/Directory.Packages.props"],
+      "matchFileNames": ["src/public/lib/**/Directory.Packages.props"],
       "matchDepTypes": ["nuget"],
       "enabled": false
     },
     {
       "description": "Title public NuGet library lock-file maintenance distinctly.",
       "matchManagers": ["nuget"],
-      "matchFileNames": ["src/public/lib/Directory.Packages.props"],
+      "matchFileNames": ["src/public/lib/**/Directory.Packages.props"],
       "matchUpdateTypes": ["lockFileMaintenance"],
       "commitMessageTopic": "Public NuGet Library Minimum Dependency Versions Lock Files"
+    },
+    {
+      "description": "Preserve the pinned packages in the xUnit v3 minimum-dependency test fixture.",
+      "matchManagers": ["nuget"],
+      "matchFileNames": ["tests/public/lib/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests/Directory.Packages.props"],
+      "matchDepTypes": ["nuget"],
+      "enabled": false
     },
     {
       "description": "Raise each vulnerability fix promptly on its own branch.",

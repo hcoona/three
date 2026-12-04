@@ -324,7 +324,7 @@ REQUIRED_PUBLIC_FLOOR_RULES: tuple[dict[str, object], ...] = (
     },
     {
         "matchManagers": ["nuget"],
-        "matchFileNames": ["src/public/lib/Directory.Packages.props"],
+        "matchFileNames": ["src/public/lib/**/Directory.Packages.props"],
         "matchDepTypes": ["nuget"],
         "enabled": False,
     },
