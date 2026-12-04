@@ -578,6 +578,7 @@ def _build_replayed_parent_flags(  # noqa: PLR0913
     ],
     draft_xml_by_gid: Mapping[str, str],
     adapted_cal_arma: Mapping[int, Calibrator] | None,
+    adapted_cal_sha256: str | None,
     formal: bool,
     tiny_fixture: bool,
 ) -> dict[str, set[tuple[str, int]]]:
@@ -665,8 +666,18 @@ def _build_replayed_parent_flags(  # noqa: PLR0913
             else dict(FROZEN_W6_ARMB_OOF_CALIBRATORS)
         )
     else:
-        if adapted_cal_arma is None or len(adapted_cal_arma) < 4:  # noqa: PLR2004
-            msg = "adapted legacy parent replay requires W8-0 OOF calibrators"
+        exp_cal_sha = parent_ev.get("arma_oof_calibrators_sha256")
+        if (
+            adapted_cal_arma is None
+            or len(adapted_cal_arma) < 4  # noqa: PLR2004
+            or not isinstance(exp_cal_sha, str)
+            or not exp_cal_sha
+            or adapted_cal_sha256 != exp_cal_sha
+        ):
+            msg = (
+                "adapted legacy parent replay requires matching "
+                "arma_oof_calibrators_sha256 provenance"
+            )
             raise StopConditionError(msg)
         p_cal_a = adapted_cal_arma
         p_cal_b = dict(FROZEN_W6_ARMB_OOF_CALIBRATORS)
@@ -812,12 +823,12 @@ def _fit_oof_calibrators_from_discrepancy_bytes(
     }
 
 
-def _load_provenance_checked_calibrator_table(
+def _load_provenance_checked_calibrator_table_with_sha256(
     path: Path | None,
     *,
     require_w8_0_binding: bool,
-) -> dict[int, Calibrator]:
-    """Verify W8-0 calibrator file against its source W8-0 discrepancy log."""
+) -> tuple[dict[int, Calibrator], str | None]:
+    """Read once, verify W8-0 calibrator provenance, and return (table, sha)."""
     if path is None:
         if require_w8_0_binding:
             msg = (
@@ -825,9 +836,11 @@ def _load_provenance_checked_calibrator_table(
                 "W8-0 --arma-oof-calibrators-json"
             )
             raise StopConditionError(msg)
-        return {}
+        return {}, None
     cal_abs = path.absolute()
-    data = json.loads(cal_abs.read_text(encoding="utf-8"))
+    cal_bytes = cal_abs.read_bytes()
+    cal_sha = hashlib.sha256(cal_bytes).hexdigest()
+    data = json.loads(cal_bytes.decode("utf-8"))
     if (
         data.get("schema") != "omr-w8-oof-calibrators-v1"
         or data.get("source_branch_kind") != "synthetic_only"
@@ -894,7 +907,19 @@ def _load_provenance_checked_calibrator_table(
             msg = f"fold {f} calibrator coefficients do not match W8-0 log"
             raise StopConditionError(msg)
         out[f] = loaded_c
-    return out
+    return out, cal_sha
+
+
+def _load_provenance_checked_calibrator_table(
+    path: Path | None,
+    *,
+    require_w8_0_binding: bool,
+) -> dict[int, Calibrator]:
+    """Verify W8-0 calibrator file against its source W8-0 discrepancy log."""
+    tbl, _ = _load_provenance_checked_calibrator_table_with_sha256(
+        path, require_w8_0_binding=require_w8_0_binding
+    )
+    return tbl
 
 
 def _rank_flags_per_fold_disjoint(
@@ -1889,6 +1914,7 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
     max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
     num_beams: int = 3,
     parent_ev_snapshot: Mapping[str, Any] | None = None,
+    adapted_cal_sha256: str | None = None,
 ) -> tuple[dict[str, object] | None, bool]:
     """Verify lineage and return (source_train_recipe, derived_synth_only)."""
     if purpose == "w8_0_zero_retrain":
@@ -1965,12 +1991,27 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "Arm B checkpoints, and identical decode caps"
             )
             raise StopConditionError(msg)
+    if not salvage_measures and parent_ev.get("lineage_verified") is False:
+        msg = "parent_eval_dir explicitly marked lineage_verified=False"
+        raise StopConditionError(msg)
     if not parent_mono_l1:
         if (
             bool(parent_ev.get("salvage_measures", False))
+            or parent_ev.get("lineage_verified") is not True
             or not isinstance(parent_raw_sha_all, str)
             or not isinstance(parent_ev.get("arma_blind_crops_sha256"), str)
             or not parent_ev.get("arma_blind_crops_sha256")
+            or (
+                parent_ev.get("is_synthetic_only") is not True
+                and (
+                    not isinstance(
+                        parent_ev.get("arma_oof_calibrators_sha256"), str
+                    )
+                    or not parent_ev.get("arma_oof_calibrators_sha256")
+                    or adapted_cal_sha256
+                    != parent_ev.get("arma_oof_calibrators_sha256")
+                )
+            )
         ):
             msg = (
                 "parent_eval_dir requires matching ranking revision "
@@ -2356,6 +2397,20 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 and p_loaded.get("is_synthetic_only") is not True
             )
 
+        adapted_cal_arma: dict[int, Calibrator] | None = None
+        adapted_cal_sha: str | None = None
+        if (
+            arma_oof_calibrators_json is not None or need_adapted_parent_cal
+        ) and not tiny_fixture:
+            adapted_cal_arma, adapted_cal_sha = (
+                _load_provenance_checked_calibrator_table_with_sha256(
+                    arma_oof_calibrators_json,
+                    require_w8_0_binding=bool(
+                        formal or need_adapted_parent_cal
+                    ),
+                )
+            )
+
         train_recipe: dict[str, object] | None = None
         if formal and not tiny_fixture:
             train_recipe, derived_synth = _verify_eval_lineage(
@@ -2369,6 +2424,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 max_system_tokens=max_system_tokens,
                 num_beams=num_beams,
                 parent_ev_snapshot=locked_parent_ev,
+                adapted_cal_sha256=adapted_cal_sha,
             )
             if (
                 is_synthetic_only is not None
@@ -2380,12 +2436,35 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 raise StopConditionError(msg)
             synth_only = derived_synth
 
-        adapted_cal_arma: dict[int, Calibrator] | None = None
-        if (not synth_only or need_adapted_parent_cal) and not tiny_fixture:
-            adapted_cal_arma = _load_provenance_checked_calibrator_table(
-                arma_oof_calibrators_json,
-                require_w8_0_binding=bool(formal or need_adapted_parent_cal),
+        if (
+            (not synth_only or need_adapted_parent_cal)
+            and not tiny_fixture
+            and adapted_cal_arma is None
+        ):
+            adapted_cal_arma, adapted_cal_sha = (
+                _load_provenance_checked_calibrator_table_with_sha256(
+                    arma_oof_calibrators_json,
+                    require_w8_0_binding=bool(
+                        formal or need_adapted_parent_cal
+                    ),
+                )
             )
+        if (
+            need_adapted_parent_cal
+            and not tiny_fixture
+            and locked_parent_ev is not None
+        ):
+            exp_p_cal = locked_parent_ev.get("arma_oof_calibrators_sha256")
+            if (
+                not isinstance(exp_p_cal, str)
+                or not exp_p_cal
+                or adapted_cal_sha != exp_p_cal
+            ):
+                msg = (
+                    "adapted legacy parent replay requires matching "
+                    "arma_oof_calibrators_sha256 provenance"
+                )
+                raise StopConditionError(msg)
 
         if (
             formal
@@ -2718,6 +2797,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     crop_boxes_by_gid=crop_boxes_by_gid,
                     draft_xml_by_gid=draft_xml_by_gid,
                     adapted_cal_arma=adapted_cal_arma,
+                    adapted_cal_sha256=adapted_cal_sha,
                     formal=formal,
                     tiny_fixture=tiny_fixture,
                 )
@@ -3233,6 +3313,9 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
+                "arma_oof_calibrators_sha256": (
+                    adapted_cal_sha if not synth_only else None
+                ),
                 "arma_blind_crops_sha256": arma_crops_sha,
                 "armb_blind_crops_sha256": armb_crops_sha,
                 "raw_system_predictions_sha256": raw_pred_sha,
