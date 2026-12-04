@@ -1143,8 +1143,9 @@ def combine_two_reader_blind_measures(
         p_clean = p_al and not p_m.salvaged_only
         c_clean = c_al and not c_m.salvaged_only
         both_disc = p_al and c_al and p_m.delta > 0 and c_m.delta > 0
+        both_clean_disc = p_clean and c_clean and both_disc
         if p_clean:
-            corroborated = 1 if both_disc else 0
+            corroborated = 1 if both_clean_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     p_m.gold_id,
@@ -1157,7 +1158,7 @@ def combine_two_reader_blind_measures(
                 )
             )
         elif c_clean:
-            corroborated = 1 if both_disc else 0
+            corroborated = 1 if both_clean_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     c_m.gold_id,

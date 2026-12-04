@@ -18,7 +18,6 @@ from sheet_music_omr.training import (
     asset_locks,
     w7_ledgers,
     w8_ledgers,
-    w8_runner,
 )
 from sheet_music_omr.training import ledgers as base_ledgers
 from sheet_music_omr.training.copista_per_system import (
@@ -28,7 +27,6 @@ from sheet_music_omr.training.copista_per_system import (
 from sheet_music_omr.training.decoding import (
     MAX_MEASURE_TOKENS,
     BeamCandidate,
-    SystemDecodeResult,
     decode_piece_systems_blind,
     decode_system_constrained,
 )
@@ -2120,23 +2118,3 @@ def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
         is_final_system=True,
         salvage_measures=True,
     ).valid
-    # Gap-resumed salvaged crop still taints its following intra-segment crop,
-    # even when the downstream marker-free crop inherits needs_person=True
-    assert w8_runner._tainted_post_salvage_crops(  # noqa: SLF001
-        [
-            SystemDecodeResult(valid=False, abstention_reason="parse_invalid"),
-            SystemDecodeResult(
-                valid=True,
-                salvaged=True,
-                needs_person=True,
-                preceded_by_gap=True,
-            ),
-            SystemDecodeResult(
-                valid=True,
-                document=res_whole.document,
-                salvaged=False,
-                needs_person=True,
-                preceded_by_gap=False,
-            ),
-        ]
-    ) == frozenset({2})

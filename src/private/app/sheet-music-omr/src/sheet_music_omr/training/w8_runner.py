@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from PIL import Image
 
-from sheet_music_omr.assembly import review_markers
 from sheet_music_omr.comparison import CONTENT_CATEGORIES
 from sheet_music_omr.evaluation import copista, stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
@@ -1731,6 +1730,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     traindev_root: Path,
     arma_checkpoint: Path | None = None,
     arma_fold_checkpoints: Sequence[Path] | None = None,
+    reuse_arma_eval_dir: Path | None = None,
     armb_checkpoint: Path | None = None,
     reuse_armb_eval_dir: Path | None = None,
     arma_oof_calibrators_json: Path | None = None,
@@ -1781,29 +1781,65 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     eval_ckpt_shas = {
         str(f): _checkpoint_files_sha256(fold_map_a[f]) for f in range(4)
     }
+    reused_arma_raw: dict[str, list[dict[str, Any]]] | None = None
+    prev_a_crops_sha: str | None = None
+    if reuse_arma_eval_dir is not None:
+        check_outside_repository(reuse_arma_eval_dir.absolute())
+        prev_a_ev = json.loads(
+            (
+                reuse_arma_eval_dir / "report" / "w8-traindev-eval.json"
+            ).read_text(encoding="utf-8")
+        )
+        prev_a_raw_bytes = (
+            reuse_arma_eval_dir / "logs" / "raw-system-predictions.json"
+        ).read_bytes()
+        if (
+            hashlib.sha256(prev_a_raw_bytes).hexdigest()
+            != prev_a_ev.get("raw_system_predictions_sha256")
+            or prev_a_ev.get("evaluated_arma_checkpoints_sha256")
+            != eval_ckpt_shas
+            or prev_a_ev.get("max_measure_tokens") != max_measure_tokens
+            or prev_a_ev.get("max_system_tokens") != max_system_tokens
+            or prev_a_ev.get("num_beams") != num_beams
+            or _strict_report_bool(prev_a_ev, "salvage_measures")
+            != salvage_measures
+            or _strict_report_bool(prev_a_ev, "implicit_tuplet_recovery")
+            != salvage_measures
+        ):
+            msg = "reused Arm A predictions drifted or used different settings"
+            raise StopConditionError(msg)
+        reused_arma_raw = cast(
+            "dict[str, list[dict[str, Any]]]",
+            json.loads(prev_a_raw_bytes.decode("utf-8"))["arma_resumed"],
+        )
+        if isinstance(prev_a_ev.get("arma_blind_crops_sha256"), str):
+            prev_a_crops_sha = str(prev_a_ev["arma_blind_crops_sha256"])
     if armb_checkpoint is not None and reuse_armb_eval_dir is not None:
         msg = (
             "--armb-checkpoint and --reuse-armb-eval-dir are mutually exclusive"
         )
         raise StopConditionError(msg)
     armb_eval_sha: dict[str, str] | None = None
+    reused_armb_raw: dict[str, list[dict[str, Any]]] | None = None
+    prev_b_crops_sha: str | None = None
     if armb_checkpoint is not None:
         armb_eval_sha = _checkpoint_files_sha256(armb_checkpoint.absolute())
     elif reuse_armb_eval_dir is not None:
+        check_outside_repository(reuse_armb_eval_dir.absolute())
         prev_ev = json.loads(
             (
                 reuse_armb_eval_dir / "report" / "w8-traindev-eval.json"
             ).read_text(encoding="utf-8")
         )
-        prev_raw_p = (
+        prev_b_raw_bytes = (
             reuse_armb_eval_dir / "logs" / "raw-system-predictions.json"
-        )
+        ).read_bytes()
         prev_salvage = _strict_report_bool(prev_ev, "salvage_measures")
         prev_armb_salvage = _strict_report_bool(
             prev_ev, "armb_salvage_measures", default=prev_salvage
         )
         if (
-            sha256_file(prev_raw_p)
+            hashlib.sha256(prev_b_raw_bytes).hexdigest()
             != prev_ev.get("raw_system_predictions_sha256")
             or prev_ev.get("max_measure_tokens") != max_measure_tokens
             or prev_ev.get("max_system_tokens") != max_system_tokens
@@ -1812,6 +1848,12 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
         ):
             msg = "reused Arm B predictions drifted or used different settings"
             raise StopConditionError(msg)
+        reused_armb_raw = cast(
+            "dict[str, list[dict[str, Any]]]",
+            json.loads(prev_b_raw_bytes.decode("utf-8"))["armb_resumed"],
+        )
+        if isinstance(prev_ev.get("armb_blind_crops_sha256"), str):
+            prev_b_crops_sha = str(prev_ev["armb_blind_crops_sha256"])
         armb_eval_sha = cast(
             "dict[str, str] | None",
             prev_ev.get("evaluated_armb_checkpoint_sha256"),
@@ -1878,39 +1920,62 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     page_items, scratch / "blind_crops", write_budget, run
                 )
             )
-
-            raw_sys_by_arm: dict[str, dict[str, list[SystemDecodeResult]]] = {}
-            raw_sys_by_arm["arma_resumed"] = _decode_arm_across_folds(
-                arm="arm-a",
-                fold_checkpoints=fold_map_a,
-                worker_pieces=worker_pieces,
-                gpu_py=gpu_py,
-                downloads=downloads,
-                scratch=scratch,
-                run_root=run,
-                write_budget=write_budget,
-                worker_lock_fd=worker_lock_fd,
-                max_measure_tokens=max_measure_tokens,
-                max_system_tokens=max_system_tokens,
-                num_beams=num_beams,
-                salvage_measures=salvage_measures,
-                tiny_fixture=tiny_fixture,
-                namespace_prefix=namespace_prefix,
+            cur_crops_sha = _digest_worker_crops(
+                worker_pieces, crop_boxes_by_gid
             )
 
-            if reuse_armb_eval_dir is not None:
-                prev_raw = json.loads(
-                    (
-                        reuse_armb_eval_dir
-                        / "logs"
-                        / "raw-system-predictions.json"
-                    ).read_text(encoding="utf-8")
-                )["armb_resumed"]
+            raw_sys_by_arm: dict[str, dict[str, list[SystemDecodeResult]]] = {}
+            arma_crops_sha: str | None = cur_crops_sha
+            if reused_arma_raw is not None and reuse_arma_eval_dir is not None:
+                _verify_reused_arm_crops(
+                    reused_arma_raw,
+                    reuse_dir=reuse_arma_eval_dir,
+                    expected_crops_sha=prev_a_crops_sha,
+                    cur_crops_sha=cur_crops_sha,
+                    coords_by_gid=coords_by_gid,
+                    crop_boxes_by_gid=crop_boxes_by_gid,
+                )
+                arma_crops_sha = prev_a_crops_sha
+                raw_sys_by_arm["arma_resumed"] = {
+                    g: _reconstruct_w7_system_results(reused_arma_raw[g])
+                    for g in sorted(draft_xml_by_gid)
+                }
+            else:
+                raw_sys_by_arm["arma_resumed"] = _decode_arm_across_folds(
+                    arm="arm-a",
+                    fold_checkpoints=fold_map_a,
+                    worker_pieces=worker_pieces,
+                    gpu_py=gpu_py,
+                    downloads=downloads,
+                    scratch=scratch,
+                    run_root=run,
+                    write_budget=write_budget,
+                    worker_lock_fd=worker_lock_fd,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                    num_beams=num_beams,
+                    salvage_measures=salvage_measures,
+                    tiny_fixture=tiny_fixture,
+                    namespace_prefix=namespace_prefix,
+                )
+
+            armb_crops_sha: str | None = None
+            if reused_armb_raw is not None and reuse_armb_eval_dir is not None:
+                _verify_reused_arm_crops(
+                    reused_armb_raw,
+                    reuse_dir=reuse_armb_eval_dir,
+                    expected_crops_sha=prev_b_crops_sha,
+                    cur_crops_sha=cur_crops_sha,
+                    coords_by_gid=coords_by_gid,
+                    crop_boxes_by_gid=crop_boxes_by_gid,
+                )
+                armb_crops_sha = prev_b_crops_sha
                 raw_sys_by_arm["armb_resumed"] = {
-                    g: _reconstruct_w7_system_results(prev_raw[g])
+                    g: _reconstruct_w7_system_results(reused_armb_raw[g])
                     for g in sorted(draft_xml_by_gid)
                 }
             elif armb_checkpoint is not None:
+                armb_crops_sha = cur_crops_sha
                 fold_map_b = dict.fromkeys(range(4), armb_checkpoint.absolute())
                 raw_sys_by_arm["armb_resumed"] = _decode_arm_across_folds(
                     arm="arm-b",
@@ -2590,6 +2655,8 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
+                "arma_blind_crops_sha256": arma_crops_sha,
+                "armb_blind_crops_sha256": armb_crops_sha,
                 "raw_system_predictions_sha256": raw_pred_sha,
                 "frozen_flags_before_reveal_sha256": freeze_sha,
                 "test_touches": 0,
@@ -2667,25 +2734,93 @@ def _verify_production_refit_matches_recipe(
         raise StopConditionError(msg)
 
 
-def _tainted_post_salvage_crops(
-    sys_list: Sequence[SystemDecodeResult],
-) -> frozenset[int]:
-    tainted: set[int] = set()
-    seg_tainted = False
-    for c_i, sr in enumerate(sys_list):
-        if not sr.valid or sr.preceded_by_gap:
-            seg_tainted = False
-        if sr.valid:
-            own_marker = sr.salvaged or (
-                bool(review_markers(sr.document))
-                if sr.document is not None
-                else sr.needs_person
-            )
-            if own_marker:
-                seg_tainted = True
-            elif seg_tainted:
-                tainted.add(c_i)
-    return frozenset(tainted)
+def _digest_worker_crops(
+    worker_pieces: Sequence[Mapping[str, Any]],
+    crop_boxes_by_gid: Mapping[
+        str, Sequence[tuple[float, float, float, float]]
+    ],
+) -> str:
+    manifest: list[dict[str, object]] = []
+    for p in worker_pieces:
+        gid = str(p["gold_id"])
+        boxes = crop_boxes_by_gid.get(gid, ())
+        crops_in = cast("Sequence[Mapping[str, Any]]", p["crops"])
+        manifest.append(
+            {
+                "gold_id": gid,
+                "crops": [
+                    {
+                        "page": int(c["page_index"]),
+                        "sys": int(c["page_system_index"]),
+                        "bbox": [round(x) for x in boxes[idx]],
+                        "png_sha256": sha256_file(Path(str(c["crop_path"]))),
+                    }
+                    for idx, c in enumerate(crops_in)
+                ],
+            }
+        )
+    return hashlib.sha256(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    ).hexdigest()
+
+
+def _verify_reused_arm_crops(  # noqa: PLR0913
+    reused_raw: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    reuse_dir: Path,
+    expected_crops_sha: str | None,
+    cur_crops_sha: str,
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    crop_boxes_by_gid: Mapping[
+        str, Sequence[tuple[float, float, float, float]]
+    ],
+) -> None:
+    if set(reused_raw) != set(coords_by_gid) or any(
+        len(reused_raw[g]) != len(coords_by_gid[g]) for g in coords_by_gid
+    ):
+        msg = "reused predictions piece/crop counts mismatch extracted crops"
+        raise StopConditionError(msg)
+    if expected_crops_sha is not None:
+        if expected_crops_sha != cur_crops_sha:
+            msg = "reused predictions blind_crops_sha256 mismatch"
+            raise StopConditionError(msg)
+        return
+    sidecar_p = reuse_dir / "logs" / "w7-sidecar.jsonl"
+    seen_boxes: dict[tuple[str, int], tuple[int, list[int]]] = {}
+    for ln in sidecar_p.read_text(encoding="utf-8").splitlines():
+        if not ln:
+            continue
+        row = json.loads(ln)
+        pg_val = row.get("page_index")
+        sys_val = row.get("system_index")
+        bbox_val = row.get("page_system_bbox_px")
+        if (
+            type(pg_val) is not int
+            or type(sys_val) is not int
+            or not isinstance(bbox_val, list)
+            or len(bbox_val) != 4  # noqa: PLR2004
+            or any(type(x) is not int for x in bbox_val)
+        ):
+            msg = "malformed crop layout row in reused w7-sidecar.jsonl"
+            raise StopConditionError(msg)
+        key = (str(row["sample_or_piece_id"]), sys_val)
+        cur_val = (pg_val, list(bbox_val))
+        if key in seen_boxes and seen_boxes[key] != cur_val:
+            msg = "conflicting crop layout rows in reused w7-sidecar.jsonl"
+            raise StopConditionError(msg)
+        seen_boxes[key] = cur_val
+    expected_boxes = {
+        (gid, idx): (pg, [round(x) for x in box])
+        for gid in coords_by_gid
+        for idx, ((pg, _), box) in enumerate(
+            zip(coords_by_gid[gid], crop_boxes_by_gid[gid], strict=True)
+        )
+    }
+    if seen_boxes != expected_boxes:
+        msg = "reused predictions crop layout/bboxes mismatch w7-sidecar.jsonl"
+        raise StopConditionError(msg)
 
 
 def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
@@ -2705,7 +2840,6 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
     for gid in sorted(draft_xml_by_gid):
         sys_list = sys_by_gid[gid]
         salv_asm = salvage_assemblies[gid]
-        tainted_crops = _tainted_post_salvage_crops(sys_list)
         clean_asm, _, _ = system_results_to_segmented_assembly(
             coords_by_gid.get(gid, []),
             sys_list,
@@ -2718,7 +2852,6 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
                 **clean_asm.crop_total_bars,
                 **salv_asm.crop_total_bars,
             },
-            salvaged_crops=clean_asm.salvaged_crops | tainted_crops,
         )
         cal_clean = _apply_oof_calibrator(clean_asm, cal_by_gid[gid])
         _, c_ms, c_ords = rank_blind_draft_windowed(
