@@ -3162,3 +3162,253 @@ def test_routing_clean_after_salvage_and_concurrent_shard_lifecycle(  # noqa: PL
     ]
     assert len(l_rows) == 1
     assert l_rows[0]["event"] == "started"
+
+
+def test_legacy_parent_phase2_replay_blocks_stale_recall_qualification(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify legacy parent replay seals Phase 2 flags & blocks stale recall."""
+    dl = tmp_path / "downloads"
+    runs = tmp_path / "runs"
+    td = tmp_path / "td"
+    ckpt_a = tmp_path / "ckpt-a"
+    dl.mkdir()
+    runs.mkdir()
+    td.mkdir()
+    ckpt_a.mkdir()
+    (ckpt_a / "adapter.safetensors").write_bytes(b"weights-v1")
+
+    gid = "gold-07"
+    hdr = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    gold_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(1, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    draft_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: D4/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(2, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    cand_bad_flag_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: D4/1\n2.1: C3/1\n"
+                    + "m 2\n1.1: E4/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(3, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    gold_asm, _, _ = system_results_to_segmented_assembly([(1, 1)], [gold_sys])
+    draft_asm, _, _ = system_results_to_segmented_assembly(
+        [(1, 1)], [draft_sys]
+    )
+    assert gold_asm.xml_text is not None
+    assert draft_asm.xml_text is not None
+
+    pm = {
+        "gold_id": gid,
+        "group": "G5",
+        "measure_count": 5,
+        "converged_aspects": ["pitch", "rhythm"],
+        "open_reading_masks": [],
+        "systems": [
+            {
+                "page_index": 1,
+                "system_index": 1,
+                "facsimile_box_px": [4.0, 4.0, 60.0, 30.0],
+                "ordinal_range": [1, 5],
+            }
+        ],
+    }
+    (td / "gold" / gid).mkdir(parents=True)
+    (td / "gold" / gid / "draft.musicxml").write_text(
+        draft_asm.xml_text, "utf-8"
+    )
+    (td / "gold" / gid / "accepted.musicxml").write_text(
+        gold_asm.xml_text, "utf-8"
+    )
+    (td / "traindev-manifest.json").write_text(
+        json.dumps({"pieces": [pm]}), "utf-8"
+    )
+    digests = {
+        rel: hashlib.sha256((td / rel).read_bytes()).hexdigest()
+        for rel in (
+            "traindev-manifest.json",
+            f"gold/{gid}/draft.musicxml",
+            f"gold/{gid}/accepted.musicxml",
+        )
+    }
+    crop_bytes = [b"crop-bytes-1"]
+
+    def fake_extract(
+        _items: object, crops_dir: Path, wb: Any, run_root: Path
+    ) -> tuple[Any, ...]:
+        crops_dir.mkdir(parents=True, exist_ok=True)
+        cp = crops_dir / f"{gid}-p01-s01.png"
+        wb.write_bytes(cp, crop_bytes[0], run_root)
+        return (
+            {gid: {1: [(0, (4.0, 4.0, 60.0, 30.0))]}},
+            {gid: [(1, 1)]},
+            {gid: [(4.0, 4.0, 60.0, 30.0)]},
+            [
+                {
+                    "gold_id": gid,
+                    "expected_pages": [1],
+                    "crops": [
+                        {
+                            "page_index": 1,
+                            "page_system_index": 1,
+                            "crop_path": str(cp),
+                        }
+                    ],
+                }
+            ],
+        )
+
+    cur_sys = [gold_sys]
+    monkeypatch.setattr(w8_runner, "W7_BASELINE_CONVERGED_ZERO_ERR", 2)
+    monkeypatch.setattr(w8_runner, "W7_BASELINE_CONVERGED_SR20_RECALL", 0.0)
+    monkeypatch.setattr(
+        w8_ledgers, "verify_all_ten_w1_to_w7_ledgers", lambda *_a, **_k: {}
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_read_blind_traindev_inputs_only",
+        lambda *_a, **_k: ([(gid, 1, b"png")], {gid: draft_asm.xml_text}, None),
+    )
+    monkeypatch.setattr(
+        w8_runner, "_extract_blind_crops_into_scratch", fake_extract
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_decode_arm_across_folds",
+        lambda **_kw: {gid: [cur_sys[0]]},
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "open_verified_traindev_root",
+        lambda _p: base_ledgers.VerifiedTrainDevRoot(td, digests),
+    )
+    base_tbl = w8_runner._piece_table_from_score(  # noqa: SLF001
+        {**pm, "split": "TRAIN_DEV", "book_cohort": "book1"},
+        w8_runner.score_prediction(gold_asm.xml_text, gold_asm.xml_text),
+        l1_converged_only=True,
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_reconstruct_eval_piece_tables",
+        lambda *_a, **_k: [base_tbl],
+    )
+    monkeypatch.setattr(
+        stats,
+        "g2_recall_table",
+        lambda *_a, **_k: {"P1": {"status": "ok", "passes_g2": True}},
+    )
+
+    parent_dir = runs / "w8-legacy-parent"
+    w8_runner.run_w8_traindev_eval(
+        dl,
+        parent_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    p_ev_p = parent_dir / "report" / "w8-traindev-eval.json"
+    p_ev = json.loads(p_ev_p.read_text("utf-8"))
+    p_ev["candidate_best_converged_sr20_recall"] = 0.0
+    p_ev["candidate_converged_zero_error_l1"] = 0
+    p_ev["arms"]["arma_resumed"]["fully_clean_systems"] = 0
+    p_ev_p.write_text(json.dumps(p_ev), "utf-8")
+
+    # Control: when monotonic_l1_primary_routing=True is present, stored 0.0
+    # recall is trusted and the same candidate qualifies
+    cur_sys[0] = cand_bad_flag_sys
+    ctrl_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-cand-trusted-ctrl",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        parent_eval_dir=parent_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert ctrl_rep["qualifies_for_w8_pilot_final"] is True
+
+    # Legacy parent (flag absent) triggers Phase 2 replay -> sr20=1.0 -> blocks!
+    p_ev.pop("monotonic_l1_primary_routing")
+    p_ev_p.write_text(json.dumps(p_ev), "utf-8")
+    cand_dir = runs / "w8-cand-vs-legacy"
+    cand_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        cand_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        parent_eval_dir=parent_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    pgate = cand_rep["parent_comparison_gate"]
+    assert isinstance(pgate, dict)
+    assert pgate["parent_converged_sr20_recall"] == 1.0
+    assert pgate["improves_over_parent"] is False
+    assert cand_rep["qualifies_for_w8_pilot_final"] is False
+    sealed_flags = json.loads(
+        (cand_dir / "frozen-blind-flags.json").read_text("utf-8")
+    )
+    assert sealed_flags["parent_replayed"]["at_20pct"] == [[gid, 1]]
+
+    # Drifted crop bytes vs parent's arma_blind_crops_sha256 rejects in Phase 2
+    crop_bytes[0] = b"crop-bytes-drifted"
+    with pytest.raises(StopConditionError, match="blind_crops_sha256 mismatch"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-cand-drifted-crops",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            parent_eval_dir=parent_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
