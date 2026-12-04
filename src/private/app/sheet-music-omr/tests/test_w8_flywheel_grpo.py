@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
-from typing import TYPE_CHECKING
+import threading
+from typing import TYPE_CHECKING, Any
 
 import pytest
+from PIL import Image
 
 from sheet_music_omr.edition import split_segment_around_review_markers
 from sheet_music_omr.evaluation import copista, stats
@@ -17,18 +20,20 @@ from sheet_music_omr.semantics import validate_document
 from sheet_music_omr.training import (
     asset_locks,
     w7_ledgers,
+    w7_runner,
     w8_ledgers,
     w8_runner,
 )
 from sheet_music_omr.training import ledgers as base_ledgers
 from sheet_music_omr.training.copista_per_system import (
     OracleSystem,
+    WorkerOutcome,
     partition_oracle_systems,
 )
 from sheet_music_omr.training.decoding import (
     MAX_MEASURE_TOKENS,
     BeamCandidate,
-    SystemDecodeResult,
+    Calibrator,
     decode_piece_systems_blind,
     decode_system_constrained,
 )
@@ -50,8 +55,14 @@ from sheet_music_omr.training.w8_ledgers import (
     verify_all_ten_w1_to_w7_ledgers,
 )
 from sheet_music_omr.training.w8_runner import (
+    PINNED_W6_ARMB_50K_FILES_SHA256,
+    _build_clean_primary_blind_for_routing,
+    _decode_arm_across_folds,
+    _digest_worker_crops,
+    _extract_blind_crops_into_scratch,
     _load_provenance_checked_calibrator_table,
     _rank_flags_per_fold_disjoint,
+    _verify_reused_arm_crops,
     _write_once_json,
     write_w8_pilot_final_preregistration,
 )
@@ -1899,6 +1910,25 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
         (gid, corr_bar)
     }
 
+    # 3. Same-bar disagreement: clean+salvaged keeps exact clean delta (no +1),
+    #    whereas clean+clean corroboration receives +1
+    clean_2 = [stats.BlindDraftMeasure(gid, 1, 2, 0.2, salvaged_only=False)]
+    salv_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.8, salvaged_only=True)]
+    clean_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.3, salvaged_only=False)]
+    al_1 = {gid: {1}}
+    r_cs, _ = combine_two_reader_blind_measures(
+        clean_2, salv_5, primary_aligned=al_1, complement_aligned=al_1
+    )
+    r_sc, _ = combine_two_reader_blind_measures(
+        salv_5, clean_2, primary_aligned=al_1, complement_aligned=al_1
+    )
+    r_cc, _ = combine_two_reader_blind_measures(
+        clean_2, clean_5, primary_aligned=al_1, complement_aligned=al_1
+    )
+    assert r_cs[0].delta == 2  # noqa: PLR2004
+    assert r_sc[0].delta == 2  # noqa: PLR2004
+    assert r_cc[0].delta == 3  # noqa: PLR2004
+
 
 def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
     """Verify unique beamed tuplet inference, simile context, and 5-cap."""
@@ -2120,23 +2150,854 @@ def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
         is_final_system=True,
         salvage_measures=True,
     ).valid
-    # Gap-resumed salvaged crop still taints its following intra-segment crop,
-    # even when the downstream marker-free crop inherits needs_person=True
-    assert w8_runner._tainted_post_salvage_crops(  # noqa: SLF001
+
+
+def test_w8_arma_eval_reuse_and_crop_provenance(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify --reuse-arma-eval-dir accepts valid cache and rejects drift."""
+    dl = tmp_path / "downloads"
+    runs = tmp_path / "runs"
+    td = tmp_path / "td"
+    ckpt_a = tmp_path / "ckpt-a"
+    dl.mkdir()
+    runs.mkdir()
+    td.mkdir()
+    ckpt_a.mkdir()
+    (ckpt_a / "adapter.safetensors").write_bytes(b"weights-v1")
+
+    gid = "gold-07"
+    sample_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<score-partwise version="4.0"><part-list>'
+        '<score-part id="P1"><part-name>P</part-name></score-part>'
+        '</part-list><part id="P1"><measure number="1">'
+        "<attributes><divisions>1</divisions><key><fifths>0</fifths></key>"
+        "<time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>"
+        '<clef number="1"><sign>G</sign><line>2</line></clef>'
+        '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
+        "<note><pitch><step>C</step><octave>4</octave></pitch>"
+        "<duration>4</duration><voice>1</voice><type>whole</type>"
+        "<staff>1</staff></note><backup><duration>4</duration></backup>"
+        "<note><pitch><step>C</step><octave>3</octave></pitch>"
+        "<duration>4</duration><voice>5</voice><type>whole</type>"
+        "<staff>2</staff></note></measure></part></score-partwise>"
+    )
+    pm = {
+        "gold_id": gid,
+        "group": "G5",
+        "measure_count": 1,
+        "converged_aspects": ["pitch", "rhythm"],
+        "open_reading_masks": [],
+        "systems": [
+            {
+                "page_index": 1,
+                "system_index": 1,
+                "facsimile_box_px": [4.0, 4.0, 60.0, 30.0],
+                "ordinal_range": [1, 1],
+            }
+        ],
+    }
+    draft_xml = sample_xml.replace(
+        "<step>C</step><octave>4", "<step>D</step><octave>4"
+    )
+    (td / "gold" / gid).mkdir(parents=True)
+    (td / "gold" / gid / "draft.musicxml").write_text(draft_xml, "utf-8")
+    (td / "gold" / gid / "accepted.musicxml").write_text(sample_xml, "utf-8")
+    (td / "traindev-manifest.json").write_text(
+        json.dumps({"pieces": [pm]}), "utf-8"
+    )
+    digests = {
+        rel: hashlib.sha256((td / rel).read_bytes()).hexdigest()
+        for rel in (
+            "traindev-manifest.json",
+            f"gold/{gid}/draft.musicxml",
+            f"gold/{gid}/accepted.musicxml",
+        )
+    }
+
+    def fake_blind_inputs(*_a: object, **_kw: object) -> tuple[Any, ...]:
+        return ([(gid, 1, b"png")], {gid: draft_xml}, None)
+
+    def fake_extract(
+        _items: object, crops_dir: Path, wb: Any, run_root: Path
+    ) -> tuple[Any, ...]:
+        crops_dir.mkdir(parents=True, exist_ok=True)
+        cp = crops_dir / f"{gid}-p01-s01.png"
+        wb.write_bytes(cp, b"crop-bytes-1", run_root)
+        return (
+            {gid: {1: [(0, (4.0, 4.0, 60.0, 30.0))]}},
+            {gid: [(1, 1)]},
+            {gid: [(4.0, 4.0, 60.0, 30.0)]},
+            [
+                {
+                    "gold_id": gid,
+                    "expected_pages": [1],
+                    "crops": [
+                        {
+                            "page_index": 1,
+                            "page_system_index": 1,
+                            "crop_path": str(cp),
+                        }
+                    ],
+                }
+            ],
+        )
+
+    decode_calls = [0]
+
+    def fake_decode(**_kw: object) -> dict[str, list[Any]]:
+        decode_calls[0] += 1
+        return {
+            gid: [
+                w8_runner.SystemDecodeResult(
+                    valid=False, abstention_reason="parse_invalid"
+                )
+            ]
+        }
+
+    monkeypatch.setattr(
+        w8_ledgers, "verify_all_ten_w1_to_w7_ledgers", lambda *_a, **_k: {}
+    )
+    monkeypatch.setattr(
+        w8_runner, "_read_blind_traindev_inputs_only", fake_blind_inputs
+    )
+    monkeypatch.setattr(
+        w8_runner, "_extract_blind_crops_into_scratch", fake_extract
+    )
+    monkeypatch.setattr(w8_runner, "_decode_arm_across_folds", fake_decode)
+    monkeypatch.setattr(
+        w8_runner,
+        "open_verified_traindev_root",
+        lambda _p: base_ledgers.VerifiedTrainDevRoot(td, digests),
+    )
+    monkeypatch.setattr(
+        w8_runner, "_reconstruct_eval_piece_tables", lambda *_a, **_k: []
+    )
+
+    src_dir = runs / "w8-src"
+    src_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        src_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert decode_calls[0] == 1
+    assert isinstance(src_rep["arma_blind_crops_sha256"], str)
+
+    # 1. Exact reuse succeeds without calling _decode_arm_across_folds
+    reuse_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-reuse-ok",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        reuse_arma_eval_dir=src_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert decode_calls[0] == 1
+    assert (
+        reuse_rep["arma_blind_crops_sha256"]
+        == src_rep["arma_blind_crops_sha256"]
+    )
+
+    # 2. Decode-setting mismatch and checkpoint mismatch reject
+    with pytest.raises(StopConditionError, match="different settings"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-flag",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            salvage_measures=True,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+    other_ckpt = tmp_path / "ckpt-other"
+    other_ckpt.mkdir()
+    (other_ckpt / "adapter.safetensors").write_bytes(b"weights-v2")
+    with pytest.raises(StopConditionError, match="different settings"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-ckpt",
+            traindev_root=td,
+            arma_checkpoint=other_ckpt,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+    # 3. Legacy report (no arma_blind_crops_sha256) verifies via sidecar &
+    #    preserves None provenance; tampered sidecar bbox or raw hash rejects
+    leg_ev_p = src_dir / "report" / "w8-traindev-eval.json"
+    leg_ev = json.loads(leg_ev_p.read_text("utf-8"))
+    orig_crops_sha = leg_ev.pop("arma_blind_crops_sha256")
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    leg_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-reuse-legacy",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        reuse_arma_eval_dir=src_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert leg_rep["arma_blind_crops_sha256"] is None
+
+    leg_ev["arma_blind_crops_sha256"] = "0" * 64
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    with pytest.raises(StopConditionError, match="blind_crops_sha256 mismatch"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-digest",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+    leg_ev.pop("arma_blind_crops_sha256")
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    sc_p = src_dir / "logs" / "w7-sidecar.jsonl"
+    sc_orig = sc_p.read_text("utf-8")
+    sc_row = json.loads(sc_orig.splitlines()[0])
+    sc_row["page_system_bbox_px"] = [4, 4, 61, 30]
+    sc_p.write_text(json.dumps(sc_row) + "\n", "utf-8")
+    with pytest.raises(StopConditionError, match=r"w7-sidecar\.jsonl"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-bbox",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+    sc_p.write_text(sc_orig, "utf-8")
+    leg_ev["arma_blind_crops_sha256"] = orig_crops_sha
+    leg_ev["raw_system_predictions_sha256"] = "f" * 64
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    with pytest.raises(StopConditionError, match="drifted"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-raw",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+
+def test_consensus_unprinted_meter_recovery_on_segment_roots() -> None:
+    """Verify unprinted 3/4, 6/8, 2/4, 3/8 root meter recovery & fail-closed."""
+    hdr44 = (
+        "format: text-score/2\nkey: -1\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    # 1. Whole-system 3/4 recovery via distinguishing simple-beat [8 8] beam
+    txt_34 = (
+        hdr44
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=end,up] E4/4[up]"
+        + " F4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    r34 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert r34.valid
+    assert not r34.salvaged
+    assert "time: 3/4" in (r34.text or "")
+
+    # 1b. Beam-free or conflicting 3/4-vs-6/8 evidence abstains fail-closed,
+    #     and first-system clean m 5..m 6 does NOT wrap valid m 6 in ?(R)
+    txt_beamless_34_68 = (
+        hdr44
+        + "m 1\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_beamless_34_68,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    txt_conflict_34_68 = (
+        hdr44
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=end,up] E4/4[up]"
+        + " F4/4[up]\n2.1: C3/8[beam1=start,up] D3/8[beam1=continue,up]"
+        + " E3/8[beam1=end,up] G2/4.[up]\n"
+        + "m 2\n1.1: B4/4.[down] G4/4.[up]\n2.1: G2/4.[up] C3/4.[up]\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_conflict_34_68,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+    txt_m5_first = (
+        hdr44.replace('"measure":1', '"measure":5')
+        + "m 5\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 6\n1.1: D4/1\n2.1: D3/1\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_m5_first,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    # 2. Compound 6/8 disambiguated from 3/4 by dotted-quarter 3-eighth beams
+    txt_68 = (
+        hdr44
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] F4/8[beam1=start,up] G4/8[beam1=continue,up]"
+        + " A4/8[beam1=end,up]\n2.1: C3/4.[up] G2/4.[up]\n"
+        + "m 2\n1.1: B4/4.[down] G4/4.[up]\n2.1: G2/4.[up] C3/4.[up]\n"
+    )
+    r68 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_68,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert r68.valid
+    assert "time: 6/8" in (r68.text or "")
+
+    # 3. Salvage fallback recovers 3/4 when 2 bars are 3/4 and 1 bar is broken
+    txt_salv34 = txt_34 + "m 3\n1.1: C4/8\n2.1: C3/4\n"
+    rs34 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_salv34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert rs34.valid
+    assert rs34.salvaged
+    assert "time: 3/4" in (rs34.text or "")
+    assert "?(3/4)" in (rs34.text or "")
+
+    # 4. Non-root system (prior_systems non-empty) NEVER overrides carried meter
+    prior_doc = parse_document(
+        hdr44.replace("is_final", "") + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+    )
+    assert isinstance(prior_doc, SystemDocument)
+    txt_nonroot = (
+        hdr44.replace("system: 1", "system: 2").replace(
+            '"measure":1', '"measure":2'
+        )
+        + "m 2\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 3\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_nonroot,))],
+        [prior_doc],
+        expected_page_system=(1, 2),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    # 5. Bars after explicit time=3/4 do NOT vote on m 1 root meter
+    txt_post_time = (
+        hdr44
+        + "m 1\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2 time=3/4\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+        + "m 3\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    res_pt = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_post_time,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_pt.salvaged
+    assert "time: 4/4" in (res_pt.text or "")
+
+    # 6. Salvage prefers consensus 3/4 (3 good bars) over 4/4 (1 good bar)
+    txt_prefer34 = (
+        hdr44
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=end,up] E4/4[up]"
+        + " F4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+        + "m 3\n1.1: G4/2[up] E4/4[up]\n2.1: C3/2.[up]\n"
+        + "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 5\n1.1: C4/8\n2.1: C3/8\n"
+    )
+    res_pref = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_prefer34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_pref.valid
+    assert res_pref.salvaged
+    assert "time: 3/4" in (res_pref.text or "")
+
+
+def test_routing_clean_after_salvage_and_concurrent_shard_lifecycle(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify post-salvage clean Tier-2 routing, 0-crop cache, & shard pool."""
+    # 1. Clean whole system after salvaged system keeps salvaged_only=False
+    #    while ?(R)-pinned slot stays excluded
+    hdr = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    bar_16 = " ".join("G4/16" for _ in range(16))
+    s0_salv = decode_system_constrained(
         [
-            SystemDecodeResult(valid=False, abstention_reason="parse_invalid"),
-            SystemDecodeResult(
-                valid=True,
-                salvaged=True,
-                needs_person=True,
-                preceded_by_gap=True,
+            BeamCandidate(
+                -0.5,
+                (
+                    hdr
+                    + f"m 1\n1.1: {bar_16}\n2.1: C3/1\n"
+                    + "m 2\n1.1: D4/2\n2.1: C3/1\n",
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        salvage_measures=True,
+    )
+    assert s0_salv.valid
+    assert s0_salv.salvaged
+    s1_clean_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":3,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        f"m 3\n1.1: {bar_16}\n2.1: C3/1\n"
+        f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
+    )
+    s1_clean = decode_system_constrained(
+        [BeamCandidate(-0.3, (s1_clean_txt,))],
+        [s0_salv.document] if s0_salv.document is not None else [],
+        expected_page_system=(1, 2),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert s1_clean.valid
+    assert not s1_clean.salvaged
+    draft_4 = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(1, 5)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    draft_asm, _, _ = system_results_to_segmented_assembly([(1, 1)], [draft_4])
+    assert draft_asm.xml_text is not None
+    coords = [(1, 1), (1, 2)]
+    salv_asm, _, _ = system_results_to_segmented_assembly(
+        coords, [s0_salv, s1_clean], allow_review_markers=True
+    )
+    cal_id = Calibrator("temperature", "insufficient_support", 0, 0, None)
+    _, salv_ms, salv_ords = rank_blind_draft_windowed(
+        "gold-07", salv_asm, blind_coords=coords, draft_xml=draft_asm.xml_text
+    )
+    routed_ms, routed_ords = _build_clean_primary_blind_for_routing(
+        {"gold-07": [s0_salv, s1_clean]},
+        salvage_assemblies={"gold-07": salv_asm},
+        coords_by_gid={"gold-07": coords},
+        draft_xml_by_gid={"gold-07": draft_asm.xml_text},
+        cal_by_gid={"gold-07": cal_id},
+        salvage_blind_measures=salv_ms,
+        salvage_aligned={"gold-07": salv_ords},
+    )
+    by_ord = {m.draft_ordinal: m for m in routed_ms}
+    assert routed_ords["gold-07"] == {1, 3, 4}
+    assert 2 not in routed_ords["gold-07"]  # noqa: PLR2004
+    assert by_ord[1].salvaged_only is True
+    assert by_ord[3].salvaged_only is False
+    assert by_ord[4].salvaged_only is False
+
+    # 2. Zero-system piece extraction initializes [] & formal Arm B reuse
+    #    rejects missing armb_blind_crops_sha256 or lineage_verified=False
+    wb0 = w7_ledgers.W7WriteBudget(allowance_bytes=10_000_000)
+    monkeypatch.setattr(
+        w8_runner.w5_detectors,
+        "detect_grand_staff_systems_blind",
+        lambda _im: [],
+    )
+    im_buf = io.BytesIO()
+    Image.new("L", (64, 64), color=255).save(im_buf, format="PNG")
+    _, coords_0, boxes_0, wp_0 = _extract_blind_crops_into_scratch(
+        [("gold-07", 1, im_buf.getvalue())],
+        tmp_path / "zero_crops",
+        wb0,
+        tmp_path,
+    )
+    assert coords_0 == {"gold-07": []}
+    assert boxes_0 == {"gold-07": []}
+    cur_0_sha = _digest_worker_crops(wp_0, boxes_0)
+    _verify_reused_arm_crops(
+        {"gold-07": []},
+        reuse_dir=tmp_path,
+        expected_crops_sha=cur_0_sha,
+        cur_crops_sha=cur_0_sha,
+        coords_by_gid=coords_0,
+        crop_boxes_by_gid=boxes_0,
+    )
+
+    dl_b = tmp_path / "downloads"
+    runs_b = tmp_path / "runs"
+    td_b = tmp_path / "td-b"
+    dl_b.mkdir()
+    runs_b.mkdir()
+    td_b.mkdir()
+    monkeypatch.setattr(
+        w8_runner,
+        "source_state",
+        lambda *_a, **_k: {"commit": "a" * 40, "dirty": False},
+    )
+    monkeypatch.setattr(
+        w8_runner, "verify_w8_gpu_venv_ready", lambda *_a, **_k: {}
+    )
+    monkeypatch.setattr(
+        w8_ledgers, "verify_all_ten_w1_to_w7_ledgers", lambda *_a, **_k: {}
+    )
+    leg_b_dir = tmp_path / "leg-armb"
+    (leg_b_dir / "report").mkdir(parents=True)
+    (leg_b_dir / "logs").mkdir(parents=True)
+    raw_b_bytes = json.dumps({"armb_resumed": {"gold-07": []}}).encode("utf-8")
+    (leg_b_dir / "logs" / "raw-system-predictions.json").write_bytes(
+        raw_b_bytes
+    )
+    base_b_ev: dict[str, Any] = {
+        "raw_system_predictions_sha256": hashlib.sha256(
+            raw_b_bytes
+        ).hexdigest(),
+        "max_measure_tokens": 768,
+        "max_system_tokens": 3072,
+        "num_beams": 3,
+        "salvage_measures": False,
+        "lineage_verified": True,
+        "evaluated_armb_checkpoint_sha256": PINNED_W6_ARMB_50K_FILES_SHA256,
+    }
+    (leg_b_dir / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(base_b_ev), encoding="utf-8"
+    )
+    ckpt_dummy = tmp_path / "ckpt-d"
+    ckpt_dummy.mkdir()
+    (ckpt_dummy / "a.safetensors").write_bytes(b"1")
+    ckpt_dummy2 = tmp_path / "ckpt-d2"
+    ckpt_dummy2.mkdir()
+    (ckpt_dummy2 / "a.safetensors").write_bytes(b"2")
+    with pytest.raises(StopConditionError, match="reused Arm B predictions"):
+        w8_runner.run_w8_traindev_eval(
+            dl_b,
+            runs_b / "w8-eval-miss-sha",
+            traindev_root=td_b,
+            arma_checkpoint=ckpt_dummy,
+            reuse_armb_eval_dir=leg_b_dir,
+            formal=True,
+            tiny_fixture=False,
+            namespace_prefix=(),
+        )
+    (leg_b_dir / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                **base_b_ev,
+                "armb_blind_crops_sha256": "b" * 64,
+                "lineage_verified": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(StopConditionError, match="reused Arm B predictions"):
+        w8_runner.run_w8_traindev_eval(
+            dl_b,
+            runs_b / "w8-eval-unver-b",
+            traindev_root=td_b,
+            arma_checkpoint=ckpt_dummy,
+            reuse_armb_eval_dir=leg_b_dir,
+            formal=True,
+            tiny_fixture=False,
+            namespace_prefix=(),
+        )
+
+    # 3. Concurrent _decode_arm_across_folds via _run_w7_worker_budgeted:
+    #    merged multi-shard results, sibling failure + quota refund, SIGTERM
+    #    cancellation, and WorkerUnreapedError preserving scratch & reservation
+    fake_py = tmp_path / "py"
+    monkeypatch.setattr(
+        w8_runner, "_optimal_gpu_infer_workers", lambda *_a, **_k: 2
+    )
+    monkeypatch.setattr(w8_runner, "_SHARD_STAGGER_SECONDS", 0.0)
+    fold_ckpts = {0: ckpt_dummy, 1: ckpt_dummy2, 2: ckpt_dummy, 3: ckpt_dummy2}
+    crop_f = tmp_path / "crop_stub.png"
+    crop_f.write_bytes(b"stub-png")
+    crop_entry = {
+        "page_index": 1,
+        "page_system_index": 1,
+        "crop_path": str(crop_f),
+    }
+    pieces_2 = [
+        {
+            "gold_id": "gold-07",
+            "expected_pages": [1],
+            "crops": [crop_entry, crop_entry],
+        },
+        {"gold_id": "gold-13", "expected_pages": [1], "crops": [crop_entry]},
+    ]
+
+    def _sup_ok(_cmd: Sequence[str], **kw: Any) -> WorkerOutcome:
+        sc_dir = kw["scratch"]
+        cfg_j = json.loads((sc_dir / "heartbeat_job.json").read_text("utf-8"))
+        out_j = tmp_path / cfg_j["output_json"]
+        out_j.write_text(
+            json.dumps(
+                {
+                    "pieces": {
+                        str(p["gold_id"]): {"systems": []}
+                        for p in cfg_j["pieces"]
+                    }
+                }
             ),
-            SystemDecodeResult(
-                valid=True,
-                document=res_whole.document,
-                salvaged=False,
-                needs_person=True,
-                preceded_by_gap=False,
+            encoding="utf-8",
+        )
+        return WorkerOutcome(
+            returncode=0,
+            completed_pages=int(kw["page_count"]),
+        )
+
+    monkeypatch.setattr(w7_runner, "run_supervised_worker", _sup_ok)
+    wb_ok = w7_ledgers.W7WriteBudget(allowance_bytes=5_000_000)
+    merged = _decode_arm_across_folds(
+        arm="arm-b",
+        fold_checkpoints=fold_ckpts,
+        worker_pieces=pieces_2,
+        gpu_py=fake_py,
+        downloads=dl_b,
+        scratch=tmp_path / "sh_ok",
+        run_root=tmp_path,
+        write_budget=wb_ok,
+        worker_lock_fd=0,
+        max_measure_tokens=768,
+        max_system_tokens=3072,
+        num_beams=3,
+        tiny_fixture=False,
+        namespace_prefix=(),
+    )
+    assert set(merged) == {"gold-07", "gold-13"}
+    assert 0 < wb_ok.used_bytes < 50_000  # noqa: PLR2004
+
+    def _sup_fail(_cmd: Sequence[str], **kw: Any) -> WorkerOutcome:
+        sc_dir = kw["scratch"]
+        cfg_j = json.loads((sc_dir / "heartbeat_job.json").read_text("utf-8"))
+        if str(cfg_j["pieces"][0]["gold_id"]) == "gold-13":
+            return WorkerOutcome(returncode=1, completed_pages=0)
+        tmp_path.joinpath(cfg_j["output_json"]).write_text(
+            json.dumps({"pieces": {"gold-07": {"systems": []}}}),
+            encoding="utf-8",
+        )
+        return WorkerOutcome(
+            returncode=0,
+            completed_pages=int(kw["page_count"]),
+        )
+
+    monkeypatch.setattr(w7_runner, "run_supervised_worker", _sup_fail)
+    wb_fail = w7_ledgers.W7WriteBudget(allowance_bytes=5_000_000)
+    with pytest.raises(StopConditionError, match="isolated inference worker"):
+        _decode_arm_across_folds(
+            arm="arm-b",
+            fold_checkpoints=fold_ckpts,
+            worker_pieces=pieces_2,
+            gpu_py=fake_py,
+            downloads=dl_b,
+            scratch=tmp_path / "sh_fail",
+            run_root=tmp_path,
+            write_budget=wb_fail,
+            worker_lock_fd=0,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+            tiny_fixture=False,
+            namespace_prefix=(),
+        )
+    assert wb_fail.used_bytes < 50_000  # noqa: PLR2004
+
+    def _sup_sigterm(_cmd: Sequence[str], **kw: Any) -> WorkerOutcome:
+        sc_dir = kw["scratch"]
+        cfg_j = json.loads((sc_dir / "heartbeat_job.json").read_text("utf-8"))
+        ce = kw["cancel_event"]
+        assert ce is not None
+        ce.set_from_signal()
+        tmp_path.joinpath(cfg_j["output_json"]).write_text(
+            json.dumps(
+                {
+                    "pieces": {
+                        str(p["gold_id"]): {"systems": []}
+                        for p in cfg_j["pieces"]
+                    }
+                }
             ),
-        ]
-    ) == frozenset({2})
+            encoding="utf-8",
+        )
+        return WorkerOutcome(
+            returncode=0,
+            completed_pages=int(kw["page_count"]),
+        )
+
+    monkeypatch.setattr(w7_runner, "run_supervised_worker", _sup_sigterm)
+    wb_sig = w7_ledgers.W7WriteBudget(allowance_bytes=5_000_000)
+    with pytest.raises(StopConditionError, match="SIGTERM"):
+        _decode_arm_across_folds(
+            arm="arm-b",
+            fold_checkpoints=fold_ckpts,
+            worker_pieces=pieces_2,
+            gpu_py=fake_py,
+            downloads=dl_b,
+            scratch=tmp_path / "sh_sig",
+            run_root=tmp_path,
+            write_budget=wb_sig,
+            worker_lock_fd=0,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+            tiny_fixture=False,
+            namespace_prefix=(),
+        )
+    assert wb_sig.used_bytes < 50_000  # noqa: PLR2004
+
+    both_started = threading.Barrier(2)
+    sib_written = [0]
+
+    def _sup_unreaped(_cmd: Sequence[str], **kw: Any) -> WorkerOutcome:
+        both_started.wait(timeout=5.0)
+        sc_dir = kw["scratch"]
+        job_p = sc_dir / "heartbeat_job.json"
+        cfg_j = json.loads(job_p.read_text("utf-8"))
+        if str(cfg_j["pieces"][0]["gold_id"]) == "gold-07":
+            msg = "still alive after SIGKILL"
+            raise w8_runner.WorkerUnreapedError(msg)
+        out_f = tmp_path.joinpath(cfg_j["output_json"])
+        out_f.write_text(
+            json.dumps(
+                {
+                    "pieces": {
+                        str(p["gold_id"]): {"systems": []}
+                        for p in cfg_j["pieces"]
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        sib_written[0] = job_p.stat().st_size + out_f.stat().st_size
+        return WorkerOutcome(
+            returncode=0,
+            completed_pages=int(kw["page_count"]),
+        )
+
+    monkeypatch.setattr(w7_runner, "run_supervised_worker", _sup_unreaped)
+    wb_unreaped = w7_ledgers.W7WriteBudget(allowance_bytes=5_000_000)
+    expected_shard_cap = (5_000_000 - w8_runner._MIN_SHARD_QUOTA_BYTES) // 2  # noqa: SLF001
+    with pytest.raises(w8_runner.WorkerUnreapedError, match="SIGKILL"):
+        _decode_arm_across_folds(
+            arm="arm-b",
+            fold_checkpoints=fold_ckpts,
+            worker_pieces=pieces_2,
+            gpu_py=fake_py,
+            downloads=dl_b,
+            scratch=tmp_path / "sh_unreaped",
+            run_root=tmp_path,
+            write_budget=wb_unreaped,
+            worker_lock_fd=0,
+            max_measure_tokens=768,
+            max_system_tokens=3072,
+            num_beams=3,
+            tiny_fixture=False,
+            namespace_prefix=(),
+        )
+    assert wb_unreaped.used_bytes == expected_shard_cap + sib_written[0]
+
+    def _sup_unreaped_single(_cmd: Sequence[str], **_kw: Any) -> WorkerOutcome:
+        msg = "still alive after SIGKILL"
+        raise w8_runner.WorkerUnreapedError(msg)
+
+    monkeypatch.setattr(
+        w7_runner, "run_supervised_worker", _sup_unreaped_single
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_read_blind_traindev_inputs_only",
+        lambda *_a, **_k: (
+            [("gold-07", 1, im_buf.getvalue())],
+            {"gold-07": draft_asm.xml_text},
+            {},
+        ),
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_extract_blind_crops_into_scratch",
+        lambda _items, c_dir, wb, r_root: (
+            c_dir.mkdir(parents=True, exist_ok=True)
+            or wb.write_bytes(c_dir / "c.png", b"1", r_root)
+            or (
+                {"gold-07": {1: [(0, (0.0, 0.0, 10.0, 10.0))]}},
+                {"gold-07": [(1, 1), (1, 1)]},
+                {
+                    "gold-07": [
+                        (0.0, 0.0, 10.0, 10.0),
+                        (0.0, 0.0, 10.0, 10.0),
+                    ]
+                },
+                [pieces_2[0]],
+            )
+        ),
+    )
+    unreaped_run = runs_b / "w8-unreaped-eval"
+    with pytest.raises(w8_runner.WorkerUnreapedError, match="SIGKILL"):
+        w8_runner.run_w8_traindev_eval(
+            dl_b,
+            unreaped_run,
+            traindev_root=td_b,
+            arma_checkpoint=ckpt_dummy,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+    assert (unreaped_run / "scratch").is_dir()
+    l_rows = [
+        json.loads(line)
+        for line in (dl_b / W8_RUN_LEDGER_NAME).read_text("utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(l_rows) == 1
+    assert l_rows[0]["event"] == "started"

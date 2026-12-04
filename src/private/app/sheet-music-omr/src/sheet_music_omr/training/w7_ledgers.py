@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import stat as stat_mod
+import threading
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -165,19 +166,36 @@ class W7WriteBudget:
 
     allowance_bytes: int = W7_RUN_WRITE_ALLOWANCE_BYTES
     used_bytes: int = field(default=0)
+    _lock: threading.Lock = field(
+        default_factory=threading.Lock, init=False, repr=False, compare=False
+    )
 
     @property
     def remaining_bytes(self) -> int:
         """Return remaining write bytes available in this run's 1 GB budget."""
-        return max(0, self.allowance_bytes - self.used_bytes)
+        with self._lock:
+            return max(0, self.allowance_bytes - self.used_bytes)
 
     def charge(self, num_bytes: int) -> None:
         """Reserve ``num_bytes`` before writing to scratch or report files."""
         if num_bytes < 0:
             _stop("negative write byte charge")
-        if self.used_bytes + num_bytes > self.allowance_bytes:
-            _stop("W7 1 GB per-run write allowance exceeded")
-        self.used_bytes += num_bytes
+        with self._lock:
+            if self.used_bytes + num_bytes > self.allowance_bytes:
+                _stop("W7 1 GB per-run write allowance exceeded")
+            self.used_bytes += num_bytes
+
+    def release_unused_reservation(
+        self, reserved_bytes: int, actual_bytes: int
+    ) -> None:
+        """Settle a pre-reserved shard quota against actual bytes written."""
+        if reserved_bytes < 0 or actual_bytes < 0:
+            _stop("negative reservation settlement")
+        if actual_bytes > reserved_bytes:
+            _stop("W7 worker exceeded its pre-reserved write quota")
+        with self._lock:
+            refund = reserved_bytes - actual_bytes
+            self.used_bytes = max(0, self.used_bytes - refund)
 
     def write_bytes(self, path: Path, payload: bytes, root: Path) -> None:
         """Verify confinement/no-symlink, charge budget, and write bytes."""

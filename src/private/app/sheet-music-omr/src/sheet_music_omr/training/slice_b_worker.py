@@ -383,7 +383,7 @@ def _is_arm_a_prefix_irreversibly_capped(  # noqa: PLR0913
     return False
 
 
-def _make_arm_a_score_recorder(  # noqa: PLR0913
+def _make_arm_a_score_recorder(  # noqa: C901, PLR0913
     torch: Any,  # noqa: ANN401
     *,
     keep_k: int,
@@ -414,8 +414,39 @@ def _make_arm_a_score_recorder(  # noqa: PLR0913
         return {"output_scores": True}, recorded_steps
     eos_set = set(eos_list)
     single_cache: dict[int, str] = {}
+    gpu_steps: list[tuple[Any, Any, Any, Any, Any]] = []
+
+    def _materialize() -> None:
+        if recorded_steps or not gpu_steps:
+            return
+        ids_all = [s[0].cpu().tolist() for s in gpu_steps]
+        vals_all = [s[1].cpu().tolist() for s in gpu_steps]
+        amax_i_all = [s[2].squeeze(-1).cpu().tolist() for s in gpu_steps]
+        amax_v_all = [s[3].squeeze(-1).cpu().tolist() for s in gpu_steps]
+        eos_v_all = [
+            s[4].squeeze(-1).cpu().tolist() if s[4] is not None else None
+            for s in gpu_steps
+        ]
+        gpu_steps.clear()
+        for t_idx, (i_mat, v_mat, ai_row, av_row) in enumerate(
+            zip(ids_all, vals_all, amax_i_all, amax_v_all, strict=True)
+        ):
+            ev_row = eos_v_all[t_idx]
+            step_rows: list[tuple[dict[int, float], float]] = []
+            for b_i, (i_row, v_row, a_i, a_v) in enumerate(
+                zip(i_mat, v_mat, ai_row, av_row, strict=True)
+            ):
+                row_map = dict(zip(i_row, v_row, strict=True))
+                row_map[int(a_i)] = float(a_v)
+                if eos_list and ev_row is not None:
+                    row_map.setdefault(int(eos_list[0]), float(ev_row[b_i]))
+                kth_lp = float(v_row[-1]) if v_row else -1e9
+                step_rows.append((row_map, kth_lp))
+            recorded_steps.append(step_rows)
 
     class _TopKScoreRecorder(lp_base):  # type: ignore[misc, valid-type]
+        materialize = staticmethod(_materialize)
+
         def __call__(
             self,
             input_ids: Any,  # noqa: ANN401
@@ -426,24 +457,9 @@ def _make_arm_a_score_recorder(  # noqa: PLR0913
             vals, ids = torch.topk(lp, k=k, dim=-1)
             amax_ids = torch.argmax(scores, dim=-1, keepdim=True)
             amax_vals = lp.gather(-1, amax_ids)
-            step_rows: list[tuple[dict[int, float], float]] = []
-            for b_i, (i_row, v_row, a_i, a_v) in enumerate(
-                zip(
-                    ids.cpu().tolist(),
-                    vals.cpu().tolist(),
-                    amax_ids.squeeze(-1).cpu().tolist(),
-                    amax_vals.squeeze(-1).cpu().tolist(),
-                    strict=True,
-                )
-            ):
-                row_map = dict(zip(i_row, v_row, strict=True))
-                row_map[int(a_i)] = float(a_v)
-                if eos_list:
-                    e0 = int(eos_list[0])
-                    row_map.setdefault(e0, float(lp[b_i, e0].item()))
-                kth_lp = float(v_row[-1]) if v_row else -1e9
-                step_rows.append((row_map, kth_lp))
-            recorded_steps.append(step_rows)
+            e0 = int(eos_list[0]) if eos_list else -1
+            eos_col = lp[:, e0 : e0 + 1].clone() if e0 >= 0 else None
+            gpu_steps.append((ids, vals, amax_ids, amax_vals.clone(), eos_col))
             if tok is not None and eos_list:
                 g_len = int(input_ids.shape[-1]) - prompt_len
                 if (
@@ -623,6 +639,12 @@ def _generate_arm_a_beams(  # noqa: C901, PLR0912, PLR0913, PLR0915
             return_dict_in_generate=True,
             **gen_score_kwargs,
         )
+        lp_list = gen_score_kwargs.get("logits_processor")
+        if lp_list:
+            for proc_item in lp_list:
+                mat_fn = getattr(proc_item, "materialize", None)
+                if callable(mat_fn):
+                    mat_fn()
         trans_scores = _resolve_arm_a_transition_scores(
             model,
             gen,

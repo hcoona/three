@@ -431,6 +431,7 @@ def _add_w8_subparsers(sub: Any) -> None:  # noqa: ANN401, PLR0915
     w8_ev.add_argument(
         "--arma-fold-checkpoints", type=Path, nargs=4, default=None
     )
+    w8_ev.add_argument("--reuse-arma-eval-dir", type=Path, default=None)
     w8_ev.add_argument("--armb-checkpoint", type=Path, default=None)
     w8_ev.add_argument("--reuse-armb-eval-dir", type=Path, default=None)
     w8_ev.add_argument("--arma-oof-calibrators-json", type=Path, default=None)
@@ -746,6 +747,7 @@ def _run_w8_command(  # noqa: PLR0911
             traindev_root=args.traindev_root,
             arma_checkpoint=args.arma_checkpoint,
             arma_fold_checkpoints=args.arma_fold_checkpoints,
+            reuse_arma_eval_dir=args.reuse_arma_eval_dir,
             armb_checkpoint=args.armb_checkpoint,
             reuse_armb_eval_dir=args.reuse_armb_eval_dir,
             arma_oof_calibrators_json=args.arma_oof_calibrators_json,

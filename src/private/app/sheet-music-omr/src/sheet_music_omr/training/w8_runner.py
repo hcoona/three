@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import hashlib
 import io
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections import Counter
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -20,7 +22,6 @@ from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from PIL import Image
 
-from sheet_music_omr.assembly import review_markers
 from sheet_music_omr.comparison import CONTENT_CATEGORIES
 from sheet_music_omr.evaluation import copista, stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
@@ -54,9 +55,12 @@ from sheet_music_omr.parser import parse_document
 from sheet_music_omr.semantics import validate_document
 from sheet_music_omr.training.asset_locks import resolve_model_weight_lock
 from sheet_music_omr.training.copista_per_system import (
+    CancelToken,
+    WorkerUnreapedError,
     _kill_worker_group,
     _oracle_partition,
     partition_oracle_systems,
+    trap_sigterm_for_cleanup,
 )
 from sheet_music_omr.training.decoding import (
     TRAINDEV_FOLDS_4,
@@ -247,6 +251,28 @@ def _w8_worker_cmd(gpu_python: Path, job_path: Path) -> list[str]:
     ]
 
 
+def _wait_bounded_worker(
+    proc: subprocess.Popen[bytes],
+    timeout_seconds: float,
+    sig_ev: CancelToken,
+) -> int:
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        if sig_ev.is_set():
+            _kill_worker_group(proc)
+            msg = "W8 GPU worker terminated by SIGTERM"
+            raise StopConditionError(msg)
+        rem_t = deadline - time.monotonic()
+        if rem_t <= 0:
+            _kill_worker_group(proc)
+            msg = f"W8 GPU worker exceeded {timeout_seconds}s deadline"
+            raise StopConditionError(msg)
+        try:
+            return proc.wait(timeout=min(rem_t, 0.25))
+        except subprocess.TimeoutExpired:
+            continue
+
+
 def _run_w8_bounded_worker(  # noqa: PLR0913
     gpu_python: Path,
     job_cfg: Mapping[str, object],
@@ -284,7 +310,7 @@ def _run_w8_bounded_worker(  # noqa: PLR0913
         }
     )
     err_log = scratch / "worker_stderr.log"
-    with err_log.open("wb") as err_fp:
+    with trap_sigterm_for_cleanup() as sig_ev, err_log.open("wb") as err_fp:
         try:
             proc = subprocess.Popen(  # noqa: S603
                 cmd,
@@ -301,14 +327,14 @@ def _run_w8_bounded_worker(  # noqa: PLR0913
             msg = "cannot launch isolated W8 GPU worker"
             raise StopConditionError(msg) from exc
         try:
-            rc = proc.wait(timeout=timeout_seconds)
-        except subprocess.TimeoutExpired as exc:
-            _kill_worker_group(proc)
-            msg = f"W8 GPU worker exceeded {timeout_seconds}s deadline"
-            raise StopConditionError(msg) from exc
+            rc = _wait_bounded_worker(proc, timeout_seconds, sig_ev)
         except BaseException:
             _kill_worker_group(proc)
             raise
+    if sig_ev.signal_received:
+        _kill_worker_group(proc)
+        msg = "W8 GPU worker terminated by SIGTERM"
+        raise StopConditionError(msg)
     if err_log.is_file():
         write_budget.charge(err_log.stat().st_size)
     if rc != 0:
@@ -442,6 +468,8 @@ def _extract_blind_crops_into_scratch(
     pages_by_gid: dict[str, set[int]] = {}
     for gid, pg_idx, raw_png in sorted(page_items):
         pages_by_gid.setdefault(gid, set()).add(pg_idx)
+        coords_by_gid.setdefault(gid, [])
+        crop_boxes_by_gid.setdefault(gid, [])
         with Image.open(io.BytesIO(raw_png)) as im:
             gray = im.convert("L")
             est_sp = _estimate_page_staff_space_blind(gray)
@@ -754,6 +782,7 @@ def run_w8_reward_benchmark(  # noqa: PLR0913
             purpose="reward_throughput_benchmark_100",
         )
         status: Literal["completed", "failed", "aborted"] = "failed"
+        worker_unreaped = False
         scratch = run / "scratch"
         write_budget = W7WriteBudget(
             allowance_bytes=W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -785,15 +814,20 @@ def run_w8_reward_benchmark(  # noqa: PLR0913
                 run,
             )
             status = "completed"
+        except WorkerUnreapedError:
+            worker_unreaped = True
+            raise
+        else:
             return bench
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-            settle_w8_run(
-                downloads,
-                reservation_id=res_id,
-                status=status,
-                runs_parent=runs,
-            )
+            if not worker_unreaped:
+                shutil.rmtree(scratch, ignore_errors=True)
+                settle_w8_run(
+                    downloads,
+                    reservation_id=res_id,
+                    status=status,
+                    runs_parent=runs,
+                )
 
 
 def _extract_gated_silver_rows(  # noqa: C901, PLR0912, PLR0913, PLR0915
@@ -1045,6 +1079,7 @@ def run_w8_flywheel_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
             purpose=purpose,
         )
         status: Literal["completed", "failed", "aborted"] = "failed"
+        worker_unreaped = False
         scratch = run / "scratch"
         write_budget = W7WriteBudget(
             allowance_bytes=W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -1159,18 +1194,23 @@ def run_w8_flywheel_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 run,
             )
             status = "completed"
+        except WorkerUnreapedError:
+            worker_unreaped = True
+            raise
+        else:
             return summary
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-            settle_w8_run(
-                downloads,
-                reservation_id=res_id,
-                status=status,
-                runs_parent=runs,
-            )
+            if not worker_unreaped:
+                shutil.rmtree(scratch, ignore_errors=True)
+                settle_w8_run(
+                    downloads,
+                    reservation_id=res_id,
+                    status=status,
+                    runs_parent=runs,
+                )
 
 
-def run_w8_grpo_train(  # noqa: C901, PLR0913, PLR0915
+def run_w8_grpo_train(  # noqa: C901, PLR0912, PLR0913, PLR0915
     downloads_dir: Path,
     run_dir: Path,
     *,
@@ -1244,6 +1284,7 @@ def run_w8_grpo_train(  # noqa: C901, PLR0913, PLR0915
             purpose="grpo_variance_probe_and_dapo_train",
         )
         status: Literal["completed", "failed", "aborted"] = "failed"
+        worker_unreaped = False
         scratch = run / "scratch"
         write_budget = W7WriteBudget(
             allowance_bytes=W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -1345,18 +1386,92 @@ def run_w8_grpo_train(  # noqa: C901, PLR0913, PLR0915
                 run,
             )
             status = "completed"
+        except WorkerUnreapedError:
+            worker_unreaped = True
+            raise
+        else:
             return summary
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-            settle_w8_run(
-                downloads,
-                reservation_id=res_id,
-                status=status,
-                runs_parent=runs,
-            )
+            if not worker_unreaped:
+                shutil.rmtree(scratch, ignore_errors=True)
+                settle_w8_run(
+                    downloads,
+                    reservation_id=res_id,
+                    status=status,
+                    runs_parent=runs,
+                )
 
 
-def _decode_arm_across_folds(  # noqa: PLR0913
+_MIN_GPU_WORKER_VRAM_GIB: Final = 6.0
+_MIN_SHARD_QUOTA_BYTES: Final = 65536
+
+
+def _free_cuda_vram_gib(gpu_py: Path) -> float | None:
+    try:
+        res = subprocess.run(  # noqa: S603
+            [
+                str(gpu_py),
+                "-c",
+                "import torch; f, _ = torch.cuda.mem_get_info(0); print(f)",
+            ],
+            env=os.environ | W6_OFFLINE_ENV,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    if res.returncode != 0 or not res.stdout.strip():
+        return None
+    last = res.stdout.strip().splitlines()[-1].strip()
+    try:
+        return float(last) / (1024.0**3)
+    except ValueError:
+        return None
+
+
+def _optimal_gpu_infer_workers(  # noqa: C901
+    gpu_py: Path,
+    *,
+    tiny_fixture: bool,
+    max_shards: int,
+    require_gpu: bool = False,
+) -> int:
+    if tiny_fixture:
+        return 1
+    free_vram = _free_cuda_vram_gib(gpu_py)
+    if free_vram is None:
+        if require_gpu:
+            msg = "cannot verify visible CUDA device VRAM before W8 inference"
+            raise StopConditionError(msg)
+        by_vram = 1
+    elif free_vram < _MIN_GPU_WORKER_VRAM_GIB:
+        if require_gpu:
+            msg = f"insufficient free CUDA VRAM ({free_vram:.2f} GiB < 6.0 GiB)"
+            raise StopConditionError(msg)
+        by_vram = 1
+    else:
+        by_vram = max(1, math.floor(free_vram / _MIN_GPU_WORKER_VRAM_GIB))
+    if max_shards <= 1:
+        return 1
+    avail_gib = 8.0
+    meminfo = Path("/proc/meminfo")
+    if meminfo.is_file():
+        for ln in meminfo.read_text(encoding="utf-8").splitlines():
+            if ln.startswith("MemAvailable:"):
+                parts = ln.split()
+                if len(parts) >= 2 and parts[1].isdigit():  # noqa: PLR2004
+                    avail_gib = int(parts[1]) / (1024.0 * 1024.0)
+                break
+    by_ram = max(1, math.floor((avail_gib - 2.0) / 2.5))
+    return min(4, max_shards, by_ram, by_vram)
+
+
+_SHARD_STAGGER_SECONDS = 2.5
+
+
+def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
     *,
     arm: Literal["arm-a", "arm-b"],
     fold_checkpoints: Mapping[int, Path],
@@ -1374,72 +1489,90 @@ def _decode_arm_across_folds(  # noqa: PLR0913
     tiny_fixture: bool,
     namespace_prefix: Sequence[str],
 ) -> dict[str, list[SystemDecodeResult]]:
+    if not worker_pieces:
+        return {}
     unique_ckpts = {p.resolve() for p in fold_checkpoints.values()}
     lock_a = resolve_model_weight_lock("Qwen/Qwen3.5-2B")
     w_dir_a = downloads / "w6-model-weights" / lock_a.slug
     results: dict[str, list[SystemDecodeResult]] = {}
 
+    shards: list[tuple[str, Path, list[Mapping[str, object]]]] = []
     if len(unique_ckpts) == 1:
         ckpt = next(iter(fold_checkpoints.values()))
-        units = max(
-            1,
-            sum(
-                max(1, len(cast("list[Any]", p["crops"])))
-                for p in worker_pieces
-            ),
-        )
-        out_p = scratch / f"{arm}_single_preds.json"
-        cfg: dict[str, object] = {
-            "task": "infer_recognizer",
-            "arm": arm,
-            "checkpoint_dir": str(ckpt.absolute()),
-            "zero_shot_e0": False,
-            "resume_after_gap": True,
-            "salvage_measures": salvage_measures,
-            "heartbeat_per_system": True,
-            "require_w8_cuda_kernels": not tiny_fixture,
-            "max_new_tokens": max_system_tokens,
-            "max_measure_tokens": max_measure_tokens,
-            "max_system_tokens": max_system_tokens,
-            "num_beams": num_beams,
-            "pieces": list(worker_pieces),
-            "output_json": str(out_p),
-            "tiny_fixture": tiny_fixture,
-        }
-        if arm == "arm-a":
-            cfg["arm_a_family"] = _REPO_TO_ARM_A_FAMILY[lock_a.repo_id]
-            cfg["weights_dir"] = str(w_dir_a) if w_dir_a.is_dir() else None
-            cfg["lora"] = True
-        _run_w7_worker_budgeted(
+        n_sh = _optimal_gpu_infer_workers(
             gpu_py,
-            cfg,
-            scratch=scratch / f"{arm}_work",
-            run_root=run_root,
-            write_budget=write_budget,
-            unit_count=units,
-            worker_lock_fd=worker_lock_fd,
-            namespace_prefix=namespace_prefix,
+            tiny_fixture=tiny_fixture,
+            max_shards=min(4, len(worker_pieces)),
+            require_gpu=not tiny_fixture,
         )
-        dec = json.loads(out_p.read_text(encoding="utf-8"))["pieces"]
-        for p in worker_pieces:
-            gid = str(p["gold_id"])
-            results[gid] = _reconstruct_w7_system_results(dec[gid]["systems"])
-        return results
+        if n_sh <= 1:
+            shards.append((f"{arm}_single", ckpt, list(worker_pieces)))
+        else:
+            buckets: list[list[Mapping[str, object]]] = [
+                [] for _ in range(n_sh)
+            ]
+            loads = [0] * n_sh
+            ordered_p = sorted(
+                worker_pieces,
+                key=lambda p: (
+                    -len(cast("list[Any]", p["crops"])),
+                    str(p["gold_id"]),
+                ),
+            )
+            for p_item in ordered_p:
+                b_i = min(range(n_sh), key=lambda k: loads[k])
+                buckets[b_i].append(p_item)
+                loads[b_i] += max(1, len(cast("list[Any]", p_item["crops"])))
+            for s_i, b_pieces in enumerate(buckets):
+                if b_pieces:
+                    b_sorted = sorted(b_pieces, key=lambda p: str(p["gold_id"]))
+                    shards.append((f"{arm}_shard{s_i}", ckpt, b_sorted))
+    else:
+        for f in range(4):
+            f_gids = set(TRAINDEV_FOLDS_4[f].piece_ids)
+            sub_p = [p for p in worker_pieces if str(p["gold_id"]) in f_gids]
+            if sub_p:
+                shards.append((f"{arm}_fold{f}", fold_checkpoints[f], sub_p))
 
-    for f in range(4):
-        f_gids = set(TRAINDEV_FOLDS_4[f].piece_ids)
-        sub_pieces = [p for p in worker_pieces if str(p["gold_id"]) in f_gids]
-        if not sub_pieces:
-            continue
+    n_workers = _optimal_gpu_infer_workers(
+        gpu_py,
+        tiny_fixture=tiny_fixture,
+        max_shards=len(shards),
+        require_gpu=not tiny_fixture,
+    )
+    rem_pool = write_budget.remaining_bytes - _MIN_SHARD_QUOTA_BYTES
+    if rem_pool < len(shards) * _MIN_SHARD_QUOTA_BYTES:
+        msg = "insufficient remaining write allowance for worker shards"
+        raise StopConditionError(msg)
+    per_shard_cap = rem_pool // len(shards)
+    write_budget.charge(per_shard_cap * len(shards))
+    cancel_ev = CancelToken()
+    settled_shards: set[int] = set()
+    settled_lock = threading.Lock()
+
+    def _exec_shard(
+        s_idx: int,
+        label: str,
+        ckpt_p: Path,
+        sub_pieces: list[Mapping[str, object]],
+    ) -> dict[str, list[SystemDecodeResult]]:
+        if cancel_ev.is_set():
+            msg = "worker shard cancelled before launch"
+            raise StopConditionError(msg)
+        if n_workers > 1 and not tiny_fixture and s_idx > 0:
+            delay_s = min(s_idx, n_workers - 1) * _SHARD_STAGGER_SECONDS
+            if cancel_ev.wait(timeout=delay_s):
+                msg = "worker shard cancelled during staggered startup"
+                raise StopConditionError(msg)
         units = max(
             1,
             sum(max(1, len(cast("list[Any]", p["crops"]))) for p in sub_pieces),
         )
-        out_p = scratch / f"{arm}_fold{f}_preds.json"
-        cfg = {
+        out_p = scratch / f"{label}_preds.json"
+        cfg: dict[str, object] = {
             "task": "infer_recognizer",
             "arm": arm,
-            "checkpoint_dir": str(fold_checkpoints[f].absolute()),
+            "checkpoint_dir": str(ckpt_p.absolute()),
             "zero_shot_e0": False,
             "resume_after_gap": True,
             "salvage_measures": salvage_measures,
@@ -1457,20 +1590,92 @@ def _decode_arm_across_folds(  # noqa: PLR0913
             cfg["arm_a_family"] = _REPO_TO_ARM_A_FAMILY[lock_a.repo_id]
             cfg["weights_dir"] = str(w_dir_a) if w_dir_a.is_dir() else None
             cfg["lora"] = True
+        with settled_lock:
+            settled_shards.add(s_idx)
         _run_w7_worker_budgeted(
             gpu_py,
             cfg,
-            scratch=scratch / f"{arm}_fold{f}_work",
+            scratch=scratch / f"{label}_work",
             run_root=run_root,
             write_budget=write_budget,
             unit_count=units,
             worker_lock_fd=worker_lock_fd,
             namespace_prefix=namespace_prefix,
+            pre_reserved_quota_bytes=per_shard_cap,
+            cancel_event=cancel_ev,
         )
         dec = json.loads(out_p.read_text(encoding="utf-8"))["pieces"]
-        for p in sub_pieces:
-            gid = str(p["gold_id"])
-            results[gid] = _reconstruct_w7_system_results(dec[gid]["systems"])
+        return {
+            str(p["gold_id"]): _reconstruct_w7_system_results(
+                dec[str(p["gold_id"])]["systems"]
+            )
+            for p in sub_pieces
+        }
+
+    first_unreaped: WorkerUnreapedError | None = None
+    try:
+        if n_workers <= 1 or len(shards) <= 1:
+            for s_idx, (lbl, ck, sp) in enumerate(shards):
+                results.update(_exec_shard(s_idx, lbl, ck, sp))
+            return results
+
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=n_workers)
+        futs: list[
+            concurrent.futures.Future[dict[str, list[SystemDecodeResult]]]
+        ] = []
+        with trap_sigterm_for_cleanup(cancel_ev):
+            try:
+                for s_idx, (lbl, ck, sp) in enumerate(shards):
+                    futs.append(pool.submit(_exec_shard, s_idx, lbl, ck, sp))
+                pending_futs = set(futs)
+                while pending_futs:
+                    if cancel_ev.is_set():
+                        cancel_ev.set()
+                        for f_rem in futs:
+                            f_rem.cancel()
+                    done_futs, pending_futs = concurrent.futures.wait(
+                        pending_futs,
+                        timeout=0.25,
+                        return_when=concurrent.futures.FIRST_EXCEPTION,
+                    )
+                    for d_fut in done_futs:
+                        if not d_fut.cancelled():
+                            results.update(d_fut.result())
+            except StopConditionError:
+                cancel_ev.set()
+                for f_rem in futs:
+                    f_rem.cancel()
+                if cancel_ev.signal_received:
+                    msg = "parallel decode shards terminated by SIGTERM"
+                    raise StopConditionError(msg) from None
+                raise
+            except BaseException:
+                cancel_ev.set()
+                for f_rem in futs:
+                    f_rem.cancel()
+                raise
+            finally:
+                cancel_ev.set()
+                pool.shutdown(wait=True, cancel_futures=True)
+                for f_done in futs:
+                    if not f_done.cancelled() and f_done.done():
+                        exc_f = f_done.exception()
+                        if (
+                            isinstance(exc_f, WorkerUnreapedError)
+                            and first_unreaped is None
+                        ):
+                            first_unreaped = exc_f
+    finally:
+        with settled_lock:
+            done_ids = set(settled_shards)
+        for s_i in range(len(shards)):
+            if s_i not in done_ids:
+                write_budget.release_unused_reservation(per_shard_cap, 0)
+        if first_unreaped is not None:
+            raise first_unreaped
+    if cancel_ev.signal_received:
+        msg = "parallel decode shards terminated by SIGTERM"
+        raise StopConditionError(msg)
     return results
 
 
@@ -1731,6 +1936,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     traindev_root: Path,
     arma_checkpoint: Path | None = None,
     arma_fold_checkpoints: Sequence[Path] | None = None,
+    reuse_arma_eval_dir: Path | None = None,
     armb_checkpoint: Path | None = None,
     reuse_armb_eval_dir: Path | None = None,
     arma_oof_calibrators_json: Path | None = None,
@@ -1781,37 +1987,105 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     eval_ckpt_shas = {
         str(f): _checkpoint_files_sha256(fold_map_a[f]) for f in range(4)
     }
+    reused_arma_raw: dict[str, list[dict[str, Any]]] | None = None
+    prev_a_crops_sha: str | None = None
+    if reuse_arma_eval_dir is not None:
+        check_outside_repository(reuse_arma_eval_dir.absolute())
+        prev_a_ev = json.loads(
+            (
+                reuse_arma_eval_dir / "report" / "w8-traindev-eval.json"
+            ).read_text(encoding="utf-8")
+        )
+        prev_a_raw_bytes = (
+            reuse_arma_eval_dir / "logs" / "raw-system-predictions.json"
+        ).read_bytes()
+        if (
+            hashlib.sha256(prev_a_raw_bytes).hexdigest()
+            != prev_a_ev.get("raw_system_predictions_sha256")
+            or prev_a_ev.get("evaluated_arma_checkpoints_sha256")
+            != eval_ckpt_shas
+            or prev_a_ev.get("max_measure_tokens") != max_measure_tokens
+            or prev_a_ev.get("max_system_tokens") != max_system_tokens
+            or prev_a_ev.get("num_beams") != num_beams
+            or _strict_report_bool(prev_a_ev, "salvage_measures")
+            != salvage_measures
+            or _strict_report_bool(prev_a_ev, "implicit_tuplet_recovery")
+            != salvage_measures
+            or _strict_report_bool(prev_a_ev, "consensus_meter_recovery")
+            != salvage_measures
+            or (
+                formal
+                and not tiny_fixture
+                and (
+                    prev_a_ev.get("lineage_verified") is not True
+                    or not isinstance(
+                        prev_a_ev.get("arma_blind_crops_sha256"), str
+                    )
+                    or not prev_a_ev.get("arma_blind_crops_sha256")
+                )
+            )
+        ):
+            msg = "reused Arm A predictions drifted or used different settings"
+            raise StopConditionError(msg)
+        reused_arma_raw = cast(
+            "dict[str, list[dict[str, Any]]]",
+            json.loads(prev_a_raw_bytes.decode("utf-8"))["arma_resumed"],
+        )
+        if isinstance(prev_a_ev.get("arma_blind_crops_sha256"), str):
+            prev_a_crops_sha = str(prev_a_ev["arma_blind_crops_sha256"])
     if armb_checkpoint is not None and reuse_armb_eval_dir is not None:
         msg = (
             "--armb-checkpoint and --reuse-armb-eval-dir are mutually exclusive"
         )
         raise StopConditionError(msg)
     armb_eval_sha: dict[str, str] | None = None
+    reused_armb_raw: dict[str, list[dict[str, Any]]] | None = None
+    prev_b_crops_sha: str | None = None
     if armb_checkpoint is not None:
         armb_eval_sha = _checkpoint_files_sha256(armb_checkpoint.absolute())
     elif reuse_armb_eval_dir is not None:
+        check_outside_repository(reuse_armb_eval_dir.absolute())
         prev_ev = json.loads(
             (
                 reuse_armb_eval_dir / "report" / "w8-traindev-eval.json"
             ).read_text(encoding="utf-8")
         )
-        prev_raw_p = (
+        prev_b_raw_bytes = (
             reuse_armb_eval_dir / "logs" / "raw-system-predictions.json"
-        )
+        ).read_bytes()
         prev_salvage = _strict_report_bool(prev_ev, "salvage_measures")
         prev_armb_salvage = _strict_report_bool(
             prev_ev, "armb_salvage_measures", default=prev_salvage
         )
         if (
-            sha256_file(prev_raw_p)
+            hashlib.sha256(prev_b_raw_bytes).hexdigest()
             != prev_ev.get("raw_system_predictions_sha256")
             or prev_ev.get("max_measure_tokens") != max_measure_tokens
             or prev_ev.get("max_system_tokens") != max_system_tokens
             or prev_ev.get("num_beams") != num_beams
             or prev_armb_salvage
+            or (
+                formal
+                and not tiny_fixture
+                and (
+                    prev_ev.get("lineage_verified") is not True
+                    or not isinstance(
+                        prev_ev.get("armb_blind_crops_sha256"), str
+                    )
+                    or not prev_ev.get("armb_blind_crops_sha256")
+                    or prev_ev.get("evaluated_armb_checkpoint_sha256")
+                    != PINNED_W6_ARMB_50K_FILES_SHA256
+                )
+            )
         ):
             msg = "reused Arm B predictions drifted or used different settings"
             raise StopConditionError(msg)
+        reused_armb_raw = cast(
+            "dict[str, list[dict[str, Any]]]",
+            json.loads(prev_b_raw_bytes.decode("utf-8"))["armb_resumed"],
+        )
+        if isinstance(prev_ev.get("armb_blind_crops_sha256"), str):
+            prev_b_crops_sha = str(prev_ev["armb_blind_crops_sha256"])
         armb_eval_sha = cast(
             "dict[str, str] | None",
             prev_ev.get("evaluated_armb_checkpoint_sha256"),
@@ -1852,6 +2126,14 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
         )
 
     with active_worker_lease_lock(downloads) as worker_lock_fd:
+        if (
+            formal
+            and not tiny_fixture
+            and (reuse_arma_eval_dir is None or armb_checkpoint is not None)
+        ):
+            _optimal_gpu_infer_workers(
+                gpu_py, tiny_fixture=False, max_shards=1, require_gpu=True
+            )
         res_id, _ = reserve_w8_run(
             downloads,
             runs,
@@ -1863,6 +2145,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             purpose=purpose,
         )
         status: Literal["completed", "failed", "aborted"] = "failed"
+        worker_unreaped = False
         scratch = run / "scratch"
         write_budget = W7WriteBudget(
             allowance_bytes=W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -1878,39 +2161,62 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     page_items, scratch / "blind_crops", write_budget, run
                 )
             )
-
-            raw_sys_by_arm: dict[str, dict[str, list[SystemDecodeResult]]] = {}
-            raw_sys_by_arm["arma_resumed"] = _decode_arm_across_folds(
-                arm="arm-a",
-                fold_checkpoints=fold_map_a,
-                worker_pieces=worker_pieces,
-                gpu_py=gpu_py,
-                downloads=downloads,
-                scratch=scratch,
-                run_root=run,
-                write_budget=write_budget,
-                worker_lock_fd=worker_lock_fd,
-                max_measure_tokens=max_measure_tokens,
-                max_system_tokens=max_system_tokens,
-                num_beams=num_beams,
-                salvage_measures=salvage_measures,
-                tiny_fixture=tiny_fixture,
-                namespace_prefix=namespace_prefix,
+            cur_crops_sha = _digest_worker_crops(
+                worker_pieces, crop_boxes_by_gid
             )
 
-            if reuse_armb_eval_dir is not None:
-                prev_raw = json.loads(
-                    (
-                        reuse_armb_eval_dir
-                        / "logs"
-                        / "raw-system-predictions.json"
-                    ).read_text(encoding="utf-8")
-                )["armb_resumed"]
+            raw_sys_by_arm: dict[str, dict[str, list[SystemDecodeResult]]] = {}
+            arma_crops_sha: str | None = cur_crops_sha
+            if reused_arma_raw is not None and reuse_arma_eval_dir is not None:
+                _verify_reused_arm_crops(
+                    reused_arma_raw,
+                    reuse_dir=reuse_arma_eval_dir,
+                    expected_crops_sha=prev_a_crops_sha,
+                    cur_crops_sha=cur_crops_sha,
+                    coords_by_gid=coords_by_gid,
+                    crop_boxes_by_gid=crop_boxes_by_gid,
+                )
+                arma_crops_sha = prev_a_crops_sha
+                raw_sys_by_arm["arma_resumed"] = {
+                    g: _reconstruct_w7_system_results(reused_arma_raw[g])
+                    for g in sorted(draft_xml_by_gid)
+                }
+            else:
+                raw_sys_by_arm["arma_resumed"] = _decode_arm_across_folds(
+                    arm="arm-a",
+                    fold_checkpoints=fold_map_a,
+                    worker_pieces=worker_pieces,
+                    gpu_py=gpu_py,
+                    downloads=downloads,
+                    scratch=scratch,
+                    run_root=run,
+                    write_budget=write_budget,
+                    worker_lock_fd=worker_lock_fd,
+                    max_measure_tokens=max_measure_tokens,
+                    max_system_tokens=max_system_tokens,
+                    num_beams=num_beams,
+                    salvage_measures=salvage_measures,
+                    tiny_fixture=tiny_fixture,
+                    namespace_prefix=namespace_prefix,
+                )
+
+            armb_crops_sha: str | None = None
+            if reused_armb_raw is not None and reuse_armb_eval_dir is not None:
+                _verify_reused_arm_crops(
+                    reused_armb_raw,
+                    reuse_dir=reuse_armb_eval_dir,
+                    expected_crops_sha=prev_b_crops_sha,
+                    cur_crops_sha=cur_crops_sha,
+                    coords_by_gid=coords_by_gid,
+                    crop_boxes_by_gid=crop_boxes_by_gid,
+                )
+                armb_crops_sha = prev_b_crops_sha
                 raw_sys_by_arm["armb_resumed"] = {
-                    g: _reconstruct_w7_system_results(prev_raw[g])
+                    g: _reconstruct_w7_system_results(reused_armb_raw[g])
                     for g in sorted(draft_xml_by_gid)
                 }
             elif armb_checkpoint is not None:
+                armb_crops_sha = cur_crops_sha
                 fold_map_b = dict.fromkeys(range(4), armb_checkpoint.absolute())
                 raw_sys_by_arm["armb_resumed"] = _decode_arm_across_folds(
                     arm="arm-b",
@@ -2587,9 +2893,12 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "armb_salvage_measures": False,
                 "clean_primary_routing": salvage_measures,
                 "implicit_tuplet_recovery": salvage_measures,
+                "consensus_meter_recovery": salvage_measures,
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
+                "arma_blind_crops_sha256": arma_crops_sha,
+                "armb_blind_crops_sha256": armb_crops_sha,
                 "raw_system_predictions_sha256": raw_pred_sha,
                 "frozen_flags_before_reveal_sha256": freeze_sha,
                 "test_touches": 0,
@@ -2615,15 +2924,20 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 run,
             )
             status = "completed"
+        except WorkerUnreapedError:
+            worker_unreaped = True
+            raise
+        else:
             return report_payload
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-            settle_w8_run(
-                downloads,
-                reservation_id=res_id,
-                status=status,
-                runs_parent=runs,
-            )
+            if not worker_unreaped:
+                shutil.rmtree(scratch, ignore_errors=True)
+                settle_w8_run(
+                    downloads,
+                    reservation_id=res_id,
+                    status=status,
+                    runs_parent=runs,
+                )
 
 
 def _verify_production_refit_matches_recipe(
@@ -2667,25 +2981,103 @@ def _verify_production_refit_matches_recipe(
         raise StopConditionError(msg)
 
 
-def _tainted_post_salvage_crops(
-    sys_list: Sequence[SystemDecodeResult],
-) -> frozenset[int]:
-    tainted: set[int] = set()
-    seg_tainted = False
-    for c_i, sr in enumerate(sys_list):
-        if not sr.valid or sr.preceded_by_gap:
-            seg_tainted = False
-        if sr.valid:
-            own_marker = sr.salvaged or (
-                bool(review_markers(sr.document))
-                if sr.document is not None
-                else sr.needs_person
+def _digest_worker_crops(
+    worker_pieces: Sequence[Mapping[str, Any]],
+    crop_boxes_by_gid: Mapping[
+        str, Sequence[tuple[float, float, float, float]]
+    ],
+) -> str:
+    manifest: list[dict[str, object]] = []
+    for p in worker_pieces:
+        gid = str(p["gold_id"])
+        boxes = crop_boxes_by_gid.get(gid, ())
+        crops_in = cast("Sequence[Mapping[str, Any]]", p["crops"])
+        manifest.append(
+            {
+                "gold_id": gid,
+                "crops": [
+                    {
+                        "page": int(c["page_index"]),
+                        "sys": int(c["page_system_index"]),
+                        "bbox": [round(x) for x in boxes[idx]],
+                        "png_sha256": sha256_file(Path(str(c["crop_path"]))),
+                    }
+                    for idx, c in enumerate(crops_in)
+                ],
+            }
+        )
+    return hashlib.sha256(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    ).hexdigest()
+
+
+def _verify_reused_arm_crops(  # noqa: PLR0913
+    reused_raw: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    reuse_dir: Path,
+    expected_crops_sha: str | None,
+    cur_crops_sha: str,
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    crop_boxes_by_gid: Mapping[
+        str, Sequence[tuple[float, float, float, float]]
+    ],
+) -> None:
+    if set(reused_raw) != set(coords_by_gid) or any(
+        len(reused_raw[g]) != len(coords_by_gid[g]) for g in coords_by_gid
+    ):
+        msg = "reused predictions piece/crop counts mismatch extracted crops"
+        raise StopConditionError(msg)
+    if expected_crops_sha is not None:
+        if expected_crops_sha != cur_crops_sha:
+            msg = "reused predictions blind_crops_sha256 mismatch"
+            raise StopConditionError(msg)
+        return
+    sidecar_p = reuse_dir / "logs" / "w7-sidecar.jsonl"
+    seen_boxes: dict[tuple[str, int], tuple[int, tuple[float, ...]]] = {}
+    for ln in sidecar_p.read_text(encoding="utf-8").splitlines():
+        if not ln:
+            continue
+        row = json.loads(ln)
+        pg_val = row.get("page_index")
+        sys_val = row.get("system_index")
+        bbox_val = row.get("page_system_bbox_px")
+        if (
+            type(pg_val) is not int
+            or type(sys_val) is not int
+            or not isinstance(bbox_val, list)
+            or len(bbox_val) != 4  # noqa: PLR2004
+            or any(
+                not isinstance(x, (int, float)) or isinstance(x, bool)
+                for x in bbox_val
             )
-            if own_marker:
-                seg_tainted = True
-            elif seg_tainted:
-                tainted.add(c_i)
-    return frozenset(tainted)
+        ):
+            msg = "malformed crop layout row in reused w7-sidecar.jsonl"
+            raise StopConditionError(msg)
+        key = (str(row["sample_or_piece_id"]), sys_val)
+        cur_val = (pg_val, tuple(float(x) for x in bbox_val))
+        if key in seen_boxes and seen_boxes[key] != cur_val:
+            msg = "conflicting crop layout rows in reused w7-sidecar.jsonl"
+            raise StopConditionError(msg)
+        seen_boxes[key] = cur_val
+    expected_boxes = {
+        (gid, idx): (pg, tuple(float(x) for x in box))
+        for gid in coords_by_gid
+        for idx, ((pg, _), box) in enumerate(
+            zip(coords_by_gid[gid], crop_boxes_by_gid[gid], strict=True)
+        )
+    }
+    if set(seen_boxes) != set(expected_boxes) or any(
+        seen_boxes[k][0] != expected_boxes[k][0]
+        or any(
+            not math.isclose(a, b, rel_tol=0.0, abs_tol=1e-6)
+            for a, b in zip(seen_boxes[k][1], expected_boxes[k][1], strict=True)
+        )
+        for k in expected_boxes
+    ):
+        msg = "reused predictions crop layout/bboxes mismatch w7-sidecar.jsonl"
+        raise StopConditionError(msg)
 
 
 def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
@@ -2705,7 +3097,6 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
     for gid in sorted(draft_xml_by_gid):
         sys_list = sys_by_gid[gid]
         salv_asm = salvage_assemblies[gid]
-        tainted_crops = _tainted_post_salvage_crops(sys_list)
         clean_asm, _, _ = system_results_to_segmented_assembly(
             coords_by_gid.get(gid, []),
             sys_list,
@@ -2718,7 +3109,6 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
                 **clean_asm.crop_total_bars,
                 **salv_asm.crop_total_bars,
             },
-            salvaged_crops=clean_asm.salvaged_crops | tainted_crops,
         )
         cal_clean = _apply_oof_calibrator(clean_asm, cal_by_gid[gid])
         _, c_ms, c_ords = rank_blind_draft_windowed(
@@ -2730,7 +3120,13 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
         s_ords = salvage_aligned.get(gid, set())
         out_aligned[gid] = set(c_ords) | set(s_ords)
         for m in c_ms:
-            if m.draft_ordinal in c_ords or m.draft_ordinal not in s_ords:
+            in_salv_bar = (
+                m.draft_ordinal in s_ords
+                and salv_map[(gid, m.draft_ordinal)].salvaged_only
+            )
+            if (m.draft_ordinal in c_ords and not in_salv_bar) or (
+                m.draft_ordinal not in s_ords
+            ):
                 out_measures.append(m)
             else:
                 out_measures.append(
@@ -2783,19 +3179,23 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         raise StopConditionError(msg)
     ev_salvage = _strict_report_bool(ev, "salvage_measures")
     ev_tuplet = _strict_report_bool(ev, "implicit_tuplet_recovery")
+    ev_meter = _strict_report_bool(ev, "consensus_meter_recovery")
     ev_armb_salvage = _strict_report_bool(
         ev, "armb_salvage_measures", default=ev_salvage
     )
     ev_clean_routing = _strict_report_bool(ev, "clean_primary_routing")
     if (
         ev_salvage != ev_tuplet
+        or ev_salvage != ev_meter
         or ev_armb_salvage
         or ev_clean_routing != ev_salvage
+        or ev.get("lineage_verified") is not True
+        or not isinstance(ev.get("arma_blind_crops_sha256"), str)
+        or not ev.get("arma_blind_crops_sha256")
         or (
             ev_salvage
             and (
-                ev.get("lineage_verified") is not True
-                or not ev.get("evaluated_armb_checkpoint_sha256")
+                not ev.get("evaluated_armb_checkpoint_sha256")
                 or not (
                     ev.get("parent_comparison_gate")
                     and cast(
@@ -2873,6 +3273,7 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         "armb_salvage_measures": False,
         "clean_primary_routing": ev_clean_routing,
         "implicit_tuplet_recovery": ev_tuplet,
+        "consensus_meter_recovery": ev_meter,
         "resume_after_gap": True,
         "g2_recall_vs_w7_formal4": ev["g2_recall_vs_w7_formal4"],
         "req012_manifest_sha256": sha256_file(req012_manifest_path),
@@ -2921,6 +3322,11 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     if not tiny_fixture:
         verify_all_ten_w1_to_w7_ledgers(downloads, allow_w8_pilot_touch=False)
         verify_w8_gpu_venv_ready(downloads)
+    gpu_py = (
+        python_override
+        if python_override is not None
+        else venv_python_path(downloads / "w8-gpu-venv")
+    )
 
     prereg_abs = preregistration_path.absolute()
     prereg_raw = prereg_abs.read_bytes()
@@ -2945,6 +3351,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
     qual_ev = json.loads(qual_eval_p.read_text(encoding="utf-8"))
     qual_salvage = _strict_report_bool(qual_ev, "salvage_measures")
     qual_tuplet = _strict_report_bool(qual_ev, "implicit_tuplet_recovery")
+    qual_meter = _strict_report_bool(qual_ev, "consensus_meter_recovery")
     qual_armb_salvage = _strict_report_bool(
         qual_ev, "armb_salvage_measures", default=qual_salvage
     )
@@ -2953,18 +3360,25 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         not qual_ev.get("qualifies_for_w8_pilot_final")
         or not qual_ev.get("passes_g2_all_ok")
         or not qual_ev.get("strictly_beats_w7_formal4")
+        or qual_ev.get("lineage_verified") is not True
+        or not isinstance(qual_ev.get("arma_blind_crops_sha256"), str)
+        or not qual_ev.get("arma_blind_crops_sha256")
         or prereg.get("max_measure_tokens") != qual_ev.get("max_measure_tokens")
         or prereg.get("max_system_tokens") != qual_ev.get("max_system_tokens")
         or prereg.get("num_beams") != qual_ev.get("num_beams")
         or type(prereg.get("salvage_measures")) is not bool
         or type(prereg.get("implicit_tuplet_recovery")) is not bool
+        or type(prereg.get("consensus_meter_recovery")) is not bool
         or prereg.get("armb_salvage_measures") is not False
         or type(prereg.get("clean_primary_routing")) is not bool
         or qual_armb_salvage
         or prereg.get("salvage_measures") is not qual_salvage
         or prereg.get("implicit_tuplet_recovery") is not qual_tuplet
+        or prereg.get("consensus_meter_recovery") is not qual_meter
         or prereg.get("clean_primary_routing") is not qual_clean_routing
         or prereg.get("implicit_tuplet_recovery")
+        is not prereg.get("salvage_measures")
+        or prereg.get("consensus_meter_recovery")
         is not prereg.get("salvage_measures")
         or prereg.get("clean_primary_routing")
         is not prereg.get("salvage_measures")
@@ -3088,8 +3502,12 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         ).encode("utf-8")
     ).hexdigest()
 
-    # Check 60 GB disk ceiling under .w8-disk.lock before Pilot.Issue
+    # Check CUDA VRAM & 60 GB disk ceiling under worker/disk locks pre-lease
     with active_worker_lease_lock(downloads) as worker_lock_fd:
+        if formal and not tiny_fixture:
+            _optimal_gpu_infer_workers(
+                gpu_py, tiny_fixture=False, max_shards=1, require_gpu=True
+            )
         with _exclusive_file_lock(downloads / W8_DISK_LOCK_NAME):
             if (
                 w8_disk_bytes(runs) + W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -3114,6 +3532,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 max_target_pilot_starts=1,
             )
         status: Literal["completed", "failed", "aborted"] = "failed"
+        worker_unreaped = False
         scratch = run / "scratch"
         write_budget = W7WriteBudget(
             allowance_bytes=W8_RUN_SCRATCH_HEADROOM_BYTES
@@ -3124,11 +3543,6 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
             test_pieces = [
                 p for p in manifest["pieces"] if p["split"] == "TEST"
             ]
-            gpu_py = (
-                python_override
-                if python_override is not None
-                else venv_python_path(downloads / "w8-gpu-venv")
-            )
 
             # Blind phase: read ONLY draft XML & page PNGs
             draft_paths: dict[str, Path] = {}
@@ -3547,12 +3961,17 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 run / "report" / "w8-pilot-final-public.json", pub_text, run
             )
             status = "completed"
+        except WorkerUnreapedError:
+            worker_unreaped = True
+            raise
+        else:
             return public_summary
         finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-            settle_w8_run(
-                downloads,
-                reservation_id=res_id,
-                status=status,
-                runs_parent=runs,
-            )
+            if not worker_unreaped:
+                shutil.rmtree(scratch, ignore_errors=True)
+                settle_w8_run(
+                    downloads,
+                    reservation_id=res_id,
+                    status=status,
+                    runs_parent=runs,
+                )

@@ -27,6 +27,7 @@ from sheet_music_omr.edition import (
 )
 from sheet_music_omr.evaluation import stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
+    atomic_write_text,
     check_no_symlink_under,
     venv_python_path,
 )
@@ -332,50 +333,94 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
     unit_count: int,
     worker_lock_fd: int,
     namespace_prefix: Sequence[str],
+    pre_reserved_quota_bytes: int | None = None,
+    cancel_event: Any = None,  # noqa: ANN401
 ) -> None:
     """Derive exact output cap after sizing ``job.json`` and pass lock FD."""
-    scratch.mkdir(parents=True, exist_ok=True)
-    probe_text = json.dumps({**job_cfg, "max_output_bytes": 10**12}, indent=2)
-    probe_bytes = len((probe_text + "\n").encode("utf-8"))
-    max_out = write_budget.remaining_bytes - probe_bytes - 256
-    if max_out <= 0:
-        msg = "W7 1 GB per-run write allowance exhausted before worker launch"
-        raise StopConditionError(msg)
-    full_cfg = {**job_cfg, "max_output_bytes": max_out}
-    job_path = scratch / "heartbeat_job.json"
-    write_budget.write_text_atomic(
-        job_path, json.dumps(full_cfg, indent=2) + "\n", run_root
-    )
-    cmd = _worker_python_cmd(gpu_python, job_path, ("--heartbeat-stdout",))
-    env = (
-        os.environ
-        | W6_OFFLINE_ENV
-        | {
-            "TMPDIR": str(scratch),
-            "OMP_NUM_THREADS": "1",
-            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
-        }
-    )
-    outcome = run_supervised_worker(
-        cmd,
-        scratch=scratch,
-        page_count=unit_count,
-        page_timeout=W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
-        exit_timeout=60.0,
-        env=env,
-        namespace_prefix=namespace_prefix,
-        clean_scratch=False,
-        pass_fds=(worker_lock_fd,),
-    )
-    if outcome.returncode != 0 or outcome.completed_pages != unit_count:
-        msg = (
-            "W7 isolated inference worker failed "
-            f"(rc={outcome.returncode}, "
-            f"units={outcome.completed_pages}/{unit_count})"
+    out_p: Path | None = None
+    written_job_bytes = 0
+    settled_quota = False
+    unreaped = False
+    try:
+        out_p = Path(str(job_cfg["output_json"]))
+        scratch.mkdir(parents=True, exist_ok=True)
+        probe_text = json.dumps(
+            {**job_cfg, "max_output_bytes": 10**12}, indent=2
         )
-        raise StopConditionError(msg)
-    out_p = Path(str(full_cfg["output_json"]))
-    write_budget.charge(out_p.stat().st_size)
+        probe_bytes = len((probe_text + "\n").encode("utf-8"))
+        if pre_reserved_quota_bytes is not None:
+            max_out = pre_reserved_quota_bytes - probe_bytes - 256
+        else:
+            max_out = write_budget.remaining_bytes - probe_bytes - 256
+        if max_out <= 0:
+            msg = (
+                "W7 1 GB per-run write allowance exhausted before worker launch"
+            )
+            raise StopConditionError(msg)
+        full_cfg = {**job_cfg, "max_output_bytes": max_out}
+        job_path = scratch / "heartbeat_job.json"
+        job_text = json.dumps(full_cfg, indent=2) + "\n"
+        job_bytes = len(job_text.encode("utf-8"))
+        if pre_reserved_quota_bytes is not None:
+            check_no_symlink_under(job_path, run_root)
+            atomic_write_text(job_path, job_text)
+            written_job_bytes = job_bytes
+        else:
+            write_budget.write_text_atomic(job_path, job_text, run_root)
+        cmd = _worker_python_cmd(gpu_python, job_path, ("--heartbeat-stdout",))
+        env = (
+            os.environ
+            | W6_OFFLINE_ENV
+            | {
+                "TMPDIR": str(scratch),
+                "OMP_NUM_THREADS": "1",
+                "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+            }
+        )
+        outcome = run_supervised_worker(
+            cmd,
+            scratch=scratch,
+            page_count=unit_count,
+            page_timeout=W6_SLICE_B_EVAL_PAGE_TIMEOUT_SECONDS,
+            exit_timeout=60.0,
+            env=env,
+            namespace_prefix=namespace_prefix,
+            clean_scratch=False,
+            pass_fds=(worker_lock_fd,),
+            cancel_event=cancel_event,
+        )
+        if outcome.returncode != 0 or outcome.completed_pages != unit_count:
+            msg = (
+                "W7 isolated inference worker failed "
+                f"(rc={outcome.returncode}, "
+                f"units={outcome.completed_pages}/{unit_count})"
+            )
+            raise StopConditionError(msg)
+        out_sz = out_p.stat().st_size
+        if pre_reserved_quota_bytes is not None:
+            write_budget.release_unused_reservation(
+                pre_reserved_quota_bytes, written_job_bytes + out_sz
+            )
+            settled_quota = True
+        else:
+            write_budget.charge(out_sz)
+    except WorkerUnreapedError:
+        unreaped = True
+        raise
+    finally:
+        if (
+            pre_reserved_quota_bytes is not None
+            and not settled_quota
+            and not unreaped
+        ):
+            actual_sz = written_job_bytes + (
+                out_p.stat().st_size
+                if out_p is not None and out_p.is_file()
+                else 0
+            )
+            write_budget.release_unused_reservation(
+                pre_reserved_quota_bytes, actual_sz
+            )
 
 
 def _reconstruct_w7_system_results(
@@ -938,6 +983,7 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
                     if 1 <= contig_offsets[c_i] + r_i <= draft_measure_count
                 )
 
+    has_any_rev = bool(prediction.review_slots_by_crop)
     allowed: dict[int, frozenset[int]] = {}
     for cand_ord, (c_idx, pg, sy) in enumerate(
         zip(
@@ -968,7 +1014,7 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
             )
             if (
                 has_locs
-                and rev_slots
+                and (rev_slots or has_any_rev)
                 and start_ok_c
                 and len(d_sys_list) == n_b
                 and (d_lo - d_fo + 1) == loc_pairs[cand_ord - 1][1]
@@ -980,7 +1026,7 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
                 continue
             if (
                 has_locs
-                and rev_slots
+                and (rev_slots or has_any_rev)
                 and contig_corroborated
                 and c_idx in contig_offsets
             ):
@@ -996,7 +1042,7 @@ def derive_blind_draft_windows(  # noqa: C901, PLR0912, PLR0915
         else:
             if (
                 has_locs
-                and rev_slots
+                and (rev_slots or has_any_rev)
                 and contig_corroborated
                 and c_idx in contig_offsets
             ):
@@ -1143,8 +1189,9 @@ def combine_two_reader_blind_measures(
         p_clean = p_al and not p_m.salvaged_only
         c_clean = c_al and not c_m.salvaged_only
         both_disc = p_al and c_al and p_m.delta > 0 and c_m.delta > 0
+        both_clean_disc = p_clean and c_clean and both_disc
         if p_clean:
-            corroborated = 1 if both_disc else 0
+            corroborated = 1 if both_clean_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     p_m.gold_id,
@@ -1157,7 +1204,7 @@ def combine_two_reader_blind_measures(
                 )
             )
         elif c_clean:
-            corroborated = 1 if both_disc else 0
+            corroborated = 1 if both_clean_disc else 0
             routed.append(
                 stats.BlindDraftMeasure(
                     c_m.gold_id,
