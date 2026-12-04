@@ -33,7 +33,7 @@ env:
 jobs:
   prepare:
     if: github.repository == 'hcoona/three' && (github.event_name == 'pull_request' || inputs.mode == 'dry-run' || (github.ref == 'refs/heads/main' && github.run_attempt == '1'))
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 65
     permissions:
       contents: read
@@ -102,7 +102,7 @@ jobs:
   observe:
     if: inputs.mode != 'identity-check'
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -164,7 +164,7 @@ jobs:
   identity-check:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.mode == 'identity-check'
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     environment: workflow-delivery-v3-cloudsmith-apt
     permissions:
@@ -183,7 +183,7 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.mode == 'publish' && needs.observe.outputs.write-needed == 'true'
     needs: [prepare, observe]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     environment: workflow-delivery-v3-cloudsmith-apt
     permissions:
@@ -224,7 +224,7 @@ jobs:
   verify:
     if: always() && !cancelled() && inputs.mode == 'publish' && needs.prepare.result == 'success' && needs.observe.result == 'success'
     needs: [prepare, observe, publish]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     permissions:
       contents: read
