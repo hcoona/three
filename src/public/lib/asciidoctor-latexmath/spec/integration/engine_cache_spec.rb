@@ -137,6 +137,36 @@ RSpec.describe "Configured engine cache" do
     expect(runner.commands.map(&:first)).to eq(["pdflatex"])
   end
 
+  it "allows later claims after a failed automatic render produces only a placeholder" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    explicit = pdf_block("xelatex", target: stem)
+    fail_first = true
+    allow(runner).to receive(:run).and_wrap_original do |run, command, **options|
+      if File.basename(command.first) == "pdflatex" && fail_first
+        fail_first = false
+        raise Asciidoctor::Latexmath::StageFailureError, "fixture compiler failure"
+      end
+
+      run.call(command, **options)
+    end
+
+    html = convert_with_extension([automatic, explicit, automatic].join("\n"),
+      attributes: {"imagesdir" => "images", "latexmath-on-error" => "log"})
+
+    expect(html).to include("fixture compiler failure")
+    ordered_outputs = html.scan(/(data-latex-error="1")|\bsrc="([^"]+\.pdf)"/).map do |placeholder, reference|
+      placeholder || reference
+    end
+    expect(ordered_outputs).to match(
+      ['data-latex-error="1"', "images/#{stem}.pdf", /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/]
+    )
+    expect(ordered_outputs.drop(1).map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
   it "repairs an entry with invalid metadata and reuses the published replacement" do
     source = pdf_block("pdflatex")
     reference = pdf_references(source).fetch(0)

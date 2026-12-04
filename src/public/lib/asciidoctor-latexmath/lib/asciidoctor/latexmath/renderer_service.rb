@@ -149,14 +149,15 @@ module Asciidoctor
         request = resolved.render_request
 
         cache_key = build_cache_key(request, expression)
+        target_digest = cache_key.target_digest(default_ppi: AttributeResolver::DEFAULT_PPI) unless resolved.target_basename
         registry = conflict_registry_for(document_obj)
-        paths = determine_target_paths(document_obj, resolved, request, cache_key, registry)
-        registry.register!(
-          paths.final_path,
-          cache_key.digest,
-          conflict_details(document_obj, expression, request),
-          public_target: paths.public_target
-        )
+        paths = determine_target_paths(document_obj, resolved, cache_key, target_digest, registry)
+        claim = [paths.final_path, cache_key.digest, conflict_details(document_obj, expression, request)]
+        if target_digest
+          registry.check_claim!(*claim, public_target: paths.public_target)
+        else
+          registry.register!(*claim, public_target: paths.public_target)
+        end
         ensure_directory(File.dirname(paths.final_path))
 
         final_path = if resolved.nocache
@@ -165,7 +166,12 @@ module Asciidoctor
           render_with_cache(document_obj, request, expression, paths, resolved, cache_key)
         end
 
-        build_success_result(expression, request, paths.public_target, final_path, attrs)
+        result = build_success_result(expression, request, paths.public_target, final_path, attrs)
+        if target_digest
+          registry.register!(*claim, public_target: paths.public_target)
+          remember_auto_basename(document_obj, target_digest, paths.basename)
+        end
+        result
       rescue TargetConflictError => error
         raise error
       rescue MissingToolError => error
@@ -212,19 +218,17 @@ module Asciidoctor
         nil
       end
 
-      def determine_target_paths(document_obj, resolved, request, cache_key, registry)
-        extension = extension_for(request.format)
+      def determine_target_paths(document_obj, resolved, cache_key, target_digest, registry)
+        extension = extension_for(resolved.format)
         output_root = resolve_output_root(document_obj)
-        target = resolved.target_basename
-        relative_name = if target && !target.to_s.empty?
-          append_or_adjust_extension(target, extension)
-        else
-          target_digest = cache_key.target_digest(default_ppi: AttributeResolver::DEFAULT_PPI)
+        relative_name = if target_digest
           basename = default_basename(document_obj, target_digest) do |candidate|
             candidate_path = PathUtils.expand_path("#{candidate}.#{extension}", output_root)
             registry.available?(candidate_path, cache_key.digest)
           end
           "#{basename}.#{extension}"
+        else
+          append_or_adjust_extension(resolved.target_basename, extension)
         end
         relative_name = PathUtils.normalize_separators(relative_name)
         final_path = PathUtils.expand_path(relative_name, output_root)
@@ -614,6 +618,12 @@ module Asciidoctor
         allocate_auto_basename(registry, target_digest, &available)
       end
 
+      def remember_auto_basename(document_obj, target_digest, basename)
+        registry = auto_basename_registry_for(document_obj)
+        registry[:by_hash][target_digest] = basename
+        registry[:by_name][basename] = target_digest
+      end
+
       def auto_basename_registry_for(document_obj)
         owner = document_obj || document || self
         registry = owner.instance_variable_get(:@latexmath_auto_basename_registry)
@@ -632,8 +642,6 @@ module Asciidoctor
           owner = registry[:by_name][candidate]
 
           if (owner.nil? || owner == target_digest) && yield(candidate)
-            registry[:by_hash][target_digest] = candidate
-            registry[:by_name][candidate] = target_digest
             log_collision_upgrade(previous_candidate, candidate)
             return candidate
           end

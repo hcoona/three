@@ -21,16 +21,16 @@ module Asciidoctor
           entry.nil? || entry.signature == signature
         end
 
+        def check_claim!(path, signature, details, public_target: path)
+          return if available?(path, signature)
+
+          entry = entries.fetch(path)
+          raise TargetConflictError, conflict_message(public_target, entry, normalize_details(details), signature)
+        end
+
         def register!(path, signature, details, public_target: path)
-          normalized = normalize_details(details)
-          entry = entries[path]
-          if entry
-            return if entry.signature == signature
-
-            raise TargetConflictError, conflict_message(public_target, entry, normalized, signature)
-          end
-
-          entries[path] = Entry.new(signature, normalized)
+          check_claim!(path, signature, details, public_target: public_target)
+          entries[path] ||= Entry.new(signature, normalize_details(details))
         end
 
         private
