@@ -19,8 +19,9 @@ for when a grant is needed and how it ends.
   malformed request.
 - **Owner risk decision and limits:** permit one bounded installation sequence
   and at most one non-interactive authentication attempt using the owner's
-  existing work account, including normal broker/session/cache updates. Count
-  failed starts; never capture account identifiers or tokens in public evidence.
+  existing work account, including normal broker/session/cache updates and
+  bounded read-only observation of CLI-owned windows. Count failed starts;
+  never capture account identifiers or tokens in public evidence.
 - **Exclusions and closure:** no interactive sign-in, consent or account changes,
   resource calls, publication, registry or PATH changes, or cache clearing.
   Stop on unexpected prompts or state changes; close after sanitized evidence.
