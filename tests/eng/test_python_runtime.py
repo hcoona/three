@@ -101,12 +101,16 @@ def test_uv_workflow_and_renovate_consumers_use_mise_projection():
             for step in job.get("steps", []):
                 if not step.get("uses", "").startswith("astral-sh/setup-uv@"):
                     continue
-                if path.name == "ci.yml" and name != "python-tests":
+                if path.name == "ci.yml" and name not in {
+                    "python-tests",
+                    "scholarly-tests",
+                }:
                     continue
                 # setup-uv resolves version-file relative to working-directory,
                 # including the existing nested tooling checkout in NuGet jobs.
-                assert step["with"]["version-file"] == config_path
-                assert "version" not in step["with"]
+                inputs = step.get("with", {})
+                assert inputs.get("version-file") == config_path, (path, name)
+                assert "version" not in inputs, (path, name)
     rules = json.loads((ROOT / "renovate.json").read_text())["packageRules"]
     (uv_rule,) = [
         rule
