@@ -13,7 +13,7 @@ for when a grant is needed and how it ends.
 - **Accepted inputs:** the package split in #2037, the existing
   [xUnit v2 logging contract](../src/public/lib/MicrosoftExtensions.Logging.Xunit/README.md),
   and the [Delivery V3 NuGet product recipe](../src/private/app/workflow-delivery/docs/integration/dotnet.md#concrete-nuget-release-integration).
-- **Advancement and permitted effects:** implement `MicrosoftExtensions.Logging.Xunit.V3`
+- **Advancement and permitted effects:** implement `Hcoona.Extensions.Logging.Xunit.V3`
   for the native xUnit v3 helper. Share logging behavior while preserving the
   existing v2 package identity, public API, target frameworks, and output.
   Qualify both packages with isolated NuGet consumers and admit the companion
