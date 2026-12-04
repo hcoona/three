@@ -291,10 +291,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Read committed Node version
+      - name: Read committed Node and pnpm versions
         id: tools
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        run: python3 eng/scripts/locked_tool_versions.py node >> "$GITHUB_OUTPUT"
+        run: python3 eng/scripts/locked_tool_versions.py node pnpm >> "$GITHUB_OUTPUT"
 
       - name: Set up and validate Renovate
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
@@ -313,6 +313,20 @@ jobs:
         run: >-
           bash eng/renovate/with-preview-network.sh bash eng/renovate/test-preview.sh
           "$TOOL_NODE" "$RENOVATE_CLI" "$RENOVATE_VALIDATOR"
+
+      - name: Set up pnpm for Commitlint
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ steps.tools.outputs.pnpm }}
+
+      - name: Check Renovate subjects against Commitlint
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        env:
+          RENOVATE_CLI: ${{ steps.renovate-runtime.outputs.cli }}
+        run: |
+          pnpm --filter @hcoona/three-monorepo install --frozen-lockfile --ignore-scripts
+          node --test eng/renovate/test-subjects.mjs
 
       - name: Set up .NET SDK
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
