@@ -11,12 +11,14 @@ for when a grant is needed and how it ends.
 - **Work carrier:** [PR #2285](https://github.com/hcoona/three/pull/2285)
   and its protocol and evidence PRs.
 - **Scope and inputs:** the accepted project records and a separately accepted,
-  independently reviewed host protocol. Build the Windows x64 portable package
-  from merged commit `a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95` in a detached
-  checkout using `-AllowNonPublicRelease` for this owner-authorized local test,
-  and replace the existing installation on the owner-designated Windows x64
-  host, retaining a recoverable backup. Verify startup, version, help and a
-  malformed request.
+  independently reviewed host protocol. Use the owner-approved Windows x64
+  development package from CI run `47421499161` attempt `1` for merged commit
+  `a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95`, after verifying its retained
+  preparation record and SHA-256
+  `bb019673926089ced7e9149b9b8c73c2358427b0989b68de200fbf0505e9fa74`. Replace
+  the existing installation on the
+  owner-designated Windows x64 host, retaining a recoverable backup. Verify
+  startup, version, help and a malformed request.
 - **Owner risk decision and limits:** permit one bounded installation sequence
   and at most one non-interactive authentication attempt using the owner's
   existing work account, including normal broker/session/cache updates and
