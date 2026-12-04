@@ -8,17 +8,18 @@ for when a grant is needed and how it ends.
 
 ### Rebuild the credential provider as Dev Credential Bridge
 
-- **Work carrier:** This authorization PR and its linked modeling and delivery PRs.
+- **Work carrier:** [PR #2294](https://github.com/hcoona/three/pull/2294)
+  and its linked modeling and delivery PRs.
 - **Accepted inputs:** the [credential provider records](../src/private/app/azureauth-credprovider/docs/project-breakdown.md),
   the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
   shared [engineering principles](engineering/engineering-principles.md), and the
   [prior cutover authorization](https://github.com/hcoona/three/pull/2292).
 - **Advancement and permitted effects:** design a fresh-install rewrite for local
   development and local publishing. Model each project separately in layered
-  TLA+, then check each selected integration's refinements before implementing it.
+  TLA+. Check the refinements before implementing each owner-selected journey.
   Target Windows 11 x64, Linux x64/arm64 including x64 WSL 2, and macOS x64/arm64
   with per-OS payloads. Use explicit multi-account bindings and downstream sign-in
-  with caller-controlled interaction. Replace official AzureAuth with selected
+  with caller-controlled interaction. Replace official AzureAuth with eligible
   unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and gh integrations. Extend
   the Entra CLI for admitted journeys within its scope. Permit credential-free
   local and CI tests and internal build artifacts.
