@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added a link to the companion package for xUnit v3.
 - Shared the logging implementation with the xUnit v3 package while preserving the xUnit v2 public API and output.
+- Stabilized NuGet archive timestamps to support reproducible package builds.
 
 ## [1.3.0] - 2026-11-29
 
