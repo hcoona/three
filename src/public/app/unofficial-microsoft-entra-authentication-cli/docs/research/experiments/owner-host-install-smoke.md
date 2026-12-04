@@ -2,8 +2,10 @@
 
 ## Status and Subject
 
-This protocol is non-executing until it and the corresponding Delivery Wave grant are
-accepted on `main`. It covers one sequential campaign on the repository owner's current
+This protocol is non-executing until it and a Delivery Wave grant naming CI run
+`47421499161` attempt `1` and archive SHA-256
+`bb019673926089ced7e9149b9b8c73c2358427b0989b68de200fbf0505e9fa74` are accepted on
+`main`. It covers one sequential campaign on the repository owner's current
 Windows 11 x64 host and its existing signed-in Windows user session. WSL may orchestrate
 Windows commands; Windows owns the process, broker, account state and installation.
 
@@ -28,7 +30,8 @@ installed malformed request. Each starts at most once and has a 30-second timeou
 authentication call has a 130-second wall-clock timeout. Record each attempt as started
 in a local sanitized ledger before invoking the process; if prior consumption or
 termination is uncertain, stop rather than retry. No concurrent campaign is permitted.
-No earlier host experiment starts were consumed before this artifact-route amendment.
+No host experiment starts were consumed before this protocol's acceptance under that
+grant.
 
 Preflight reads the exact accepted grant and protocol revision, identifies the active
 Windows session, and verifies the CI run, artifact, commit, preparation record, checksums
