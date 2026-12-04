@@ -1053,13 +1053,17 @@ page/system-anchored second-reader draft alignment strictly on `TRAIN_DEV` (`0`
 
 ## W8 CUDA flywheel, learning curve, silver gating and GRPO protocol
 
-Under the active
-[W8 GPU Delivery Wave entry](../../../../../docs/delivery-wave.md#execute-w8-cuda-accelerated-omr-flywheel-rl-and-gated-test-evaluation)
+Under the retired W8 GPU Delivery Wave grant
+([PR #2139](https://github.com/hcoona/three/pull/2139), amended in `#2243` and
+`#2249`; retired on completion with results in
+[#1500 comment 7421824699](https://github.com/hcoona/three/issues/1500#issuecomment-7421824699)
+and receipt
+[`7421832483`](https://github.com/hcoona/three/issues/1500#issuecomment-7421832483))
 and
 [OMR-REQ-033](requirements.md#omr-req-033-w8-cuda-flywheel-silver-gating-grpo-and-single-test-pass),
-`sheet_music_omr` completes all remaining local GPU-dependent W8 (`#1500`) and
-W7 (`#1499`) experiments on the owner's WSL2 RTX 4090 (`24 GiB`,
-`local_gpu_only`) workstation:
+`sheet_music_omr` executed the local GPU-dependent W8 (`#1500`) and W7
+(`#1499`) experiments on the owner's WSL2 RTX 4090 (`24 GiB`, `local_gpu_only`)
+workstation:
 
 1. **Subject, preserved W1–W7 state and isolated `w8-gpu-venv` provisioning:**
     - Verify read-only by full `SHA-256` all `10` settled W1–W7 ledgers: the `9`

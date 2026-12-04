@@ -238,14 +238,59 @@ expanded `permissive` W4a intake admitted `3,160` two-staff piano scores (`60`
   measures, `FreezeFlags` sealed pre-`Reveal`) reached `0.202247` (`36 / 178`)
   converged L1 recall at `10%` (`160` measures, surpassing `copista-28m`'s
   `0.185393`) and `0.320225` L1 / `0.321918` L2 at `20%` (`320` measures,
-  below W7's `>= 0.50` `@ <= 20%` GO threshold). With all W1–W7 execution
+  below W7's `>= 0.50` `@ <= 20%` GO threshold). Under the retired W8 GPU grant
+  ([PR #2139](https://github.com/hcoona/three/pull/2139), implemented and
+  extended in `#2141`, `#2151`, `#2152`, `#2243`, `#2247`, `#2249`, `#2259` and
+  `#2275`), W8 ([Issue #1500](https://github.com/hcoona/three/issues/1500)) and
+  W7 ([Issue #1499](https://github.com/hcoona/three/issues/1499)) provisioned the
+  isolated CUDA-accelerated `w8-gpu-venv` (`fla-core` + `causal-conv1d`
+  dispatches verified on local WSL2 `NVIDIA GeForce RTX 4090` `24 GiB`),
+  audited `(768, 3,072)` two-stage token caps (`100.00%` domain / `99.96%`
+  `Qwen3.5-2B` BPE on `5,001` `synth_val` crops), executed the `4`-fold
+  `TRAIN_DEV` real-data learning curve (`0%` control / `25%` / `50%` / `100%` /
+  `100%+silver`), verifiable-reward GRPO (`40` steps; `102 / 882` zero-error
+  L1, failing parent `L3` `G2` by `-6.85 pp`), and measure-level `?(R)` salvage
+  with unique implicit-tuplet recovery, unprinted root-meter consensus,
+  monotonic `Layer 1` primary routing, and RAM/VRAM-bounded multi-worker shard
+  inference, qualifying on `w8-eval-100pct-silver-salvage-formal-5` at
+  `6ed9ce1d` (`16 / 16` parsed pieces, `263 / 318` valid systems [`107` clean +
+  `156` salvaged with `286` `?(R)` measures], `326 / 882` converged zero-error
+  L1 measures [`0.6304` converged L1 error rate; held-out Book 2 `G6` Fold `1`
+  `0.4728` converged L1 error rate], `8 / 8` `G2` categories passing vs. both
+  W7 `formal-4` and `1:1` matched unsalvaged parent
+  `w8-eval-100pct-silver-formal-2`, and routed SR `@ 20% = 0.3652` L1 /
+  `0.3493` L2); after qualification, pre-registration bound the already-settled
+  full-`TRAIN_DEV` production refit (`w8-fw-100pct-silver-prod-formal-1`) and
+  the runner executed the single pre-registered `"W8-pilot-final"` frozen-`TEST`
+  evaluation (`w8-pilot-final-1` at `6ed9ce1d`, `pilot_touch_index == 2 / 5`,
+  `3` cumulative pilot touches retained; results in
+  [#1500 comment 7421824699](https://github.com/hcoona/three/issues/1500#issuecomment-7421824699)
+  with independent `research-evidence-review` & `scan-public-report` receipt
+  [`7421832483`](https://github.com/hcoona/three/issues/1500#issuecomment-7421832483),
+  [#1499 comment 7421825620](https://github.com/hcoona/three/issues/1499#issuecomment-7421825620),
+  and
+  [#686 comment 7421826501](https://github.com/hcoona/three/issues/686#issuecomment-7421826501)):
+  on frozen `TEST` (`7` pieces / `432` measures, `107` blind crops), `Arm A`
+  reached `80 / 107` (`74.77%`) valid systems (`0` `upstream_carry_gap`,
+  `16.0x` vs. `W6-pilot-final`'s `5 / 107`) and `108 / 432` (`25.00%`)
+  zero-error Layer-1 measures (`0.7500` pooled Layer-1 error rate vs.
+  `W6-pilot-final` `0.9514` and Stage S0 `copista-28m` `0.9792`, while still
+  trailing Stage S0 `agent-build-01` `0.4583`), and blind second-reader recall
+  at `20%` (`86` measures, `FreezeFlags` sealed pre-Reveal; `late_survivor_*`
+  archive join not recorded in `w8-pilot-final-public.json`) reached `0.2374`
+  L1 / `0.2431` L2 (`Arm A` alone) and `0.2222` L1 / `0.2155` L2
+  (`multi_routed_arma_then_armb`, vs. Stage S0 `copista-28m` `0.1970` L1 /
+  `0.1878` L2, both below W7's `>= 0.50` GO bar), spending `1,798,658 /
+5,000,000,000` W8 download bytes, `2 / 5` `setup_venv`, `19 / 40`
+  `train_gpu_w8`, `17 / 35` `eval_traindev_w8`, `1 / 1` `pilot_test`, and
+  `1,227,768,044 / 60,000,000,000` W8 disk bytes. With all W1–W8 execution
   [Delivery Wave](../../../../docs/delivery-wave.md) entries retired on
   completion, current work authorization and routine-maintenance boundaries
   follow the [Delivery Wave](../../../../docs/delivery-wave.md) and
   [record policy](../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
   ([Issue #686](https://github.com/hcoona/three/issues/686) is the overall
-  planning work carrier; see [Agent handoff](docs/agent-handoff.md)). Local W6
-  Slice B checkpoints remain outside the repository; there is no accepted
+  planning work carrier; see [Agent handoff](docs/agent-handoff.md)). Local
+  W6–W8 checkpoints remain outside the repository; there is no accepted
   production recognizer, model packaging or release.
 
 ## Usage

@@ -10,8 +10,8 @@ and [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) govern work
 authorization ([Issue #686](https://github.com/hcoona/three/issues/686) covers
 design and planning, while the W1 `#1488`, W2/W3 `#1489`/`#1490`, W4/W5
 `#1491`/`#1497`, W6 CPU Slice A `#1766`/`#1769`, W6 GPU Slice B `#1906`/`#1498`,
-and W7 `TRAIN_DEV` / `#1986` `#2047`/`#2056` execution Wave grants are retired
-on completion).
+W7 `TRAIN_DEV` / `#1986` `#2047`/`#2056`, and W8 CUDA flywheel / `W8-pilot-final`
+`#2139`/`#1500` execution Wave grants are retired on completion).
 
 Routine credential-free local development and debugging (`pytest`, `ruff`,
 `pyrefly`, `harness view` on scratch runs, and repository/synthetic-fixture
@@ -42,6 +42,7 @@ for architecture, abstraction, security/recovery, or test-strategy decisions:
 | Synthetic data engine, Stage S3 proof, W5 detectors, or W5 assembly  | [OMR-REQ-021 through OMR-REQ-025](requirements.md#synthetic-training-data-engine-and-system-detection-benchmark), [Synthetic data and system-detection protocol](synthetic-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/w5_detectors.py`, `tests/test_synthetic_intake_injector.py`, `tests/test_w5_and_degrade.py`, `tests/test_synthetic_ledgers_cli.py`                                                                                               |
 | W6 bulk crop packaging, training stack, detector, or Slice B GPU run | [OMR-REQ-026 through OMR-REQ-031](requirements.md#pilot-dataset-packaging-clean-training-stack-and-per-system-baseline), [Training, bulk-packaging and page-detector protocol](training-protocol.md); [OMR-REQ-014 and OMR-REQ-015](requirements.md#evidence-and-boundaries); `src/sheet_music_omr/training/`, `src/sheet_music_omr/synthetic/`, `src/sheet_music_omr/evaluation/`, `tests/test_w6_packaging_ledgers_copista.py`, `tests/test_w6_models_decoding_calibration.py`, `tests/test_w6_slice_b.py`                                                        |
 | W7 carry-decoupled decoding, second-reader alignment, or `#1986`     | [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery), [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol), [OMR models](models/README.md); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/review.py`, `src/sheet_music_omr/assembly.py`, `src/sheet_music_omr/training/w7_ledgers.py`, `src/sheet_music_omr/training/w7_runner.py`, `tests/test_w7_route1_and_1986.py`                                     |
+| W8 CUDA flywheel, salvage, implicit tuplets, or `W8-pilot-final`     | [OMR-REQ-033](requirements.md#omr-req-033-w8-cuda-flywheel-silver-gating-grpo-and-single-test-pass), [W8 GPU protocol](training-protocol.md#w8-cuda-flywheel-learning-curve-silver-gating-and-grpo-protocol); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/training/decoding.py`, `src/sheet_music_omr/training/slice_b_worker.py`, `src/sheet_music_omr/training/w8_ledgers.py`, `src/sheet_music_omr/training/w8_worker.py`, `src/sheet_music_omr/training/w8_runner.py`, `tests/test_w8_flywheel_grpo.py`                                              |
 | Project records or navigation only                                   | [Project portal](../README.md), [record policy](../../../../../docs/governance/record-system.md), [record bindings](../../../../../docs/governance/record-families.yaml), [record-system review](../../../../../.github/skills/record-system-review/SKILL.md)                                                                                                                                                                                                                                                                                                       |
 
 Run local package checks from the repository root (always include `--group dev`
@@ -55,7 +56,7 @@ uv run ruff format --check src/private/app/sheet-music-omr
 uv run pyrefly check src/private/app/sheet-music-omr
 ```
 
-## Settled baselines, closed campaign ledgers and W8 handoff
+## Settled baselines, closed campaign ledgers and future-wave handoff
 
 All completed formal baselines, stopped-run attributions, and review receipts
 are retained in GitHub Issues, and their former Wave allowances ended on
@@ -205,19 +206,58 @@ retirement (ledger and run-directory retention follow
   `4,292,793 / 20,000,000,000` retained disk bytes, and `0` `TEST` touches
   (`w2-touch-log.jsonl` preserved bit-identical at `f62dbb30...`, `2 / 3` pilot
   touches remaining).
-- **W8 (`#1500`) handoff notes:** direct per-crop abstentions on `Qwen/Qwen3.5-2B`
-  (`115` `length_cap`, `93` `duration_invalid`, `61` `parse_invalid` out of
-  `318` `TRAIN_DEV` crops) alongside `MonkeyOCRv2-S`'s high raw disagreement
-  density are plausible contributors (`[Inference]`) to `multi_routed_arma_then_armb`
-  remaining below the `>= 0.50` `@ <= 20%` second-reader GO bar (`0.320225`
-  converged L1 / `0.321918` converged L2). During W7 handoff, `@hcoona`
-  confirmed readiness for future `TRAIN_DEV` / W8 waves to admit pinned
-  `flash-linear-attention` (`fla-core` + `einops`) and `causal-conv1d` CUDA
-  extensions (in a dedicated W8 wheel lock without mutating W6/W7's frozen
-  lock, requiring a supply-chain lock PR on `main` if those extensions are
-  used); any external download/build, private-input campaign run, or frozen-`TEST`
-  evaluation requires its own accepted
-  [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) entry on `main`.
+- **W8 CUDA flywheel, measure salvage & `W8-pilot-final` (`#1500` / `#1499` on local RTX 4090 `24 GiB`, completed through `w8-pilot-final-1` at `6ed9ce1d`, `#2139` grant retired):**
+  protocol in
+  [W8 GPU protocol](training-protocol.md#w8-cuda-flywheel-learning-curve-silver-gating-and-grpo-protocol),
+  implementation in `#2141`, `#2151`, `#2152`, `#2243`, `#2247`, `#2249`, `#2259`
+  and `#2275`,
+  and verified empirical reports in
+  [#1500 comment 7421824699](https://github.com/hcoona/three/issues/1500#issuecomment-7421824699)
+  with independent `research-evidence-review` & `scan-public-report` receipt
+  [`7421832483`](https://github.com/hcoona/three/issues/1500#issuecomment-7421832483),
+  [#1499 comment 7421825620](https://github.com/hcoona/three/issues/1499#issuecomment-7421825620),
+  and
+  [#686 comment 7421826501](https://github.com/hcoona/three/issues/686#issuecomment-7421826501).
+  Key artifact `SHA-256` digests: `w8-eval-100pct-silver-salvage-formal-5`
+  `w8-traindev-eval.json`
+  `8b2675e7658fc20e5d22b83faf44d5ab5bbaa2dc349c55d7683076abc0c59add`,
+  `w8-fw-100pct-silver-prod-formal-1` `flywheel-summary.json`
+  `25701d971b09643f5ce609c583e91837b7c6257d236b759a5931f853353c4da3`,
+  `w8-pilot-final-preregistration.json`
+  `096f9b32d2838cfef44c8522b54f2337cc4efe23cf643d78a57a10f270496400`, and
+  `w8-pilot-final-1` `w8-pilot-final-public.json`
+  `66d77049b58f068b208d3df0628832e32cd94d772d054649d4afb3ff478a6f95`
+  (`frozen_flags_before_reveal_sha256`
+  `8ddfef707ae868b01f8e3de95ceb3b3645c553efd23342ae5c515c9eea7f661c`). Settled
+  W8 ledgers: `w8-download-ledger.json` (`6` entries, `1,798,658 /
+5,000,000,000` bytes, `SHA-256`
+  `faf3c176c49208ae1e417773afbd5066fbeb5f3f389c9a2de6a9255f0a62b783`),
+  `w8-run-ledger.jsonl` (`78` lines, `0` unsettled, `SHA-256`
+  `31010cf715e034704405e725d6b43c9a9b7753ddef23257f9f7cc5c4b5d602d8`) at
+  `2 / 5` `setup_venv` (`1` failed pre-`47caaef7`), `19 / 40` `train_gpu_w8`
+  (`19` completed), `17 / 35` `eval_traindev_w8` (`15` completed, `2` failed
+  pre-`f299db54`), `1 / 1` `pilot_test` (`w8-pilot-final-1` completed), and
+  `1,227,768,044 / 60,000,000,000` retained disk bytes across `runs/w8-*`, plus
+  `w2-touch-log.jsonl` (`8` lines, `SHA-256`
+  `f87b4bfaa1644bf36c6bf5b0723626d858a0567a87e9c4a6814a6eda62d3eab6`) at
+  `2 / 5` cumulative pilot `TEST` touches (`3 / 5` retained).
+- **Future-wave (`W9+`) handoff notes:** `W8-pilot-final` lifted frozen-`TEST`
+  `Arm A` valid blind systems to `80 / 107` (`74.77%`, `0` `upstream_carry_gap`)
+  and zero-error Layer-1 measures to `108 / 432` (`25.00%`, `0.7500` error rate
+  vs. `W6-pilot-final` `0.9514`), and surpassed Stage S0 `copista-28m` on
+  `20%` second-reader recall (`0.2374` `Arm A` / `0.2222` routed vs. `0.1970`),
+  but both standalone accuracy (`agent-build-01` `0.4583`) and second-reader
+  recall (`>= 0.50` `@ <= 20%` W7 GO bar) remain open. Candidate next steps
+  (`3` cumulative pilot `TEST` touches remain under `OMR-REQ-019`): replacing
+  `Arm B` (`MonkeyOCRv2-S`, `1.0000` L1) with a second distinct full-vocabulary
+  `text-score/2` backbone (`Qwen3-VL-2B` / `PaddleOCR-VL`) fine-tuned on real
+  data, targeting remaining `duration_invalid` (`18 / 107` `TEST`, `28 / 318`
+  `TRAIN_DEV`) and `parse_invalid` (`7 / 107` `TEST`, `25 / 318` `TRAIN_DEV`)
+  crops, and integrating `?(R)` measure-level review markers into the
+  interactive review workflow; any external download, campaign training/eval,
+  or frozen-`TEST` touch requires its own accepted
+  [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) entry on
+  `main`.
 
 ## External state, privacy and protocol execution boundaries
 
