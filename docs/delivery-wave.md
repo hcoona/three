@@ -8,20 +8,21 @@ for when a grant is needed and how it ends.
 
 ### Replace the credential provider's official AzureAuth dependency
 
-- **Work carrier:** This authorization PR and its linked delivery PRs.
+- **Work carrier:** [PR #2292](https://github.com/hcoona/three/pull/2292)
+  and its linked modeling and delivery PRs.
 - **Accepted inputs:** the [credential provider records](../src/private/app/azureauth-credprovider/docs/project-breakdown.md),
   the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
   and shared [engineering principles](engineering/engineering-principles.md).
-- **Advancement and permitted effects:** design, implement, and validate a
-  complete cutover to the unofficial Entra CLI for delegated authentication on
-  Windows x64, WSL 2, and native Linux x64. Extend the CLI's supported hosts,
-  authentication mechanisms, reusable state, process contracts, and internal
-  packaging as needed for these journeys, including native Linux browser and
-  headless sign-in and later silent reuse. Keep host-tool adapters in the
-  credential provider and retain explicit Azure Pipelines token handling.
-  Retire official AzureAuth invocation, installation requirements, workarounds,
-  and superseded configuration paths. Permit credential-free local and CI
-  validation and internal build artifacts.
+- **Advancement and permitted effects:** start with layered TLA+ specifications
+  and checked refinements for delegated authentication, broker failure and
+  lifecycle behavior, and host-tool boundaries including Python keyring.
+  Implement the complete cutover to the unofficial Entra CLI on Windows x64,
+  WSL 2, and native Linux x64, including Linux browser and headless sign-in and
+  later silent reuse. Extend the CLI and internal packaging as needed. Keep
+  host-tool adapters in the credential provider and retain explicit Azure
+  Pipelines token handling. Remove official AzureAuth invocation, installation
+  requirements, workarounds, and superseded configuration. Permit
+  credential-free local and CI validation and internal build artifacts.
 - **Exclusions and closure:** real sign-in, host installation, external account
   or client-registration changes, and publication require separate authorization.
   Retain explicit Client Profile selection and the existing evidence gates for
