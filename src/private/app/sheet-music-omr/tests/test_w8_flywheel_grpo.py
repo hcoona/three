@@ -1911,10 +1911,11 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
     }
 
     # 3. Same-bar disagreement: clean+salvaged keeps exact clean delta (no +1),
-    #    whereas clean+clean corroboration receives +1
+    #    whereas clean+clean corroboration is monotonic (max(p, c) + 1)
     clean_2 = [stats.BlindDraftMeasure(gid, 1, 2, 0.2, salvaged_only=False)]
     salv_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.8, salvaged_only=True)]
     clean_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.3, salvaged_only=False)]
+    unaligned_a: dict[str, set[int]] = {gid: set()}
     al_1 = {gid: {1}}
     r_cs, _ = combine_two_reader_blind_measures(
         clean_2, salv_5, primary_aligned=al_1, complement_aligned=al_1
@@ -1925,9 +1926,13 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
     r_cc, _ = combine_two_reader_blind_measures(
         clean_2, clean_5, primary_aligned=al_1, complement_aligned=al_1
     )
+    r_b_only, _ = combine_two_reader_blind_measures(
+        clean_2, clean_5, primary_aligned=unaligned_a, complement_aligned=al_1
+    )
     assert r_cs[0].delta == 2  # noqa: PLR2004
     assert r_sc[0].delta == 2  # noqa: PLR2004
-    assert r_cc[0].delta == 3  # noqa: PLR2004
+    assert r_cc[0].delta == 6  # noqa: PLR2004
+    assert r_cc[0].delta > r_b_only[0].delta
 
 
 def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
@@ -2647,6 +2652,162 @@ def test_routing_clean_after_salvage_and_concurrent_shard_lifecycle(  # noqa: PL
     assert by_ord[3].salvaged_only is False
     assert by_ord[4].salvaged_only is False
 
+    # 1b. Layer-1-only (fingering) discrepancy is counted for full-vocabulary
+    #     Arm A (include_layer1_disagreements=True) and ignored for Arm B
+    fng_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: C4f1/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(2, 5)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    assert fng_sys.valid
+    fng_asm, _, _ = system_results_to_segmented_assembly([(1, 1)], [fng_sys])
+    _, fng_l2, _ = rank_blind_draft_windowed(
+        "gold-07",
+        fng_asm,
+        blind_coords=[(1, 1)],
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=False,
+    )
+    _, fng_l1, _ = rank_blind_draft_windowed(
+        "gold-07",
+        fng_asm,
+        blind_coords=[(1, 1)],
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=True,
+    )
+    assert fng_l2[0].delta == 0
+    assert fng_l1[0].delta > 0
+
+    # 1c. Clean crop 0 -> salvaged crop 1 -> clean crop 2: crop 2 keeps
+    #     salvaged_only=False even though clean_asm cannot bridge m 1 -> m 4
+    c0_ok = decode_system_constrained(
+        [BeamCandidate(-0.2, (hdr + f"m 1\n1.1: {bar_16}\n2.1: C3/1\n",))],
+        [],
+        expected_page_system=(1, 1),
+        salvage_measures=True,
+    )
+    c1_salv_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 2\n"
+        'carry-in: {"measure":2,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        f"m 2\n1.1: {bar_16}\n2.1: C3/1\n"
+        "m 3\n1.1: D4/2\n2.1: C3/1\n"
+    )
+    c1_salv = decode_system_constrained(
+        [BeamCandidate(-0.4, (c1_salv_txt,))],
+        [c0_ok.document] if c0_ok.document is not None else [],
+        expected_page_system=(1, 2),
+        salvage_measures=True,
+    )
+    c2_ok_txt = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 3\n"
+        'carry-in: {"measure":4,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+        f"m 4\n1.1: {bar_16}\n2.1: C3/1\n"
+    )
+    c2_ok = decode_system_constrained(
+        [BeamCandidate(-0.2, (c2_ok_txt,))],
+        [d for d in (c0_ok.document, c1_salv.document) if d is not None],
+        expected_page_system=(1, 3),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    coords3 = [(1, 1), (1, 2), (1, 3)]
+    salv3, _, _ = system_results_to_segmented_assembly(
+        coords3, [c0_ok, c1_salv, c2_ok], allow_review_markers=True
+    )
+    _, sm3, so3 = rank_blind_draft_windowed(
+        "gold-07",
+        salv3,
+        blind_coords=coords3,
+        draft_xml=draft_asm.xml_text,
+        include_layer1_disagreements=True,
+    )
+    rm3, ro3 = _build_clean_primary_blind_for_routing(
+        {"gold-07": [c0_ok, c1_salv, c2_ok]},
+        salvage_assemblies={"gold-07": salv3},
+        coords_by_gid={"gold-07": coords3},
+        draft_xml_by_gid={"gold-07": draft_asm.xml_text},
+        cal_by_gid={"gold-07": cal_id},
+        salvage_blind_measures=sm3,
+        salvage_aligned={"gold-07": so3},
+    )
+    by_ord3 = {m.draft_ordinal: m for m in rm3}
+    assert ro3["gold-07"] == {1, 2, 4}
+    assert by_ord3[1].salvaged_only is False
+    assert by_ord3[2].salvaged_only is True
+    assert by_ord3[4].salvaged_only is False
+
+    # 1d. _verify_eval_lineage rejects unverified legacy parent across BOTH
+    #     salvage and non-salvage GRPO paths on valid synthetic GRPO ancestry
+    stale_rank_parent = tmp_path / "parent-stale-rank"
+    (stale_rank_parent / "report").mkdir(parents=True)
+    (stale_rank_parent / "report" / "w8-traindev-eval.json").write_text(
+        json.dumps(
+            {
+                "evaluated_arma_checkpoints_sha256": dict.fromkeys(
+                    ("0", "1", "2", "3"),
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256,
+                ),
+                "evaluated_armb_checkpoint_sha256": (
+                    PINNED_W6_ARMB_50K_FILES_SHA256
+                ),
+                "is_synthetic_only": True,
+                "lineage_verified": True,
+                "max_measure_tokens": 768,
+                "max_system_tokens": 3072,
+                "num_beams": 3,
+                "salvage_measures": False,
+            }
+        ),
+        encoding="utf-8",
+    )
+    grpo_d = tmp_path / "grpo-tr"
+    grpo_d.mkdir()
+    (grpo_d / "grpo-summary.json").write_text(
+        json.dumps(
+            {
+                "best_checkpoint_files_sha256": (
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+                "parent_checkpoint_files_sha256": (
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256
+                ),
+            }
+        ),
+        encoding="utf-8",
+    )
+    for salv_flag in (False, True):
+        with pytest.raises(StopConditionError, match="matching ranking"):
+            w8_runner._verify_eval_lineage(  # noqa: SLF001
+                purpose="w8_grpo",
+                eval_ckpt_shas=dict.fromkeys(
+                    ("0", "1", "2", "3"),
+                    w8_runner.PINNED_W6_ARMA_50K_FILES_SHA256,
+                ),
+                armb_eval_sha=PINNED_W6_ARMB_50K_FILES_SHA256,
+                parent_eval_dir=stale_rank_parent,
+                train_run_dirs=[grpo_d],
+                salvage_measures=salv_flag,
+                max_measure_tokens=768,
+                max_system_tokens=3072,
+                num_beams=3,
+            )
+
     # 2. Zero-system piece extraction initializes [] & formal Arm B reuse
     #    rejects missing armb_blind_crops_sha256 or lineage_verified=False
     wb0 = w7_ledgers.W7WriteBudget(allowance_bytes=10_000_000)
@@ -3001,3 +3162,253 @@ def test_routing_clean_after_salvage_and_concurrent_shard_lifecycle(  # noqa: PL
     ]
     assert len(l_rows) == 1
     assert l_rows[0]["event"] == "started"
+
+
+def test_legacy_parent_phase2_replay_blocks_stale_recall_qualification(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify legacy parent replay seals Phase 2 flags & blocks stale recall."""
+    dl = tmp_path / "downloads"
+    runs = tmp_path / "runs"
+    td = tmp_path / "td"
+    ckpt_a = tmp_path / "ckpt-a"
+    dl.mkdir()
+    runs.mkdir()
+    td.mkdir()
+    ckpt_a.mkdir()
+    (ckpt_a / "adapter.safetensors").write_bytes(b"weights-v1")
+
+    gid = "gold-07"
+    hdr = (
+        "format: text-score/2\nkey: 0\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    gold_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(1, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    draft_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: D4/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(2, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    cand_bad_flag_sys = decode_system_constrained(
+        [
+            BeamCandidate(
+                -0.1,
+                (
+                    hdr
+                    + "m 1\n1.1: D4/1\n2.1: C3/1\n"
+                    + "m 2\n1.1: E4/1\n2.1: C3/1\n"
+                    + "".join(
+                        f"m {m}\n1.1: C4/1\n2.1: C3/1\n" for m in range(3, 6)
+                    ),
+                ),
+            )
+        ],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+    )
+    gold_asm, _, _ = system_results_to_segmented_assembly([(1, 1)], [gold_sys])
+    draft_asm, _, _ = system_results_to_segmented_assembly(
+        [(1, 1)], [draft_sys]
+    )
+    assert gold_asm.xml_text is not None
+    assert draft_asm.xml_text is not None
+
+    pm = {
+        "gold_id": gid,
+        "group": "G5",
+        "measure_count": 5,
+        "converged_aspects": ["pitch", "rhythm"],
+        "open_reading_masks": [],
+        "systems": [
+            {
+                "page_index": 1,
+                "system_index": 1,
+                "facsimile_box_px": [4.0, 4.0, 60.0, 30.0],
+                "ordinal_range": [1, 5],
+            }
+        ],
+    }
+    (td / "gold" / gid).mkdir(parents=True)
+    (td / "gold" / gid / "draft.musicxml").write_text(
+        draft_asm.xml_text, "utf-8"
+    )
+    (td / "gold" / gid / "accepted.musicxml").write_text(
+        gold_asm.xml_text, "utf-8"
+    )
+    (td / "traindev-manifest.json").write_text(
+        json.dumps({"pieces": [pm]}), "utf-8"
+    )
+    digests = {
+        rel: hashlib.sha256((td / rel).read_bytes()).hexdigest()
+        for rel in (
+            "traindev-manifest.json",
+            f"gold/{gid}/draft.musicxml",
+            f"gold/{gid}/accepted.musicxml",
+        )
+    }
+    crop_bytes = [b"crop-bytes-1"]
+
+    def fake_extract(
+        _items: object, crops_dir: Path, wb: Any, run_root: Path
+    ) -> tuple[Any, ...]:
+        crops_dir.mkdir(parents=True, exist_ok=True)
+        cp = crops_dir / f"{gid}-p01-s01.png"
+        wb.write_bytes(cp, crop_bytes[0], run_root)
+        return (
+            {gid: {1: [(0, (4.0, 4.0, 60.0, 30.0))]}},
+            {gid: [(1, 1)]},
+            {gid: [(4.0, 4.0, 60.0, 30.0)]},
+            [
+                {
+                    "gold_id": gid,
+                    "expected_pages": [1],
+                    "crops": [
+                        {
+                            "page_index": 1,
+                            "page_system_index": 1,
+                            "crop_path": str(cp),
+                        }
+                    ],
+                }
+            ],
+        )
+
+    cur_sys = [gold_sys]
+    monkeypatch.setattr(w8_runner, "W7_BASELINE_CONVERGED_ZERO_ERR", 2)
+    monkeypatch.setattr(w8_runner, "W7_BASELINE_CONVERGED_SR20_RECALL", 0.0)
+    monkeypatch.setattr(
+        w8_ledgers, "verify_all_ten_w1_to_w7_ledgers", lambda *_a, **_k: {}
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_read_blind_traindev_inputs_only",
+        lambda *_a, **_k: ([(gid, 1, b"png")], {gid: draft_asm.xml_text}, None),
+    )
+    monkeypatch.setattr(
+        w8_runner, "_extract_blind_crops_into_scratch", fake_extract
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_decode_arm_across_folds",
+        lambda **_kw: {gid: [cur_sys[0]]},
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "open_verified_traindev_root",
+        lambda _p: base_ledgers.VerifiedTrainDevRoot(td, digests),
+    )
+    base_tbl = w8_runner._piece_table_from_score(  # noqa: SLF001
+        {**pm, "split": "TRAIN_DEV", "book_cohort": "book1"},
+        w8_runner.score_prediction(gold_asm.xml_text, gold_asm.xml_text),
+        l1_converged_only=True,
+    )
+    monkeypatch.setattr(
+        w8_runner,
+        "_reconstruct_eval_piece_tables",
+        lambda *_a, **_k: [base_tbl],
+    )
+    monkeypatch.setattr(
+        stats,
+        "g2_recall_table",
+        lambda *_a, **_k: {"P1": {"status": "ok", "passes_g2": True}},
+    )
+
+    parent_dir = runs / "w8-legacy-parent"
+    w8_runner.run_w8_traindev_eval(
+        dl,
+        parent_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    p_ev_p = parent_dir / "report" / "w8-traindev-eval.json"
+    p_ev = json.loads(p_ev_p.read_text("utf-8"))
+    p_ev["candidate_best_converged_sr20_recall"] = 0.0
+    p_ev["candidate_converged_zero_error_l1"] = 0
+    p_ev["arms"]["arma_resumed"]["fully_clean_systems"] = 0
+    p_ev_p.write_text(json.dumps(p_ev), "utf-8")
+
+    # Control: when monotonic_l1_primary_routing=True is present, stored 0.0
+    # recall is trusted and the same candidate qualifies
+    cur_sys[0] = cand_bad_flag_sys
+    ctrl_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-cand-trusted-ctrl",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        parent_eval_dir=parent_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert ctrl_rep["qualifies_for_w8_pilot_final"] is True
+
+    # Legacy parent (flag absent) triggers Phase 2 replay -> sr20=1.0 -> blocks!
+    p_ev.pop("monotonic_l1_primary_routing")
+    p_ev_p.write_text(json.dumps(p_ev), "utf-8")
+    cand_dir = runs / "w8-cand-vs-legacy"
+    cand_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        cand_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        parent_eval_dir=parent_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    pgate = cand_rep["parent_comparison_gate"]
+    assert isinstance(pgate, dict)
+    assert pgate["parent_converged_sr20_recall"] == 1.0
+    assert pgate["improves_over_parent"] is False
+    assert cand_rep["qualifies_for_w8_pilot_final"] is False
+    sealed_flags = json.loads(
+        (cand_dir / "frozen-blind-flags.json").read_text("utf-8")
+    )
+    assert sealed_flags["parent_replayed"]["at_20pct"] == [[gid, 1]]
+
+    # Drifted crop bytes vs parent's arma_blind_crops_sha256 rejects in Phase 2
+    crop_bytes[0] = b"crop-bytes-drifted"
+    with pytest.raises(StopConditionError, match="blind_crops_sha256 mismatch"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-cand-drifted-crops",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            parent_eval_dir=parent_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )

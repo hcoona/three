@@ -520,6 +520,193 @@ def _extract_blind_crops_into_scratch(
     return blind_by_gid, coords_by_gid, crop_boxes_by_gid, worker_pieces
 
 
+def _assemble_unsalvaged_arm_map(
+    raw_arm: Mapping[str, Sequence[Mapping[str, Any]]],
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    gids: Sequence[str],
+) -> dict[str, SystemCropAssemblyResult]:
+    out: dict[str, SystemCropAssemblyResult] = {}
+    for gid in gids:
+        sys_r = _reconstruct_w7_system_results(raw_arm[gid])
+        asm, _, _ = system_results_to_segmented_assembly(
+            coords_by_gid.get(gid, ()), sys_r, allow_review_markers=False
+        )
+        out[gid] = asm
+    return out
+
+
+def _rank_unsalvaged_arm_map(
+    asms: Mapping[str, SystemCropAssemblyResult],
+    cal_by_fold: Mapping[int, Calibrator],
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    draft_xml_by_gid: Mapping[str, str],
+    *,
+    include_layer1_disagreements: bool,
+) -> tuple[list[stats.BlindDraftMeasure], dict[str, set[int]]]:
+    ms_out: list[stats.BlindDraftMeasure] = []
+    ords_out: dict[str, set[int]] = {}
+    for gid in sorted(draft_xml_by_gid):
+        cal_asm = _apply_oof_calibrator(
+            asms[gid], cal_by_fold[_FOLD_BY_GID[gid]]
+        )
+        _, ms_g, ords_g = rank_blind_draft_windowed(
+            gid,
+            cal_asm,
+            blind_coords=coords_by_gid.get(gid, ()),
+            draft_xml=draft_xml_by_gid[gid],
+            include_layer1_disagreements=include_layer1_disagreements,
+        )
+        ms_out.extend(ms_g)
+        ords_out[gid] = ords_g
+    return ms_out, ords_out
+
+
+def _build_replayed_parent_flags(  # noqa: PLR0913
+    parent_eval_dir: Path,
+    parent_ev: Mapping[str, Any],
+    *,
+    expected_raw_sha256: str,
+    cur_crops_sha: str,
+    td_root: VerifiedTrainDevRoot | None,
+    manifest_pieces: Sequence[Mapping[str, Any]] | None,
+    blind_by_gid: Mapping[
+        str, Mapping[int, list[tuple[int, tuple[float, float, float, float]]]]
+    ],
+    coords_by_gid: Mapping[str, Sequence[tuple[int, int]]],
+    crop_boxes_by_gid: Mapping[
+        str, Sequence[tuple[float, float, float, float]]
+    ],
+    draft_xml_by_gid: Mapping[str, str],
+    adapted_cal_arma: Mapping[int, Calibrator] | None,
+    adapted_cal_sha256: str | None,
+    formal: bool,
+    tiny_fixture: bool,
+) -> dict[str, set[tuple[str, int]]]:
+    """Verify parent crop provenance and freeze parent flags in Phase 2."""
+    if bool(parent_ev.get("salvage_measures", False)):
+        msg = "cannot recompute sr20 on salvage-enabled legacy parent report"
+        raise StopConditionError(msg)
+    raw_bytes = (
+        parent_eval_dir / "logs" / "raw-system-predictions.json"
+    ).read_bytes()
+    if hashlib.sha256(raw_bytes).hexdigest() != expected_raw_sha256:
+        msg = "parent raw-system-predictions.json SHA-256 mismatch"
+        raise StopConditionError(msg)
+    raw_obj = json.loads(raw_bytes.decode("utf-8"))
+    pa_crops_sha = (
+        str(parent_ev["arma_blind_crops_sha256"])
+        if isinstance(parent_ev.get("arma_blind_crops_sha256"), str)
+        and parent_ev.get("arma_blind_crops_sha256")
+        else None
+    )
+    if formal and not tiny_fixture and pa_crops_sha is None:
+        msg = "formal parent replay requires arma_blind_crops_sha256"
+        raise StopConditionError(msg)
+    _verify_reused_arm_crops(
+        raw_obj["arma_resumed"],
+        reuse_dir=parent_eval_dir,
+        expected_crops_sha=pa_crops_sha,
+        cur_crops_sha=cur_crops_sha,
+        coords_by_gid=coords_by_gid,
+        crop_boxes_by_gid=crop_boxes_by_gid,
+    )
+    if "armb_resumed" in raw_obj:
+        pb_crops_sha = (
+            str(parent_ev["armb_blind_crops_sha256"])
+            if isinstance(parent_ev.get("armb_blind_crops_sha256"), str)
+            and parent_ev.get("armb_blind_crops_sha256")
+            else None
+        )
+        if formal and not tiny_fixture and pb_crops_sha is None:
+            msg = "formal parent replay requires armb_blind_crops_sha256"
+            raise StopConditionError(msg)
+        _verify_reused_arm_crops(
+            raw_obj["armb_resumed"],
+            reuse_dir=parent_eval_dir,
+            expected_crops_sha=pb_crops_sha,
+            cur_crops_sha=cur_crops_sha,
+            coords_by_gid=coords_by_gid,
+            crop_boxes_by_gid=crop_boxes_by_gid,
+        )
+
+    gids_sorted = sorted(draft_xml_by_gid)
+    pa_asms = _assemble_unsalvaged_arm_map(
+        raw_obj["arma_resumed"], coords_by_gid, gids_sorted
+    )
+    pb_asms = (
+        _assemble_unsalvaged_arm_map(
+            raw_obj["armb_resumed"], coords_by_gid, gids_sorted
+        )
+        if "armb_resumed" in raw_obj
+        else None
+    )
+
+    if tiny_fixture:
+        p_cal_a: Mapping[int, Calibrator] = {
+            f: Calibrator("platt", "fit", 0, 1, 1.0, 0.0) for f in range(4)
+        }
+        p_cal_b: Mapping[int, Calibrator] = p_cal_a
+    elif parent_ev.get("is_synthetic_only") is True:
+        assert td_root is not None  # noqa: S101
+        assert manifest_pieces is not None  # noqa: S101
+        p_cal_a = _fit_own_fold_excluded_calibrators(
+            td_root=td_root,
+            manifest_pieces=manifest_pieces,
+            blind_by_gid=blind_by_gid,
+            assemblies=pa_asms,
+        )
+        p_cal_b = (
+            _fit_own_fold_excluded_calibrators(
+                td_root=td_root,
+                manifest_pieces=manifest_pieces,
+                blind_by_gid=blind_by_gid,
+                assemblies=pb_asms,
+            )
+            if pb_asms is not None
+            else dict(FROZEN_W6_ARMB_OOF_CALIBRATORS)
+        )
+    else:
+        exp_cal_sha = parent_ev.get("arma_oof_calibrators_sha256")
+        if (
+            adapted_cal_arma is None
+            or len(adapted_cal_arma) < 4  # noqa: PLR2004
+            or not isinstance(exp_cal_sha, str)
+            or not exp_cal_sha
+            or adapted_cal_sha256 != exp_cal_sha
+        ):
+            msg = (
+                "adapted legacy parent replay requires matching "
+                "arma_oof_calibrators_sha256 provenance"
+            )
+            raise StopConditionError(msg)
+        p_cal_a = adapted_cal_arma
+        p_cal_b = dict(FROZEN_W6_ARMB_OOF_CALIBRATORS)
+
+    pa_ms, pa_ords = _rank_unsalvaged_arm_map(
+        pa_asms,
+        p_cal_a,
+        coords_by_gid,
+        draft_xml_by_gid,
+        include_layer1_disagreements=True,
+    )
+    ranked_ms: Sequence[stats.BlindDraftMeasure] = pa_ms
+    if pb_asms is not None:
+        pb_ms, pb_ords = _rank_unsalvaged_arm_map(
+            pb_asms,
+            p_cal_b,
+            coords_by_gid,
+            draft_xml_by_gid,
+            include_layer1_disagreements=False,
+        )
+        ranked_ms, _ = combine_two_reader_blind_measures(
+            pa_ms,
+            pb_ms,
+            primary_aligned=pa_ords,
+            complement_aligned=pb_ords,
+        )
+    return _rank_flags_per_fold_disjoint(ranked_ms)
+
+
 def _reconstruct_eval_piece_tables(  # noqa: PLR0913
     eval_dir: Path,
     td_root: VerifiedTrainDevRoot,
@@ -636,12 +823,12 @@ def _fit_oof_calibrators_from_discrepancy_bytes(
     }
 
 
-def _load_provenance_checked_calibrator_table(
+def _load_provenance_checked_calibrator_table_with_sha256(
     path: Path | None,
     *,
     require_w8_0_binding: bool,
-) -> dict[int, Calibrator]:
-    """Verify W8-0 calibrator file against its source W8-0 discrepancy log."""
+) -> tuple[dict[int, Calibrator], str | None]:
+    """Read once, verify W8-0 calibrator provenance, and return (table, sha)."""
     if path is None:
         if require_w8_0_binding:
             msg = (
@@ -649,9 +836,11 @@ def _load_provenance_checked_calibrator_table(
                 "W8-0 --arma-oof-calibrators-json"
             )
             raise StopConditionError(msg)
-        return {}
+        return {}, None
     cal_abs = path.absolute()
-    data = json.loads(cal_abs.read_text(encoding="utf-8"))
+    cal_bytes = cal_abs.read_bytes()
+    cal_sha = hashlib.sha256(cal_bytes).hexdigest()
+    data = json.loads(cal_bytes.decode("utf-8"))
     if (
         data.get("schema") != "omr-w8-oof-calibrators-v1"
         or data.get("source_branch_kind") != "synthetic_only"
@@ -718,7 +907,19 @@ def _load_provenance_checked_calibrator_table(
             msg = f"fold {f} calibrator coefficients do not match W8-0 log"
             raise StopConditionError(msg)
         out[f] = loaded_c
-    return out
+    return out, cal_sha
+
+
+def _load_provenance_checked_calibrator_table(
+    path: Path | None,
+    *,
+    require_w8_0_binding: bool,
+) -> dict[int, Calibrator]:
+    """Verify W8-0 calibrator file against its source W8-0 discrepancy log."""
+    tbl, _ = _load_provenance_checked_calibrator_table_with_sha256(
+        path, require_w8_0_binding=require_w8_0_binding
+    )
+    return tbl
 
 
 def _rank_flags_per_fold_disjoint(
@@ -1679,6 +1880,28 @@ def _decode_arm_across_folds(  # noqa: C901, PLR0912, PLR0913, PLR0915
     return results
 
 
+def _parent_raw_predictions_has_armb(
+    raw_path: Path, expected_sha256: str
+) -> bool:
+    """Verify SHA-256 and JSON object type, and check armb_resumed."""
+    if not raw_path.is_file():
+        msg = "parent_eval_dir missing raw-system-predictions.json"
+        raise StopConditionError(msg)
+    raw_bytes = raw_path.read_bytes()
+    if hashlib.sha256(raw_bytes).hexdigest() != expected_sha256:
+        msg = "parent raw-system-predictions.json SHA-256 mismatch"
+        raise StopConditionError(msg)
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+    except UnicodeDecodeError, json.JSONDecodeError:
+        msg = "parent raw-system-predictions.json is not valid UTF-8 JSON"
+        raise StopConditionError(msg) from None
+    if not isinstance(parsed, dict):
+        msg = "parent raw-system-predictions.json must be a JSON object"
+        raise StopConditionError(msg)
+    return "armb_resumed" in parsed
+
+
 def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
     *,
     purpose: str,
@@ -1690,11 +1913,16 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
     max_measure_tokens: int = W8_MAX_MEASURE_TOKENS,
     max_system_tokens: int = W8_MAX_SYSTEM_TOKENS,
     num_beams: int = 3,
+    parent_ev_snapshot: Mapping[str, Any] | None = None,
+    adapted_cal_sha256: str | None = None,
 ) -> tuple[dict[str, object] | None, bool]:
     """Verify lineage and return (source_train_recipe, derived_synth_only)."""
     if purpose == "w8_0_zero_retrain":
-        if salvage_measures:
-            msg = "w8_0_zero_retrain cannot enable --salvage-measures"
+        if salvage_measures or parent_eval_dir is not None:
+            msg = (
+                "w8_0_zero_retrain cannot enable --salvage-measures or "
+                "--parent-eval-dir"
+            )
             raise StopConditionError(msg)
         if (
             any(
@@ -1710,11 +1938,14 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
         msg = "non-W8-0 eval requires --parent-eval-dir and --train-run-dirs"
         raise StopConditionError(msg)
 
-    parent_ev = json.loads(
-        (parent_eval_dir / "report" / "w8-traindev-eval.json").read_text(
-            encoding="utf-8"
-        )
-    )
+    if parent_ev_snapshot is not None:
+        parent_ev: Mapping[str, Any] = parent_ev_snapshot
+    else:
+        p_ev_p = parent_eval_dir / "report" / "w8-traindev-eval.json"
+        if not p_ev_p.is_file():
+            msg = "parent_eval_dir missing report/w8-traindev-eval.json"
+            raise StopConditionError(msg)
+        parent_ev = json.loads(p_ev_p.read_text(encoding="utf-8"))
     parent_shas = cast(
         "dict[str, dict[str, str]]",
         parent_ev["evaluated_arma_checkpoints_sha256"],
@@ -1723,18 +1954,19 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
     if set(parent_shas.keys()) != expected_fold_keys:
         msg = "parent_eval_dir missing complete 0..3 fold checkpoint SHA-256s"
         raise StopConditionError(msg)
+    parent_mono_l1 = _strict_report_bool(
+        parent_ev, "monotonic_l1_primary_routing"
+    )
+    parent_raw_sha_all = parent_ev.get("raw_system_predictions_sha256")
+    parent_raw_p_all = parent_eval_dir / "logs" / "raw-system-predictions.json"
     if salvage_measures:
         parent_armb_sha = parent_ev.get("evaluated_armb_checkpoint_sha256")
-        parent_raw_sha_ev = parent_ev.get("raw_system_predictions_sha256")
-        parent_raw_p_ev = (
-            parent_eval_dir / "logs" / "raw-system-predictions.json"
-        )
         parent_reverified = (
             parent_ev.get("lineage_verified") is not False
             and bool(train_run_dirs)
-            and isinstance(parent_raw_sha_ev, str)
-            and parent_raw_p_ev.is_file()
-            and sha256_file(parent_raw_p_ev) == parent_raw_sha_ev
+            and isinstance(parent_raw_sha_all, str)
+            and parent_raw_p_all.is_file()
+            and sha256_file(parent_raw_p_all) == parent_raw_sha_all
         )
         if (
             bool(parent_ev.get("salvage_measures", False))
@@ -1759,14 +1991,58 @@ def _verify_eval_lineage(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "Arm B checkpoints, and identical decode caps"
             )
             raise StopConditionError(msg)
-        if not train_run_dirs:
-            return (
-                cast(
-                    "dict[str, object] | None",
-                    parent_ev.get("source_train_recipe"),
-                ),
-                bool(parent_ev.get("is_synthetic_only", False)),
+    if not salvage_measures and parent_ev.get("lineage_verified") is False:
+        msg = "parent_eval_dir explicitly marked lineage_verified=False"
+        raise StopConditionError(msg)
+    if not parent_mono_l1:
+        if (
+            bool(parent_ev.get("salvage_measures", False))
+            or parent_ev.get("lineage_verified") is not True
+            or not isinstance(parent_raw_sha_all, str)
+            or not isinstance(parent_ev.get("arma_blind_crops_sha256"), str)
+            or not parent_ev.get("arma_blind_crops_sha256")
+            or (
+                parent_ev.get("is_synthetic_only") is not True
+                and (
+                    not isinstance(
+                        parent_ev.get("arma_oof_calibrators_sha256"), str
+                    )
+                    or not parent_ev.get("arma_oof_calibrators_sha256")
+                    or adapted_cal_sha256
+                    != parent_ev.get("arma_oof_calibrators_sha256")
+                )
             )
+        ):
+            msg = (
+                "parent_eval_dir requires matching ranking revision "
+                "(monotonic_l1_primary_routing=True) or verified unsalvaged "
+                "raw-system-predictions.json and per-arm crop digests"
+            )
+            raise StopConditionError(msg)
+        parent_has_raw_b = _parent_raw_predictions_has_armb(
+            parent_raw_p_all, parent_raw_sha_all
+        )
+        if (
+            parent_has_raw_b
+            or bool(parent_ev.get("evaluated_armb_checkpoint_sha256"))
+        ) and (
+            not isinstance(parent_ev.get("armb_blind_crops_sha256"), str)
+            or not parent_ev.get("armb_blind_crops_sha256")
+        ):
+            msg = (
+                "parent_eval_dir requires matching ranking revision "
+                "(monotonic_l1_primary_routing=True) or verified unsalvaged "
+                "raw-system-predictions.json and per-arm crop digests"
+            )
+            raise StopConditionError(msg)
+    if salvage_measures and not train_run_dirs:
+        return (
+            cast(
+                "dict[str, object] | None",
+                parent_ev.get("source_train_recipe"),
+            ),
+            bool(parent_ev.get("is_synthetic_only", False)),
+        )
 
     parent_is_synth = parent_ev.get("is_synthetic_only") is True
     assert train_run_dirs is not None  # noqa: S101
@@ -1960,6 +2236,9 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
     if not run.name.startswith("w8-") or run.exists():
         msg = f"invalid or existing W8 run_dir: {run.name}"
         raise StopConditionError(msg)
+    if purpose == "w8_0_zero_retrain" and parent_eval_dir is not None:
+        msg = "w8_0_zero_retrain cannot accept --parent-eval-dir"
+        raise StopConditionError(msg)
     check_outside_repository(downloads, run, traindev_root)
     if arma_fold_checkpoints is not None:
         if len(arma_fold_checkpoints) != 4:  # noqa: PLR2004
@@ -2091,41 +2370,102 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
             prev_ev.get("evaluated_armb_checkpoint_sha256"),
         )
 
-    train_recipe: dict[str, object] | None = None
-    if formal and not tiny_fixture:
-        train_recipe, derived_synth = _verify_eval_lineage(
-            purpose=purpose,
-            eval_ckpt_shas=eval_ckpt_shas,
-            armb_eval_sha=armb_eval_sha,
-            parent_eval_dir=parent_eval_dir,
-            train_run_dirs=train_run_dirs,
-            salvage_measures=salvage_measures,
-            max_measure_tokens=max_measure_tokens,
-            max_system_tokens=max_system_tokens,
-            num_beams=num_beams,
-        )
-        if (
-            is_synthetic_only is not None
-            and bool(is_synthetic_only) != derived_synth
-        ):
-            msg = "--is-synthetic-only contradicts verified training lineage"
-            raise StopConditionError(msg)
-        synth_only = derived_synth
-
     gpu_py = (
         python_override
         if python_override is not None
         else venv_python_path(downloads / "w8-gpu-venv")
     )
 
-    adapted_cal_arma: dict[int, Calibrator] | None = None
-    if not synth_only and not tiny_fixture:
-        adapted_cal_arma = _load_provenance_checked_calibrator_table(
-            arma_oof_calibrators_json,
-            require_w8_0_binding=formal,
-        )
-
     with active_worker_lease_lock(downloads) as worker_lock_fd:
+        locked_parent_ev: dict[str, Any] | None = None
+        locked_parent_ev_sha: str | None = None
+        need_adapted_parent_cal = False
+        if parent_eval_dir is not None:
+            p_ev_chk = parent_eval_dir / "report" / "w8-traindev-eval.json"
+            if not p_ev_chk.is_file():
+                msg = "parent_eval_dir missing report/w8-traindev-eval.json"
+                raise StopConditionError(msg)
+            p_ev_bytes = p_ev_chk.read_bytes()
+            locked_parent_ev_sha = hashlib.sha256(p_ev_bytes).hexdigest()
+            p_loaded: dict[str, Any] = json.loads(p_ev_bytes.decode("utf-8"))
+            locked_parent_ev = p_loaded
+            need_adapted_parent_cal = (
+                not tiny_fixture
+                and not _strict_report_bool(
+                    p_loaded, "monotonic_l1_primary_routing"
+                )
+                and p_loaded.get("is_synthetic_only") is not True
+            )
+
+        adapted_cal_arma: dict[int, Calibrator] | None = None
+        adapted_cal_sha: str | None = None
+        if (
+            arma_oof_calibrators_json is not None or need_adapted_parent_cal
+        ) and not tiny_fixture:
+            adapted_cal_arma, adapted_cal_sha = (
+                _load_provenance_checked_calibrator_table_with_sha256(
+                    arma_oof_calibrators_json,
+                    require_w8_0_binding=bool(
+                        formal or need_adapted_parent_cal
+                    ),
+                )
+            )
+
+        train_recipe: dict[str, object] | None = None
+        if formal and not tiny_fixture:
+            train_recipe, derived_synth = _verify_eval_lineage(
+                purpose=purpose,
+                eval_ckpt_shas=eval_ckpt_shas,
+                armb_eval_sha=armb_eval_sha,
+                parent_eval_dir=parent_eval_dir,
+                train_run_dirs=train_run_dirs,
+                salvage_measures=salvage_measures,
+                max_measure_tokens=max_measure_tokens,
+                max_system_tokens=max_system_tokens,
+                num_beams=num_beams,
+                parent_ev_snapshot=locked_parent_ev,
+                adapted_cal_sha256=adapted_cal_sha,
+            )
+            if (
+                is_synthetic_only is not None
+                and bool(is_synthetic_only) != derived_synth
+            ):
+                msg = (
+                    "--is-synthetic-only contradicts verified training lineage"
+                )
+                raise StopConditionError(msg)
+            synth_only = derived_synth
+
+        if (
+            (not synth_only or need_adapted_parent_cal)
+            and not tiny_fixture
+            and adapted_cal_arma is None
+        ):
+            adapted_cal_arma, adapted_cal_sha = (
+                _load_provenance_checked_calibrator_table_with_sha256(
+                    arma_oof_calibrators_json,
+                    require_w8_0_binding=bool(
+                        formal or need_adapted_parent_cal
+                    ),
+                )
+            )
+        if (
+            need_adapted_parent_cal
+            and not tiny_fixture
+            and locked_parent_ev is not None
+        ):
+            exp_p_cal = locked_parent_ev.get("arma_oof_calibrators_sha256")
+            if (
+                not isinstance(exp_p_cal, str)
+                or not exp_p_cal
+                or adapted_cal_sha != exp_p_cal
+            ):
+                msg = (
+                    "adapted legacy parent replay requires matching "
+                    "arma_oof_calibrators_sha256 provenance"
+                )
+                raise StopConditionError(msg)
+
         if (
             formal
             and not tiny_fixture
@@ -2302,6 +2642,8 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 }
             elif synth_only:
                 # Synthetic-only branches fit fold f strictly on {0,1,2,3}\{f}
+                # (own-fold excluded before FreezeFlags; adapted branches load
+                # pre-Reveal W8-0 calibrators without reading gold XML here).
                 td_root = open_verified_traindev_root(traindev_root)
                 loaded_manifest = cast(
                     "dict[str, Any]",
@@ -2358,6 +2700,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         cal_asm,
                         blind_coords=coords_by_gid.get(gid, []),
                         draft_xml=draft_xml_by_gid[gid],
+                        include_layer1_disagreements=arm_key.startswith("arma"),
                     )
                     blind_scores_by_arm[arm_key][gid] = b_sc
                     b_list.extend(b_ms)
@@ -2403,6 +2746,60 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 )
                 flags_by_arm["multi_union_max_risk"] = (
                     _rank_flags_per_fold_disjoint(union_m)
+                )
+
+            if (
+                parent_eval_dir is not None
+                and locked_parent_ev is not None
+                and not _strict_report_bool(
+                    locked_parent_ev, "monotonic_l1_primary_routing"
+                )
+            ):
+                p_raw_sha_ph2 = locked_parent_ev.get(
+                    "raw_system_predictions_sha256"
+                )
+                p_raw_f_ph2 = (
+                    parent_eval_dir / "logs" / "raw-system-predictions.json"
+                )
+                if not isinstance(p_raw_sha_ph2, str) or not (
+                    p_raw_f_ph2.is_file()
+                ):
+                    msg = (
+                        "parent_eval_dir missing raw-system-predictions.json "
+                        "or SHA-256"
+                    )
+                    raise StopConditionError(msg)
+                if (
+                    locked_parent_ev.get("is_synthetic_only") is True
+                    and not tiny_fixture
+                    and td_root is None
+                ):
+                    td_root = open_verified_traindev_root(traindev_root)
+                    manifest = cast(
+                        "dict[str, Any]",
+                        json.loads(
+                            td_root.read_verified_leaf_bytes(
+                                "traindev-manifest.json"
+                            )
+                        ),
+                    )
+                flags_by_arm["parent_replayed"] = _build_replayed_parent_flags(
+                    parent_eval_dir,
+                    locked_parent_ev,
+                    expected_raw_sha256=p_raw_sha_ph2,
+                    cur_crops_sha=cur_crops_sha,
+                    td_root=td_root,
+                    manifest_pieces=(
+                        manifest["pieces"] if manifest is not None else None
+                    ),
+                    blind_by_gid=blind_by_gid,
+                    coords_by_gid=coords_by_gid,
+                    crop_boxes_by_gid=crop_boxes_by_gid,
+                    draft_xml_by_gid=draft_xml_by_gid,
+                    adapted_cal_arma=adapted_cal_arma,
+                    adapted_cal_sha256=adapted_cal_sha,
+                    formal=formal,
+                    tiny_fixture=tiny_fixture,
                 )
 
             freeze_payload = {
@@ -2802,11 +3199,8 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 purpose == "w8_0_zero_retrain" and not salvage_measures
             )
             if parent_eval_dir is not None:
-                parent_ev = json.loads(
-                    (
-                        parent_eval_dir / "report" / "w8-traindev-eval.json"
-                    ).read_text(encoding="utf-8")
-                )
+                assert locked_parent_ev is not None  # noqa: S101
+                parent_ev = locked_parent_ev
                 parent_raw_sha = parent_ev.get("raw_system_predictions_sha256")
                 parent_raw_file = (
                     parent_eval_dir / "logs" / "raw-system-predictions.json"
@@ -2825,6 +3219,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     blind_by_gid,
                     coords_by_gid,
                     expected_raw_sha256=parent_raw_sha,
+                    expected_eval_sha256=locked_parent_ev_sha,
                 )
                 g2_parent = (
                     stats.g2_recall_table(cand_conv_list, parent_tables)
@@ -2838,9 +3233,28 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                     v.get("passes_g2") is True for v in ok_groups_p
                 )
                 p_zero = int(parent_ev["candidate_converged_zero_error_l1"])
-                p_sr20 = float(
-                    parent_ev["candidate_best_converged_sr20_recall"]
-                )
+                if _strict_report_bool(
+                    parent_ev, "monotonic_l1_primary_routing"
+                ):
+                    p_sr20 = float(
+                        parent_ev["candidate_best_converged_sr20_recall"]
+                    )
+                else:
+                    sr_p = _evaluate_second_reader_recall(
+                        gids=sorted(pm_by_gid),
+                        d_list=list(draft_tables_conv.values()),
+                        c_list=list(draft_tables_conv.values()),
+                        draft_scores=draft_scores_all,
+                        indep_draft_counts=indep_draft_counts,
+                        flags=flags_by_arm["parent_replayed"],
+                        survivor_anchors=set(),
+                        survivor_spans=set(),
+                    )
+                    p_sr20 = float(
+                        cast("dict[str, Any]", sr_p["budgets"])["at_20pct"][
+                            "recall_all_l1_errors"
+                        ]
+                    )
                 p_arma = cast(
                     "Mapping[str, Any]", parent_ev["arms"]["arma_resumed"]
                 )
@@ -2864,6 +3278,7 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 passes_parent = bool(ok_g2_p and improves_parent)
                 parent_gate = {
                     "parent_run_id": parent_ev["run_id"],
+                    "parent_converged_sr20_recall": round(p_sr20, 6),
                     "passes_g2_vs_parent": ok_g2_p,
                     "improves_over_parent": improves_parent,
                     "g2_recall_vs_parent": g2_parent,
@@ -2892,11 +3307,15 @@ def run_w8_traindev_eval(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 "salvage_measures": salvage_measures,
                 "armb_salvage_measures": False,
                 "clean_primary_routing": salvage_measures,
+                "monotonic_l1_primary_routing": True,
                 "implicit_tuplet_recovery": salvage_measures,
                 "consensus_meter_recovery": salvage_measures,
                 "evaluated_arma_checkpoints_sha256": eval_ckpt_shas,
                 "evaluated_armb_checkpoint_sha256": armb_eval_sha,
                 "source_train_recipe": train_recipe,
+                "arma_oof_calibrators_sha256": (
+                    adapted_cal_sha if not synth_only else None
+                ),
                 "arma_blind_crops_sha256": arma_crops_sha,
                 "armb_blind_crops_sha256": armb_crops_sha,
                 "raw_system_predictions_sha256": raw_pred_sha,
@@ -3116,6 +3535,7 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
             cal_clean,
             blind_coords=coords_by_gid.get(gid, []),
             draft_xml=draft_xml_by_gid[gid],
+            include_layer1_disagreements=True,
         )
         s_ords = salvage_aligned.get(gid, set())
         out_aligned[gid] = set(c_ords) | set(s_ords)
@@ -3129,11 +3549,7 @@ def _build_clean_primary_blind_for_routing(  # noqa: PLR0913
             ):
                 out_measures.append(m)
             else:
-                out_measures.append(
-                    replace(
-                        salv_map[(gid, m.draft_ordinal)], salvaged_only=True
-                    )
-                )
+                out_measures.append(salv_map[(gid, m.draft_ordinal)])
     return out_measures, out_aligned
 
 
@@ -3184,11 +3600,13 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         ev, "armb_salvage_measures", default=ev_salvage
     )
     ev_clean_routing = _strict_report_bool(ev, "clean_primary_routing")
+    ev_mono_l1 = _strict_report_bool(ev, "monotonic_l1_primary_routing")
     if (
         ev_salvage != ev_tuplet
         or ev_salvage != ev_meter
         or ev_armb_salvage
         or ev_clean_routing != ev_salvage
+        or not ev_mono_l1
         or ev.get("lineage_verified") is not True
         or not isinstance(ev.get("arma_blind_crops_sha256"), str)
         or not ev.get("arma_blind_crops_sha256")
@@ -3272,6 +3690,7 @@ def write_w8_pilot_final_preregistration(  # noqa: PLR0913
         "salvage_measures": ev_salvage,
         "armb_salvage_measures": False,
         "clean_primary_routing": ev_clean_routing,
+        "monotonic_l1_primary_routing": True,
         "implicit_tuplet_recovery": ev_tuplet,
         "consensus_meter_recovery": ev_meter,
         "resume_after_gap": True,
@@ -3356,11 +3775,14 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
         qual_ev, "armb_salvage_measures", default=qual_salvage
     )
     qual_clean_routing = _strict_report_bool(qual_ev, "clean_primary_routing")
+    qual_mono_l1 = _strict_report_bool(qual_ev, "monotonic_l1_primary_routing")
     if (
         not qual_ev.get("qualifies_for_w8_pilot_final")
         or not qual_ev.get("passes_g2_all_ok")
         or not qual_ev.get("strictly_beats_w7_formal4")
         or qual_ev.get("lineage_verified") is not True
+        or not qual_mono_l1
+        or prereg.get("monotonic_l1_primary_routing") is not True
         or not isinstance(qual_ev.get("arma_blind_crops_sha256"), str)
         or not qual_ev.get("arma_blind_crops_sha256")
         or prereg.get("max_measure_tokens") != qual_ev.get("max_measure_tokens")
@@ -3664,6 +4086,7 @@ def run_w8_pilot_final_test(  # noqa: C901, PLR0912, PLR0913, PLR0915
                         cal_asm,
                         blind_coords=coords_by_gid.get(gid, []),
                         draft_xml=draft_xml_by_gid[gid],
+                        include_layer1_disagreements=arm_key.startswith("arma"),
                     )
                     b_list.extend(b_ms)
                     al_map[gid] = al_ords
