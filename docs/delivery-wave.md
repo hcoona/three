@@ -8,19 +8,20 @@ for when a grant is needed and how it ends.
 
 ### Install and smoke-test the unofficial Entra CLI on the owner's host
 
-- **Work carrier:** This authorization PR and its protocol and evidence PRs.
+- **Work carrier:** [PR #2285](https://github.com/hcoona/three/pull/2285)
+  and its protocol and evidence PRs.
 - **Scope and inputs:** the accepted project records and a separately accepted,
   independently reviewed host protocol. Build the Windows x64 portable package
-  from merged commit `a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95`; install one
-  verified copy on the owner-designated Windows x64 host in a new versioned
-  directory beside the existing installation. Verify startup, version, help,
-  and a malformed request without an account or credential.
-- **Effects and limits:** at most one persistent installation and one bounded
-  smoke-test sequence, with failed starts counted by the protocol. The new
-  directory is retained for the owner; the prior installation remains intact.
-- **Exclusions and closure:** no authentication, account or broker state access,
-  interactive prompts, publication, registry or PATH changes, or modification
-  of the existing installation. Close after the sanitized evidence is recorded.
+  from merged commit `a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95` and replace
+  the existing installation on the owner-designated Windows x64 host, retaining
+  a recoverable backup. Verify startup, version, help and a malformed request.
+- **Owner risk decision and limits:** permit one bounded installation sequence
+  and at most one non-interactive authentication attempt using the owner's
+  existing work account, including normal broker/session/cache updates. Count
+  failed starts; never capture account identifiers or tokens in public evidence.
+- **Exclusions and closure:** no interactive sign-in, consent or account changes,
+  resource calls, publication, registry or PATH changes, or cache clearing.
+  Stop on unexpected prompts or state changes; close after sanitized evidence.
 
 ### Design and plan sheet-music recognition
 
