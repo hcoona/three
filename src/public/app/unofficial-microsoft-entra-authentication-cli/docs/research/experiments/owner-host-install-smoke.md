@@ -1,0 +1,87 @@
+# Owner Host Installation and Non-interactive Smoke Protocol
+
+## Status and Subject
+
+This protocol is non-executing until it and the corresponding Delivery Wave grant are
+accepted on `main`. It covers one sequential campaign on the repository owner's current
+Windows 11 x64 host and its existing signed-in Windows user session. WSL may orchestrate
+Windows commands; Windows owns the process, broker, account state and installation.
+
+The subject is the Windows x64 portable package built from commit
+`a9b3fcb3e3d5627de40fe70bcac8d6c00268aa95` of `hcoona/three` using the committed
+`packaging/windows/package.ps1`, `global.json`, lockfiles, package sources and version
+configuration. Record the full commit, .NET SDK, MSAL and Broker versions, OS build,
+package filename, archive SHA-256, and extracted file hashes before installation.
+The existing package cache may be used; no public-restore claim follows. Use a clean,
+full-history checkout on a local `main` ref at that exact commit, without a public-release
+override. The package script's own self-check is included in the execution counts below.
+
+## Bounds and Preflight
+
+The campaign permits one replacement sequence, including any rollback, and at most one
+real authentication process start, including failed or interrupted starts. The startup
+checks permit at most one each of package-script version check, installed `--version`,
+installed `--help`, and installed malformed request. Each starts at most once; each
+startup check has a 30-second timeout, and the authentication call has a 130-second
+wall-clock timeout. Package build has a 1,800-second timeout. Record each attempt as
+started in a local sanitized ledger before invoking the process; if prior consumption or
+termination is uncertain, stop rather than retry. No concurrent campaign is permitted.
+
+Preflight reads the exact accepted grant and protocol revision, identifies the active
+Windows session and toolchain, and verifies the source commit and a clean checkout. Stop
+if the pinned SDK, Windows Native AOT prerequisites, locked restore, package checks, or
+source verification fail. Do not configure private feeds or disable package audit. No
+installation or broker access occurs during preflight or build.
+
+## Replacement and Recovery
+
+Verify the package checksum, archive contents and per-file hashes in a fresh temporary
+staging directory. Record the old installation's relative file names and SHA-256 values
+without reading account stores. Require the existing installation at
+`%LOCALAPPDATA%\Programs\azureauth-unofficial` and a new absent, sibling backup path
+with a unique campaign identifier. Reject reparse points and unexpected target paths.
+Stop if any CLI process is using the installation. Rename the existing directory to the
+backup, then rename the complete verified staging directory into the installation path
+on the same volume. If the second rename or post-install hash comparison fails, move the
+new directory aside and restore the backup; stop if recovery cannot be confirmed. Do not
+modify PATH, registry, credentials, unrelated files, or the backup's contents. Retain
+both the new installation and recoverable backup for the owner after the campaign.
+
+## Local Checks and Authentication
+
+Run `--version` and `--help` from the installed executable; require exit 0, the pinned
+package version, and the unofficial product name. Run `authenticate --protocol 1`
+without a profile or account: require a typed failure and exit 1, with no broker or
+network access. Stop on a mismatch, timeout, prompt or unexpected child process.
+
+For the sole real call, use the current Windows user's work-account UPN only if it is
+available unambiguously from the Windows session; otherwise stop and obtain the owner's
+selection privately. The UPN is not written to the ledger or public evidence. Use the
+installed `profiles\visual-studio-legacy-wam.json`, public cloud, tenant `common`, and
+Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`. Invoke
+`authenticate --protocol 1` with that profile, `--account-email`, `--scope`, and
+`--interaction non-interactive-only`. The existing work account and broker cache may be
+read and receive ordinary session or cache updates. No account addition, sign-out,
+consent change, cache clearing or downstream resource call is allowed. Stop immediately
+on any unexpected interactive surface, timeout or unexpected state effect; terminate
+and reap the process tree without launching a replacement.
+
+The launcher captures stdout and stderr only in bounded process memory, parses the JSON
+locally, and prints or retains only the exit code, fixed result status/reason and whether
+expected fields are present. Never print, persist, transmit, or place in shell history
+or logs the UPN, raw stdout/stderr, broker diagnostics, access token, account identifiers,
+or credentials. Treat successful silent acquisition and typed interaction-required as
+observations with different outcomes; do not infer account or service support from either.
+Do not decode a token or send it to a resource. Unknown broker and account state limits
+interpretation.
+
+## Evidence and Completion
+
+The ledger records the protocol revision, attempts and outcomes, elapsed times, source
+and dependency versions, archive and installation hashes, replacement/backup disposition,
+fixed error categories and stop conditions. It contains no private paths, account
+identifiers, token data or raw output. Report only sanitized aggregate facts in the
+project evidence record. Do not publish an archive or dispatch a release workflow.
+Remove the Wave entry only after evidence and any deviation disposition are accepted;
+retain the installed files and backup, and do not claim that local rollback reverses
+broker or service state changes.
