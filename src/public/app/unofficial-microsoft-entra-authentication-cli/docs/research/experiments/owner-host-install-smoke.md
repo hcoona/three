@@ -78,8 +78,8 @@ The Windows-native launcher concurrently drains stdout and stderr into separate 
 of at most 64 KiB each. On overflow it kills and reaps its own process tree, discards both
 buffers, and reports only `output_overflow`. On timeout it does the same and reports
 only `timeout`. It parses JSON locally and prints or retains only the exit code,
-the schema-enumerated `outcome`, whether `reason` equals `interaction_required`, and
-booleans for expected fields. Unrecognized outcomes become `unrecognized`; the raw
+the schema-enumerated `outcome` and booleans for expected fields. The
+`interaction_required` result is an outcome, not a reason. Unrecognized outcomes become `unrecognized`; the raw
 `reason` and all other values are never emitted. No raw
 exception or process output is printed. The
 launcher must first be exercised with synthetic success, overflow and timeout cases.
