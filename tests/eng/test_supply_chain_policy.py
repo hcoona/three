@@ -291,6 +291,33 @@ def test_detects_cross_ecosystem_release_age_drift(tmp_path: Path) -> None:
     assert any("unapproved release-age exemption" in err for err in errors)
 
 
+def test_rejects_nuget_floor_rule_limited_to_shared_cpm(tmp_path: Path) -> None:
+    """Protect project-level public NuGet floors as well as shared CPM."""
+    ws = _seed_workspace(tmp_path)
+    renovate_path = ws / "renovate.json"
+    renovate = json.loads(renovate_path.read_text(encoding="utf-8"))
+    floor_rule = next(
+        rule
+        for rule in renovate["packageRules"]
+        if rule.get("matchManagers") == ["nuget"]
+        and rule.get("matchDepTypes") == ["nuget"]
+        and rule.get("enabled") is False
+    )
+    floor_rule["matchFileNames"] = ["src/public/lib/Directory.Packages.props"]
+    renovate_path.write_text(json.dumps(renovate), encoding="utf-8")
+
+    errors = CHECKER.check_repository(ws, ruby_inspector=_active_inspector())
+
+    assert errors == [
+        (
+            "renovate.json: missing unnarrowed enabled=false public-library "
+            "floor rule {'matchManagers': ['nuget'], "
+            "'matchFileNames': ['src/public/lib/**/Directory.Packages.props'], "
+            "'matchDepTypes': ['nuget'], 'enabled': False}."
+        ),
+    ]
+
+
 def test_detects_public_library_floor_and_cpm_isolation_violations(
     tmp_path: Path,
 ) -> None:
