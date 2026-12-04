@@ -416,7 +416,7 @@ jobs:
 
       - name: Set up Ruby
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: ${{ steps.tools.outputs.ruby }}
           bundler-cache: true
@@ -1732,7 +1732,7 @@ jobs:
         id: tools
         run: python3 eng/scripts/locked_tool_versions.py ruby >> "$GITHUB_OUTPUT"
       - name: Setup native Ruby
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: ${{ steps.tools.outputs.ruby }}
       - name: Materialize exact committed endpoints
@@ -1812,7 +1812,7 @@ jobs:
           retention-days: 7
       - name: Prepare the locked Latexmath lint bundle
         if: success() && steps.plan.outputs.latexmath == 'true'
-        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: ${{ steps.tools.outputs.ruby }}
           bundler-cache: true
