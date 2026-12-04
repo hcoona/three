@@ -11,10 +11,12 @@ import selectors
 import shutil
 import signal
 import subprocess
+import threading
 import time
 import uuid
 from collections import defaultdict
-from dataclasses import asdict, dataclass, replace
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -54,7 +56,7 @@ from sheet_music_omr.training.ledgers import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
 
     from sheet_music_omr.evaluation.w5_detectors import (
         Box,
@@ -91,6 +93,39 @@ class WorkerOutcome:
     completed_pages: int
 
 
+@dataclass(slots=True)
+class CancelToken:
+    """Async-signal-safe cancellation flag paired with a thread Event."""
+
+    flag: bool = False
+    signal_received: bool = False
+    _event: threading.Event = field(default_factory=threading.Event, init=False)
+
+    def set_from_signal(self) -> None:
+        """Set cancellation flag without acquiring any lock (signal-safe)."""
+        self.signal_received = True
+        self.flag = True
+
+    def set(self) -> None:
+        """Set cancellation from normal control flow and wake waiters."""
+        self.flag = True
+        self._event.set()
+
+    def is_set(self) -> bool:
+        """Return True if cancelled by signal or normal control flow."""
+        return self.flag or self._event.is_set()
+
+    def wait(self, timeout: float) -> bool:
+        """Wait up to timeout seconds while polling signal-safe flag."""
+        end_t = time.monotonic() + max(0.0, timeout)
+        while not self.is_set():
+            rem = end_t - time.monotonic()
+            if rem <= 0:
+                return self.is_set()
+            self._event.wait(timeout=min(rem, 0.25))
+        return True
+
+
 class WorkerUnreapedError(StopConditionError):
     """Raised when an isolated worker did not exit after SIGKILL."""
 
@@ -113,11 +148,13 @@ def _kill_worker_group(process: subprocess.Popen[bytes]) -> None:
         raise WorkerUnreapedError(msg)
 
 
-def _monitor_worker(
+def _monitor_worker(  # noqa: C901, PLR0912, PLR0915
     process: subprocess.Popen[bytes],
     page_count: int,
     page_timeout: float,
     exit_timeout: float = _REAP_SECONDS,
+    *,
+    cancel_event: CancelToken | None = None,
 ) -> WorkerOutcome:
     stdout = process.stdout
     if stdout is None:
@@ -129,8 +166,18 @@ def _monitor_worker(
     with stdout, selectors.DefaultSelector() as selector:
         selector.register(stdout, selectors.EVENT_READ)
         while complete < page_count:
+            if cancel_event is not None and cancel_event.is_set():
+                _kill_worker_group(process)
+                msg = "Copista worker cancelled after sibling failure"
+                raise StopConditionError(msg)
             wait = deadline - time.monotonic()
-            if wait <= 0 or not selector.select(wait):
+            if wait <= 0:
+                _kill_worker_group(process)
+                return WorkerOutcome(_TIMEOUT_RETURN_CODE, complete)
+            poll_s = min(wait, 0.25) if cancel_event is not None else wait
+            if not selector.select(poll_s):
+                if cancel_event is not None and time.monotonic() < deadline:
+                    continue
                 _kill_worker_group(process)
                 return WorkerOutcome(_TIMEOUT_RETURN_CODE, complete)
             data = os.read(stdout.fileno(), 4096)
@@ -152,15 +199,50 @@ def _monitor_worker(
                 _kill_worker_group(process)
                 msg = "invalid Copista worker heartbeat length"
                 raise StopConditionError(msg)
-    try:
-        code = process.wait(timeout=exit_timeout)
-    except subprocess.TimeoutExpired:
-        _kill_worker_group(process)
-        return WorkerOutcome(_TIMEOUT_RETURN_CODE, complete)
+    exit_deadline = time.monotonic() + exit_timeout
+    while True:
+        if cancel_event is not None and cancel_event.is_set():
+            _kill_worker_group(process)
+            msg = "Copista worker cancelled after sibling failure"
+            raise StopConditionError(msg)
+        rem_exit = exit_deadline - time.monotonic()
+        if rem_exit <= 0:
+            _kill_worker_group(process)
+            return WorkerOutcome(_TIMEOUT_RETURN_CODE, complete)
+        try:
+            code = process.wait(
+                timeout=min(rem_exit, 0.25)
+                if cancel_event is not None
+                else rem_exit
+            )
+            break
+        except subprocess.TimeoutExpired:
+            continue
     if code < 0 or (code == 0 and complete != page_count):
         msg = "Copista worker exited abnormally before completing pages"
         raise StopConditionError(msg)
     return WorkerOutcome(code, complete)
+
+
+@contextmanager
+def trap_sigterm_for_cleanup(
+    cancel_token: CancelToken | None = None,
+) -> Iterator[CancelToken]:
+    """Record SIGTERM into a lock-free CancelToken flag."""
+    tok = cancel_token if cancel_token is not None else CancelToken()
+    if threading.current_thread() is not threading.main_thread():
+        yield tok
+        return
+    prev_handler = signal.getsignal(signal.SIGTERM)
+
+    def _on_sigterm(_signum: int, _frame: object) -> None:
+        tok.set_from_signal()
+
+    signal.signal(signal.SIGTERM, _on_sigterm)
+    try:
+        yield tok
+    finally:
+        signal.signal(signal.SIGTERM, prev_handler)
 
 
 def run_supervised_worker(  # noqa: PLR0913
@@ -174,8 +256,12 @@ def run_supervised_worker(  # noqa: PLR0913
     namespace_prefix: Sequence[str] = _UNSHARE,
     clean_scratch: bool = True,
     pass_fds: Sequence[int] = (),
+    cancel_event: CancelToken | None = None,
 ) -> WorkerOutcome:
     """Run offline worker directly with per-page heartbeat timeout."""
+    if cancel_event is not None and cancel_event.is_set():
+        msg = "Copista worker cancelled before launch"
+        raise StopConditionError(msg)
     if (
         page_count < 1
         or not 0 < page_timeout <= W6_WORKER_TIMEOUT_SECONDS
@@ -184,28 +270,39 @@ def run_supervised_worker(  # noqa: PLR0913
         msg = "Copista requires a positive page count and bounded timeout"
         raise StopConditionError(msg)
     command = [*namespace_prefix, *worker_command]
-    try:
-        proc = subprocess.Popen(  # noqa: S603
-            command,
-            cwd=scratch,
-            env=dict(env or os.environ) | W6_OFFLINE_ENV,
-            close_fds=True,
-            pass_fds=tuple(pass_fds),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            stdin=subprocess.DEVNULL,
-            start_new_session=True,
-        )
-    except OSError as exc:
-        msg = "cannot start isolated Copista worker"
-        raise StopConditionError(msg) from exc
-    try:
-        result = _monitor_worker(proc, page_count, page_timeout, exit_timeout)
-        if result.returncode != 0 or result.completed_pages != page_count:
+    with trap_sigterm_for_cleanup(cancel_event) as sig_tok:
+        try:
+            proc = subprocess.Popen(  # noqa: S603
+                command,
+                cwd=scratch,
+                env=dict(env or os.environ) | W6_OFFLINE_ENV,
+                close_fds=True,
+                pass_fds=tuple(pass_fds),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            msg = "cannot start isolated Copista worker"
+            raise StopConditionError(msg) from exc
+        try:
+            result = _monitor_worker(
+                proc,
+                page_count,
+                page_timeout,
+                exit_timeout,
+                cancel_event=sig_tok,
+            )
+            if result.returncode != 0 or result.completed_pages != page_count:
+                _kill_worker_group(proc)
+        except BaseException:
             _kill_worker_group(proc)
-    except BaseException:
+            raise
+    if sig_tok.signal_received:
         _kill_worker_group(proc)
-        raise
+        msg = "worker terminated by SIGTERM"
+        raise StopConditionError(msg)
     if clean_scratch:
         shutil.rmtree(scratch)
     return result

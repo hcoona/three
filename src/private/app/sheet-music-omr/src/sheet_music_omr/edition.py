@@ -1519,6 +1519,192 @@ _PROVISIONAL_TUPLET_DIAG_CODES = frozenset(
 )
 
 
+_CONSENSUS_METER_DURS = frozenset(
+    {
+        Fraction(3, 8),
+        Fraction(1, 2),
+        Fraction(3, 4),
+        Fraction(1, 1),
+        Fraction(9, 8),
+        Fraction(3, 2),
+    }
+)
+
+
+def _infer_consensus_meter_from_doc(  # noqa: C901, PLR0911, PLR0912, PLR0915
+    doc: SystemDocument,
+    current_meter: Meter,
+) -> Meter | None:
+    """Infer an unprinted root meter from >=3 agreeing non-mrest voice-bars."""
+    if not doc.blocks:
+        return None
+    tl = build_timeline(doc)
+    dur_votes: dict[Fraction, int] = {}
+    matching_vls: dict[Fraction, list[tuple[VoiceLine, Frame]]] = {}
+    for frame in tl.frames:
+        blk = frame.block
+        if any(isinstance(o, TimeOption) for o in blk.options):
+            break
+        if blk.options:
+            continue
+        for vl in blk.voices:
+            if any(isinstance(e, MeasureRest | TimedReview) for e in vl.events):
+                continue
+            durs: list[Fraction] = []
+            ok = True
+            for ev in vl.events:
+                d_e = _item_duration_in_frame(ev, Fraction(1), frame)
+                if d_e is None:
+                    ok = False
+                    break
+                durs.append(d_e)
+            if not ok:
+                continue
+            tot = sum(durs, Fraction(0))
+            if tot > 0:
+                dur_votes[tot] = dur_votes.get(tot, 0) + 1
+                matching_vls.setdefault(tot, []).append((vl, frame))
+    if not dur_votes:
+        return None
+    best_d, best_cnt = max(dur_votes.items(), key=lambda kv: kv[1])
+    total_votes = sum(dur_votes.values())
+    cur_dur = Fraction(current_meter.numerator, current_meter.denominator)
+    runner_up = max(
+        (cnt for d_k, cnt in dur_votes.items() if d_k != best_d), default=0
+    )
+    if (
+        best_d not in _CONSENSUS_METER_DURS
+        or best_d == cur_dur
+        or best_cnt < 3  # noqa: PLR2004
+        or best_cnt * 2 <= total_votes
+        or best_cnt < 2 * runner_up
+        or best_cnt <= dur_votes.get(cur_dur, 0)
+    ):
+        return None
+    if best_d == Fraction(3, 8):
+        return Meter(3, 8)
+    if best_d == Fraction(1, 2):
+        return Meter(2, 4)
+    if best_d == Fraction(1, 1):
+        return Meter(4, 4)
+    if best_d == Fraction(9, 8):
+        return Meter(9, 8)
+
+    # Disambiguate 3/4 vs 6/8 (best_d == 3/4) or 6/4 vs 12/8 (best_d == 3/2)
+    comp_ev = 0
+    simp_ev = 0
+    for vl, frame in matching_vls[best_d]:
+        in_beam = False
+        b_dur = Fraction(0)
+        for ev in vl.events:
+            d_e = _item_duration_in_frame(ev, Fraction(1), frame) or Fraction(0)
+            if isinstance(ev, Tuplet) or not _is_non_grace_main_event(ev):
+                in_beam = False
+                continue
+            st = _main_seq_l1_beam_state(ev)
+            if st is BeamState.START:
+                in_beam = True
+                b_dur = d_e
+            elif st is BeamState.CONTINUE and in_beam:
+                b_dur += d_e
+            elif st is BeamState.END and in_beam:
+                b_dur += d_e
+                if b_dur == Fraction(3, 8):
+                    comp_ev += 1
+                elif b_dur in {Fraction(1, 4), Fraction(1, 2)}:
+                    simp_ev += 1
+                in_beam = False
+            else:
+                in_beam = False
+                if d_e == Fraction(3, 8):
+                    comp_ev += 1
+                elif d_e in {Fraction(1, 4), Fraction(1, 2)}:
+                    simp_ev += 1
+    if comp_ev == simp_ev:
+        return None
+    if best_d == Fraction(3, 4):
+        return Meter(6, 8) if comp_ev > simp_ev else Meter(3, 4)
+    return Meter(12, 8) if comp_ev > simp_ev else Meter(6, 4)
+
+
+def infer_consensus_system_meter(  # noqa: PLR0911
+    doc: SystemDocument,
+) -> SystemDocument | None:
+    """Restamp fresh-segment root meter when >=3 voice-bars agree cleanly."""
+    if not doc.blocks or doc.carry_in.offset != 0 or doc.carry_in.open:
+        return None
+    orig_diags = validate_document(doc)
+    if not any(d.code == "semantic/measure_fill" for d in orig_diags) or any(
+        d.code not in _PROVISIONAL_TUPLET_DIAG_CODES for d in orig_diags
+    ):
+        return None
+    new_meter = _infer_consensus_meter_from_doc(doc, doc.time)
+    if new_meter is None:
+        return None
+    cand = replace(doc, time=new_meter)
+    try:
+        cand = _renumber_local_relations(cand)
+    except TextScoreError, ValueError:
+        return None
+    c_diags = validate_document(cand)
+    if c_diags:
+        inf = infer_unique_implicit_tuplets(cand, ())
+        if inf is None:
+            return None
+        cand = inf
+    try:
+        reparsed = parse_document(write_document(cand))
+    except TextScoreError:
+        return None
+    if not isinstance(reparsed, SystemDocument) or validate_document(reparsed):
+        return None
+    return reparsed
+
+
+def _infer_consensus_meter_from_raw_blocks(
+    spine_blocks: Sequence[tuple[int, str, list[str]]],
+    spine_oc: frozenset[int],
+    hdr_doc: SystemDocument,
+) -> Meter | None:
+    """Parse individually syntactically valid raw bars to infer root meter."""
+    parsed_blks: list[MeasureBlock] = []
+    c1, c2 = hdr_doc.clefs
+    hdr_stub = (
+        "format: text-score/2\n"
+        f"key: {hdr_doc.key}\n"
+        "time: 16/1\n"
+        f"clefs: {_fmt_clef(c1)} {_fmt_clef(c2)}\n"
+        f"carry: {hdr_doc.carry.value}\n"
+        "page: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        f'"accidental_scope":"{hdr_doc.carry.value}","accidentals":[],"open":[]}}\n'
+    )
+    for idx_s, (orig_m, opt_s, body_s) in enumerate(spine_blocks):
+        if any(tok.startswith("time=") for tok in opt_s.split()):
+            break
+        if (
+            idx_s in spine_oc
+            or orig_m == 999999  # noqa: PLR2004
+            or opt_s
+            or not body_s
+        ):
+            continue
+        try:
+            b_doc = parse_document(
+                hdr_stub + "m 1\n" + "\n".join(body_s) + "\n"
+            )
+        except TextScoreError:
+            continue
+        if isinstance(b_doc, SystemDocument) and len(b_doc.blocks) == 1:
+            parsed_blks.append(
+                replace(b_doc.blocks[0], number=len(parsed_blks) + 1)
+            )
+    if not parsed_blks:
+        return None
+    probe_doc = replace(hdr_doc, blocks=tuple(parsed_blks))
+    return _infer_consensus_meter_from_doc(probe_doc, hdr_doc.time)
+
+
 def infer_unique_implicit_tuplets(  # noqa: C901, PLR0911, PLR0912
     doc: SystemDocument,
     prior_systems: Sequence[SystemDocument] = (),
@@ -1885,7 +2071,7 @@ def _parse_kept_measure_options(  # noqa: C901, PLR0912
     return (tuple(kept), eff_len) if eff_len > 0 else fallback
 
 
-def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
+def salvage_system_measures(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915
     candidate_texts: Sequence[str],
     segment_systems: Sequence[SystemDocument],
     *,
@@ -1928,6 +2114,15 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
     if not parsed_beams:
         return None
 
+    spine_trials: list[
+        tuple[
+            SystemDocument,
+            int,
+            list[tuple[int, str, list[str]]],
+            frozenset[int],
+            Mapping[int, int],
+        ]
+    ] = []
     for spine_idx, (hdr_lines, spine_blocks, spine_oc, spine_sc) in enumerate(
         parsed_beams
     ):
@@ -1942,16 +2137,56 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
             if segment_systems
             else (1 if expected_page_system == (1, 1) else spine_blocks[0][0])
         )
-        hdr_doc = _build_salvage_header_doc(
+        base_hdr_doc = _build_salvage_header_doc(
             hdr_lines,
             m_start,
             segment_systems,
             expected_page_system=expected_page_system,
             allow_self_header_restamp=allow_self_header_restamp,
         )
-        if hdr_doc is None:
+        if base_hdr_doc is None:
             continue
+        spine_trials.append(
+            (base_hdr_doc, spine_idx, spine_blocks, spine_oc, spine_sc)
+        )
+        if (
+            not segment_systems
+            and base_hdr_doc.carry_in.offset == 0
+            and not base_hdr_doc.carry_in.open
+        ):
+            alt_m = _infer_consensus_meter_from_raw_blocks(
+                spine_blocks, spine_oc, base_hdr_doc
+            )
+            if alt_m is not None:
+                spine_trials.append(
+                    (
+                        replace(base_hdr_doc, time=alt_m),
+                        spine_idx,
+                        spine_blocks,
+                        spine_oc,
+                        spine_sc,
+                    )
+                )
 
+    best_by_spine: dict[
+        int, tuple[tuple[int, int], SystemDocument, str, int]
+    ] = {}
+    for trial_pos, (
+        hdr_doc,
+        spine_idx,
+        spine_blocks,
+        spine_oc,
+        spine_sc,
+    ) in enumerate(spine_trials):
+        next_spine_idx = (
+            spine_trials[trial_pos + 1][1]
+            if trial_pos + 1 < len(spine_trials)
+            else -1
+        )
+        has_trunc_stub = bool(
+            spine_blocks and spine_blocks[-1][0] == 999999  # noqa: PLR2004
+        )
+        m_start = hdr_doc.carry_in.measure
         n_slots = len(spine_blocks)
         other_beams = [
             (b, oc_b, sc_b)
@@ -1962,6 +2197,7 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
         cur_doc: SystemDocument | None = None
         good_count = 0
+        pre_pin_good = 0
         last_slot_toks = 0
         failed_spine = False
         forced_review_slot: int | None = None
@@ -2217,21 +2453,35 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 and good_count >= 1
                 and forced_review_slot is None
                 and not any(_block_has_review_marker(b) for b in cur_doc.blocks)
-                and repaired_slots
+                and (repaired_slots or len(cur_doc.blocks) >= 2)  # noqa: PLR2004
             ):
-                forced_review_slot = repaired_slots[0]
+                pre_pin_good = good_count
+                forced_review_slot = (
+                    repaired_slots[0]
+                    if repaired_slots
+                    else len(cur_doc.blocks) - 1
+                )
                 continue
             break
 
         if failed_spine or cur_doc is None or good_count < 1:
+            if next_spine_idx != spine_idx and spine_idx in best_by_spine:
+                _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+                return w_doc, w_txt, w_toks
             continue
         try:
             cur_doc = _renumber_local_relations(cur_doc)
         except TextScoreError, ValueError:
+            if next_spine_idx != spine_idx and spine_idx in best_by_spine:
+                _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+                return w_doc, w_txt, w_toks
             continue
         if validate_document(cur_doc) or not any(
             _block_has_review_marker(b) for b in cur_doc.blocks
         ):
+            if next_spine_idx != spine_idx and spine_idx in best_by_spine:
+                _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+                return w_doc, w_txt, w_toks
             continue
 
         rebased = rebase_segment_to_origin((*segment_systems, cur_doc))
@@ -2247,6 +2497,9 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
         }:
             pruned_end = _prune_doc_open_right_edge(cur_doc)
             if pruned_end is None:
+                if next_spine_idx != spine_idx and spine_idx in best_by_spine:
+                    _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+                    return w_doc, w_txt, w_toks
                 continue
             rebased = rebase_segment_to_origin((*segment_systems, pruned_end))
             prefix = validate_system_prefix(
@@ -2259,11 +2512,25 @@ def salvage_system_measures(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 AssemblyStatus.SUCCESS,
                 AssemblyStatus.NEEDS_PERSON,
             }:
+                if next_spine_idx != spine_idx and spine_idx in best_by_spine:
+                    _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+                    return w_doc, w_txt, w_toks
                 continue
             cur_doc = pruned_end
             last_slot_toks = 0
         out_txt = write_document(cur_doc)
-        return cur_doc, out_txt, last_slot_toks
+        rank_score = (good_count, max(good_count, pre_pin_good))
+        prev_best = best_by_spine.get(spine_idx)
+        if prev_best is None or rank_score > prev_best[0]:
+            best_by_spine[spine_idx] = (
+                rank_score,
+                cur_doc,
+                out_txt,
+                last_slot_toks,
+            )
+        if next_spine_idx != spine_idx:
+            _, w_doc, w_txt, w_toks = best_by_spine[spine_idx]
+            return w_doc, w_txt, w_toks
     return None
 
 

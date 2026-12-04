@@ -1181,7 +1181,13 @@ category regression` as defined below and improved valid-system / L1
            level-1 beams) into `actual:normal{...}` whenever closed level-1 beam
            groups admit an exhaustive unique beat-aligned measure-fill solution
            (or unique prior-measure / interior companion-voice disambiguation),
-           and
+           restamps fresh-segment root `time:` headers (`segment_systems == ()`)
+           when `>= 3` option-free non-`mrest` voice-bars before any explicit
+           `time=` change agree by strict `> 50%` and `>= 2x`-runner-up
+           majority on a canonical meter (`3/8`, `2/4`, `3/4`, `4/4`, `6/8`,
+           `9/8`, `6/4`, `12/8`) with unambiguous compound-vs-simple grouping
+           (running up to `4` RAM/VRAM-bounded concurrent `unshare -rn` GPU
+           inference shards), and
            when a whole-system beam candidate still fails syntax or
            measure-duration validation on individual measures while `>= 1`
            sibling review-free measure in the same system validates cleanly

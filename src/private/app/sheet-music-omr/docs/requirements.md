@@ -659,7 +659,12 @@ compound-meter `2:3`, extending the `2..7`-eighth one-beat model in
 equal-unit level-1 beams) into `actual:normal{...}` when closed level-1 beam
 groups admit an exhaustive unique beat-aligned measure-fill solution (or unique
 prior-measure / interior companion-voice disambiguation) without guessed
-ambiguity, and
+ambiguity, restamps fresh-segment root `time:` headers (`segment_systems == ()`)
+when `>= 3` option-free non-`mrest` voice-bars before any explicit `time=`
+change agree by strict `> 50%` and `>= 2x`-runner-up majority on a canonical
+meter (`3/8`, `2/4`, `3/4`, `4/4`, `6/8`, `9/8`, `6/4`, `12/8`) with
+unambiguous compound-vs-simple grouping, executes RAM/VRAM-bounded multi-shard
+GPU inference (`<= 4` concurrent `unshare -rn` workers), and
 preserves valid measures within partially invalid system candidates while
 wrapping only remaining failed or ambiguous measures in `?(R)["cand1", ...]`
 timed review markers (`AssemblyStatus.NEEDS_PERSON`,

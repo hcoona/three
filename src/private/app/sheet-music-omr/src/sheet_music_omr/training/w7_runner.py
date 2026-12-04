@@ -27,6 +27,7 @@ from sheet_music_omr.edition import (
 )
 from sheet_music_omr.evaluation import stats, w5_detectors
 from sheet_music_omr.evaluation.alignment import (
+    atomic_write_text,
     check_no_symlink_under,
     venv_python_path,
 )
@@ -332,20 +333,29 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
     unit_count: int,
     worker_lock_fd: int,
     namespace_prefix: Sequence[str],
+    pre_reserved_quota_bytes: int | None = None,
+    cancel_event: Any = None,  # noqa: ANN401
 ) -> None:
     """Derive exact output cap after sizing ``job.json`` and pass lock FD."""
     scratch.mkdir(parents=True, exist_ok=True)
     probe_text = json.dumps({**job_cfg, "max_output_bytes": 10**12}, indent=2)
     probe_bytes = len((probe_text + "\n").encode("utf-8"))
-    max_out = write_budget.remaining_bytes - probe_bytes - 256
+    if pre_reserved_quota_bytes is not None:
+        max_out = pre_reserved_quota_bytes - probe_bytes - 256
+    else:
+        max_out = write_budget.remaining_bytes - probe_bytes - 256
     if max_out <= 0:
         msg = "W7 1 GB per-run write allowance exhausted before worker launch"
         raise StopConditionError(msg)
     full_cfg = {**job_cfg, "max_output_bytes": max_out}
     job_path = scratch / "heartbeat_job.json"
-    write_budget.write_text_atomic(
-        job_path, json.dumps(full_cfg, indent=2) + "\n", run_root
-    )
+    job_text = json.dumps(full_cfg, indent=2) + "\n"
+    job_bytes = len(job_text.encode("utf-8"))
+    if pre_reserved_quota_bytes is not None:
+        check_no_symlink_under(job_path, run_root)
+        atomic_write_text(job_path, job_text)
+    else:
+        write_budget.write_text_atomic(job_path, job_text, run_root)
     cmd = _worker_python_cmd(gpu_python, job_path, ("--heartbeat-stdout",))
     env = (
         os.environ
@@ -366,6 +376,7 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
         namespace_prefix=namespace_prefix,
         clean_scratch=False,
         pass_fds=(worker_lock_fd,),
+        cancel_event=cancel_event,
     )
     if outcome.returncode != 0 or outcome.completed_pages != unit_count:
         msg = (
@@ -375,7 +386,13 @@ def _run_w7_worker_budgeted(  # noqa: PLR0913
         )
         raise StopConditionError(msg)
     out_p = Path(str(full_cfg["output_json"]))
-    write_budget.charge(out_p.stat().st_size)
+    out_sz = out_p.stat().st_size
+    if pre_reserved_quota_bytes is not None:
+        write_budget.release_unused_reservation(
+            pre_reserved_quota_bytes, job_bytes + out_sz
+        )
+    else:
+        write_budget.charge(out_sz)
 
 
 def _reconstruct_w7_system_results(

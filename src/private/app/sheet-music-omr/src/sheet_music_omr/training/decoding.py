@@ -20,6 +20,7 @@ from sheet_music_omr.assembly import (
 )
 from sheet_music_omr.diagnostics import TextScoreError
 from sheet_music_omr.edition import (
+    infer_consensus_system_meter,
     infer_unique_implicit_tuplets,
     rebase_segment_to_origin,
     salvage_system_measures,
@@ -319,6 +320,8 @@ def _evaluate_beam(  # noqa: C901, PLR0911, PLR0913
             d.code == "semantic/measure_fill" for d in findings
         ):
             inferred = infer_unique_implicit_tuplets(document, prior_systems)
+            if inferred is None and not prior_systems:
+                inferred = infer_consensus_system_meter(document)
             if inferred is not None:
                 document = inferred
                 text = write_document(document)
@@ -791,6 +794,8 @@ def _evaluate_segment_beam(  # noqa: C901, PLR0911, PLR0912, PLR0913
             d.code == "semantic/measure_fill" for d in findings
         ):
             inferred = infer_unique_implicit_tuplets(document, segment_systems)
+            if inferred is None and not segment_systems:
+                inferred = infer_consensus_system_meter(document)
             if inferred is not None:
                 document = inferred
                 text = write_document(document)
@@ -840,6 +845,7 @@ def _decode_segment_step(  # noqa: PLR0913
     max_measure_tokens: int = MAX_MEASURE_TOKENS,
     max_system_tokens: int = MAX_SYSTEM_TOKENS,
     salvage_measures: bool = False,
+    infer_implicit_tuplets: bool | None = None,
 ) -> SystemDecodeResult:
     ranked = list(candidates)
     if any(not math.isfinite(c.raw_logprob) for c in ranked):
@@ -848,6 +854,11 @@ def _decode_segment_step(  # noqa: PLR0913
     top_ranked = sorted(ranked, key=lambda c: -c.raw_logprob)[:max_attempts]
     rejections: list[BeamRejection] = []
     salvage_pool: list[BeamCandidate] = []
+    eff_infer = (
+        salvage_measures
+        if infer_implicit_tuplets is None
+        else infer_implicit_tuplets
+    )
     for cand in top_ranked:
         eval_cand = _wrap_replay_candidate(cand) if salvage_measures else cand
         res = _evaluate_segment_beam(
@@ -859,7 +870,7 @@ def _decode_segment_step(  # noqa: PLR0913
             allow_self_header_restamp=allow_self_header_restamp,
             max_measure_tokens=max_measure_tokens,
             max_system_tokens=max_system_tokens,
-            infer_implicit_tuplets=salvage_measures,
+            infer_implicit_tuplets=eff_infer,
         )
         if isinstance(res, BeamRejection):
             rejections.append(res)
@@ -1012,6 +1023,7 @@ def _decode_piece_resumed(  # noqa: C901, PLR0912, PLR0915
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
                 salvage_measures=False,
+                infer_implicit_tuplets=salvage_measures,
             )
             remaining -= max(1, len(cands_1))
         if (res_try is None or not res_try.valid) and remaining > 0:
@@ -1030,6 +1042,7 @@ def _decode_piece_resumed(  # noqa: C901, PLR0912, PLR0915
                 max_measure_tokens=max_measure_tokens,
                 max_system_tokens=max_system_tokens,
                 salvage_measures=False,
+                infer_implicit_tuplets=salvage_measures,
             )
             if res_fb.valid or res_try is None:
                 prior_rejs = res_try.rejections if res_try is not None else ()

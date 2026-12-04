@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -18,6 +18,7 @@ from sheet_music_omr.training import (
     asset_locks,
     w7_ledgers,
     w8_ledgers,
+    w8_runner,
 )
 from sheet_music_omr.training import ledgers as base_ledgers
 from sheet_music_omr.training.copista_per_system import (
@@ -1897,6 +1898,25 @@ def test_clean_first_and_corroborated_salvage_flag_selection() -> None:
         (gid, corr_bar)
     }
 
+    # 3. Same-bar disagreement: clean+salvaged keeps exact clean delta (no +1),
+    #    whereas clean+clean corroboration receives +1
+    clean_2 = [stats.BlindDraftMeasure(gid, 1, 2, 0.2, salvaged_only=False)]
+    salv_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.8, salvaged_only=True)]
+    clean_5 = [stats.BlindDraftMeasure(gid, 1, 5, 0.3, salvaged_only=False)]
+    al_1 = {gid: {1}}
+    r_cs, _ = combine_two_reader_blind_measures(
+        clean_2, salv_5, primary_aligned=al_1, complement_aligned=al_1
+    )
+    r_sc, _ = combine_two_reader_blind_measures(
+        salv_5, clean_2, primary_aligned=al_1, complement_aligned=al_1
+    )
+    r_cc, _ = combine_two_reader_blind_measures(
+        clean_2, clean_5, primary_aligned=al_1, complement_aligned=al_1
+    )
+    assert r_cs[0].delta == 2  # noqa: PLR2004
+    assert r_sc[0].delta == 2  # noqa: PLR2004
+    assert r_cc[0].delta == 3  # noqa: PLR2004
+
 
 def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
     """Verify unique beamed tuplet inference, simile context, and 5-cap."""
@@ -2118,3 +2138,366 @@ def test_unique_implicit_tuplet_recovery_and_five_touch_cap() -> None:
         is_final_system=True,
         salvage_measures=True,
     ).valid
+
+
+def test_w8_arma_eval_reuse_and_crop_provenance(  # noqa: PLR0915
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify --reuse-arma-eval-dir accepts valid cache and rejects drift."""
+    dl = tmp_path / "downloads"
+    runs = tmp_path / "runs"
+    td = tmp_path / "td"
+    ckpt_a = tmp_path / "ckpt-a"
+    dl.mkdir()
+    runs.mkdir()
+    td.mkdir()
+    ckpt_a.mkdir()
+    (ckpt_a / "adapter.safetensors").write_bytes(b"weights-v1")
+
+    gid = "gold-07"
+    sample_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<score-partwise version="4.0"><part-list>'
+        '<score-part id="P1"><part-name>P</part-name></score-part>'
+        '</part-list><part id="P1"><measure number="1">'
+        "<attributes><divisions>1</divisions><key><fifths>0</fifths></key>"
+        "<time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves>"
+        '<clef number="1"><sign>G</sign><line>2</line></clef>'
+        '<clef number="2"><sign>F</sign><line>4</line></clef></attributes>'
+        "<note><pitch><step>C</step><octave>4</octave></pitch>"
+        "<duration>4</duration><voice>1</voice><type>whole</type>"
+        "<staff>1</staff></note><backup><duration>4</duration></backup>"
+        "<note><pitch><step>C</step><octave>3</octave></pitch>"
+        "<duration>4</duration><voice>5</voice><type>whole</type>"
+        "<staff>2</staff></note></measure></part></score-partwise>"
+    )
+    pm = {
+        "gold_id": gid,
+        "group": "G5",
+        "measure_count": 1,
+        "converged_aspects": ["pitch", "rhythm"],
+        "open_reading_masks": [],
+        "systems": [
+            {
+                "page_index": 1,
+                "system_index": 1,
+                "facsimile_box_px": [4.0, 4.0, 60.0, 30.0],
+                "ordinal_range": [1, 1],
+            }
+        ],
+    }
+    draft_xml = sample_xml.replace(
+        "<step>C</step><octave>4", "<step>D</step><octave>4"
+    )
+    (td / "gold" / gid).mkdir(parents=True)
+    (td / "gold" / gid / "draft.musicxml").write_text(draft_xml, "utf-8")
+    (td / "gold" / gid / "accepted.musicxml").write_text(sample_xml, "utf-8")
+    (td / "traindev-manifest.json").write_text(
+        json.dumps({"pieces": [pm]}), "utf-8"
+    )
+    digests = {
+        rel: hashlib.sha256((td / rel).read_bytes()).hexdigest()
+        for rel in (
+            "traindev-manifest.json",
+            f"gold/{gid}/draft.musicxml",
+            f"gold/{gid}/accepted.musicxml",
+        )
+    }
+
+    def fake_blind_inputs(*_a: object, **_kw: object) -> tuple[Any, ...]:
+        return ([(gid, 1, b"png")], {gid: draft_xml}, None)
+
+    def fake_extract(
+        _items: object, crops_dir: Path, wb: Any, run_root: Path
+    ) -> tuple[Any, ...]:
+        crops_dir.mkdir(parents=True, exist_ok=True)
+        cp = crops_dir / f"{gid}-p01-s01.png"
+        wb.write_bytes(cp, b"crop-bytes-1", run_root)
+        return (
+            {gid: {1: [(0, (4.0, 4.0, 60.0, 30.0))]}},
+            {gid: [(1, 1)]},
+            {gid: [(4.0, 4.0, 60.0, 30.0)]},
+            [
+                {
+                    "gold_id": gid,
+                    "expected_pages": [1],
+                    "crops": [
+                        {
+                            "page_index": 1,
+                            "page_system_index": 1,
+                            "crop_path": str(cp),
+                        }
+                    ],
+                }
+            ],
+        )
+
+    decode_calls = [0]
+
+    def fake_decode(**_kw: object) -> dict[str, list[Any]]:
+        decode_calls[0] += 1
+        return {
+            gid: [
+                w8_runner.SystemDecodeResult(
+                    valid=False, abstention_reason="parse_invalid"
+                )
+            ]
+        }
+
+    monkeypatch.setattr(
+        w8_ledgers, "verify_all_ten_w1_to_w7_ledgers", lambda *_a, **_k: {}
+    )
+    monkeypatch.setattr(
+        w8_runner, "_read_blind_traindev_inputs_only", fake_blind_inputs
+    )
+    monkeypatch.setattr(
+        w8_runner, "_extract_blind_crops_into_scratch", fake_extract
+    )
+    monkeypatch.setattr(w8_runner, "_decode_arm_across_folds", fake_decode)
+    monkeypatch.setattr(
+        w8_runner,
+        "open_verified_traindev_root",
+        lambda _p: base_ledgers.VerifiedTrainDevRoot(td, digests),
+    )
+    monkeypatch.setattr(
+        w8_runner, "_reconstruct_eval_piece_tables", lambda *_a, **_k: []
+    )
+
+    src_dir = runs / "w8-src"
+    src_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        src_dir,
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert decode_calls[0] == 1
+    assert isinstance(src_rep["arma_blind_crops_sha256"], str)
+
+    # 1. Exact reuse succeeds without calling _decode_arm_across_folds
+    reuse_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-reuse-ok",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        reuse_arma_eval_dir=src_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert decode_calls[0] == 1
+    assert (
+        reuse_rep["arma_blind_crops_sha256"]
+        == src_rep["arma_blind_crops_sha256"]
+    )
+
+    # 2. Decode-setting mismatch and checkpoint mismatch reject
+    with pytest.raises(StopConditionError, match="different settings"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-flag",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            salvage_measures=True,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+    other_ckpt = tmp_path / "ckpt-other"
+    other_ckpt.mkdir()
+    (other_ckpt / "adapter.safetensors").write_bytes(b"weights-v2")
+    with pytest.raises(StopConditionError, match="different settings"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-ckpt",
+            traindev_root=td,
+            arma_checkpoint=other_ckpt,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+    # 3. Legacy report (no arma_blind_crops_sha256) verifies via sidecar &
+    #    preserves None provenance; tampered sidecar bbox or raw hash rejects
+    leg_ev_p = src_dir / "report" / "w8-traindev-eval.json"
+    leg_ev = json.loads(leg_ev_p.read_text("utf-8"))
+    orig_crops_sha = leg_ev.pop("arma_blind_crops_sha256")
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    leg_rep = w8_runner.run_w8_traindev_eval(
+        dl,
+        runs / "w8-reuse-legacy",
+        traindev_root=td,
+        arma_checkpoint=ckpt_a,
+        reuse_arma_eval_dir=src_dir,
+        formal=False,
+        tiny_fixture=True,
+        namespace_prefix=(),
+    )
+    assert leg_rep["arma_blind_crops_sha256"] is None
+
+    leg_ev["arma_blind_crops_sha256"] = "0" * 64
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    with pytest.raises(StopConditionError, match="blind_crops_sha256 mismatch"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-digest",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+    leg_ev.pop("arma_blind_crops_sha256")
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    sc_p = src_dir / "logs" / "w7-sidecar.jsonl"
+    sc_orig = sc_p.read_text("utf-8")
+    sc_row = json.loads(sc_orig.splitlines()[0])
+    sc_row["page_system_bbox_px"] = [4, 4, 61, 30]
+    sc_p.write_text(json.dumps(sc_row) + "\n", "utf-8")
+    with pytest.raises(StopConditionError, match=r"w7-sidecar\.jsonl"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-bbox",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+    sc_p.write_text(sc_orig, "utf-8")
+    leg_ev["arma_blind_crops_sha256"] = orig_crops_sha
+    leg_ev["raw_system_predictions_sha256"] = "f" * 64
+    leg_ev_p.write_text(json.dumps(leg_ev), "utf-8")
+    with pytest.raises(StopConditionError, match="drifted"):
+        w8_runner.run_w8_traindev_eval(
+            dl,
+            runs / "w8-bad-raw",
+            traindev_root=td,
+            arma_checkpoint=ckpt_a,
+            reuse_arma_eval_dir=src_dir,
+            formal=False,
+            tiny_fixture=True,
+            namespace_prefix=(),
+        )
+
+
+def test_consensus_unprinted_meter_recovery_on_segment_roots() -> None:
+    """Verify unprinted 3/4, 6/8, 2/4, 3/8 root meter recovery & fail-closed."""
+    hdr44 = (
+        "format: text-score/2\nkey: -1\ntime: 4/4\n"
+        "clefs: G2 F4\ncarry: octave\npage: 1\nsystem: 1\n"
+        'carry-in: {"measure":1,"offset":"0","event_counts":{},'
+        '"accidental_scope":"octave","accidentals":[],"open":[]}\n'
+    )
+    # 1. Whole-system 3/4 recovery when interior crop emitted default time: 4/4
+    txt_34 = (
+        hdr44
+        + "m 1\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    r34 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert r34.valid
+    assert not r34.salvaged
+    assert "time: 3/4" in (r34.text or "")
+
+    # 2. Compound 6/8 disambiguated from 3/4 by dotted-quarter 3-eighth beams
+    txt_68 = (
+        hdr44
+        + "m 1\n1.1: C4/8[beam1=start,up] D4/8[beam1=continue,up]"
+        + " E4/8[beam1=end,up] F4/8[beam1=start,up] G4/8[beam1=continue,up]"
+        + " A4/8[beam1=end,up]\n2.1: C3/4.[up] G2/4.[up]\n"
+        + "m 2\n1.1: B4/4.[down] G4/4.[up]\n2.1: G2/4.[up] C3/4.[up]\n"
+    )
+    r68 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_68,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert r68.valid
+    assert "time: 6/8" in (r68.text or "")
+
+    # 3. Salvage fallback recovers 3/4 when 2 bars are 3/4 and 1 bar is broken
+    txt_salv34 = txt_34 + "m 3\n1.1: C4/8\n2.1: C3/4\n"
+    rs34 = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_salv34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert rs34.valid
+    assert rs34.salvaged
+    assert "time: 3/4" in (rs34.text or "")
+    assert "?(3/4)" in (rs34.text or "")
+
+    # 4. Non-root system (prior_systems non-empty) NEVER overrides carried meter
+    prior_doc = parse_document(
+        hdr44.replace("is_final", "") + "m 1\n1.1: C4/1\n2.1: C3/1\n"
+    )
+    assert isinstance(prior_doc, SystemDocument)
+    txt_nonroot = (
+        hdr44.replace("system: 1", "system: 2").replace(
+            '"measure":1', '"measure":2'
+        )
+        + "m 2\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 3\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    assert not decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_nonroot,))],
+        [prior_doc],
+        expected_page_system=(1, 2),
+        is_final_system=True,
+        salvage_measures=True,
+    ).valid
+
+    # 5. Bars after explicit time=3/4 do NOT vote on m 1 root meter
+    txt_post_time = (
+        hdr44
+        + "m 1\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2 time=3/4\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+        + "m 3\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F2/2.[up]\n"
+    )
+    res_pt = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_post_time,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_pt.salvaged
+    assert "time: 4/4" in (res_pt.text or "")
+
+    # 6. Salvage prefers consensus 3/4 (3 good bars) over 4/4 (1 good bar)
+    txt_prefer34 = (
+        hdr44
+        + "m 1\n1.1: C4/4[up] D4/4[up] E4/4[up]\n2.1: F3/2[down] C3/4[up]\n"
+        + "m 2\n1.1: F4/2[up] A4/4[up]\n2.1: F2/2.[up]\n"
+        + "m 3\n1.1: G4/2[up] E4/4[up]\n2.1: C3/2.[up]\n"
+        + "m 4\n1.1: C4/1\n2.1: C3/1\n"
+        + "m 5\n1.1: C4/8\n2.1: C3/8\n"
+    )
+    res_pref = decode_system_constrained(
+        [BeamCandidate(-0.5, (txt_prefer34,))],
+        [],
+        expected_page_system=(1, 1),
+        is_final_system=True,
+        salvage_measures=True,
+    )
+    assert res_pref.valid
+    assert res_pref.salvaged
+    assert "time: 3/4" in (res_pref.text or "")
