@@ -273,7 +273,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 uv run --locked --isolated --only-group dev -- uv run --isolated --no-project --python 3.12.11 `
   --with defusedxml==0.7.1 --with pymupdf==1.26.6 --with fonttools==4.60.1 --with html5lib==1.1 `
   --with playwright==1.56.0 --with jsonschema==4.25.1 --with PyYAML==6.0.2 --with tinycss2==1.4.0 `
-  -- pyrefly check $plugin
+  -- pyrefly check "$plugin/**/*.py"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 '''
 
