@@ -242,6 +242,18 @@ for required results and tool binding.
 
 ## Repository toolchain
 
+For ordinary GitHub Actions jobs, prefer setup actions maintained by GitHub or
+the tool's maintainers. Pass them the versions selected by committed repository
+configuration. Use runner-provided tools directly for steps that can work with
+the runner image's version, such as the Python script that reads committed tool
+versions before setup. When a setup action provides a tool, use that installation
+for the rest of the job.
+
+Use mise for tools without a suitable setup action and for workflows that need
+its environment selection or grouped provisioning, such as preparing the base and
+candidate checkouts or running a planned verification group. Existing release
+jobs use mise to install the exact tool versions passed from preparation.
+
 Install the tool versions recorded in `mise.lock` from the repository root:
 
 ```bash
