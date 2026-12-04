@@ -137,6 +137,57 @@ RSpec.describe "Configured engine cache" do
     expect(runner.commands.map(&:first)).to eq(["pdflatex"])
   end
 
+  it "rejects an explicit claim through a symlink to an automatic output parent" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    Dir.mkdir("images")
+    File.symlink("images", "linked-images")
+    explicit = pdf_block("xelatex", target: "../linked-images/#{stem}")
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError
+    ) { |error| expect(error.message).to include("linked-images/#{stem}.pdf", "hint:") }
+    expect(File.binread("images/#{stem}.pdf")).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  it "rejects a conflicting target after creating a missing directory through a symlink" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    Dir.mkdir("physical")
+    File.symlink("physical", "linked")
+    artifact_path = File.expand_path("physical/new/child/#{stem}.pdf")
+    explicit = pdf_block("xelatex", target: artifact_path)
+
+    expect(File).not_to exist("physical/new")
+    expect {
+      pdf_references([automatic, explicit].join("\n"), attributes: {"imagesoutdir" => "linked/new/child"})
+    }.to raise_error(Asciidoctor::Latexmath::TargetConflictError) { |error|
+      expect(error.message).to include("physical/new/child/#{stem}.pdf", "hint:")
+    }
+    expect(File.binread(artifact_path)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  it "materializes a cache hit at a leaf symlink before its referent changes" do
+    referent = pdf_block("pdflatex", target: "artifact")
+    expect(pdf_references(referent)).to eq(["images/artifact.pdf"])
+    File.symlink("artifact.pdf", "images/linked.pdf")
+    cached = pdf_block("pdflatex", target: "linked")
+    replacement = pdf_block("xelatex", target: "artifact")
+
+    references = pdf_references([cached, replacement].join("\n"))
+
+    expect(references).to eq(%w[images/linked.pdf images/artifact.pdf])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE pdflatex\n", "%PDF-FAKE xelatex\n"]
+    )
+    expect(File.symlink?(references.first)).to be(false)
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex xelatex])
+  end
+
   it "allows later claims after a failed automatic render produces only a placeholder" do
     automatic = pdf_block("pdflatex")
     calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})

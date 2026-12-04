@@ -34,6 +34,8 @@ The metadata format remains version 1. It records the key, content and preamble
 hashes, format, font size, configured engine command, PPI, entry type, tool
 presence, creation time, expected SHA256, and size. The configured command
 in metadata is diagnostic. The key uses the normalized configuration.
+PNG metadata records an integer PPI from 72 through 600. Other formats record
+`null` for PPI. Tool presence maps tool names to booleans.
 
 The renderer holds the per-key lock across lookup and storage. A hit requires
 readable metadata with the supported version, expected key and required fields,
@@ -41,8 +43,8 @@ and an artifact whose checksum matches. For storage, stage the artifact and
 metadata in their destination directory and replace the artifact before the
 metadata. A subsequent reader treats incomplete or mismatched pairs as misses.
 
-After a hit, reuse an existing target with the expected checksum. Restore a
-missing or mismatched target atomically from the cached artifact. On a miss,
+After a hit, reuse a regular target file with the expected checksum. Replace a
+missing target, symbolic link, or mismatched file atomically from the cached artifact. On a miss,
 FR-051 requires atomic replacement regardless of the previous target bytes.
 FR-010 and FR-040 protect the output paths claimed within one document before
 the renderer checks the file on disk.

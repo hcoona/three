@@ -9,6 +9,8 @@ require_relative "rendering/engine_command"
 module Asciidoctor
   module Latexmath
     class RenderRequest
+      PPI_RANGE = 72..600
+
       attr_reader :expression, :format, :engine, :engine_family, :engine_command, :preamble, :fontsize, :ppi, :timeout, :keep_artifacts,
         :nocache, :cachedir, :artifacts_dir, :tool_overrides, :content_hash, :preamble_hash, :fontsize_hash
 

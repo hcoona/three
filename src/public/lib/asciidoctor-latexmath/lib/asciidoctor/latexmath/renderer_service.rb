@@ -152,7 +152,8 @@ module Asciidoctor
         target_digest = cache_key.target_digest(default_ppi: AttributeResolver::DEFAULT_PPI) unless resolved.target_basename
         registry = conflict_registry_for(document_obj)
         paths = determine_target_paths(document_obj, resolved, cache_key, target_digest, registry)
-        claim = [paths.final_path, cache_key.digest, conflict_details(document_obj, expression, request)]
+        output_identity = PathUtils.output_identity(paths.final_path)
+        claim = [output_identity, cache_key.digest, conflict_details(document_obj, expression, request)]
         if target_digest
           registry.check_claim!(*claim, public_target: paths.public_target)
         else
@@ -224,7 +225,7 @@ module Asciidoctor
         relative_name = if target_digest
           basename = default_basename(document_obj, target_digest) do |candidate|
             candidate_path = PathUtils.expand_path("#{candidate}.#{extension}", output_root)
-            registry.available?(candidate_path, cache_key.digest)
+            registry.available?(PathUtils.output_identity(candidate_path), cache_key.digest)
           end
           "#{basename}.#{extension}"
         else
@@ -530,7 +531,8 @@ module Asciidoctor
       end
 
       def target_matches_cache?(target, entry)
-        File.file?(target) && entry.checksum == "sha256:#{Digest::SHA256.file(target).hexdigest}"
+        !File.symlink?(target) && File.file?(target) &&
+          entry.checksum == "sha256:#{Digest::SHA256.file(target).hexdigest}"
       rescue Errno::ENOENT
         false
       end

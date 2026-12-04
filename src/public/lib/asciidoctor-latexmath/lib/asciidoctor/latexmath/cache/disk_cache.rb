@@ -9,6 +9,8 @@ require "json"
 require "digest"
 require "time"
 
+require_relative "../render_request"
+
 module Asciidoctor
   module Latexmath
     module Cache
@@ -133,8 +135,15 @@ module Asciidoctor
           return false unless %w[pdf png svg].include?(metadata["format"]) && %w[block inline].include?(metadata["entry_type"])
 
           ppi, size, tool_presence = metadata.values_at("ppi", "size_bytes", "tool_presence")
-          (ppi.nil? || ppi.is_a?(Integer)) && size.is_a?(Integer) && size >= 0 &&
-            (tool_presence.nil? || tool_presence.is_a?(Hash))
+          metadata.key?("ppi") && valid_ppi?(metadata["format"], ppi) &&
+            size.is_a?(Integer) && size >= 0 && tool_presence.is_a?(Hash) &&
+            tool_presence.each_value.all? { |present| present == true || present == false }
+        end
+
+        def valid_ppi?(format, ppi)
+          return ppi.nil? unless format == "png"
+
+          ppi.is_a?(Integer) && RenderRequest::PPI_RANGE.cover?(ppi)
         end
 
         def valid_checksum?(artifact_path, checksum_field)

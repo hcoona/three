@@ -218,7 +218,7 @@ All generated images respect Asciidoctor's standard image directory rules. Use `
 
 Automatic filenames use a hash of the formula and render configuration. This gives distinct filenames to variants that use the same format with different preambles, engines, font sizes, or raster resolutions. Default-resolution outputs can share a stem across formats, which have distinct extensions. Use an explicit target if other documents need to link to a stable, caller-chosen filename.
 
-Within a document, a new automatic stem lengthens its hash prefix when its output path is already claimed by a different render. Explicit targets and published automatic stems raise a conflict if they would overwrite a different render in the same document.
+Within a document, a new automatic stem lengthens its hash prefix when its output path is already claimed by a different render. Explicit targets and published automatic stems raise a conflict if they would overwrite a different render in the same document. Directory aliases share the claim on the file they reference.
 
 ## Caching
 

@@ -81,4 +81,60 @@ RSpec.describe Asciidoctor::Latexmath::Cache::DiskCache do
       expect(disk_cache.fetch(digest)).to be_nil
     end
   end
+
+  context "with a matching artifact checksum" do
+    let(:metadata_path) { File.join(cache_root, digest, described_class::METADATA_FILENAME) }
+
+    before do
+      disk_cache.store(digest, cache_entry, source_path)
+    end
+
+    it "treats absent tool presence in v1 metadata as a cache miss" do
+      update_metadata { |metadata| metadata.delete("tool_presence") }
+
+      expect(disk_cache.fetch(digest)).to be_nil
+    end
+
+    {
+      "an absent PPI" => ->(metadata) { metadata.delete("ppi") },
+      "a null PPI" => ->(metadata) { metadata["ppi"] = nil },
+      "a PPI below the supported range" => ->(metadata) { metadata["ppi"] = 71 },
+      "a PPI above the supported range" => ->(metadata) { metadata["ppi"] = 601 }
+    }.each do |description, change_ppi|
+      it "treats v1 PNG metadata with #{description} as a cache miss" do
+        update_metadata do |metadata|
+          metadata["format"] = "png"
+          change_ppi.call(metadata)
+        end
+
+        expect(disk_cache.fetch(digest)).to be_nil
+      end
+    end
+
+    {72 => "the minimum", 600 => "the maximum"}.each do |ppi, description|
+      it "reuses a v1 PNG entry with #{description} supported PPI" do
+        update_metadata do |metadata|
+          metadata["format"] = "png"
+          metadata["ppi"] = ppi
+          metadata["tool_presence"] = {"pdftoppm" => true}
+        end
+
+        entry = disk_cache.fetch(digest)
+        expect(entry).to have_attributes(format: :png, ppi: ppi, tool_presence: {"pdftoppm" => true})
+        expect(File.binread(entry.final_path)).to eq("artifact-body")
+      end
+    end
+
+    it "reuses a v1 SVG entry with null PPI and empty tool presence" do
+      entry = disk_cache.fetch(digest)
+      expect(entry).to have_attributes(format: :svg, ppi: nil, tool_presence: {})
+      expect(File.binread(entry.final_path)).to eq("artifact-body")
+    end
+
+    def update_metadata
+      metadata = JSON.parse(File.read(metadata_path))
+      yield metadata
+      File.write(metadata_path, JSON.generate(metadata))
+    end
+  end
 end
