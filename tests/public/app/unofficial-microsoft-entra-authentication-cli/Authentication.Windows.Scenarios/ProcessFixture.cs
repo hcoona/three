@@ -557,7 +557,7 @@ internal sealed partial class ProcessFixture : IDisposable
             "src",
             "public",
             "app",
-            "azureauth-unofficial",
+            "unofficial-microsoft-entra-authentication-cli",
             "Authentication.Cli",
             "bin",
             configuration.Name,
