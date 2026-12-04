@@ -68,20 +68,27 @@ Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`. Invoke
 read and receive ordinary session or cache updates. No account addition, sign-out,
 consent change, cache clearing or downstream resource call is allowed. Stop immediately
 on any unexpected interactive surface, timeout or unexpected state effect; terminate
-and reap the process tree without launching a replacement. An attending owner observes
-the Windows desktop during the call; stop on any unexpected prompt they report. This
-does not establish that all possible broker UI is automatically observable.
+and reap the process tree without launching a replacement. During the call, a Windows
+launcher polls visible top-level windows belonging to the CLI process at one-second
+intervals, without reading window text or interacting with controls. On a visible owned
+window it terminates and reaps the CLI process tree and records only the fixed stop
+category. Broker-owned windows in other processes may not be detected; absence of all
+interactive UI remains unverified. Human interaction, if reported, also stops the call.
 
 The Windows-native launcher concurrently drains stdout and stderr into separate buffers
 of at most 64 KiB each. On overflow it kills and reaps its own process tree, discards both
 buffers, and reports only `output_overflow`. On timeout it does the same and reports
 only `timeout`. It parses JSON locally and prints or retains only the exit code,
-schema-enumerated result status/reason and booleans for expected fields. Unrecognized
-values become `unrecognized`; no raw exception or process output is printed. The
+the schema-enumerated `outcome`, whether `reason` equals `interaction_required`, and
+booleans for expected fields. Unrecognized outcomes become `unrecognized`; the raw
+`reason` and all other values are never emitted. No raw
+exception or process output is printed. The
 launcher must first be exercised with synthetic success, overflow and timeout cases.
-Never print, persist, transmit, or place in shell history
-or logs the UPN, raw stdout/stderr, broker diagnostics, access token, account identifiers,
-or credentials. Treat successful silent acquisition and typed interaction-required as
+Pass the locally resolved UPN in memory as the required CLI argument; it can be visible
+to same-user process inspection during the call. Never print, persist, publicly disclose,
+or place in shell history or logs the UPN, raw stdout/stderr, broker diagnostics, access
+token, account identifiers, or credentials. Do not transmit those values except as
+required by the authentication protocol. Treat successful silent acquisition and typed interaction-required as
 observations with different outcomes; do not infer account or service support from either.
 Do not decode a token or send it to a resource. Unknown broker and account state limits
 interpretation.
