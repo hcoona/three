@@ -7,6 +7,9 @@ records do not create a separate work-authorization or governance system.
 
 - [Rendering and quality contract](architecture/rendering-and-quality-contract.md):
   retained product constraints and interface/test gates, including P1–P5.
+- [Rendering design models](architecture/render-models.md) cover render
+  decisions, cache publication, and the final artifact referenced by the document.
+  They exercise the accepted cache policy and retain the earlier counterexamples.
 - [Requirements](../specs/001-asciidoctor-latexmath-asciidoctor/spec.md):
   imported requirements, clarifications, scenarios and permanent local IDs;
   their declared evidence level is unchanged.

@@ -148,10 +148,9 @@ module Asciidoctor
         )
         request = resolved.render_request
 
-        paths = determine_target_paths(document_obj, resolved, request)
-        ensure_directory(File.dirname(paths.final_path))
-
         cache_key = build_cache_key(request, expression)
+        paths = determine_target_paths(document_obj, resolved, request, cache_key)
+        ensure_directory(File.dirname(paths.final_path))
 
         if resolved.target_basename
           registry = conflict_registry_for(document_obj)
@@ -215,9 +214,9 @@ module Asciidoctor
         nil
       end
 
-      def determine_target_paths(document_obj, resolved, request)
+      def determine_target_paths(document_obj, resolved, request, cache_key)
         extension = extension_for(request.format)
-        relative_name = compute_relative_target(document_obj, resolved.target_basename, request.content_hash, extension)
+        relative_name = compute_relative_target(document_obj, resolved.target_basename, cache_key, extension)
         relative_name = PathUtils.normalize_separators(relative_name)
 
         output_root = resolve_output_root(document_obj)
@@ -233,14 +232,15 @@ module Asciidoctor
         )
       end
 
-      def compute_relative_target(document_obj, target, content_hash, extension)
+      def compute_relative_target(document_obj, target, cache_key, extension)
         normalized_target = if target && !target.to_s.empty?
           PathUtils.normalize_separators(target)
         end
 
         return append_or_adjust_extension(normalized_target, extension) if normalized_target && !normalized_target.empty?
 
-        "#{default_basename(document_obj, content_hash)}.#{extension}"
+        target_digest = cache_key.target_digest(default_ppi: AttributeResolver::DEFAULT_PPI)
+        "#{default_basename(document_obj, target_digest)}.#{extension}"
       end
 
       def append_or_adjust_extension(target, extension)
@@ -269,7 +269,7 @@ module Asciidoctor
         start = monotonic_time
 
         generate_artifact(request, paths.basename, raw_attrs) do |output_path, artifact_dir, _tool_presence|
-          copy_to_target(output_path, paths.final_path, overwrite: true)
+          copy_to_target(output_path, paths.final_path)
           persist_artifacts(request, artifact_dir, success: true)
         end
 
@@ -282,24 +282,24 @@ module Asciidoctor
 
       def render_with_cache(document_obj, request, expression, paths, resolved, cache_key)
         disk_cache = Cache::DiskCache.new(request.cachedir)
-        artifact_path = nil
-        cache_hit = false
+        cache_entry = nil
         hit_start = nil
 
-        disk_cache.with_lock(cache_key.digest) do
+        artifact_path = disk_cache.with_lock(cache_key.digest) do
           cache_entry = disk_cache.fetch(cache_key.digest)
           if cache_entry
-            cache_hit = true
             hit_start = monotonic_time
-            artifact_path = cache_entry.final_path
+            cache_entry.final_path
           else
-            artifact_path = render_and_store(document_obj, request, paths.basename, cache_key, disk_cache, resolved.raw_attributes, expression)
+            render_and_store(document_obj, request, paths.basename, cache_key, disk_cache, resolved.raw_attributes, expression)
           end
         end
 
-        copy_to_target(artifact_path, paths.final_path, overwrite: !cache_hit || !File.exist?(paths.final_path))
+        unless cache_entry && target_matches_cache?(paths.final_path, cache_entry)
+          copy_to_target(artifact_path, paths.final_path)
+        end
 
-        if cache_hit
+        if cache_entry
           duration_ms = elapsed_ms(hit_start)
           record_cache_hit(document_obj, duration_ms)
           maybe_log_large_formula(request, expression, duration_ms)
@@ -528,15 +528,21 @@ module Asciidoctor
         request&.expression&.content || ""
       end
 
-      def copy_to_target(source, destination, overwrite: true)
-        return destination if !overwrite && File.exist?(destination)
+      def target_matches_cache?(target, entry)
+        File.file?(target) && entry.checksum == "sha256:#{Digest::SHA256.file(target).hexdigest}"
+      rescue Errno::ENOENT
+        false
+      end
 
+      def copy_to_target(source, destination)
         dir = File.dirname(destination)
         FileUtils.mkdir_p(dir)
         temp = File.join(dir, ".#{File.basename(destination)}.tmp-#{Process.pid}-#{Thread.current.object_id}")
         FileUtils.cp(source, temp)
-        FileUtils.mv(temp, destination)
+        File.rename(temp, destination)
         destination
+      ensure
+        FileUtils.rm_f(temp) if temp
       end
 
       def resolve_output_root(document_obj)
@@ -580,7 +586,9 @@ module Asciidoctor
           preamble_hash: request.preamble_hash,
           fontsize_hash: request.fontsize_hash,
           ppi: request.ppi || "-",
-          entry_type: expression.entry_type
+          entry_type: expression.entry_type,
+          engine_family: request.engine_family,
+          engine_arguments: request.engine_command.cache_arguments
         )
       end
 
@@ -601,12 +609,12 @@ module Asciidoctor
         PathUtils.expand_path(path, base_dir)
       end
 
-      def default_basename(document_obj, content_hash)
+      def default_basename(document_obj, target_digest)
         registry = auto_basename_registry_for(document_obj)
-        existing = registry[:by_hash][content_hash]
+        existing = registry[:by_hash][target_digest]
         return existing if existing
 
-        allocate_auto_basename(registry, content_hash)
+        allocate_auto_basename(registry, target_digest)
       end
 
       def auto_basename_registry_for(document_obj)
@@ -619,20 +627,20 @@ module Asciidoctor
         registry
       end
 
-      def allocate_auto_basename(registry, content_hash)
+      def allocate_auto_basename(registry, target_digest)
         previous_candidate = nil
 
         AUTO_BASENAME_LENGTHS.each do |length|
-          candidate = build_autogenerated_basename(content_hash, length)
+          candidate = build_autogenerated_basename(target_digest, length)
           owner = registry[:by_name][candidate]
 
           if owner.nil?
-            registry[:by_hash][content_hash] = candidate
-            registry[:by_name][candidate] = content_hash
+            registry[:by_hash][target_digest] = candidate
+            registry[:by_name][candidate] = target_digest
             log_collision_upgrade(previous_candidate, candidate)
             return candidate
-          elsif owner == content_hash
-            registry[:by_hash][content_hash] = candidate
+          elsif owner == target_digest
+            registry[:by_hash][target_digest] = candidate
             return candidate
           else
             previous_candidate = candidate
@@ -640,11 +648,11 @@ module Asciidoctor
           end
         end
 
-        raise TargetConflictError, hash_collision_error_message(content_hash, previous_candidate)
+        raise TargetConflictError, hash_collision_error_message(target_digest, previous_candidate)
       end
 
-      def build_autogenerated_basename(content_hash, length)
-        suffix = content_hash[0, length]
+      def build_autogenerated_basename(target_digest, length)
+        suffix = target_digest[0, length]
         "#{DEFAULT_BASENAME_PREFIX}#{suffix}"
       end
 
@@ -656,8 +664,8 @@ module Asciidoctor
         end
       end
 
-      def hash_collision_error_message(content_hash, previous_candidate)
-        base_message = "autogenerated target basename collision for content hash #{content_hash}"
+      def hash_collision_error_message(target_digest, previous_candidate)
+        base_message = "autogenerated target basename collision for render identity #{target_digest}"
         suggestion = "assign an explicit target attribute to disambiguate the rendered math block"
         if previous_candidate
           "#{base_message}; attempted #{previous_candidate} and exhausted #{AUTO_BASENAME_LENGTHS.join("/")}-character prefixes—#{suggestion}"

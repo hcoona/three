@@ -1,81 +1,60 @@
-# Contract: Cache Key & Disk Cache
+# Cache Key and Disk Cache
 
-## Purpose
-Guarantee deterministic reuse of previously rendered artifacts when and only when all semantically relevant inputs are unchanged.
+## Render identity and disk key
 
-## Key Composition (Ordered Fields)
-1. ext_version (extension version)
-2. content_hash (SHA256 of normalized LaTeX source per Normalization-E)
-3. format (svg|pdf|png)
-4. preamble_hash (SHA256 of effective preamble text or '-')
-5. ppi (png only else '-')
-6. entry_type (block|inline)
+FR-011 defines which requests can reuse a render. The render digest is SHA256
+of a JSON array with the following fields in order.
 
-Excluded (by spec FR-011): engine name, converter tool name, any tool / engine version, pipeline signature digest (概念合并), timeout, artifacts dir, cachedir path.
+1. Content hash under Normalization-E
+2. Output format
+3. Effective preamble hash
+4. Font-size hash
+5. PNG PPI, or `-` for other formats
+6. Entry type (`block` or `inline`)
+7. Selected engine family
+8. Effective engine tokens encoded as an array beginning with `argv`
 
-Hash Function: `SHA256(fields.join("\n"))` — stable join with newline separator; no trailing newline.
+The tokens identify the configured executable and ordered arguments after
+normalization, including any explicit executable path. The renderer appends
+its generated input file and output directory after forming this identity.
+Installed versions, converter identity, timeout, and cache or output locations
+are outside this projection. The disk key is the SHA256 of the lines
+`latexmath-cache-v2`, the extension version, and the render digest, joined
+without a trailing newline.
 
-## API
-```ruby
-class CacheKey
-  FIELDS_ORDER = %i[ext_version content_hash format preamble_hash ppi entry_type].freeze
-  def initialize(ext_version:, content_hash:, format:, preamble_hash:, ppi:, entry_type:); end
-  def digest; end # => hex string
-end
+Automatic stems use FR-010's target digest. The ordered JSON fields are content
+hash, preamble hash, font-size hash, entry type, engine family, effective engine
+tokens, and target PPI. Default PNG resolution and non-PNG outputs use `-` for
+target PPI. The output extension differentiates the formats.
 
-class DiskCache
-  # @return [CacheEntry,nil]
-  def fetch(key_digest); end
-  # Atomically store cache entry + artifact copy
-  def store(key_digest, cache_entry, source_file); end
-  # Advisory lock for expensive renders
-  def with_lock(key_digest); yield; end
-end
-```
+## Lookup and publication
 
-## CacheEntry Serialization
-`metadata.json` structure:
-```json
-{
-  "version": 1,
-  "key": "<digest>",
-  "format": "svg",
-  "engine": "pdflatex", // stored for diagnostics only (not part of key)
-  "content_hash": "...",
-  "preamble_hash": "...",
-  "ppi": 300,
-  "entry_type": "block",
-  "tool_presence": {"pdflatex": true, "dvisvgm": false},
-  "created_at": "2025-10-02T12:34:56Z",
-  "checksum": "sha256:...",
-  "size_bytes": 1234
-}
-```
+The key identifies a directory containing an artifact and `metadata.json`.
+The metadata format remains version 1. It records the key, content and preamble
+hashes, format, font size, configured engine command, PPI, entry type, tool
+presence, creation time, expected SHA256, and size. The configured command
+in metadata is diagnostic. The key uses the normalized configuration.
 
-## Atomic Write Protocol
-1. Render to temp path: `<cachedir>/tmp-<pid>-<rand>.out`.
-2. Verify checksum.
-3. Write `metadata.json.tmp`.
-4. `File.rename(temp, final)`; `File.rename(metadata.tmp, metadata)`.
-5. If conflict (file exists): discard temp (another process won race) after verifying identical checksum.
+The renderer holds the per-key lock across lookup and storage. A hit requires
+readable metadata and an artifact whose checksum matches. For storage, stage the
+artifact and metadata in their destination directory and replace the artifact
+before the metadata. A subsequent reader treats incomplete or mismatched pairs
+as misses.
 
-## Conflict Handling
-- If same explicit target basename chosen for differing signatures, raise `TargetConflictError` (integration with ConflictRegistry) BEFORE storing.
+After a hit, reuse an existing target with the expected checksum. Restore a
+missing or mismatched target atomically from the cached artifact. On a miss,
+FR-051 requires atomic replacement regardless of the previous target bytes.
+FR-040 protects explicit names from conflicting configurations within one
+document.
 
-## Tests
-| Spec | Purpose |
-|------|---------|
-| `spec/cache/key_uniqueness_spec.rb` | Changing any included field modifies digest |
-| `spec/cache/hit_miss_spec.rb` | Hit path bypasses renderer execution (stub) |
-| `spec/cache/concurrency_spec.rb` | Simulated parallel store leads to single final file |
-| `spec/cache/corruption_spec.rb` | Corrupted checksum triggers re-render |
-| `spec/cache/engine_switch_stability_spec.rb` | Switching engine/tool does NOT alter digest |
+## Compatibility and verification
 
-## Non-Goals
-- Eviction policies (TTL / size) – deferred (FR-039)
-- Cross-version migration tooling – future
-- Recording tool / engine versions (I2)
+Legacy engine-agnostic keys are cold misses under the new disk key. Old cache
+entries remain available for explicit cleanup under FR-039. Switching installed
+versions without changing the configured invocation can reuse an entry. Use
+a separate cache directory or clear the cache when an installed-tool upgrade
+requires a fresh render.
 
-## Migration Note (I5)
-`pipeline_signature_digest` & `tool_versions` removed before implementation (no stored historical data). If upgrading from a prototype storing these, legacy cache entries simply become cold misses.
-
+The [RSpec cache contract](../../../spec/cache/cache_key_contract_spec.rb) and
+[rendering models](../../../docs/architecture/render-models.md) exercise identity,
+reuse, and publication.
