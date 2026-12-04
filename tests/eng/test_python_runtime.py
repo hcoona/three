@@ -301,10 +301,12 @@ def test_ci_setup_actions_consume_committed_versions(tmp_path, name, actions):
         for key, value in output_values(output).items()
     }
     for action, tool in actions:
-        (step,) = action_steps(job, action)
+        steps = action_steps(job, action)
+        assert steps, f"{name} is missing {action}"
         (version,) = {entry["version"] for entry in locked_tools[tool]}
-        value = step["with"][SETUP_VERSION_INPUTS[action]]
-        assert resolve(value, bindings) == version
+        for step in steps:
+            value = step["with"][SETUP_VERSION_INPUTS[action]]
+            assert resolve(value, bindings) == version
 
 
 def _read_scope_provider(cwd, output):
