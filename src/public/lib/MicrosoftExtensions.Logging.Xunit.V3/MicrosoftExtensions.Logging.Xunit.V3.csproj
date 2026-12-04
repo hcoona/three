@@ -11,6 +11,9 @@
     <PackageDescription>xUnit v3 integration for Microsoft.Extensions.Logging. Provides a logger provider and AddXunit registration that forward log messages to Xunit.ITestOutputHelper.</PackageDescription>
     <PackageTags>logging xunit testing microsoft-extensions test-output debugging</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- Keep package timestamps stable unless the caller supplies an explicit epoch. -->
+    <DeterministicTimestamp Condition="'$(Deterministic)' == 'true' and '$(DeterministicTimestamp)' == '' and '$(SOURCE_DATE_EPOCH)' != ''">$(SOURCE_DATE_EPOCH)</DeterministicTimestamp>
+    <DeterministicTimestamp Condition="'$(Deterministic)' == 'true' and '$(DeterministicTimestamp)' == ''">315532800</DeterministicTimestamp>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
