@@ -2949,8 +2949,8 @@ class _Score:
         self, carry: CarryMode
     ) -> AssembledScore | tuple[MusicXmlDiagnostic, ...]:
         labels = {label: label for label in range(1, self._labels() + 1)}
-        for _ in range(_RELABEL_ROUNDS):
-            document, expected = self.build(carry, labels)
+        document, expected = self.build(carry, labels)
+        for _ in range(_RELABEL_ROUNDS - 1):
             order = _label_order(document)
             if all(order.get(label, label) == label for label in order):
                 break
@@ -2958,6 +2958,7 @@ class _Score:
                 temporary: order.get(label, label)
                 for temporary, label in labels.items()
             }
+            document, expected = self.build(carry, labels)
         text = write_document(document)
         try:
             parsed = parse_document(decode_source(text.encode("utf-8")))
