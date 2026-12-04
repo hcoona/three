@@ -123,3 +123,54 @@ project evidence record. Do not publish an archive or dispatch a release workflo
 Remove the Wave entry only after evidence and any deviation disposition are accepted;
 retain the installed files and backup, and do not claim that local rollback reverses
 broker or service state changes.
+
+## Results: 2026-12-04
+
+This single owner-host campaign used the protocol accepted at commit
+`c9004b67e392d1e2da4cf5b20e8166f7f27c1643` and the artifact grant accepted at
+`6de3b448bfd193377fb4700f22d3236d3b51f588`. No earlier starts were consumed under
+this campaign. The source commit, SDK and retained CI artifact are those pinned above;
+the archive checksum matched. MSAL and Broker were `4.92.0` and NativeInterop was
+`0.20.7`. The host reported Windows version `10.0.26300.0`, x64, with an active
+Windows session. The caller and CLI were native Windows processes, orchestrated from
+WSL; this is not a WSL acquisition or Linux broker test.
+
+One installation replacement completed in 1,426 ms. All eight installed files matched
+the archive inventory, and the prior installation matched its recorded inventory in the
+retained sibling backup. Installed file SHA-256 values were:
+
+| File                                     | SHA-256                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------ |
+| `azureauth-unofficial.exe`               | `a228b7c4d15e088a5fbd07be72043d42b3637b7840e33b411b2a0a1e6c543f38` |
+| `msalruntime.dll`                        | `8e915c71452c0676b84178ca55b64c875e21dba1fdca425b42e8131fd1ca2ed3` |
+| `profiles/visual-studio-legacy-wam.json` | `b7b26fb3bcedeca62087dc3818e858dd9184ca37dbc9eb0abcbd310a839a2c75` |
+| `COPYING`                                | `3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986` |
+| `COPYING.LESSER`                         | `e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118` |
+| `LGPL-3.0-linking-exception.txt`         | `ba8baef109f934bf1832b45a75a22f2737bcccdac1211745c2bdcda9499e8a37` |
+| `README.md`                              | `2c084366940dd6c3dc49ea4ea7713809c0960661420577351e7e3c678a59c45b` |
+| `THIRD-PARTY-NOTICES.txt`                | `8bc2f4ff5e768489369aa49f1466cfd3af121aa775cb4d00f401578e91663777` |
+
+The single allowed `--version`, `--help` and malformed-request starts each passed in
+1,724 ms, 1,074 ms and 1,067 ms respectively. The malformed request returned the
+expected typed failure without invoking a real account. One allowed non-interactive
+work-account call completed in 4,069 ms with exit 0 and a schema-valid `success` result.
+In-memory checks confirmed silent interaction, an account match to the owner-confirmed
+Windows UPN, a nonzero tenant with matching canonical authority, an unexpired result and
+presence of an access token. The token, account identifier and raw process output were
+not retained or published. No token was sent to a downstream resource.
+
+CLI-owned window and process checks observed no stop condition at their sampling points;
+short-lived child processes and windows owned by a separate broker process remain outside
+that observation. No broader absence-of-UI claim is made. Existing broker and account
+state was not reset; ordinary provider session/cache updates were allowed and their
+contents were not inspected. The existing-state result does not establish fresh-state,
+other-account, platform-support, or general service claims. The reviewed `.default`
+profile's resource association was not independently proven by this call.
+
+The artifact's Entra preparation test passed, but its overall CI job and run failed in
+an unrelated ImageOcclusionEditor preparation test; this campaign does not recast the
+run as successful. All ten registry recheck entries were evaluated for applicability:
+no listed decision, release, WSL-caller, browser, or Linux-broker trigger fired. One
+installation and each allowed process start were consumed; no authentication attempts
+remain. The new installation, backup and sanitized local ledger are retained; normal
+broker state is not rolled back.
