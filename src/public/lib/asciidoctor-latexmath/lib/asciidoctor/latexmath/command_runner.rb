@@ -45,6 +45,34 @@ module Asciidoctor
         end
       end
 
+      class TimeoutBudget
+        def initialize(timeout)
+          @timeout = timeout
+        end
+
+        def within_remaining
+          now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          @started_at ||= now
+          @deadline ||= @started_at + @timeout
+
+          result = yield remaining_at(now)
+          remaining_at(Process.clock_gettime(Process::CLOCK_MONOTONIC))
+          result
+        rescue RenderTimeoutError => error
+          elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - @started_at
+          raise RenderTimeoutError, "#{error.message} (timeout=1 elapsed=#{elapsed.round(3)}s remaining=0)"
+        end
+
+        private
+
+        def remaining_at(now)
+          remaining = @deadline - now
+          raise RenderTimeoutError, "execution timed out" unless remaining.positive?
+
+          remaining
+        end
+      end
+
       class SystemRunner
         DEFAULT_WAIT_INTERVAL = 0.05
         KILL_GRACE_SECONDS = 2.0
@@ -53,14 +81,14 @@ module Asciidoctor
           raise ArgumentError, "timeout must be positive" unless timeout&.positive?
 
           start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          deadline = start_time + timeout
           stdout_read, stdout_write = IO.pipe
           stderr_read, stderr_write = IO.pipe
 
           spawn_options = {
             chdir: chdir,
             out: stdout_write,
-            err: stderr_write,
-            pgroup: true
+            err: stderr_write
           }
 
           pid = Process.spawn(env, *command, spawn_options)
@@ -70,53 +98,62 @@ module Asciidoctor
           stdout_thread = Thread.new { stdout_read.read }
           stderr_thread = Thread.new { stderr_read.read }
 
-          wait_with_timeout(pid, timeout)
+          status = wait_for_child(pid, deadline)
+          raise RenderTimeoutError unless status
 
-          exit_status = $?.exitstatus
-          stdout_output = stdout_thread.value
-          stderr_output = stderr_thread.value
+          stdout_output = read_output(stdout_thread, deadline)
+          stderr_output = read_output(stderr_thread, deadline)
           duration = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time
 
-          Result.new(stdout: stdout_output, stderr: stderr_output, exit_status: exit_status, duration: duration)
+          Result.new(stdout: stdout_output, stderr: stderr_output, exit_status: status.exitstatus, duration: duration)
+        rescue RenderTimeoutError
+          terminate_child(pid) if pid && !status
+          raise RenderTimeoutError, "command timed out after #{timeout}s"
         rescue Errno::ENOENT => error
           raise StageFailureError, "Executable not found: #{error.message.split.last}"
         ensure
-          stdout_read&.close unless stdout_read&.closed?
-          stderr_read&.close unless stderr_read&.closed?
+          stdout_thread&.kill
+          stderr_thread&.kill
+          [stdout_read, stdout_write, stderr_read, stderr_write].compact.each { |pipe| pipe.close unless pipe.closed? }
         end
 
         private
 
-        def wait_with_timeout(pid, timeout)
-          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-
+        def wait_for_child(pid, deadline)
           loop do
-            result = Process.wait(pid, Process::WNOHANG)
-            return result if result
+            result = Process.waitpid2(pid, Process::WNOHANG)
+            return result.last if result
 
-            if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
-              terminate_process_group(pid)
-              raise RenderTimeoutError, "command timed out after #{timeout}s"
-            end
+            remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            return nil unless remaining.positive?
 
-            sleep(DEFAULT_WAIT_INTERVAL)
+            sleep([DEFAULT_WAIT_INTERVAL, remaining].min)
           end
         end
 
-        def terminate_process_group(pid)
-          Process.kill("TERM", -pid)
-          grace_deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + KILL_GRACE_SECONDS
+        def read_output(thread, deadline)
+          raise RenderTimeoutError unless thread.join(remaining_time(deadline))
 
-          loop do
-            result = Process.wait(pid, Process::WNOHANG)
-            return result if result
+          thread.value
+        end
 
-            break if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= grace_deadline
+        def remaining_time(deadline)
+          remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          raise RenderTimeoutError unless remaining.positive?
 
-            sleep(DEFAULT_WAIT_INTERVAL)
+          remaining
+        end
+
+        def terminate_child(pid)
+          return if Process.wait(pid, Process::WNOHANG)
+
+          unless Gem.win_platform?
+            Process.kill("TERM", pid)
+            grace_deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + KILL_GRACE_SECONDS
+            return if wait_for_child(pid, grace_deadline)
           end
 
-          Process.kill("KILL", -pid)
+          Process.kill("KILL", pid)
           Process.wait(pid)
         rescue Errno::ESRCH, Errno::ECHILD
         end

@@ -67,15 +67,20 @@ become a successful check. Apply project quality requirements to pending results
 a universal extra quality policy is not introduced here.
 
 The registered `ruby/project-rspec-v1` check invokes that whole native RSpec
-recipe and is required by the `ruby/rspec-v1` preset. Latexmath adopts the
-`ruby/rspec-gem-v1` preset in its source-local `workflow-delivery.quality.yml`. That
-preset composes the same RSpec check with the existing `ruby/gem-v1`,
+recipe and is required by the `ruby/rspec-v1` preset. Latexmath selects
+`ruby/latexmath-verification-v1` in its source-local `workflow-delivery.quality.yml`.
+The registered preset adds required TLC configurations to its `ruby/rspec-gem-v1`
+native preset. The native preset composes the same RSpec check with the existing `ruby/gem-v1`,
 `ruby/gem-contents-v1` and `ruby/gem-install-require-v1` checks. It preserves the
 required suite and external tools. Its gem checks run Latexmath's registered native
 build, content inspection and clean consumer, not the smoke gem's. A release unit's candidate selection must equal its registered preset; a basis keeps its own earlier adoption, so a preset change still compares against it. Check registration, the adopted preset and actual selection
 remain prerequisites for planning and caller qualification. Structural discovery does not supply a default
 quality selection. The smoke gem retains its separate content/clean-require
 preset and recipe.
+
+The native Ruby job also runs Latexmath's StandardRB check from the frozen bundle
+when it selects the project suite. Both the Ruby job and the adopted TLC results
+feed `Validate`.
 
 An explicitly quality-adopted bundle-only RSpec carrier can own a native suite
 without a synthetic gemspec or publishable unit. The Ruby helper carrier consumes

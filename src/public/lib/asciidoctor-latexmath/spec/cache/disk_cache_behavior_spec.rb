@@ -64,4 +64,21 @@ RSpec.describe Asciidoctor::Latexmath::Cache::DiskCache do
 
     expect(disk_cache.fetch(digest)).to be_nil
   end
+
+  {
+    "metadata that is not an object" => ->(_metadata) { [] },
+    "metadata for a different key" => ->(metadata) { metadata.merge("key" => "other-key") },
+    "an unsupported metadata version" => ->(metadata) { metadata.merge("version" => 2) },
+    "a checksum with the wrong type" => ->(metadata) { metadata.merge("checksum" => 42) },
+    "an unreadable creation time" => ->(metadata) { metadata.merge("created_at" => "invalid time") }
+  }.each do |description, change_metadata|
+    it "treats #{description} as a cache miss" do
+      disk_cache.store(digest, cache_entry, source_path)
+      metadata_path = File.join(cache_root, digest, described_class::METADATA_FILENAME)
+      metadata = JSON.parse(File.read(metadata_path))
+      File.write(metadata_path, JSON.generate(change_metadata.call(metadata)))
+
+      expect(disk_cache.fetch(digest)).to be_nil
+    end
+  end
 end

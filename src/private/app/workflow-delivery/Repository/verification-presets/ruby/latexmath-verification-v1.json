@@ -1,0 +1,497 @@
+{
+  "nativePreset": "ruby/rspec-gem-v1",
+  "checks": [
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "AutomaticFirstTargets",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/AutomaticFirstTargets.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["AutomaticFirstTargets"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "AutomaticTargetCollisionCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/AutomaticTargetCollisionCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["AutomaticTargetCollisionCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OutputMatchesSelection"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CacheOptionCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/RenderDecisionsCheck.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheOptionCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CacheOptionCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "CacheOptionPrecedence"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CacheProtocolBypass",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocolBypass.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CacheProtocolBypass"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CacheProtocolCommandOverride",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocolCommandOverride.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CacheProtocolCommandOverride"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CacheProtocolEngine",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocolEngine.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CacheProtocolEngine"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CacheProtocolShared",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocolShared.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CacheProtocolShared"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CrossCommandReuseCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CrossCommandReuseCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CrossCommandReuseCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "HitUsesConfiguredEngine"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "CrossEngineReuseCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CrossEngineReuseCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["CrossEngineReuseCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "HitUsesConfiguredEngine"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "EnginePartitionStaleOutputCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/EnginePartitionStaleOutputCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["EnginePartitionStaleOutputCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OutputMatchesSelection"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "ExplicitFirstTargets",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/ExplicitFirstTargets.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["ExplicitFirstTargets"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "MalformedMetadataCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/MalformedMetadataCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["MalformedMetadataCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "HitRequiresCompleteEntry"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "MalformedMetadataRepairWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/MalformedMetadataRepairWitness.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["MalformedMetadataRepairWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NeverRepairsMalformedMetadata"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "MissingConverterCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/RenderDecisionsCheck.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/MissingConverterCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["MissingConverterCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "ConverterUsesInstalledTool"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "MixedTargetCollisionCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/MixedTargetCollisionCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["MixedTargetCollisionCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OutputMatchesSelection"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "OrphanRecoveryWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OrphanRecoveryWitness.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["OrphanRecoveryWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NeverRepairsOrphan"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "OutputProjection",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["OutputProjection"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "OutputProjectionDistinctTargets",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjectionDistinctTargets.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["OutputProjectionDistinctTargets"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "RenderDecisionsCheck",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/RenderDecisionsCheck.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/RenderDecisionsCheck.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["RenderDecisionsCheck"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "SameEngineHitWitness",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/SameEngineHitWitness.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["SameEngineHitWitness"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "NeverHits"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "StaleOutputCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/OutputProjection.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/StaleOutputCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["StaleOutputCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "OutputMatchesSelection"
+        }
+      }
+    },
+    {
+      "key": {
+        "target": "ruby:src/public/lib/asciidoctor-latexmath",
+        "check": "UnverifiedEntryCounterexample",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "latexmath-render-models",
+        "module": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/CacheProtocol.tla",
+        "configuration": "src/public/lib/asciidoctor-latexmath/docs/architecture/models/UnverifiedEntryCounterexample.cfg",
+        "inputs": ["src/public/lib/asciidoctor-latexmath/docs/architecture/models"],
+        "expectedCases": ["UnverifiedEntryCounterexample"],
+        "outputs": ["model.stdout"],
+        "expectedViolation": {
+          "category": "invariant",
+          "property": "HitRequiresCompleteEntry"
+        }
+      }
+    }
+  ]
+}

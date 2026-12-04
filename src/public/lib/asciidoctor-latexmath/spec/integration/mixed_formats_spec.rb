@@ -80,6 +80,48 @@ RSpec.describe "Mixed format rendering" do
     end
   end
 
+  it "rejects an occupied path when the automatic stem is already used in another format" do
+    within_tmpdir do |dir|
+      Dir.chdir(dir) do
+        stub_tool_availability(dvisvgm: true)
+        attributes = {"imagesdir" => "images"}
+        pdf = <<~ADOC
+          [latexmath, format=pdf]
+          ++++
+          x^2
+          ++++
+        ADOC
+        html = convert_with_extension(pdf, attributes: attributes)
+        pdf_reference = html.match(/\bsrc="([^"]+\.pdf)"/)[1]
+        stem = File.basename(pdf_reference, ".pdf")
+        source = <<~ADOC
+          #{pdf}
+
+          [latexmath, target=#{stem}, format=svg]
+          ++++
+          y^2
+          ++++
+
+          [latexmath, format=svg]
+          ++++
+          x^2
+          ++++
+        ADOC
+
+        runner = SpecSupport::FakeCommandRunner.new
+        Asciidoctor::Latexmath::CommandRunner.with_backend(runner) do
+          expect { convert_with_extension(source, attributes: attributes) }.to raise_error(
+            Asciidoctor::Latexmath::TargetConflictError
+          ) { |error| expect(error.message).to include("#{stem}.svg", "hint:") }
+        end
+
+        expect(runner.commands.map { |command| File.basename(command.first) }).to eq(%w[pdflatex dvisvgm])
+        expect(File.binread(pdf_reference)).to eq("%PDF-FAKE #{stem}\n")
+        expect(Dir.glob("images/*.svg")).to eq(["images/#{stem}.svg"])
+      end
+    end
+  end
+
   it "does not reuse an automatic PNG target between distinct raster resolutions" do
     within_tmpdir do |dir|
       Dir.chdir(dir) do

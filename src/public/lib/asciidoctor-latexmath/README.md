@@ -218,6 +218,8 @@ All generated images respect Asciidoctor's standard image directory rules. Use `
 
 Automatic filenames use a hash of the formula and render configuration. This gives distinct filenames to variants that use the same format with different preambles, engines, font sizes, or raster resolutions. Default-resolution outputs can share a stem across formats, which have distinct extensions. Use an explicit target if other documents need to link to a stable, caller-chosen filename.
 
+Within a document, a new automatic stem lengthens its hash prefix when its output path is already claimed by a different render. Explicit targets and previously assigned automatic stems raise a conflict if they would overwrite a different render in the same document.
+
 ## Caching
 
 The renderer caches successful compilations by extension version, formula, format, preamble, font size, PNG resolution, entry type, and engine configuration. Switching from `pdflatex` to `xelatex` or changing the effective compiler arguments selects a different cache entry. Equivalent normalized commands share an entry. A valid hit starts no LaTeX tools and restores the selected artifact if the referenced file is missing or has different bytes. The [cache key contract](specs/001-asciidoctor-latexmath-asciidoctor/contracts/cache_key.md) defines the full identity. Inline embedding and `-a data-uri` reuse the existing cached artifact.

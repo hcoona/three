@@ -110,6 +110,53 @@ RSpec.describe "Configured engine cache" do
     expect(runner.commands.map(&:first)).to eq(%w[pdflatex xelatex pdflatex])
   end
 
+  it "extends an automatic name when a preceding explicit target owns the path" do
+    automatic = pdf_block("pdflatex")
+    short_reference = pdf_references(automatic).fetch(0)
+    stem = File.basename(short_reference, ".pdf")
+    explicit = pdf_block("xelatex", target: stem)
+
+    references = pdf_references([explicit, automatic].join("\n"))
+
+    expect(references).to match([short_reference, /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
+  it "rejects an explicit path alias before it can overwrite an automatic target" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    stem = File.basename(reference, ".pdf")
+    explicit = pdf_block("xelatex", target: "other/../#{stem}")
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError
+    ) { |error| expect(error.message).to include("#{stem}.pdf", "hint:") }
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(["pdflatex"])
+  end
+
+  it "repairs an entry with invalid metadata and reuses the published replacement" do
+    source = pdf_block("pdflatex")
+    reference = pdf_references(source).fetch(0)
+    metadata_path = Dir.glob(".asciidoctor/latexmath/*/metadata.json").fetch(0)
+    metadata = JSON.parse(File.read(metadata_path))
+    metadata.delete("created_at")
+    File.write(metadata_path, JSON.generate(metadata))
+
+    expect(pdf_references(source)).to eq([reference])
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+    repaired = JSON.parse(File.read(metadata_path))
+    expect(repaired).to include(metadata)
+    expect(Time.iso8601(repaired.fetch("created_at")).utc_offset).to eq(0)
+
+    File.delete(reference)
+    expect(pdf_references(source)).to eq([reference])
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
   def seed_legacy_pdf(bytes)
     content_hash = Digest::SHA256.hexdigest("x^2")
     preamble_hash = Digest::SHA256.hexdigest("")

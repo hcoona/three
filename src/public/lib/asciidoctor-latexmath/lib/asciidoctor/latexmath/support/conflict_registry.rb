@@ -16,16 +16,21 @@ module Asciidoctor
           @entries = {}
         end
 
-        def register!(basename, signature, details)
+        def available?(path, signature)
+          entry = entries[path]
+          entry.nil? || entry.signature == signature
+        end
+
+        def register!(path, signature, details, public_target: path)
           normalized = normalize_details(details)
-          entry = entries[basename]
+          entry = entries[path]
           if entry
             return if entry.signature == signature
 
-            raise TargetConflictError, conflict_message(basename, entry, normalized, signature)
+            raise TargetConflictError, conflict_message(public_target, entry, normalized, signature)
           end
 
-          entries[basename] = Entry.new(signature, normalized)
+          entries[path] = Entry.new(signature, normalized)
         end
 
         private

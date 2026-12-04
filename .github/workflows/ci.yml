@@ -1810,6 +1810,19 @@ jobs:
           path: ${{ runner.temp }}/verification-ruby/verification-ruby.json
           if-no-files-found: error
           retention-days: 7
+      - name: Prepare the locked Latexmath lint bundle
+        if: success() && steps.plan.outputs.latexmath == 'true'
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          ruby-version: ${{ steps.tools.outputs.ruby }}
+          bundler-cache: true
+          working-directory: src/public/lib/asciidoctor-latexmath
+      - name: Check Latexmath Ruby style
+        if: success() && steps.plan.outputs.latexmath == 'true'
+        working-directory: src/public/lib/asciidoctor-latexmath
+        env:
+          BUNDLE_FROZEN: 'true'
+        run: bundle exec standardrb
       - name: Retain native planning, execution and collection outcomes
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

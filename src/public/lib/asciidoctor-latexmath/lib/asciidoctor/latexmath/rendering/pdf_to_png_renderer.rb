@@ -8,7 +8,6 @@ require "fileutils"
 
 require_relative "renderer"
 require_relative "tool_detector"
-require_relative "../command_runner"
 require_relative "../errors"
 
 module Asciidoctor
@@ -33,7 +32,7 @@ module Asciidoctor
           output_path = File.join(artifact_dir, "#{context.fetch(:artifact_basename)}.png")
 
           command = build_command(record, pdf_path, output_path, request)
-          result = CommandRunner.run(command, timeout: request.timeout, chdir: File.dirname(pdf_path), env: {})
+          result = run_command(command, request, context, chdir: File.dirname(pdf_path))
           unless result.exit_status.zero?
             message = <<~MSG.strip
               #{record.id} exited with status #{result.exit_status}
