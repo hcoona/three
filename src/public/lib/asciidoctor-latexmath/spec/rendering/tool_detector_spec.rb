@@ -29,6 +29,60 @@ RSpec.describe Asciidoctor::Latexmath::Rendering::ToolDetector do
     described_class.reset!
   end
 
+  shared_examples "an explicit converter" do |tool_name, selection_method|
+    let(:request) do
+      instance_double(Asciidoctor::Latexmath::RenderRequest,
+        format: format, tool_overrides: {format => configured_tool})
+    end
+
+    context "when the override is an executable file" do
+      let(:configured_tool) { install_converter(tool_name) }
+
+      it "selects the configured executable" do
+        selected = detector.public_send(selection_method)
+        expect(selected.path).to eq(configured_tool)
+        expect(selected.available).to be(true)
+      end
+    end
+
+    context "when the override is a directory" do
+      let(:configured_tool) { File.expand_path("converter-directory") }
+
+      it "raises an actionable missing-tool error" do
+        Dir.mkdir(configured_tool)
+
+        expect { detector.public_send(selection_method) }.to raise_error(
+          Asciidoctor::Latexmath::MissingToolError
+        ) { |error| expect(error.message).to include("executable path", "hint:") }
+      end
+    end
+
+    context "when the override is a nonexecutable file" do
+      let(:configured_tool) { File.expand_path("converter.txt") }
+
+      it "raises an actionable missing-tool error" do
+        File.write(configured_tool, "not executable")
+        File.chmod(0o644, configured_tool)
+
+        expect { detector.public_send(selection_method) }.to raise_error(
+          Asciidoctor::Latexmath::MissingToolError
+        ) { |error| expect(error.message).to include("executable path", "hint:") }
+      end
+    end
+  end
+
+  context "with an explicit SVG override" do
+    let(:format) { :svg }
+
+    include_examples "an explicit converter", "pdf2svg", :ensure_svg_tool!
+  end
+
+  context "with an explicit PNG override" do
+    let(:format) { :png }
+
+    include_examples "an explicit converter", "pdftoppm", :ensure_png_tool!
+  end
+
   context "with SVG output" do
     let(:format) { :svg }
 

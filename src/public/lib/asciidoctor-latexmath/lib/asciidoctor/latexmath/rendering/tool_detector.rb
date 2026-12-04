@@ -143,7 +143,7 @@ module Asciidoctor
           id = infer_identifier(candidate, priority)
 
           if File.exist?(candidate)
-            available = File.executable?(candidate)
+            available = executable_file?(candidate)
             return remember_record(ToolchainRecord.new(id: id, available: available, path: candidate))
           end
 
@@ -197,7 +197,7 @@ module Asciidoctor
         end
 
         def executable_file?(path)
-          File.exist?(path) && File.executable?(path) && !File.directory?(path)
+          File.file?(path) && File.executable?(path)
         end
 
         def explicit_svg_path

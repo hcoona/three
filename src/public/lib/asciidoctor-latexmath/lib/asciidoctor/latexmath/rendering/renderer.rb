@@ -4,6 +4,8 @@
 #
 # SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
+require_relative "../command_runner"
+
 module Asciidoctor
   module Latexmath
     module Rendering
@@ -24,6 +26,13 @@ module Asciidoctor
         end
 
         private
+
+        def run_command(command, request, context, chdir:, env: {})
+          budget = context.fetch(:timeout_budget) { CommandRunner::TimeoutBudget.new(request.timeout) }
+          budget.within_remaining do |timeout|
+            CommandRunner.run(command, timeout: timeout, chdir: chdir, env: env)
+          end
+        end
 
         def truncate_output(output, limit = 500)
           return "" unless output

@@ -4,8 +4,9 @@
 
 EXTENDS RenderDecisions
 
-CONSTANTS Policy, SameFamilyOverride, SecondRequestBypasses, VerifyMetadata
-ASSUME Policy \in CachePolicies
+CONSTANTS Policy, SameFamilyOverride, SecondRequestBypasses, VerifyMetadata, VerifyMetadataShape
+ASSUME /\ Policy \in CachePolicies
+       /\ VerifyMetadataShape \in BOOLEAN
 
 VARIABLES locks, artifacts, metadata, workers
 vars == <<locks, artifacts, metadata, workers>>
@@ -15,6 +16,8 @@ Empty == 0
 Damaged == 4
 ClientOrEmpty == Clients \cup {Empty}
 ArtifactValues == ClientOrEmpty \cup {Damaged}
+MetadataValues == [artifact : ClientOrEmpty, readable : BOOLEAN]
+EmptyMetadata == [artifact |-> Empty, readable |-> FALSE]
 Input(client) ==
     IF client # 2 THEN ExamplePdfRequest
     ELSE IF SameFamilyOverride THEN ExampleCommandOverride ELSE ExampleXeLatexRequest
@@ -27,10 +30,10 @@ Phases == Active \cup {"waiting", "hit", "complete", "failed", "interrupted"}
 Init ==
     /\ locks = [key \in Keys |-> Empty]
     /\ artifacts = [key \in Keys |-> Empty]
-    /\ metadata = [key \in Keys |-> Empty]
+    /\ metadata = [key \in Keys |-> EmptyMetadata]
     /\ workers = [client \in Clients |->
                       [ phase |-> "waiting", startedRender |-> FALSE, result |-> Empty,
-                        readArtifact |-> Empty, readMetadata |-> Empty ]]
+                        readArtifact |-> Empty, readMetadata |-> EmptyMetadata ]]
 
 Acquire(client) ==
     /\ UsesCache(client)
@@ -50,9 +53,12 @@ LockFailure(client) ==
 ReadCache(client) ==
     LET key == Key(client)
         artifact == artifacts[key]
-        recordedArtifact == metadata[key]
-        hit == IF VerifyMetadata THEN artifact \in Clients /\ artifact = recordedArtifact
-                                ELSE artifact # Empty
+        record == metadata[key]
+        hit == IF VerifyMetadata
+               THEN /\ artifact \in Clients
+                    /\ artifact = record.artifact
+                    /\ (record.readable \/ ~VerifyMetadataShape)
+               ELSE artifact # Empty
     IN  /\ workers[client].phase = "lookup"
         /\ locks[key] = client
         /\ workers' = [workers EXCEPT
@@ -60,7 +66,7 @@ ReadCache(client) ==
                    ![client].startedRender = ~hit,
                    ![client].result = IF hit THEN artifact ELSE Empty,
                    ![client].readArtifact = artifact,
-                   ![client].readMetadata = recordedArtifact]
+                   ![client].readMetadata = record]
         /\ locks' = IF hit THEN [locks EXCEPT ![key] = Empty] ELSE locks
         /\ UNCHANGED <<artifacts, metadata>>
 
@@ -87,7 +93,7 @@ PublishArtifact(client) ==
 PublishMetadata(client) ==
     /\ workers[client].phase = "artifact-published"
     /\ locks[Key(client)] = client
-    /\ metadata' = [metadata EXCEPT ![Key(client)] = client]
+    /\ metadata' = [metadata EXCEPT ![Key(client)] = [artifact |-> client, readable |-> TRUE]]
     /\ locks' = [locks EXCEPT ![Key(client)] = Empty]
     /\ workers' = [workers EXCEPT ![client].phase = "complete", ![client].result = client]
     /\ UNCHANGED artifacts
@@ -102,24 +108,33 @@ Interrupt(client) ==
 Damage(key) ==
     /\ locks[key] = Empty
     /\ artifacts[key] \in Clients
-    /\ artifacts[key] = metadata[key]
+    /\ artifacts[key] = metadata[key].artifact
     /\ artifacts' = [artifacts EXCEPT ![key] = Damaged]
     /\ UNCHANGED <<locks, metadata, workers>>
+
+DamageMetadata(key) ==
+    /\ locks[key] = Empty
+    /\ artifacts[key] \in Clients
+    /\ artifacts[key] = metadata[key].artifact
+    /\ metadata[key].readable
+    /\ metadata' = [metadata EXCEPT ![key].readable = FALSE]
+    /\ UNCHANGED <<locks, artifacts, workers>>
 
 Next ==
     \/ \E client \in Clients :
         \/ Acquire(client) \/ LockFailure(client) \/ ReadCache(client) \/ StartBypass(client)
         \/ FinishRender(client) \/ PublishArtifact(client) \/ PublishMetadata(client) \/ Interrupt(client)
     \/ \E key \in Keys : Damage(key)
+    \/ \E key \in Keys : DamageMetadata(key)
 
 Spec == Init /\ [][Next]_vars
 
 TypeOK ==
     /\ locks \in [Keys -> ClientOrEmpty]
     /\ artifacts \in [Keys -> ArtifactValues]
-    /\ metadata \in [Keys -> ClientOrEmpty]
+    /\ metadata \in [Keys -> MetadataValues]
     /\ workers \in [Clients -> [phase : Phases, startedRender : BOOLEAN, result : ArtifactValues,
-                                readArtifact : ArtifactValues, readMetadata : ClientOrEmpty]]
+                                readArtifact : ArtifactValues, readMetadata : MetadataValues]]
 
 LockCoversCacheAccess ==
     /\ \A client \in Clients :
@@ -130,15 +145,17 @@ HitRequiresCompleteEntry ==
     \A client \in Clients : workers[client].phase = "hit" =>
         /\ workers[client].result \in Clients
         /\ workers[client].result = workers[client].readArtifact
-        /\ workers[client].result = workers[client].readMetadata
+        /\ workers[client].result = workers[client].readMetadata.artifact
+        /\ workers[client].readMetadata.readable
 
 HitSkipsRender ==
     \A client \in Clients : workers[client].phase = "hit" => ~workers[client].startedRender
 
 WarmEntryIsReused ==
     \A client \in Clients :
-        (workers[client].readArtifact \in Clients /\ workers[client].readArtifact = workers[client].readMetadata)
-            => workers[client].phase = "hit"
+        (/\ workers[client].readArtifact \in Clients
+         /\ workers[client].readArtifact = workers[client].readMetadata.artifact
+         /\ workers[client].readMetadata.readable) => workers[client].phase = "hit"
 
 HitIsCompatible ==
     \A client \in Clients :
@@ -149,9 +166,9 @@ HitIsCompatible ==
 BypassSkipsCache ==
     \A client \in Clients : ~UsesCache(client) =>
         /\ workers[client].readArtifact = Empty
-        /\ workers[client].readMetadata = Empty
+        /\ workers[client].readMetadata = EmptyMetadata
         /\ workers[client].phase # "hit"
-        /\ \A key \in Keys : client \notin {locks[key], artifacts[key], metadata[key]}
+        /\ \A key \in Keys : client \notin {locks[key], artifacts[key], metadata[key].artifact}
 
 CacheSafety ==
     /\ TypeOK
@@ -174,6 +191,13 @@ NeverRepairsOrphan ==
         /\ workers[writer].phase = "interrupted"
         /\ workers[reader].phase = "complete"
         /\ workers[reader].readArtifact = writer
-        /\ workers[reader].readMetadata # writer
+        /\ workers[reader].readMetadata.artifact # writer
+
+NeverRepairsMalformedMetadata ==
+    ~\E reader \in Clients :
+        /\ workers[reader].phase = "complete"
+        /\ workers[reader].readArtifact \in Clients
+        /\ workers[reader].readArtifact = workers[reader].readMetadata.artifact
+        /\ ~workers[reader].readMetadata.readable
 
 =============================================================================

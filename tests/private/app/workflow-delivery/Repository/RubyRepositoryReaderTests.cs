@@ -375,18 +375,32 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
     {
         using var repo = await GitFixture.CreateAsync(context.CancellationToken);
         const string name = "asciidoctor-latexmath";
-        string real = Path.Combine(RepositoryToolSelection.SourceRoot, "src", "public", "lib",
-            name);
-        string directory = "src/" + name;
+        const string latexmathDirectory = "src/public/lib/" + name;
+        string sourceRoot = RepositoryToolSelection.SourceRoot;
+        string real = Path.Combine(sourceRoot, latexmathDirectory);
+        string modelDirectory = Path.Combine(real, "docs", "architecture", "models");
+        string directory = adoption == "latexmath" ? latexmathDirectory : "src/" + name;
         foreach (string path in RubyRepositoryReader.CallerSources)
             await repo.SetAsync(path, "original caller input");
         await repo.SetAsync(directory + "/" + name + ".gemspec", "original source");
         await repo.SetAsync(directory + "/version.json", "{\"version\":\"1.2\"}");
         await repo.SetAsync(directory + "/spec/check_spec.rb", "project test input");
         if (adoption == "latexmath")
+        {
             await repo.SetAsync(directory + "/workflow-delivery.quality.yml",
                 await File.ReadAllTextAsync(Path.Combine(real, "workflow-delivery.quality.yml"),
                     context.CancellationToken));
+            string preset = VerificationPreset.RegistrationPath("ruby/latexmath-verification-v1");
+            await repo.SetAsync(preset, await File.ReadAllTextAsync(
+                Path.Combine(sourceRoot, preset), context.CancellationToken));
+            var modelFiles = Directory.EnumerateFiles(modelDirectory, "*",
+                SearchOption.AllDirectories)
+                .Where(path => Path.GetExtension(path) is ".tla" or ".cfg");
+            foreach (string path in modelFiles)
+                await repo.SetAsync(Path.GetRelativePath(sourceRoot, path).Replace('\\', '/'),
+                    await File.ReadAllTextAsync(path, context.CancellationToken));
+            await StageVerificationToolsAsync(repo);
+        }
         else if (adoption != "input-only")
             await repo.SetAsync(directory + "/workflow-delivery.quality.yml",
                 "schema: workflow-delivery/v3/quality-selection\n" +
@@ -482,6 +496,14 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
             Assert.AreEqual(owner.Id, Assert.ContainsSingle(
                 result.Facts.OperationInputs.Single(input => input.Path ==
                     directory + "/workflow-delivery.release-unit.yml").Consumers));
+            VerificationInputs? verification = result.Facts.Verification;
+            Assert.IsNotNull(verification);
+            CollectionAssert.AreEquivalent(Directory.EnumerateFiles(modelDirectory, "*.cfg",
+                SearchOption.AllDirectories).Select(Path.GetFileNameWithoutExtension).ToArray(),
+                verification.Units.Select(unit => unit.Work.Key.Check).ToArray());
+            Assert.IsTrue(verification.Units.All(unit => unit.Work.Required &&
+                unit.Work.Key.Target == owner.Id &&
+                unit.Work.Verification?.Kind == VerificationKind.ModelCheck));
         }
     }
 
@@ -755,6 +777,11 @@ public sealed class RubyRepositoryReaderTests(TestContext context)
                 TransferJson.Default.VerificationPreset));
         await repo.SetAsync("models/Shared.tla", "original model");
         await repo.SetAsync("models/Shared.cfg");
+        await StageVerificationToolsAsync(repo);
+    }
+
+    private async Task StageVerificationToolsAsync(GitFixture repo)
+    {
         await repo.SetAsync("eng/scripts/tla.py");
         await repo.SetAsync("mise.toml", RepositoryToolSelection.MiseToml);
         await repo.SetAsync("mise.lock", RepositoryToolSelection.MiseLock);

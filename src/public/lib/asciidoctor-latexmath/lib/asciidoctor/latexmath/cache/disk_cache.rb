@@ -9,6 +9,8 @@ require "json"
 require "digest"
 require "time"
 
+require_relative "../render_request"
+
 module Asciidoctor
   module Latexmath
     module Cache
@@ -16,6 +18,7 @@ module Asciidoctor
         METADATA_FILENAME = "metadata.json"
         ARTIFACT_FILENAME = "artifact"
         METADATA_VERSION = 1
+        METADATA_TEXT_FIELDS = %w[format content_hash preamble_hash fontsize engine entry_type created_at].freeze
 
         def initialize(root)
           @root = root
@@ -29,6 +32,9 @@ module Asciidoctor
           return nil unless File.file?(metadata_path) && File.file?(artifact_path)
 
           metadata = JSON.parse(File.read(metadata_path))
+          return nil unless valid_metadata?(metadata, key_digest)
+
+          created_at = Time.iso8601(metadata["created_at"])
           return nil unless valid_checksum?(artifact_path, metadata["checksum"])
 
           CacheEntry.new(
@@ -40,12 +46,12 @@ module Asciidoctor
             engine: metadata["engine"],
             ppi: metadata["ppi"],
             entry_type: to_symbol(metadata["entry_type"]),
-            created_at: Time.parse(metadata["created_at"]),
+            created_at: created_at,
             checksum: metadata["checksum"],
             size_bytes: metadata["size_bytes"],
             tool_presence: metadata["tool_presence"] || {}
           )
-        rescue JSON::ParserError, Errno::ENOENT
+        rescue JSON::ParserError, ArgumentError, Errno::ENOENT
           nil
         end
 
@@ -123,8 +129,25 @@ module Asciidoctor
           File.join(root, key_digest)
         end
 
+        def valid_metadata?(metadata, key_digest)
+          return false unless metadata.is_a?(Hash) && METADATA_VERSION.eql?(metadata["version"]) && metadata["key"] == key_digest
+          return false unless METADATA_TEXT_FIELDS.all? { |field| metadata[field].is_a?(String) && !metadata[field].empty? }
+          return false unless %w[pdf png svg].include?(metadata["format"]) && %w[block inline].include?(metadata["entry_type"])
+
+          ppi, size, tool_presence = metadata.values_at("ppi", "size_bytes", "tool_presence")
+          metadata.key?("ppi") && valid_ppi?(metadata["format"], ppi) &&
+            size.is_a?(Integer) && size >= 0 && tool_presence.is_a?(Hash) &&
+            tool_presence.each_value.all? { |present| present == true || present == false }
+        end
+
+        def valid_ppi?(format, ppi)
+          return ppi.nil? unless format == "png"
+
+          ppi.is_a?(Integer) && RenderRequest::PPI_RANGE.cover?(ppi)
+        end
+
         def valid_checksum?(artifact_path, checksum_field)
-          return false unless checksum_field
+          return false unless checksum_field.is_a?(String)
 
           algorithm, value = checksum_field.split(":", 2)
           return false unless algorithm == "sha256" && value

@@ -110,6 +110,196 @@ RSpec.describe "Configured engine cache" do
     expect(runner.commands.map(&:first)).to eq(%w[pdflatex xelatex pdflatex])
   end
 
+  it "extends an automatic name when a preceding explicit target owns the path" do
+    automatic = pdf_block("pdflatex")
+    short_reference = pdf_references(automatic).fetch(0)
+    stem = File.basename(short_reference, ".pdf")
+    explicit = pdf_block("xelatex", target: stem)
+
+    references = pdf_references([explicit, automatic].join("\n"))
+
+    expect(references).to match([short_reference, /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
+  it "rejects an explicit path alias before it can overwrite an automatic target" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    stem = File.basename(reference, ".pdf")
+    explicit = pdf_block("xelatex", target: "other/../#{stem}")
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError
+    ) { |error| expect(error.message).to include("#{stem}.pdf", "hint:") }
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(["pdflatex"])
+  end
+
+  it "rejects an explicit claim that aliases an automatic filename by case" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    upper_stem = File.basename(reference, ".pdf").upcase
+    alias_path = File.join(File.dirname(reference), "#{upper_stem}.pdf")
+    simulate_case_alias(alias_path, reference)
+    explicit = pdf_block("xelatex", target: upper_stem)
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError, /#{Regexp.escape(upper_stem)}\.pdf/
+    )
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(["pdflatex"])
+  end
+
+  it "extends a new automatic stem for an earlier explicit case alias" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    explicit = pdf_block("xelatex", target: stem.upcase)
+    explicit_path = pdf_references(explicit).fetch(0)
+    simulate_case_alias("images/#{stem}.pdf", explicit_path)
+
+    references = pdf_references([explicit, automatic].join("\n"))
+
+    expect(references).to match([explicit_path, /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
+  it "uses directory entry identity for differently cased target filenames" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    upper_stem = File.basename(reference, ".pdf").upcase
+    alternate = File.join(File.dirname(reference), "#{upper_stem}.pdf")
+    explicit = pdf_block("xelatex", target: upper_stem)
+    source = [automatic, explicit].join("\n")
+
+    if File.exist?(alternate)
+      expect { pdf_references(source) }.to raise_error(Asciidoctor::Latexmath::TargetConflictError)
+      expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    else
+      File.link(reference, alternate)
+
+      expect(pdf_references(source)).to eq([reference, alternate])
+      expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+      expect(File.binread(alternate)).to eq("%PDF-FAKE xelatex\n")
+    end
+  end
+
+  it "rejects an explicit claim through a symlink to an automatic output parent" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    Dir.mkdir("images")
+    File.symlink("images", "linked-images")
+    explicit = pdf_block("xelatex", target: "../linked-images/#{stem}")
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError
+    ) { |error| expect(error.message).to include("linked-images/#{stem}.pdf", "hint:") }
+    expect(File.binread("images/#{stem}.pdf")).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  it "rejects a conflicting target after creating a missing directory through a symlink" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    Dir.mkdir("physical")
+    File.symlink("physical", "linked")
+    artifact_path = File.expand_path("physical/new/child/#{stem}.pdf")
+    explicit = pdf_block("xelatex", target: artifact_path)
+
+    expect(File).not_to exist("physical/new")
+    expect {
+      pdf_references([automatic, explicit].join("\n"), attributes: {"imagesoutdir" => "linked/new/child"})
+    }.to raise_error(Asciidoctor::Latexmath::TargetConflictError) { |error|
+      expect(error.message).to include("physical/new/child/#{stem}.pdf", "hint:")
+    }
+    expect(File.binread(artifact_path)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  it "materializes a cache hit at a leaf symlink before its referent changes" do
+    referent = pdf_block("pdflatex", target: "artifact")
+    expect(pdf_references(referent)).to eq(["images/artifact.pdf"])
+    File.symlink("artifact.pdf", "images/linked.pdf")
+    cached = pdf_block("pdflatex", target: "linked")
+    replacement = pdf_block("xelatex", target: "artifact")
+
+    references = pdf_references([cached, replacement].join("\n"))
+
+    expect(references).to eq(%w[images/linked.pdf images/artifact.pdf])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE pdflatex\n", "%PDF-FAKE xelatex\n"]
+    )
+    expect(File.symlink?(references.first)).to be(false)
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex xelatex])
+  end
+
+  it "allows later claims after a failed automatic render produces only a placeholder" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    explicit = pdf_block("xelatex", target: stem)
+    fail_first = true
+    allow(runner).to receive(:run).and_wrap_original do |run, command, **options|
+      if File.basename(command.first) == "pdflatex" && fail_first
+        fail_first = false
+        raise Asciidoctor::Latexmath::StageFailureError, "fixture compiler failure"
+      end
+
+      run.call(command, **options)
+    end
+
+    html = convert_with_extension([automatic, explicit, automatic].join("\n"),
+      attributes: {"imagesdir" => "images", "latexmath-on-error" => "log"})
+
+    expect(html).to include("fixture compiler failure")
+    ordered_outputs = html.scan(/(data-latex-error="1")|\bsrc="([^"]+\.pdf)"/).map do |placeholder, reference|
+      placeholder || reference
+    end
+    expect(ordered_outputs).to match(
+      ['data-latex-error="1"', "images/#{stem}.pdf", /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/]
+    )
+    expect(ordered_outputs.drop(1).map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
+  it "repairs an entry with invalid metadata and reuses the published replacement" do
+    source = pdf_block("pdflatex")
+    reference = pdf_references(source).fetch(0)
+    metadata_path = Dir.glob(".asciidoctor/latexmath/*/metadata.json").fetch(0)
+    metadata = JSON.parse(File.read(metadata_path))
+    metadata.delete("created_at")
+    File.write(metadata_path, JSON.generate(metadata))
+
+    expect(pdf_references(source)).to eq([reference])
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+    repaired = JSON.parse(File.read(metadata_path))
+    expect(repaired).to include(metadata)
+    expect(Time.iso8601(repaired.fetch("created_at")).utc_offset).to eq(0)
+
+    File.delete(reference)
+    expect(pdf_references(source)).to eq([reference])
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  def simulate_case_alias(alias_path, original_path)
+    return if File.exist?(alias_path)
+
+    actual_path = File.realpath(original_path)
+    alias_path = File.join(File.dirname(actual_path), File.basename(alias_path))
+    allow(File).to receive(:lstat).and_call_original
+    allow(File).to receive(:lstat).with(alias_path).and_wrap_original do |lookup, _path|
+      lookup.call(actual_path)
+    end
+  end
+
   def seed_legacy_pdf(bytes)
     content_hash = Digest::SHA256.hexdigest("x^2")
     preamble_hash = Digest::SHA256.hexdigest("")

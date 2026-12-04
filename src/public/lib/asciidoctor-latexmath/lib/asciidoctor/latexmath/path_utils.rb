@@ -45,6 +45,22 @@ module Asciidoctor
         normalized_parts = parts.compact.map { |part| normalize_separators(part) }
         File.join(*normalized_parts)
       end
+
+      def output_identity(path)
+        parent = File.dirname(path)
+        suffix = [File.basename(path)]
+
+        # Resolve directory aliases while keeping the filename that rename replaces.
+        loop do
+          return File.join(File.realpath(parent), *suffix.reverse)
+        rescue Errno::ENOENT
+          ancestor = File.dirname(parent)
+          raise if ancestor == parent
+
+          suffix << File.basename(parent)
+          parent = ancestor
+        end
+      end
     end
   end
 end

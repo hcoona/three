@@ -14,8 +14,8 @@ require_relative "path_utils"
 module Asciidoctor
   module Latexmath
     class AttributeResolver
-      MIN_PPI = 72
-      MAX_PPI = 600
+      MIN_PPI = RenderRequest::PPI_RANGE.begin
+      MAX_PPI = RenderRequest::PPI_RANGE.end
       DEFAULT_PPI = 300
       DEFAULT_TIMEOUT = 120
       SUPPORTED_ENGINES = %i[pdflatex xelatex lualatex tectonic].freeze

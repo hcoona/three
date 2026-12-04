@@ -7,7 +7,6 @@
 require "fileutils"
 
 require_relative "renderer"
-require_relative "../command_runner"
 require_relative "../errors"
 
 module Asciidoctor
@@ -25,7 +24,7 @@ module Asciidoctor
           tex_path = prepare_tex_source(context.fetch(:tex_artifact_path), tmp_dir, context.fetch(:artifact_basename))
           command = request.engine_command.for_render(tex_path, tmp_dir)
 
-          result = CommandRunner.run(command, timeout: request.timeout, chdir: tmp_dir, env: sanitized_env)
+          result = run_command(command, request, context, chdir: tmp_dir, env: sanitized_env)
           unless result.exit_status.zero?
             message = <<~MSG.strip
               pdflatex exited with status #{result.exit_status}
