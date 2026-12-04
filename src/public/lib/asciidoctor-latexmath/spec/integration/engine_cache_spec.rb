@@ -137,6 +137,57 @@ RSpec.describe "Configured engine cache" do
     expect(runner.commands.map(&:first)).to eq(["pdflatex"])
   end
 
+  it "rejects an explicit claim that aliases an automatic filename by case" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    upper_stem = File.basename(reference, ".pdf").upcase
+    alias_path = File.join(File.dirname(reference), "#{upper_stem}.pdf")
+    simulate_case_alias(alias_path, reference)
+    explicit = pdf_block("xelatex", target: upper_stem)
+
+    expect { pdf_references([automatic, explicit].join("\n")) }.to raise_error(
+      Asciidoctor::Latexmath::TargetConflictError, /#{Regexp.escape(upper_stem)}\.pdf/
+    )
+    expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    expect(runner.commands.map(&:first)).to eq(["pdflatex"])
+  end
+
+  it "extends a new automatic stem for an earlier explicit case alias" do
+    automatic = pdf_block("pdflatex")
+    calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
+    stem = File.basename(calibration.fetch(0), ".pdf")
+    explicit = pdf_block("xelatex", target: stem.upcase)
+    explicit_path = pdf_references(explicit).fetch(0)
+    simulate_case_alias("images/#{stem}.pdf", explicit_path)
+
+    references = pdf_references([explicit, automatic].join("\n"))
+
+    expect(references).to match([explicit_path, /\Aimages\/#{Regexp.escape(stem)}[0-9a-f]{16}\.pdf\z/])
+    expect(references.map { |reference| File.binread(reference) }).to eq(
+      ["%PDF-FAKE xelatex\n", "%PDF-FAKE pdflatex\n"]
+    )
+  end
+
+  it "uses directory entry identity for differently cased target filenames" do
+    automatic = pdf_block("pdflatex")
+    reference = pdf_references(automatic).fetch(0)
+    upper_stem = File.basename(reference, ".pdf").upcase
+    alternate = File.join(File.dirname(reference), "#{upper_stem}.pdf")
+    explicit = pdf_block("xelatex", target: upper_stem)
+    source = [automatic, explicit].join("\n")
+
+    if File.exist?(alternate)
+      expect { pdf_references(source) }.to raise_error(Asciidoctor::Latexmath::TargetConflictError)
+      expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+    else
+      File.link(reference, alternate)
+
+      expect(pdf_references(source)).to eq([reference, alternate])
+      expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
+      expect(File.binread(alternate)).to eq("%PDF-FAKE xelatex\n")
+    end
+  end
+
   it "rejects an explicit claim through a symlink to an automatic output parent" do
     automatic = pdf_block("pdflatex")
     calibration = pdf_references(automatic, attributes: {"imagesdir" => "calibration", "latexmath-cache" => "false"})
@@ -236,6 +287,17 @@ RSpec.describe "Configured engine cache" do
     expect(pdf_references(source)).to eq([reference])
     expect(File.binread(reference)).to eq("%PDF-FAKE pdflatex\n")
     expect(runner.commands.map(&:first)).to eq(%w[pdflatex pdflatex])
+  end
+
+  def simulate_case_alias(alias_path, original_path)
+    return if File.exist?(alias_path)
+
+    actual_path = File.realpath(original_path)
+    alias_path = File.join(File.dirname(actual_path), File.basename(alias_path))
+    allow(File).to receive(:lstat).and_call_original
+    allow(File).to receive(:lstat).with(alias_path).and_wrap_original do |lookup, _path|
+      lookup.call(actual_path)
+    end
   end
 
   def seed_legacy_pdf(bytes)
