@@ -24,8 +24,9 @@ The campaign permits one replacement sequence, including any rollback, and at mo
 real authentication process start, including failed or interrupted starts. The startup
 checks permit at most one each of package-script version check, installed `--version`,
 installed `--help`, and installed malformed request. Each starts at most once; each
-startup check has a 30-second timeout, and the authentication call has a 130-second
-wall-clock timeout. Package build has a 1,800-second timeout. Record each attempt as
+installed startup check has a 30-second timeout, and the authentication call has a
+130-second wall-clock timeout. The package-script version check is bounded by the
+package build's 1,800-second timeout. Record each attempt as
 started in a local sanitized ledger before invoking the process; if prior consumption or
 termination is uncertain, stop rather than retry. No concurrent campaign is permitted.
 Charge the package-script version check before starting the script, even if the script
