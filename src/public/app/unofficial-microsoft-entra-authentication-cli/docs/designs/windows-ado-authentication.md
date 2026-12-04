@@ -198,7 +198,8 @@ development-machine dependencies.
 
 Nerdbank.GitVersioning, a build-only package, computes the version from
 `version.json` and Git history: `0.1.0-alpha.{height}` in SemVer 2.0 (with
-`versionHeightOffset: 37` continuing monotonically after `0.1.0-alpha.37`), with `main`
+`versionHeightOffset: 1000` after the directory move, above the pre-move
+`0.1.0-alpha.346` baseline), with `main`
 as the only public-release ref; a build from another ref appends a `g<commit>`
 prerelease identifier. The product uses two forms:
 

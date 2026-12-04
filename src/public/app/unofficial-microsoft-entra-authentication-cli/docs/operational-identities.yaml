@@ -88,7 +88,8 @@ selected_v2:
       version_behavior: >-
         Unchanged across versions. Nerdbank.GitVersioning computes the SemVer 2.0
         version 0.1.0-alpha.{height}+{commit} from version.json (with versionHeightOffset
-        37 continuing monotonically after 0.1.0-alpha.37), with main as the only
+        1000 after the project directory move, exceeding the pre-move 0.1.0-alpha.346
+        baseline and historical 0.1.0-alpha.37 releases), with main as the only
         public-release ref; other refs add the commit-ID prerelease suffix.
       collision_test: >-
         Differs from every reserved product-and-command identifier: the selected name
