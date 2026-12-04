@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 35
     outputs:
       control-id: ${{ steps.control.outputs.artifact-id }}
@@ -103,7 +103,7 @@ jobs:
 
   observe:
     needs: prepare
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
       DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
@@ -205,7 +205,7 @@ jobs:
   publish-github-packages:
     if: inputs.registry == 'github-packages' && inputs.dry-run == false && needs.observe.outputs.write-needed == 'true'
     needs: [prepare, observe]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
       DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
@@ -288,7 +288,7 @@ jobs:
   publish-npmjs:
     if: inputs.registry == 'npmjs' && inputs.dry-run == false && needs.observe.outputs.write-needed == 'true'
     needs: [prepare, observe]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
       DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
@@ -382,7 +382,7 @@ jobs:
   publish-github-anchor:
     if: always() && !cancelled() && needs.anchor-gate.result == 'success' && needs.anchor-gate.outputs.permitted == 'true'
     needs: [prepare, observe, publish-npmjs, anchor-gate]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
       DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
@@ -457,7 +457,7 @@ jobs:
       always() && !cancelled() && inputs.dry-run == false &&
       needs.prepare.result == 'success' && needs.observe.result == 'success'
     needs: [prepare, observe, publish-github-packages, publish-npmjs, publish-github-anchor]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
       DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}

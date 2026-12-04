@@ -47,7 +47,7 @@ env:
   STORE_PUBLISHER: ${{ vars.WORKFLOW_DELIVERY_CWS_PUBLISHER_ID }}
 jobs:
   prepare:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
       contents: read
@@ -127,7 +127,7 @@ jobs:
       dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
       preparation-id: ${{ steps.retain.outputs.artifact-id }}
   observe:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -218,7 +218,7 @@ jobs:
       anchor-write-needed: ${{ steps.state.outputs.anchor-write-needed }}
       observation-id: ${{ steps.retain.outputs.artifact-id }}
   publish:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -292,7 +292,7 @@ jobs:
       dotnet: ${{ needs.prepare.outputs.dotnet }}
       dotnet-frameworks: ${{ needs.prepare.outputs.dotnet-frameworks }}
   publish-github-anchor:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -349,7 +349,7 @@ jobs:
     outputs:
       anchor-id: ${{ steps.retain.outputs.artifact-id }}
   verify-result:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read

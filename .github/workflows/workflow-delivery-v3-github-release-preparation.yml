@@ -219,7 +219,7 @@ jobs:
       !cancelled() && needs.prepare.result == 'success' &&
       needs.prepare.outputs.portable == 'true' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -345,7 +345,7 @@ jobs:
           retention-days: 45
           overwrite: false
   qualified:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: [prepare, portable-join]
     if: >-
       always() && !cancelled() && needs.prepare.result == 'success' &&
@@ -363,7 +363,7 @@ jobs:
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ && "$CONTROL_ID" =~ ^[1-9][0-9]*$ ]]
           printf 'preparation-id=%s\n' "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
   require-preparation:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: qualified
     if: always()
