@@ -470,9 +470,9 @@ url = "https://dl.google.com/go/go1.27.4.windows-amd64.zip"
 version = "0.7.7"
 backend = "go:github.com/B1NARY-GR0UP/nwa"
 
-[[tools."go:github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker"]]
-version = "3.6.1"
-backend = "go:github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker"
+[[tools."go:github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker"]]
+version = "4.0.2"
+backend = "go:github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker"
 
 [[tools."go:github.com/rhysd/actionlint/cmd/actionlint"]]
 version = "1.7.11"
