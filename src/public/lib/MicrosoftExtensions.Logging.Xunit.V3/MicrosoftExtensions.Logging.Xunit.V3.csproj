@@ -7,7 +7,7 @@
     <LangVersion Condition="'$(TargetFramework)' == 'netstandard2.0'">8.0</LangVersion>
     <Nullable>enable</Nullable>
 
-    <PackageId>MicrosoftExtensions.Logging.Xunit.V3</PackageId>
+    <PackageId>Hcoona.Extensions.Logging.Xunit.V3</PackageId>
     <PackageDescription>xUnit v3 integration for Microsoft.Extensions.Logging. Provides a logger provider and AddXunit registration that forward log messages to Xunit.ITestOutputHelper.</PackageDescription>
     <PackageTags>logging xunit testing microsoft-extensions test-output debugging</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
