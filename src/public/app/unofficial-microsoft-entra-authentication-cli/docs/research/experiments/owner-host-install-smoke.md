@@ -59,7 +59,9 @@ both the new installation and recoverable backup for the owner after the campaig
 Run `--version` and `--help` from the installed executable; require exit 0, the pinned
 package version, and the unofficial product name. Run `authenticate --protocol 1`
 without a profile or account: require a typed failure and exit 1, with no broker or
-network access. Stop on a mismatch, timeout, prompt or unexpected child process.
+network access. Poll the CLI's owned process count at one-second intervals and stop on
+an observed unexpected child, mismatch, timeout or prompt. Children that start and
+exit between polls may not be observed.
 
 For the sole real call, use the current Windows user's work-account UPN only if it is
 available unambiguously from the Windows session; otherwise stop and obtain the owner's
@@ -92,7 +94,8 @@ Before classifying an observation, validate the protocol result against the comm
 result schema, require exit 0 for success and 1 for typed failure, and require
 `interaction: silent` on success. Privately compare the returned account to the
 selected UPN using the project's ordinal case-insensitive semantics, and require an
-unexpired result. Emit only the corresponding booleans. For the admitted `.default`
+unexpired result, a nonzero tenant ID and the matching canonical Public Cloud authority.
+Emit only the corresponding booleans. For the admitted `.default`
 profile, scope-to-resource association follows the existing project validator and is
 not independently proven by this call. An invalid result is recorded only as
 `protocol_invalid`; never classify it as successful authentication.
