@@ -53,7 +53,7 @@ dependencies:
       path: skills/microsoft-code-reference
       ref: f0a9478a954c9b3a7c6525a5183466902ca60731 # main
     - microsoft/win-dev-skills/plugins/winui#v0.7.1
-    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.4
+    - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.6
   mcp:
     - name: io.github.upstash/context7
       registry: false
