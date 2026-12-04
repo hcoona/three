@@ -6,24 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Deliver native xUnit v3 test logging
-
-- **Work carrier:** [#2037](https://github.com/hcoona/three/issues/2037) and its
-  linked implementation and release pull requests.
-- **Accepted inputs:** the package split in #2037, the existing
-  [xUnit v2 logging contract](../src/public/lib/MicrosoftExtensions.Logging.Xunit/README.md),
-  and the [Delivery V3 NuGet product recipe](../src/private/app/workflow-delivery/docs/integration/dotnet.md#concrete-nuget-release-integration).
-- **Advancement and permitted effects:** implement `Hcoona.Extensions.Logging.Xunit.V3`
-  for the native xUnit v3 helper. Share logging behavior while preserving the
-  existing v2 package identity, public API, target frameworks, and output.
-  Qualify both packages with isolated NuGet consumers and admit the companion
-  for its first Official release through the existing nuget.org recipe.
-  Allow credential-free local validation and ordinary pull request CI.
-- **Exclusions and closure:** each release dispatch requires a separate explicit
-  owner instruction, and live publication requires the existing Environment
-  approval. Exclude credential, access, or release mechanism changes. Retire
-  after the companion's first Official release and consumer acceptance are verified.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
