@@ -357,7 +357,7 @@ jobs:
     name: Source conformance
     runs-on: ubuntu-latest
     env:
-      MISE_DISABLE_TOOLS: dotnet,node,powershell,python,ruby,gopass
+      MISE_DISABLE_TOOLS: dotnet,node,pnpm,powershell,python,ruby,gopass
 
     needs: scope
     if: ${{ !cancelled() }}
@@ -436,7 +436,7 @@ jobs:
         run: |
           set -Eeuo pipefail
 
-          # Disabled runtimes come from the setup actions above on PATH.
+          # Runtime and pnpm setup actions put their tools on PATH.
           mise install --locked
           mise bootstrap
 
