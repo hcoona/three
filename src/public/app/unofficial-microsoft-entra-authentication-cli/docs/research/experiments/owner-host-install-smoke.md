@@ -45,8 +45,9 @@ without reading account stores. Require the existing installation at
 with a unique campaign identifier. Reject reparse points and unexpected target paths.
 Stop if any CLI process is using the installation. Rename the existing directory to the
 backup, then rename the complete verified staging directory into the installation path
-on the same volume. If the second rename or post-install hash comparison fails, move the
-new directory aside and restore the backup; stop if recovery cannot be confirmed. Do not
+on the same volume. If the second rename fails, leave staging in place and restore the
+backup directly. If a post-install hash comparison fails, move the new installation
+aside before restoring the backup. Stop if recovery cannot be confirmed. Do not
 modify PATH, registry, credentials, unrelated files, or the backup's contents. Retain
 both the new installation and recoverable backup for the owner after the campaign.
 
@@ -60,7 +61,8 @@ network access. Stop on a mismatch, timeout, prompt or unexpected child process.
 For the sole real call, use the current Windows user's work-account UPN only if it is
 available unambiguously from the Windows session; otherwise stop and obtain the owner's
 selection privately. The UPN is not written to the ledger or public evidence. Use the
-installed `profiles\visual-studio-legacy-wam.json`, public cloud, tenant `common`, and
+absolute Windows path to the installed `profiles\visual-studio-legacy-wam.json` as
+`--profile`, public cloud, tenant `common`, and
 Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`. Invoke
 `authenticate --protocol 1` with that profile, `--account-email`, `--scope`, and
 `--interaction non-interactive-only` and `--telemetry off`. The existing work account and broker cache may be
@@ -75,14 +77,22 @@ category. Broker-owned windows in other processes may not be detected; absence o
 interactive UI remains unverified. Human interaction, if reported, also stops the call.
 
 The Windows-native launcher concurrently drains stdout and stderr into separate buffers
-of at most 64 KiB each. On overflow it kills and reaps its own process tree, discards both
-buffers, and reports only `output_overflow`. On timeout it does the same and reports
+of at most 64 KiB each. On overflow it kills and reaps the CLI process tree, discards
+both buffers, and reports only `output_overflow`. On timeout it does the same and reports
 only `timeout`. It parses JSON locally and prints or retains only the exit code,
 the schema-enumerated `outcome` and booleans for expected fields. The
 `interaction_required` result is an outcome, not a reason. Unrecognized outcomes become `unrecognized`; the raw
 `reason` and all other values are never emitted. No raw
 exception or process output is printed. The
 launcher must first be exercised with synthetic success, overflow and timeout cases.
+Before classifying an observation, validate the protocol result against the committed
+result schema, require exit 0 for success and 1 for typed failure, and require
+`interaction: silent` on success. Privately compare the returned account to the
+selected UPN using the project's ordinal case-insensitive semantics, and require an
+unexpired result. Emit only the corresponding booleans. For the admitted `.default`
+profile, scope-to-resource association follows the existing project validator and is
+not independently proven by this call. An invalid result is recorded only as
+`protocol_invalid`; never classify it as successful authentication.
 Pass the locally resolved UPN in memory as the required CLI argument; it can be visible
 to same-user process inspection during the call. Never print, persist, publicly disclose,
 or place in shell history or logs the UPN, raw stdout/stderr, broker diagnostics, access
