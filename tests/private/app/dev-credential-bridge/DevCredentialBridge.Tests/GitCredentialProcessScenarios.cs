@@ -22,7 +22,10 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
     public async Task CapabilityWritesExactBomlessAsciiWithLf()
     {
         using CancellationTokenSource guard = CreateGuard();
-        string missingConfig = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
+        string missingConfig = Path.Combine(
+            Path.GetTempPath(),
+            Guid.NewGuid().ToString("N") + ".json"
+        );
         using Process process = Start("capability", missingConfig);
         try
         {
@@ -53,7 +56,9 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
             try
             {
                 byte[] invalid = utf16
-                    ? Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes(Request)).ToArray()
+                    ? Encoding.Unicode.GetPreamble()
+                        .Concat(Encoding.Unicode.GetBytes(Request))
+                        .ToArray()
                     : [(byte)0xff, .. Encoding.UTF8.GetBytes(Request)];
                 Task<byte[]> stdout = CaptureAsync(process.StandardOutput.BaseStream, guard.Token);
                 Task<string> stderr = process.StandardError.ReadToEndAsync(guard.Token);
@@ -96,7 +101,10 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
             try
             {
                 Task<string> stderr = process.StandardError.ReadToEndAsync(guard.Token);
-                await process.StandardInput.BaseStream.WriteAsync(Encoding.UTF8.GetBytes(Request), guard.Token);
+                await process.StandardInput.BaseStream.WriteAsync(
+                    Encoding.UTF8.GetBytes(Request),
+                    guard.Token
+                );
                 await process.StandardInput.BaseStream.FlushAsync(guard.Token);
                 await control.WaitForConnectionAsync(guard.Token);
                 await control.ReadExactlyAsync(new byte[sizeof(int)], guard.Token);
@@ -111,7 +119,10 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
                     stdout = CaptureAsync(process.StandardOutput.BaseStream, guard.Token);
                 }
 
-                await control.WriteAsync(new[] { (byte)EntraProcessChild.Mode.Success }, guard.Token);
+                await control.WriteAsync(
+                    new[] { (byte)EntraProcessChild.Mode.Success },
+                    guard.Token
+                );
                 await process.WaitForExitAsync(guard.Token);
 
                 if (stdout is null)
@@ -159,7 +170,10 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
         File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(new
         {
             version = 1,
-            entraExecutable = Path.Combine(AppContext.BaseDirectory, "DevCredentialBridge.Tests.exe"),
+            entraExecutable = Path.Combine(
+                AppContext.BaseDirectory,
+                "DevCredentialBridge.Tests.exe"
+            ),
             bindings,
         }));
         return path;
@@ -185,7 +199,8 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
         start.ArgumentList.Add("--config");
         start.ArgumentList.Add(config);
         start.ArgumentList.Add(operation);
-        return Process.Start(start) ?? throw new AssertFailedException("Could not start the Git helper.");
+        return Process.Start(start)
+            ?? throw new AssertFailedException("Could not start the Git helper.");
     }
 
     private CancellationTokenSource CreateGuard()

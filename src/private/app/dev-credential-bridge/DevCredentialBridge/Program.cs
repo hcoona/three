@@ -89,7 +89,9 @@ try
     );
 }
 catch (Exception exception) when (
-    exception is IOException or UnauthorizedAccessException or ObjectDisposedException or ArgumentException)
+    exception is IOException or UnauthorizedAccessException or ObjectDisposedException
+        or ArgumentException
+)
 {
     try
     {
