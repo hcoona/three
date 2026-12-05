@@ -1,0 +1,124 @@
+# Dev Credential Bridge for Windows x64
+
+This internal portable bundle contains the Windows x64 Git helper for Azure
+Repos HTTPS and the NuGet plugin for Azure Artifacts.
+
+On Windows 11 x64, Git for Windows 2.56.1 found the extracted helper on PATH.
+.NET SDK 11.0.100 launched the managed plugin through the explicit
+`NUGET_NETCORE_PLUGIN_PATHS` setting. The plugin advertised authentication and
+declined an unbound loopback source as expected. Live service use of the
+extracted bundle remains to be verified.
+
+## Build
+
+Use PowerShell 7.4 or later and the .NET SDK pinned by the checkout's
+`global.json`. Run from the repository root.
+
+```powershell
+./src/private/app/dev-credential-bridge/packaging/windows/package.ps1
+```
+
+The script publishes both adapters for `win-x64` with their dependencies locked
+and writes `artifacts/dev-credential-bridge/dev-credential-bridge-win-x64.zip`.
+Use `-OutputDirectory` to choose another location. Each build needs a
+destination without that archive name. Extract the zip to a new directory and
+keep the files within each adapter directory together.
+
+## Setup
+
+Use a separately installed Windows x64 Unofficial Entra CLI and an explicit
+Client Profile for the selected account and tenant. Use a CLI built from
+[commit 962234899eef](https://github.com/hcoona/three/commit/962234899eef6c713ebce9ac2d62d59a575a5af1)
+or a descendant that retains its confirmed-delivery fix. Verify the source
+revision of an existing installation. A Protocol 1 response alone is
+insufficient to establish compatibility. See the CLI's
+[Windows package and version guidance](https://github.com/hcoona/three/blob/main/src/public/app/unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#portable-package-and-version).
+
+Create `%LOCALAPPDATA%\DevCredentialBridge\config.json` with the absolute CLI
+and profile paths, then add your bindings. Adjust the example organization,
+account, tenant and feed. Either binding list can be empty.
+
+```json
+{
+    "version": 1,
+    "entraExecutable": "C:\\Tools\\Entra CLI\\azureauth-unofficial.exe",
+    "bindings": [
+        {
+            "organization": "example-team",
+            "accountEmail": "developer@example.test",
+            "tenantId": "11111111-2222-3333-4444-555555555555",
+            "profile": "C:\\Tools\\Entra CLI\\profiles\\developer.json"
+        }
+    ],
+    "nugetBindings": [
+        {
+            "source": "https://pkgs.dev.azure.com/example-team/example-project/_packaging/dev/nuget/v3/index.json",
+            "accountEmail": "developer@example.test",
+            "tenantId": "11111111-2222-3333-4444-555555555555",
+            "profile": "C:\\Tools\\Entra CLI\\profiles\\developer.json"
+        }
+    ]
+}
+```
+
+### Git
+
+Use Git for Windows with the `authtype` capability (available since Git 2.46).
+Sign in with the selected account through the Entra CLI before using Git.
+In a fresh PowerShell session, replace the example extraction path and set
+the session's `PATH`. In each intended working copy, register the helper for
+the bound organization and preserve the repository path in credential requests.
+
+```powershell
+$bundle = 'C:\Tools\DevCredentialBridge'
+$env:PATH = "${bundle}\Git;$env:PATH"
+git config --local credential.https://dev.azure.com/example-team.useHttpPath true
+git config --local --add credential.https://dev.azure.com/example-team.helper devcred-bridge
+```
+
+Inspect effective helper settings if an earlier helper already handles the
+same credential context. Git calls helpers in order. When several accounts
+are bound to one organization, select the account email with the URL username
+or Git's credential `username` setting. The URL username takes precedence.
+An organization name in that field cannot disambiguate accounts. See the
+[Git journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/git-entra-windows.md#local-setup).
+
+### NuGet
+
+In a fresh PowerShell session, set the explicit .NET NuGet plugin path to the
+managed DLL in the extracted directory. Include any other plugins required
+for that session in the semicolon-separated list. Set the account selector
+when the source has multiple account bindings. Use the exact v3 service index
+from the effective NuGet source configuration, including the literal view
+name if applicable.
+
+```powershell
+$bundle = 'C:\Tools\DevCredentialBridge'
+$env:NUGET_NETCORE_PLUGIN_PATHS = Join-Path $bundle 'NuGet\CredentialProvider.DevCredentialBridge.dll'
+dotnet restore
+```
+
+Pass `--interactive` when a sign-in dialog is acceptable. For a source with
+multiple account bindings, set `$env:DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT` to
+the selected account email before restoring.
+
+NuGet can reuse a credential across sources on the same host within one
+process. Use separate fresh restores with only the intended sources when
+feeds on that host require different accounts. Include restore and audit
+sources when checking the effective configuration. See the
+[NuGet journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/nuget-entra-windows.md#using-several-feeds-on-the-same-host).
+
+## Uninstall
+
+Close the PowerShell sessions used for discovery. In each working copy where
+you added the Git helper, remove that entry.
+
+```powershell
+git config --local --fixed-value --unset-all credential.https://dev.azure.com/example-team.helper devcred-bridge
+```
+
+Restore the prior repository-local `useHttpPath` value, or unset it if setup
+created the setting. Undo any account selector or helper-list edits you made
+separately. Delete the extracted bundle and remove the configuration file if
+you created it solely for this bundle. The Entra CLI and its profiles have
+their own lifecycle.
