@@ -4,7 +4,8 @@
 
 \* A service is a normalized, full PyPI source. A username in the keyring
 \* call names the HTTP credential form. The operator selects an account
-\* independently of that username.
+\* independently of that username. The native helper checks that its reply
+\* channel is a pipe before calling the provider.
 VARIABLES input, selectedAccount, child, frame, result
 Vars == <<input, selectedAccount, child, frame, result>>
 
@@ -42,13 +43,14 @@ Provider == INSTANCE BridgeProvider WITH request <- Request, call <- Call,
             prompted <- FALSE, candidate <- Candidate
 
 Init ==
-    /\ input \in [source : Targets, user : {"unspecified", "EntraToken", "other"}]
+    /\ input \in [source : Targets, user : {"unspecified", "EntraToken", "other"},
+                 output : {"pipe", "other"}]
     /\ selectedAccount \in Accounts \cup {"unspecified"}
     /\ child = {} /\ frame = {}
     /\ result = [status |-> "pending", credentials |-> {}]
 Waiting == result.status = "pending" /\ frame = {}
-Start(b) ==
-    /\ Waiting /\ child = {} /\ Matches = {b} /\ TransportAllowed
+Start(b, outputAllowed) ==
+    /\ Waiting /\ child = {} /\ Matches = {b} /\ TransportAllowed /\ outputAllowed
     /\ child' = {b}
     /\ UNCHANGED <<frame, result>>
 Receive ==
@@ -65,7 +67,7 @@ Resolve ==
         ELSE Finish("failed", {})
 
 Step ==
-    \/ \E b \in Matches : Start(b)
+    \/ \E b \in Matches : Start(b, input.output = "pipe")
     \/ Receive \/ Resolve
     \/ Waiting /\ Finish("failed", {})
     \/ \E reason \in {"cancelled", "timeout"} : Finish(reason, {})
@@ -77,6 +79,7 @@ RefinesContract == Provider!Contract!Spec
 
 EligibleLaunch ==
     \A b \in child : TransportAllowed /\ Matches = {b}
+PipeBeforeLaunch == child # {} => input.output = "pipe"
 NoPendingAfterReturn == result.status # "pending" => frame = {}
 NoSilentPublish ==
     ~(input.source = "team-upload" /\ input.user = "EntraToken" /\ selectedAccount = "bob"
@@ -85,6 +88,7 @@ NoSilentPublish ==
 \* Fault alternatives check the model's binding and reply projections.
 With(step) == Next \/ (UNCHANGED <<input, selectedAccount>> /\ result.status = "pending" /\ step)
 HostOnly == With(child = {} /\ \E b \in Config : child' = {b} /\ UNCHANGED <<frame, result>>)
+AllowAnyOutput == With(\E b \in Matches : Start(b, TRUE))
 AcceptsUnconfirmed ==
     With(\E b \in child, f \in frame :
             f.exit = "failure" /\ f.mode = "silent" /\ f.account = b.account /\ f.tenant = b.tenant

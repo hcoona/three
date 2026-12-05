@@ -66,7 +66,8 @@ internal static class AzureArtifactsSource
             return null;
         }
 
-        string[] segments = registry.OriginalString[Prefix.Length..].Split('/');
+        string path = registry.OriginalString[Prefix.Length..];
+        string[] segments = path.Split('/');
         bool valid = segments switch
         {
             [var organization, "_packaging", var feed, "npm", "registry", ""] =>
@@ -75,8 +76,16 @@ internal static class AzureArtifactsSource
                 IsOrganization(organization) && IsSafeSegment(project) && IsSafeSegment(feed),
             _ => false,
         };
-        string path = registry.GetComponents(UriComponents.Path, UriFormat.UriEscaped);
-        return valid ? $"//pkgs.dev.azure.com/{path[..^"registry/".Length]}" : null;
+        // npm uses the original spelling of escaped path characters for auth lookup.
+        if (!valid || !path.Equals(
+                registry.GetComponents(UriComponents.Path, UriFormat.UriEscaped),
+                StringComparison.Ordinal
+            ))
+        {
+            return null;
+        }
+
+        return $"//pkgs.dev.azure.com/{path[..^"registry/".Length]}";
     }
 
     private static bool IsOrganization(string value) =>

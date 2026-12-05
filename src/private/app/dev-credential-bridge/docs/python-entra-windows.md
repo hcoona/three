@@ -11,7 +11,9 @@ The `pypi/simple/` index and `pypi/upload/` repository require separate
 bindings. A hostname alone supplies no credential. The Python keyring
 requests carry no permission to open a login dialog. The helper always
 requests silent acquisition. A developer can sign in separately with the
-chosen Entra CLI and Client Profile.
+chosen Entra CLI and Client Profile. The helper requires a Windows stdout
+pipe for its response. With a console or direct file redirection it declines
+before requesting a credential.
 
 ## Select an index for pip and uv
 
@@ -90,12 +92,20 @@ operation. The optional HTTP username and operator account selector are
 separate inputs. Material from a provider frame remains pending until the
 complete response, process exit, tenant, account and silent mode agree with
 the selected call. The result contains a credential only for the selected
-route. Byte-level parsing, subprocess formatting and client state need
+route. The model represents the output kind before acquisition. The Windows
+apphost tests exercise actual writes to open and closed pipes and refusal of
+file output. Byte-level parsing, subprocess formatting and client state need
 runtime checks.
 
-The normal TLC configuration exhausts 472 states. The host-only binding and
-failed-exit alternatives violate their checks. The publish witness reaches a
-silent delivery for the separately selected upload binding.
+The normal TLC configuration exhausts 616 distinct states. The host-only
+binding, unconfirmed exit and unrestricted output mutations violate their
+checks. The publish witness reaches a silent delivery for the separately
+selected upload binding.
+
+Windows apphost tests exercise the stdout boundary with a synthetic provider.
+An open pipe receives the credential frame. A closed reader produces a
+credential miss. Redirecting stdout directly to a file leaves it empty and
+does not start the provider.
 
 On Windows 11 x64 with portable CPython 3.14.10, pip 26.3 and uv 0.13.10
 downloaded and installed a synthetic wheel. Twine 7.0.0 uploaded the same

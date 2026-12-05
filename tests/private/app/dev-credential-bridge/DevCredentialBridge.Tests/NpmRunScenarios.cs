@@ -22,8 +22,22 @@ public sealed class NpmRunScenarios(TestContext testContext)
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/tools/npm/")]
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/%2e%2e/npm/registry/")]
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/tools%2fother/npm/registry/")]
+    [DataRow("https://pkgs.dev.azure.com/example/_packaging/%74ools/npm/registry/",
+        DisplayName = "ParseRejectsEscapedUnreservedRegistryPath")]
     public void ParseRejectsAlternateAuthorityAndPaths(string registry) =>
         Assert.ThrowsExactly<InvalidDataException>(() => Configuration(registry));
+
+    [TestMethod]
+    public void ParsePreservesEscapedSpaceInProjectPath()
+    {
+        BridgeConfiguration configuration = Configuration(
+            "https://pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/registry/"
+        );
+        Assert.AreEqual(
+            "//pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/",
+            configuration.SelectNpmBinding("first")?.RegistryScope
+        );
+    }
 
     [TestMethod]
     public void ParseDistinguishesNamedAccountsAndSupportsBothRegistryShapes()
@@ -206,6 +220,41 @@ public sealed class NpmRunScenarios(TestContext testContext)
             )
         );
         StringAssert.Contains(errors.ToString(), "No npm binding");
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public async Task RunAsyncLoneSurrogateInRegistryRefusesBeforeAcquisition()
+    {
+        const string json = """
+            {
+                "version": 1,
+                "entraExecutable": "C:/entra.exe",
+                "bindings": [],
+                "npmBindings": [{
+                    "name": "first",
+                    "registry":
+                        "https://pkgs.dev.azure.com/example/_packaging/\uD800/npm/registry/",
+                    "accountEmail": "first@example.test",
+                    "tenantId": "11111111-2222-3333-4444-555555555555",
+                    "profile": "C:/profile.json"
+                }]
+            }
+            """;
+        var command = new NpmRunCommand(
+            () => BridgeConfiguration.Parse(Encoding.UTF8.GetBytes(json)),
+            (_, _, _, _) => throw new AssertFailedException("Unexpected acquisition.")
+        );
+        using var errors = new StringWriter();
+        int exit = await command.RunAsync(
+            new("first", false, TestAppHost, []), errors, testContext.CancellationToken
+        );
+        Assert.AreEqual(2, exit);
+        Assert.AreEqual(
+            "Dev Credential Bridge: Could not prepare or run the configured command."
+                + Environment.NewLine,
+            errors.ToString()
+        );
     }
 
     [TestMethod]

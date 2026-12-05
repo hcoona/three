@@ -52,7 +52,17 @@ internal sealed class NpmRunCommand(
                 );
             }
 
-            BridgeConfiguration configuration = loadConfiguration();
+            BridgeConfiguration configuration;
+            try
+            {
+                configuration = loadConfiguration();
+            }
+            catch (InvalidOperationException)
+            {
+                // System.Text.Json can fail to decode a malformed escaped string.
+                return Fail(errors, "Could not prepare or run the configured command.");
+            }
+
             if (configuration.SelectNpmBinding(request.Binding) is not { } binding)
             {
                 return Fail(errors, "No npm binding matches the requested name.");

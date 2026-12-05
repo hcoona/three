@@ -22,7 +22,10 @@ and [pnpm authentication settings](https://pnpm.io/npmrc).
 Add an `npmBindings` array to the operator's Bridge configuration. To use
 a separate configuration for this shell, set `DEV_CREDENTIAL_BRIDGE_CONFIG`
 to its absolute file path. Each binding name is unique. The registry is the
-full Azure Artifacts npm registry URL with its trailing slash.
+full Azure Artifacts npm registry URL with its trailing slash. Use the same
+path spelling in the binding and the project registry. Use `%20` for a space
+and literal characters for unreserved characters such as `t` in `tools`.
+The wrapper rejects paths that require normalization before it requests a token.
 
 ```json
 {
