@@ -22,7 +22,9 @@ public sealed class EntraProcessScenarios(TestContext testContext)
     [DataRow(true, DisplayName = "Standard error exceeds capture limit")]
     public Task OverflowDiscardsTheResultAndStopsTheChild(bool standardError) =>
         RunAsync(
-            standardError ? EntraProcessChild.Mode.StderrOverflow : EntraProcessChild.Mode.StdoutOverflow,
+            standardError
+                ? EntraProcessChild.Mode.StderrOverflow
+                : EntraProcessChild.Mode.StdoutOverflow,
             "transport_failure"
         );
 
@@ -40,7 +42,9 @@ public sealed class EntraProcessScenarios(TestContext testContext)
         bool cancelAfterWrite = false
     )
     {
-        string hostName = OperatingSystem.IsWindows() ? "DevCredentialBridge.Tests.exe" : "DevCredentialBridge.Tests";
+        string hostName = OperatingSystem.IsWindows()
+            ? "DevCredentialBridge.Tests.exe"
+            : "DevCredentialBridge.Tests";
         string executable = Path.Combine(AppContext.BaseDirectory, hostName);
         string pipeName = EntraProcessChild.PipePrefix + Guid.NewGuid().ToString("N");
 
@@ -66,7 +70,9 @@ public sealed class EntraProcessScenarios(TestContext testContext)
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             testContext.CancellationToken
         );
-        using var guard = CancellationTokenSource.CreateLinkedTokenSource(testContext.CancellationToken);
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(
+            testContext.CancellationToken
+        );
         guard.CancelAfter(TimeSpan.FromSeconds(45));
         using var request = new StringReader(
             "capability[]=authtype\nprotocol=https\nhost=dev.azure.com\n"
@@ -101,7 +107,10 @@ public sealed class EntraProcessScenarios(TestContext testContext)
             }
 
             Assert.AreEqual(0, await pending.WaitAsync(guard.Token));
-            Assert.IsTrue(child.HasExited, "The helper returned while its provider process was still running.");
+            Assert.IsTrue(
+                child.HasExited,
+                "The helper returned while its provider process was still running."
+            );
             Assert.IsNotNull(providerResult);
             Assert.AreEqual(expectedOutcome, providerResult.Outcome);
 
@@ -109,7 +118,9 @@ public sealed class EntraProcessScenarios(TestContext testContext)
             {
                 Assert.AreEqual(0, child.ExitCode);
                 Assert.AreEqual(
-                    $"capability[]=authtype\nauthtype=Bearer\ncredential={EntraProcessChild.Token}\nephemeral=1\n\n",
+                    "capability[]=authtype\nauthtype=Bearer\n"
+                        + $"credential={EntraProcessChild.Token}\n"
+                        + "ephemeral=1\n\n",
                     output.ToString()
                 );
                 Assert.AreEqual("", error.ToString());
@@ -123,7 +134,9 @@ public sealed class EntraProcessScenarios(TestContext testContext)
                 Assert.IsNull(providerResult.AccessToken);
                 Assert.AreEqual("", output.ToString());
                 Assert.AreEqual(
-                    cancelAfterWrite ? "" : $"Dev Credential Bridge: {expectedOutcome}{Environment.NewLine}",
+                    cancelAfterWrite
+                        ? ""
+                        : $"Dev Credential Bridge: {expectedOutcome}{Environment.NewLine}",
                     error.ToString()
                 );
             }

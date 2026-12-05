@@ -25,7 +25,8 @@ internal static class EntraProcessChild
     internal static async Task<int> RunAsync(string[] args)
     {
         if (args is not ["authenticate", "--protocol", "1", "--profile", var profile, ..]
-            || !Path.GetFileNameWithoutExtension(profile).StartsWith(PipePrefix, StringComparison.Ordinal))
+            || !Path.GetFileNameWithoutExtension(profile)
+                .StartsWith(PipePrefix, StringComparison.Ordinal))
         {
             return 90;
         }
@@ -34,7 +35,10 @@ internal static class EntraProcessChild
         using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(55));
         CancellationToken token = guard.Token;
         await using var control = new NamedPipeClientStream(
-            ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+            ".",
+            pipeName,
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
         );
         await control.ConnectAsync(token);
 
@@ -64,7 +68,10 @@ internal static class EntraProcessChild
                 interaction = "silent",
                 warnings = Array.Empty<string>(),
             });
-            await Console.OpenStandardOutput().WriteAsync(Encoding.UTF8.GetBytes(frame + "\n"), token);
+            await Console.OpenStandardOutput().WriteAsync(
+                Encoding.UTF8.GetBytes(frame + "\n"),
+                token
+            );
         }
 
         switch (mode)
