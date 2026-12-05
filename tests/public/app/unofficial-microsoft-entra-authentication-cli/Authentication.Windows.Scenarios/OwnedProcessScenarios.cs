@@ -242,7 +242,6 @@ public sealed class OwnedProcessScenarios(TestContext context)
         // Telemetry on: the completion event carries the token-shape category but
         // never token material or an accessToken member.
         var events = lines.Where(line => line.StartsWith('{')).ToArray();
-        // This telemetry capture exercises the contents of both the request span and completion event.
         Assert.AreEqual(
             1,
             events.Count(line =>
