@@ -37,9 +37,11 @@ for when a grant is needed and how it ends.
   unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and gh integrations. Extend
   the Entra CLI for admitted journeys within its scope. Permit credential-free
   local and CI tests and internal build artifacts.
-- **Read-only acceptance:** The owner designates a private repository and feed
-  for one Git clone to their designated checkout and one isolated NuGet restore
-  using the existing Windows work session. Use the
+- **Read-only acceptance:** Use the owner-confirmed private repository and
+  checkout, and the selected private feed, with the existing Windows work session.
+  The Git allocation is the original start plus one owner-approved diagnostic
+  follow-up to the same remote and checkout. The NuGet allocation remains one
+  isolated restore. Use the
   [read-only acceptance protocol](../src/private/app/dev-credential-bridge/docs/windows-cutover-read-only-acceptance.md).
 - **Exclusions and closure:** exclude classic PATs, bridge-owned credential caching,
   GitHub Packages, and legacy compatibility. CI authentication requires a new
