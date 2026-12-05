@@ -34,11 +34,12 @@ class. Individual adapters own parsing, host protocol and provider evidence.
 ## Checking the model
 
 Run the [locked TLC wrapper](../../../../../../docs/engineering/workspaces.md#tla)
-from the repository root with the configuration name in `name`.
+from the repository root. To run another row, replace `BridgeRequest.cfg` with
+that configuration's name and the `.cfg` extension.
 
 ```sh
 model=src/private/app/dev-credential-bridge/docs/models
-mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/BridgeRequest.tla"
+mise run tla:tlc -- -workers 1 -config "$model/BridgeRequest.cfg" "$model/BridgeRequest.tla"
 ```
 
 | Configuration                   | Expected observation                                                         |
