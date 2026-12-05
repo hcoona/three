@@ -6,29 +6,29 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Replace the credential provider's official AzureAuth dependency
+### Rebuild the credential provider as Dev Credential Bridge
 
-- **Work carrier:** [PR #2292](https://github.com/hcoona/three/pull/2292)
+- **Work carrier:** [PR #2294](https://github.com/hcoona/three/pull/2294)
   and its linked modeling and delivery PRs.
 - **Accepted inputs:** the [credential provider records](../src/private/app/azureauth-credprovider/docs/project-breakdown.md),
   the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
-  and shared [engineering principles](engineering/engineering-principles.md).
-- **Advancement and permitted effects:** use layered TLA+ specifications for
-  delegated authentication, broker failure and lifecycle behavior, and host-tool
-  boundaries including Python keyring. Check the relevant refinements before
-  implementing each increment of the cutover to the unofficial Entra CLI on
-  Windows x64, WSL 2, and native Linux x64, including Linux browser sign-in,
-  headless sign-in, and later silent reuse. Extend the CLI and internal packaging
-  as needed. Keep host-tool adapters in the credential provider and retain explicit
-  Azure Pipelines token handling. Remove official AzureAuth invocation, installation
-  requirements, workarounds, and superseded configuration. Permit
-  credential-free local and CI validation and internal build artifacts.
-- **Exclusions and closure:** real sign-in, host installation, external account
-  or client-registration changes, and publication require separate authorization.
-  Retain explicit Client Profile selection and the existing evidence gates for
-  platform support and release. Remove this entry with the accepted cutover once
-  the replacement journeys pass their applicable gates and the official runtime
-  dependency is gone.
+  shared [engineering principles](engineering/engineering-principles.md), and the
+  [prior cutover authorization](https://github.com/hcoona/three/pull/2292).
+- **Advancement and permitted effects:** design a fresh-install rewrite for local
+  development and local publishing. Model each project separately in layered
+  TLA+. Check the refinements before implementing each owner-selected journey.
+  Target Windows 11 x64, Linux x64/arm64 including x64 WSL 2, and macOS x64/arm64
+  with per-OS payloads. Use explicit multi-account bindings and downstream sign-in
+  with caller-controlled interaction. Replace official AzureAuth with eligible
+  unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and gh integrations. Extend
+  the Entra CLI for admitted journeys within its scope. Permit credential-free
+  local and CI tests and internal build artifacts.
+- **Exclusions and closure:** exclude classic PATs, bridge-owned credential caching,
+  GitHub Packages, and legacy compatibility. CI authentication requires a new
+  owner scope decision based on a concrete need. Real sign-in, host installation,
+  external account or client-registration changes, and publication require separate
+  authorization. Retain explicit Client Profile selection and evidence gates. Close
+  after the admitted local journeys pass their gates and official AzureAuth is gone.
 
 ### Design and plan sheet-music recognition
 
