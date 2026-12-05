@@ -12,18 +12,23 @@ Vars == <<mode, interaction, delivery, exit>>
 
 Init ==
     /\ mode \in Modes
-    /\ interaction = FALSE
+    /\ interaction = "none"
     /\ delivery = [stage |-> "idle", outcome |-> "none"]
     /\ exit = "running"
 
 StartInteraction ==
-    /\ mode # "silentOnly" /\ ~interaction /\ delivery.stage = "idle"
-    /\ interaction' = TRUE
+    /\ mode # "silentOnly" /\ interaction = "none" /\ delivery.stage = "idle"
+    /\ interaction' = "opening"
+    /\ UNCHANGED <<mode, delivery, exit>>
+
+DispatchInteractive ==
+    /\ interaction = "opening" /\ delivery.stage = "idle"
+    /\ interaction' = "dispatched"
     /\ UNCHANGED <<mode, delivery, exit>>
 
 Commit(outcome) ==
     /\ delivery.stage = "idle" /\ outcome \in Results
-    /\ (outcome = "success" /\ mode = "forceInteractive") => interaction
+    /\ (outcome = "success" /\ mode = "forceInteractive") => interaction = "dispatched"
     /\ delivery' = [stage |-> "writing", outcome |-> outcome]
     /\ UNCHANGED <<mode, interaction, exit>>
 
@@ -46,6 +51,7 @@ Exit ==
 Next ==
     /\ exit = "running"
     /\ \/ StartInteraction
+       \/ DispatchInteractive
        \/ \E outcome \in Results : Commit(outcome)
        \/ Observe
        \/ Exit

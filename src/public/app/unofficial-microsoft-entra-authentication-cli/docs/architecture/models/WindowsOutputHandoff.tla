@@ -18,7 +18,7 @@ ObservedInTime == Seen("writeReturned") /\ ~Before("cutoff", "writeReturned")
 Delivery ==
     IF ~Seen("commit") THEN [stage |-> "idle", outcome |-> "none"]
     ELSE [stage |-> IF ObservedInTime THEN "observed" ELSE "writing", outcome |-> outcome]
-Public == INSTANCE EntraProcessContract WITH mode <- "silentOnly", interaction <- FALSE, delivery <- Delivery
+Public == INSTANCE EntraProcessContract WITH mode <- "silentOnly", interaction <- "none", delivery <- Delivery
 RefinesProcessContract == Public!Spec
 
 Init == outcome \in {"success", "denied"} /\ events = <<>> /\ exit = "running"
