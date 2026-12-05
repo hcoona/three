@@ -19,8 +19,8 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
   bridge holds credential material only long enough to validate and deliver it.
 - Local command wrapping supports tools that consume process credentials. The
   credential goes into the explicitly launched process environment, whose inheriting
-  descendants can also see it. The chosen target still determines the credential's
-  routing and delivery configuration.
+  descendants can also see it. The binding scopes the credential to the chosen
+  registry. The tool's own configuration determines its destination.
 - Native payloads target Windows 11 x64, Linux x64 and arm64, and macOS x64 and
   arm64. WSL 2 is an x64 Linux runtime and interop scenario. Each package contains
   its own platform components. The [unofficial Entra CLI](../../../public/app/unofficial-microsoft-entra-authentication-cli/README.md)
@@ -30,13 +30,13 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
 
 1. **Replace the legacy provider.** Start with the Windows x64 Git and NuGet
    paths. Complete local NuGet publishing, Python package install and upload,
-   and npm and pnpm workflows launched through the script wrapper. Exercise
-   Azure CLI as a second provider for Azure Repos. Cut over the selected local
-   workflows and remove the old provider and its official AzureAuth dependency
+   and npm and pnpm workflows launched through the script wrapper. Cut over
+   the selected workflows to the Unofficial Entra CLI and remove the old
+   provider and its official AzureAuth dependency
    from active build, packaging and workspace configuration.
 2. **Extend the Bridge.** Add providers, tools and platform support as concrete
-   local workflows are selected. GitHub Git over HTTPS, Docker and Cargo are
-   candidates for exercising different integration boundaries.
+   local workflows are selected. Azure Repos through Azure CLI, GitHub Git
+   over HTTPS, Docker and Cargo are candidates.
 
 Cutover acceptance requires a clean package and setup for the selected local
 environment, recorded validation of the workflows it replaces, and no
@@ -50,12 +50,12 @@ requires selection and validation. Empty cells have no planned route.
 
 | Tool and operation               | Unofficial Entra CLI        | Azure CLI                   | gcloud                        | AWS CLI                  | gh CLI                 |
 | -------------------------------- | --------------------------- | --------------------------- | ----------------------------- | ------------------------ | ---------------------- |
-| Git HTTPS                        | Azure Repos · merged        | Azure Repos · cutover       |                               |                          | GitHub Git · candidate |
+| Git HTTPS                        | Azure Repos · merged        | Azure Repos · candidate     |                               |                          | GitHub Git · candidate |
 | dotnet restore                   | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
 | dotnet nuget push                | Azure Artifacts · cutover   |                             |                               | CodeArtifact · candidate |                        |
-| pip and uv install               | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
-| Twine upload                     | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
-| npm and pnpm install and publish | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| pip and uv install               | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| Twine upload                     | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| npm and pnpm install and publish | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
 | Docker pull and push             | ACR · candidate             | ACR · candidate             | Artifact Registry · candidate | ECR · candidate          |                        |
 | Cargo download and publish       | Azure Artifacts · candidate | Azure Artifacts · candidate |                               | CodeArtifact · candidate |                        |
 
@@ -68,7 +68,7 @@ and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azu
 
 | Platform            | Runtime environments                 | Delivery status                                                                                                              |
 | ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11 x64      | Native desktop                       | Git and NuGet restore merged. Cutover starts here.                                                                           |
+| Windows 11 x64      | Native desktop                       | Git and the package adapters are in the internal bundle. Live cutover acceptance remains open.                               |
 | Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                                                   |
 | WSL 2 x64           | Desktop and headless Linux workflows | Uses the Linux x64 payload for native Linux providers. Calling a Windows provider through interop needs separate validation. |
 | macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                                                   |
@@ -85,6 +85,9 @@ credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
 The [internal Windows x64 bundle](docs/windows-bundle.md) includes the
-two native adapters. The Windows journeys use the Unofficial Entra CLI for
-[Git HTTPS to Azure Repos](docs/git-entra-windows.md) and
-[NuGet restore from Azure Artifacts](docs/nuget-entra-windows.md).
+native adapters for these Unofficial Entra CLI journeys.
+
+- [Git HTTPS to Azure Repos](docs/git-entra-windows.md)
+- [NuGet source authentication](docs/nuget-entra-windows.md)
+- [pip, uv and Twine with Azure Artifacts](docs/python-entra-windows.md)
+- [npm and pnpm scripts with Azure Artifacts](docs/npm-entra-windows.md)

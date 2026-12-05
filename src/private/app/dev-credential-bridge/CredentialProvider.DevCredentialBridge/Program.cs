@@ -19,7 +19,7 @@ Console.CancelKeyPress += Cancel;
 try
 {
     var plugin = new NuGetPlugin(
-        () => BridgeConfiguration.Load(BridgeConfiguration.DefaultPath),
+        BridgeConfiguration.LoadOperatorConfiguration,
         () => Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT"),
         EntraProcess.AcquireAsync
     );

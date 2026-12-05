@@ -142,6 +142,12 @@
         "resolved": "4.5.3",
         "contentHash": "2d9suQBg9VeZ9pAStOXLz6l7Co9olPnrb6PpMBadiOZ6ggQpDkKxYXV1Z86Z/7xRij/3/QnzmBEUJ5YgtR6WeQ=="
       },
+      "dev-credential-bridge": {
+        "type": "Project",
+        "dependencies": {
+          "DevCredentialBridge.Core": "[1.0.0, )"
+        }
+      },
       "devcredentialbridge.core": {
         "type": "Project"
       },

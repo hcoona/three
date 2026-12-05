@@ -19,6 +19,23 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         RunAppHostAsync(authenticate: false);
 
     [TestMethod]
+    public async Task WindowsAppHostUsesAnExplicitOperatorConfig()
+    {
+        RequireX64();
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("dcb-nuget-config-");
+        try
+        {
+            string config = Path.Combine(directory.FullName, ConfigName);
+            await WriteConfigurationAsync(directory.FullName, directory.FullName);
+            await RunAppHostAsync(authenticate: true, config);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public async Task HostedWindowsAppHostUsesDefaultConfigAndEntraProcess()
     {
         if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true"
@@ -37,34 +54,7 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         bool installed = false;
         try
         {
-            await using (var stream = new FileStream(
-                Path.Combine(staging, ConfigName), FileMode.CreateNew, FileAccess.Write
-            ))
-            {
-                await JsonSerializer.SerializeAsync(stream, new
-                {
-                    version = 1,
-                    entraExecutable = Path.Combine(
-                        AppContext.BaseDirectory,
-                        "CredentialProvider.DevCredentialBridge.Tests.exe"
-                    ),
-                    bindings = Array.Empty<object>(),
-                    nugetBindings = new[]
-                    {
-                        new
-                        {
-                            source = Feed,
-                            accountEmail = Program.Account,
-                            tenantId = Program.Tenant,
-                            profile = Path.Combine(directory, Program.ProfileName),
-                        },
-                    },
-                }, cancellationToken: testContext.CancellationToken);
-            }
-
-            using (File.Create(Path.Combine(staging, Program.ProfileName)))
-            {
-            }
+            await WriteConfigurationAsync(staging, directory);
 
             // Move into the default location only when the whole directory is vacant.
             Directory.Move(staging, directory);
@@ -80,7 +70,33 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         }
     }
 
-    private async Task RunAppHostAsync(bool authenticate)
+    private async Task WriteConfigurationAsync(string staging, string finalDirectory)
+    {
+        await using var stream = new FileStream(
+            Path.Combine(staging, ConfigName), FileMode.CreateNew, FileAccess.Write
+        );
+        await JsonSerializer.SerializeAsync(stream, new
+        {
+            version = 1,
+            entraExecutable = Path.Combine(
+                AppContext.BaseDirectory, "CredentialProvider.DevCredentialBridge.Tests.exe"
+            ),
+            bindings = Array.Empty<object>(),
+            nugetBindings = new[]
+            {
+                new
+                {
+                    source = Feed,
+                    accountEmail = Program.Account,
+                    tenantId = Program.Tenant,
+                    profile = Path.Combine(finalDirectory, Program.ProfileName),
+                },
+            },
+        }, cancellationToken: testContext.CancellationToken);
+        using FileStream profile = File.Create(Path.Combine(staging, Program.ProfileName));
+    }
+
+    private async Task RunAppHostAsync(bool authenticate, string? config = null)
     {
         RequireX64();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
@@ -98,6 +114,23 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         };
         start.ArgumentList.Add("-Plugin");
         start.Environment.Remove("DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT");
+        if (config is not null)
+        {
+            start.Environment["DEV_CREDENTIAL_BRIDGE_CONFIG"] = config;
+        }
+        else
+        {
+            start.Environment.Remove("DEV_CREDENTIAL_BRIDGE_CONFIG");
+        }
+
+        if (authenticate)
+        {
+            string configDirectory =
+                Path.GetDirectoryName(config ?? BridgeConfiguration.DefaultPath)!;
+            start.Environment[Program.ExpectedProfileVariable] = Path.Combine(
+                configDirectory, Program.ProfileName
+            );
+        }
         using Process? process = Process.Start(start);
         Assert.IsNotNull(process);
         try

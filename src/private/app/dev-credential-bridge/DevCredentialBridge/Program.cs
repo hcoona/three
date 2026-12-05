@@ -43,7 +43,7 @@ else
 {
     try
     {
-        configPath = BridgeConfiguration.DefaultPath;
+        configPath = BridgeConfiguration.GetOperatorConfigurationPath();
     }
     catch (InvalidDataException)
     {
