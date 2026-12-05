@@ -1113,6 +1113,10 @@ Interruption may leave zero bytes, a prefix, or a complete frame. At most one fr
 is emitted. An unconfirmed delivery has transport-failure status even if all its
 bytes reached the caller.
 
+Overlapped reads and writes on inherited handles wait on a per-operation event.
+The event's low bit suppresses notifications to any completion port associated
+with the handle by the caller. [Windows completion-port behavior](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatus).
+
 Anonymous-pipe I/O may block. Use dedicated bounded-lifetime I/O work and a process-level
 shutdown watchdog, not an assumption that `WriteAsync` makes an anonymous pipe cancellable.
 At cancellation or expiry, allow at most one second for local closure/result delivery;

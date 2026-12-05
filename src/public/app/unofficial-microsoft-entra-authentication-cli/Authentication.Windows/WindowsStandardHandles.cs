@@ -31,6 +31,11 @@ internal static partial class WindowsStandardHandles
         return error;
     }
 
+    // The low bit keeps completion on this event when an inherited handle belongs
+    // to a caller's completion port. The EventWaitHandle owns the untagged handle.
+    private static nint LocalCompletionEvent(EventWaitHandle completed) =>
+        completed.SafeWaitHandle.DangerousGetHandle() | 1;
+
     internal static unsafe int Discard(
         SafeFileHandle handle,
         bool asynchronous,
@@ -53,7 +58,7 @@ internal static partial class WindowsStandardHandles
             using var completed = new EventWaitHandle(false, EventResetMode.ManualReset);
             var overlapped = new NativeOverlapped
             {
-                EventHandle = completed.SafeWaitHandle.DangerousGetHandle(),
+                EventHandle = LocalCompletionEvent(completed),
             };
             var started = ReadFile(handle, pointer, length, null, &overlapped);
             var failure = started == 0 ? Marshal.GetLastPInvokeError() : 0;
@@ -70,9 +75,14 @@ internal static partial class WindowsStandardHandles
         }
     }
 
-    internal static unsafe bool Write(uint identifier, byte[] bytes)
+    internal static bool Write(uint identifier, byte[] bytes)
     {
         using var handle = Borrow(identifier);
+        return Write(handle, bytes);
+    }
+
+    internal static unsafe bool Write(SafeFileHandle handle, byte[] bytes)
+    {
         if (handle.IsInvalid)
             return false;
         var type = GetFileType(handle);
@@ -98,7 +108,7 @@ internal static partial class WindowsStandardHandles
                 {
                     var overlapped = new NativeOverlapped
                     {
-                        EventHandle = completed!.SafeWaitHandle.DangerousGetHandle(),
+                        EventHandle = LocalCompletionEvent(completed!),
                         OffsetLow = unchecked((int)position),
                         OffsetHigh = unchecked((int)(position >> 32)),
                     };
