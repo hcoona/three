@@ -11,6 +11,11 @@ is navigation, not an independent authority.
 
 ## Product and Engineering
 
+[Windows request lifetime models](architecture/models/README.md) cover the
+process contract and its refinement for the existing Windows slice. The
+[WSL broker source recheck](research/wsl-broker-recheck.md) records the current
+upstream paths considered for the local-workflow scope.
+
 | Audience                                            | Authoritative subject                                                                                                                  | Canonical record                                                                                                                                       |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Product owner, maintainers, and contributors        | Product purpose and directional boundary                                                                                               | [`product/vision.md`](product/vision.md)                                                                                                               |
