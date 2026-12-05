@@ -2,8 +2,6 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-\* A fixed implementation capability, independent of NuGet's permission flags.
-CONSTANT SupportsRenewal
 VARIABLES input, operatorAccount, child, interactive, report, outcome
 Vars == <<input, operatorAccount, child, interactive, report, outcome>>
 
@@ -29,9 +27,9 @@ AllowUI == ~input.nonInteractive /\ input.canShowDialog
 Request == [target |-> input.source, account |-> operatorAccount, profile |-> "unspecified",
             operation |-> "nugetSourceAuthentication", permission |-> IF AllowUI THEN "allowed" ELSE "forbidden"]
 Matches == {b \in Config : b.source = input.source /\ operatorAccount \in {"unspecified", b.email}}
-Invocation(b, gui, renew) ==
+Invocation(b, gui) ==
     [source |-> b.source, email |-> b.email, tenant |-> b.tenant, profile |-> b.profile,
-     scope |-> "ado-default", gui |-> gui, renew |-> renew]
+     scope |-> "ado-default", gui |-> gui]
 Route(c, account) == [target |-> c.source, account |-> account, profile |-> c.profile,
                        provider |-> "entra", operation |-> "nugetSourceAuthentication"]
 Call == {[route |-> Route(c, c.email), allowInteraction |-> c.gui] : c \in child}
@@ -60,8 +58,8 @@ Init ==
                   nonInteractive : BOOLEAN, canShowDialog : BOOLEAN, retry : BOOLEAN]
     /\ operatorAccount \in Accounts \cup {"unspecified"}
     /\ child = {} /\ interactive = FALSE /\ report = {} /\ outcome = "pending"
-Start(b, gui, renew) ==
-    /\ child = {} /\ child' = {Invocation(b, gui, renew)}
+Start(b, gui) ==
+    /\ child = {} /\ child' = {Invocation(b, gui)}
     /\ UNCHANGED <<interactive, report, outcome>>
 Prompt ==
     /\ \E c \in child : c.gui
@@ -76,9 +74,10 @@ Resolve ==
     \E c \in child, r \in report :
         IF Usable(c, r) /\ r.email = c.email THEN Finish("basic") ELSE Finish("failed")
 
+\* NuGet can request acquisition again. Each message authorizes at most one
+\* ordinary call. Only the downstream owns token renewal.
 Step ==
-    \/ (~input.retry \/ SupportsRenewal)
-       /\ \E b \in Matches : Matches = {b} /\ Start(b, AllowUI, input.retry)
+    \/ \E b \in Matches : Matches = {b} /\ Start(b, AllowUI)
     \* Reading configuration or starting an eligible provider can also fail locally.
     \/ report = {} /\ Finish("failed")
     \/ Prompt \/ Receive \/ Resolve

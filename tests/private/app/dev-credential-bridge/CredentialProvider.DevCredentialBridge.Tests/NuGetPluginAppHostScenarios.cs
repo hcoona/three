@@ -118,23 +118,21 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
 
             if (authenticate)
             {
-                var credential = await connection.SendRequestAndReceiveResponseAsync<
-                    GetAuthenticationCredentialsRequest, GetAuthenticationCredentialsResponse
-                >(
-                    MessageMethod.GetAuthenticationCredentials,
-                    new(
-                        new Uri(Feed),
-                        isRetry: false,
-                        isNonInteractive: true,
-                        canShowDialog: false
-                    ),
-                    deadline.Token
-                );
-                Assert.IsNotNull(credential);
-                Assert.AreEqual(MessageResponseCode.Success, credential.ResponseCode);
-                Assert.AreEqual("EntraToken", credential.Username);
-                Assert.AreEqual(Program.Token, credential.Password);
-                Assert.AreEqual("Basic", credential.AuthenticationTypes!.Single());
+                foreach (bool isRetry in new[] { false, true })
+                {
+                    var credential = await connection.SendRequestAndReceiveResponseAsync<
+                        GetAuthenticationCredentialsRequest, GetAuthenticationCredentialsResponse
+                    >(
+                        MessageMethod.GetAuthenticationCredentials,
+                        new(new Uri(Feed), isRetry, isNonInteractive: true, canShowDialog: false),
+                        deadline.Token
+                    );
+                    Assert.IsNotNull(credential);
+                    Assert.AreEqual(MessageResponseCode.Success, credential.ResponseCode);
+                    Assert.AreEqual("EntraToken", credential.Username);
+                    Assert.AreEqual(Program.Token, credential.Password);
+                    Assert.AreEqual("Basic", credential.AuthenticationTypes!.Single());
+                }
             }
 
             await connection.SendAsync(

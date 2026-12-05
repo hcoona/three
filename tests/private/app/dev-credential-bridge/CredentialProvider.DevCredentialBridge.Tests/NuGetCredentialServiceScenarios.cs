@@ -24,7 +24,7 @@ public sealed class NuGetCredentialServiceScenarios(TestContext testContext)
     [DataRow("unbound", 0, DisplayName = "An unbound source does not suppress the bound source")]
     [DataRow("provider", 1, DisplayName = "Provider failure does not suppress the bound source")]
     [DataRow("configuration", 0, DisplayName = "Config failure does not suppress the bound source")]
-    public async Task FirstSourceDeclineDoesNotPoisonSiblingFeed(
+    public async Task SiblingFeedAuthenticatesAndReacquiresAfterFirstSourceDecline(
         string decline, int expectedDeclinedCalls
     )
     {
@@ -35,7 +35,7 @@ public sealed class NuGetCredentialServiceScenarios(TestContext testContext)
                 ? throw new InvalidDataException("synthetic configuration failure")
                 : Configuration(includeDeclinedBinding: decline != "unbound"),
             () => null,
-            (_, identity, _, _, _) =>
+            (_, identity, _, _) =>
             {
                 accounts.Add(identity.AccountEmail);
                 return Task.FromResult(identity.AccountEmail == DeclinedAccount
@@ -123,6 +123,26 @@ public sealed class NuGetCredentialServiceScenarios(TestContext testContext)
                 expectedDeclinedCalls == 0
                     ? new[] { BoundAccount }
                     : [DeclinedAccount, BoundAccount],
+                accounts
+            );
+
+            // NuGet will issue a retry for this source because the provider already
+            // returned credentials. A new acquisition can return the same token.
+            var retryCredentials = await service.GetCredentialsAsync(
+                source, proxy: null, CredentialRequestType.Unauthorized,
+                message: "Synthetic source retry", deadline.Token
+            );
+            Assert.IsNotNull(retryCredentials);
+            var retryBasic = retryCredentials.GetCredential(source, "Basic");
+            Assert.IsNotNull(retryBasic);
+            Assert.AreEqual("EntraToken", retryBasic.UserName);
+            Assert.AreEqual(Token, retryBasic.Password);
+            Assert.IsNull(retryCredentials.GetCredential(source, "Bearer"));
+            Assert.AreEqual(3, loads);
+            CollectionAssert.AreEqual(
+                expectedDeclinedCalls == 0
+                    ? new[] { BoundAccount, BoundAccount }
+                    : [DeclinedAccount, BoundAccount, BoundAccount],
                 accounts
             );
         }

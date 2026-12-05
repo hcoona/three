@@ -6,7 +6,7 @@ namespace DevCredentialBridge.NuGet;
 internal sealed class NuGetPlugin(
     Func<BridgeConfiguration> loadConfiguration,
     Func<string?> readAccount,
-    Func<string, EntraIdentity, bool, bool, CancellationToken, Task<EntraResult>> acquire
+    Func<string, EntraIdentity, bool, CancellationToken, Task<EntraResult>> acquire
 )
 {
     internal async Task<int> RunAsync(
@@ -169,7 +169,6 @@ internal sealed class NuGetPlugin(
                 configuration.EntraExecutable,
                 identity,
                 !request.IsNonInteractive && request.CanShowDialog,
-                request.IsRetry,
                 cancellationToken
             ).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

@@ -16,16 +16,10 @@ internal static class EntraProcess
         string executable,
         EntraIdentity identity,
         bool allowInteraction,
-        bool requestRenewal,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (requestRenewal)
-        {
-            return new("mechanism_unavailable");
-        }
-
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(
             TimeSpan.FromSeconds(RequestTimeoutSeconds(allowInteraction) + OuterMarginSeconds)

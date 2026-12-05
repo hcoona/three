@@ -123,7 +123,6 @@ public sealed class EntraProcessScenarios(TestContext testContext)
                     path,
                     target,
                     allowInteraction: false,
-                    requestRenewal: false,
                     token
                 );
                 return providerResult;
