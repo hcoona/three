@@ -40,6 +40,12 @@ scratch configuration and call a synthetic Entra process. A separate hosted
 Windows scenario covers the executable's normal user configuration path.
 Live Azure Artifacts authorization and WAM sign-in require separate validation.
 
+Two fresh, noninteractive Windows restores used the same pair of bindings and
+no account override. Each enabled one of the two same-host feeds and restored
+the synthetic package. The first child received Alice's account, tenant and
+profile. The second received Bob's. The fixture returned the same synthetic
+token both times, so the observed child arguments establish account selection.
+
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
 advertises the NuGet authentication operation. Each authentication request
@@ -64,7 +70,9 @@ credential. A request-specific decline uses `NotFound`, which lets NuGet
 consult the plugin for a later request. In noninteractive mode NuGet can
 log its own suggestion to enable interaction for that response. Git
 organization bindings confer no NuGet source access.
-[NuGet request fields](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/Plugins/Messages/GetAuthenticationCredentialsRequest.cs).
+[NuGet request fields](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/Plugins/Messages/GetAuthenticationCredentialsRequest.cs),
+[response codes](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Credentials/SecurePluginCredentialProvider.cs#L254-L272)
+and [host cache insertion](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Credentials/CredentialService.cs#L106-L128).
 
 | NuGet noninteractive | Can show a dialog | Entra CLI interaction                                  |
 | -------------------- | ----------------- | ------------------------------------------------------ |
@@ -212,11 +220,11 @@ models=src/private/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$models/NuGetHostSession.cfg" "$models/NuGetHostSession.tla"
 ```
 
-| Configuration              | Expected result for `AuthorizedUse`                                 |
-| -------------------------- | ------------------------------------------------------------------- |
-| NuGetHostSession           | Holds when a process uses one source on this host.                  |
-| NuGetHostDifferentAccounts | Fails when two active feeds bind different identities.              |
-| NuGetHostUnboundSibling    | Fails when a bound feed and an unbound sibling share the host.      |
+| Configuration              | Expected result for `AuthorizedUse`                            |
+| -------------------------- | -------------------------------------------------------------- |
+| NuGetHostSession           | Holds when a process uses one source on this host.             |
+| NuGetHostDifferentAccounts | Fails when two active feeds bind different identities.         |
+| NuGetHostUnboundSibling    | Fails when a bound feed and an unbound sibling share the host. |
 
 The two failures use the same state transitions as the passing configuration.
 Only the set of effective sources changes. This is a condition on the restore
