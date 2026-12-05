@@ -12,19 +12,21 @@ requires interaction. The public vocabulary comes from the
 [WindowsRequestLifetime](WindowsRequestLifetime.tla) separates three decisions
 that can happen at different times. The coordinator classifies the provider's
 response and attempts owned cleanup. The lifetime selects an outcome. The
-process commits that outcome for delivery. Its projection hides the worker,
+process commits that outcome for delivery. This lifetime specification assumes
+the required write/exit handoff. The Windows writer and watchdog are checked
+separately below. Its projection hides the worker,
 readiness and selected value until commitment. Entering interaction, committing,
 observing the write and exiting each take one public step. Other steps leave
 the projection unchanged. This use of a refinement mapping follows
 [Lamport, sections 8–10](https://lamport.azurewebsites.net/tla/proving-safety.pdf#page=38).
 
-| Source boundary                                                          | Concrete action and abstraction                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [RequestCoordinator](../../../Authentication.Core/RequestCoordinator.cs) | Discovery partitions the number of matching accounts into zero, one or many. Discovery failure ends the strategy. A silent interaction requirement can advance to interaction eligibility. The model starts at admitted requests. Opening owned UI marks the public interaction attempt. Parent creation can fail or be cancelled before the worker dispatches an interactive provider call.                                               |
-| Provider return and validation                                           | A raw return reaches the post-await token check. Selection has cancelled the worker token, so a return arriving afterward is discarded. A worker already past the check can finish classifying its local candidate. Validation aggregates the account, tenant, operation, scope, type and lifetime checks. Provider exceptions can produce a local denial directly.                                                                        |
-| [RequestLifetime](../../../Authentication.Core/RequestLifetime.cs)       | Selection cancels the worker token. Publishing the worker result and handling a host fault consult ready caller cancellation first and an expired entry budget second for pending work. The timer callback can itself win the lock and select timeout. A selected failure is stable. A selected success can still yield to caller cancellation or a host fault before commitment. Deadline expiry alone cannot replace a selected success. |
-| [OwnedRequestHost](../../../Authentication.Windows/OwnedRequestHost.cs)  | Open, close initiation (which arms the shutdown bound), close request completion, native destruction and thread drain are distinct. Failure to request closure suppresses provisional success. An already selected outcome can trigger closure while the worker is still pending. External broker UI can survive process exit.                                                                                                             |
-| [WindowsProcess](../../../Authentication.Windows/WindowsProcess.cs)      | Commitment samples the owned host under its lock, including local user cancellation or a fault whose callback has not yet forwarded it. It also rechecks caller cancellation. Watchdog expiry can terminate a stalled operation after a bound is armed, including while close initiation is blocked. Process exit ends local work at its last observed phase. Only the external broker can change afterward.                               |
+| Source boundary                                                          | Concrete action and abstraction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [RequestCoordinator](../../../Authentication.Core/RequestCoordinator.cs) | The worker records zero, one or many matching accounts before applying strategy. Many always yields ambiguity. One starts silent acquisition except in forced-interactive mode. Zero goes directly to eligibility, which refuses silent-only requests. Discovery failure ends the strategy. A silent interaction requirement can advance to interaction eligibility. The model starts at admitted requests. Opening owned UI marks the public interaction attempt. Parent creation can fail or be cancelled before the worker dispatches an interactive provider call. |
+| Provider return and validation                                           | A raw return reaches the post-await token check. Selection has cancelled the worker token, so a return arriving afterward is discarded. A worker already past the check can finish classifying its local candidate. Validation aggregates the account, tenant, operation, scope, type and lifetime checks. Provider exceptions can produce a local denial directly.                                                                                                                                                                                                    |
+| [RequestLifetime](../../../Authentication.Core/RequestLifetime.cs)       | Selection cancels the worker token. Publishing the worker result and handling a host fault consult ready caller cancellation first and an expired entry budget second for pending work. The timer callback can itself win the lock and select timeout. A selected failure is stable. A selected success can still yield to caller cancellation or a host fault before commitment. Deadline expiry alone cannot replace a selected success.                                                                                                                             |
+| [OwnedRequestHost](../../../Authentication.Windows/OwnedRequestHost.cs)  | Open, close initiation (which arms the shutdown bound), close request completion, native destruction and thread drain are distinct. Failure to request closure suppresses provisional success. An already selected outcome can trigger closure while the worker is still pending. External broker UI can survive process exit.                                                                                                                                                                                                                                         |
+| [WindowsProcess](../../../Authentication.Windows/WindowsProcess.cs)      | Commitment samples the owned host under its lock, including local user cancellation or a fault whose callback has not yet forwarded it. It also rechecks caller cancellation. Watchdog expiry can terminate a stalled operation after a bound is armed, including while close initiation is blocked. Process exit ends local work at its last observed phase. Only the external broker can change afterward.                                                                                                                                                           |
 
 The existing [lifetime scenarios](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Scenarios/RequestLifetimeScenarios.cs)
 exercise delayed timer dispatch, pending dependencies, precommit cancellation
@@ -37,12 +39,40 @@ safety and reachability. The raw-return and post-check witnesses inject a core h
 host observation sampled by the Windows process. Source correspondence and real-host behavior require
 separate evidence.
 
+## Windows stdout handoff
+
+The [process design](../../designs/windows-ado-authentication.md#result-diagnostics-and-compatibility)
+allows a caller-readable frame with exit 2 when the bound wins before the host
+observes successful transfer. After that observation, V2-REQ-030 requires the
+typed status even if cleanup stalls.
+
+[WindowsOutputHandoff](WindowsOutputHandoff.tla) models the independent writer
+and watchdog in [WindowsProcess](../../../Authentication.Windows/WindowsProcess.cs)
+for one committed success or one representative typed failure. Native transfer
+can make the frame visible before [Write](../../../Authentication.Windows/WindowsStandardHandles.cs)
+returns true. The worker then publishes the typed status. At its bound the
+watchdog takes one snapshot of the published status and later terminates using
+that snapshot. The model places the expiry and snapshot together to examine a
+schedule with no delay between them. Normal drained exit uses the typed
+status. The sequence records event order, with no assumptions about elapsed
+durations or atomic native write and publication.
+
+**The source handoff violates the public contract on a reachable schedule.**
+The worker can observe a successful write, pause before publishing, and let the
+watchdog sample an empty status and terminate with 2. The lifetime refinement
+assumes the required observation-to-exit rule and cannot establish the Windows
+handoff. Two other schedules are permitted. The bound can win before any
+transfer, followed by a complete frame before termination. A frame can also
+already be visible when the bound wins, with the successful write observed
+only afterward. Both are transport failures for the caller.
+
 ## Checking the model
 
 From the repository root, run the [locked TLC wrapper](../../../../../../../docs/engineering/workspaces.md#tla)
 with one configuration at a time. [WindowsLifetimeChecks](WindowsLifetimeChecks.tla)
 imports the ordinary specification and supplies the assertions, witnesses and
-independent mutation actions used by TLC.
+independent mutation actions used by TLC. Use `WindowsOutputChecks.tla` for
+the four output configurations listed below.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
@@ -51,11 +81,17 @@ mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/WindowsLifetim
 
 `WindowsRequestLifetime.cfg` must finish successfully. It checks public
 refinement, stable failures, cleanup ordering and ready-event priorities.
-Each configuration below must instead produce its specified violation.
+`WindowsOutputHandoff.cfg` checks the source-level bounds on typed exit,
+published status and cutoff ordering. All other configurations below must
+produce their specified violation.
 Witnesses run the ordinary model and negate the indicated reachable behavior.
 
 | Configurations                                                    | Expected counterexample                                                                                                                                                |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WindowsOutputHandoff                                              | With WindowsOutputChecks, typed exits require a complete frame; publication before cutoff fixes the status. Expect normal completion.                                  |
+| OutputPublicationRace                                             | With WindowsOutputChecks, the unmodified source behavior violates the public refinement after a successful observed write and before publication.                      |
+| WatchdogBeforeWriteWitness, VisibleFrameBeforeReceiptWitness      | With WindowsOutputChecks, a complete frame can accompany exit 2 when the cutoff precedes host observation.                                                             |
+| AmbiguousDiscoveryCounterexample                                  | Routing a many-match discovery observation to silent acquisition violates the strategy policy.                                                                         |
 | SilentPromptCounterexample, ExitStatusCounterexample              | A prohibited prompt or rewritten status violates the public contract.                                                                                                  |
 | LateCandidateCounterexample, SelectedFailureCounterexample        | A mutation overwrites a selected abort or another selected failure.                                                                                                    |
 | DiscoveryFallbackCounterexample, UnrequestedUiCloseCounterexample | A mutation opens interaction after discovery failure or commits success before closure was requested.                                                                  |

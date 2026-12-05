@@ -17,6 +17,7 @@ RewriteExit ==
     /\ writeStage = "observed" /\ exit' = "2"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, writeStage>>
 
+ManyAsOneNext == WithMutation(selected = "none" /\ worker = "manyMatches" /\ Move("silent"))
 SilentPromptNext == WithMutation(PrematurePrompt)
 DiscoveryFallbackNext == WithMutation(DiscoveryFallback)
 LateApprovalNext == WithMutation(LateApproval)
@@ -27,12 +28,22 @@ RewriteExitNext == WithMutation(RewriteExit)
 TypeOK ==
     /\ selected \in {"none", "success"} \cup Failures /\ ready \subseteq (Aborts \cup LocalSignals)
     /\ worker \in {"discover", "discoveryFailure", "silent", "eligible", "interactive",
-                  "opening", "rawReturn", "pastTokenCheck", "discarded"} \cup WorkerOutcomes \cup Failures
+                  "opening", "rawReturn", "pastTokenCheck", "discarded"} \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
     /\ ui \in {"absent", "open", "closing", "requested", "closeFailed", "destroyed", "drained"}
     /\ mode \in Abstract!Modes /\ writeStage \in {"idle", "writing", "observed"}
     /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
 SelectedFailureIsStable == [][(selected \in Failures) => selected' = selected]_Vars
 AbortIsTerminal == [][(selected \in Aborts) => selected' = selected]_Vars
+DiscoveryPolicy ==
+    [][ /\ (worker = "discover" => worker' \in MatchCounts \cup {"discover", "discoveryFailure"})
+         /\ (worker = "zeroMatches" => worker' \in {worker, "eligible"})
+         /\ (worker = "manyMatches" => worker' \in {worker, "ambiguous"})
+         /\ (worker = "oneMatch" /\ mode = "forceInteractive" => worker' \in {worker, "eligible"})
+         /\ (worker = "oneMatch" /\ mode # "forceInteractive" => worker' \in {worker, "silent"})
+         /\ (worker = "eligible" /\ mode = "silentOnly" => worker' \in {worker, "interactionRequired"})
+         /\ (worker = "eligible" /\ mode # "silentOnly" => worker' \in {worker, "opening"})
+         /\ (worker = "silent" => worker' \in {worker, "rawReturn", "denied", "silentInteractionRequired"})
+         /\ (worker = "silentInteractionRequired" => worker' \in {worker, "eligible"}) ]_Vars
 DiscoveryFailurePreventsInteraction == [][(worker = "discoveryFailure") => ~Interactive']_Vars
 CloseRequestedBeforeInteractiveSuccess ==
     writeStage # "idle" /\ selected = "success" /\ Interactive => ui \in {"requested", "destroyed", "drained"}

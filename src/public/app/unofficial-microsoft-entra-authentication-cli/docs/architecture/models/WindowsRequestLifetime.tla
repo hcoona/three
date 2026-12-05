@@ -10,6 +10,7 @@ Failures == Aborts \cup {"ambiguous", "interactionRequired", "denied", "invalidC
 CandidateChecks == {"success", "invalidCandidate"}
 WorkerOutcomes == CandidateChecks \cup {"denied", "discoveryFailure", "ambiguous", "interactionRequired",
                                       "mechanismUnavailable", "cancelled"}
+MatchCounts == {"zeroMatches", "oneMatch", "manyMatches"}
 LocalSignals == {"localCancel", "localFault"}
 Interactive == ui # "absent"
 Delivery == [stage |-> writeStage, outcome |-> IF writeStage = "idle" THEN "none" ELSE selected]
@@ -27,9 +28,13 @@ Open ==
     /\ UNCHANGED <<selected, ready, broker, writeStage, exit>>
 WorkerStep ==
     \/ selected = "none" /\ worker = "discover"
-       /\ \E next \in {"discoveryFailure", "ambiguous", "eligible",
-                       IF mode = "forceInteractive" THEN "eligible" ELSE "silent"} : Move(next)
-    \/ selected = "none" /\ worker = "silent" /\ Move("eligible")
+       /\ \E observation \in MatchCounts \cup {"discoveryFailure"} : Move(observation)
+    \/ selected = "none" /\ worker \in MatchCounts
+       /\ Move(CASE worker = "manyMatches" -> "ambiguous"
+                 [] worker = "oneMatch" /\ mode # "forceInteractive" -> "silent"
+                 [] OTHER -> "eligible")
+    \/ selected = "none" /\ worker = "silent" /\ Move("silentInteractionRequired")
+    \/ selected = "none" /\ worker = "silentInteractionRequired" /\ Move("eligible")
     \/ selected = "none" /\ worker = "eligible"
        /\ IF mode = "silentOnly" THEN Move("interactionRequired") ELSE Open
     \/ worker = "opening" /\ selected = "none"
@@ -88,6 +93,7 @@ Commit ==
                    ELSE IF ready \cap {"cancelled", "localCancel"} # {} THEN "cancelled"
                    ELSE IF "localFault" \in ready THEN "internalFailure" ELSE "success"
     /\ UNCHANGED <<worker, ready, ui, broker, exit>>
+\* Required stdout handoff at this level. WindowsOutputHandoff checks its realization.
 Observe ==
     /\ writeStage = "writing" /\ writeStage' = "observed"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, exit>>
