@@ -65,6 +65,7 @@ internal sealed class OwnedProcessChild(string scenario)
             createHost: DefaultHost(scenario) ? null : fixture.CreateHost,
             checkpoint: fixture.ProcessCheckpoint
         );
+        ProcessChild.Mark("run-owned-returned");
         if (DefaultHost(scenario))
             return result;
         if (
