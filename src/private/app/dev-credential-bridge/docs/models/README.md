@@ -57,3 +57,7 @@ mise run tla:tlc -- -workers 1 -config "$model/BridgeRequest.cfg" "$model/Bridge
 The witnesses intentionally negate reachable behaviors without changing the
 provider. TLC explores safety without fairness. The finite fixture establishes
 no provider integration or platform support claim.
+
+The [Windows Git and Entra journey](../git-entra-windows.md#model-and-evidence)
+maps Git's request, the child invocation, pending process response and Git
+reply to this provider specification.

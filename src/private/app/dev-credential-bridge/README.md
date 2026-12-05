@@ -44,3 +44,5 @@ on a concrete use case. Credential-free repository CI can validate the project.
 The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
+
+The first selected journey is [Windows Git and Entra](docs/git-entra-windows.md).
