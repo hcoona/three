@@ -2,8 +2,8 @@ using Authentication.Core;
 
 namespace Authentication.Windows;
 
-// One invocation per process. The calling thread is the watchdog: dependency
-// prefixes, callbacks, native I/O and cleanup never execute on that thread.
+// One invocation per process. The calling thread owns delivery confirmation and
+// bounded shutdown. Production provider calls, native I/O and cleanup run independently.
 public static class WindowsProcess
 {
     // The unofficial display name shared by help and the hidden owned parent.
@@ -124,6 +124,7 @@ public static class WindowsProcess
     )
     {
         var process = new ProcessState(entryTimestamp);
+        int? confirmedExitCode = null;
         try
         {
             new Thread(() =>
@@ -145,30 +146,37 @@ public static class WindowsProcess
 
             while (true)
             {
-                var completion = process.Completion;
-                if (
-                    process.ExceededBound(
-                        completion?.Timestamp ?? TimeProvider.System.GetTimestamp()
-                    )
-                )
+                if (process.Completion is { } completion)
                 {
-                    // A complete written result fixes the exit status. Later cleanup,
-                    // drain or diagnostic failure ends the process but cannot change it.
-                    var exitCode = process.Delivered?.ExitCode ?? 2;
-                    WindowsStandardHandles.Terminate(exitCode);
-                    return exitCode;
+                    // A typed writer cannot finish before this controller confirms it.
+                    // Help, version and failed writes can finish without a typed result.
+                    if (!process.BoundReached(completion.Timestamp))
+                        return confirmedExitCode ?? completion.ExitCode;
+                    break;
                 }
-                if (completion is not null)
-                    return completion.ExitCode;
+
+                // Load the report first, then sample the clock. A write reported while
+                // the controller is suspended can still lose the delivery cutoff.
+                var report = confirmedExitCode is null ? process.ReportedExitCode : null;
+                if (report.HasValue)
+                    checkpoint?.Invoke(OwnedProcessCheckpoint.BeforeDeliveryDecision);
+                if (process.BoundReached(TimeProvider.System.GetTimestamp()))
+                    break;
+                if (report.HasValue)
+                {
+                    confirmedExitCode = report.Value;
+                    process.ConfirmDelivery();
+                }
                 Thread.Sleep(5);
             }
         }
         catch (Exception)
         {
-            var exitCode = process.Delivered?.ExitCode ?? 2;
-            WindowsStandardHandles.Terminate(exitCode);
-            return exitCode;
+            // Only the controller's earlier confirmation survives a forced termination.
         }
+        var exitCode = confirmedExitCode ?? 2;
+        WindowsStandardHandles.Terminate(exitCode);
+        return exitCode;
     }
 
     private static void Execute(
@@ -266,10 +274,9 @@ public static class WindowsProcess
                 observation?.Dispose();
                 return;
             }
+            checkpoint?.Invoke(OwnedProcessCheckpoint.AfterResultWrite);
+            process.ReportWriteAndWaitForConfirmation(result.ExitCode);
             exitCode = result.ExitCode;
-            // Publish before any drain or diagnostic wait: from here on, the
-            // watchdog can end the process only with this typed status.
-            process.PublishDelivered(exitCode);
             process.TrackDiagnostic(
                 WindowsDiagnostics.Completed(
                     result,
@@ -285,8 +292,6 @@ public static class WindowsProcess
             // Request-body exceptions already have the core's safe typed mapping.
             // Host/transport failure cannot fabricate a replacement result.
             process.Ending();
-            // Nor can it replace a result already delivered.
-            exitCode = process.Delivered?.ExitCode ?? 2;
         }
         finally
         {
@@ -313,7 +318,7 @@ public static class WindowsProcess
             }
             catch (Exception)
             {
-                // Required drain failed. A delivered result keeps its published status;
+                // Required drain failed. A confirmed result keeps its status;
                 // the watchdog ends the process when the shutdown bound expires.
                 process.Ending();
             }
@@ -321,7 +326,7 @@ public static class WindowsProcess
             if (drained)
             {
                 // If the bound expires while only diagnostics are pending, the watchdog
-                // exits with the delivered status, so a blocked writer cannot change it.
+                // exits with the confirmed status, so a blocked writer cannot change it.
                 checkpoint?.Invoke(OwnedProcessCheckpoint.BeforeDiagnosticDrain);
                 process.WaitForDiagnostics(observation);
                 process.Finish(exitCode);
@@ -382,15 +387,27 @@ public static class WindowsProcess
         internal CancellationToken CancellationToken => callerCancellation.Token;
         internal ProcessCompletion? Completion => Volatile.Read(ref completion);
 
-        // Set only after the complete typed result has been written to stdout.
-        private ProcessCompletion? delivered;
-        internal ProcessCompletion? Delivered => Volatile.Read(ref delivered);
+        private int reportedExitCode = -1;
+        private readonly TaskCompletionSource deliveryConfirmation = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
 
-        internal void PublishDelivered(int exitCode) =>
-            Volatile.Write(
-                ref delivered,
-                new ProcessCompletion(exitCode, TimeProvider.System.GetTimestamp())
-            );
+        internal int? ReportedExitCode
+        {
+            get
+            {
+                var status = Volatile.Read(ref reportedExitCode);
+                return status >= 0 ? status : null;
+            }
+        }
+
+        internal void ReportWriteAndWaitForConfirmation(int exitCode)
+        {
+            Volatile.Write(ref reportedExitCode, exitCode);
+            deliveryConfirmation.Task.GetAwaiter().GetResult();
+        }
+
+        internal void ConfirmDelivery() => deliveryConfirmation.SetResult();
 
         internal Task CancellationCompletion =>
             Volatile.Read(ref cancellationTimestamp) == long.MinValue
@@ -521,9 +538,9 @@ public static class WindowsProcess
                 long.MinValue
             );
 
-        internal bool ExceededBound(long timestamp)
+        internal bool BoundReached(long timestamp)
         {
-            return RemainingBound(timestamp) < TimeSpan.Zero;
+            return RemainingBound(timestamp) <= TimeSpan.Zero;
         }
 
         // Time left before the earliest armed process bound, less a fixed margin
@@ -576,6 +593,8 @@ internal enum OwnedProcessCheckpoint
 {
     BeforeCommit,
     AfterCommit,
+    AfterResultWrite,
+    BeforeDeliveryDecision,
     BeforeHttpDisposal,
     BeforeDiagnosticDrain,
 }

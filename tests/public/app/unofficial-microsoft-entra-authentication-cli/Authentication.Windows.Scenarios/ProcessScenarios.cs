@@ -203,6 +203,22 @@ public sealed class ProcessScenarios
     }
 
     [TestMethod]
+    [DataRow("write-without-report", "write-returned")]
+    [DataRow("report-at-cutoff", "report-read")]
+    public async Task CompleteSuccessWithoutTimelyConfirmationReturnsTransportFailure(
+        string scenario,
+        string boundary
+    )
+    {
+        using var child = new ProcessFixture(scenario);
+        await child.FinishAsync();
+        Assert.IsTrue(child.Marked(boundary));
+        Assert.IsFalse(child.Forced);
+        Assert.AreEqual(2u, child.ExitCode);
+        AssertSuccessBytes(child);
+    }
+
+    [TestMethod]
     [DataRow("diagnostic-stall", 0u)]
     [DataRow("diagnostic-stall-denied", 1u)]
     public async Task PendingDiagnosticsCannotReplaceTheDrainedTypedExit(

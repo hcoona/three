@@ -122,6 +122,8 @@ internal sealed partial class ProcessFixture : IDisposable
                     or "broken-output"
                     or "blocked-output"
                     or "blocked-diagnostics"
+                    or "write-without-report"
+                    or "report-at-cutoff"
                     or "diagnostic-stall"
                     or "diagnostic-stall-denied"
                     or "drain-stall"
