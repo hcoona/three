@@ -19,6 +19,11 @@ RewriteExit ==
 
 OpeningCountsAsForceNext ==
     WithMutation(mode = "forceInteractive" /\ worker = "opening" /\ selected = "none" /\ Move("success"))
+LateEntryRewritesResultNext ==
+    \/ Next
+    \/ exit = "running" /\ worker = "callInteractive" /\ writeStage = "confirmed" /\ selected \in Failures
+       /\ worker' = "cancelledEntry" /\ called' = TRUE /\ selected' = "success"
+       /\ UNCHANGED <<mode, expired, ready, ui, broker, writeStage, exit>>
 ManyAsOneNext == WithMutation(selected = "none" /\ worker = "manyMatches" /\ Move("silent"))
 SilentPromptNext == WithMutation(PrematurePrompt)
 DiscoveryFallbackNext == WithMutation(DiscoveryFallback)
@@ -30,7 +35,7 @@ RewriteExitNext == WithMutation(RewriteExit)
 TypeOK ==
     /\ selected \in {"none", "success"} \cup Failures /\ ready \subseteq (Aborts \cup LocalSignals)
     /\ worker \in {"discover", "silent", "eligible", "interactive",
-                  "opening", "parentReady", "rawReturn", "pastTokenCheck", "discarded"} \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
+                  "start", "opening", "readyToPublish", "parentReady", "cancelledEntry", "rawReturn", "pastTokenCheck", "discarded"} \cup DOMAIN CallPhase \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
     /\ ui \in {"absent", "open", "closing", "requested", "closeFailed", "destroyed", "drained"}
     /\ mode \in Abstract!Modes /\ writeStage \in {"idle", "writing", "confirmed"}
     /\ called \in BOOLEAN /\ expired \in BOOLEAN /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
@@ -41,9 +46,9 @@ DiscoveryPolicy ==
          /\ (worker = "zeroMatches" => worker' \in {worker, "eligible"})
          /\ (worker = "manyMatches" => worker' \in {worker, "ambiguous"})
          /\ (worker = "oneMatch" /\ mode = "forceInteractive" => worker' \in {worker, "eligible"})
-         /\ (worker = "oneMatch" /\ mode # "forceInteractive" => worker' \in {worker, "silent"})
+         /\ (worker = "oneMatch" /\ mode # "forceInteractive" => worker' \in {worker, "callSilent"})
          /\ (worker = "eligible" /\ selected = "none" /\ mode = "silentOnly" => worker' \in {worker, "interactionRequired"})
-         /\ (worker = "eligible" /\ selected = "none" /\ mode # "silentOnly" => worker' \in {worker, "opening"})
+         /\ (worker = "eligible" /\ selected = "none" /\ mode # "silentOnly" => worker' \in {worker, "callHost"})
          /\ (worker = "silent" => worker' \in (ProviderFailures \ {"interactionRequired"}) \cup {worker, "rawReturn", "internalFailure", "silentInteractionRequired"})
          /\ (worker = "silentInteractionRequired" => worker' \in {worker, "eligible", "discarded"}) ]_Vars
 DiscoveryFailurePreventsInteraction == [][(worker \in WorkerOutcomes /\ ~Interactive) => ~Interactive']_Vars
@@ -77,16 +82,25 @@ NoCommitWithPendingLocalFault ==
        => writeStage' # "writing"]_Vars
 CancelledOpeningPreventsReadiness ==
     [][(worker = "opening" /\ (selected # "none" \/ "localCancel" \in ready))
-       => worker' \notin {"parentReady", "interactive"}]_Vars
+       => worker' \notin {"readyToPublish", "parentReady", "callInteractive", "interactive"}]_Vars
 NoDispatchDuringLocalCancellation ==
     ~(called /\ worker = "interactive" /\ ready = {"localCancel"} /\ selected = "cancelled" /\ exit = "1")
 LocalCancelAfterReadiness ==
     /\ ("localCancel" \notin ready /\ "localCancel" \in ready') => worker = "parentReady"
-    /\ (~called /\ called') => ready = {"localCancel"}
+    /\ (~called /\ called') => (ready = {"localCancel"} /\ selected = "none")
+LateEntryPreservesOutcome ==
+    [][(worker \in DOMAIN CallPhase /\ selected # "none" /\ Invoke)
+       => (worker' = "cancelledEntry" /\ selected' = selected /\ writeStage' = writeStage
+           /\ ui' = ui /\ broker' = broker)]_Vars
+NoInteractiveEntryAfterDelivery ==
+    [][(worker = "callInteractive" /\ writeStage = "confirmed" /\ selected \in Aborts \cup {"internalFailure"})
+       => ~called']_Vars
+NoCallAfterExit ==
+    [][(exit # "running") => (worker' = worker /\ called' = called)]_Vars
 NoForcedDispatchSuccess == ~(mode = "forceInteractive" /\ called /\ selected = "success" /\ exit = "0")
 NoCallerCancellationDuringOpening ==
     ~(worker = "opening" /\ ready = {"cancelled"} /\ selected = "cancelled" /\ exit = "1")
-BeforeProviderDispatch == worker' # "interactive"
+BeforeProviderDispatch == ~called'
 CreationCannotFail == ~(Interactive /\ worker = "mechanismUnavailable" /\ exit = "1" /\ selected = worker)
 \* Requiring one match in the fallback mode makes the first challenge silent and the second interactive.
 OneMatchDiscovery == worker # "discover" \/ worker' \in {"discover", "oneMatch"}

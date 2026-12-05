@@ -22,7 +22,7 @@ StartInteraction ==
     /\ UNCHANGED <<mode, delivery, exit>>
 
 DispatchInteractive ==
-    /\ interaction = "opening" /\ delivery.stage = "idle"
+    /\ interaction = "opening" /\ delivery.outcome # "success"
     /\ interaction' = "dispatched"
     /\ UNCHANGED <<mode, delivery, exit>>
 

@@ -154,9 +154,8 @@ public sealed class ProcessScenarios
         Assert.IsTrue(child.Marked("callback-pending"));
         Assert.IsFalse(child.Marked("candidate-returned"));
         // The caller discards stdout on transport failure, including a complete timeout frame.
-        Assert.IsFalse(
-            Encoding.UTF8.GetString(child.Output).Contains("\"accessToken\"", StringComparison.Ordinal)
-        );
+        var output = Encoding.UTF8.GetString(child.Output);
+        Assert.IsFalse(output.Contains("\"accessToken\"", StringComparison.Ordinal));
         if (child.ExitCode == 2)
             return;
         Assert.AreEqual(1u, child.ExitCode, "A confirmed timeout has a typed failure exit.");
