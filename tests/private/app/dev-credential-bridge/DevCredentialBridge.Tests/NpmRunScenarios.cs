@@ -33,6 +33,16 @@ public sealed class NpmRunScenarios(TestContext testContext)
         Assert.AreEqual("//pkgs.dev.azure.com/example/_packaging/tools/npm/", organization.SelectNpmBinding("second")?.RegistryScope);
         Assert.AreEqual("first@example.test", project.SelectNpmBinding("first")?.Identity.AccountEmail);
         Assert.AreEqual(SecondAccount, project.SelectNpmBinding("second")?.Identity.AccountEmail);
+        Assert.AreEqual(
+            "nuget@example.test",
+            project.SelectNuGetBinding(new(NuGetSource), null)?.AccountEmail
+        );
+        string pythonSourceKey = AzureArtifactsSource.ReadPythonKey(new(PythonSource))
+            ?? throw new AssertFailedException("Expected a valid Python source.");
+        Assert.AreEqual(
+            "python@example.test",
+            project.SelectPythonBinding(pythonSourceKey, null)?.AccountEmail
+        );
         Assert.IsNull(project.SelectNpmBinding("Second"));
         Assert.ThrowsExactly<InvalidDataException>(() => Configuration(secondName: "first"));
     }
@@ -248,6 +258,8 @@ public sealed class NpmRunScenarios(TestContext testContext)
             version = 1,
             entraExecutable = @"C:\Entra\azureauth-unofficial.exe",
             bindings = Array.Empty<object>(),
+            nugetBindings = new[] { FeedBinding(NuGetSource, "nuget@example.test") },
+            pythonBindings = new[] { FeedBinding(PythonSource, "python@example.test") },
             npmBindings = new[]
             {
                 new
@@ -268,6 +280,19 @@ public sealed class NpmRunScenarios(TestContext testContext)
                 },
             },
         })));
+
+    private const string NuGetSource =
+        "https://pkgs.dev.azure.com/example/_packaging/tools/nuget/v3/index.json";
+    private const string PythonSource =
+        "https://pkgs.dev.azure.com/example/_packaging/tools/pypi/simple/";
+
+    private static object FeedBinding(string source, string accountEmail) => new
+    {
+        source,
+        accountEmail,
+        tenantId = "33333333-4444-5555-6666-777777777777",
+        profile = @"C:\Profiles\second.json",
+    };
 
     private sealed record Receipt(
         string Argument,

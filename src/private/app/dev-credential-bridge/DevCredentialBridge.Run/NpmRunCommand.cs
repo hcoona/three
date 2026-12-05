@@ -56,7 +56,7 @@ internal sealed class NpmRunCommand(
                 configuration.EntraExecutable, binding.Identity, request.AllowInteraction, cancellationToken
             ).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (result.Outcome != "success" || result.AccessToken is not { } accessToken)
+            if (result.Outcome != "success" || result.AccessToken is not { Length: > 0 } accessToken)
             {
                 return Fail(errors, "Credential acquisition failed.");
             }

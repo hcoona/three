@@ -54,6 +54,18 @@ internal sealed record BridgeConfiguration(
         return Parse(bytes.AsMemory(0, count));
     }
 
+    internal static BridgeConfiguration LoadOperatorConfiguration()
+    {
+        string path = Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_CONFIG")
+            ?? DefaultPath;
+        if (!Path.IsPathFullyQualified(path))
+        {
+            throw new InvalidDataException();
+        }
+
+        return Load(path);
+    }
+
     internal EntraIdentity? SelectNuGetBinding(Uri source, string? accountEmail) =>
         SelectArtifactBinding(NuGetBindings, AzureArtifactsSource.ReadKey(source), accountEmail);
 

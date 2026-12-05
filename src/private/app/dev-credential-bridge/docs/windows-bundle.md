@@ -1,7 +1,8 @@
 # Dev Credential Bridge for Windows x64
 
 This internal portable bundle contains the Windows x64 Git helper for Azure
-Repos HTTPS, the NuGet plugin and the Python keyring helper for Azure Artifacts.
+Repos HTTPS, the NuGet plugin, the Python keyring helper and the script
+wrapper for Azure Artifacts.
 
 On Windows 11 x64, Git for Windows 2.56.1 found the extracted helper on PATH.
 .NET SDK 11.0.100 launched the managed plugin through the explicit
@@ -115,6 +116,13 @@ The optional `Python` directory contains the import backend for Twine. Select
 the backend explicitly in the Python environment that runs Twine. The
 [Python journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/python-entra-windows.md)
 covers feed bindings and the appropriate client configuration.
+
+### npm and pnpm
+
+Use the executable in the `Run` directory to launch a trusted script with a
+named npm binding. The
+[npm and pnpm journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/npm-entra-windows.md)
+describes how the launched process and its descendants obtain credentials.
 
 ## Uninstall
 

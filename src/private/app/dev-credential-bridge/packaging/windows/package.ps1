@@ -31,6 +31,7 @@ $adapters = [ordered] @{
     Git     = 'DevCredentialBridge/DevCredentialBridge.csproj'
     NuGet   = 'CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj'
     Keyring = 'DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj'
+    Run     = 'DevCredentialBridge.Run/DevCredentialBridge.Run.csproj'
 }
 
 Push-Location $repository
@@ -46,6 +47,7 @@ try {
             'Git/git-credential-devcred-bridge.exe'
             'NuGet/CredentialProvider.DevCredentialBridge.dll'
             'Keyring/keyring.exe'
+            'Run/dev-credential-bridge.exe'
         )) {
         if (-not (Test-Path -LiteralPath (Join-Path $payload $entryPoint) -PathType Leaf)) {
             throw "Missing published entry point: $entryPoint"

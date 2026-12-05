@@ -25,7 +25,7 @@ Console.CancelKeyPress += Cancel;
 try
 {
     var command = new NpmRunCommand(
-        () => BridgeConfiguration.Load(BridgeConfiguration.DefaultPath),
+        BridgeConfiguration.LoadOperatorConfiguration,
         EntraProcess.AcquireAsync
     );
     return await command.RunAsync(request, Console.Error, cancellation.Token);

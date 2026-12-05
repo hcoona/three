@@ -73,3 +73,6 @@ requests and checks which sets of active feeds can safely share a credential.
 The [Windows Python journey](../python-entra-windows.md#model-and-evidence)
 maps an exact index or upload endpoint, the local account selection, silent
 acquisition and keyring replies to the Bridge contracts.
+
+The [Windows npm and pnpm journey](../npm-entra-windows.md#model-and-evidence)
+models a named binding and credential delivery to a launched process.

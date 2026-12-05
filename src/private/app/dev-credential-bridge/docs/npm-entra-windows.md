@@ -19,9 +19,10 @@ and [pnpm authentication settings](https://pnpm.io/npmrc).
 
 ## Select a binding and start a script
 
-Add an `npmBindings` array to the operator's Bridge configuration. Each
-binding name is unique and the registry is the full Azure Artifacts npm
-registry URL with its trailing slash.
+Add an `npmBindings` array to the operator's Bridge configuration. To use
+a separate configuration for this shell, set `DEV_CREDENTIAL_BRIDGE_CONFIG`
+to its absolute file path. Each binding name is unique. The registry is the
+full Azure Artifacts npm registry URL with its trailing slash.
 
 ```json
 {
@@ -58,8 +59,8 @@ exit status after a successful start.
 The operator chooses the one binding for all commands in the process tree.
 Settings or flags supplied by the script can override client configuration.
 npm can also apply registry authentication to requests on the same host.
-For distinct identities on that host, use fresh invocations with trusted
-effective sources and one selected identity each.
+Use trusted HTTPS sources. For distinct identities on that host, use fresh
+invocations that select only the sources intended for the same identity.
 [npm registry-fetch authorization](https://github.com/npm/npm-registry-fetch/blob/main/lib/auth.js).
 
 ## Model and evidence

@@ -16,7 +16,7 @@ try
         ? new FileStream(Console.OpenStandardOutputHandle(), FileAccess.Write, bufferSize: 1)
         : Console.OpenStandardOutput();
     var command = new PythonKeyringCommand(
-        LoadConfiguration,
+        BridgeConfiguration.LoadOperatorConfiguration,
         () => Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_PYTHON_ACCOUNT"),
         EntraProcess.AcquireAsync
     );
@@ -30,18 +30,6 @@ catch (Exception exception) when (
 finally
 {
     Console.CancelKeyPress -= Cancel;
-}
-
-static BridgeConfiguration LoadConfiguration()
-{
-    string path = Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_CONFIG")
-        ?? BridgeConfiguration.DefaultPath;
-    if (!Path.IsPathFullyQualified(path))
-    {
-        throw new InvalidDataException();
-    }
-
-    return BridgeConfiguration.Load(path);
 }
 
 void Cancel(object? sender, ConsoleCancelEventArgs eventArgs)

@@ -53,9 +53,9 @@ requires selection and validation. Empty cells have no planned route.
 | Git HTTPS                        | Azure Repos · merged        | Azure Repos · cutover       |                               |                          | GitHub Git · candidate |
 | dotnet restore                   | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
 | dotnet nuget push                | Azure Artifacts · cutover   |                             |                               | CodeArtifact · candidate |                        |
-| pip and uv install               | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
-| Twine upload                     | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
-| npm and pnpm install and publish | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| pip and uv install               | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| Twine upload                     | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| npm and pnpm install and publish | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
 | Docker pull and push             | ACR · candidate             | ACR · candidate             | Artifact Registry · candidate | ECR · candidate          |                        |
 | Cargo download and publish       | Azure Artifacts · candidate | Azure Artifacts · candidate |                               | CodeArtifact · candidate |                        |
 
@@ -68,7 +68,7 @@ and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azu
 
 | Platform            | Runtime environments                 | Delivery status                                                                                                              |
 | ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11 x64      | Native desktop                       | Git and NuGet restore merged. Cutover starts here.                                                                           |
+| Windows 11 x64      | Native desktop                       | Git and the package adapters are in the internal bundle. Live cutover acceptance remains open.                               |
 | Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                                                   |
 | WSL 2 x64           | Desktop and headless Linux workflows | Uses the Linux x64 payload for native Linux providers. Calling a Windows provider through interop needs separate validation. |
 | macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                                                   |
@@ -85,6 +85,9 @@ credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
 The [internal Windows x64 bundle](docs/windows-bundle.md) includes the
-two native adapters. The Windows journeys use the Unofficial Entra CLI for
-[Git HTTPS to Azure Repos](docs/git-entra-windows.md) and
-[NuGet restore from Azure Artifacts](docs/nuget-entra-windows.md).
+native adapters for these Unofficial Entra CLI journeys.
+
+- [Git HTTPS to Azure Repos](docs/git-entra-windows.md)
+- [NuGet source authentication](docs/nuget-entra-windows.md)
+- [pip, uv and Twine with Azure Artifacts](docs/python-entra-windows.md)
+- [npm and pnpm scripts with Azure Artifacts](docs/npm-entra-windows.md)

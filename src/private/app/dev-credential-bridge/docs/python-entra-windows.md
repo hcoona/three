@@ -97,13 +97,13 @@ The normal TLC configuration exhausts 472 states. The host-only binding and
 failed-exit alternatives violate their checks. The publish witness reaches a
 silent delivery for the separately selected upload binding.
 
-On Windows 11 x64 with portable CPython 3.14.10, pip 26.3 discovered the
-Windows helper through PATH and parsed its JSON for separate index and
-upload bindings. uv 0.13.10 found the synthetic credential for the exact
-index through the helper. A loopback proxy declined the subsequent test
-request without forwarding it. Twine 7.0.0 used the Python module in a
-loopback upload with a simulated helper. The receiver verified the Basic
-credential and wheel bytes.
+On Windows 11 x64 with portable CPython 3.14.10, pip 26.3 and uv 0.13.10
+downloaded and installed a synthetic wheel. Twine 7.0.0 uploaded the same
+wheel through the Python import backend. An exact-URL test relay showed
+the native helper the configured Azure-shaped source. The receiver checked
+the expected Basic credential and complete wheel bytes on loopback. The
+observed Entra calls selected the install profile for pip and uv and the
+separate upload profile for Twine. The credential provider was synthetic.
 
 Azure Artifacts service acceptance of the direct Entra token for both the
 Python index and upload is a separate check.
