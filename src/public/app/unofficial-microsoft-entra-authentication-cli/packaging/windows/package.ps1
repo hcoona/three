@@ -25,9 +25,11 @@ Turns off NuGet audit for the restore, for hosts that cannot reach the audit sou
 Locked mode still requires every package to match the committed lock files.
 
 .PARAMETER AllowNonPublicRelease
-Packages a build from a ref other than main, whose version carries the commit-ID
-prerelease suffix. Use it only for development validation; a packaged release or a
-real-host test subject is built with main checked out.
+Packages a non-public build whose version carries the commit-ID prerelease suffix
+(so --version differs from the Win32 version resource). Use it for development
+validation, CI dry runs, or an accepted non-public experiment protocol; packaged
+releases and public-release package tests require a public-release build (locally
+with main checked out, or in Workflow Delivery with refs/heads/main bound).
 #>
 [CmdletBinding()]
 param(
@@ -72,7 +74,7 @@ try {
     $build = ($versionJson -join "`n" | ConvertFrom-Json).Properties
     $publicRelease = $build.PublicRelease -eq 'True'
     if (-not $publicRelease -and -not $AllowNonPublicRelease) {
-        Fail 'not a public-release build; check out main, or pass -AllowNonPublicRelease for development validation.'
+        Fail 'not a public-release build; check out main, or pass -AllowNonPublicRelease for a non-public build.'
     }
     $version = $build.NuGetPackageVersion
     if ($version -notmatch '^0\.1\.0-alpha\.(0|[1-9][0-9]*)(\.g[0-9a-f]{10})?$') { Fail "unexpected version '$version'." }

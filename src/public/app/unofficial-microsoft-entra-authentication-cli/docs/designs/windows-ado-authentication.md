@@ -212,10 +212,16 @@ Nerdbank.GitVersioning's informational version, `<version>+<10-hex commit>`, as 
 product version; the packaging script checks both on the published executable. The
 informational version omits the `g<commit>` prerelease identifier, so it equals the
 `--version` output only on a public-release build. The script therefore refuses a
-build that is not a public release unless `-AllowNonPublicRelease` is passed for
-development validation. A public-release build needs `main` checked out, with
-`HEAD` on `refs/heads/main`; a detached `HEAD` at the same commit is not a
-public release, and the `PublicRelease` property override is not used.
+build that is not a public release unless `-AllowNonPublicRelease` is passed (for
+development validation, CI dry runs, or an accepted non-public experiment protocol under
+[experiment safety](../research/experiment-safety.md#source-and-build)). A local
+public-release build needs `main` checked out, with `HEAD` on `refs/heads/main`; a
+local detached `HEAD` at the same commit is not a public release, and the
+`PublicRelease` property override is not used. In [Workflow Delivery](#release-workflow),
+live Buddy preparation achieves the same `refs/heads/main` public-release context from a
+detached checkout through its bound GitHub Actions versioning environment. Experiment
+checkout rules for source-built and public-release package subjects are governed by
+[experiment safety](../research/experiment-safety.md#source-and-build).
 Version computation needs a full Git clone: a shallow clone fails the build, and a tree
 without `.git`, such as a `git archive` copy, does not build. CI therefore checks out
 with `fetch-depth: 0`.
