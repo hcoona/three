@@ -126,7 +126,7 @@ the ten output configurations listed below.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
-mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/WindowsLifetimeChecks.tla"
+mise run tla:tlc -- -workers 1 -config "$model/WindowsRequestLifetime.cfg" "$model/WindowsLifetimeChecks.tla"
 ```
 
 `WindowsRequestLifetime.cfg` must finish successfully. It checks public
