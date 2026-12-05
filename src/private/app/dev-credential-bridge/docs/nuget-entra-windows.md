@@ -199,9 +199,11 @@ mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/
 | NuGetSecondAccountRetryWitness      | With renewal capability, an operator selecting the second account can receive a silent retry result. |
 | NuGetInteractionWitness             | A permitted interactive path can deliver an interactive result.                                      |
 
-The counterexample configurations replace one transition. The witness
-configurations check a deliberately negated reachable behavior of the original
-specification. Neither asserts that a real provider issued a particular token.
+Each of the six counterexample configurations uses `With` to allow one faulty
+alternative alongside `Next`. The two witness configurations keep `Spec` and
+ask TLC to check that each chosen behavior is unreachable. TLC finds a permitted
+second-account retry in one case and a permitted interactive result in the other.
+The three host-session configurations below vary only `SourceSets`.
 
 ### What NuGet can use after the plugin returns
 
