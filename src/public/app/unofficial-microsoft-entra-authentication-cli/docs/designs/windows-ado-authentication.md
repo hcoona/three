@@ -728,12 +728,12 @@ stores the requested `Prompt`, but [RuntimeBroker's interactive path](https://gi
 does not read its interactive-parameters argument. Its selected-account and sign-in
 paths use [common native parameters](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/WamAdapters.cs#L130-L211),
 which copy supplied extra query parameters without translating that `Prompt`.
-This is a source finding about the pinned mapping, not proof that every WAM/native route
+This is a source finding about the 4.83.1 mapping, not proof that every WAM/native route
 is incapable of reauthentication. NativeInterop cannot recover an intent omitted before
 its boundary.
 
 For this mode only, leave the interactive builder's account and login hint unset and
-set no extra query parameters. In the pinned
+set no extra query parameters. In the 4.83.1
 [RuntimeBroker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L174-L292),
 a bound account can enter `AcquireTokenInteractivelyAsync` for that account;
 an unbound request enters `SignInInteractivelyAsync`, the broker's sign-in and
@@ -747,8 +747,8 @@ finding, not a UI observation. The official
 [MSAL Python broker mapping](https://github.com/AzureAD/microsoft-authentication-library-for-python/blob/03d030f715f8398a26151602ac578f66b4bb40e8/msal/broker.py#L199-L210)
 likewise implements `select_account` by dropping the login hint, not by setting a
 native `prompt` property. This cross-library reference supports the choice; it does
-not establish pinned .NET or Windows runtime behavior. No supported builder input on the
-pinned .NET broker path is found that forces the WAM UI: `WithPrompt` is not transported
+not establish the .NET parameter mapping or Windows runtime behavior. No supported builder input on the
+reviewed 4.83.1 broker path is found that forces the WAM UI: `WithPrompt` is not transported
 (above), so this design controls only whether an account or hint is supplied.
 
 By repository-owner decision (2026-10-16 UTC, quoted verbatim in
@@ -762,7 +762,7 @@ source findings above are consistent with it but do not establish broker behavio
 
 The Microsoft [WAM API reference](https://learn.microsoft.com/entra/identity-platform/reference-entra-id-wam-api)
 documents a `prompt` request property (`no_select` or `select_account`) and a
-`LoginHint` property. That is a documented request contract; the pinned transport above
+`LoginHint` property. That is a documented request contract; the reviewed .NET transport
 does not carry `Prompt`, and actual WAM UI behavior for either route is a runtime
 observation. Do not set an undocumented or untranslated native property, an extra
 `prompt` query parameter, or change client/Profile/scopes, application configuration,
