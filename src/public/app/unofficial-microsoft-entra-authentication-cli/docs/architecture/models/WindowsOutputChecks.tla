@@ -9,7 +9,7 @@ ConfirmationIsTimely ==
 ExitMatchesConfirmation ==
     exit # "running" => IF Seen("confirmed") THEN exit = TypedExit ELSE exit = "2"
 FailedWriteCannotDeliver ==
-    Seen("writeFailed") => ~Seen("frameVisible") /\ ~Seen("reported") /\ ~Seen("confirmed")
+    Seen("writeFailed") => ~Seen("writeReturned") /\ ~Seen("reported") /\ ~Seen("confirmed")
 ControllerRank == IF exit # "running" THEN 0 ELSE IF Decided THEN 1 ELSE IF sample # "idle" THEN 2 ELSE 3
 CutoffEnablesController == Seen("cutoff") /\ exit = "running" => ENABLED ControllerStep
 BoundedControllerWork ==
@@ -29,6 +29,14 @@ NoEarlyReportLoses == ~(Before("reported", "cutoff") /\ Seen("refused") /\ exit 
 NoLateReportLoses == ~(Before("cutoff", "reported") /\ Seen("refused") /\ exit = "2")
 NoSampleStraddlesCutoff ==
     [][(sample = "full" /\ ~Seen("cutoff") /\ ~Decided) => ~Seen("cutoff")']_Vars
-NoEmptyTransportExit == ~(Seen("writeFailed") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
-NoPartialTransportExit == ~(Seen("writeFailed") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+NoFullFailedTransportExit ==
+    ~(Before("frameVisible", "writeFailed") /\ ~Seen("cutoff") /\ exit = "2")
+
+\* Counterfactual: infer a successful writer return from complete bytes despite API failure.
+PromoteFailedWriteNext ==
+    Next \/ (exit = "running" /\ Seen("frameVisible") /\ Seen("writeFailed")
+             /\ Record("writeReturned") /\ UNCHANGED <<outcome, sample, exit>>)
+
+NoEmptyTransportExit == ~(Seen("writeFailed") /\ ~Seen("frameVisible") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+NoPartialTransportExit == ~(Seen("writeFailed") /\ ~Seen("frameVisible") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
 =============================================================================

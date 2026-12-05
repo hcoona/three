@@ -19,7 +19,8 @@ for unconfirmed delivery.
 [WindowsRequestLifetime](WindowsRequestLifetime.tla) projects these transitions
 from the request lifetime. Worker classification, host readiness and the
 lifetime's provisional selection remain private. The projected delivery first
-contains the result at commitment. The separate output model below examines
+contains the result at commitment. Neither the public nor the lifetime model
+tracks the number of bytes visible to the reader. The separate output model below examines
 the writer and watchdog handoff that the lifetime specification assumes.
 [Refinement mappings in Lamport, sections 8–10](https://lamport.azurewebsites.net/tla/proving-safety.pdf#page=38).
 
@@ -93,7 +94,11 @@ separate evidence.
 [WindowsOutputHandoff](WindowsOutputHandoff.tla) refines the public process
 contract for one committed success or one representative typed failure. The
 writer can transfer a prefix, make a complete frame visible, observe the native
-return and post its report. Failed writes may leave no bytes or just a prefix.
+return and post its typed report only after the entire stdout operation succeeds.
+A failed operation may leave zero bytes, a prefix, or a complete frame. For
+example, a final file-position update can fail after an asynchronous disk transfer.
+The failed sample abstracts worker completion with exit 2. It carries no typed
+report. A zero-progress retry stutters at the current transfer extent.
 The exit controller can read the report and sample the monotonic budget in
 separate steps. Its budget sample decides whether a complete report is
 confirmed. The cutoff transition represents equality with the earliest effective
@@ -122,7 +127,7 @@ From the repository root, run the [locked TLC wrapper](../../../../../../../docs
 with one configuration at a time. [WindowsLifetimeChecks](WindowsLifetimeChecks.tla)
 imports the ordinary specification and supplies the assertions, witnesses and
 independent mutation actions used by TLC. Use `WindowsOutputChecks.tla` for
-the ten output configurations listed below.
+the twelve output configurations listed below.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
@@ -143,7 +148,8 @@ Witnesses run the ordinary model and negate the indicated reachable behavior.
 | EarlyReportMissesCutoffWitness, ReportAfterCutoffWitness                       | A complete report posted before or after cutoff yields exit 2 if the controller misses its confirmation window.                                                                      |
 | SampleAcrossCutoffWitness                                                      | The controller can read a complete report before cutoff and still reach cutoff before checking the budget.                                                                           |
 | LateConfirmationCounterexample, LostConfirmationCounterexample                 | Confirming after cutoff or losing a confirmed status violates public refinement.                                                                                                     |
-| EmptyFailedWriteWitness, PartialFailedWriteWitness                             | A failed transfer can end with exit 2 before cutoff, with zero bytes or an incomplete prefix.                                                                                        |
+| EmptyFailedWriteWitness, PartialFailedWriteWitness, FullFailedWriteWitness     | A failed stdout operation can leave zero bytes, a prefix, or a complete frame and exit 2 before cutoff.                                                                              |
+| PromoteFailedWriteCounterexample                                               | Inferring a successful return from a complete frame after the write failed violates failed-write safety.                                                                             |
 | DiscoveryTransientWitness, SecondInteractionChallengeWitness                   | Discovery can return a transient failure. A second challenge delivers interaction required after the owned close attempt finishes, even if it fails.                                 |
 | AmbiguousDiscoveryCounterexample                                               | Routing a many-match discovery observation to silent acquisition violates the strategy policy.                                                                                       |
 | LateInteractiveEntryWitness, LateEntryRewritesResultCounterexample             | A prepared interactive provider call can enter after a failure has been confirmed. Replacing that failure on late entry violates public refinement.                                  |

@@ -1125,8 +1125,8 @@ existing monotonic process bound uses the earliest applicable entry or shutdown
 deadline. Result commitment is serialized with host cancellation.
 
 Under [V2-REQ-030](../product/requirements/result-and-process-protocol.md#v2-req-030-versioned-result-and-exit-status),
-the writer reports a complete native stdout transfer with the committed result's
-typed status. The entry thread reads this report and then checks the monotonic
+the writer reports the committed result's typed status only after the entire stdout
+operation succeeds, including any required file-position update. The entry thread reads this report and then checks the monotonic
 budget against the applicable cutoff. Seeing a complete report and sampling a
 time strictly before cutoff confirms the result. The controller retains the
 matching exit status through subsequent cleanup, diagnostics and forced
