@@ -12,6 +12,11 @@ Azure Artifacts enforces the account's read or publish permissions at the servic
 This journey covers local restore. The same binding applies during another
 NuGet command against that feed.
 
+The controlled restore uses Windows 11 x64 and .NET SDK 11.0.100. The plugin
+uses NuGet.Protocol 8.0.0. A synthetic feed and Entra process exercise the
+protocol. Live Azure Artifacts authorization and WAM sign-in require separate
+validation.
+
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
 advertises the NuGet authentication operation. Each authentication request
