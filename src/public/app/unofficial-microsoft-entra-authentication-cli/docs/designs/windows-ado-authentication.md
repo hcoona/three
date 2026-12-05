@@ -570,9 +570,9 @@ same lifetime path; it cannot restart acquisition. There is no background pollin
 wait-for-unlock, identity/desktop switching or new timeout. Synchronous checks run on
 request/UI work, with the independent process watchdog retaining its existing bound.
 
-In pinned MSAL 4.83.1, [IsBrokerAvailable](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/PublicClientApplication.cs#L91-L98)
+In MSAL 4.92.0, [IsBrokerAvailable](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/PublicClientApplication.cs#L91-L98)
 is synchronous, has no cancellation parameter, and marks obsolescence only under its
-Android/iOS conditional. Its [runtime broker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L685-L708)
+Android/iOS conditional. Its [runtime broker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L685-L708)
 can initialize process-global `NativeInterop.Core`. It is a provider effect after local
 admission, bracketed by original-token checks, not an inert installed-package probe.
 False or recognized initialization failure follows the existing unavailable mapping;
@@ -595,11 +595,11 @@ has supplied its own request header. Preserve dependency-owned product tokens; d
 add account, tenant, Profile, token, machine or persistent identifiers. Forward the
 original cancellation token and introduce no application retry or telemetry exporter.
 
-The pinned MSAL 4.83.1
-[builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/AppConfig/BaseAbstractApplicationBuilder.cs#L66-L93)
-accepts this factory, and its
-[HTTP manager](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/Http/HttpManager.cs#L214-L259)
-sends managed requests through the returned client. Microsoft's
+The MSAL 4.92.0 builder registers this factory. Its HTTP manager uses the
+returned client for ordinary managed requests such as authority discovery. WS-Trust
+uses a separate factory selection. [Builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/AppConfig/BaseAbstractApplicationBuilder.cs#L55-L69) · [HTTP client selection](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/Http/HttpManager.cs#L205-L250)
+
+Microsoft's
 [HTTP client contract](https://learn.microsoft.com/entra/msal/dotnet/advanced/httpclient)
 requires safe client reuse and states that MSAL does not dispose the client. The
 one-process host owns its lifetime. `WithClientName` and `WithClientVersion` alone are
