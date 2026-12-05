@@ -6,7 +6,7 @@ VARIABLES mode, interaction, commitment, observation, exit
 
 Modes == {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
 Results == {"success", "interactionRequired", "ambiguous", "invalidCandidate",
-            "denied", "cancelled", "timeout"}
+            "denied", "cancelled", "timeout", "internalFailure"}
 Vars == <<mode, interaction, commitment, observation, exit>>
 
 Init ==
