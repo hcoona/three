@@ -1,0 +1,63 @@
+# Windows cutover read-only acceptance
+
+This protocol exercises the portable Windows x64 Git helper and NuGet plugin
+against the repository and private feed designated by the owner. Execute it
+under the matching [Delivery Wave grant](../../../../../docs/delivery-wave.md)
+accepted on main. The subject is a credential-free built Bridge archive from
+main with session configuration support and a separately built Unofficial Entra
+CLI with the confirmed Windows result-delivery behavior. Record the source
+commits, archive or executable SHA-256 values, Windows build, Git version and SDK
+version before starting.
+
+## Preflight
+
+Use the existing Windows 11 x64 work session and the work account selected by
+the owner. Resolve the account and resource tenant using the session and the
+owner's local configuration. Use the explicit Windows Client Profile selected
+for that identity. Resolve the repository and checkout path before cloning.
+Select the feed and package before restoring. An ambiguous input stops the
+affected preflight. Keep the private paths, account identifiers, URLs and
+package coordinates in the workstation-local setup.
+
+Build or obtain the reviewed artifacts without private feeds. Use a new
+owner-local temporary directory for the archives, Bridge configuration, test
+project and NuGet caches. Keep the selected Entra CLI separate from the Bridge
+bundle and use its absolute path in the session configuration. Use normal WAM
+session reuse with silent-only acquisition. The approved effects include ordinary
+broker-managed reuse or renewal, a repository clone and a package read. Retain
+the checkout at the location designated by the owner. The harness creates and
+removes its own temporary validation directory.
+
+## Runs
+
+The bounds are one Git invocation and one NuGet invocation, including failed
+or interrupted starts. Before each start record its action and start state in
+a local ledger. A prior start or an uncertain ledger prevents that invocation
+from being repeated. Use process-scoped configuration for each command and
+the reviewed binding for the selected account and Client Profile.
+
+- Run Git for Windows with the extracted helper as its sole helper and with
+  prompting disabled. Clone the designated Azure Repos HTTPS repository to the
+  owner's vacant checkout path with depth one, a single branch and no tags.
+  Disable recursive submodule fetch and Git LFS materialization. Require exit
+  zero and a checkout with the expected origin and a HEAD within 240 seconds.
+- Run the Windows SDK's `dotnet restore` for a minimal temporary project that
+  references an existing package at the expected version. Use the designated
+  private v3 source from the checkout in an explicit NuGet config and a fresh
+  package directory.
+  Add nuget.org only for public dependencies if the project requires it. Use
+  only the extracted Bridge plugin. Keep certificate generation disabled at
+  SDK startup. Use noninteractive restore and require exit zero and the expected
+  package and version in the fresh directory within 240 seconds.
+
+Keep stdout and stderr in bounded local capture. Write only result categories,
+known process exit codes and boolean observations to the retained evidence.
+A timeout, unexpected prompt or host effect ends the affected process and the
+remaining campaign. Reap owned processes and remove the temporary configuration
+and package data. Keep the sanitized ledger and source identity record. Use
+existing Entra error categories or client error codes for diagnosis without
+recording credential material or private target details.
+
+A successful run applies to this host, account and selected Git or NuGet
+target. Python, npm, package publication, installation, account and
+registration changes require their own evidence and applicable authorization.

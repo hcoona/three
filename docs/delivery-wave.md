@@ -37,9 +37,13 @@ for when a grant is needed and how it ends.
   unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and gh integrations. Extend
   the Entra CLI for admitted journeys within its scope. Permit credential-free
   local and CI tests and internal build artifacts.
+- **Read-only acceptance:** The owner designates a private repository and feed
+  for one Git clone to their designated checkout and one isolated NuGet restore
+  using the existing Windows work session. Use the
+  [read-only acceptance protocol](../src/private/app/dev-credential-bridge/docs/windows-cutover-read-only-acceptance.md).
 - **Exclusions and closure:** exclude classic PATs, bridge-owned credential caching,
   GitHub Packages, and legacy compatibility. CI authentication requires a new
-  owner scope decision based on a concrete need. Real sign-in, host installation,
+  owner scope decision based on a concrete need. Other live sign-in, host installation,
   external account or client-registration changes, and publication require separate
   authorization. Retain explicit Client Profile selection and evidence gates. Close
   after the admitted local journeys pass their gates and official AzureAuth is gone.
