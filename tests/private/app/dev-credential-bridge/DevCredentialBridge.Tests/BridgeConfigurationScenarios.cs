@@ -6,8 +6,8 @@ namespace DevCredentialBridge.Tests;
 [TestClass]
 public sealed class BridgeConfigurationScenarios
 {
-    private const string Source =
-        "https://pkgs.dev.azure.com/example/_packaging/Stable-Feed/nuget/v3/index.json";
+    private const string Packaging = "https://pkgs.dev.azure.com/example/_packaging/";
+    private const string Source = Packaging + "Stable-Feed/nuget/v3/index.json";
     private const string ProjectSource =
         "https://pkgs.dev.azure.com/example/Build%20Tools/"
         + "_packaging/Stable-Feed/nuget/v3/index.json";
@@ -50,6 +50,39 @@ public sealed class BridgeConfigurationScenarios
             configuration.SelectNuGetBinding(new Uri(Source), "BoB@example.test"));
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(Source), "unlisted@example.test"));
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(ProjectSource), Alice));
+    }
+
+    [TestMethod]
+    [DataRow(Packaging)]
+    [DataRow("https://pkgs.dev.azure.com/example/Build%20Tools/_packaging/")]
+    public void FeedViewRequiresItsOwnExactBinding(string prefix)
+    {
+        const string suffix = "/nuget/v3/index.json";
+        string feed = prefix + "Stable-Feed" + suffix;
+        string release = prefix + "Stable-Feed@Release" + suffix;
+        BridgeConfiguration configuration = Config(
+            new(feed, Alice, AliceTenant, AliceProfile),
+            new(release, Bob, BobTenant, BobProfile)
+        );
+
+        Assert.AreEqual(
+            new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
+            configuration.SelectNuGetBinding(new Uri(feed), null));
+        Assert.AreEqual(
+            new EntraIdentity(Bob, Guid.Parse(BobTenant), BobProfile),
+            configuration.SelectNuGetBinding(new Uri(release), Bob));
+        Assert.IsNull(configuration.SelectNuGetBinding(new Uri(release), Alice));
+        Assert.IsNull(configuration.SelectNuGetBinding(
+            new Uri(prefix + "Stable-Feed@Prerelease" + suffix), null
+        ));
+        Assert.IsNull(configuration.SelectNuGetBinding(
+            new Uri(prefix + "Stable-Feed@release" + suffix), null
+        ));
+
+        BridgeConfiguration baseOnly = Config(new Feed(feed, Alice, AliceTenant, AliceProfile));
+        Assert.IsNull(baseOnly.SelectNuGetBinding(new Uri(release), null));
+        BridgeConfiguration viewOnly = Config(new Feed(release, Bob, BobTenant, BobProfile));
+        Assert.IsNull(viewOnly.SelectNuGetBinding(new Uri(feed), null));
     }
 
     [TestMethod]
@@ -135,6 +168,22 @@ public sealed class BridgeConfigurationScenarios
     [DataRow(@"https://pkgs.dev.azure.com/example\_packaging/Stable-Feed/nuget/v3/index.json")]
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/Stable-Feed/nuget/v2/index.json")]
     [DataRow("https://pkgs.dev.azure.com/example//_packaging/Stable-Feed/nuget/v3/index.json")]
+    [DataRow(Packaging + "@Release/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@Release@Other/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed%40Release/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@Release%40x/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@Release%2Fother/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@Release%ZZ/nuget/v3/index.json")]
+    [DataRow(Packaging + "Stable-Feed@%2E%2E/nuget/v3/index.json")]
+    [DataRow(
+        "https://pkgs.dev.azure.com/example/Build@Tools/"
+        + "_packaging/Stable-Feed@Release/nuget/v3/index.json"
+    )]
+    [DataRow(
+        "https://pkgs.dev.azure.com/example@other/"
+        + "_packaging/Stable-Feed@Release/nuget/v3/index.json"
+    )]
     public void InvalidServiceIndexIsRejectedInConfigurationAndRequests(string source)
     {
         Assert.ThrowsExactly<InvalidDataException>(() =>

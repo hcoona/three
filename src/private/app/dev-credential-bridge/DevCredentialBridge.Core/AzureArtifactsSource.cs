@@ -18,9 +18,9 @@ internal static class AzureArtifactsSource
         bool valid = segments switch
         {
             [var organization, "_packaging", var feed, "nuget", "v3", "index.json"] =>
-                IsOrganization(organization) && IsSafeSegment(feed),
+                IsOrganization(organization) && IsSafeFeed(feed),
             [var organization, var project, "_packaging", var feed, "nuget", "v3", "index.json"] =>
-                IsOrganization(organization) && IsSafeSegment(project) && IsSafeSegment(feed),
+                IsOrganization(organization) && IsSafeSegment(project) && IsSafeFeed(feed),
             _ => false,
         };
 
@@ -33,6 +33,14 @@ internal static class AzureArtifactsSource
         BridgeConfiguration.IsOrganization(value)
         && char.IsAsciiLetterOrDigit(value[0])
         && char.IsAsciiLetterOrDigit(value[^1]);
+
+    private static bool IsSafeFeed(string segment)
+    {
+        int separator = segment.IndexOf('@');
+        return separator < 0
+            ? IsSafeSegment(segment)
+            : IsSafeSegment(segment[..separator]) && IsSafeSegment(segment[(separator + 1)..]);
+    }
 
     private static bool IsSafeSegment(string segment)
     {
