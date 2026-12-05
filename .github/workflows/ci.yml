@@ -32,7 +32,6 @@ jobs:
     outputs:
       validation: ${{ steps.select.outputs.validation }}
       mise: ${{ steps.select.outputs.mise }}
-      azureauth: ${{ steps.select.outputs.azureauth }}
       scholarly: ${{ steps.select.outputs.scholarly }}
       renovate: ${{ steps.select.outputs.renovate }}
       github_release_native_preparation: ${{ steps.select.outputs.github_release_native_preparation }}
@@ -156,7 +155,6 @@ jobs:
         conformance,
         dotnet-tests,
         dotnet-results,
-        azureauth-foundation-artifacts,
         scholarly-tests,
         renovate-compat,
         github-release-native-preparation,
@@ -177,7 +175,6 @@ jobs:
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           DOTNET_RESULT: ${{ needs.dotnet-tests.result }}
           DOTNET_RESULTS_RESULT: ${{ needs.dotnet-results.result }}
-          AZUREAUTH_ARTIFACTS_RESULT: ${{ needs.azureauth-foundation-artifacts.result }}
           SCHOLARLY_RESULT: ${{ needs.scholarly-tests.result }}
           RENOVATE_RESULT: ${{ needs.renovate-compat.result }}
           GITHUB_RELEASE_PREPARATION_RESULT: ${{ needs.github-release-native-preparation.result }}
@@ -194,7 +191,7 @@ jobs:
           for result in \
             "mise-lock=$MISE_LOCK_RESULT" "source=$CONFORMANCE_RESULT" "dotnet=$DOTNET_RESULT" \
             "dotnet-results=$DOTNET_RESULTS_RESULT" \
-            "azureauth-artifacts=$AZUREAUTH_ARTIFACTS_RESULT" "scholarly=$SCHOLARLY_RESULT" \
+            "scholarly=$SCHOLARLY_RESULT" \
             "renovate=$RENOVATE_RESULT" \
             "github-release=$GITHUB_RELEASE_PREPARATION_RESULT" \
             "python=$PYTHON_RESULT" "preparation=$PREPARATION_RESULT" "ruby=$RUBY_RESULT" \
@@ -958,158 +955,6 @@ jobs:
       - name: Reject canceled collection
         if: cancelled()
         run: exit 1
-
-  azureauth-foundation-artifacts:
-    name: AzureAuth Foundation Artifact (${{ matrix.build-os }} build, ${{ matrix.target-os }} target, ${{ matrix.target-rid }})
-    runs-on: ${{ needs.scope.result == 'success' && needs.scope.outputs.azureauth == 'true' && matrix.build-runner || 'ubuntu-latest' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - build-os: Windows
-            build-runner: windows-latest
-            target-os: Windows
-            target-rid: win-x64
-            run-host-tests: false
-            run-deployment-validation: true
-          - build-os: Linux
-            build-runner: ubuntu-latest
-            target-os: Linux
-            target-rid: linux-x64
-            run-host-tests: true
-            run-deployment-validation: true
-          - build-os: macOS
-            build-runner: macos-latest
-            target-os: macOS
-            target-rid: osx-x64
-            run-host-tests: true
-            run-deployment-validation: false
-
-    env:
-      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
-
-    needs: scope
-    if: ${{ !cancelled() }}
-
-    steps:
-      - name: Require successful scope selection
-        id: scope
-        shell: bash
-        env:
-          SELECTION_RESULT: ${{ needs.scope.result }}
-          APPLICABLE: ${{ needs.scope.outputs.azureauth }}
-        run: |
-          case "$SELECTION_RESULT:$APPLICABLE" in
-            success:true) echo 'run=true' >> "$GITHUB_OUTPUT" ;;
-            success:false) echo 'run=false' >> "$GITHUB_OUTPUT"; echo 'Not applicable to this change.' ;;
-            *) echo 'Scope selection failed or omitted applicability.' >&2; exit 1 ;;
-          esac
-
-      - name: Checkout
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Setup .NET SDK
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-          dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
-          cache: true
-          cache-dependency-path: |
-            src/private/app/azureauth-credprovider/Hcoona.AzureAuth.CredProvider.Contracts/packages.lock.json
-            src/private/app/azureauth-credprovider/Hcoona.AzureAuth.CredProvider.Platform/packages.lock.json
-            tests/private/app/azureauth-credprovider/Hcoona.AzureAuth.CredProvider.Platform.Tests/packages.lock.json
-
-      - name: Restore dotnet tools for deployment validation
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        run: dotnet tool restore
-
-      - name: Test AzureAuth host OS behavior
-        id: host-tests
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-host-tests)
-        timeout-minutes: 15
-        shell: pwsh
-        run: |
-          dotnet test `
-            --project tests/private/app/azureauth-credprovider/Hcoona.AzureAuth.CredProvider.Platform.Tests/Hcoona.AzureAuth.CredProvider.Platform.Tests.csproj `
-            --configuration Release `
-            --filter-class `
-              Hcoona.AzureAuth.CredProvider.Platform.Tests.SystemFileSystemTests `
-              Hcoona.AzureAuth.CredProvider.Platform.Tests.SystemProcessRunnerTests `
-            --report-trx --results-directory "$env:RUNNER_TEMP/azureauth-host-tests" `
-            -p:RestoreLockedMode=true
-
-      - name: Name skipped tests
-        if: always() && steps.scope.outputs.run == 'true' && steps.host-tests.outcome != 'skipped'
-        shell: pwsh
-        run: ./eng/scripts/Write-SkippedTestSummary.ps1 -Path "$env:RUNNER_TEMP/azureauth-host-tests"
-
-      - name: Test foundation artifact script
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: ./tests/private/app/azureauth-credprovider/New-FoundationArtifact.Tests.ps1
-
-      - name: Create internal foundation artifact
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        shell: pwsh
-        run: |
-          ./eng/scripts/azureauth-credprovider/New-FoundationArtifact.ps1 `
-            -BuildOs '${{ matrix.build-os }}' `
-            -TargetRid '${{ matrix.target-rid }}' `
-            -Configuration Release `
-            -ProductVersion '0.0.0-internal' `
-            -SourceRevision '${{ github.sha }}'
-
-      - name: Upload internal foundation artifact
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: azureauth-credprovider-foundation-internal-${{ matrix.build-os }}-${{ matrix.target-rid }}
-          path: artifacts/azureauth-credprovider/foundation/azureauth-credprovider-foundation-internal-${{ matrix.build-os }}-${{ matrix.target-rid }}.zip
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Setup Python for deployment validation
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version-file: .python-version
-
-      - name: Install uv for deployment validation
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
-
-      - name: Create deployment validation bundle
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        shell: pwsh
-        run: |
-          ./eng/scripts/azureauth-credprovider/New-DeploymentValidationBundle.ps1 `
-            -BuildOs '${{ matrix.build-os }}' `
-            -TargetRid '${{ matrix.target-rid }}' `
-            -Configuration Release
-
-      - name: Test deployment validation lifecycle
-        if: success() && !cancelled() && steps.scope.outputs.run == 'true' && (matrix.run-deployment-validation)
-        shell: pwsh
-        run: |
-          ./tests/private/app/azureauth-credprovider/Install-DeploymentValidationBundle.Tests.ps1 `
-            -BundlePath (
-              'artifacts/azureauth-credprovider/deployment-validation/' +
-              'azureauth-credprovider-deployment-validation-internal-' +
-              '${{ matrix.build-os }}-${{ matrix.target-rid }}.zip'
-            )
-
-      - name: Reject canceled validation
-        if: cancelled()
-        shell: bash
-        run: |
-          echo 'Validation was canceled before a complete result.' >&2
-          exit 1
 
   node-group:
     name: Select and execute adopted Node checks

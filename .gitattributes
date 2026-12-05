@@ -22,7 +22,6 @@ tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-npm/p
 /nuget.config text eol=lf
 /src/Directory.Build.props text eol=lf
 /src/private/app/Directory.Build.props text eol=lf
-/src/private/app/azureauth-credprovider/Directory.Build.props text eol=lf
 /src/public/Directory.Build.props text eol=lf
 /src/public/app/unofficial-microsoft-entra-authentication-cli/Directory.Build.props text eol=lf
 /src/public/app/unofficial-microsoft-entra-authentication-cli/docs/security/*.tm7 text eol=lf

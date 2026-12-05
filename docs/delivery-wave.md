@@ -10,7 +10,7 @@ for when a grant is needed and how it ends.
 
 - **Work carrier:** [PR #2294](https://github.com/hcoona/three/pull/2294)
   and its linked modeling and delivery PRs.
-- **Accepted inputs:** the [credential provider records](../src/private/app/azureauth-credprovider/docs/project-breakdown.md),
+- **Accepted inputs:** the [credential provider records](https://github.com/hcoona/three/blob/87fefe2a4c4433f26a70cc2546d7bde7a4c06013/src/private/app/azureauth-credprovider/docs/project-breakdown.md),
   the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
   shared [engineering principles](engineering/engineering-principles.md), and the
   [prior cutover authorization](https://github.com/hcoona/three/pull/2292).

@@ -9,7 +9,6 @@ case "${1:-}" in
   # A current uv.lock can bypass Hatch metadata generation. Exercise the SDK
   # and pinned NBGV directly for each NBGV-backed workspace package.
   for project in \
-    src/private/app/azureauth-credprovider/python \
     src/sample/nbgv-hatch-demo \
     tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-python; do
     dotnet tool run nbgv get-version --format json --project "$project"

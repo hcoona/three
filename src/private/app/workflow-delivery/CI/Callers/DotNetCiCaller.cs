@@ -126,7 +126,6 @@ internal static class DotNetCiCaller
                 ["validation"] = true,
                 ["mise"] = retained.Mise,
                 ["dotnet"] = dotnet,
-                ["azureauth"] = retained.AzureAuth,
                 ["scholarly"] = retained.Scholarly,
                 ["renovate"] = retained.Renovate,
             },
@@ -137,7 +136,7 @@ internal static class DotNetCiCaller
         File.WriteAllText(output, result.ToJsonString(new JsonSerializerOptions
         { WriteIndented = true }) + "\n", StrictJson.Utf8);
         foreach ((string key, bool value) in new[] { ("validation", true),
-                     ("mise", retained.Mise), ("azureauth", retained.AzureAuth),
+                     ("mise", retained.Mise),
                      ("scholarly", retained.Scholarly), ("renovate", retained.Renovate),
                      ("github_release_native_preparation",
                          retained.GithubReleaseNativePreparation),

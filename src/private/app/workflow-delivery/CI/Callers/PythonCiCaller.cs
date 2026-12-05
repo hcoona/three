@@ -76,11 +76,7 @@ internal static class PythonCiCaller
         return readback;
     }
 
-    // The Azure credential-provider tests are the only target with a native adapter need.
-    internal static bool AzureBundle(CiPlan plan) => SelectedPytestTargets(plan)
-        .Contains("src/private/app/azureauth-credprovider/python/tests");
-
-    internal static bool RequiresPowerShell(CiPlan plan) => AzureBundle(plan) ||
+    internal static bool RequiresPowerShell(CiPlan plan) =>
         SelectedPytestTargets(plan).Any(path =>
             path is "tests/eng" or "tests/eng/test_svgedit_renovate.py");
 
@@ -114,12 +110,6 @@ internal static class PythonCiCaller
         var environment = new Dictionary<string, string?>(candidate.Environment,
             StringComparer.Ordinal);
         if (RequiresPowerShell(plan)) Prepend(environment, pwsh);
-        if (AzureBundle(plan))
-        {
-            foreach (string name in new[] { "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_ARM64" })
-                if (Environment.GetEnvironmentVariable(name) is { } value) environment[name] =
-                    value;
-        }
         environment["PYTHONSAFEPATH"] = null;
         PythonRepositoryRequest collection = candidate.Collection;
         var request = new PythonGroupRunRequest(new(context.Candidate.Directory,
