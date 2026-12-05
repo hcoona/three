@@ -21,11 +21,14 @@ validation, the abstract event order admits both abort and delivery.
 
 A provider interaction requirement during account discovery is terminal in
 every mode. A requirement from silent acquisition can advance to the
-interaction eligibility check. A validated interactive candidate waits for
-owned UI closure before success can be committed. A cleanup failure converts
-that candidate to `internal_failure` and preserves an earlier typed failure.
-Stalled closure can lead the watchdog to exit with transport failure before
-committing a result.
+interaction eligibility check. Interactive success requires the owned UI close
+request to succeed. A fault observed before committing that candidate selects
+`internal_failure` and preserves any earlier typed failure. Native closure and
+thread drain can finish after commitment. A fault observed at that point
+preserves the committed result, and a complete write fixes the exit status.
+A latched abort can be delivered while the coordinator still awaits the close
+request. The watchdog can also exit with transport failure before a result is
+committed.
 
 The broker window is a separate environment state. The app's exit releases
 app-owned resources. WAM may keep an external window open after cancellation,
@@ -40,17 +43,19 @@ model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architec
 mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/WindowsRequestLifetime.tla"
 ```
 
-| Configuration                                                            | Required observation                                                                     |
-| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| [`WindowsRequestLifetime`](WindowsRequestLifetime.cfg)                   | Refines the process contract and satisfies the local safety invariants                   |
-| [`SilentPromptCounterexample`](SilentPromptCounterexample.cfg)           | Starting interaction for a silent-only request violates refinement                       |
-| [`ExitStatusCounterexample`](ExitStatusCounterexample.cfg)               | Replacing the status after observing result completion violates refinement               |
-| [`LateCandidateCounterexample`](LateCandidateCounterexample.cfg)         | Accepting a candidate after an abort violates the abort invariant                        |
-| [`SelectedFailureCounterexample`](SelectedFailureCounterexample.cfg)     | Replacing a selected failure violates the failure latch                                  |
-| [`DiscoveryFallbackCounterexample`](DiscoveryFallbackCounterexample.cfg) | Starting interaction after discovery failure violates the UI restriction                 |
-| [`UnclosedUiCounterexample`](UnclosedUiCounterexample.cfg)               | Committing interactive success with closure still pending violates the cleanup invariant |
-| [`StalledCleanupWitness`](StalledCleanupWitness.cfg)                     | The watchdog can exit while closure is pending after candidate validation                |
-| [`BrokerWindowWitness`](BrokerWindowWitness.cfg)                         | Cancellation and exit can leave an external WAM window open                              |
+| Configuration                                                              | Required observation                                                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [`WindowsRequestLifetime`](WindowsRequestLifetime.cfg)                     | Refines the process contract and satisfies the local safety invariants                     |
+| [`SilentPromptCounterexample`](SilentPromptCounterexample.cfg)             | Starting interaction for a silent-only request violates refinement                         |
+| [`ExitStatusCounterexample`](ExitStatusCounterexample.cfg)                 | Replacing the status after observing result completion violates refinement                 |
+| [`LateCandidateCounterexample`](LateCandidateCounterexample.cfg)           | Accepting a candidate after an abort violates the abort invariant                          |
+| [`SelectedFailureCounterexample`](SelectedFailureCounterexample.cfg)       | Replacing a selected failure violates the failure latch                                    |
+| [`DiscoveryFallbackCounterexample`](DiscoveryFallbackCounterexample.cfg)   | Starting interaction after discovery failure violates the UI restriction                   |
+| [`UnrequestedUiCloseCounterexample`](UnrequestedUiCloseCounterexample.cfg) | Committing interactive success before requesting UI closure violates the ordering property |
+| [`StalledCleanupWitness`](StalledCleanupWitness.cfg)                       | The watchdog can exit while closure is pending after candidate validation                  |
+| [`PendingCloseAbortWitness`](PendingCloseAbortWitness.cfg)                 | A typed abort can be delivered while UI close initiation is pending                        |
+| [`PendingOwnedDrainWitness`](PendingOwnedDrainWitness.cfg)                 | A complete success can retain its exit status while owned UI drain is pending              |
+| [`BrokerWindowWitness`](BrokerWindowWitness.cfg)                           | Cancellation and exit can leave an external WAM window open                                |
 
 The check covers one invocation, three interaction modes, zero to two matching
 accounts, and a few provider result classes. Candidate validation is an input
