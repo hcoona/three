@@ -27,20 +27,26 @@ $work = Join-Path $output ('.package-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $work
 $payload = Join-Path $work 'payload'
 $build = Join-Path $work 'build'
+$adapters = [ordered] @{
+    Git     = 'DevCredentialBridge/DevCredentialBridge.csproj'
+    NuGet   = 'CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj'
+    Keyring = 'DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj'
+}
 
 Push-Location $repository
 try {
-    dotnet publish (Join-Path $projectRoot 'DevCredentialBridge/DevCredentialBridge.csproj') `
-        --configuration Release --runtime win-x64 --self-contained --artifacts-path $build `
-        "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
-        --output (Join-Path $payload 'Git')
+    foreach ($adapter in $adapters.GetEnumerator()) {
+        dotnet publish (Join-Path $projectRoot $adapter.Value) `
+            --configuration Release --runtime win-x64 --self-contained --artifacts-path $build `
+            "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
+            --output (Join-Path $payload $adapter.Key)
+    }
 
-    dotnet publish (Join-Path $projectRoot 'CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj') `
-        --configuration Release --runtime win-x64 --self-contained --artifacts-path $build `
-        "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
-        --output (Join-Path $payload 'NuGet')
-
-    foreach ($entryPoint in @('Git/git-credential-devcred-bridge.exe', 'NuGet/CredentialProvider.DevCredentialBridge.dll')) {
+    foreach ($entryPoint in @(
+            'Git/git-credential-devcred-bridge.exe'
+            'NuGet/CredentialProvider.DevCredentialBridge.dll'
+            'Keyring/keyring.exe'
+        )) {
         if (-not (Test-Path -LiteralPath (Join-Path $payload $entryPoint) -PathType Leaf)) {
             throw "Missing published entry point: $entryPoint"
         }
@@ -48,6 +54,9 @@ try {
 
     Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/windows-bundle.md') `
         -Destination (Join-Path $payload 'README.md')
+    $python = New-Item -ItemType Directory -Path (Join-Path $payload 'Python')
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'python/dev_credential_bridge_keyring.py') `
+        -Destination $python.FullName
     $pendingArchive = Join-Path $work 'package.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($payload, $pendingArchive)
     [IO.File]::Move($pendingArchive, $archive)

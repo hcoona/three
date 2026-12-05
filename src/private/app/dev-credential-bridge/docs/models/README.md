@@ -69,3 +69,7 @@ Restore and same-organization push use this source-authentication projection.
 The target service separately authorizes the account's read or publish operation.
 The [NuGet host session](NuGetHostSession.tla) follows issued credentials across
 requests and checks which sets of active feeds can safely share a credential.
+
+The [Windows Python journey](../python-entra-windows.md#model-and-evidence)
+maps an exact index or upload endpoint, the local account selection, silent
+acquisition and keyring replies to the Bridge contracts.
