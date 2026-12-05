@@ -27,6 +27,29 @@ internal static class ProcessChild
             return DefaultHttpProcessChild.Run(scenario, arguments, entry);
         if (OwnedProcessChild.Supports(scenario))
             return OwnedProcessChild.Run(scenario, arguments, entry);
+        if (scenario is "write-without-report" or "report-at-cutoff")
+        {
+            Mark("entered", entry);
+            var delayReport = scenario == "write-without-report";
+            var boundary = delayReport
+                ? OwnedProcessCheckpoint.AfterResultWrite
+                : OwnedProcessCheckpoint.BeforeDeliveryDecision;
+            return WindowsProcess.RunOwned(
+                arguments,
+                entry,
+                (_, _) => new Provider(scenario),
+                new ProfileSource(),
+                checkpoint: stage =>
+                {
+                    if (stage != boundary)
+                        return;
+                    Mark(delayReport ? "write-returned" : "report-read");
+                    // Suspend this participant as the scheduler could. The process's
+                    // one-second terminal bound is already armed when the result is written.
+                    Thread.Sleep(delayReport ? Timeout.Infinite : 1250);
+                }
+            );
+        }
         if (scenario is "diagnostic-stall" or "diagnostic-stall-denied")
         {
             // Request work drains normally; the diagnostic drain then never completes.

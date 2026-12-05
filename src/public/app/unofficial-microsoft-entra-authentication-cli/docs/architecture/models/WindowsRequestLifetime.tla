@@ -2,10 +2,10 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-VARIABLES mode, worker, selected, ready, ui, broker, writeStage, exit, called
+VARIABLES mode, worker, selected, ready, ui, broker, writeStage, exit, called, expired
 
 LifetimeVars == <<mode, worker, selected, ready, ui, broker, writeStage, exit>>
-Vars == <<LifetimeVars, called>>
+Vars == <<LifetimeVars, called, expired>>
 Aborts == {"cancelled", "timeout"}
 ProviderFailures == {"interactionRequired", "ambiguous", "invalidCandidate", "cancelled",
                      "denied", "mechanismUnavailable", "temporarilyUnavailable"}
@@ -33,7 +33,7 @@ RefinesProcessContract == Abstract!Spec
 
 Init ==
     /\ mode \in Abstract!Modes /\ worker = "start" /\ selected = "none"
-    /\ called = FALSE /\ ready = {} /\ ui = "absent" /\ broker = FALSE /\ writeStage = "idle" /\ exit = "running"
+    /\ expired = FALSE /\ called = FALSE /\ ready = {} /\ ui = "absent" /\ broker = FALSE /\ writeStage = "idle" /\ exit = "running"
 
 \* The worker records its local observation even if the lifetime has already ended.
 Move(next) == worker' = next /\ UNCHANGED <<selected, ready, ui, broker, writeStage, exit>>
@@ -118,12 +118,12 @@ Commit ==
                    ELSE IF "localFault" \in ready THEN "internalFailure" ELSE "success"
     /\ UNCHANGED <<worker, ready, ui, broker, exit>>
 \* Required stdout handoff at this level. WindowsOutputHandoff checks its realization.
-Observe ==
-    /\ writeStage = "writing" /\ writeStage' = "observed"
+ConfirmWrite ==
+    /\ ~expired /\ writeStage = "writing" /\ writeStage' = "confirmed"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, exit>>
 Terminate ==
     /\ (selected # "none" \/ ui \in {"closing", "requested", "closeFailed", "destroyed", "drained"} \/ ready # {})
-    /\ exit' = IF writeStage # "observed" THEN "2"
+    /\ exit' = IF writeStage # "confirmed" THEN "2"
                ELSE IF selected \in Failures THEN "1" ELSE "0"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, writeStage>>
 BrokerStep ==
@@ -141,11 +141,14 @@ LifetimeStepOrExit ==
     /\ \/ BrokerStep
        \/ exit # "running" /\ UNCHANGED Vars
        \/ exit = "running"
-          /\ (WorkerStep \/ LifetimeStep \/ HostStep \/ Commit \/ Observe \/ Terminate
+          /\ (WorkerStep \/ LifetimeStep \/ HostStep \/ Commit \/ ConfirmWrite \/ Terminate
               \/ (\E cause \in Aborts : Signal(cause))
               \/ (\E cause \in LocalSignals : RecordLocal(cause)))
 
-Next == (UNCHANGED called /\ LifetimeStepOrExit) \/ (exit = "running" /\ Invoke)
+Next ==
+    \/ UNCHANGED <<expired, called>> /\ LifetimeStepOrExit
+    \/ exit = "running" /\ UNCHANGED expired /\ Invoke
+    \/ exit = "running" /\ ~expired /\ expired' = TRUE /\ UNCHANGED <<LifetimeVars, called>>
 
 Spec == Init /\ [][Next]_Vars
 

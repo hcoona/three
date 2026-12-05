@@ -67,8 +67,12 @@ azureauth-unofficial.exe authenticate --protocol 1 `
   --interaction interactive-if-needed
 ```
 
-An `authenticate` call writes one JSON result to stdout and exits 0 on success or 1 on a
-typed failure. The result contains an access token; treat stdout as a secret.
+Accept an `authenticate` result only when stdout contains one complete Protocol 1
+JSON frame and the exit status matches it: 0 for success or 1 for a typed failure.
+Exit 2 means the CLI could not confirm delivery in time or the write failed.
+Treat any other exit status, an incomplete frame or a mismatched result as
+transport failure. Discard stdout on transport failure. Protect stdout on every
+exit path: even exit 2 can accompany a complete frame containing an access token.
 
 From WSL, call the Windows executable directly and pass the Profile as a Windows path:
 

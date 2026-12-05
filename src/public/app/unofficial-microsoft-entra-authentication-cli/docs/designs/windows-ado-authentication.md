@@ -1114,9 +1114,14 @@ the provider token, close owned UI, and stop initiating work. Deliver at most on
 Caller cancellation observed before result commitment wins over a candidate success or
 persistence warning. Deadline expiry before complete validation yields `timeout`;
 incidental expiry after timely validation may use the requirements' success-or-timeout
-latitude. Once delivery starts, a concurrent cancellation cannot rewrite a partial JSON
-object. A transport failure can leave any prefix or the entire selected frame.
-The process never emits a second object.
+latitude. Once delivery starts, cancellation cannot replace the selected frame.
+Interruption may leave zero bytes, a prefix, or a complete frame. At most one frame
+is emitted. An unconfirmed delivery has transport-failure status even if all its
+bytes reached the caller.
+
+Overlapped reads and writes on inherited handles wait on a private event.
+Setting the low bit of the event handle in `OVERLAPPED.hEvent` suppresses
+notifications to the caller's completion port for that operation. [Windows completion-port behavior](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-getqueuedcompletionstatus).
 
 Anonymous-pipe I/O may block. Use dedicated bounded-lifetime I/O work and a process-level
 shutdown watchdog, not an assumption that `WriteAsync` makes an anonymous pipe cancellable.
@@ -1124,28 +1129,26 @@ At cancellation or expiry, allow at most one second for local closure/result del
 no acquisition, retry, persistence wait, or renewed deadline occurs in this shutdown
 interval. If owned cleanup or transport cannot finish, terminate the one process. OS
 process termination releases its threads and handles; external WAM services remain OS
-owned. A forced termination before a complete result has been written, or an
-incomplete write, is a transport failure, not a fabricated typed result. This is the exceptional fail-closed boundary, not a resident watchdog
-process or a mechanism for making unsupported platforms work.
-Under [V2-REQ-030](../product/requirements/result-and-process-protocol.md#v2-req-030-versioned-result-and-exit-status),
-the host fixes the exit status when it observes successful completion of the entire
-stdout operation, including any required file-position update. The matching typed
-status `0` or `1` is then published before any drain or
-diagnostic wait. If the bound then expires because owned cleanup, required drain or
-optional diagnostics have not finished, the watchdog terminates with that published
-status. If the bound expires before the host observes write completion, even when the
-bytes have in fact reached the pipe, the watchdog exits `2`: a fail-closed transport
-failure. A failed result write publishes no status, so no completion indication,
-token-shape observation or request-span stop event follows it, and the process exits
-`2`.
+owned. The managed process host keeps its entry thread as the exit controller and
+moves request work, native handle I/O and cleanup onto background work. The
+existing monotonic process bound uses the earliest applicable entry or shutdown
+deadline. Result commitment is serialized with host cancellation.
 
-The managed process host keeps its entry thread as the watchdog and moves request
-work, native handle I/O, and cleanup onto dedicated background work. It reads the
-original deadline and first terminal/cancellation timestamps without waiting on
-request locks. Result commitment is serialized with host cancellation. Observed success of the
-stdout operation fixes the exit status; required operation,
-cancellation-callback, and lifetime-pipe drain are prerequisites for ending the
-process normally before the bound, not for that status. Pipe admission runs within the
+Under [V2-REQ-030](../product/requirements/result-and-process-protocol.md#v2-req-030-versioned-result-and-exit-status),
+the writer reports the committed result's typed status only after the entire stdout
+operation succeeds, including any required file-position update. The entry thread reads this report and then checks the monotonic
+budget against the applicable cutoff. Seeing a complete report and sampling a
+time strictly before cutoff confirms the result. The controller retains the
+matching exit status through subsequent cleanup, diagnostics and forced
+termination. A poll without a complete report can retry while budget remains.
+
+At equality or later the controller selects transport failure (`2`) if delivery
+has not already been confirmed. This includes reports posted before cutoff that
+the controller examines too late, and complete frames already visible to a
+reader. A failed or partial write also yields `2`. The controller can select an
+exit without waiting on request locks, native writes or background work.
+Required operation, cancellation-callback and lifetime-pipe drain can delay
+normal termination within the bound. Pipe admission runs within the
 original request lifetime and precedes Profile access. An initially closed pipe
 cannot release Profile work while cancellation propagation is pending. Optional
 diagnostics have separate bounded bytes and do not participate in required drain.
@@ -1190,7 +1193,7 @@ stateDiagram-v2
     Active --> Ending: Host admission rejected or unobservable at first discovery, failure, denial, cancellation, or timeout
     Validated --> Ending: Success with available warning, cancellation, or permitted incidental timeout
     Ending --> Delivering: Latch outcome, invalidate callbacks, close owned UI
-    Delivering --> Exited: Observed successful write fixes the typed exit, or failed write yields exit 2
+    Delivering --> Exited: Timely controller confirmation fixes typed exit, otherwise transport failure
     Ending --> Exited: Shutdown watchdog or process termination
     Exited --> [*]
 ```
@@ -1204,21 +1207,17 @@ serialized fields. This design owns how it is delivered: an `authenticate` invoc
 writes one UTF-8 JSON object followed by LF to stdout, with no BOM. Exit status has
 three meanings:
 
-- `0`: a complete `success` object on stdout.
-- `1`: a complete typed failure object on stdout; every typed failure shares it.
-- Any other status: V2 could not guarantee a complete, parseable result. The caller
-  treats the run as a transport failure, whatever stdout contains. The product itself
-  uses `2` if the stdout operation fails or the watchdog bound expires before the
-  host observes successful completion. Either case can leave a complete frame. The OS or
-  runtime may produce other values, for example when the process is killed.
+- `0` accompanies a complete success that the exit controller confirmed in time.
+- `1` accompanies a complete typed failure that the controller confirmed in time.
+- `2` means transport failure: the write failed or delivery was unconfirmed at
+  cutoff. The caller discards stdout even if the entire frame is readable. Other
+  values, including an OS or runtime termination code, also mean transport failure.
 
-Once the host observes that the complete result has been written, the exit status
-follows it. A later failed or stalled owned cleanup, required drain, watchdog
-termination or diagnostic keeps the `0` or `1` that matches the written result and
-may be reported only on stderr. A bound that expires before that observation yields
-`2`, the fail-closed transport failure, even if the caller can read a complete object.
+Once confirmed, the exit status survives failed or stalled cleanup, required
+drain, forced termination and diagnostic work. The public result schema,
+framing and existing cancellation pipe supply the same caller interface.
 
-Failure objects contain no token or account metadata. A success with
+Failure objects contain no token or account metadata. A confirmed success with
 `persistence_unconfirmed` still exits zero. Invalid/partial JSON, absent output, or an
 object whose outcome does not match the exit status is also a caller-observed
 transport/protocol failure and must not be converted into an engine outcome. Result

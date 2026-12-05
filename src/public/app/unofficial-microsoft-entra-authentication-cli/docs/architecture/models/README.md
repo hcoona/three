@@ -9,9 +9,11 @@ permit neither step, and forced-interactive success requires dispatch.
 
 `Commit(outcome)` fixes the result for delivery and changes the abstract stage
 to `writing`. In the process, commitment precedes native stdout I/O. Bytes may
-reach the caller later, in whole or in part. `Observe` records the host's
-observation that the complete frame was written. `Exit` records 0 for observed
-success, 1 for an observed typed failure, or 2 for unobserved delivery.
+reach the caller later, in whole or in part. `Confirm` records the exit
+controller's acceptance of the full-write report after checking the monotonic
+budget strictly before cutoff. Reaching cutoff independently sets `expired`.
+`Exit` records 0 for confirmed success, 1 for a confirmed typed failure, or 2
+for unconfirmed delivery.
 [Result requirements](../../product/requirements/result-and-process-protocol.md)
 
 [WindowsRequestLifetime](WindowsRequestLifetime.tla) projects these transitions
@@ -55,7 +57,7 @@ without the lifetime lock. The worker retains the arguments it has prepared.
 This applies to account discovery, silent acquisition after a unique match,
 the host-open request, and interactive acquisition using a published nonzero
 HWND. Selection can cancel the request token in this gap. The result can even
-be committed and written before the worker enters the interface with that
+be committed, written and confirmed before the worker enters the interface with that
 cancelled token. The model's `Invoke` step records this late entry.
 [LocalWindowsProvider.PrepareOperation](../../../Authentication.Windows/LocalWindowsProvider.cs)
 checks cancellation first for discovery, silent acquisition and interactive
@@ -89,44 +91,35 @@ separate evidence.
 
 ## Windows stdout handoff
 
-The [process design](../../designs/windows-ado-authentication.md#result-diagnostics-and-compatibility)
-allows a caller-readable frame with exit 2 when the bound wins before the host
-observes successful completion of the stdout operation. After that observation, V2-REQ-030 requires the
-typed status even if cleanup stalls.
+[WindowsOutputHandoff](WindowsOutputHandoff.tla) refines the public process
+contract for one committed success or one representative typed failure. The
+writer can transfer a prefix, make a complete frame visible, observe the native
+return and post its typed report only after the entire stdout operation succeeds.
+A failed operation may leave zero bytes, a prefix, or a complete frame. For
+example, a final file-position update can fail after an asynchronous disk transfer.
+The failed sample abstracts worker completion with exit 2. It carries no typed
+report. A zero-progress retry stutters at the current transfer extent.
+The exit controller can read the report and sample the monotonic budget in
+separate steps. Its budget sample decides whether a complete report is
+confirmed. The cutoff transition represents equality with the earliest effective
+process bound; time thereafter stays expired. A poll with an empty report and
+budget remaining leaves the decision open.
 
-[WindowsOutputHandoff](WindowsOutputHandoff.tla) models the independent writer
-and watchdog in [WindowsProcess](../../../Authentication.Windows/WindowsProcess.cs)
-for one committed success or one representative typed failure. Native transfer
-can make the frame visible before [Write](../../../Authentication.Windows/WindowsStandardHandles.cs)
-returns true. The worker then publishes the typed status. A separate event
-marks expiry of the applicable bound. The watchdog can run later, detect the
-expired bound, sample the published status, and terminate. The writer can still
-run between any two of those operations. An ordinary drained exit before expiry follows
-the published success (0) or typed failure (1). A failed stdout operation may leave zero bytes, a prefix, or
-a complete frame. For example, a final file-position update can fail after an
-asynchronous disk transfer. Only a successful return can publish a typed
-status. If ordinary cleanup finishes before cutoff, the process exits 2 without waiting for cutoff. A zero-progress
-retry stutters at the current transfer extent. The model represents
-event order without a clock or a scheduling fairness assumption.
+The projection maps the actual controller confirmation to the public confirmation
+and maps the concrete cutoff to the public expiry. Native transfer, posting,
+polling and authentication commitment alone cannot confirm delivery. Under
+the [Windows design](../../designs/windows-ado-authentication.md#result-diagnostics-and-compatibility),
+an early complete report may lose if the controller reads it or samples time
+too late. Once confirmed, later cutoff and drain cannot change the typed exit.
+With the controller scheduled after cutoff, at most three controller steps
+remain: read a report, check the budget, and finish. The safety model checks
+this bound on controller work without making a wall-clock scheduling guarantee.
 
-Two source schedules disagree with the required handoff.
-
-- The worker observes a complete write **before expiry**. The watchdog then
-  reads an empty published status and terminates with 2. This violates
-  V2-REQ-030 and the Windows design. Publication after the watchdog's read,
-  even before actual termination, cannot repair that snapshot.
-- The bound expires **before the worker observes completion**. Even after
-  `ExceededBound` has returned true, the worker can observe a complete write
-  and publish before the watchdog reads the status. The resulting typed exit
-  violates the Windows design's explicit exit-2 rule. V2-REQ-030 alone does
-  not define precedence for an already expired bound and late observation.
-
-A complete frame alone fixes neither ordering. If the bound wins before
-observation and the watchdog reads before publication, exit 2 is permitted
-even when the reader sees a complete frame before termination. The lifetime
-refinement assumes the required handoff. The independent source model exposes
-these two discrepancies without assuming an atomic native write, publication
-or watchdog decision.
+The [earlier source model](https://github.com/hcoona/three/blob/9ee2bb4b1172dce2ee93679dd35020072804ef05/src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models/WindowsOutputHandoff.tla)
+records how independently reading a published status could lose a successful
+write observation or accept a late publication. The current design assigns
+the delivery decision to one controller. The model checks that design; native
+process scenarios establish correspondence with the implementation.
 
 ## Checking the model
 
@@ -150,10 +143,7 @@ mise run tla:tlc -- -workers 1 -config "$model/WindowsRequestLifetime.cfg" "$mod
 | WindowsRequestLifetime                                                         | Pass. Checks public refinement, stable failures, cleanup ordering and ready-event priorities.                                                                                        | None                                                                            |
 | DiscoveryTransientWitness, SecondInteractionChallengeWitness                   | Discovery can return a transient failure. A second challenge delivers interaction required after the owned close attempt finishes, even if it fails.                                 | `NoDiscoveryTransientResult`, `NoSecondChallengeResult`                         |
 | AmbiguousDiscoveryCounterexample                                               | Routing a many-match discovery observation to silent acquisition violates the strategy policy.                                                                                       | `DiscoveryPolicy`                                                               |
-| ForcedDispatchSuccessWitness                                                   | Forced mode can dispatch the provider, deliver validated success and exit 0.                                                                                                         | `NoForcedDispatchSuccess`                                                       |
-| LateInteractiveEntryWitness, LateEntryRewritesResultCounterexample             | A prepared interactive provider call can enter after a failure has been written. Replacing that failure on late entry violates public refinement.                                    | `NoInteractiveEntryAfterDelivery`, `RefinesProcessContract`                     |
-| OpeningWithoutDispatchCounterexample                                           | A forced-interactive success produced after opening the UI without dispatching the provider violates public refinement.                                                              | `RefinesProcessContract`                                                        |
-| CallerCancellationDuringOpeningWitness, DispatchDuringLocalCancellationWitness | Propagated caller cancellation can end a pending open without dispatch. After readiness, a local window cancellation can precede provider dispatch while forwarding remains pending. | `NoCallerCancellationDuringOpening`, `NoDispatchDuringLocalCancellation`        |
+| LateInteractiveEntryWitness, LateEntryRewritesResultCounterexample             | A prepared interactive provider call can enter after a failure has been confirmed. Replacing that failure on late entry violates public refinement.                                  | `NoInteractiveEntryAfterDelivery`, `RefinesProcessContract`                     |
 | SilentPromptCounterexample, ExitStatusCounterexample                           | A prohibited prompt or rewritten status violates the public contract.                                                                                                                | `RefinesProcessContract`                                                        |
 | LateCandidateCounterexample, SelectedFailureCounterexample                     | A mutation overwrites a selected abort or another selected failure.                                                                                                                  | `AbortIsTerminal`, `SelectedFailureIsStable`                                    |
 | DiscoveryFallbackCounterexample, UnrequestedUiCloseCounterexample              | A mutation opens interaction after discovery failure or commits success before closure was requested.                                                                                | `DiscoveryFailurePreventsInteraction`, `CloseRequestedBeforeInteractiveSuccess` |
@@ -164,22 +154,23 @@ mise run tla:tlc -- -workers 1 -config "$model/WindowsRequestLifetime.cfg" "$mod
 | StalledCleanupWitness                                                          | Normal close initiation arms the process bound before worker publication. A stalled close ends with exit 2 and no result.                                                            | `ValidatedCleanupCannotEndInTransportFailure`                                   |
 | PendingCloseAbortWitness, PostAbortCloseWitness                                | A typed abort can be written before closure begins. Closure can begin after the write.                                                                                               | `PendingClosePreventsAbortDelivery`, `ObservedAbortPreventsCloseRequest`        |
 | PendingOwnedDrainWitness, BrokerWindowWitness                                  | A completed success retains exit 0 while thread drain is pending. External broker UI can remain open after cancellation and exit.                                                    | `PendingOwnedDrainPreventsSuccessfulExit`, `CancelledBrokerWindowCloses`        |
+| ForcedDispatchSuccessWitness                                                   | Forced mode can dispatch the provider, deliver validated success and exit 0.                                                                                                         | `NoForcedDispatchSuccess`                                                       |
+| OpeningWithoutDispatchCounterexample                                           | A forced-interactive success produced after opening the UI without dispatching the provider violates public refinement.                                                              | `RefinesProcessContract`                                                        |
+| CallerCancellationDuringOpeningWitness, DispatchDuringLocalCancellationWitness | Propagated caller cancellation can end a pending open without dispatch. After readiness, a local window cancellation can precede provider dispatch while forwarding remains pending. | `NoCallerCancellationDuringOpening`, `NoDispatchDuringLocalCancellation`        |
 
 ### WindowsOutputChecks
-
-The two race configurations exercise the unmodified source model and expose its disagreements with the required handoff.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
 mise run tla:tlc -- -workers 1 -config "$model/WindowsOutputHandoff.cfg" "$model/WindowsOutputChecks.tla"
 ```
 
-| Configurations                                                             | Expected TLC result                                                                                                                                    | Expected violated property (in configuration order)                           |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| WindowsOutputHandoff                                                       | Pass. Typed exits require a complete frame, normal completion matches the outcome, and termination uses the sampled publication.                       | None                                                                          |
-| OutputPublicationRace                                                      | The unmodified source behavior violates the public refinement after a successful observed write and before publication.                                | `RefinesProcessContract`                                                      |
-| LateObservationPublicationRace                                             | The watchdog detects expiry, then the worker observes and publishes before the status read. The resulting typed exit violates the Windows cutoff rule. | `ExpiredBeforeObservationYieldsTransport`                                     |
-| EmptyFailedWriteWitness, PartialFailedWriteWitness, FullFailedWriteWitness | A failed stdout operation can leave zero bytes, a prefix, or a complete frame and exit 2 before cutoff.                                                | `NoEmptyTransportExit`, `NoPartialTransportExit`, `NoFullFailedTransportExit` |
-| PromoteFailedWriteCounterexample                                           | Inferring a successful return from a complete frame after the write failed violates failed-write safety.                                               | `FailedWriteCannotDeliver`                                                    |
-| StaleWatchdogSampleWitness                                                 | An in-time observation is published after an empty watchdog read but before termination with 2.                                                        | `LaterPublicationRepairsSample`                                               |
-| WatchdogBeforeWriteWitness, VisibleFrameBeforeReceiptWitness               | A complete frame can accompany exit 2 when the cutoff precedes host observation.                                                                       | `NoReadableFrameAfterCutoff`, `NoReadableFrameBeforeCutoff`                   |
+| Configurations                                                             | Expected TLC result                                                                                               | Expected violated property (in configuration order)                           |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| WindowsOutputHandoff                                                       | Pass. Public refinement, timely confirmation, stable exit, failed-write safety and bounded controller steps hold. | None                                                                          |
+| TimelySuccessWitness, TimelyTypedFailureWitness                            | A confirmed success retains exit 0 after cutoff. A confirmed failure exits 1 before cutoff.                       | `NoTimelySuccess`, `NoTimelyFailure`                                          |
+| EarlyReportMissesCutoffWitness, ReportAfterCutoffWitness                   | A complete report posted before or after cutoff yields exit 2 if the controller misses its confirmation window.   | `NoEarlyReportLoses`, `NoLateReportLoses`                                     |
+| SampleAcrossCutoffWitness                                                  | The controller can read a complete report before cutoff and still reach cutoff before checking the budget.        | `NoSampleStraddlesCutoff`                                                     |
+| LateConfirmationCounterexample, LostConfirmationCounterexample             | Confirming after cutoff or losing a confirmed status violates public refinement.                                  | `RefinesProcessContract`                                                      |
+| EmptyFailedWriteWitness, PartialFailedWriteWitness, FullFailedWriteWitness | A failed stdout operation can leave zero bytes, a prefix, or a complete frame and exit 2 before cutoff.           | `NoEmptyTransportExit`, `NoPartialTransportExit`, `NoFullFailedTransportExit` |
+| PromoteFailedWriteCounterexample                                           | Inferring a successful return from a complete frame after the write failed violates failed-write safety.          | `FailedWriteCannotDeliver`                                                    |
