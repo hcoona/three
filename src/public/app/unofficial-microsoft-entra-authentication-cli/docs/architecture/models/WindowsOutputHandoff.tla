@@ -14,7 +14,7 @@ Before(a, b) == \E i \in Position(a), j \in Position(b) : i < j
 TypedExit == IF outcome = "success" THEN "0" ELSE "1"
 
 \* The contract recognizes a host observation while the delivery bound is open.
-ObservedInTime == Seen("writeReturned") /\ ~Before("watchdogRead", "writeReturned")
+ObservedInTime == Seen("writeReturned") /\ ~Before("cutoff", "writeReturned")
 Delivery ==
     IF ~Seen("commit") THEN [stage |-> "idle", outcome |-> "none"]
     ELSE [stage |-> IF ObservedInTime THEN "observed" ELSE "writing", outcome |-> outcome]
@@ -32,11 +32,13 @@ Writer ==
     \/ Seen("frameVisible") /\ Record("writeReturned")
     \/ Seen("writeReturned") /\ Record("published")
 Watchdog ==
-    \/ Record("watchdogRead")
+    \/ Seen("cutoff") /\ Record("boundDetected")
+    \/ Seen("boundDetected") /\ Record("watchdogRead")
     \/ Seen("watchdogRead")
        /\ Finish(IF Before("published", "watchdogRead") THEN TypedExit ELSE "2")
 Next ==
-    \/ exit = "running" /\ (Writer \/ Watchdog \/ (~Seen("watchdogRead") /\ Seen("published") /\ Finish(TypedExit)))
+    \/ exit = "running"
+       /\ (Writer \/ Record("cutoff") \/ Watchdog \/ (~Seen("cutoff") /\ Seen("published") /\ Finish(TypedExit)))
     \/ exit # "running" /\ UNCHANGED Vars
 Spec == Init /\ [][Next]_Vars
 

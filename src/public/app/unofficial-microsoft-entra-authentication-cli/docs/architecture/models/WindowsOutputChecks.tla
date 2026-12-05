@@ -6,12 +6,27 @@ EXTENDS WindowsOutputHandoff
 
 \* The source passes these even though it fails the stronger public refinement.
 TypedExitHasFrame == exit \in {"0", "1"} => Seen("frameVisible") /\ exit = TypedExit
-PublishedInTimeWins == exit # "running" /\ Before("published", "watchdogRead") => exit = TypedExit
-CutoffBeforeObservation == exit # "running" /\ Before("watchdogRead", "writeReturned") => exit = "2"
+PublicationBeforeSampleWins == exit # "running" /\ Before("published", "watchdogRead") => exit = TypedExit
+SampleBeforePublication == exit # "running" /\ Before("watchdogRead", "published") => exit = "2"
+
+NormalExitMatches ==
+    exit # "running" /\ ~Seen("cutoff") =>
+        /\ Seen("writeReturned") /\ Seen("published")
+        /\ IF outcome = "success" THEN exit = "0" ELSE exit = "1"
+
+\* Restrict the first refinement probe to the worker observing a complete write in time.
+ObservationBeforeExpiry == (~Seen("cutoff") /\ Seen("cutoff")') => Seen("writeReturned")
+\* For the opposite ordering, even ExceededBound has returned before the writer observes completion.
+DetectionBeforeObservation == (~Seen("writeReturned") /\ Seen("writeReturned")') => Seen("boundDetected")
+ExpiredBeforeObservationYieldsTransport ==
+    exit # "running" /\ Before("cutoff", "writeReturned") => exit = "2"
+
+LaterPublicationRepairsSample ==
+    ~(Before("writeReturned", "cutoff") /\ Before("watchdogRead", "published") /\ exit = "2")
 
 \* An allowed transport failure can have complete bytes when observation came too late.
 NoReadableFrameAfterCutoff ==
     ~(Before("watchdogRead", "frameVisible") /\ Seen("published") /\ exit = "2")
 NoReadableFrameBeforeCutoff ==
-    ~(Before("frameVisible", "watchdogRead") /\ Before("watchdogRead", "writeReturned") /\ exit = "2")
+    ~(Before("frameVisible", "cutoff") /\ Before("watchdogRead", "writeReturned") /\ exit = "2")
 =============================================================================
