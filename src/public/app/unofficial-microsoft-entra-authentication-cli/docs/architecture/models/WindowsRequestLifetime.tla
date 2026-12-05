@@ -20,10 +20,9 @@ Discover(count) ==
     /\ request.phase = "discover"
     /\ count \in {0, 1, 2}
     /\ request' =
-        CASE count = 2 -> Select("ambiguous")
-          [] mode = "forceInteractive" -> Advance("eligible")
-          [] count = 1 -> Advance("silent")
-          [] OTHER -> Advance("eligible")
+        IF count = 2 THEN Select("ambiguous")
+        ELSE IF count = 1 /\ mode # "forceInteractive" THEN Advance("silent")
+        ELSE Advance("eligible")
 
 ProviderNeedsInteraction ==
     /\ request.phase = "silent"
