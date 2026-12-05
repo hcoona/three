@@ -103,8 +103,8 @@ public sealed class OwnedProcessScenarios(TestContext context)
         );
         Assert.IsFalse(child.Marked("provider-ready"));
         AssertFailure(child, "cancelled");
-        // Failed owned cleanup is never marked drained, so the watchdog ends the
-        // process; the complete result already written still fixes the exit status.
+        // Failed owned cleanup prevents normal return. This schedule delivers the
+        // typed cancellation before the watchdog ends the process.
         AssertExit(child, 1);
         AssertExitBound(child, "host-closing");
     }
@@ -339,7 +339,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
             Assert.AreEqual(
                 outcome == "success" ? 0u : 1u,
                 code,
-                "The exit status must follow the written result."
+                "A typed exit must match the complete result."
             );
             indication = outcome switch
             {
