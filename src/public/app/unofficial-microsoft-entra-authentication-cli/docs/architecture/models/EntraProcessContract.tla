@@ -6,7 +6,8 @@ VARIABLES mode, interaction, delivery, exit
 
 Modes == {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
 Results == {"success", "interactionRequired", "ambiguous", "invalidCandidate",
-            "denied", "cancelled", "timeout", "internalFailure"}
+            "denied", "cancelled", "timeout", "internalFailure",
+            "invalidRequest", "mechanismUnavailable", "temporarilyUnavailable"}
 Vars == <<mode, interaction, delivery, exit>>
 
 Init ==
@@ -35,7 +36,12 @@ ExitStatus(receipt) ==
     IF receipt.stage # "observed" THEN "2"
     ELSE IF receipt.outcome = "success" THEN "0" ELSE "1"
 
-Exit == exit' = ExitStatus(delivery) /\ UNCHANGED <<mode, interaction, delivery>>
+Exit ==
+    /\ exit' = ExitStatus(delivery)
+    /\ UNCHANGED <<mode, interaction, delivery>>
+
+\* The receipt is the public boundary. Selecting a lifetime outcome alone has
+\* no public transition; a full result can be observed only after commitment.
 
 Next ==
     /\ exit = "running"

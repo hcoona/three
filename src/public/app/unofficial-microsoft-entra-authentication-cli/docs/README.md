@@ -11,11 +11,6 @@ is navigation, not an independent authority.
 
 ## Product and Engineering
 
-[Windows request lifetime models](architecture/models/README.md) cover the
-process contract and its refinement for the existing Windows slice. The
-[WSL broker source recheck](research/wsl-broker-recheck.md) records the current
-upstream paths considered for the local-workflow scope.
-
 | Audience                                            | Authoritative subject                                                                                                                  | Canonical record                                                                                                                                       |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Product owner, maintainers, and contributors        | Product purpose and directional boundary                                                                                               | [`product/vision.md`](product/vision.md)                                                                                                               |
@@ -29,6 +24,7 @@ upstream paths considered for the local-workflow scope.
 | Product owners and release planners                 | Compatibility promises, migration rules, and support gates                                                                             | [`product/compatibility-and-migration.md`](product/compatibility-and-migration.md)                                                                     |
 | Architects and implementers                         | Component boundaries, dependency direction, and target runtime views                                                                   | [`architecture/overview.md`](architecture/overview.md)                                                                                                 |
 | Architecture, security, and validation reviewers    | End-to-end request, interaction, token, and reusable-state lifecycles                                                                  | [`architecture/request-lifecycle.md`](architecture/request-lifecycle.md)                                                                               |
+| Architects and validation reviewers                 | Windows process protocol and lifetime refinement                                                                                       | [`architecture/models/README.md`](architecture/models/README.md)                                                                                       |
 | Architects and security reviewers                   | OAuth client-registration ownership and profile structure                                                                              | [`architecture/client-application-identity.md`](architecture/client-application-identity.md)                                                           |
 | Implementers, adapter authors, and design reviewers | Concrete Windows Slice, protocol 1 command-line/process semantics, candidate Profile integration, and the portable package and version | [`windows-ado-authentication.md`](designs/windows-ado-authentication.md)                                                                               |
 | Security reviewers and implementers                 | Threats, trust boundaries, and required mitigations                                                                                    | [`security/threat-model.md`](security/threat-model.md)                                                                                                 |
@@ -54,6 +50,7 @@ upstream paths considered for the local-workflow scope.
 | Validation, design, and security reviewers                            | Completed 2026-10-29 host test method, results, limitations, and deviation dispositions for the locally built Windows portable package | [`portable-package-host-test.md`](research/experiments/portable-package-host-test.md)       |
 | Validation, design, and security reviewers                            | Owner-host installation and single non-interactive authentication protocol                                                             | [`owner-host-install-smoke.md`](research/experiments/owner-host-install-smoke.md)           |
 | Research and release reviewers                                        | Mutable public facts and their recheck triggers                                                                                        | [`research/rechecks.yaml`](research/rechecks.yaml)                                          |
+| Architecture and research reviewers                                   | WSL broker upstream paths for local workflows                                                                                          | [`research/wsl-broker-recheck.md`](research/wsl-broker-recheck.md)                          |
 | Maintainers and upstream-source consumers                             | Upstream baseline and import policy                                                                                                    | [`../UPSTREAM.md`](../UPSTREAM.md)                                                          |
 
 ## Project Identity and Repository Governance
