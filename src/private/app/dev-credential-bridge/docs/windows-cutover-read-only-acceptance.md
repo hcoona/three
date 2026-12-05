@@ -1,13 +1,13 @@
 # Windows cutover read-only acceptance
 
-This protocol exercises the portable Windows x64 Git helper and NuGet plugin
-against the repository and private feed designated by the owner. Execute it
+This protocol exercises the portable Windows x64 Bridge against the repository
+and private package sources designated by the owner. Execute it
 under the matching [Delivery Wave grant](../../../../../docs/delivery-wave.md)
 accepted on main. The subject is a credential-free built Bridge archive from
 main with session configuration support and a separately built Unofficial Entra
 CLI with the confirmed Windows result-delivery behavior. Record the source
-commits, archive or executable SHA-256 values, Windows build, Git version and SDK
-version before starting.
+commits, archive or executable SHA-256 values, Windows build and the versions
+of Git, the SDK or the package clients used in that run before starting.
 
 ## Preflight
 
@@ -82,6 +82,33 @@ permissions.
 Exclude all header values, URLs, raw logs and credential material from the
 receipt. [Git trace settings](https://git-scm.com/docs/git#_environment_variables)
 
-A successful run applies to this host, account and selected Git or NuGet
-target. Python, npm, package publication, installation, account and
-registration changes require their own evidence and applicable authorization.
+## Python and npm downloads
+
+Use the same checkout, Windows work account, tenant and Client Profile.
+Select one package and exact version per invocation from the checkout's
+lockfiles. Bind the exact private index or registry recorded in the checkout's
+configuration or lockfile for that package. Use fresh temporary directories
+for configuration, downloads and client caches. Keep the source and package
+coordinates in the workstation-local setup.
+
+Count up to 1,000 combined Python and npm download starts, including failed
+or interrupted starts. Before each invocation commit its start under a unique
+slot in one local campaign ledger shared by both clients. An uncertain
+count or occupied slot prevents reuse. Begin with one package per ecosystem.
+Use silent-only acquisition, 240 seconds per invocation, and the capture,
+stop, cleanup and receipt rules above.
+
+- Run the Windows Python client with the extracted Bridge keyring helper and
+  the selected private index as its only source. Use `pip download` with
+  subprocess keyring, wheels only, dependency resolution disabled and prompts
+  disabled. Require the selected wheel in the temporary download directory.
+- Run the Windows npm client through the extracted Bridge script wrapper with
+  the exact registry binding. Use `npm pack` for the locked package and version,
+  with the selected registry, lifecycle scripts disabled and an isolated
+  output directory. Require the selected tarball there.
+
+Require exit zero and verify the artifact digest against the lockfile when
+available. Retain sanitized outcomes and clean up download and cache data.
+Successful runs apply to the observed client, host, account and selected
+targets. Publication, installation, account and registration changes require
+their own evidence and applicable authorization.
