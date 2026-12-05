@@ -41,14 +41,15 @@ if (args is ["--config", var explicitPath, _])
 }
 else
 {
-    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-    if (!Path.IsPathFullyQualified(localAppData))
+    try
+    {
+        configPath = BridgeConfiguration.DefaultPath;
+    }
+    catch (InvalidDataException)
     {
         Console.Error.WriteLine("Dev Credential Bridge could not locate its user configuration.");
         return 2;
     }
-
-    configPath = Path.Combine(localAppData, "DevCredentialBridge", "config.json");
 }
 
 if (operation is not ("get" or "capability"))
@@ -78,7 +79,14 @@ try
         : null;
     var command = new GitCredentialCommand(
         () => BridgeConfiguration.Load(configPath),
-        EntraProcess.AcquireAsync
+        static (executable, identity, token) =>
+            EntraProcess.AcquireAsync(
+                executable,
+                identity,
+                allowInteraction: false,
+                requestRenewal: false,
+                token
+            )
     );
     return await command.RunAsync(
         operation,

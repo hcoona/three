@@ -61,3 +61,9 @@ no provider integration or platform support claim.
 The [Windows Git and Entra journey](../git-entra-windows.md#model-and-evidence)
 maps Git's request, the child invocation, pending process response and Git
 reply to this provider specification.
+
+The [Windows NuGet journey](../nuget-entra-windows.md#checking-the-source-boundary)
+maps the requested feed, the operator's account selection, downstream interaction
+permission and the Basic credential response to the same provider and public contracts.
+The [NuGet host session](NuGetHostSession.tla) follows issued credentials across
+requests and checks the source-isolation assumption required by the native client.

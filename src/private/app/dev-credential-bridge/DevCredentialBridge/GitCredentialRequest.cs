@@ -9,7 +9,7 @@ internal sealed record GitCredentialRequest(string Organization, string? Usernam
     internal bool Matches(EntraBinding binding) =>
         string.Equals(Organization, binding.Organization, StringComparison.OrdinalIgnoreCase)
         && (Username is null
-            || StringComparer.OrdinalIgnoreCase.Equals(Username, binding.AccountEmail));
+            || StringComparer.OrdinalIgnoreCase.Equals(Username, binding.Identity.AccountEmail));
 
     internal static async Task<GitCredentialRequest?> ReadAsync(
         TextReader input,

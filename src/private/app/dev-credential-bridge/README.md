@@ -45,4 +45,6 @@ The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
-The first selected journey is [Windows Git and Entra](docs/git-entra-windows.md).
+The Windows x64 journeys use the Unofficial Entra CLI for
+[Git HTTPS to Azure Repos](docs/git-entra-windows.md) and
+[NuGet restore from Azure Artifacts](docs/nuget-entra-windows.md).
