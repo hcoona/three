@@ -56,6 +56,27 @@ internal static class AzureArtifactsSource
         return valid ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/') : null;
     }
 
+    internal static string? ReadNpmScope(Uri registry)
+    {
+        if (!registry.IsAbsoluteUri
+            || !registry.OriginalString.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        string[] segments = registry.OriginalString[Prefix.Length..].Split('/');
+        bool valid = segments switch
+        {
+            [var organization, "_packaging", var feed, "npm", "registry", ""] =>
+                IsOrganization(organization) && IsSafeSegment(feed),
+            [var organization, var project, "_packaging", var feed, "npm", "registry", ""] =>
+                IsOrganization(organization) && IsSafeSegment(project) && IsSafeSegment(feed),
+            _ => false,
+        };
+        string path = registry.GetComponents(UriComponents.Path, UriFormat.UriEscaped);
+        return valid ? $"//pkgs.dev.azure.com/{path[..^"registry/".Length]}" : null;
+    }
+
     private static bool IsOrganization(string value) =>
         BridgeConfiguration.IsOrganization(value)
         && char.IsAsciiLetterOrDigit(value[0])

@@ -7,6 +7,8 @@ internal sealed record EntraIdentity(string AccountEmail, Guid TenantId, string 
 
 internal sealed record EntraBinding(string Organization, EntraIdentity Identity);
 
+internal sealed record NpmBinding(string RegistryScope, EntraIdentity Identity);
+
 internal sealed record BridgeConfiguration(
     string EntraExecutable,
     IReadOnlyList<EntraBinding> Bindings
@@ -17,6 +19,11 @@ internal sealed record BridgeConfiguration(
     private IReadOnlyList<ArtifactBinding> NuGetBindings { get; init; } = [];
 
     private IReadOnlyList<ArtifactBinding> PythonBindings { get; init; } = [];
+
+    private IReadOnlyDictionary<string, NpmBinding> NpmBindings { get; init; } =
+        new Dictionary<string, NpmBinding>(StringComparer.Ordinal);
+
+    internal NpmBinding? SelectNpmBinding(string name) => NpmBindings.GetValueOrDefault(name);
 
     internal static string DefaultPath
     {
@@ -114,7 +121,11 @@ internal sealed record BridgeConfiguration(
 
         bool hasNuGetBindings = root.TryGetProperty("nugetBindings", out JsonElement nugetBindings);
         bool hasPythonBindings = root.TryGetProperty("pythonBindings", out JsonElement pythonBindings);
-        int expectedKeys = 3 + (hasNuGetBindings ? 1 : 0) + (hasPythonBindings ? 1 : 0);
+        bool hasNpmBindings = root.TryGetProperty("npmBindings", out JsonElement npmBindings);
+        int expectedKeys = 3
+            + (hasNuGetBindings ? 1 : 0)
+            + (hasPythonBindings ? 1 : 0)
+            + (hasNpmBindings ? 1 : 0);
         if (root.EnumerateObject().Count() != expectedKeys
             || !root.TryGetProperty("version", out JsonElement versionValue)
             || versionValue.ValueKind != JsonValueKind.Number
@@ -126,7 +137,8 @@ internal sealed record BridgeConfiguration(
             || !root.TryGetProperty("bindings", out JsonElement gitBindings)
             || gitBindings.ValueKind != JsonValueKind.Array
             || (hasNuGetBindings && nugetBindings.ValueKind != JsonValueKind.Array)
-            || (hasPythonBindings && pythonBindings.ValueKind != JsonValueKind.Array))
+            || (hasPythonBindings && pythonBindings.ValueKind != JsonValueKind.Array)
+            || (hasNpmBindings && npmBindings.ValueKind != JsonValueKind.Array))
         {
             throw new InvalidDataException();
         }
@@ -139,6 +151,7 @@ internal sealed record BridgeConfiguration(
             PythonBindings = hasPythonBindings
                 ? ReadArtifactBindings(pythonBindings, AzureArtifactsSource.ReadPythonKey)
                 : [],
+            NpmBindings = hasNpmBindings ? ReadNpmBindings(npmBindings) : [],
         };
     }
 
@@ -203,6 +216,29 @@ internal sealed record BridgeConfiguration(
         return bindings;
     }
 
+    private static Dictionary<string, NpmBinding> ReadNpmBindings(JsonElement entries)
+    {
+        var bindings = new Dictionary<string, NpmBinding>(StringComparer.Ordinal);
+        foreach (JsonElement entry in entries.EnumerateArray())
+        {
+            if (!HasExactKeys(entry, "name", "registry", "accountEmail", "tenantId", "profile")
+                || ReadString(entry, "name") is not { } name
+                || !IsNpmBindingName(name)
+                || !Uri.TryCreate(ReadString(entry, "registry"), UriKind.Absolute, out Uri? registry)
+                || AzureArtifactsSource.ReadNpmScope(registry) is not { } scope
+                || !bindings.TryAdd(name, new(scope, ReadIdentity(entry))))
+            {
+                throw new InvalidDataException();
+            }
+        }
+
+        return bindings;
+    }
+
+    internal static bool IsNpmBindingName(string name) =>
+        name.Length is > 0 and <= 64
+        && name.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+
     private static EntraIdentity ReadIdentity(JsonElement entry)
     {
         if (ReadString(entry, "accountEmail") is not { } account
@@ -222,7 +258,7 @@ internal sealed record BridgeConfiguration(
         value.Length is > 0 and <= 50
         && value.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
 
-    private static bool IsWindowsPath(string value) =>
+    internal static bool IsWindowsPath(string value) =>
         value.Length is > 3 and <= 32767
         && char.IsAsciiLetter(value[0])
         && value[1] == ':'

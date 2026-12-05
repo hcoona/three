@@ -1,0 +1,81 @@
+# Run npm and pnpm scripts with Entra credentials on Windows
+
+The Windows x64 Bridge wrapper selects a named Azure Artifacts npm binding
+and obtains an Entra access token. It launches one trusted command whose
+process and inheriting descendants can use the credential. The package
+manager uses a Bearer credential in HTTP requests. Azure Artifacts determines
+whether the selected account can read or publish.
+
+Use the existing project registry settings. The wrapper's temporary user
+configuration contains an environment variable reference for the bound
+feed's npm paths, including its full registry path. npm checks the full
+registry entry before publishing. The wrapper sets the temporary path for
+npm and pnpm within the launched process. The token exists in that child
+environment, so any script it launches can read it. Use a trusted script,
+project, registry and lockfile. The wrapper removes its temporary
+configuration after the process ends.
+[npm configuration](https://docs.npmjs.com/cli/v11/configuring-npm/npmrc/)
+and [pnpm authentication settings](https://pnpm.io/npmrc).
+
+## Select a binding and start a script
+
+Add an `npmBindings` array to the operator's Bridge configuration. Each
+binding name is unique and the registry is the full Azure Artifacts npm
+registry URL with its trailing slash.
+
+```json
+{
+    "version": 1,
+    "entraExecutable": "C:\\Tools\\Entra CLI\\azureauth-unofficial.exe",
+    "bindings": [],
+    "npmBindings": [
+        {
+            "name": "team-packages",
+            "registry": "https://pkgs.dev.azure.com/example-team/_packaging/dev/npm/registry/",
+            "accountEmail": "developer@example.test",
+            "tenantId": "11111111-2222-3333-4444-555555555555",
+            "profile": "C:\\Tools\\Entra CLI\\profiles\\developer.json"
+        }
+    ]
+}
+```
+
+Run the wrapper from the script's working directory. It takes the absolute
+path to the executable after `--` and passes the following arguments
+individually. The PowerShell process in this example can invoke npm or pnpm
+using the project's existing settings.
+
+```powershell
+$bundle = 'C:\Tools\DevCredentialBridge'
+$pwsh = (Get-Command pwsh.exe -CommandType Application).Source
+& "$bundle\Run\dev-credential-bridge.exe" run --binding team-packages -- $pwsh -NoProfile -File .\build.ps1
+```
+
+Use `--interactive` before `--` if the wrapper may ask the Entra CLI to sign
+in. The default acquisition is silent. The child exit status is the wrapper's
+exit status after a successful start.
+
+The operator chooses the one binding for all commands in the process tree.
+Settings or flags supplied by the script can override client configuration.
+npm can also apply registry authentication to requests on the same host.
+For distinct identities on that host, use fresh invocations with trusted
+effective sources and one selected identity each.
+[npm registry-fetch authorization](https://github.com/npm/npm-registry-fetch/blob/main/lib/auth.js).
+
+## Model and evidence
+
+[NpmEntraRun](models/NpmEntraRun.tla) maps a selected route and the child's
+credential environment to the Bridge contract. It checks that the file
+contains no token and that the wrapper releases pending material when it
+hands the credential to the child. TLC exhausts 213 states. A write that puts
+credential bytes into the configuration violates the file invariant. The
+second-account witness reaches a child launched for the other explicit
+binding. The model treats the caller's script and its use of the environment
+as external behavior.
+
+On Windows, the wrapper tests checked child-only environment delivery, exact
+registry paths, argument handling, exit propagation and cleanup. npm 11.20.0
+and pnpm 12.22.0 exercised install and publish against a loopback registry. The
+clients used the reference-only configuration and sent the expected synthetic
+Bearer header. The real Azure Artifacts service still needs to verify this
+credential form for both local install and local publish.
