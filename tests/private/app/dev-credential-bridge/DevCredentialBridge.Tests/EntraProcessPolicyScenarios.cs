@@ -14,7 +14,7 @@ public sealed class EntraProcessPolicyScenarios
     );
 
     [TestMethod]
-    public async Task RenewalFailsClosedBeforeStartingProvider()
+    public async Task MissingProviderReturnsCredentialFreeFailure()
     {
         string missingExecutable = Path.Combine(
             Path.GetTempPath(),
@@ -22,11 +22,10 @@ public sealed class EntraProcessPolicyScenarios
             "missing-provider"
         );
         EntraResult result = await EntraProcess.AcquireAsync(
-            missingExecutable, Identity, allowInteraction: false, requestRenewal: true,
-            CancellationToken.None
+            missingExecutable, Identity, allowInteraction: false, CancellationToken.None
         );
 
-        Assert.AreEqual("mechanism_unavailable", result.Outcome);
+        Assert.AreEqual("provider_unavailable", result.Outcome);
         Assert.IsNull(result.AccessToken);
     }
 

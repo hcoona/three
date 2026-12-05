@@ -84,7 +84,6 @@ try
                 executable,
                 identity,
                 allowInteraction: false,
-                requestRenewal: false,
                 token
             )
     );

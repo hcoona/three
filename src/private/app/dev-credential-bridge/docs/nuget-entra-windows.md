@@ -63,6 +63,13 @@ Bridge loaded its configuration and invoked its synthetic provider once. NuGet
 served the second request from its cache. This check exercised credential
 selection without restoring a package.
 
+One Windows SDK restore exercised the same case with two private loopback
+feeds. Package source mapping assigned `Sample.Alpha` to `feed-a` and
+`Sample.Beta` to `feed-b`. The client downloaded both packages from their
+respective feed paths on the same host. The relay observed one plugin request,
+for `feed-a`, and the synthetic Entra process ran once. Both exact bindings
+selected the same identity. NuGet served `feed-b` with the cached credential.
+
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
 advertises the NuGet authentication operation. Each authentication request
@@ -100,13 +107,26 @@ and [host cache insertion](https://github.com/NuGet/NuGet.Client/blob/7719b20795
 | No                   | No                | Silent only                                            |
 | No                   | Yes               | Silent first, interactive login permitted if necessary |
 
-A retry is a new request with the same authorization and UI checks. The current
-Entra CLI has no caller-visible silent renewal option. On a retry this adapter
-returns no credential and starts no child. NuGet decides whether to use another
-provider or credentials already available to its host. Each initial
-invocation names the configured account, tenant and Client Profile and requests
-the Azure DevOps resource's `.default` scope. Before issuing a password the
-plugin requires a complete successful Protocol 1 response and process exit zero.
+A retry is a new NuGet request. The plugin checks the exact feed binding and
+interaction flags again. An eligible request makes one ordinary Entra CLI call
+for the configured account, tenant, Client Profile and Azure DevOps
+`.default` scope. WAM manages token reuse and renewal and can return the same
+token. NuGet controls further attempts if the service still rejects it.
+Microsoft's direct Entra mode also performs ordinary MSAL acquisition on
+retry. Its default session-token mode removes the cached session token and
+attempts another exchange.
+[Microsoft's retry handling](https://github.com/microsoft/artifacts-credprovider/blob/a5592441404d2749076cebcbc101e34760f11049/CredentialProvider.Microsoft/RequestHandlers/GetAuthenticationCredentialsRequestHandler.cs#L126-L161)
+and [MSAL silent acquisition](https://github.com/microsoft/artifacts-credprovider/blob/a5592441404d2749076cebcbc101e34760f11049/src/Authentication/MsalSilentTokenProvider.cs#L60-L70).
+
+In the Windows SDK 11.0.100 loopback fixture, the feed rejected the first
+synthetic credential and accepted the second. NuGet sent one initial request
+and one retry. The Bridge made two silent acquisitions for the same binding
+and the package restored. In a separate run the feed rejected every credential.
+NuGet ended the restore with NU1301 after one initial request and three
+retries.
+
+Before issuing a password the plugin requires a complete successful Protocol 1
+response and process exit zero.
 It checks the WAM mechanism, permitted interaction mode, account, tenant,
 authority, expiry and token format. NuGet can subsequently consult its own
 providers and caches. Credentials accepted by the plugin can still be rejected
@@ -200,10 +220,9 @@ The concrete call, pending material and result project to the shared
 [public Bridge contract](models/BridgeContract.tla). The finite fixtures
 represent two bound feeds and an unbound sibling on the same host and
 organization, two configured accounts, an unmatched selector and both values
-of each NuGet flag. A fixed model constant identifies whether the downstream
-invocation supports requesting renewal. The current adapter uses the profile
-with renewal disabled. The second configuration checks what would be required
-from an adapter that can explicitly request it. Raw URI
+of each NuGet flag. The model checks that a uniquely bound initial request or
+retry can start an acquisition. A local failure or cancellation can still end
+the request before the provider starts. Raw URI
 parsing, repeated requests in one plugin process, provider operation,
 Azure service acceptance and network transport need separate evidence.
 
@@ -214,20 +233,17 @@ models=src/private/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/NuGetEntraChecks.tla"
 ```
 
-| Configuration                       | Expected observation                                                                                 |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| NuGetRenewalSupported               | Conditional model for a provider with an explicit renewal request.                                   |
-| NuGetUnsupportedRetryCounterexample | Launching a child on retry without renewal capability violates the call policy.                      |
-| NuGetEntraRequest                   | Both refinements and safe delivery hold with renewal unavailable.                                    |
-| NuGetSourceCounterexample           | Host-wide routing can call a provider without a unique source binding.                               |
-| NuGetInteractionCounterexample      | Honoring only the dialog flag can grant UI to a noninteractive request.                              |
-| NuGetRetryCounterexample            | Dropping the renewal request changes a retry invocation.                                             |
-| NuGetExitCounterexample             | A complete success-shaped frame can arrive with an unsuccessful process exit.                        |
-| NuGetBasicCounterexample            | A valid password can mistakenly be advertised for unrestricted authentication types.                 |
-| NuGetSecondAccountRetryWitness      | With renewal capability, an operator selecting the second account can receive a silent retry result. |
-| NuGetInteractionWitness             | A permitted interactive path can deliver an interactive result.                                      |
+| Configuration                  | Expected observation                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| NuGetEntraRequest              | Both refinements and safe delivery hold. A uniquely bound initial request or retry can start a call. |
+| NuGetSourceCounterexample      | Host-wide routing can call a provider without a unique source binding.                               |
+| NuGetInteractionCounterexample | Honoring only the dialog flag can grant UI to a noninteractive request.                              |
+| NuGetExitCounterexample        | A complete success-shaped frame can arrive with an unsuccessful process exit.                        |
+| NuGetBasicCounterexample       | A valid password can mistakenly be advertised for unrestricted authentication types.                 |
+| NuGetSecondAccountRetryWitness | An operator selecting the second account can receive a silent retry result.                          |
+| NuGetInteractionWitness        | A permitted interactive path can deliver an interactive result.                                      |
 
-Each of the six counterexample configurations uses `With` to allow one faulty
+Each of the four counterexample configurations uses `With` to allow one faulty
 alternative alongside `Next`. The two witness configurations keep `Spec` and
 ask TLC to check that each chosen behavior is unreachable. TLC finds a permitted
 second-account retry in one case and a permitted interactive result in the other.

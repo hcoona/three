@@ -59,7 +59,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         int calls = 0;
         var plugin = CreatePlugin(
             () => account,
-            (_, identity, _, _, _) =>
+            (_, identity, _, _) =>
             {
                 calls++;
                 return Task.FromResult(new EntraResult("success", identity.AccountEmail == Alice
@@ -71,22 +71,30 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         await session.ConnectAsync();
 
         await AssertTokenAsync(Feed, "synthetic.alice");
-        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Sibling));
-        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Shared));
+        AssertRejected(
+            MessageResponseCode.NotFound, await session.AuthenticateAsync(Sibling, isRetry: true)
+        );
+        AssertRejected(
+            MessageResponseCode.NotFound, await session.AuthenticateAsync(Shared, isRetry: true)
+        );
 
         account = "";
         AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
         account = "mallory@example.invalid";
-        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
+        AssertRejected(
+            MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed, isRetry: true)
+        );
+        account = Alice;
+        await AssertTokenAsync(Shared, "synthetic.alice");
         account = Bob;
         AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
-        await AssertTokenAsync(Shared, "synthetic.bob");
-        Assert.AreEqual(2, calls);
+        await AssertTokenAsync(Shared, "synthetic.bob", isRetry: true);
+        Assert.AreEqual(3, calls);
         await session.CloseAsync();
 
-        async Task AssertTokenAsync(string source, string expectedToken)
+        async Task AssertTokenAsync(string source, string expectedToken, bool isRetry = false)
         {
-            var response = await session.AuthenticateAsync(source);
+            var response = await session.AuthenticateAsync(source, isRetry: isRetry);
             Assert.AreEqual(MessageResponseCode.Success, response.ResponseCode);
             Assert.AreEqual("EntraToken", response.Username);
             Assert.AreEqual(expectedToken, response.Password);
@@ -104,12 +112,10 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         bool nonInteractive, bool canShowDialog, bool expectedPermission
     )
     {
-        bool? permission = null;
-        bool? renewal = null;
-        var plugin = CreatePlugin(acquire: (_, _, allowInteraction, requestRenewal, _) =>
+        var permissions = new List<bool>();
+        var plugin = CreatePlugin(acquire: (_, _, allowInteraction, _) =>
         {
-            permission = allowInteraction;
-            renewal = requestRenewal;
+            permissions.Add(allowInteraction);
             return Task.FromResult(new EntraResult("success", SyntheticToken));
         });
         await using var session = new Session(plugin, testContext.CancellationToken);
@@ -117,18 +123,21 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
 
         var response = await session.AuthenticateAsync(Feed, nonInteractive, canShowDialog);
         Assert.AreEqual(MessageResponseCode.Success, response.ResponseCode);
-        Assert.AreEqual(expectedPermission, permission);
-        Assert.AreEqual(false, renewal);
+        var retry = await session.AuthenticateAsync(
+            Feed, nonInteractive, canShowDialog, isRetry: true
+        );
+        Assert.AreEqual(MessageResponseCode.Success, retry.ResponseCode);
+        CollectionAssert.AreEqual(new[] { expectedPermission, expectedPermission }, permissions);
         await session.CloseAsync();
     }
 
     [TestMethod]
-    public async Task RetryPassesRenewalIntentAndDeliversOnlyVerifiedSuccess()
+    public async Task RetryRejectsAProviderResultThatFailedIdentityValidation()
     {
-        bool? renewal = null;
-        var plugin = CreatePlugin(acquire: (_, _, _, requestRenewal, _) =>
+        int calls = 0;
+        var plugin = CreatePlugin(acquire: (_, _, _, _) =>
         {
-            renewal = requestRenewal;
+            calls++;
             return Task.FromResult(new EntraResult("identity_validation_failed", SyntheticToken));
         });
         await using var session = new Session(plugin, testContext.CancellationToken);
@@ -138,7 +147,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
             MessageResponseCode.NotFound,
             await session.AuthenticateAsync(Feed, isRetry: true)
         );
-        Assert.AreEqual(true, renewal);
+        Assert.AreEqual(1, calls);
         await session.CloseAsync();
     }
 
@@ -159,7 +168,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         string outcome, MessageResponseCode expectedCode
     )
     {
-        var plugin = CreatePlugin(acquire: (_, _, _, _, _) =>
+        var plugin = CreatePlugin(acquire: (_, _, _, _) =>
             Task.FromResult(new EntraResult(outcome, SyntheticToken)));
         await using var session = new Session(plugin, testContext.CancellationToken);
         await session.ConnectAsync();
@@ -176,7 +185,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
     )
     {
         var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var plugin = CreatePlugin(acquire: async (_, _, _, _, token) =>
+        var plugin = CreatePlugin(acquire: async (_, _, _, token) =>
         {
             try
             {
@@ -228,7 +237,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
 
     private static NuGetPlugin CreatePlugin(
         Func<string?>? readAccount = null,
-        Func<string, EntraIdentity, bool, bool, CancellationToken, Task<EntraResult>>?
+        Func<string, EntraIdentity, bool, CancellationToken, Task<EntraResult>>?
             acquire = null
     ) => new(
         () => BridgeConfiguration.Parse(Encoding.UTF8.GetBytes($$"""
@@ -259,7 +268,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
             }
             """)),
         readAccount ?? (() => null),
-        acquire ?? ((_, _, _, _, _) => throw new InvalidOperationException())
+        acquire ?? ((_, _, _, _) => throw new InvalidOperationException())
     );
 
     private static void AssertRejected(
