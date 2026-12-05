@@ -1109,8 +1109,8 @@ Caller cancellation observed before result commitment wins over a candidate succ
 persistence warning. Deadline expiry before complete validation yields `timeout`;
 incidental expiry after timely validation may use the requirements' success-or-timeout
 latitude. Once delivery starts, a concurrent cancellation cannot rewrite a partial JSON
-object: finish the selected result or terminate with incomplete output, never emit a
-second object.
+object. A transport failure can leave any prefix or the entire selected frame.
+The process never emits a second object.
 
 Anonymous-pipe I/O may block. Use dedicated bounded-lifetime I/O work and a process-level
 shutdown watchdog, not an assumption that `WriteAsync` makes an anonymous pipe cancellable.
@@ -1122,9 +1122,9 @@ owned. A forced termination before a complete result has been written, or an
 incomplete write, is a transport failure, not a fabricated typed result. This is the exceptional fail-closed boundary, not a resident watchdog
 process or a mechanism for making unsupported platforms work.
 Under [V2-REQ-030](../product/requirements/result-and-process-protocol.md#v2-req-030-versioned-result-and-exit-status),
-the complete written result fixes the exit status. The status is fixed when the host
-observes that the write of all the result's bytes to stdout has completed: the typed
-status `0` or `1` that matches the result is then published before any drain or
+the host fixes the exit status when it observes successful completion of the entire
+stdout operation, including any required file-position update. The matching typed
+status `0` or `1` is then published before any drain or
 diagnostic wait. If the bound then expires because owned cleanup, required drain or
 optional diagnostics have not finished, the watchdog terminates with that published
 status. If the bound expires before the host observes write completion, even when the
@@ -1136,8 +1136,8 @@ token-shape observation or request-span stop event follows it, and the process e
 The managed process host keeps its entry thread as the watchdog and moves request
 work, native handle I/O, and cleanup onto dedicated background work. It reads the
 original deadline and first terminal/cancellation timestamps without waiting on
-request locks. Result commitment is serialized with host cancellation. The observed
-completion of the result's native transfer fixes the exit status; required operation,
+request locks. Result commitment is serialized with host cancellation. Observed success of the
+stdout operation fixes the exit status; required operation,
 cancellation-callback, and lifetime-pipe drain are prerequisites for ending the
 process normally before the bound, not for that status. Pipe admission runs within the
 original request lifetime and precedes Profile access. An initially closed pipe
@@ -1184,7 +1184,7 @@ stateDiagram-v2
     Active --> Ending: Host admission rejected or unobservable at first discovery, failure, denial, cancellation, or timeout
     Validated --> Ending: Success with available warning, cancellation, or permitted incidental timeout
     Ending --> Delivering: Latch outcome, invalidate callbacks, close owned UI
-    Delivering --> Exited: Complete JSON fixes the matching exit, even if cleanup is later forced, or failed write and exit 2
+    Delivering --> Exited: Observed successful write fixes the typed exit, or failed write yields exit 2
     Ending --> Exited: Shutdown watchdog or process termination
     Exited --> [*]
 ```
@@ -1202,8 +1202,8 @@ three meanings:
 - `1`: a complete typed failure object on stdout; every typed failure shares it.
 - Any other status: V2 could not guarantee a complete, parseable result. The caller
   treats the run as a transport failure, whatever stdout contains. The product itself
-  uses `2` when no complete result was written: a broken or failed result write, or the
-  process watchdog when its bound expires before the result is written. The OS or
+  uses `2` if the stdout operation fails or the watchdog bound expires before the
+  host observes successful completion. Either case can leave a complete frame. The OS or
   runtime may produce other values, for example when the process is killed.
 
 Once the host observes that the complete result has been written, the exit status

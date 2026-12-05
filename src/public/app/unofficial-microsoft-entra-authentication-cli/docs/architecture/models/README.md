@@ -17,7 +17,8 @@ success, 1 for an observed typed failure, or 2 for unobserved delivery.
 [WindowsRequestLifetime](WindowsRequestLifetime.tla) projects these transitions
 from the request lifetime. Worker classification, host readiness and the
 lifetime's provisional selection remain private. The projected delivery first
-contains the result at commitment. The separate output model below examines
+contains the result at commitment. Neither the public nor the lifetime model
+tracks the number of bytes visible to the reader. The separate output model below examines
 the writer and watchdog handoff that the lifetime specification assumes.
 [Refinement mappings in Lamport, sections 8–10](https://lamport.azurewebsites.net/tla/proving-safety.pdf#page=38).
 
@@ -90,7 +91,7 @@ separate evidence.
 
 The [process design](../../designs/windows-ado-authentication.md#result-diagnostics-and-compatibility)
 allows a caller-readable frame with exit 2 when the bound wins before the host
-observes successful transfer. After that observation, V2-REQ-030 requires the
+observes successful completion of the stdout operation. After that observation, V2-REQ-030 requires the
 typed status even if cleanup stalls.
 
 [WindowsOutputHandoff](WindowsOutputHandoff.tla) models the independent writer
@@ -101,12 +102,11 @@ returns true. The worker then publishes the typed status. A separate event
 marks expiry of the applicable bound. The watchdog can run later, detect the
 expired bound, sample the published status, and terminate. The writer can still
 run between any two of those operations. An ordinary drained exit before expiry follows
-the published success (0) or typed failure (1). A failed write can instead
-return before emitting any bytes or after emitting a prefix. Neither delivers
-a complete frame or publishes a typed status. Successful cleanup then exits 2
-without waiting for cutoff. Partial transfer can also precede a successful
-write. These failure cases cover a byte stream and abstract native error codes,
-disk positioning and exceptions outside the result write. The model represents
+the published success (0) or typed failure (1). A failed stdout operation may leave zero bytes, a prefix, or
+a complete frame. For example, a final file-position update can fail after an
+asynchronous disk transfer. Only a successful return can publish a typed
+status. If ordinary cleanup finishes before cutoff, the process exits 2 without waiting for cutoff. A zero-progress
+retry stutters at the current transfer extent. The model represents
 event order without a clock or a scheduling fairness assumption.
 
 Two source schedules disagree with the required handoff.
@@ -134,7 +134,7 @@ From the repository root, run the [locked TLC wrapper](../../../../../../../docs
 with one configuration at a time. [WindowsLifetimeChecks](WindowsLifetimeChecks.tla)
 imports the ordinary specification and supplies the assertions, witnesses and
 independent mutation actions used by TLC. Use `WindowsOutputChecks.tla` for
-the eight output configurations listed below.
+the ten output configurations listed below.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
@@ -153,7 +153,8 @@ Witnesses run the ordinary model and negate the indicated reachable behavior.
 | WindowsOutputHandoff                                                           | With WindowsOutputChecks, typed exits require a complete frame, normal completion matches the outcome, and termination uses the sampled publication. Expect normal completion.       |
 | OutputPublicationRace                                                          | With WindowsOutputChecks, the unmodified source behavior violates the public refinement after a successful observed write and before publication.                                    |
 | LateObservationPublicationRace                                                 | With WindowsOutputChecks, the watchdog detects expiry, then the worker observes and publishes before the status read. The resulting typed exit violates the Windows cutoff rule.     |
-| EmptyFailedWriteWitness, PartialFailedWriteWitness                             | With WindowsOutputChecks, zero-byte or partial failed transfer can complete ordinary cleanup and exit 2 without cutoff.                                                              |
+| EmptyFailedWriteWitness, PartialFailedWriteWitness, FullFailedWriteWitness     | A failed stdout operation can leave zero bytes, a prefix, or a complete frame and exit 2 before cutoff.                                                                              |
+| PromoteFailedWriteCounterexample                                               | Inferring a successful return from a complete frame after the write failed violates failed-write safety.                                                                             |
 | DiscoveryTransientWitness, SecondInteractionChallengeWitness                   | Discovery can return a transient failure. A second challenge delivers interaction required after the owned close attempt finishes, even if it fails.                                 |
 | StaleWatchdogSampleWitness                                                     | With WindowsOutputChecks, an in-time observation is published after an empty watchdog read but before termination with 2.                                                            |
 | WatchdogBeforeWriteWitness, VisibleFrameBeforeReceiptWitness                   | With WindowsOutputChecks, a complete frame can accompany exit 2 when the cutoff precedes host observation.                                                                           |

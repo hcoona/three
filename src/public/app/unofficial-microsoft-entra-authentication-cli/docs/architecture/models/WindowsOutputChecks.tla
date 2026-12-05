@@ -14,11 +14,19 @@ NormalExitMatches ==
         IF Seen("writeFailed") THEN exit = "2"
         ELSE Seen("writeReturned") /\ Seen("published") /\ exit = TypedExit
 FailedWriteCannotDeliver ==
-    Seen("writeFailed") => ~Seen("frameVisible") /\ ~Seen("writeReturned") /\ ~Seen("published")
+    Seen("writeFailed") => ~Seen("writeReturned") /\ ~Seen("published")
+NoFullFailedTransportExit ==
+    ~(Before("frameVisible", "writeFailed") /\ ~Seen("cutoff") /\ exit = "2")
+
+\* Counterfactual: infer a successful writer return from complete bytes despite API failure.
+PromoteFailedWriteNext ==
+    Next \/ (exit = "running" /\ Seen("frameVisible") /\ Seen("writeFailed")
+             /\ Record("writeReturned"))
+
 NoEmptyTransportExit ==
-    ~(Seen("writeFailed") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+    ~(Seen("writeFailed") /\ ~Seen("frameVisible") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
 NoPartialTransportExit ==
-    ~(Seen("writeFailed") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+    ~(Seen("writeFailed") /\ ~Seen("frameVisible") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
 
 \* Restrict the first refinement probe to the worker observing a complete write in time.
 ObservationBeforeExpiry == (~Seen("cutoff") /\ Seen("cutoff")') => Seen("writeReturned")

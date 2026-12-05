@@ -30,8 +30,8 @@ Writer ==
     \/ Record("commit")
     \/ Seen("commit") /\ ~Seen("writeFailed") /\ ~Seen("frameVisible") /\ Record("partialFrame")
     \/ Seen("commit") /\ ~Seen("writeFailed") /\ Record("frameVisible")
-    \/ Seen("commit") /\ ~Seen("frameVisible") /\ Record("writeFailed")
-    \/ Seen("frameVisible") /\ Record("writeReturned")
+    \/ Seen("commit") /\ ~Seen("writeReturned") /\ Record("writeFailed")
+    \/ Seen("frameVisible") /\ ~Seen("writeFailed") /\ Record("writeReturned")
     \/ Seen("writeReturned") /\ Record("published")
 Watchdog ==
     \/ Seen("cutoff") /\ Record("boundDetected")
