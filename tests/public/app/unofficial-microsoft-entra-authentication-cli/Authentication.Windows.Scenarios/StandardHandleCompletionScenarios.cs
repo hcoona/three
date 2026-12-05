@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using Authentication.Windows;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.Win32.SafeHandles;
 
@@ -23,10 +22,13 @@ public sealed partial class StandardHandleCompletionScenarios
             File.WriteAllBytes(path, [10, 20, 30]);
             // Open directly so no managed asynchronous stream ever binds this file to a port.
             using (
-                var file = CreateFileW(path, GenericReadWrite, 0, 0, OpenExisting, FileFlagOverlapped, 0)
+                var file = CreateFileW(
+                    path, GenericReadWrite, 0, 0, OpenExisting, FileFlagOverlapped, 0
+                )
             )
             {
                 Assert.IsFalse(file.IsInvalid);
+                Assert.IsTrue(file.IsAsync);
                 using var port = CreateIoCompletionPort(file, 0, 1, 1);
                 Assert.IsFalse(port.IsInvalid);
                 Assert.AreNotEqual(0, SetFilePointerEx(file, 1, out _, 0));
@@ -39,7 +41,9 @@ public sealed partial class StandardHandleCompletionScenarios
                 else
                 {
                     var buffer = new byte[2];
-                    var result = WindowsStandardHandles.Discard(file, true, buffer, 2, out var count);
+                    var result = WindowsStandardHandles.Discard(
+                        file, true, buffer, 2, out var count
+                    );
                     Assert.AreEqual(0, result);
                     Assert.AreEqual(2u, count);
                     CollectionAssert.AreEqual(new byte[] { 10, 20 }, buffer);
@@ -61,19 +65,27 @@ public sealed partial class StandardHandleCompletionScenarios
         }
     }
 
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [LibraryImport(
+        "kernel32.dll",
+        StringMarshalling = StringMarshalling.Utf16,
+        SetLastError = true
+    )]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial SafeFileHandle CreateFileW(string path, uint access, uint share,
         nint security, uint disposition, uint flags, nint template);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial SafeFileHandle CreateIoCompletionPort(SafeFileHandle file,
         nint existingPort, nuint key, uint concurrency);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial int GetQueuedCompletionStatus(SafeFileHandle port, out uint bytes,
         out nuint key, out nint packet, uint wait);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static partial int SetFilePointerEx(SafeFileHandle file, long distance,
         out long position, uint origin);
 }
