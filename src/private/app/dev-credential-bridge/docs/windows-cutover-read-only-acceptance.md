@@ -52,8 +52,9 @@ Profile.
   SDK startup. Use noninteractive restore and require exit zero and the expected
   package and version in the fresh directory within 240 seconds.
 
-Keep stdout and stderr in bounded local capture. Write only result categories,
-known process exit codes and boolean observations to the retained evidence.
+Keep stdout and stderr in bounded local capture. Retain the result category,
+known process exit codes and boolean observations about the run and cleanup.
+The diagnostic follow-up also admits the bounded trace fields below.
 A timeout, unexpected prompt or host effect ends the affected process and the
 remaining campaign. Reap owned processes and remove the temporary configuration
 and package data. Keep the sanitized ledger and source identity record. Use
@@ -70,11 +71,13 @@ Keep the original clone arguments, prompting prohibition and deadline.
 
 Enable `GIT_TRACE`, `GIT_TRACE_CURL`, `GIT_TRACE_CURL_NO_DATA` and
 `GIT_TRACE_REDACT` for the follow-up process, each with value `1`. Keep both
-output streams in bounded memory. Retain only fixed Git and Bridge outcome
-categories, at most eight distinct HTTP status codes, and booleans for an
-outgoing authorization header and a redirect. Inspect complete captured output
-within the existing limits and discard it after classification. Treat a
-repository-unavailable response as ambiguous between path and permissions.
+output streams in bounded memory. With a complete capture, add fixed Git and
+Bridge outcome categories, at most eight distinct HTTP status codes, and
+booleans for an outgoing authorization header and a redirect. A capture limit,
+read failure, timeout or unexpected prompt leaves the trace fields unknown.
+Retain the stop reason and any known process exit code. Discard the captured
+output. Treat a repository-unavailable response as ambiguous between path and
+permissions.
 Exclude all header values, URLs, raw logs and credential material from the
 receipt. [Git trace settings](https://git-scm.com/docs/git#_environment_variables)
 
