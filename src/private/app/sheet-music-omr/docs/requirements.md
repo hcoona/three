@@ -717,6 +717,100 @@ locked pre-registered W8 candidate strictly beats `w7-traindev-formal-4`
 l1_converged_only=True)`), keeping all real-data-adapted weights strictly local
 and unpublished.
 
+### OMR-REQ-034: W9 recognition and model evaluation
+
+Under the
+[W9 recognition and model evaluation protocol](training-protocol.md#w9-recognition-and-model-evaluation-protocol),
+W9 (`#2281`–`#2284`, `#1499`) local RTX 4090 (`24 GiB`, `local_gpu_only`)
+provisioning, local high-resolution re-cropping, training, `TRAIN_DEV`
+evaluation, and conditional single frozen-`TEST` evaluation shall:
+
+- **(a) Preserved W1–W8 state and locked external model provisioning:** preserve
+  all prior virtual environments (`w6-*`, `w8-gpu-venv`) and all `12` settled
+  W1–W8 campaign ledgers read-only by full `SHA-256` (including
+  `w8-download-ledger.json` `faf3c176...`, `w8-run-ledger.jsonl` `31010cf7...`,
+  and `w2-touch-log.jsonl` lines `1..8` `f87b4bfa...` at `2 / 5` pilot `TEST`
+  touches, except the single authorized line-`9` append under (e) below);
+  admit commit-, size-, and `SHA-256`-locked permissive (`MIT` / `Apache-2.0`)
+  non-code metadata and `.safetensors` weights for
+  `zai-org/GLM-OCR@2e85a62840`, `lightonai/LightOnOCR-3-4B@b71010f095`, and
+  matched control `Qwen/Qwen3.5-4B@851bf6e806` in
+  `training/asset_locks.py` on `main` before HTTPS transfer (`trust_remote_code=False`
+  under [OMR-REQ-027](#omr-req-027-clean-permissive-recognizer-and-page-detector-model-stack)),
+  metered in persistent `DOWNLOADS/w9-download-ledger.json` within a
+  `100,000,000,000`-byte (`100 GB`, `4x` retry ceiling) cap charging partial or
+  failed payload transfers and `0` new bytes for verified cached artifacts, while
+  reusing already-staged W6/W8 checkpoints (`Qwen/Qwen3-VL-4B-Instruct`,
+  `PaddlePaddle/PaddleOCR-VL-1.6`, `Qwen/Qwen3.5-2B`, `PekingU/rtdetr_v2_r18vd`)
+  at `0` download bytes.
+- **(b) Zero artificial local quotas alongside bounded execution hygiene:**
+  impose no run-count, retry, or disk-byte quota on local synthetic
+  re-cropping or offline `unshare -rn` synthetic/`REAL_TRAIN` GPU training
+  and `TRAIN_DEV` evaluation. Open private inputs read-only and apply the
+  run-count cap only to frozen `TEST` leakage prevention under (e).
+  Retain per-run timeouts, per-system/step heartbeats, crash-safe process-group cleanup,
+  immutable per-run `run-manifest.json` / summary logs under `RUNS/w9-*`, and
+  `EXPECTED_TRAINDEV_PORTABLE_SHA256` allowlist verification (`0` `TEST`
+  touches during `TRAIN_DEV` runs).
+- **(c) Zero-render `300 dpi` high-resolution re-cropping, model support and
+  GPU efficiency:** derive matched `14.0` and `21.0 px/staff-space` system
+  crops and local measure zoom-in crops targeting `24.0 px/staff-space`
+  strictly from already-staged `w6-slice-a-package-formal-6` degraded pages and
+  `page-boxes.jsonl` (`0` new MuseScore or Verovio renders), with matched blind
+  `TRAIN_DEV` crop extraction and effective processor geometry reported by
+  arm; add native
+  `glm_ocr` (`GlmOcrForConditionalGeneration` + `Glm46VProcessor`) Arm A
+  support; provide opt-in W9 expanded LoRA targeting covering `Qwen3.5`
+  `linear_attn.{in_proj_qkv,in_proj_z,out_proj}`, `visual.merger.*`, and
+  `PaddleOCR-VL` `projector.*` (preserving W6/W8 defaults for legacy callers)
+  alongside MuseScore crop oversampling and multi-epoch `REAL_TRAIN` schedules;
+  and verify faster paths against the corresponding reference behavior. Require
+  exact mask parity, appropriate numerical checks for changed arithmetic, and
+  paired recognition evidence for changes to search policy, including
+  greedy-first decoding.
+- **(d) W9 blind decoding improvements and layered reporting (`#2281`–`#2284`):**
+  as opt-in W9 extensions preserving W6–W8 defaults for existing callers,
+  support: (i) lossless Pass-1 cross-beam stitching
+  (`allow_destructive_cleanup=False`, accepting clean validated stitched
+  systems with `salvaged=False`, `needs_person=False` instead of forcing
+  W8's `forced_review_slot` destruction when zero review markers remain); (ii)
+  piece-level blind `(key, clefs)` majority consensus seeding for
+  `preceded_by_gap` segment roots; (iii) Stage-2 targeted local measure zoom-in
+  re-decoding on `?(R)` review slots and `duration_invalid`/`parse_invalid`
+  abstained systems using blind barline/measure boxes, splicing re-decoded
+  measures back into the system only when full `validate_document` +
+  `validate_system_prefix` passes monotonically; (iv) compare standalone and
+  heterogeneous readers against the same fixed initial agent draft, with the
+  same review budget and fold-excluded calibration before `FreezeFlags` and
+  `Reveal`; and (v) report paired correctness and residual review work
+  alongside the unchanged W2 L1/L2 and second-reader metrics. Keep recognition
+  of a new draft and flagging errors in the fixed initial draft as distinct
+  evaluation tasks.
+- **(e) Single conditional `"W9-pilot-final"` frozen-`TEST` pass (`pilot_touch_index == 3 / 5`):**
+  execute **at most `1`** offline `unshare -rn` `"W9-pilot-final"` pass on
+  frozen `TEST` (`7` pieces, `23` pages, `111` systems, `432` measures) via
+  `issue_authoritative_pilot_test_lease` (`Pilot.Issue` targeting
+  `DOWNLOADS/w9-pilot-ledger.jsonl`, enforcing `expected_spent_pilot == 2` and
+  `0` prior `pilot_test` rows in `w9-pilot-ledger.jsonl` before appending line
+  `9` as `pilot_touch_index == 3` to `w2-touch-log.jsonl` while preserving
+  lines `1..8` bit-identical and touches `4..5 / 5`, reconciled on crash via
+  `Pilot.Recover` with zero refunds) **only if** the locked pre-registered W9
+  candidate strictly beats qualifying W8 `w8-eval-100pct-silver-salvage-formal-5`
+  (`8b2675e7...`, `326 / 882` converged zero-error L1 measures and `65 / 178`
+  converged L1 errors caught at the `20%` second-reader budget) on
+  `4`-fold `TRAIN_DEV`. Require neither count to fall, at least one to
+  strictly increase, and
+  `passes_g2 == True` on every `"ok"` group in `stats.g2_recall_table` against
+  reconstructed `w8-eval-100pct-silver-salvage-formal-5` `arma_resumed` piece
+  tables. Verify comparable support for all eight baseline G2 groups and
+  bind the qualifying predictions and recipe to the full-`TRAIN_DEV` refit,
+  including the selected reader combination, ranking strategy, per-reader
+  calibration and decoding policy. Reject an absent or mismatched binding
+  before acquiring the `TEST` lease. Keep all real-data-adapted weights
+  strictly local and unpublished and pass standalone `scan-public-report`
+  ([OMR-REQ-015](#omr-req-015-privacy-and-fixture-provenance)) before any
+  public summary is posted.
+
 ## Evidence and boundaries
 
 ### OMR-REQ-014: Evidence separation
