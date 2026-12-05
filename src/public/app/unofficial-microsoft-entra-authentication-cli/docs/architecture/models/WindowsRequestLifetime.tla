@@ -6,14 +6,21 @@ VARIABLES mode, worker, selected, ready, ui, broker, writeStage, exit
 
 Vars == <<mode, worker, selected, ready, ui, broker, writeStage, exit>>
 Aborts == {"cancelled", "timeout"}
-Failures == Aborts \cup {"ambiguous", "interactionRequired", "denied", "invalidCandidate", "internalFailure", "mechanismUnavailable"}
+ProviderFailures == {"interactionRequired", "ambiguous", "invalidCandidate", "cancelled",
+                     "denied", "mechanismUnavailable", "temporarilyUnavailable"}
+ProviderReports == ProviderFailures \cup {"internalFailure", "invalidRequest", "timeout", "unknown", "unexpected"}
+Classify(report) == IF report \in ProviderFailures THEN report ELSE "internalFailure"
+Failures == ProviderFailures \cup {"internalFailure", "timeout"}
 CandidateChecks == {"success", "invalidCandidate"}
-WorkerOutcomes == CandidateChecks \cup {"denied", "discoveryFailure", "ambiguous", "interactionRequired",
-                                      "mechanismUnavailable", "cancelled"}
+WorkerOutcomes == ProviderFailures \cup {"success", "internalFailure"}
+Wire == [success |-> "success", interactionRequired |-> "interaction_required", ambiguous |-> "account_ambiguous",
+         invalidCandidate |-> "identity_validation_failed", cancelled |-> "cancelled", denied |-> "denied",
+         mechanismUnavailable |-> "mechanism_unavailable", temporarilyUnavailable |-> "temporarily_unavailable",
+         timeout |-> "timeout", internalFailure |-> "internal_failure", invalidRequest |-> "invalid_request"]
 MatchCounts == {"zeroMatches", "oneMatch", "manyMatches"}
 LocalSignals == {"localCancel", "localFault"}
 Interactive == ui # "absent"
-Delivery == [stage |-> writeStage, outcome |-> IF writeStage = "idle" THEN "none" ELSE selected]
+Delivery == [stage |-> writeStage, outcome |-> IF writeStage = "idle" THEN "none" ELSE Wire[selected]]
 Abstract == INSTANCE EntraProcessContract WITH interaction <- Interactive, delivery <- Delivery
 RefinesProcessContract == Abstract!Spec
 
@@ -26,14 +33,17 @@ Move(next) == worker' = next /\ UNCHANGED <<selected, ready, ui, broker, writeSt
 Open ==
     /\ ui' = "open" /\ worker' = "opening"
     /\ UNCHANGED <<selected, ready, broker, writeStage, exit>>
+ProviderException(report) ==
+    /\ worker \in {"discover", "silent", "interactive"}
+    /\ Move(IF worker = "silent" /\ report = "interactionRequired"
+            THEN "silentInteractionRequired" ELSE Classify(report))
 WorkerStep ==
     \/ selected = "none" /\ worker = "discover"
-       /\ \E observation \in MatchCounts \cup {"discoveryFailure"} : Move(observation)
+       /\ \E observation \in MatchCounts : Move(observation)
     \/ selected = "none" /\ worker \in MatchCounts
        /\ Move(CASE worker = "manyMatches" -> "ambiguous"
                  [] worker = "oneMatch" /\ mode # "forceInteractive" -> "silent"
                  [] OTHER -> "eligible")
-    \/ selected = "none" /\ worker = "silent" /\ Move("silentInteractionRequired")
     \/ selected = "none" /\ worker = "silentInteractionRequired" /\ Move("eligible")
     \/ selected = "none" /\ worker = "eligible"
        /\ IF mode = "silentOnly" THEN Move("interactionRequired") ELSE Open
@@ -43,7 +53,9 @@ WorkerStep ==
     \/ worker \in {"silent", "interactive"} /\ Move("rawReturn")
     \/ worker = "rawReturn" /\ IF selected = "none" THEN Move("pastTokenCheck") ELSE Move("discarded")
     \/ worker = "pastTokenCheck" /\ \E outcome \in CandidateChecks : Move(outcome)
-    \/ worker \in {"silent", "interactive"} /\ Move("denied")
+    \/ \E report \in ProviderReports : ProviderException(report)
+    \/ selected # "none" /\ worker \in {"discover", "opening", "eligible", "silentInteractionRequired"}
+       /\ Move("discarded")
 
 Signal(cause) ==
     /\ cause \notin ready /\ ready' = ready \cup {cause}
@@ -56,8 +68,7 @@ Arbitrate(proposal) ==
 Decision(value) ==
     /\ selected' = value
     /\ UNCHANGED <<worker, ready, ui, broker, writeStage, exit>>
-LocalOutcome == IF worker = "discoveryFailure" THEN "interactionRequired"
-                ELSE IF ui = "closeFailed" /\ worker = "success" THEN "internalFailure" ELSE worker
+LocalOutcome == IF ui = "closeFailed" /\ worker = "success" THEN "internalFailure" ELSE worker
 Publish ==
     /\ selected = "none" /\ worker \in WorkerOutcomes
     /\ ui \notin {"open", "closing"}

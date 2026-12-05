@@ -5,9 +5,9 @@
 VARIABLES mode, interaction, delivery, exit
 
 Modes == {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
-Results == {"success", "interactionRequired", "ambiguous", "invalidCandidate",
-            "denied", "cancelled", "timeout", "internalFailure",
-            "invalidRequest", "mechanismUnavailable", "temporarilyUnavailable"}
+Results == {"success", "interaction_required", "account_ambiguous", "identity_validation_failed",
+            "denied", "cancelled", "timeout", "internal_failure",
+            "invalid_request", "mechanism_unavailable", "temporarily_unavailable"}
 Vars == <<mode, interaction, delivery, exit>>
 
 Init ==

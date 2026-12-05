@@ -28,7 +28,9 @@ Record(event) ==
 Finish(code) == exit' = code /\ UNCHANGED <<outcome, events>>
 Writer ==
     \/ Record("commit")
-    \/ Seen("commit") /\ Record("frameVisible")
+    \/ Seen("commit") /\ ~Seen("writeFailed") /\ ~Seen("frameVisible") /\ Record("partialFrame")
+    \/ Seen("commit") /\ ~Seen("writeFailed") /\ Record("frameVisible")
+    \/ Seen("commit") /\ ~Seen("frameVisible") /\ Record("writeFailed")
     \/ Seen("frameVisible") /\ Record("writeReturned")
     \/ Seen("writeReturned") /\ Record("published")
 Watchdog ==
@@ -36,9 +38,13 @@ Watchdog ==
     \/ Seen("boundDetected") /\ Record("watchdogRead")
     \/ Seen("watchdogRead")
        /\ Finish(IF Before("published", "watchdogRead") THEN TypedExit ELSE "2")
+FinishBeforeCutoff ==
+    /\ ~Seen("cutoff")
+    /\ \/ Seen("published") /\ Finish(TypedExit)
+       \/ Seen("writeFailed") /\ Finish("2")
 Next ==
     \/ exit = "running"
-       /\ (Writer \/ Record("cutoff") \/ Watchdog \/ (~Seen("cutoff") /\ Seen("published") /\ Finish(TypedExit)))
+       /\ (Writer \/ Record("cutoff") \/ Watchdog \/ FinishBeforeCutoff)
     \/ exit # "running" /\ UNCHANGED Vars
 Spec == Init /\ [][Next]_Vars
 

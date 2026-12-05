@@ -11,8 +11,14 @@ SampleBeforePublication == exit # "running" /\ Before("watchdogRead", "published
 
 NormalExitMatches ==
     exit # "running" /\ ~Seen("cutoff") =>
-        /\ Seen("writeReturned") /\ Seen("published")
-        /\ IF outcome = "success" THEN exit = "0" ELSE exit = "1"
+        IF Seen("writeFailed") THEN exit = "2"
+        ELSE Seen("writeReturned") /\ Seen("published") /\ exit = TypedExit
+FailedWriteCannotDeliver ==
+    Seen("writeFailed") => ~Seen("frameVisible") /\ ~Seen("writeReturned") /\ ~Seen("published")
+NoEmptyTransportExit ==
+    ~(Seen("writeFailed") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+NoPartialTransportExit ==
+    ~(Seen("writeFailed") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
 
 \* Restrict the first refinement probe to the worker observing a complete write in time.
 ObservationBeforeExpiry == (~Seen("cutoff") /\ Seen("cutoff")') => Seen("writeReturned")
