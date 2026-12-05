@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -12,6 +14,25 @@ public sealed class NpmRunScenarios(TestContext testContext)
     private const string Scope = "//pkgs.dev.azure.com/example/project/_packaging/tools/npm/";
     private const string SecondAccount = "second@example.test";
     private const string SyntheticToken = "synthetic.test.only";
+    private static readonly string[] ExpectedCredentialKeys =
+    [
+        "npm_config_" + Scope + ":_authToken",
+        "npm_config_" + Scope + "registry/:_authToken",
+        "pnpm_config_" + Scope + ":_authToken",
+        "pnpm_config_" + Scope + "registry/:_authToken",
+    ];
+    private static readonly Dictionary<string, string> CallerSettings = new()
+    {
+        ["NPM_CONFIG_USERCONFIG"] = @"C:\Caller\.npmrc",
+        ["PNPM_CONFIG_NPMRC_AUTH_FILE"] = @"C:\Caller\auth.ini",
+        ["npm_config_registry"] = "https://registry.example.test/",
+        ["npm_config_proxy"] = "http://proxy.example.test:8080",
+        ["pnpm_config_cafile"] = @"C:\Caller\ca.pem",
+        ["npm_config_//pkgs.dev.azure.com/example/_packaging/sibling/npm/:_authToken"] =
+            "synthetic-sibling",
+    };
+    private const string AlternateKey =
+        "NPM_CONFIG_//PKGS.DEV.AZURE.COM/EXAMPLE/PROJECT/_PACKAGING/TOOLS/NPM/:_AUTHTOKEN";
 
     [TestMethod]
     [DataRow("http://pkgs.dev.azure.com/example/_packaging/tools/npm/registry/")]
@@ -111,7 +132,8 @@ public sealed class NpmRunScenarios(TestContext testContext)
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task RunAsyncChildGetsOnlyTemplateAndItsEnvironmentAndExitCodeSurvives(
+    [DoNotParallelize]
+    public async Task RunAsyncSuppliesScopedCredentialsAndPreservesSettingsAndExitCode(
         bool allowInteraction
     )
     {
@@ -134,9 +156,20 @@ public sealed class NpmRunScenarios(TestContext testContext)
             }
         );
 
+        var previous = CallerSettings.Keys.Append(AlternateKey).ToDictionary(
+            key => key,
+            Environment.GetEnvironmentVariable,
+            StringComparer.OrdinalIgnoreCase
+        );
         try
         {
-            string? before = Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable);
+            foreach ((string key, string value) in CallerSettings)
+            {
+                Environment.SetEnvironmentVariable(key, value);
+            }
+
+            Environment.SetEnvironmentVariable(AlternateKey, null);
+            Environment.SetEnvironmentVariable(AlternateKey, "synthetic-overwritten");
             using var errors = new StringWriter();
             int exit = await command.RunAsync(
                 new(
@@ -152,22 +185,22 @@ public sealed class NpmRunScenarios(TestContext testContext)
             var observed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(receipt));
             Assert.IsNotNull(observed);
             Assert.AreEqual(argument, observed.Argument);
-            Assert.AreEqual(
-                before,
-                Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable)
-            );
-            Assert.IsTrue(observed.TokenMatches);
             Assert.AreEqual(3, observed.ArgumentCount);
-            const string tokenReference = ":_authToken=${DEV_CREDENTIAL_BRIDGE_NPM_TOKEN}\n";
+            CollectionAssert.AreEquivalent(ExpectedCredentialKeys, observed.CredentialKeys);
+            Assert.IsTrue(observed.CallerSettingsMatch);
             Assert.AreEqual(
-                Scope + tokenReference + Scope + "registry/" + tokenReference,
-                observed.Template
+                "synthetic-overwritten", Environment.GetEnvironmentVariable(AlternateKey)
             );
-            Assert.AreEqual(observed.UserConfig, observed.PnpmConfig);
-            Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(observed.UserConfig)));
+            Assert.IsFalse(Environment.GetEnvironmentVariables().Values.Cast<object>()
+                .Any(value => Equals(value, SyntheticToken)));
         }
         finally
         {
+            foreach ((string key, string? value) in previous)
+            {
+                Environment.SetEnvironmentVariable(key, value);
+            }
+
             scratch.Delete(recursive: true);
         }
     }
@@ -286,7 +319,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
-    public async Task RunAsyncCancellationAfterLaunchRemovesTemporaryTemplate()
+    public async Task RunAsyncCancellationAfterLaunchStopsTheChild()
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
         string receipt = Path.Combine(scratch.FullName, "receipt.json");
@@ -315,10 +348,11 @@ public sealed class NpmRunScenarios(TestContext testContext)
             Assert.IsTrue(File.Exists(ready), errors.ToString());
             var observed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(receipt));
             Assert.IsNotNull(observed);
-            Assert.IsTrue(File.Exists(observed.UserConfig));
+            using Process child = Process.GetProcessById(observed.ProcessId);
+            Assert.IsFalse(child.HasExited);
             cancellation.Cancel();
             Assert.AreEqual(130, await running.WaitAsync(deadline.Token));
-            Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(observed.UserConfig)));
+            Assert.IsTrue(child.HasExited);
         }
         finally
         {
@@ -330,21 +364,17 @@ public sealed class NpmRunScenarios(TestContext testContext)
 
     internal static async Task<int> RunChildAsync(string[] args)
     {
-        string userConfig = Environment.GetEnvironmentVariable("NPM_CONFIG_USERCONFIG")!;
-        string pnpmConfig = Environment.GetEnvironmentVariable("PNPM_CONFIG_NPMRC_AUTH_FILE")!;
-        string token = Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable)!;
+        string[] credentialKeys = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+            .Where(entry => entry.Value is string value && value == SyntheticToken)
+            .Select(entry => (string)entry.Key)
+            .ToArray();
+        bool settingsMatch = CallerSettings.All(setting =>
+            Environment.GetEnvironmentVariable(setting.Key) == setting.Value);
         File.WriteAllText(
             args[1],
-            JsonSerializer.Serialize(
-                new Receipt(
-                    args[2],
-                    args.Length,
-                    userConfig,
-                    pnpmConfig,
-                    token == SyntheticToken,
-                    File.ReadAllText(userConfig)
-                )
-            )
+            JsonSerializer.Serialize(new Receipt(
+                Environment.ProcessId, args[2], args.Length, credentialKeys, settingsMatch
+            ))
         );
         if (args[2] == "wait")
         {
@@ -404,11 +434,10 @@ public sealed class NpmRunScenarios(TestContext testContext)
     };
 
     private sealed record Receipt(
+        int ProcessId,
         string Argument,
         int ArgumentCount,
-        string UserConfig,
-        string PnpmConfig,
-        bool TokenMatches,
-        string Template
+        string[] CredentialKeys,
+        bool CallerSettingsMatch
     );
 }

@@ -77,4 +77,6 @@ before provider launch. [The output mutation](PythonOutputCounterexample.cfg)
 violates that launch invariant when the check is removed.
 
 The [Windows npm and pnpm journey](../npm-entra-windows.md#model-and-evidence)
-models a named binding and credential delivery to a launched process.
+models a named binding and credential delivery via a registry-scoped process
+environment. [The wrong-registry mutation](NpmWrongRegistryCounterexample.cfg)
+violates refinement by installing the credential under another registry's key.

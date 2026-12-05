@@ -6,14 +6,15 @@ process and inheriting descendants can use the credential. The package
 manager uses a Bearer credential in HTTP requests. Azure Artifacts determines
 whether the selected account can read or publish.
 
-Use the existing project registry settings. The wrapper's temporary user
-configuration contains an environment variable reference for the bound
-feed's npm paths, including its full registry path. npm checks the full
-registry entry before publishing. The wrapper sets the temporary path for
-npm and pnpm within the launched process. The token exists in that child
-environment, so any script it launches can read it. Use a trusted script,
-project, registry and lockfile. The wrapper removes its temporary
-configuration after the process ends.
+Use the existing npm or pnpm settings to select the registry. The wrapper
+adds URL-scoped `:_authToken` variables to the launched process environment
+for both clients. It supplies the bound feed's `/npm/` path for package file
+requests and its exact `/npm/registry/` path for publishing. The package
+manager reads its usual registry, proxy, TLS and user configuration settings.
+Use npm 11.20.0 or pnpm 12.22.0 on Windows as tested here, or a version
+that supports these path-scoped variables. The command and its inheriting
+descendants can read the token, so use a trusted script, project, registry
+and lockfile.
 [npm configuration](https://docs.npmjs.com/cli/v11/configuring-npm/npmrc/)
 and [pnpm authentication settings](https://pnpm.io/npmrc).
 
@@ -69,19 +70,19 @@ invocations that select only the sources intended for the same identity.
 ## Model and evidence
 
 [NpmEntraRun](models/NpmEntraRun.tla) maps a selected route and the child's
-credential environment to the Bridge contract. It checks that the file
-contains no token and that the wrapper releases pending material when it
-hands the credential to the child. TLC exhausts 213 states. A write that puts
-credential bytes into the configuration violates the file invariant. The
-second-account witness reaches a child launched for the other explicit
-binding. The model treats the caller's script and its use of the environment
-as external behavior.
+credential environment to the Bridge contract. The environment key's
+registry determines the delivered route in the refinement mapping. The
+wrapper releases its pending material when it hands the credential to the
+child. TLC exhausts 195 distinct states. Assigning the token to another
+registry violates the delivery refinement. The second-account witness reaches
+a child launched for the other explicit binding. The model treats the
+caller's script and its use of the environment as external behavior.
 
-Windows wrapper tests used a synthetic child to check environment delivery,
-exact registry paths, argument handling, exit propagation and cleanup.
-Windows npm 11.20.0 and pnpm 12.22.0 also completed an install and a publish
-through the packaged wrapper. Its trusted test child verified the two Azure
-scope references and translated them to the loopback fixture paths. Both
-clients sent the expected synthetic Bearer header. The wrapper removed its
-temporary config after each run. Azure Artifacts service acceptance remains
-to be verified.
+Windows wrapper tests use a synthetic child to check the four credential
+keys, argument handling, preservation of caller settings, exit propagation
+and cancellation. Windows npm 11.20.0 and pnpm 12.22.0 also completed an
+install and a publish through the wrapper. The trusted test child verified
+the four Azure keys and translated them to equivalent loopback keys. The
+registry came from ordinary user configuration, and the loopback receiver
+observed the expected Bearer credential on registry requests and same-feed
+tarball requests. Azure Artifacts service acceptance remains to be verified.

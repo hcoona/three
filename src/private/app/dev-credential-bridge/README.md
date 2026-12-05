@@ -19,8 +19,8 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
   bridge holds credential material only long enough to validate and deliver it.
 - Local command wrapping supports tools that consume process credentials. The
   credential goes into the explicitly launched process environment, whose inheriting
-  descendants can also see it. The chosen target still determines the credential's
-  routing and delivery configuration.
+  descendants can also see it. The binding scopes the credential to the chosen
+  registry. The tool's own configuration determines its destination.
 - Native payloads target Windows 11 x64, Linux x64 and arm64, and macOS x64 and
   arm64. WSL 2 is an x64 Linux runtime and interop scenario. Each package contains
   its own platform components. The [unofficial Entra CLI](../../../public/app/unofficial-microsoft-entra-authentication-cli/README.md)

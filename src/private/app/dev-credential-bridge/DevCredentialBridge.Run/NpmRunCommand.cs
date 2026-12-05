@@ -30,7 +30,6 @@ internal sealed class NpmRunCommand(
     Func<string, EntraIdentity, bool, CancellationToken, Task<EntraResult>> acquire
 )
 {
-    internal const string TokenVariable = "DEV_CREDENTIAL_BRIDGE_NPM_TOKEN";
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(2);
 
     internal async Task<int> RunAsync(
@@ -39,7 +38,6 @@ internal sealed class NpmRunCommand(
         CancellationToken cancellationToken
     )
     {
-        DirectoryInfo? temporary = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -81,22 +79,14 @@ internal sealed class NpmRunCommand(
                 return Fail(errors, "Credential acquisition failed.");
             }
 
-            temporary = Directory.CreateTempSubdirectory("dev-credential-bridge-npm-");
-            string npmrc = Path.Combine(temporary.FullName, ".npmrc");
-            // npm publish also looks up credentials at the exact registry URL.
-            const string tokenReference = ":_authToken=${" + TokenVariable + "}\n";
-            File.WriteAllText(npmrc, binding.RegistryScope + tokenReference
-                + binding.RegistryScope + "registry/" + tokenReference);
             var start = new ProcessStartInfo(request.Executable) { UseShellExecute = false };
             foreach (string argument in request.Arguments)
             {
                 start.ArgumentList.Add(argument);
             }
 
-            start.Environment["NPM_CONFIG_USERCONFIG"] = npmrc;
-            start.Environment["PNPM_CONFIG_NPMRC_AUTH_FILE"] = npmrc;
             cancellationToken.ThrowIfCancellationRequested();
-            using Process child = StartWithToken(start, accessToken);
+            using Process child = StartWithToken(start, binding.RegistryScope, accessToken);
             try
             {
                 await child.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -118,25 +108,6 @@ internal sealed class NpmRunCommand(
             or JsonException or DecoderFallbackException or ArgumentException)
         {
             return Fail(errors, "Could not prepare or run the configured command.");
-        }
-        finally
-        {
-            if (temporary is not null)
-            {
-                try
-                {
-                    // The directory is exclusively owned by this invocation.
-                    temporary.Delete(recursive: true);
-                }
-                catch (Exception exception) when (
-                    exception is IOException or UnauthorizedAccessException
-                )
-                {
-                    errors.WriteLine(
-                        "Dev Credential Bridge could not remove its temporary npm configuration."
-                    );
-                }
-            }
         }
     }
 
@@ -166,16 +137,38 @@ internal sealed class NpmRunCommand(
         }
     }
 
-    private static Process StartWithToken(ProcessStartInfo start, string accessToken)
+    private static Process StartWithToken(
+        ProcessStartInfo start, string registryScope, string accessToken
+    )
     {
-        start.Environment[TokenVariable] = accessToken;
+        // npm publish looks up the exact registry path. Install can also fetch
+        // package files under the parent npm path.
+        string[] authKeys =
+        [
+            $"npm_config_{registryScope}:_authToken",
+            $"npm_config_{registryScope}registry/:_authToken",
+            $"pnpm_config_{registryScope}:_authToken",
+            $"pnpm_config_{registryScope}registry/:_authToken",
+        ];
+        IDictionary<string, string?> environment = start.Environment;
         try
         {
+            foreach (string key in authKeys)
+            {
+                // The Windows environment dictionary ignores case. Remove first
+                // so the child receives the spelling that each client expects.
+                environment.Remove(key);
+                environment.Add(key, accessToken);
+            }
+
             return Process.Start(start) ?? throw new IOException();
         }
         finally
         {
-            start.Environment.Remove(TokenVariable);
+            foreach (string key in authKeys)
+            {
+                environment.Remove(key);
+            }
         }
     }
 
