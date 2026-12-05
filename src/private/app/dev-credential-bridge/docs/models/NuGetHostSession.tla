@@ -9,7 +9,7 @@ CONSTANT SourceSets
 VARIABLES sources, cached, delivery
 Vars == <<sources, cached, delivery>>
 
-Authorized(s) == CASE s = "feed-a" -> {"alice"}
+Authorized(s) == CASE s \in {"feed-a", "feed-c"} -> {"alice"}
                    [] s = "feed-b" -> {"bob"}
                    [] OTHER -> {}
 Use(s, id) == delivery' = {[source |-> s, identity |-> id]}

@@ -66,4 +66,4 @@ The [Windows NuGet journey](../nuget-entra-windows.md#checking-the-source-bounda
 maps the requested feed, the operator's account selection, downstream interaction
 permission and the Basic credential response to the same provider and public contracts.
 The [NuGet host session](NuGetHostSession.tla) follows issued credentials across
-requests and checks the source-isolation assumption required by the native client.
+requests and checks which sets of active feeds can safely share a credential.

@@ -13,7 +13,7 @@ Azure Artifacts enforces the account's read or publish permissions at the servic
 This journey covers local restore. The same binding applies during another
 NuGet command against that feed.
 
-## One feed per restore process
+## Using several feeds on the same host
 
 NuGet 8 caches a successful credential by scheme and server. A challenge from
 another feed on `https://pkgs.dev.azure.com` can use that credential before
@@ -24,13 +24,20 @@ environment cannot control an HTTP request that bypasses the plugin.
 [NuGet credential cache](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Credentials/CredentialService.cs#L160-L188)
 and [HTTP authentication](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/HttpSource/HttpSourceAuthenticationHandler.cs#L215-L228).
 
-For per-feed authorization with the native client, use a fresh restore process
-whose effective sources include only the intended feed on this authority.
-The operator must trust the project's restore settings and the selected feed's
-service index. Run other Azure feeds in separate processes. Projects that
-require two such feeds in one restore fall outside this operating condition.
-The plugin protocol has no field for the full effective source set and cannot
-check that condition for the operator.
+For example, `example-team/_packaging/tools` and
+`example-team/_packaging/libraries` are two distinct feeds on that host.
+If both exact source bindings select Alice with the same tenant and Client
+Profile, a credential issued for Alice matches both bindings. The feeds can
+participate in the same restore. If `libraries` selects Bob, NuGet can still
+present Alice's credential there. The same applies if `libraries` has no
+binding. When these feeds need different credentials, use separate fresh
+restore processes, each configured with only the feeds intended for its
+identity. A project that must consult both accounts in one restore cannot
+rely on a native plugin to enforce that separation.
+
+This condition applies to the sources NuGet actually contacts. Check the
+project's restore and audit settings and trust each feed's service index.
+NuGet sends the plugin one URI at a time. The operator controls the full set.
 
 The controlled restore uses Windows 11 x64 and .NET SDK 11.0.100. The plugin
 uses NuGet.Protocol 8.0.0. The SDK restores a synthetic package through a
@@ -49,6 +56,13 @@ Another isolated restore used a `feed-a@Release` source. The native client
 preserved the literal view name on its index and package requests, and the
 synthetic package restored with the matching view binding.
 
+A separate in-memory check on Linux used NuGet 8.0.0's `CredentialService`
+and two explicitly bound feeds selecting the same account, tenant and Client
+Profile. Both requests returned the expected synthetic Basic credential. The
+Bridge loaded its configuration and invoked its synthetic provider once. NuGet
+served the second request from its cache. This check exercised credential
+selection without restoring a package.
+
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
 advertises the NuGet authentication operation. Each authentication request
@@ -56,10 +70,13 @@ requires its own successful exact-source selection. The plugin returns a
 short-lived Entra access token in NuGet's username/password response, with
 username `EntraToken` and the authentication types restricted to Basic. TLS
 protects the transport. The Bridge makes no token exchange and retains no
-credential for another request. Microsoft's Azure Artifacts provider uses the
-same representation when direct Entra tokens are enabled.
+credential for another request. Microsoft's Azure Artifacts Credential Provider
+2.0.6 uses the same representation in its direct Entra token mode. Its default
+mode exchanges the Entra token for an Azure DevOps session token. NuGet makes
+the same host-cache decision with either plugin. The credential's scope and
+lifetime depend on which token is issued.
 [NuGet HTTP handler](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/HttpSource/HttpSourceAuthenticationHandler.cs#L259-L281)
-and [Azure Artifacts credential response](https://github.com/microsoft/artifacts-credprovider/blob/fd03bdfa0d44facee74b938ed74512f468b048b0/CredentialProvider.Microsoft/CredentialProviders/Vsts/VstsCredentialProvider.cs#L158-L182).
+and [Azure Artifacts credential response](https://github.com/microsoft/artifacts-credprovider/blob/a5592441404d2749076cebcbc101e34760f11049/CredentialProvider.Microsoft/CredentialProviders/Vsts/VstsCredentialProvider.cs#L158-L182).
 
 ## Account and interaction
 
@@ -140,7 +157,8 @@ A feed view has its own source URL, for example
 `https://pkgs.dev.azure.com/example-team/_packaging/dev@Release/nuget/v3/index.json`.
 Use the literal `@` between the feed and view names. Bind the complete view URL
 in both configurations. The base feed and each named view are distinct sources
-for account selection and for the one-source-per-process condition above.
+for account selection. Include each active view when checking which identities
+can share a restore process.
 [Microsoft's NuGet source examples](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/nuget-authenticate-v1?view=azure-pipelines#nugetconfig).
 
 For a local restore, select the published managed plugin DLL in a fresh
@@ -156,10 +174,10 @@ $feed = 'https://pkgs.dev.azure.com/example-team/sample-project/_packaging/dev/n
 dotnet restore --source $feed
 ```
 
-Plain `dotnet restore` works when the project's effective configuration already
-selects the intended feed alone on this host. The example's `--source` sets the
-package source for the trusted fixture. Review any additional restore or audit
-sources supplied by your project when applying the same condition.
+Use plain `dotnet restore` when the project's effective configuration already
+selects the intended sources. The example's `--source` selects a single package
+source. Include any additional restore or audit sources supplied by the project
+when checking the same-host account bindings.
 
 Use `dotnet restore --interactive` when a local sign-in dialog is acceptable.
 The Entra request has the CLI's normal 120-second budget when dialogs are
@@ -234,7 +252,7 @@ mise run tla:tlc -- -workers 1 -config "$models/NuGetHostSession.cfg" "$models/N
 
 | Configuration              | Expected result for `AuthorizedUse`                            |
 | -------------------------- | -------------------------------------------------------------- |
-| NuGetHostSession           | Holds when a process uses one source on this host.             |
+| NuGetHostSession           | Holds for one source or two feeds bound to the same identity.  |
 | NuGetHostDifferentAccounts | Fails when two active feeds bind different identities.         |
 | NuGetHostUnboundSibling    | Fails when a bound feed and an unbound sibling share the host. |
 
