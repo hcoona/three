@@ -56,10 +56,12 @@ This applies to account discovery, silent acquisition after a unique match,
 the host-open request, and interactive acquisition using a published nonzero
 HWND. Selection can cancel the request token in this gap. The result can even
 be committed and written before the worker enters the interface with that
-cancelled token. The model's `Invoke` step records this late entry. The
-[Windows MSAL provider](../../../Authentication.Windows/MsalAuthenticationProvider.cs)
-rechecks the token at entry to each provider method. The host checks it before
-starting owned work. Thus a raw interface call does not itself start broker
+cancelled token. The model's `Invoke` step records this late entry.
+[LocalWindowsProvider.PrepareOperation](../../../Authentication.Windows/LocalWindowsProvider.cs)
+checks cancellation first for discovery, silent acquisition and interactive
+acquisition. If it delegates the call, the
+[MSAL provider](../../../Authentication.Windows/MsalAuthenticationProvider.cs)
+checks the token again. The host checks it before starting owned work. Thus a raw interface call does not itself start broker
 UI, publish another result, or change the chosen exit status. Process exit ends
 worker execution.
 
