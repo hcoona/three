@@ -153,21 +153,15 @@ public sealed class ProcessScenarios
         AssertExitInterval(child, child.EntryTimestamp, 2);
         Assert.IsTrue(child.Marked("callback-pending"));
         Assert.IsFalse(child.Marked("candidate-returned"));
-        // Undrained work forces termination. A typed timeout written before then
-        // keeps its exit status; without a complete result the exit is a transport failure.
-        if (child.Output.Length == 0)
-        {
-            Assert.AreEqual(
-                2u,
-                child.ExitCode,
-                "Forced shutdown without a result is a transport failure."
-            );
+        // The caller discards stdout on transport failure, including a complete timeout frame.
+        Assert.IsFalse(
+            Encoding.UTF8.GetString(child.Output).Contains("\"accessToken\"", StringComparison.Ordinal)
+        );
+        if (child.ExitCode == 2)
             return;
-        }
+        Assert.AreEqual(1u, child.ExitCode, "A confirmed timeout has a typed failure exit.");
         using var json = ParseOne(child.Output);
         Assert.AreEqual("timeout", json.RootElement.GetProperty("outcome").GetString());
-        Assert.IsFalse(json.RootElement.TryGetProperty("accessToken", out _));
-        Assert.AreEqual(1u, child.ExitCode, "A written typed timeout fixes the exit status.");
     }
 
     [TestMethod]
@@ -216,6 +210,11 @@ public sealed class ProcessScenarios
         Assert.IsFalse(child.Forced);
         Assert.AreEqual(2u, child.ExitCode);
         AssertSuccessBytes(child);
+        Assert.AreEqual(
+            0,
+            child.Error.Length,
+            "An unconfirmed result emitted completion diagnostics."
+        );
     }
 
     [TestMethod]
@@ -252,9 +251,7 @@ public sealed class ProcessScenarios
         uint expected
     )
     {
-        // A provider cancellation callback never returns, so required drain never
-        // completes and the process bound always ends the process after the result is
-        // written; this asserts only which exit status it reports, not when.
+        // A provider callback stalls the required drain. The earlier confirmation fixes the exit.
         using var child = new ProcessFixture(scenario);
         await child.FinishAsync();
         Assert.IsTrue(

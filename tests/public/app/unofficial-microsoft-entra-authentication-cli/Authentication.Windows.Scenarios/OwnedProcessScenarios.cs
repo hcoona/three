@@ -96,7 +96,7 @@ public sealed class OwnedProcessScenarios
         Assert.IsFalse(child.Marked("provider-ready"));
         AssertFailure(child, "cancelled");
         // Failed owned cleanup is never marked drained, so the watchdog ends the
-        // process; the complete result already written still fixes the exit status.
+        // process. The controller has already confirmed the typed failure.
         AssertExit(child, 1, watchdog: true);
         AssertExitBound(child, "host-closing");
     }
@@ -311,22 +311,21 @@ public sealed class OwnedProcessScenarios
             );
     }
 
-    // A watchdog exit ends the process before the diagnostic drain. With a written
-    // result it keeps that result's typed status, but the indication may be cut short.
+    // The caller reads a frame only on a typed exit. Forced termination after
+    // confirmation can cut short the diagnostic indication.
     internal static void AssertExit(ProcessFixture child, uint code, bool watchdog = false)
     {
         Assert.IsFalse(child.Forced, "The product must end before fixture enforcement.");
         Assert.AreEqual(code, child.ExitCode);
         ReadOnlySpan<byte> indication = [];
-        if (child.Output.Length != 0)
+        if (code is 0 or 1)
         {
-            Assert.AreNotEqual(2u, code, "A complete written result must fix a typed exit status.");
             using var result = ParseOne(child.Output);
             var outcome = result.RootElement.GetProperty("outcome").GetString();
             Assert.AreEqual(
                 outcome == "success" ? 0u : 1u,
                 code,
-                "The exit status must follow the written result."
+                "A typed exit must match the complete result."
             );
             indication = outcome switch
             {
