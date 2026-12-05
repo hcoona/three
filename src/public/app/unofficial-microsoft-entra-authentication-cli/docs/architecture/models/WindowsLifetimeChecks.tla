@@ -4,7 +4,7 @@
 
 EXTENDS WindowsRequestLifetime
 
-WithMutation(step) == Next \/ (exit = "running" /\ UNCHANGED mode /\ step)
+WithMutation(step) == Next \/ (exit = "running" /\ UNCHANGED <<mode, expired>> /\ step)
 PrematurePrompt == selected = "none" /\ worker = "eligible" /\ Open
 DiscoveryFallback == selected = "none" /\ worker = "interactionRequired" /\ ~Interactive /\ mode # "silentOnly" /\ Open
 LateApproval == writeStage = "idle" /\ worker = "success" /\ selected \in Aborts /\ Decision("success")
@@ -14,7 +14,7 @@ PrematureSuccess ==
     /\ selected = "none" /\ worker = "success" /\ ui \in {"open", "closing"}
     /\ Decision(Arbitrate(LocalOutcome))
 RewriteExit ==
-    /\ writeStage = "observed" /\ exit' = "2"
+    /\ writeStage = "confirmed" /\ exit' = "2"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, writeStage>>
 
 ManyAsOneNext == WithMutation(selected = "none" /\ worker = "manyMatches" /\ Move("silent"))
@@ -30,8 +30,8 @@ TypeOK ==
     /\ worker \in {"discover", "silent", "eligible", "interactive",
                   "opening", "rawReturn", "pastTokenCheck", "discarded"} \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
     /\ ui \in {"absent", "open", "closing", "requested", "closeFailed", "destroyed", "drained"}
-    /\ mode \in Abstract!Modes /\ writeStage \in {"idle", "writing", "observed"}
-    /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
+    /\ mode \in Abstract!Modes /\ writeStage \in {"idle", "writing", "confirmed"}
+    /\ expired \in BOOLEAN /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
 SelectedFailureIsStable == [][(selected \in Failures) => selected' = selected]_Vars
 AbortIsTerminal == [][(selected \in Aborts) => selected' = selected]_Vars
 DiscoveryPolicy ==
@@ -79,7 +79,7 @@ CreationCannotFail == ~(Interactive /\ worker = "mechanismUnavailable" /\ exit =
 OneMatchDiscovery == worker # "discover" \/ worker' \in {"discover", "oneMatch"}
 NoSecondChallengeResult ==
     ~(mode = "interactiveIfNeeded" /\ Interactive /\ worker = "interactionRequired"
-      /\ writeStage = "observed" /\ selected = worker /\ exit = "1")
+      /\ writeStage = "confirmed" /\ selected = worker /\ exit = "1")
 NoDiscoveryTransientResult ==
     ~(~Interactive /\ worker = "temporarilyUnavailable" /\ selected = worker /\ exit = "1")
 DiscoveryOnly == worker' \notin MatchCounts
@@ -88,17 +88,17 @@ CancelledBrokerWindowCloses == exit # "running" /\ selected = "cancelled" => ~br
 ValidatedCleanupCannotEndInTransportFailure ==
     ~(worker = "success" /\ ui = "closing" /\ ready = {} /\ selected = "none" /\ exit = "2")
 PendingClosePreventsAbortDelivery ==
-    ~(selected \in Aborts /\ ui = "open" /\ writeStage = "observed" /\ exit = "1")
+    ~(selected \in Aborts /\ ui = "open" /\ writeStage = "confirmed" /\ exit = "1")
 ObservedAbortPreventsCloseRequest ==
-    [][(selected \in Aborts /\ writeStage = "observed" /\ ui = "open") => ui' # "closing"]_Vars
+    [][(selected \in Aborts /\ writeStage = "confirmed" /\ ui = "open") => ui' # "closing"]_Vars
 PendingOwnedDrainPreventsSuccessfulExit ==
-    [][(writeStage = "observed" /\ ui = "destroyed" /\ selected = "success") => exit' # "0"]_Vars
+    [][(writeStage = "confirmed" /\ ui = "destroyed" /\ selected = "success") => exit' # "0"]_Vars
 ProvisionalDenial == worker = "denied" /\ ui = "closing" /\ selected = "none" /\ ready \cap LocalSignals = {}
 HostFaultPreventsRawReturn ==
-    [][(worker = "interactive" /\ selected = "internalFailure" /\ writeStage = "observed")
+    [][(worker = "interactive" /\ selected = "internalFailure" /\ writeStage = "confirmed")
        => worker' # "rawReturn"]_Vars
 HostFaultPreventsWorkerCompletion ==
-    [][(worker = "pastTokenCheck" /\ selected = "internalFailure" /\ writeStage = "observed")
+    [][(worker = "pastTokenCheck" /\ selected = "internalFailure" /\ writeStage = "confirmed")
        => worker' # "success"]_Vars
 CancelWitness == [][(ProvisionalDenial) => selected' # "cancelled"]_Vars
 DeadlineWitness == [][(ProvisionalDenial) => selected' # "timeout"]_Vars

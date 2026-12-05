@@ -2,19 +2,19 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-VARIABLES mode, interaction, delivery, exit
+VARIABLES mode, interaction, delivery, exit, expired
 
 Modes == {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
 Results == {"success", "interaction_required", "account_ambiguous", "identity_validation_failed",
             "denied", "cancelled", "timeout", "internal_failure",
             "invalid_request", "mechanism_unavailable", "temporarily_unavailable"}
-Vars == <<mode, interaction, delivery, exit>>
+Vars == <<mode, interaction, delivery, exit, expired>>
 
 Init ==
     /\ mode \in Modes
     /\ interaction = FALSE
     /\ delivery = [stage |-> "idle", outcome |-> "none"]
-    /\ exit = "running"
+    /\ exit = "running" /\ expired = FALSE
 
 StartInteraction ==
     /\ mode # "silentOnly" /\ ~interaction /\ delivery.stage = "idle"
@@ -27,13 +27,13 @@ Commit(outcome) ==
     /\ delivery' = [stage |-> "writing", outcome |-> outcome]
     /\ UNCHANGED <<mode, interaction, exit>>
 
-Observe ==
-    /\ delivery.stage = "writing"
-    /\ delivery' = [delivery EXCEPT !.stage = "observed"]
+Confirm ==
+    /\ ~expired /\ delivery.stage = "writing"
+    /\ delivery' = [delivery EXCEPT !.stage = "confirmed"]
     /\ UNCHANGED <<mode, interaction, exit>>
 
 ExitStatus(receipt) ==
-    IF receipt.stage # "observed" THEN "2"
+    IF receipt.stage # "confirmed" THEN "2"
     ELSE IF receipt.outcome = "success" THEN "0" ELSE "1"
 
 Exit ==
@@ -41,14 +41,13 @@ Exit ==
     /\ UNCHANGED <<mode, interaction, delivery>>
 
 \* The receipt is the public boundary. Selecting a lifetime outcome alone has
-\* no public transition; a full result can be observed only after commitment.
+\* no public transition; a complete report can be confirmed only after commitment and before cutoff.
 
 Next ==
     /\ exit = "running"
-    /\ \/ StartInteraction
-       \/ \E outcome \in Results : Commit(outcome)
-       \/ Observe
-       \/ Exit
+    /\ \/ ~expired /\ expired' = TRUE /\ UNCHANGED <<mode, interaction, delivery, exit>>
+       \/ UNCHANGED expired
+          /\ (StartInteraction \/ (\E outcome \in Results : Commit(outcome)) \/ Confirm \/ Exit)
 
 Spec == Init /\ [][Next]_Vars
 =============================================================================

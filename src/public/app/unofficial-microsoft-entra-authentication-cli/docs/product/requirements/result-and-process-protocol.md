@@ -2,17 +2,22 @@
 
 ## V2-REQ-030: Versioned Result and Exit Status
 
-Every terminal authentication result emitted by V2 must use a versioned structured
-protocol that represents both success and failure. Once V2 observes that the complete
-result has been written to stdout, the process exit status must follow it: zero for
-success and one documented nonzero value shared by all typed failures. The payload must
-carry the specific outcome, and the exit status must not contradict it. A later failure
-or stall of owned cleanup, a process watchdog, or diagnostics must not change that
-status; V2 may report such a failure only on its diagnostic channel.
+Every terminal authentication result emitted by V2 uses one versioned structured
+protocol for success and failure. A designated process exit controller confirms
+delivery when it observes the writer's report that the entire stdout result was
+written, then checks that the monotonic process time is **strictly before** the
+applicable delivery cutoff. This confirmation fixes the exit status at zero for
+success or the documented nonzero typed-failure status. The payload carries the
+specific outcome. Cleanup, diagnostics and later expiry preserve the confirmed
+status.
 
-Any other exit status means that V2 could not guarantee a complete, parseable result.
-Callers treat it as a transport failure, not as a typed outcome. V2 documents one such
-value for its own use.
+A failed write or a cutoff reached without confirmation yields the documented
+transport-failure status. Equality with the cutoff counts as expiry.
+Authentication result commitment, a successful native write, publication of its
+report, and complete bytes visible to the caller can all precede confirmation.
+Even an early report yields transport failure if the controller first checks it
+at or after cutoff. Callers use the exit status together with the structured
+result and discard stdout for any transport-failure status.
 
 A success with a persistence warning remains success. Operating-system termination or
 incomplete or malformed output is not a normally emitted typed failure. The concrete

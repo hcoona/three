@@ -4,35 +4,31 @@
 
 EXTENDS WindowsOutputHandoff
 
-\* The source passes these even though it fails the stronger public refinement.
-TypedExitHasFrame == exit \in {"0", "1"} => Seen("frameVisible") /\ exit = TypedExit
-PublicationBeforeSampleWins == exit # "running" /\ Before("published", "watchdogRead") => exit = TypedExit
-SampleBeforePublication == exit # "running" /\ Before("watchdogRead", "published") => exit = "2"
-
-NormalExitMatches ==
-    exit # "running" /\ ~Seen("cutoff") =>
-        IF Seen("writeFailed") THEN exit = "2"
-        ELSE Seen("writeReturned") /\ Seen("published") /\ exit = TypedExit
+ConfirmationIsTimely ==
+    Seen("confirmed") => Before("reported", "confirmed") /\ ~Before("cutoff", "confirmed")
+ExitMatchesConfirmation ==
+    exit # "running" => IF Seen("confirmed") THEN exit = TypedExit ELSE exit = "2"
 FailedWriteCannotDeliver ==
-    Seen("writeFailed") => ~Seen("frameVisible") /\ ~Seen("writeReturned") /\ ~Seen("published")
-NoEmptyTransportExit ==
-    ~(Seen("writeFailed") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
-NoPartialTransportExit ==
-    ~(Seen("writeFailed") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+    Seen("writeFailed") => ~Seen("frameVisible") /\ ~Seen("reported") /\ ~Seen("confirmed")
+ControllerRank == IF exit # "running" THEN 0 ELSE IF Decided THEN 1 ELSE IF sample # "idle" THEN 2 ELSE 3
+CutoffEnablesController == Seen("cutoff") /\ exit = "running" => ENABLED ControllerStep
+BoundedControllerWork ==
+    [][(Seen("cutoff") /\ exit = "running" /\ ControllerStep) => ControllerRank' < ControllerRank]_Vars
+SingleDecision == ~(Seen("confirmed") /\ Seen("refused"))
 
-\* Restrict the first refinement probe to the worker observing a complete write in time.
-ObservationBeforeExpiry == (~Seen("cutoff") /\ Seen("cutoff")') => Seen("writeReturned")
-\* For the opposite ordering, even ExceededBound has returned before the writer observes completion.
-DetectionBeforeObservation == (~Seen("writeReturned") /\ Seen("writeReturned")') => Seen("boundDetected")
-ExpiredBeforeObservationYieldsTransport ==
-    exit # "running" /\ Before("cutoff", "writeReturned") => exit = "2"
+\* Controls exercise the ordering and stability promised by the public contract.
+ConfirmLate ==
+    /\ exit = "running" /\ ~Decided /\ sample = "full" /\ Seen("cutoff")
+    /\ Record("confirmed") /\ sample' = "idle" /\ UNCHANGED <<outcome, exit>>
+LateConfirmationNext == Next \/ ConfirmLate
+LoseConfirmationNext == Next \/ (exit = "running" /\ Seen("confirmed") /\ Seen("cutoff") /\ Finish("2"))
 
-LaterPublicationRepairsSample ==
-    ~(Before("writeReturned", "cutoff") /\ Before("watchdogRead", "published") /\ exit = "2")
-
-\* An allowed transport failure can have complete bytes when observation came too late.
-NoReadableFrameAfterCutoff ==
-    ~(Before("watchdogRead", "frameVisible") /\ Seen("published") /\ exit = "2")
-NoReadableFrameBeforeCutoff ==
-    ~(Before("frameVisible", "cutoff") /\ Before("watchdogRead", "writeReturned") /\ exit = "2")
+NoTimelySuccess == ~(outcome = "success" /\ Before("confirmed", "cutoff") /\ exit = "0")
+NoTimelyFailure == ~(outcome = "denied" /\ ~Seen("cutoff") /\ exit = "1")
+NoEarlyReportLoses == ~(Before("reported", "cutoff") /\ Seen("refused") /\ exit = "2")
+NoLateReportLoses == ~(Before("cutoff", "reported") /\ Seen("refused") /\ exit = "2")
+NoSampleStraddlesCutoff ==
+    [][(sample = "full" /\ ~Seen("cutoff") /\ ~Decided) => ~Seen("cutoff")']_Vars
+NoEmptyTransportExit == ~(Seen("writeFailed") /\ ~Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
+NoPartialTransportExit == ~(Seen("writeFailed") /\ Seen("partialFrame") /\ ~Seen("cutoff") /\ exit = "2")
 =============================================================================
