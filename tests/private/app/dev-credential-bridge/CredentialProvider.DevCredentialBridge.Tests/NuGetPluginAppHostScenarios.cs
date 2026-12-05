@@ -122,6 +122,15 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         {
             start.Environment.Remove("DEV_CREDENTIAL_BRIDGE_CONFIG");
         }
+
+        if (authenticate)
+        {
+            string configDirectory =
+                Path.GetDirectoryName(config ?? BridgeConfiguration.DefaultPath)!;
+            start.Environment[Program.ExpectedProfileVariable] = Path.Combine(
+                configDirectory, Program.ProfileName
+            );
+        }
         using Process? process = Process.Start(start);
         Assert.IsNotNull(process);
         try

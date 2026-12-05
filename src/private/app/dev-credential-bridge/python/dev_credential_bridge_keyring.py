@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 from keyring.backend import KeyringBackend
+from keyring.compat import properties
 from keyring.credentials import SimpleCredential
 from keyring.errors import PasswordDeleteError, PasswordSetError
 
@@ -19,7 +20,10 @@ _TIMEOUT_SECONDS = 40
 class BridgeKeyring(KeyringBackend):
     """Delegate credential lookups to the explicitly selected native helper."""
 
-    priority = 1
+    @properties.classproperty
+    def priority(self) -> float:
+        """Report the priority for explicit backend loading."""
+        return 1.0
 
     def get_credential(
         self, service: str, username: str | None
