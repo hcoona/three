@@ -7,7 +7,8 @@ namespace DevCredentialBridge.Python.Tests;
 [TestClass]
 public sealed class PythonKeyringScenarios(TestContext testContext)
 {
-    private const string OrgIndex = "https://pkgs.dev.azure.com/sample-org/_packaging/feed/pypi/simple/";
+    private const string OrgIndex =
+        "https://pkgs.dev.azure.com/sample-org/_packaging/feed/pypi/simple/";
     private const string ProjectIndex =
         "https://pkgs.dev.azure.com/sample-org/Project%20One/_packaging/feed/pypi/simple/";
     private const string ProjectUpload =
@@ -26,7 +27,9 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
     [DataRow(true, DisplayName = "With the explicit transport username")]
     public async Task PipReturnsJsonCredentialsForTheUniqueIndexBinding(bool explicitUsername)
     {
-        BridgeConfiguration config = Configuration(new TestBinding(OrgIndex, Alice, TenantA, AliceProfile));
+        BridgeConfiguration config = Configuration(
+            new TestBinding(OrgIndex, Alice, TenantA, AliceProfile)
+        );
         PythonKeyringCommand command = ForIdentity(config, null, new(Alice, TenantA, AliceProfile));
         using var output = new MemoryStream();
 
@@ -134,7 +137,9 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
     [DataRow(OrgIndex, DisplayName = "Organization scope for project binding")]
     public async Task WellFormedUnboundSourceDeclinesWithoutAcquiring(string source)
     {
-        BridgeConfiguration config = Configuration(new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile));
+        BridgeConfiguration config = Configuration(
+            new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile)
+        );
 
         await AssertDeclinesAsync(WithoutProvider(config), PipArgs(source));
     }
@@ -167,7 +172,9 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
     [DataRow("cancelled", DisplayName = "Provider canceled")]
     public async Task ProviderFailureDeclinesWithoutASecondCall(string outcome)
     {
-        BridgeConfiguration config = Configuration(new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile));
+        BridgeConfiguration config = Configuration(
+            new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile)
+        );
         int calls = 0;
         var command = new PythonKeyringCommand(
             () => config,
@@ -189,7 +196,9 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             testContext.CancellationToken
         );
-        BridgeConfiguration config = Configuration(new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile));
+        BridgeConfiguration config = Configuration(
+            new TestBinding(ProjectIndex, Alice, TenantA, AliceProfile)
+        );
         var command = new PythonKeyringCommand(
             () => config,
             () => null,
@@ -262,14 +271,18 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
         string? selectedAccount,
         EntraIdentity identity
     ) =>
-        new(() => config, () => selectedAccount, (executable, actual, allowInteraction, cancellation) =>
-        {
-            Assert.AreEqual(Executable, executable);
-            Assert.AreEqual(identity, actual);
-            Assert.IsFalse(allowInteraction);
-            Assert.AreEqual(testContext.CancellationToken, cancellation);
-            return Task.FromResult(new EntraResult("success", Token));
-        });
+        new(
+            () => config,
+            () => selectedAccount,
+            (executable, actual, allowInteraction, cancellation) =>
+            {
+                Assert.AreEqual(Executable, executable);
+                Assert.AreEqual(identity, actual);
+                Assert.IsFalse(allowInteraction);
+                Assert.AreEqual(testContext.CancellationToken, cancellation);
+                return Task.FromResult(new EntraResult("success", Token));
+            }
+        );
 
     private static PythonKeyringCommand WithoutConfiguration() =>
         new(
@@ -278,7 +291,10 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
             (_, _, _, _) => throw new AssertFailedException("The provider must not run.")
         );
 
-    private static PythonKeyringCommand WithoutProvider(BridgeConfiguration config, string? account = null) =>
+    private static PythonKeyringCommand WithoutProvider(
+        BridgeConfiguration config,
+        string? account = null
+    ) =>
         new(
             () => config,
             () => account,
@@ -306,5 +322,10 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
             }),
         }));
 
-    private sealed record TestBinding(string Source, string AccountEmail, Guid TenantId, string Profile);
+    private sealed record TestBinding(
+        string Source,
+        string AccountEmail,
+        Guid TenantId,
+        string Profile
+    );
 }

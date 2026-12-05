@@ -53,7 +53,9 @@ internal static class AzureArtifactsSource
             _ => false,
         };
 
-        return valid ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/') : null;
+        return valid
+            ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/')
+            : null;
     }
 
     internal static string? ReadNpmScope(Uri registry)

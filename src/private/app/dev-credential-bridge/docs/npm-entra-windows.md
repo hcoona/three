@@ -74,9 +74,11 @@ second-account witness reaches a child launched for the other explicit
 binding. The model treats the caller's script and its use of the environment
 as external behavior.
 
-On Windows, the wrapper tests checked child-only environment delivery, exact
-registry paths, argument handling, exit propagation and cleanup. npm 11.20.0
-and pnpm 12.22.0 exercised install and publish against a loopback registry. The
-clients used the reference-only configuration and sent the expected synthetic
-Bearer header. The real Azure Artifacts service still needs to verify this
-credential form for both local install and local publish.
+Windows wrapper tests used a synthetic child to check environment delivery,
+exact registry paths, argument handling, exit propagation and cleanup.
+Windows npm 11.20.0 and pnpm 12.22.0 also completed an install and a publish
+through the packaged wrapper. Its trusted test child verified the two Azure
+scope references and translated them to the loopback fixture paths. Both
+clients sent the expected synthetic Bearer header. The wrapper removed its
+temporary config after each run. Azure Artifacts service acceptance remains
+to be verified.

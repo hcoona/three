@@ -7,7 +7,8 @@ namespace DevCredentialBridge.Tests;
 [TestClass]
 public sealed class NpmRunScenarios(TestContext testContext)
 {
-    private const string Source = "https://pkgs.dev.azure.com/example/project/_packaging/tools/npm/registry/";
+    private const string Source =
+        "https://pkgs.dev.azure.com/example/project/_packaging/tools/npm/registry/";
     private const string Scope = "//pkgs.dev.azure.com/example/project/_packaging/tools/npm/";
     private const string SecondAccount = "second@example.test";
     private const string SyntheticToken = "synthetic.test.only";
@@ -28,10 +29,18 @@ public sealed class NpmRunScenarios(TestContext testContext)
     public void ParseDistinguishesNamedAccountsAndSupportsBothRegistryShapes()
     {
         BridgeConfiguration project = Configuration();
-        BridgeConfiguration organization = Configuration("https://pkgs.dev.azure.com/example/_packaging/tools/npm/registry/");
+        BridgeConfiguration organization = Configuration(
+            "https://pkgs.dev.azure.com/example/_packaging/tools/npm/registry/"
+        );
         Assert.AreEqual(Scope, project.SelectNpmBinding("first")?.RegistryScope);
-        Assert.AreEqual("//pkgs.dev.azure.com/example/_packaging/tools/npm/", organization.SelectNpmBinding("second")?.RegistryScope);
-        Assert.AreEqual("first@example.test", project.SelectNpmBinding("first")?.Identity.AccountEmail);
+        Assert.AreEqual(
+            "//pkgs.dev.azure.com/example/_packaging/tools/npm/",
+            organization.SelectNpmBinding("second")?.RegistryScope
+        );
+        Assert.AreEqual(
+            "first@example.test",
+            project.SelectNpmBinding("first")?.Identity.AccountEmail
+        );
         Assert.AreEqual(SecondAccount, project.SelectNpmBinding("second")?.Identity.AccountEmail);
         Assert.AreEqual(
             "nuget@example.test",
@@ -50,8 +59,12 @@ public sealed class NpmRunScenarios(TestContext testContext)
     [TestMethod]
     public void ParseRespectsTheSeparatorAndInteractionFlag()
     {
-        var plain = NpmRunRequest.Parse(["run", "--binding", "first", "--", @"C:\child.exe", "--interactive"]);
-        var interactive = NpmRunRequest.Parse(["run", "--binding", "first", "--interactive", "--", @"C:\child.exe"]);
+        var plain = NpmRunRequest.Parse(
+            ["run", "--binding", "first", "--", @"C:\child.exe", "--interactive"]
+        );
+        var interactive = NpmRunRequest.Parse(
+            ["run", "--binding", "first", "--interactive", "--", @"C:\child.exe"]
+        );
         Assert.IsNotNull(plain);
         Assert.IsFalse(plain.AllowInteraction);
         Assert.HasCount(1, plain.Arguments);
@@ -60,7 +73,9 @@ public sealed class NpmRunScenarios(TestContext testContext)
         Assert.IsTrue(interactive.AllowInteraction);
         Assert.IsNull(NpmRunRequest.Parse(["run", "--binding", "first", @"C:\child.exe"]));
         Assert.IsNull(NpmRunRequest.Parse(["run", "--binding", "first", "--"]));
-        Assert.IsNull(NpmRunRequest.Parse(["run", "--binding", "first second", "--", @"C:\child.exe"]));
+        Assert.IsNull(
+            NpmRunRequest.Parse(["run", "--binding", "first second", "--", @"C:\child.exe"])
+        );
     }
 
     [TestMethod]
@@ -82,7 +97,9 @@ public sealed class NpmRunScenarios(TestContext testContext)
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task RunAsyncChildGetsOnlyTemplateAndItsEnvironmentAndExitCodeSurvives(bool allowInteraction)
+    public async Task RunAsyncChildGetsOnlyTemplateAndItsEnvironmentAndExitCodeSurvives(
+        bool allowInteraction
+    )
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
         string receipt = Path.Combine(scratch.FullName, "receipt.json");
@@ -93,7 +110,10 @@ public sealed class NpmRunScenarios(TestContext testContext)
             {
                 Assert.AreEqual(@"C:\Entra\azureauth-unofficial.exe", executable);
                 Assert.AreEqual(SecondAccount, identity.AccountEmail);
-                Assert.AreEqual(Guid.Parse("33333333-4444-5555-6666-777777777777"), identity.TenantId);
+                Assert.AreEqual(
+                    Guid.Parse("33333333-4444-5555-6666-777777777777"),
+                    identity.TenantId
+                );
                 Assert.AreEqual(@"C:\Profiles\second.json", identity.ProfilePath);
                 Assert.AreEqual(allowInteraction, interaction);
                 return Task.FromResult(new EntraResult("success", SyntheticToken));
@@ -105,7 +125,12 @@ public sealed class NpmRunScenarios(TestContext testContext)
             string? before = Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable);
             using var errors = new StringWriter();
             int exit = await command.RunAsync(
-                new("second", allowInteraction, TestAppHost, ["npm-wrapper-child", receipt, argument]),
+                new(
+                    "second",
+                    allowInteraction,
+                    TestAppHost,
+                    ["npm-wrapper-child", receipt, argument]
+                ),
                 errors,
                 testContext.CancellationToken
             );
@@ -113,11 +138,17 @@ public sealed class NpmRunScenarios(TestContext testContext)
             var observed = JsonSerializer.Deserialize<Receipt>(File.ReadAllText(receipt));
             Assert.IsNotNull(observed);
             Assert.AreEqual(argument, observed.Argument);
-            Assert.AreEqual(before, Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable));
+            Assert.AreEqual(
+                before,
+                Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable)
+            );
             Assert.IsTrue(observed.TokenMatches);
             Assert.AreEqual(3, observed.ArgumentCount);
             const string tokenReference = ":_authToken=${DEV_CREDENTIAL_BRIDGE_NPM_TOKEN}\n";
-            Assert.AreEqual(Scope + tokenReference + Scope + "registry/" + tokenReference, observed.Template);
+            Assert.AreEqual(
+                Scope + tokenReference + Scope + "registry/" + tokenReference,
+                observed.Template
+            );
             Assert.AreEqual(observed.UserConfig, observed.PnpmConfig);
             Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(observed.UserConfig)));
         }
@@ -141,7 +172,14 @@ public sealed class NpmRunScenarios(TestContext testContext)
                 (_, _, _, _) => throw new AssertFailedException("Unexpected acquisition.")
             );
             using var errors = new StringWriter();
-            Assert.AreEqual(2, await command.RunAsync(new("first", false, executable, []), errors, testContext.CancellationToken));
+            Assert.AreEqual(
+                2,
+                await command.RunAsync(
+                    new("first", false, executable, []),
+                    errors,
+                    testContext.CancellationToken
+                )
+            );
             StringAssert.Contains(errors.ToString(), "fully qualified");
         }
         finally
@@ -159,7 +197,14 @@ public sealed class NpmRunScenarios(TestContext testContext)
             (_, _, _, _) => throw new AssertFailedException("Unexpected acquisition.")
         );
         using var errors = new StringWriter();
-        Assert.AreEqual(2, await command.RunAsync(new("absent", false, TestAppHost, []), errors, testContext.CancellationToken));
+        Assert.AreEqual(
+            2,
+            await command.RunAsync(
+                new("absent", false, TestAppHost, []),
+                errors,
+                testContext.CancellationToken
+            )
+        );
         StringAssert.Contains(errors.ToString(), "No npm binding");
     }
 
@@ -197,7 +242,9 @@ public sealed class NpmRunScenarios(TestContext testContext)
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
         string receipt = Path.Combine(scratch.FullName, "receipt.json");
         string ready = receipt + ".ready";
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(testContext.CancellationToken);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            testContext.CancellationToken
+        );
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         var command = new NpmRunCommand(
             () => Configuration(),
@@ -237,9 +284,19 @@ public sealed class NpmRunScenarios(TestContext testContext)
         string userConfig = Environment.GetEnvironmentVariable("NPM_CONFIG_USERCONFIG")!;
         string pnpmConfig = Environment.GetEnvironmentVariable("PNPM_CONFIG_NPMRC_AUTH_FILE")!;
         string token = Environment.GetEnvironmentVariable(NpmRunCommand.TokenVariable)!;
-        File.WriteAllText(args[1], JsonSerializer.Serialize(new Receipt(
-            args[2], args.Length, userConfig, pnpmConfig, token == SyntheticToken, File.ReadAllText(userConfig)
-        )));
+        File.WriteAllText(
+            args[1],
+            JsonSerializer.Serialize(
+                new Receipt(
+                    args[2],
+                    args.Length,
+                    userConfig,
+                    pnpmConfig,
+                    token == SyntheticToken,
+                    File.ReadAllText(userConfig)
+                )
+            )
+        );
         if (args[2] == "wait")
         {
             File.WriteAllText(args[1] + ".ready", "");
@@ -252,7 +309,10 @@ public sealed class NpmRunScenarios(TestContext testContext)
     private static string TestAppHost =>
         Path.Combine(AppContext.BaseDirectory, "DevCredentialBridge.Tests.exe");
 
-    private static BridgeConfiguration Configuration(string registry = Source, string secondName = "second") =>
+    private static BridgeConfiguration Configuration(
+        string registry = Source,
+        string secondName = "second"
+    ) =>
         BridgeConfiguration.Parse(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
             version = 1,

@@ -54,7 +54,10 @@ internal sealed record BridgeConfiguration(
         return Parse(bytes.AsMemory(0, count));
     }
 
-    internal static BridgeConfiguration LoadOperatorConfiguration()
+    internal static BridgeConfiguration LoadOperatorConfiguration() =>
+        Load(GetOperatorConfigurationPath());
+
+    internal static string GetOperatorConfigurationPath()
     {
         string path = Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_CONFIG")
             ?? DefaultPath;
@@ -63,7 +66,7 @@ internal sealed record BridgeConfiguration(
             throw new InvalidDataException();
         }
 
-        return Load(path);
+        return path;
     }
 
     internal EntraIdentity? SelectNuGetBinding(Uri source, string? accountEmail) =>
@@ -132,7 +135,10 @@ internal sealed record BridgeConfiguration(
         }
 
         bool hasNuGetBindings = root.TryGetProperty("nugetBindings", out JsonElement nugetBindings);
-        bool hasPythonBindings = root.TryGetProperty("pythonBindings", out JsonElement pythonBindings);
+        bool hasPythonBindings = root.TryGetProperty(
+            "pythonBindings",
+            out JsonElement pythonBindings
+        );
         bool hasNpmBindings = root.TryGetProperty("npmBindings", out JsonElement npmBindings);
         int expectedKeys = 3
             + (hasNuGetBindings ? 1 : 0)
@@ -236,7 +242,11 @@ internal sealed record BridgeConfiguration(
             if (!HasExactKeys(entry, "name", "registry", "accountEmail", "tenantId", "profile")
                 || ReadString(entry, "name") is not { } name
                 || !IsNpmBindingName(name)
-                || !Uri.TryCreate(ReadString(entry, "registry"), UriKind.Absolute, out Uri? registry)
+                || !Uri.TryCreate(
+                    ReadString(entry, "registry"),
+                    UriKind.Absolute,
+                    out Uri? registry
+                )
                 || AzureArtifactsSource.ReadNpmScope(registry) is not { } scope
                 || !bindings.TryAdd(name, new(scope, ReadIdentity(entry))))
             {
@@ -249,7 +259,9 @@ internal sealed record BridgeConfiguration(
 
     internal static bool IsNpmBindingName(string name) =>
         name.Length is > 0 and <= 64
-        && name.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+        && name.All(character =>
+            char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.'
+        );
 
     private static EntraIdentity ReadIdentity(JsonElement entry)
     {

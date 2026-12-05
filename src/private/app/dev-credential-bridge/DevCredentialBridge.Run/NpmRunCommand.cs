@@ -16,9 +16,11 @@ internal sealed record NpmRunRequest(
     internal static NpmRunRequest? Parse(string[] args) => args switch
     {
         ["run", "--binding", var binding, "--interactive", "--", var executable, .. var arguments]
-            when BridgeConfiguration.IsNpmBindingName(binding) => new(binding, true, executable, arguments),
+            when BridgeConfiguration.IsNpmBindingName(binding) =>
+                new(binding, true, executable, arguments),
         ["run", "--binding", var binding, "--", var executable, .. var arguments]
-            when BridgeConfiguration.IsNpmBindingName(binding) => new(binding, false, executable, arguments),
+            when BridgeConfiguration.IsNpmBindingName(binding) =>
+                new(binding, false, executable, arguments),
         _ => null,
     };
 }
@@ -41,9 +43,13 @@ internal sealed class NpmRunCommand(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsExecutable(request.Executable) || request.Arguments.Any(argument => argument.Contains('\0')))
+            if (!IsExecutable(request.Executable)
+                || request.Arguments.Any(argument => argument.Contains('\0')))
             {
-                return Fail(errors, "A fully qualified local Windows executable and valid arguments are required.");
+                return Fail(
+                    errors,
+                    "A fully qualified local Windows executable and valid arguments are required."
+                );
             }
 
             BridgeConfiguration configuration = loadConfiguration();
@@ -53,10 +59,14 @@ internal sealed class NpmRunCommand(
             }
 
             EntraResult result = await acquire(
-                configuration.EntraExecutable, binding.Identity, request.AllowInteraction, cancellationToken
+                configuration.EntraExecutable,
+                binding.Identity,
+                request.AllowInteraction,
+                cancellationToken
             ).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (result.Outcome != "success" || result.AccessToken is not { Length: > 0 } accessToken)
+            if (result.Outcome != "success"
+                || result.AccessToken is not { Length: > 0 } accessToken)
             {
                 return Fail(errors, "Credential acquisition failed.");
             }
@@ -108,9 +118,13 @@ internal sealed class NpmRunCommand(
                     // The directory is exclusively owned by this invocation.
                     temporary.Delete(recursive: true);
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                catch (Exception exception) when (
+                    exception is IOException or UnauthorizedAccessException
+                )
                 {
-                    errors.WriteLine("Dev Credential Bridge could not remove its temporary npm configuration.");
+                    errors.WriteLine(
+                        "Dev Credential Bridge could not remove its temporary npm configuration."
+                    );
                 }
             }
         }
@@ -131,7 +145,8 @@ internal sealed class NpmRunCommand(
             using var image = new PEReader(file);
             const Characteristics mask = Characteristics.ExecutableImage | Characteristics.Dll;
             return image.PEHeaders.PEHeader is not null
-                && (image.PEHeaders.CoffHeader.Characteristics & mask) == Characteristics.ExecutableImage;
+                && (image.PEHeaders.CoffHeader.Characteristics & mask)
+                    == Characteristics.ExecutableImage;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or BadImageFormatException

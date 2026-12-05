@@ -30,13 +30,13 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
 
 1. **Replace the legacy provider.** Start with the Windows x64 Git and NuGet
    paths. Complete local NuGet publishing, Python package install and upload,
-   and npm and pnpm workflows launched through the script wrapper. Exercise
-   Azure CLI as a second provider for Azure Repos. Cut over the selected local
-   workflows and remove the old provider and its official AzureAuth dependency
+   and npm and pnpm workflows launched through the script wrapper. Cut over
+   the selected workflows to the Unofficial Entra CLI and remove the old
+   provider and its official AzureAuth dependency
    from active build, packaging and workspace configuration.
 2. **Extend the Bridge.** Add providers, tools and platform support as concrete
-   local workflows are selected. GitHub Git over HTTPS, Docker and Cargo are
-   candidates for exercising different integration boundaries.
+   local workflows are selected. Azure Repos through Azure CLI, GitHub Git
+   over HTTPS, Docker and Cargo are candidates.
 
 Cutover acceptance requires a clean package and setup for the selected local
 environment, recorded validation of the workflows it replaces, and no
@@ -50,7 +50,7 @@ requires selection and validation. Empty cells have no planned route.
 
 | Tool and operation               | Unofficial Entra CLI        | Azure CLI                   | gcloud                        | AWS CLI                  | gh CLI                 |
 | -------------------------------- | --------------------------- | --------------------------- | ----------------------------- | ------------------------ | ---------------------- |
-| Git HTTPS                        | Azure Repos · merged        | Azure Repos · cutover       |                               |                          | GitHub Git · candidate |
+| Git HTTPS                        | Azure Repos · merged        | Azure Repos · candidate     |                               |                          | GitHub Git · candidate |
 | dotnet restore                   | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
 | dotnet nuget push                | Azure Artifacts · cutover   |                             |                               | CodeArtifact · candidate |                        |
 | pip and uv install               | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |

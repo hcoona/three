@@ -64,8 +64,11 @@ internal sealed class PythonKeyringCommand(
         }
         catch (Exception exception) when (
             exception is InvalidDataException or JsonException or IOException
-                or UnauthorizedAccessException or InvalidOperationException or DecoderFallbackException
-                or OperationCanceledException)
+                or UnauthorizedAccessException
+                or InvalidOperationException
+                or DecoderFallbackException
+                or OperationCanceledException
+        )
         {
             return Miss;
         }

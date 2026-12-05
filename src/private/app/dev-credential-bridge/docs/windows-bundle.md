@@ -38,6 +38,9 @@ insufficient to establish compatibility. See the CLI's
 Create `%LOCALAPPDATA%\DevCredentialBridge\config.json` with the absolute CLI
 and profile paths, then add your bindings. Adjust the example organization,
 account, tenant and feed. Either binding list can be empty.
+For a session-specific configuration, set `DEV_CREDENTIAL_BRIDGE_CONFIG`
+to the absolute path of the operator's file. All adapters in the bundle can
+use it. A Git helper's explicit `--config` argument takes precedence.
 
 ```json
 {

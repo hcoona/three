@@ -1,7 +1,8 @@
 using System.Runtime.InteropServices;
 using DevCredentialBridge;
 
-const string Usage = "Usage: dev-credential-bridge run --binding NAME [--interactive] -- ABSOLUTE_EXE [ARG...]";
+const string Usage =
+    "Usage: dev-credential-bridge run --binding NAME [--interactive] -- ABSOLUTE_EXE [ARG...]";
 if (args is ["--help"] or ["run", "--help"])
 {
     Console.WriteLine(Usage);
