@@ -51,23 +51,57 @@ else
     configPath = Path.Combine(localAppData, "DevCredentialBridge", "config.json");
 }
 
-Console.InputEncoding = new UTF8Encoding(false, throwOnInvalidBytes: true);
-Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+if (operation is not ("get" or "capability"))
+{
+    return 0;
+}
+
+var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 using var cancellation = new CancellationTokenSource();
 Console.CancelKeyPress += Cancel;
 try
 {
+    using StreamReader? input = operation == "get" && Console.IsInputRedirected
+        ? new StreamReader(
+            new FileStream(Console.OpenStandardInputHandle(), FileAccess.Read, bufferSize: 1),
+            utf8,
+            detectEncodingFromByteOrderMarks: false
+        )
+        : null;
+    // Console's redirected output stream suppresses broken-pipe write errors.
+    using StreamWriter? output = Console.IsOutputRedirected
+        ? new StreamWriter(
+            new FileStream(Console.OpenStandardOutputHandle(), FileAccess.Write, bufferSize: 1),
+            utf8
+        )
+        { AutoFlush = true }
+        : null;
     var command = new GitCredentialCommand(
         () => BridgeConfiguration.Load(configPath),
         EntraProcess.AcquireAsync
     );
     return await command.RunAsync(
         operation,
-        Console.In,
-        Console.Out,
+        operation == "get" ? input ?? Console.In : TextReader.Null,
+        output ?? Console.Out,
         Console.Error,
         cancellation.Token
     );
+}
+catch (Exception exception) when (
+    exception is IOException or UnauthorizedAccessException or ObjectDisposedException or ArgumentException)
+{
+    try
+    {
+        Console.Error.WriteLine("Dev Credential Bridge could not read or write protocol streams.");
+    }
+    catch (Exception diagnosticFailure) when (
+        diagnosticFailure is IOException or UnauthorizedAccessException or ObjectDisposedException)
+    {
+        // The exit code still reports failure if standard error is unavailable.
+    }
+
+    return 2;
 }
 finally
 {
