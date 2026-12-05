@@ -6,46 +6,12 @@ internal static class AzureArtifactsSource
 
     internal static string? ReadKey(Uri source)
     {
-        const string scheme = "https://";
-        const string legacySuffix = ".pkgs.visualstudio.com";
-        if (!source.IsAbsoluteUri
-            || !source.OriginalString.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+        if (!TryReadPath(source, out _, out ReadOnlySpan<string> feedPath))
         {
             return null;
         }
 
-        // Validate the original authority and path before Uri can normalize
-        // a port, dot segments, backslashes, or escapes.
-        string original = source.OriginalString;
-        int pathStart = original.IndexOf('/', scheme.Length);
-        if (pathStart < 0)
-        {
-            return null;
-        }
-
-        string authority = original[scheme.Length..pathStart];
-        if (!authority.All(char.IsAscii))
-        {
-            return null;
-        }
-
-        ReadOnlySpan<string> path = original[(pathStart + 1)..].Split('/');
-        if (authority.Equals("pkgs.dev.azure.com", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!IsOrganization(path[0]))
-            {
-                return null;
-            }
-
-            path = path[1..];
-        }
-        else if (!authority.EndsWith(legacySuffix, StringComparison.OrdinalIgnoreCase)
-            || !IsOrganization(authority[..^legacySuffix.Length]))
-        {
-            return null;
-        }
-
-        bool valid = path switch
+        bool valid = feedPath switch
         {
             ["_packaging", var feed, "nuget", "v3", "index.json"] => IsSafeFeed(feed),
             [var project, "_packaging", var feed, "nuget", "v3", "index.json"] =>
@@ -91,20 +57,16 @@ internal static class AzureArtifactsSource
 
     internal static string? ReadNpmScope(Uri registry)
     {
-        if (!registry.IsAbsoluteUri
-            || !registry.OriginalString.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        if (!TryReadPath(registry, out string path, out ReadOnlySpan<string> feedPath))
         {
             return null;
         }
 
-        string path = registry.OriginalString[Prefix.Length..];
-        string[] segments = path.Split('/');
-        bool valid = segments switch
+        bool valid = feedPath switch
         {
-            [var organization, "_packaging", var feed, "npm", "registry", ""] =>
-                IsOrganization(organization) && IsSafeSegment(feed),
-            [var organization, var project, "_packaging", var feed, "npm", "registry", ""] =>
-                IsOrganization(organization) && IsSafeSegment(project) && IsSafeSegment(feed),
+            ["_packaging", var feed, "npm", "registry", ""] => IsSafeSegment(feed),
+            [var project, "_packaging", var feed, "npm", "registry", ""] =>
+                IsSafeSegment(project) && IsSafeSegment(feed),
             _ => false,
         };
         // npm uses the original spelling of escaped path characters for auth lookup.
@@ -116,7 +78,48 @@ internal static class AzureArtifactsSource
             return null;
         }
 
-        return $"//pkgs.dev.azure.com/{path[..^"registry/".Length]}";
+        return $"//{registry.Host}/{path[..^"registry/".Length]}";
+    }
+
+    private static bool TryReadPath(
+        Uri source, out string path, out ReadOnlySpan<string> feedPath
+    )
+    {
+        const string scheme = "https://";
+        const string organizationHostSuffix = ".pkgs.visualstudio.com";
+        path = "";
+        feedPath = default;
+        if (!source.IsAbsoluteUri
+            || !source.OriginalString.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // Check the original authority and path before Uri can normalize them.
+        string original = source.OriginalString;
+        int pathStart = original.IndexOf('/', scheme.Length);
+        if (pathStart < 0)
+        {
+            return false;
+        }
+
+        string authority = original[scheme.Length..pathStart];
+        if (!authority.All(char.IsAscii))
+        {
+            return false;
+        }
+
+        path = original[(pathStart + 1)..];
+        feedPath = path.Split('/');
+        if (authority.Equals("pkgs.dev.azure.com", StringComparison.OrdinalIgnoreCase))
+        {
+            bool hasOrganization = IsOrganization(feedPath[0]);
+            feedPath = feedPath[1..];
+            return hasOrganization;
+        }
+
+        return authority.EndsWith(organizationHostSuffix, StringComparison.OrdinalIgnoreCase)
+            && IsOrganization(authority[..^organizationHostSuffix.Length]);
     }
 
     private static bool IsOrganization(string value) =>
