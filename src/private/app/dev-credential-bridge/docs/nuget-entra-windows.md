@@ -45,6 +45,9 @@ no account override. Each enabled one of the two same-host feeds and restored
 the synthetic package. The first child received Alice's account, tenant and
 profile. The second received Bob's. The fixture returned the same synthetic
 token both times, so the observed child arguments establish account selection.
+Another isolated restore used a `feed-a@Release` source. The native client
+preserved the literal view name on its index and package requests, and the
+synthetic package restored with the matching view binding.
 
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
@@ -132,6 +135,13 @@ organization-scoped and project-scoped v3 feed indexes are accepted. Preserve
 the spelling of the organization, optional project and feed across both files.
 The plugin requires the public HTTPS host, the standard path and a complete
 service-index URI. An adjacent feed needs its own binding.
+
+A feed view has its own source URL, for example
+`https://pkgs.dev.azure.com/example-team/_packaging/dev@Release/nuget/v3/index.json`.
+Use the literal `@` between the feed and view names. Bind the complete view URL
+in both configurations. The base feed and each named view are distinct sources
+for account selection and for the one-source-per-process condition above.
+[Microsoft's NuGet source examples](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/nuget-authenticate-v1?view=azure-pipelines#nugetconfig).
 
 For a local restore, select the published managed plugin DLL in a fresh
 PowerShell session. Include any other required plugins when using explicit
