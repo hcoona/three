@@ -13,9 +13,12 @@ This journey covers local restore. The same binding applies during another
 NuGet command against that feed.
 
 The controlled restore uses Windows 11 x64 and .NET SDK 11.0.100. The plugin
-uses NuGet.Protocol 8.0.0. A synthetic feed and Entra process exercise the
-protocol. Live Azure Artifacts authorization and WAM sign-in require separate
-validation.
+uses NuGet.Protocol 8.0.0. The SDK restores a synthetic package through a
+loopback feed. A test relay translates that feed's URI to the configured Azure
+URI in the NuGet authentication request. The production handlers then load a
+scratch configuration and call a synthetic Entra process. A separate hosted
+Windows scenario covers the executable's normal user configuration path.
+Live Azure Artifacts authorization and WAM sign-in require separate validation.
 
 The SDK requests authentication for its configured package-source URI, including
 when an individual resource challenges the client. At startup the plugin
