@@ -1,7 +1,7 @@
 # Former VS Code Copilot Telegram Hook Requirements
 
 The application and its active requirements moved to the public project.
-See the [current functional requirements](../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md).
+See the [current functional requirements](../../../../public/app/coding-agent-notifier/docs/functional-requirements.md).
 
 ## FR-001: Retired - current authority: [FR-001][fr-001]
 
@@ -65,34 +65,34 @@ See the [current functional requirements](../../../../public/app/vscode-copilot-
 
 ## FR-031: Retired - current authority: [FR-031][fr-031]
 
-[fr-001]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-001-user-level-availability
-[fr-002]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation
-[fr-003]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-003-correlation-capability
-[fr-004]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-004-correlation-context-persistence
-[fr-005]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-005-correlation-data-contents
-[fr-006]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-006-summary-availability
-[fr-007]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-007-summary-handoff-minimum-capability
-[fr-008]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-008-summary-handoff-behavior
-[fr-009]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-009-default-non-blocking-summary-fallback
-[fr-010]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-010-no-default-stop-blocking
-[fr-011]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-011-assigned-summary-handoff-contract
-[fr-012]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-012-summary-language-preference
-[fr-013]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-013-root-completion-detection
-[fr-014]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-014-stop-event-interpretation
-[fr-015]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-015-missing-summary-fallback
-[fr-016]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-016-telegram-delivery-target
-[fr-017]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-017-credential-resolution-for-delivery
-[fr-018]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-018-notification-format
-[fr-019]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-019-required-notification-contents
-[fr-020]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-020-context-enrichment
-[fr-021]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-021-optional-structured-summary-preview
-[fr-022]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-022-best-effort-duplicate-suppression
-[fr-023]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-023-delivery-opportunity-for-later-turns
-[fr-024]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-024-workspace-isolation
-[fr-025]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-025-repository-context-probing
-[fr-026]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-026-operation-without-full-repository-metadata
-[fr-027]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-027-multi-turn-session-behavior
-[fr-028]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-028-latest-result-clarity
-[fr-029]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-029-persistent-coordination-state
-[fr-030]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-030-subagent-notification-suppression
-[fr-031]: ../../../../public/app/vscode-copilot-telegram-hook/docs/functional-requirements.md#fr-031-root-user-input-attention
+[fr-001]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-001-user-level-availability
+[fr-002]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation
+[fr-003]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-003-correlation-capability
+[fr-004]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-004-correlation-context-persistence
+[fr-005]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-005-correlation-data-contents
+[fr-006]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-006-summary-availability
+[fr-007]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-007-summary-handoff-minimum-capability
+[fr-008]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-008-summary-handoff-behavior
+[fr-009]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-009-default-non-blocking-summary-fallback
+[fr-010]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-010-no-default-stop-blocking
+[fr-011]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-011-assigned-summary-handoff-contract
+[fr-012]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-012-summary-language-preference
+[fr-013]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-013-root-completion-detection
+[fr-014]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-014-stop-event-interpretation
+[fr-015]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-015-missing-summary-fallback
+[fr-016]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-016-telegram-delivery-target
+[fr-017]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-017-credential-resolution-for-delivery
+[fr-018]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-018-notification-format
+[fr-019]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-019-required-notification-contents
+[fr-020]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-020-context-enrichment
+[fr-021]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-021-optional-structured-summary-preview
+[fr-022]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-022-best-effort-duplicate-suppression
+[fr-023]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-023-delivery-opportunity-for-later-turns
+[fr-024]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-024-workspace-isolation
+[fr-025]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-025-repository-context-probing
+[fr-026]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-026-operation-without-full-repository-metadata
+[fr-027]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-027-multi-turn-session-behavior
+[fr-028]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-028-latest-result-clarity
+[fr-029]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-029-persistent-coordination-state
+[fr-030]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-030-subagent-notification-suppression
+[fr-031]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-031-root-user-input-attention

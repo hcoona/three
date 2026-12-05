@@ -18,9 +18,9 @@ uses the [portable NativeAOT recipe](#portable-nativeaot-preparation) and
 declares the Official channel. Its two Linux archives also include the
 product's systemd examples.
 
-[`vscode-copilot-telegram-hook`](../../../../../public/app/vscode-copilot-telegram-hook/workflow-delivery.release-unit.yml)
+[`coding-agent-notifier`](../../../../../public/app/coding-agent-notifier/workflow-delivery.release-unit.yml)
 uses the same portable recipe for five archive outputs. The
-[notifier download guide](../../../../../public/app/vscode-copilot-telegram-hook/README.md#downloads-and-compatibility)
+[notifier download guide](../../../../../public/app/coding-agent-notifier/README.md#downloads-and-compatibility)
 identifies the supported and build-only targets.
 
 [`azureauth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
