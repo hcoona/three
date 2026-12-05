@@ -71,15 +71,15 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         await session.ConnectAsync();
 
         await AssertTokenAsync(Feed, "synthetic.alice");
-        AssertRejected(MessageResponseCode.Error, await session.AuthenticateAsync(Sibling));
-        AssertRejected(MessageResponseCode.Error, await session.AuthenticateAsync(Shared));
+        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Sibling));
+        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Shared));
 
         account = "";
-        AssertRejected(MessageResponseCode.Error, await session.AuthenticateAsync(Feed));
+        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
         account = "mallory@example.invalid";
-        AssertRejected(MessageResponseCode.Error, await session.AuthenticateAsync(Feed));
+        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
         account = Bob;
-        AssertRejected(MessageResponseCode.Error, await session.AuthenticateAsync(Feed));
+        AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(Feed));
         await AssertTokenAsync(Shared, "synthetic.bob");
         Assert.AreEqual(2, calls);
         await session.CloseAsync();
@@ -135,7 +135,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         await session.ConnectAsync();
 
         AssertRejected(
-            MessageResponseCode.Error,
+            MessageResponseCode.NotFound,
             await session.AuthenticateAsync(Feed, isRetry: true)
         );
         Assert.AreEqual(true, renewal);
@@ -149,10 +149,10 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         DisplayName = "Sign-in required"
     )]
     [DataRow("cancelled", MessageResponseCode.NotFound, DisplayName = "Sign-in cancelled")]
-    [DataRow("timeout", MessageResponseCode.Error, DisplayName = "Provider timeout")]
+    [DataRow("timeout", MessageResponseCode.NotFound, DisplayName = "Provider timeout")]
     [DataRow(
         "transport_failure",
-        MessageResponseCode.Error,
+        MessageResponseCode.NotFound,
         DisplayName = "Provider transport failure"
     )]
     public async Task ProviderFailuresReturnFixedCredentialFreeResponses(
@@ -196,21 +196,34 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         Task<GetAuthenticationCredentialsResponse> pending = session.AuthenticateAsync(
             Feed, cancellationToken: requestCancellation.Token
         );
-        await session.Progress.Task.WaitAsync(testContext.CancellationToken);
+        await session.Progress.Task.WaitAsync(
+            TimeSpan.FromSeconds(10),
+            testContext.CancellationToken
+        );
 
         if (endOfInput)
         {
             await session.DisconnectAsync();
-            await Assert.ThrowsAsync<OperationCanceledException>(async () => await pending);
+            await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                await pending.WaitAsync(
+                    TimeSpan.FromSeconds(10),
+                    testContext.CancellationToken
+                )
+            );
         }
         else
         {
             await requestCancellation.CancelAsync();
-            await Assert.ThrowsAsync<OperationCanceledException>(async () => await pending);
+            await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                await pending.WaitAsync(
+                    TimeSpan.FromSeconds(10),
+                    testContext.CancellationToken
+                )
+            );
             await session.CloseAsync();
         }
 
-        await stopped.Task.WaitAsync(testContext.CancellationToken);
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(10), testContext.CancellationToken);
     }
 
     private static NuGetPlugin CreatePlugin(
@@ -381,7 +394,7 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
             {
                 if (exit is not null)
                 {
-                    await exit;
+                    await exit.WaitAsync(TimeSpan.FromSeconds(5));
                 }
             }
             catch (OperationCanceledException) when (deadline.IsCancellationRequested)

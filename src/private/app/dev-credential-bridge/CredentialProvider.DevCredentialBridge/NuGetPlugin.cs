@@ -162,10 +162,7 @@ internal sealed class NuGetPlugin(
             EntraIdentity? identity = configuration.SelectNuGetBinding(request.Uri, readAccount());
             if (identity is null)
             {
-                return Failure(
-                    MessageResponseCode.Error,
-                    "No unique Dev Credential Bridge binding for this source."
-                );
+                return Decline("No unique Dev Credential Bridge binding for this source.");
             }
 
             EntraResult result = await acquire(
@@ -183,32 +180,27 @@ internal sealed class NuGetPlugin(
                     "EntraToken", result.AccessToken, message: null,
                     authenticationTypes: ["Basic"], MessageResponseCode.Success
                 ),
-                { Outcome: "interaction_required" } => Failure(
-                    MessageResponseCode.NotFound,
+                { Outcome: "interaction_required" } => Decline(
                     "Dev Credential Bridge requires interactive sign-in."
                 ),
-                { Outcome: "cancelled" } => Failure(
-                    MessageResponseCode.NotFound, "Dev Credential Bridge sign-in was cancelled."
+                { Outcome: "cancelled" } => Decline(
+                    "Dev Credential Bridge sign-in was cancelled."
                 ),
-                _ => Failure(
-                    MessageResponseCode.Error,
-                    "Dev Credential Bridge could not obtain an Entra credential."
-                ),
+                _ => Decline("Dev Credential Bridge could not obtain an Entra credential."),
             };
         }
         catch (Exception)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Failure(
-                MessageResponseCode.Error,
-                "Dev Credential Bridge could not process the credential request."
-            );
+            return Decline("Dev Credential Bridge could not process the credential request.");
         }
     }
 
-    private static GetAuthenticationCredentialsResponse Failure(
-        MessageResponseCode code, string message
-    ) => new(username: null, password: null, message, authenticationTypes: null, code);
+    // NuGet maps NotFound to UserCanceled and leaves it out of its host-wide
+    // provider cache. A decline applies only to the current credential request.
+    private static GetAuthenticationCredentialsResponse Decline(string message) =>
+        new(username: null, password: null, message, authenticationTypes: null,
+            MessageResponseCode.NotFound);
 
     private sealed class RequestHandler(
         Func<IConnection, Message, IResponseHandler, CancellationToken, Task> respond,

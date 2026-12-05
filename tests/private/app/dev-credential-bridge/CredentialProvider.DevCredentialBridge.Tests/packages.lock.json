@@ -69,6 +69,15 @@
         "resolved": "3.11.202-beta",
         "contentHash": "Ct6A3e4T3gbaOOf+06AD2h6UH+DaSC7UwobSRhTJN8ZAP7tWPyuJTFnf68gf0w5LMSbtjSS8sJLFzUs2S6z+/g=="
       },
+      "NuGet.Credentials": {
+        "type": "Direct",
+        "requested": "[8.0.0, )",
+        "resolved": "8.0.0",
+        "contentHash": "m6KfiyZrojiRN1FroQXFNudZeJIpC9um3iOMtCRu8JopfYByBXrvW6Jr4l+SMWJSoS/4ZRQSAlNG7SE64gpKrQ==",
+        "dependencies": {
+          "NuGet.Protocol": "8.0.0"
+        }
+      },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
         "resolved": "2.23.0",

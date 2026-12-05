@@ -49,6 +49,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="NuGet.Commands" Version="8.0.0" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="NuGet.Configuration" Version="8.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
+    <PackageVersion Include="NuGet.Credentials" Version="8.0.0" Condition="'$(MSBuildProjectName)' == 'CredentialProvider.DevCredentialBridge.Tests'" />
     <PackageVersion Include="NuGet.Frameworks" Version="8.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="NuGet.Packaging" Version="8.0.0" />
     <PackageVersion Include="NuGet.ProjectModel" Version="8.0.0" />

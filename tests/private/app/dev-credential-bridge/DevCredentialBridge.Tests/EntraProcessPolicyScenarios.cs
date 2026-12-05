@@ -14,6 +14,23 @@ public sealed class EntraProcessPolicyScenarios
     );
 
     [TestMethod]
+    public async Task RenewalFailsClosedBeforeStartingProvider()
+    {
+        string missingExecutable = Path.Combine(
+            Path.GetTempPath(),
+            Guid.NewGuid().ToString("N"),
+            "missing-provider"
+        );
+        EntraResult result = await EntraProcess.AcquireAsync(
+            missingExecutable, Identity, allowInteraction: false, requestRenewal: true,
+            CancellationToken.None
+        );
+
+        Assert.AreEqual("mechanism_unavailable", result.Outcome);
+        Assert.IsNull(result.AccessToken);
+    }
+
+    [TestMethod]
     [DataRow(false, "non-interactive-only", "30")]
     [DataRow(true, "interactive-if-needed", "120")]
     public void ChildInteractionModeFollowsCallerPermission(
