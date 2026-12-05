@@ -89,4 +89,11 @@ install and a publish through the wrapper. The trusted test child verified
 the four Azure keys and translated them to equivalent loopback keys. The
 registry came from ordinary user configuration, and the loopback receiver
 observed the expected Bearer credential on registry requests and same-feed
-tarball requests. Azure Artifacts service acceptance remains to be verified.
+tarball requests.
+
+In a real Windows 11 x64 read, npm 11.20.0 downloaded one locked tarball from
+the selected organization-specific Azure Artifacts registry through the
+wrapper. The command completed silently and matched the lockfile's SHA-512
+integrity value. This evidence covers the selected registry and npm read.
+The pnpm and publish observations above use the synthetic receiver.
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2312)

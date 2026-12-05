@@ -2,8 +2,10 @@
 
 The Windows x64 NuGet plugin supplies an Entra access token for a bound Azure
 Artifacts v3 source. The Windows SDK loopback tests exercised `dotnet restore`
-and `dotnet nuget push` with synthetic credentials. Live Azure Artifacts
-authorization with the Bridge's direct Entra token remains to be verified.
+and `dotnet nuget push` with synthetic credentials. The isolated restore from
+the designated private source exited 1. Its receipt preserved the exit code
+and cleanup observations. Azure Artifacts restore acceptance remains open.
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2309)
 
 The operator binds the **exact v3 service index** to an account, tenant and
 Client Profile. Azure Artifacts sources can use `pkgs.dev.azure.com` or
