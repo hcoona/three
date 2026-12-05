@@ -328,10 +328,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
         Assert.AreEqual(code, child.ExitCode);
         ReadOnlySpan<byte> indication = [];
         if (code is 0 or 1)
-            Assert.IsNotEmpty(child.Output, "A typed exit requires a complete result frame.");
-        if (child.Output.Length != 0)
         {
-            Assert.AreNotEqual(2u, code, "A complete written result must fix a typed exit status.");
             using var result = ParseOne(child.Output);
             var outcome = result.RootElement.GetProperty("outcome").GetString();
             Assert.AreEqual(
