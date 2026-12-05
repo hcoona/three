@@ -8,7 +8,8 @@ for when a grant is needed and how it ends.
 
 ### Rename Coding Agent Notifier
 
-- **Work carrier:** This authorization PR and its linked implementation PR.
+- **Work carrier:** [PR #2304](https://github.com/hcoona/three/pull/2304)
+  and its linked implementation PR.
 - **Accepted inputs and outcome:** Rename the existing VS Code Copilot Telegram
   Hook product to Coding Agent Notifier, including its project, CLI artifacts,
   documentation and release identity. Keep the existing Copilot and Telegram
