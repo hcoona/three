@@ -2,10 +2,10 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-VARIABLES mode, worker, selected, ready, ui, broker, writeStage, exit, expired
+VARIABLES mode, worker, selected, ready, ui, broker, writeStage, exit, called, expired
 
 LifetimeVars == <<mode, worker, selected, ready, ui, broker, writeStage, exit>>
-Vars == <<LifetimeVars, expired>>
+Vars == <<LifetimeVars, called, expired>>
 Aborts == {"cancelled", "timeout"}
 ProviderFailures == {"interactionRequired", "ambiguous", "invalidCandidate", "cancelled",
                      "denied", "mechanismUnavailable", "temporarilyUnavailable"}
@@ -21,13 +21,14 @@ Wire == [success |-> "success", interactionRequired |-> "interaction_required", 
 MatchCounts == {"zeroMatches", "oneMatch", "manyMatches"}
 LocalSignals == {"localCancel", "localFault"}
 Interactive == ui # "absent"
+Interaction == IF called THEN "dispatched" ELSE IF Interactive THEN "opening" ELSE "none"
 Delivery == [stage |-> writeStage, outcome |-> IF writeStage = "idle" THEN "none" ELSE Wire[selected]]
-Abstract == INSTANCE EntraProcessContract WITH interaction <- Interactive, delivery <- Delivery
+Abstract == INSTANCE EntraProcessContract WITH interaction <- Interaction, delivery <- Delivery
 RefinesProcessContract == Abstract!Spec
 
 Init ==
     /\ mode \in Abstract!Modes /\ worker = "discover" /\ selected = "none"
-    /\ expired = FALSE /\ ready = {} /\ ui = "absent" /\ broker = FALSE /\ writeStage = "idle" /\ exit = "running"
+    /\ expired = FALSE /\ called = FALSE /\ ready = {} /\ ui = "absent" /\ broker = FALSE /\ writeStage = "idle" /\ exit = "running"
 
 \* The worker records its local observation even if the lifetime has already ended.
 Move(next) == worker' = next /\ UNCHANGED <<selected, ready, ui, broker, writeStage, exit>>
@@ -49,13 +50,13 @@ WorkerStep ==
     \/ selected = "none" /\ worker = "eligible"
        /\ IF mode = "silentOnly" THEN Move("interactionRequired") ELSE Open
     \/ worker = "opening" /\ selected = "none"
-       /\ IF "localCancel" \in ready THEN Move("cancelled")
-          ELSE \E next \in {"interactive", "mechanismUnavailable"} : Move(next)
+       /\ IF "localCancel" \in ready THEN Move("cancelled") ELSE Move("mechanismUnavailable")
+    \/ worker = "opening" /\ ui = "open" /\ selected = "none" /\ Move("parentReady")
     \/ worker \in {"silent", "interactive"} /\ Move("rawReturn")
     \/ worker = "rawReturn" /\ IF selected = "none" THEN Move("pastTokenCheck") ELSE Move("discarded")
     \/ worker = "pastTokenCheck" /\ \E outcome \in CandidateChecks : Move(outcome)
     \/ \E report \in ProviderReports : ProviderException(report)
-    \/ selected # "none" /\ worker \in {"discover", "opening", "eligible", "silentInteractionRequired"}
+    \/ selected # "none" /\ worker \in {"discover", "opening", "parentReady", "eligible", "silentInteractionRequired"}
        /\ Move("discarded")
 
 Signal(cause) ==
@@ -118,6 +119,13 @@ BrokerStep ==
     /\ (broker \/ (worker = "interactive" /\ exit = "running" /\ selected = "none"))
     /\ broker' = ~broker /\ UNCHANGED <<worker, selected, ready, ui, writeStage, exit>>
 
+\* parentReady means the host has published a nonzero handle. A local window
+\* cancellation does not revoke that task result. The coordinator now checks
+\* its request token before invoking the interactive provider interface.
+Dispatch ==
+    /\ worker = "parentReady" /\ selected = "none"
+    /\ called' = TRUE /\ Move("interactive") /\ UNCHANGED mode
+
 LifetimeStepOrExit ==
     /\ UNCHANGED mode
     /\ \/ BrokerStep
@@ -128,8 +136,9 @@ LifetimeStepOrExit ==
               \/ (\E cause \in LocalSignals : RecordLocal(cause)))
 
 Next ==
-    \/ UNCHANGED expired /\ LifetimeStepOrExit
-    \/ exit = "running" /\ ~expired /\ expired' = TRUE /\ UNCHANGED LifetimeVars
+    \/ UNCHANGED <<expired, called>> /\ LifetimeStepOrExit
+    \/ exit = "running" /\ UNCHANGED expired /\ Dispatch
+    \/ exit = "running" /\ ~expired /\ expired' = TRUE /\ UNCHANGED <<LifetimeVars, called>>
 
 Spec == Init /\ [][Next]_Vars
 

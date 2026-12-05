@@ -1108,9 +1108,10 @@ the provider token, close owned UI, and stop initiating work. Deliver at most on
 Caller cancellation observed before result commitment wins over a candidate success or
 persistence warning. Deadline expiry before complete validation yields `timeout`;
 incidental expiry after timely validation may use the requirements' success-or-timeout
-latitude. Once delivery starts, a concurrent cancellation cannot rewrite a partial JSON
-object: finish the selected result or terminate with incomplete output, never emit a
-second object.
+latitude. Once delivery starts, cancellation cannot replace the selected frame.
+Interruption may leave zero bytes, a prefix, or a complete frame. At most one frame
+is emitted. An unconfirmed delivery has transport-failure status even if all its
+bytes reached the caller.
 
 Anonymous-pipe I/O may block. Use dedicated bounded-lifetime I/O work and a process-level
 shutdown watchdog, not an assumption that `WriteAsync` makes an anonymous pipe cancellable.

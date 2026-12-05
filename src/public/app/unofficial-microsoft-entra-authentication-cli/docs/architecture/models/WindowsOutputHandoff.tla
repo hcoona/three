@@ -15,7 +15,7 @@ Decided == Seen("confirmed") \/ Seen("refused")
 Delivery ==
     IF ~Seen("commit") THEN [stage |-> "idle", outcome |-> "none"]
     ELSE [stage |-> IF Seen("confirmed") THEN "confirmed" ELSE "writing", outcome |-> outcome]
-Public == INSTANCE EntraProcessContract WITH mode <- "silentOnly", interaction <- FALSE,
+Public == INSTANCE EntraProcessContract WITH mode <- "silentOnly", interaction <- "none",
             delivery <- Delivery, expired <- Seen("cutoff")
 RefinesProcessContract == Public!Spec
 

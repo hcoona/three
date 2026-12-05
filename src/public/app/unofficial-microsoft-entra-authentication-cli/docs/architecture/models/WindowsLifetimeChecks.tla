@@ -4,7 +4,7 @@
 
 EXTENDS WindowsRequestLifetime
 
-WithMutation(step) == Next \/ (exit = "running" /\ UNCHANGED <<mode, expired>> /\ step)
+WithMutation(step) == Next \/ (exit = "running" /\ UNCHANGED <<mode, called, expired>> /\ step)
 PrematurePrompt == selected = "none" /\ worker = "eligible" /\ Open
 DiscoveryFallback == selected = "none" /\ worker = "interactionRequired" /\ ~Interactive /\ mode # "silentOnly" /\ Open
 LateApproval == writeStage = "idle" /\ worker = "success" /\ selected \in Aborts /\ Decision("success")
@@ -17,6 +17,8 @@ RewriteExit ==
     /\ writeStage = "confirmed" /\ exit' = "2"
     /\ UNCHANGED <<worker, selected, ready, ui, broker, writeStage>>
 
+OpeningCountsAsForceNext ==
+    WithMutation(mode = "forceInteractive" /\ worker = "opening" /\ selected = "none" /\ Move("success"))
 ManyAsOneNext == WithMutation(selected = "none" /\ worker = "manyMatches" /\ Move("silent"))
 SilentPromptNext == WithMutation(PrematurePrompt)
 DiscoveryFallbackNext == WithMutation(DiscoveryFallback)
@@ -28,10 +30,10 @@ RewriteExitNext == WithMutation(RewriteExit)
 TypeOK ==
     /\ selected \in {"none", "success"} \cup Failures /\ ready \subseteq (Aborts \cup LocalSignals)
     /\ worker \in {"discover", "silent", "eligible", "interactive",
-                  "opening", "rawReturn", "pastTokenCheck", "discarded"} \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
+                  "opening", "parentReady", "rawReturn", "pastTokenCheck", "discarded"} \cup MatchCounts \cup {"silentInteractionRequired"} \cup WorkerOutcomes \cup Failures
     /\ ui \in {"absent", "open", "closing", "requested", "closeFailed", "destroyed", "drained"}
     /\ mode \in Abstract!Modes /\ writeStage \in {"idle", "writing", "confirmed"}
-    /\ expired \in BOOLEAN /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
+    /\ called \in BOOLEAN /\ expired \in BOOLEAN /\ broker \in BOOLEAN /\ exit \in {"running", "0", "1", "2"}
 SelectedFailureIsStable == [][(selected \in Failures) => selected' = selected]_Vars
 AbortIsTerminal == [][(selected \in Aborts) => selected' = selected]_Vars
 DiscoveryPolicy ==
@@ -73,6 +75,17 @@ FaultBeforeReturn == ("localFault" \notin ready /\ "localFault" \in ready') => w
 NoCommitWithPendingLocalFault ==
     [][(selected = "success" /\ ready = {"localFault"} /\ writeStage = "idle")
        => writeStage' # "writing"]_Vars
+CancelledOpeningPreventsReadiness ==
+    [][(worker = "opening" /\ (selected # "none" \/ "localCancel" \in ready))
+       => worker' \notin {"parentReady", "interactive"}]_Vars
+NoDispatchDuringLocalCancellation ==
+    ~(called /\ worker = "interactive" /\ ready = {"localCancel"} /\ selected = "cancelled" /\ exit = "1")
+LocalCancelAfterReadiness ==
+    /\ ("localCancel" \notin ready /\ "localCancel" \in ready') => worker = "parentReady"
+    /\ (~called /\ called') => ready = {"localCancel"}
+NoForcedDispatchSuccess == ~(mode = "forceInteractive" /\ called /\ selected = "success" /\ exit = "0")
+NoCallerCancellationDuringOpening ==
+    ~(worker = "opening" /\ ready = {"cancelled"} /\ selected = "cancelled" /\ exit = "1")
 BeforeProviderDispatch == worker' # "interactive"
 CreationCannotFail == ~(Interactive /\ worker = "mechanismUnavailable" /\ exit = "1" /\ selected = worker)
 \* Requiring one match in the fallback mode makes the first challenge silent and the second interactive.
