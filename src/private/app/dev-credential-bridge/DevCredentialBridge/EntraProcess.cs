@@ -142,9 +142,10 @@ internal static class EntraProcess
                 process.Kill(entireProcessTree: true);
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        catch (Exception exception) when (
+            exception is InvalidOperationException or Win32Exception or AggregateException)
         {
-            // The process can exit between the state check and Kill.
+            // The process can exit during cleanup, or tree termination can partially fail.
         }
 
         try
