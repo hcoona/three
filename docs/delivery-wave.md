@@ -68,16 +68,20 @@ for when a grant is needed and how it ends.
   `src/private/app/sheet-music-omr/` records. Accept W9 updates to
   [`requirements.md`](../src/private/app/sheet-music-omr/docs/requirements.md)
   and [`training-protocol.md`](../src/private/app/sheet-music-omr/docs/training-protocol.md)
-  before external fetches or private-input runs; implement W9a–W9d, re-crop
-  staged `300 dpi` synthetic pages, and train, fine-tune (synthetic, `4`-fold
-  `REAL_TRAIN`, and full-`TRAIN_DEV` refit), and evaluate `zai-org/GLM-OCR`,
+  before external fetches or private-input runs; implement W9a–W9d and
+  training/inference efficiency optimizations, re-crop staged `300 dpi`
+  synthetic pages, and train, fine-tune (synthetic, `4`-fold `REAL_TRAIN`, and
+  full-`TRAIN_DEV` refit), and evaluate `zai-org/GLM-OCR`,
   `lightonai/LightOnOCR-3-4B`, optional `Qwen/Qwen3.5-4B` control, and cached
-  W6/W8 checkpoints on local RTX 4090 with no local run-count or disk-byte
-  quota (retaining protocol timeouts and run logs).
+  W6/W8 checkpoints on local RTX 4090. Local synthetic and offline `TRAIN_DEV`
+  runs carry no run-count, retry, or disk-byte quota (retaining protocol
+  timeouts and run logs); run-count capping applies solely to frozen `TEST`
+  below to prevent multi-round tuning leakage.
 - **Permitted external and private-input effects:** fetch only commit- and
   `SHA-256`-locked permissive `.safetensors` weights and non-code metadata for
-  those models (`<= 25 GB` cumulative in `w9-download-ledger.json` charging
-  partial/failed transfers, `trust_remote_code=False`,
+  those models (`<= 100 GB` cumulative `4x` retry ceiling in
+  `w9-download-ledger.json` charging partial/failed transfers,
+  `trust_remote_code=False`,
   [`OMR-REQ-027`](../src/private/app/sheet-music-omr/docs/requirements.md#omr-req-027-clean-permissive-recognizer-and-page-detector-model-stack));
   run offline (`unshare -rn`) synthetic and read-only `TRAIN_DEV` training and
   evaluation runs and—only if beating W8 `formal-5` on W9 `TRAIN_DEV`/`G2`
