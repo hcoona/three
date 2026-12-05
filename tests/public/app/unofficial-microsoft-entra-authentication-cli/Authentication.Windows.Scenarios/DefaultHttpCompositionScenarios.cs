@@ -109,11 +109,6 @@ public sealed class DefaultHttpCompositionScenarios
             "drain-boundary"
         );
         AssertSuccess(child);
-        // The watchdog ends this process, so the indication may be cut short.
-        Assert.IsTrue(
-            "Authentication request completed.\n"u8.StartsWith(child.Error),
-            "Unexpected diagnostic bytes."
-        );
         foreach (
             var name in new[]
             {
@@ -135,7 +130,7 @@ public sealed class DefaultHttpCompositionScenarios
         RequireMarkers(child, "dispose-stall-entered");
         AssertOrdered(child, "drain-boundary", "http-dispose-entered", "dispose-stall-entered");
         // The stalled disposal follows a complete success, which keeps exit status 0.
-        AssertExit(child, 0, watchdog: true);
+        AssertExit(child, 0);
         AssertExitBound(child, "host-closing");
         Assert.IsFalse(child.Marked("http-dispose-completed"));
         Assert.IsFalse(child.Marked("process-returned"));

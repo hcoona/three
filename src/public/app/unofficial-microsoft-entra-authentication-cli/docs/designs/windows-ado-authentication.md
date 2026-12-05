@@ -576,9 +576,9 @@ same lifetime path; it cannot restart acquisition. There is no background pollin
 wait-for-unlock, identity/desktop switching or new timeout. Synchronous checks run on
 request/UI work, with the independent process watchdog retaining its existing bound.
 
-In pinned MSAL 4.83.1, [IsBrokerAvailable](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/PublicClientApplication.cs#L91-L98)
+In MSAL 4.92.0, [IsBrokerAvailable](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/PublicClientApplication.cs#L91-L98)
 is synchronous, has no cancellation parameter, and marks obsolescence only under its
-Android/iOS conditional. Its [runtime broker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L685-L708)
+Android/iOS conditional. Its [runtime broker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L685-L708)
 can initialize process-global `NativeInterop.Core`. It is a provider effect after local
 admission, bracketed by original-token checks, not an inert installed-package probe.
 False or recognized initialization failure follows the existing unavailable mapping;
@@ -601,11 +601,11 @@ has supplied its own request header. Preserve dependency-owned product tokens; d
 add account, tenant, Profile, token, machine or persistent identifiers. Forward the
 original cancellation token and introduce no application retry or telemetry exporter.
 
-The pinned MSAL 4.83.1
-[builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/AppConfig/BaseAbstractApplicationBuilder.cs#L66-L93)
-accepts this factory, and its
-[HTTP manager](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/Http/HttpManager.cs#L214-L259)
-sends managed requests through the returned client. Microsoft's
+The MSAL 4.92.0 builder registers this factory. Its HTTP manager uses the
+returned client for ordinary managed requests such as authority discovery. WS-Trust
+uses a separate factory selection. [Builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/AppConfig/BaseAbstractApplicationBuilder.cs#L55-L69) · [HTTP client selection](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/Http/HttpManager.cs#L205-L250)
+
+Microsoft's
 [HTTP client contract](https://learn.microsoft.com/entra/msal/dotnet/advanced/httpclient)
 requires safe client reuse and states that MSAL does not dispose the client. The
 one-process host owns its lifetime. `WithClientName` and `WithClientVersion` alone are
@@ -725,18 +725,21 @@ not a guarantee that the provider renews credentials or displays a particular su
 WAM may reuse an existing session. Success reports `interaction: interactive` for the
 invoked path, not proof of visible UI.
 
-Do not implement this intent with `WithPrompt` alone. In pinned MSAL/Broker 4.83.1,
+Do not implement this intent with `WithPrompt` alone.
+The [4.92.0 source recheck](../research/local-workflow-recheck.md#forced-interaction-through-the-pinned-windows-broker)
+verifies this route for the current Windows package lock. The original design
+review examined MSAL/Broker 4.83.1. In that version,
 the [interactive builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/ApiConfig/AcquireTokenInteractiveParameterBuilder.cs#L177-L180)
 stores the requested `Prompt`, but [RuntimeBroker's interactive path](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L149-L292)
 does not read its interactive-parameters argument. Its selected-account and sign-in
 paths use [common native parameters](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/WamAdapters.cs#L130-L211),
 which copy supplied extra query parameters without translating that `Prompt`.
-This is a source finding about the pinned mapping, not proof that every WAM/native route
+This is a source finding about the 4.83.1 mapping, not proof that every WAM/native route
 is incapable of reauthentication. NativeInterop cannot recover an intent omitted before
 its boundary.
 
 For this mode only, leave the interactive builder's account and login hint unset and
-set no extra query parameters. In the pinned
+set no extra query parameters. In the 4.83.1
 [RuntimeBroker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L174-L292),
 a bound account can enter `AcquireTokenInteractivelyAsync` for that account;
 an unbound request enters `SignInInteractivelyAsync`, the broker's sign-in and
@@ -750,8 +753,8 @@ finding, not a UI observation. The official
 [MSAL Python broker mapping](https://github.com/AzureAD/microsoft-authentication-library-for-python/blob/03d030f715f8398a26151602ac578f66b4bb40e8/msal/broker.py#L199-L210)
 likewise implements `select_account` by dropping the login hint, not by setting a
 native `prompt` property. This cross-library reference supports the choice; it does
-not establish pinned .NET or Windows runtime behavior. No supported builder input on the
-pinned .NET broker path is found that forces the WAM UI: `WithPrompt` is not transported
+not establish the .NET parameter mapping or Windows runtime behavior. No supported builder input on the
+reviewed 4.83.1 broker path is found that forces the WAM UI: `WithPrompt` is not transported
 (above), so this design controls only whether an account or hint is supplied.
 
 By repository-owner decision (2026-10-16 UTC, quoted verbatim in
@@ -765,7 +768,7 @@ source findings above are consistent with it but do not establish broker behavio
 
 The Microsoft [WAM API reference](https://learn.microsoft.com/entra/identity-platform/reference-entra-id-wam-api)
 documents a `prompt` request property (`no_select` or `select_account`) and a
-`LoginHint` property. That is a documented request contract; the pinned transport above
+`LoginHint` property. That is a documented request contract; the reviewed .NET transport
 does not carry `Prompt`, and actual WAM UI behavior for either route is a runtime
 observation. Do not set an undocumented or untranslated native property, an extra
 `prompt` query parameter, or change client/Profile/scopes, application configuration,
@@ -1112,8 +1115,8 @@ Caller cancellation observed before result commitment wins over a candidate succ
 persistence warning. Deadline expiry before complete validation yields `timeout`;
 incidental expiry after timely validation may use the requirements' success-or-timeout
 latitude. Once delivery starts, a concurrent cancellation cannot rewrite a partial JSON
-object: finish the selected result or terminate with incomplete output, never emit a
-second object.
+object. A transport failure can leave any prefix or the entire selected frame.
+The process never emits a second object.
 
 Anonymous-pipe I/O may block. Use dedicated bounded-lifetime I/O work and a process-level
 shutdown watchdog, not an assumption that `WriteAsync` makes an anonymous pipe cancellable.
@@ -1125,9 +1128,9 @@ owned. A forced termination before a complete result has been written, or an
 incomplete write, is a transport failure, not a fabricated typed result. This is the exceptional fail-closed boundary, not a resident watchdog
 process or a mechanism for making unsupported platforms work.
 Under [V2-REQ-030](../product/requirements/result-and-process-protocol.md#v2-req-030-versioned-result-and-exit-status),
-the complete written result fixes the exit status. The status is fixed when the host
-observes that the write of all the result's bytes to stdout has completed: the typed
-status `0` or `1` that matches the result is then published before any drain or
+the host fixes the exit status when it observes successful completion of the entire
+stdout operation, including any required file-position update. The matching typed
+status `0` or `1` is then published before any drain or
 diagnostic wait. If the bound then expires because owned cleanup, required drain or
 optional diagnostics have not finished, the watchdog terminates with that published
 status. If the bound expires before the host observes write completion, even when the
@@ -1139,8 +1142,8 @@ token-shape observation or request-span stop event follows it, and the process e
 The managed process host keeps its entry thread as the watchdog and moves request
 work, native handle I/O, and cleanup onto dedicated background work. It reads the
 original deadline and first terminal/cancellation timestamps without waiting on
-request locks. Result commitment is serialized with host cancellation. The observed
-completion of the result's native transfer fixes the exit status; required operation,
+request locks. Result commitment is serialized with host cancellation. Observed success of the
+stdout operation fixes the exit status; required operation,
 cancellation-callback, and lifetime-pipe drain are prerequisites for ending the
 process normally before the bound, not for that status. Pipe admission runs within the
 original request lifetime and precedes Profile access. An initially closed pipe
@@ -1187,7 +1190,7 @@ stateDiagram-v2
     Active --> Ending: Host admission rejected or unobservable at first discovery, failure, denial, cancellation, or timeout
     Validated --> Ending: Success with available warning, cancellation, or permitted incidental timeout
     Ending --> Delivering: Latch outcome, invalidate callbacks, close owned UI
-    Delivering --> Exited: Complete JSON fixes the matching exit, even if cleanup is later forced, or failed write and exit 2
+    Delivering --> Exited: Observed successful write fixes the typed exit, or failed write yields exit 2
     Ending --> Exited: Shutdown watchdog or process termination
     Exited --> [*]
 ```
@@ -1205,8 +1208,8 @@ three meanings:
 - `1`: a complete typed failure object on stdout; every typed failure shares it.
 - Any other status: V2 could not guarantee a complete, parseable result. The caller
   treats the run as a transport failure, whatever stdout contains. The product itself
-  uses `2` when no complete result was written: a broken or failed result write, or the
-  process watchdog when its bound expires before the result is written. The OS or
+  uses `2` if the stdout operation fails or the watchdog bound expires before the
+  host observes successful completion. Either case can leave a complete frame. The OS or
   runtime may produce other values, for example when the process is killed.
 
 Once the host observes that the complete result has been written, the exit status

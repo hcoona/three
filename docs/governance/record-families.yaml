@@ -103,6 +103,26 @@ bindings:
       path: 'src/private/app/workflow-delivery/docs/design/models/*.cfg',
     }
   - {
+      id: dev-credential-bridge-models,
+      namespace: src/private/app/dev-credential-bridge,
+      path: 'src/private/app/dev-credential-bridge/docs/models/*.tla',
+    }
+  - {
+      id: dev-credential-bridge-model-configs,
+      namespace: src/private/app/dev-credential-bridge,
+      path: 'src/private/app/dev-credential-bridge/docs/models/*.cfg',
+    }
+  - {
+      id: azureauth-unofficial-design-models,
+      namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
+      path: 'src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models/*.tla',
+    }
+  - {
+      id: azureauth-unofficial-design-model-configs,
+      namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
+      path: 'src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models/*.cfg',
+    }
+  - {
       id: sheet-music-omr-models,
       namespace: src/private/app/sheet-music-omr,
       path: 'src/private/app/sheet-music-omr/docs/models/*.tla',

@@ -65,6 +65,7 @@ internal sealed class OwnedProcessChild(string scenario)
             createHost: DefaultHost(scenario) ? null : fixture.CreateHost,
             checkpoint: fixture.ProcessCheckpoint
         );
+        ProcessChild.Mark("run-owned-returned");
         if (DefaultHost(scenario))
             return result;
         if (
@@ -191,7 +192,7 @@ internal sealed class OwnedProcessChild(string scenario)
                     );
                 ProcessChild.Mark("ui-thread-exited");
             }
-            if (scenario is "host-success" or "host-create-failure")
+            if (scenario == "host-create-failure")
                 host!.Completion.WaitAsync(Limit).GetAwaiter().GetResult();
             ProcessChild.Mark("before-commit");
         }
