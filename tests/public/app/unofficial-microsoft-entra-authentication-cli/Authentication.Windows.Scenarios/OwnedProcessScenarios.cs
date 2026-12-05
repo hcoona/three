@@ -16,6 +16,11 @@ public sealed class OwnedProcessScenarios(TestContext context)
     {
         using var child = new ProcessFixture("host-success");
         await child.FinishAsync();
+        context.WriteLine(
+            $"run-owned-returned={child.Marked("run-owned-returned")}, "
+                + $"host-drained={child.Marked("host-drained")}, "
+                + $"host-undrained={child.Marked("host-undrained")}"
+        );
         context.AddResultFile(Path.Combine(child.DirectoryPath, "result.json"));
         RequireMarkers(
             child,
