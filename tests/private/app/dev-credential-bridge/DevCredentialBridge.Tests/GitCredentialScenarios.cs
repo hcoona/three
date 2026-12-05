@@ -66,9 +66,21 @@ public sealed class GitCredentialScenarios
                     "--interaction", "non-interactive-only", "--timeout-seconds", "30",
                     "--cancel-on-stdin-close", "--telemetry", "off",
                 },
-                EntraProcess.CreateStartInfo(executable, binding).ArgumentList.ToArray()
+                EntraProcess.CreateStartInfo(
+                    executable,
+                    binding,
+                    allowInteraction: false
+                ).ArgumentList.ToArray()
             );
-            return Task.FromResult(EntraProtocol.ReadResult(0, Success(binding), binding, Now));
+            return Task.FromResult(
+                EntraProtocol.ReadResult(
+                    0,
+                    Success(binding),
+                    binding,
+                    allowInteraction: false,
+                    Now
+                )
+            );
         });
 
         Assert.AreEqual(0, result.Exit);
@@ -87,7 +99,15 @@ public sealed class GitCredentialScenarios
         {
             Assert.AreEqual(AliceEmail, binding.AccountEmail);
             Assert.AreEqual(AliceTenant, binding.TenantId);
-            return Task.FromResult(EntraProtocol.ReadResult(0, Success(binding), binding, Now));
+            return Task.FromResult(
+                EntraProtocol.ReadResult(
+                    0,
+                    Success(binding),
+                    binding,
+                    allowInteraction: false,
+                    Now
+                )
+            );
         });
 
         Assert.Contains($"credential={SyntheticToken}\n", result.StandardOutput);
@@ -161,7 +181,7 @@ public sealed class GitCredentialScenarios
                 _ => Success(binding),
             };
             return Task.FromResult(EntraProtocol.ReadResult(
-                variation == "wrong-exit" ? 2 : 0, payload, binding, Now
+                variation == "wrong-exit" ? 2 : 0, payload, binding, allowInteraction: false, Now
             ));
         });
 
@@ -181,7 +201,7 @@ public sealed class GitCredentialScenarios
             const string reply =
                 """{"protocol":1,"outcome":"interaction_required","reason":"synthetic_marker"}""";
             return Task.FromResult(EntraProtocol.ReadResult(
-                1, Encoding.UTF8.GetBytes(reply + "\n"), binding, Now
+                1, Encoding.UTF8.GetBytes(reply + "\n"), binding, allowInteraction: false, Now
             ));
         });
 
@@ -199,7 +219,15 @@ public sealed class GitCredentialScenarios
         {
             Assert.AreEqual(cancellation.Token, token);
             cancellation.Cancel();
-            return Task.FromResult(EntraProtocol.ReadResult(0, Success(binding), binding, Now));
+            return Task.FromResult(
+                EntraProtocol.ReadResult(
+                    0,
+                    Success(binding),
+                    binding,
+                    allowInteraction: false,
+                    Now
+                )
+            );
         }, cancellationToken: cancellation.Token);
 
         Assert.AreEqual(0, result.Exit);
@@ -239,7 +267,7 @@ public sealed class GitCredentialScenarios
 
     private static Task<EntraResult> UnexpectedProviderCall(
         string executable,
-        EntraBinding binding,
+        EntraIdentity binding,
         CancellationToken token
     ) =>
         throw new AssertFailedException("The provider must not be launched.");
@@ -247,7 +275,7 @@ public sealed class GitCredentialScenarios
     private static async Task<(int Exit, string StandardOutput, string StandardError)> RunAsync(
         string operation,
         string input,
-        Func<string, EntraBinding, CancellationToken, Task<EntraResult>> acquire,
+        Func<string, EntraIdentity, CancellationToken, Task<EntraResult>> acquire,
         Func<BridgeConfiguration>? load = null,
         CancellationToken cancellationToken = default
     )
@@ -273,7 +301,7 @@ public sealed class GitCredentialScenarios
         + "\r\n";
 
     private static byte[] Success(
-        EntraBinding binding,
+        EntraIdentity binding,
         string? account = null,
         Guid? tenant = null,
         string? expires = null,

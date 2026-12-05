@@ -1,0 +1,69 @@
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace DevCredentialBridge.Tests;
+
+[TestClass]
+public sealed class EntraProcessPolicyScenarios
+{
+    private static readonly EntraIdentity Identity = new(
+        "dev@example.test",
+        new("11111111-2222-3333-4444-555555555555"),
+        @"C:\Example Profiles\client.json"
+    );
+
+    [TestMethod]
+    [DataRow(false, "non-interactive-only", "30")]
+    [DataRow(true, "interactive-if-needed", "120")]
+    public void ChildInteractionModeFollowsCallerPermission(
+        bool allowInteraction, string mode, string timeoutSeconds
+    )
+    {
+        string[] arguments = EntraProcess
+            .CreateStartInfo("azureauth-unofficial.exe", Identity, allowInteraction)
+            .ArgumentList.ToArray();
+
+        CollectionAssert.AreEqual(new[]
+        {
+            "authenticate", "--protocol", "1", "--profile", Identity.ProfilePath,
+            "--account-email", Identity.AccountEmail, "--tenant", Identity.TenantId.ToString("D"),
+            "--scope", EntraProtocol.AzureDevOpsScope, "--interaction", mode,
+            "--timeout-seconds", timeoutSeconds, "--cancel-on-stdin-close", "--telemetry", "off",
+        }, arguments);
+    }
+
+    [TestMethod]
+    [DataRow(false, "silent", "success")]
+    [DataRow(true, "silent", "success")]
+    [DataRow(false, "interactive", "invalid_result")]
+    [DataRow(true, "interactive", "success")]
+    [DataRow(true, "unspecified", "invalid_result")]
+    public void ResultInteractionMustBeRecognizedAndPermitted(
+        bool allowInteraction, string interaction, string outcome
+    )
+    {
+        const string token = "synthetic-A+B_token";
+        var now = new DateTimeOffset(2026, 12, 5, 1, 0, 0, TimeSpan.Zero);
+        byte[] frame = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
+        {
+            protocol = 1,
+            outcome = "success",
+            accessToken = token,
+            tokenType = "Bearer",
+            expiresOn = now.AddMinutes(10),
+            accountEmail = Identity.AccountEmail,
+            tenantId = Identity.TenantId,
+            authority = $"https://login.microsoftonline.com/{Identity.TenantId:D}",
+            scopes = new[] { EntraProtocol.AzureDevOpsScope },
+            mechanism = "wam",
+            interaction,
+            warnings = Array.Empty<string>(),
+        }) + "\n");
+
+        EntraResult result = EntraProtocol.ReadResult(0, frame, Identity, allowInteraction, now);
+
+        Assert.AreEqual(outcome, result.Outcome);
+        Assert.AreEqual(outcome == "success" ? token : null, result.AccessToken);
+    }
+}

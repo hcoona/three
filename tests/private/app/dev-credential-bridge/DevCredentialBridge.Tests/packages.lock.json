@@ -142,8 +142,14 @@
         "resolved": "4.5.3",
         "contentHash": "2d9suQBg9VeZ9pAStOXLz6l7Co9olPnrb6PpMBadiOZ6ggQpDkKxYXV1Z86Z/7xRij/3/QnzmBEUJ5YgtR6WeQ=="
       },
-      "git-credential-devcred-bridge": {
+      "devcredentialbridge.core": {
         "type": "Project"
+      },
+      "git-credential-devcred-bridge": {
+        "type": "Project",
+        "dependencies": {
+          "DevCredentialBridge.Core": "[1.0.0, )"
+        }
       },
       "System.IO.Hashing": {
         "type": "CentralTransitive",

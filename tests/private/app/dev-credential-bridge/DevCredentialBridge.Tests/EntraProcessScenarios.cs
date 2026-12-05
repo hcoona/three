@@ -107,9 +107,11 @@ public sealed class EntraProcessScenarios(TestContext testContext)
         // reads or writes a profile file here.
         var binding = new EntraBinding(
             "example-team",
-            EntraProcessChild.Account,
-            EntraProcessChild.Tenant,
-            Path.Combine(Path.GetTempPath(), "Synthetic Entra profiles", pipeName + ".json")
+            new(
+                EntraProcessChild.Account,
+                EntraProcessChild.Tenant,
+                Path.Combine(Path.GetTempPath(), "Synthetic Entra profiles", pipeName + ".json")
+            )
         );
         var configuration = new BridgeConfiguration(executable, [binding]);
         EntraResult? providerResult = null;
@@ -117,7 +119,13 @@ public sealed class EntraProcessScenarios(TestContext testContext)
             () => configuration,
             async (path, target, token) =>
             {
-                providerResult = await EntraProcess.AcquireAsync(path, target, token);
+                providerResult = await EntraProcess.AcquireAsync(
+                    path,
+                    target,
+                    allowInteraction: false,
+                    requestRenewal: false,
+                    token
+                );
                 return providerResult;
             }
         );

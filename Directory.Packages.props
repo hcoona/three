@@ -72,7 +72,7 @@
     <PackageVersion Include="OpenMcdf" Version="3.4.0" />
     <PackageVersion Include="System.Net.Http" Version="4.3.4" />
     <PackageVersion Include="System.Private.Uri" Version="4.3.2" />
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Platform' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Cli' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Platform.Tests' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Cli.Tests'" />
+    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Platform' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Cli' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Platform.Tests' or '$(MSBuildProjectName)' == 'Hcoona.AzureAuth.CredProvider.Cli.Tests' or '$(MSBuildProjectName)' == 'CredentialProvider.DevCredentialBridge' or '$(MSBuildProjectName)' == 'CredentialProvider.DevCredentialBridge.Tests'" />
   </ItemGroup>
 
   <ItemGroup Label="Tools">

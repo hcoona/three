@@ -1,0 +1,49 @@
+namespace DevCredentialBridge;
+
+internal static class AzureArtifactsSource
+{
+    private const string Prefix = "https://pkgs.dev.azure.com/";
+
+    internal static string? ReadKey(Uri source)
+    {
+        if (!source.IsAbsoluteUri
+            || !source.OriginalString.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // Validate the original segments before Uri can compress dot segments,
+        // resolve an alternate authority, or normalize any escapes.
+        string[] segments = source.OriginalString[Prefix.Length..].Split('/');
+        bool valid = segments switch
+        {
+            [var organization, "_packaging", var feed, "nuget", "v3", "index.json"] =>
+                IsOrganization(organization) && IsSafeSegment(feed),
+            [var organization, var project, "_packaging", var feed, "nuget", "v3", "index.json"] =>
+                IsOrganization(organization) && IsSafeSegment(project) && IsSafeSegment(feed),
+            _ => false,
+        };
+
+        // UriEscaped folds unreserved escapes and normalizes UTF-8. It preserves
+        // the spelling of escaped reserved punctuation such as a parenthesis.
+        return valid ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped) : null;
+    }
+
+    private static bool IsOrganization(string value) =>
+        BridgeConfiguration.IsOrganization(value)
+        && char.IsAsciiLetterOrDigit(value[0])
+        && char.IsAsciiLetterOrDigit(value[^1]);
+
+    private static bool IsSafeSegment(string segment)
+    {
+        string decoded = Uri.UnescapeDataString(segment);
+        return !segment.Any(char.IsWhiteSpace)
+            && decoded is not ("" or "." or "..")
+            && !decoded.StartsWith(' ')
+            && !decoded.EndsWith(' ')
+            && !decoded.Any(static character =>
+                char.IsControl(character)
+                || (char.IsWhiteSpace(character) && character != ' ')
+                || ":/?#[]@$&'*+,;=\\%".Contains(character));
+    }
+}
