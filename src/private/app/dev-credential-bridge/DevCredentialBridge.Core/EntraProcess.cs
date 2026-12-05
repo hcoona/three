@@ -1,24 +1,39 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace DevCredentialBridge;
 
 internal static class EntraProcess
 {
     private const int MaxCapturedBytes = 64 * 1024;
-    private static readonly TimeSpan OuterTimeout = TimeSpan.FromSeconds(35);
+    private const int SilentTimeoutSeconds = 30;
+    private const int InteractiveTimeoutSeconds = 120;
+    private const int OuterMarginSeconds = 5;
     private static readonly TimeSpan CleanupTimeout = TimeSpan.FromSeconds(2);
 
     internal static async Task<EntraResult> AcquireAsync(
         string executable,
-        EntraBinding binding,
+        EntraIdentity identity,
+        bool allowInteraction,
+        bool requestRenewal,
         CancellationToken cancellationToken
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (requestRenewal)
+        {
+            return new("mechanism_unavailable");
+        }
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(OuterTimeout);
-        using var process = new Process { StartInfo = CreateStartInfo(executable, binding) };
+        deadline.CancelAfter(
+            TimeSpan.FromSeconds(RequestTimeoutSeconds(allowInteraction) + OuterMarginSeconds)
+        );
+        using var process = new Process
+        {
+            StartInfo = CreateStartInfo(executable, identity, allowInteraction),
+        };
 
         try
         {
@@ -44,7 +59,8 @@ internal static class EntraProcess
             return EntraProtocol.ReadResult(
                 process.ExitCode,
                 await stdout.ConfigureAwait(false),
-                binding,
+                identity,
+                allowInteraction,
                 DateTimeOffset.UtcNow
             );
         }
@@ -63,7 +79,11 @@ internal static class EntraProcess
         }
     }
 
-    internal static ProcessStartInfo CreateStartInfo(string executable, EntraBinding binding)
+    internal static ProcessStartInfo CreateStartInfo(
+        string executable,
+        EntraIdentity identity,
+        bool allowInteraction
+    )
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -77,10 +97,13 @@ internal static class EntraProcess
 
         foreach (string argument in new string[]
         {
-            "authenticate", "--protocol", "1", "--profile", binding.ProfilePath,
-            "--account-email", binding.AccountEmail, "--tenant", binding.TenantId.ToString("D"),
-            "--scope", EntraProtocol.AzureDevOpsScope, "--interaction", "non-interactive-only",
-            "--timeout-seconds", "30", "--cancel-on-stdin-close", "--telemetry", "off",
+            "authenticate", "--protocol", "1", "--profile", identity.ProfilePath,
+            "--account-email", identity.AccountEmail, "--tenant", identity.TenantId.ToString("D"),
+            "--scope", EntraProtocol.AzureDevOpsScope, "--interaction",
+            allowInteraction ? "interactive-if-needed" : "non-interactive-only",
+            "--timeout-seconds",
+            RequestTimeoutSeconds(allowInteraction).ToString(CultureInfo.InvariantCulture),
+            "--cancel-on-stdin-close", "--telemetry", "off",
         })
         {
             start.ArgumentList.Add(argument);
@@ -88,6 +111,9 @@ internal static class EntraProcess
 
         return start;
     }
+
+    private static int RequestTimeoutSeconds(bool allowInteraction) =>
+        allowInteraction ? InteractiveTimeoutSeconds : SilentTimeoutSeconds;
 
     private static async Task<byte[]> ReadBoundedAsync(
         Stream stream,

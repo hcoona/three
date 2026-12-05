@@ -31,7 +31,8 @@ internal static class EntraProtocol
     internal static EntraResult ReadResult(
         int exitCode,
         ReadOnlyMemory<byte> output,
-        EntraBinding binding,
+        EntraIdentity identity,
+        bool allowInteraction,
         DateTimeOffset now
     )
     {
@@ -76,9 +77,14 @@ internal static class EntraProtocol
             return outcome == "success"
                 && IsBearer(token)
                 && StringComparer.OrdinalIgnoreCase.Equals(
-                    BridgeConfiguration.ReadString(result, "tokenType"), "Bearer")
-                && MatchesBinding(result, binding)
-                && BridgeConfiguration.ReadString(result, "interaction") == "silent"
+                    BridgeConfiguration.ReadString(result, "tokenType"),
+                    "Bearer"
+                )
+                && MatchesIdentity(result, identity)
+                && IsAllowedInteraction(
+                    BridgeConfiguration.ReadString(result, "interaction"),
+                    allowInteraction
+                )
                 && BridgeConfiguration.ReadString(result, "mechanism") == "wam"
                 && IsUnexpired(result, now)
                 && HasValidMetadata(result)
@@ -92,13 +98,13 @@ internal static class EntraProtocol
         }
     }
 
-    private static bool MatchesBinding(JsonElement result, EntraBinding binding)
+    private static bool MatchesIdentity(JsonElement result, EntraIdentity identity)
     {
         const string authorityPrefix = "https://login.microsoftonline.com/";
-        string tenant = binding.TenantId.ToString("D");
+        string tenant = identity.TenantId.ToString("D");
         string? authority = BridgeConfiguration.ReadString(result, "authority");
         return StringComparer.OrdinalIgnoreCase.Equals(
-                BridgeConfiguration.ReadString(result, "accountEmail"), binding.AccountEmail)
+                BridgeConfiguration.ReadString(result, "accountEmail"), identity.AccountEmail)
             && StringComparer.OrdinalIgnoreCase.Equals(
                 BridgeConfiguration.ReadString(result, "tenantId"), tenant)
             && authority is not null
@@ -106,6 +112,9 @@ internal static class EntraProtocol
             && authority.AsSpan(authorityPrefix.Length)
                 .Equals(tenant, StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsAllowedInteraction(string? interaction, bool allowInteraction) =>
+        interaction == "silent" || (allowInteraction && interaction == "interactive");
 
     private static bool IsUnexpired(JsonElement result, DateTimeOffset now) =>
         result.TryGetProperty("expiresOn", out JsonElement expiry)

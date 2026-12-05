@@ -135,6 +135,19 @@ model=src/private/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$model/GitEntraRequest.cfg" "$model/GitEntraChecks.tla"
 ```
 
+Keep `GitEntraChecks.tla` as the module and substitute each configuration
+below for `GitEntraRequest.cfg`. TLC exits 0 on the normal model. An expected
+violation exits 12 for an invariant or 13 for an action property.
+
+| Configuration                          | Expected result                                                                                       |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| GitEntraRequest.cfg                    | Both refinements and the Git delivery checks hold.                                                    |
+| GitWithoutCapabilityCounterexample.cfg | A call without the Git capability violates `CapabilityBeforeCall`.                                    |
+| GitWrongExitCounterexample.cfg         | Delivering after an unconfirmed exit violates `CompleteSuccessBeforeReply`.                           |
+| GitUnsafeBearerCounterexample.cfg      | Delivering an unsuitable token violates `BearerFieldIsSafe`.                                          |
+| GitNonEphemeralCounterexample.cfg      | Returning a persistable credential violates `EphemeralOnly`.                                          |
+| GitSecondAccountWitness.cfg            | The unmodified model reaches delivery to the second account, falsifying `SecondAccountNeverReceives`. |
+
 These checks cover finite modeled safety. Credential-free contract scenarios
 exercise helper behavior and process parsing. A Windows smoke check uses an
 isolated Git for Windows configuration and a synthetic Protocol 1 executable.

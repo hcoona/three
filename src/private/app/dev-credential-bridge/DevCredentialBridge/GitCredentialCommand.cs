@@ -5,7 +5,7 @@ namespace DevCredentialBridge;
 
 internal sealed class GitCredentialCommand(
     Func<BridgeConfiguration> loadConfiguration,
-    Func<string, EntraBinding, CancellationToken, Task<EntraResult>> acquire
+    Func<string, EntraIdentity, CancellationToken, Task<EntraResult>> acquire
 )
 {
     internal async Task<int> RunAsync(
@@ -56,7 +56,7 @@ internal sealed class GitCredentialCommand(
             }
 
             EntraResult result = await acquire(
-                configuration.EntraExecutable, bindings[0], cancellationToken
+                configuration.EntraExecutable, bindings[0].Identity, cancellationToken
             ).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
 

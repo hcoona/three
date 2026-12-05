@@ -38,6 +38,9 @@
         "resolved": "11.0.100",
         "contentHash": "7BbbX7EWxjEEU1Evc5hPF7aoncC/qq0avTgyUQN7fXXexWbfy4PgDFd35U90wdomwBGkn1zaYTW7kdwxiVdtnQ=="
       },
+      "devcredentialbridge.core": {
+        "type": "Project"
+      },
       "System.IO.Hashing": {
         "type": "CentralTransitive",
         "requested": "[11.0.0, )",
