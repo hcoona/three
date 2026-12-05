@@ -191,7 +191,7 @@ internal sealed class OwnedProcessChild(string scenario)
                     );
                 ProcessChild.Mark("ui-thread-exited");
             }
-            if (scenario is "host-success" or "host-create-failure")
+            if (scenario == "host-create-failure")
                 host!.Completion.WaitAsync(Limit).GetAwaiter().GetResult();
             ProcessChild.Mark("before-commit");
         }

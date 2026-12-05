@@ -9,15 +9,19 @@ namespace Authentication.Windows.Scenarios;
 // broker, token-cache or external UI operation occurs.
 [TestClass]
 [DoNotParallelize]
-public sealed class OwnedProcessScenarios
+public sealed class OwnedProcessScenarios(TestContext context)
 {
     [TestMethod]
     public async Task NormalOwnedClosurePreservesSuccessAndDrains()
     {
         using var child = new ProcessFixture("host-success");
         await child.FinishAsync();
+        context.AddResultFile(Path.Combine(child.DirectoryPath, "result.json"));
         RequireMarkers(
             child,
+            "provider-created",
+            "ui-thread-started",
+            "hidden-parent-created",
             "provider-ready",
             "candidate-returned",
             "host-closing",
