@@ -29,6 +29,33 @@ internal static class AzureArtifactsSource
         return valid ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped) : null;
     }
 
+    internal static string? ReadPythonKey(Uri source)
+    {
+        if (!source.IsAbsoluteUri
+            || !source.OriginalString.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // One trailing slash is optional. The install and upload paths remain distinct.
+        var path = source.OriginalString.AsSpan(Prefix.Length);
+        if (path.EndsWith("/", StringComparison.Ordinal))
+        {
+            path = path[..^1];
+        }
+
+        bool valid = path.ToString().Split('/') switch
+        {
+            [var organization, "_packaging", var feed, "pypi", "simple" or "upload"] =>
+                IsOrganization(organization) && IsSafeFeed(feed),
+            [var organization, var project, "_packaging", var feed, "pypi", "simple" or "upload"] =>
+                IsOrganization(organization) && IsSafeSegment(project) && IsSafeFeed(feed),
+            _ => false,
+        };
+
+        return valid ? source.GetComponents(UriComponents.Path, UriFormat.UriEscaped).TrimEnd('/') : null;
+    }
+
     private static bool IsOrganization(string value) =>
         BridgeConfiguration.IsOrganization(value)
         && char.IsAsciiLetterOrDigit(value[0])

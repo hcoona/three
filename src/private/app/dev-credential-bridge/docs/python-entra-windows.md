@@ -1,0 +1,103 @@
+# Windows Python package authentication
+
+The Windows x64 keyring helper obtains an Azure DevOps access token from the
+Unofficial Entra CLI. A binding names the full Azure Artifacts Python index
+or upload URL, account, tenant and Client Profile. The helper uses a unique
+matching binding and returns the access token as the HTTP Basic password.
+The transport username is `EntraToken`. The account email comes from the
+operator's binding.
+
+The `pypi/simple/` index and `pypi/upload/` repository require separate
+bindings. A hostname alone supplies no credential. The Python keyring
+requests carry no permission to open a login dialog. The helper always
+requests silent acquisition. A developer can sign in separately with the
+chosen Entra CLI and Client Profile.
+
+## Select an index for pip and uv
+
+Extract the Windows bundle and put its `Keyring` directory first on the
+PATH of the PowerShell session running pip or uv. Ensure the selected
+`keyring.exe` belongs to the bundle. Use the Bridge's usual local configuration
+or set `DEV_CREDENTIAL_BRIDGE_CONFIG` to a fully qualified config file path
+for the session. Add a `pythonBindings` array to the Bridge config.
+
+```json
+{
+    "version": 1,
+    "entraExecutable": "C:\\Tools\\Entra CLI\\azureauth-unofficial.exe",
+    "bindings": [],
+    "pythonBindings": [
+        {
+            "source": "https://pkgs.dev.azure.com/example-team/_packaging/dev/pypi/simple/",
+            "accountEmail": "developer@example.test",
+            "tenantId": "11111111-2222-3333-4444-555555555555",
+            "profile": "C:\\Tools\\Entra CLI\\profiles\\developer.json"
+        }
+    ]
+}
+```
+
+If the same endpoint has multiple bound identities, set
+`DEV_CREDENTIAL_BRIDGE_PYTHON_ACCOUNT` to the selected email. Activate the
+target Python virtual environment. Set only the nonsecret transport username
+in the index URL for uv.
+
+```powershell
+$bundle = 'C:\Tools\DevCredentialBridge'
+$env:PATH = "$bundle\Keyring;$env:PATH"
+$index = 'https://pkgs.dev.azure.com/example-team/_packaging/dev/pypi/simple/'
+$uvIndex = 'https://EntraToken@pkgs.dev.azure.com/example-team/_packaging/dev/pypi/simple/'
+python -m pip install --no-input --keyring-provider subprocess --index-url $index Sample.Package
+uv pip install --keyring-provider subprocess --index-url $uvIndex Sample.Package
+```
+
+pip 26.3 requests a JSON username and password. uv 0.13.10 uses the password
+form with a username. Both can attempt a host-only lookup after an exact-URI
+miss. Those lookups receive no credential. The clients can keep credentials
+for a network location during a command. Use a fresh invocation with trusted
+effective sources and the intended identity when sources on the same host
+require different accounts. A match in the helper describes a lookup that
+actually reached the helper.
+[pip authentication source](https://github.com/pypa/pip/blob/26.3/src/pip/_internal/network/auth.py)
+and [uv authentication](https://docs.astral.sh/uv/concepts/authentication/http/).
+
+## Select an upload repository for Twine
+
+Add a separate `pythonBindings` entry for the exact Azure Artifacts upload
+URL and a publishing account. Activate the bundle's Python backend in the
+environment that runs Twine. The backend sends lookups to the same native
+helper. Twine uses the credential to authenticate its upload. Azure
+Artifacts decides whether the account has publishing permission.
+
+```powershell
+$env:PYTHONPATH = Join-Path $bundle 'Python'
+$env:PYTHON_KEYRING_BACKEND = 'dev_credential_bridge_keyring.BridgeKeyring'
+$env:DEV_CREDENTIAL_BRIDGE_KEYRING_EXE = Join-Path $bundle 'Keyring\keyring.exe'
+$upload = 'https://pkgs.dev.azure.com/example-team/_packaging/dev/pypi/upload/'
+python -m twine upload --non-interactive --username EntraToken --repository-url $upload .\dist\sample.whl
+```
+
+Use a fresh session and an upload endpoint designated for testing when
+verifying the Bridge against Azure Artifacts. The noninteractive option also
+prevents Twine from prompting for a password if the helper declines.
+[Twine credential configuration](https://twine.readthedocs.io/en/stable/#twine-upload).
+
+## Model and evidence
+
+[PythonEntraRequest](models/PythonEntraRequest.tla) refines the Bridge provider
+and public contracts. The normalized service selects the index or upload
+operation. The optional HTTP username and operator account selector are
+separate inputs. Material from a provider frame remains pending until the
+complete response, process exit, tenant, account and silent mode agree with
+the selected call. The result contains a credential only for the selected
+route. Byte-level parsing, subprocess formatting and client state need
+runtime checks.
+
+The normal TLC configuration exhausts 472 states. The host-only binding and
+failed-exit alternatives violate their checks. The publish witness reaches a
+silent delivery for the separately selected upload binding. Twine 7.0.0 used
+the Python module in a loopback upload with a simulated helper. The receiver
+verified the Basic credential and wheel bytes.
+
+Azure Artifacts service acceptance of the direct Entra token for both the
+Python index and upload is a separate check.

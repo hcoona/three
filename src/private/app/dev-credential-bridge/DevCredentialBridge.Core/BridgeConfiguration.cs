@@ -14,7 +14,9 @@ internal sealed record BridgeConfiguration(
 {
     private const int MaxConfigurationBytes = 64 * 1024;
 
-    private IReadOnlyList<NuGetBinding> NuGetBindings { get; init; } = [];
+    private IReadOnlyList<ArtifactBinding> NuGetBindings { get; init; } = [];
+
+    private IReadOnlyList<ArtifactBinding> PythonBindings { get; init; } = [];
 
     internal static string DefaultPath
     {
@@ -45,15 +47,25 @@ internal sealed record BridgeConfiguration(
         return Parse(bytes.AsMemory(0, count));
     }
 
-    internal EntraIdentity? SelectNuGetBinding(Uri source, string? accountEmail)
+    internal EntraIdentity? SelectNuGetBinding(Uri source, string? accountEmail) =>
+        SelectArtifactBinding(NuGetBindings, AzureArtifactsSource.ReadKey(source), accountEmail);
+
+    internal EntraIdentity? SelectPythonBinding(string sourceKey, string? accountEmail) =>
+        SelectArtifactBinding(PythonBindings, sourceKey, accountEmail);
+
+    private static EntraIdentity? SelectArtifactBinding(
+        IReadOnlyList<ArtifactBinding> bindings,
+        string? sourceKey,
+        string? accountEmail
+    )
     {
-        if (AzureArtifactsSource.ReadKey(source) is not { } sourceKey)
+        if (sourceKey is null)
         {
             return null;
         }
 
         EntraIdentity? match = null;
-        foreach (NuGetBinding binding in NuGetBindings)
+        foreach (ArtifactBinding binding in bindings)
         {
             if (!StringComparer.Ordinal.Equals(binding.SourceKey, sourceKey)
                 || (accountEmail is not null
@@ -101,24 +113,32 @@ internal sealed record BridgeConfiguration(
         }
 
         bool hasNuGetBindings = root.TryGetProperty("nugetBindings", out JsonElement nugetBindings);
-        if (!(hasNuGetBindings
-                ? HasExactKeys(root, "version", "entraExecutable", "bindings", "nugetBindings")
-                : HasExactKeys(root, "version", "entraExecutable", "bindings"))
-            || root.GetProperty("version").ValueKind != JsonValueKind.Number
-            || !root.GetProperty("version").TryGetInt32(out int version)
+        bool hasPythonBindings = root.TryGetProperty("pythonBindings", out JsonElement pythonBindings);
+        int expectedKeys = 3 + (hasNuGetBindings ? 1 : 0) + (hasPythonBindings ? 1 : 0);
+        if (root.EnumerateObject().Count() != expectedKeys
+            || !root.TryGetProperty("version", out JsonElement versionValue)
+            || versionValue.ValueKind != JsonValueKind.Number
+            || !versionValue.TryGetInt32(out int version)
             || version != 1
             || ReadString(root, "entraExecutable") is not { } executable
             || !IsWindowsPath(executable)
             || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            || root.GetProperty("bindings").ValueKind != JsonValueKind.Array
-            || (hasNuGetBindings && nugetBindings.ValueKind != JsonValueKind.Array))
+            || !root.TryGetProperty("bindings", out JsonElement gitBindings)
+            || gitBindings.ValueKind != JsonValueKind.Array
+            || (hasNuGetBindings && nugetBindings.ValueKind != JsonValueKind.Array)
+            || (hasPythonBindings && pythonBindings.ValueKind != JsonValueKind.Array))
         {
             throw new InvalidDataException();
         }
 
-        return new(executable, ReadGitBindings(root.GetProperty("bindings")))
+        return new(executable, ReadGitBindings(gitBindings))
         {
-            NuGetBindings = hasNuGetBindings ? ReadNuGetBindings(nugetBindings) : [],
+            NuGetBindings = hasNuGetBindings
+                ? ReadArtifactBindings(nugetBindings, AzureArtifactsSource.ReadKey)
+                : [],
+            PythonBindings = hasPythonBindings
+                ? ReadArtifactBindings(pythonBindings, AzureArtifactsSource.ReadPythonKey)
+                : [],
         };
     }
 
@@ -151,14 +171,17 @@ internal sealed record BridgeConfiguration(
         return bindings;
     }
 
-    private static List<NuGetBinding> ReadNuGetBindings(JsonElement entries)
+    private static List<ArtifactBinding> ReadArtifactBindings(
+        JsonElement entries,
+        Func<Uri, string?> readKey
+    )
     {
-        var bindings = new List<NuGetBinding>();
+        var bindings = new List<ArtifactBinding>();
         foreach (JsonElement entry in entries.EnumerateArray())
         {
             if (!HasExactKeys(entry, "source", "accountEmail", "tenantId", "profile")
                 || !Uri.TryCreate(ReadString(entry, "source"), UriKind.Absolute, out Uri? source)
-                || AzureArtifactsSource.ReadKey(source) is not { } sourceKey)
+                || readKey(source) is not { } sourceKey)
             {
                 throw new InvalidDataException();
             }
@@ -228,5 +251,5 @@ internal sealed record BridgeConfiguration(
         && value.EnumerateObject().Count() == keys.Length
         && keys.All(key => value.TryGetProperty(key, out _));
 
-    private sealed record NuGetBinding(string SourceKey, EntraIdentity Identity);
+    private sealed record ArtifactBinding(string SourceKey, EntraIdentity Identity);
 }
