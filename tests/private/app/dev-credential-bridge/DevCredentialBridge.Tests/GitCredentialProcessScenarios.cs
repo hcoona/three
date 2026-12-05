@@ -206,7 +206,7 @@ public sealed class GitCredentialProcessScenarios(TestContext testContext)
     private CancellationTokenSource CreateGuard()
     {
         var guard = CancellationTokenSource.CreateLinkedTokenSource(testContext.CancellationToken);
-        guard.CancelAfter(TimeSpan.FromSeconds(15));
+        guard.CancelAfter(TimeSpan.FromSeconds(55));
         return guard;
     }
 

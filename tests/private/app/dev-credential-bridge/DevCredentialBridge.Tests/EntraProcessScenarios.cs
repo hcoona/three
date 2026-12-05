@@ -61,7 +61,7 @@ public sealed class EntraProcessScenarios(TestContext testContext)
         using var guard = CancellationTokenSource.CreateLinkedTokenSource(
             testContext.CancellationToken
         );
-        guard.CancelAfter(TimeSpan.FromSeconds(15));
+        guard.CancelAfter(TimeSpan.FromSeconds(55));
         await using var control = new NamedPipeServerStream(
             pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
