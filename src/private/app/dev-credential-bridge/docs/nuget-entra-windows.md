@@ -7,10 +7,30 @@ service index** to an account, tenant and Client Profile. The NuGet protocol
 identifies a source but has no field for the command, package or account. A
 binding therefore permits the plugin to provide credentials to that source
 whenever NuGet requests them. The issued token targets the Azure DevOps resource.
-The plugin's feed selection limits where it supplies credentials to NuGet.
+The plugin checks the source when NuGet calls it. NuGet can subsequently reuse
+the returned credential for other feeds on the same host.
 Azure Artifacts enforces the account's read or publish permissions at the service.
 This journey covers local restore. The same binding applies during another
 NuGet command against that feed.
+
+## One feed per restore process
+
+NuGet 8 caches a successful credential by scheme and server. A challenge from
+another feed on `https://pkgs.dev.azure.com` can use that credential before
+the plugin sees the second feed. This also applies across organizations on
+that host. Azure Artifacts may accept the first account or reject it. Binding
+the second feed, omitting its binding, or selecting an account in the
+environment cannot control an HTTP request that bypasses the plugin.
+[NuGet credential cache](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Credentials/CredentialService.cs#L160-L188)
+and [HTTP authentication](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/HttpSource/HttpSourceAuthenticationHandler.cs#L215-L228).
+
+For per-feed authorization with the native client, use a fresh restore process
+whose effective sources include only the intended feed on this authority.
+The operator must trust the project's restore settings and the selected feed's
+service index. Run other Azure feeds in separate processes. Projects that
+require two such feeds in one restore fall outside this operating condition.
+The plugin protocol has no field for the full effective source set and cannot
+check that condition for the operator.
 
 The controlled restore uses Windows 11 x64 and .NET SDK 11.0.100. The plugin
 uses NuGet.Protocol 8.0.0. The SDK restores a synthetic package through a
@@ -40,7 +60,10 @@ NuGet passes the requested source, `IsNonInteractive`, `CanShowDialog` and
 a selector, the plugin calls the provider only when the source has exactly one
 binding. With a selector, the source and email must identify one binding.
 Unrecognized sources, ambiguous matches and unmatched selectors yield no
-credential. Git organization bindings confer no NuGet source access.
+credential. A request-specific decline uses `NotFound`, which lets NuGet
+consult the plugin for a later request. In noninteractive mode NuGet can
+log its own suggestion to enable interaction for that response. Git
+organization bindings confer no NuGet source access.
 [NuGet request fields](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/Plugins/Messages/GetAuthenticationCredentialsRequest.cs).
 
 | NuGet noninteractive | Can show a dialog | Entra CLI interaction                                  |
@@ -102,19 +125,23 @@ the spelling of the organization, optional project and feed across both files.
 The plugin requires the public HTTPS host, the standard path and a complete
 service-index URI. An adjacent feed needs its own binding.
 
-For a normal `dotnet` session, place the published plugin files under
-`%USERPROFILE%\.nuget\plugins\netcore\CredentialProvider.DevCredentialBridge\`.
-For a process-scoped setup with a custom publish location, select the managed
-plugin DLL explicitly in PowerShell. This setting also applies to scripts
-launched by that shell. Include any other required plugins in the path list
-when using explicit discovery.
+For a local restore, select the published managed plugin DLL in a fresh
+PowerShell session. Include any other required plugins when using explicit
+discovery. The environment applies to scripts launched by that shell. Global
+plugin discovery also makes it available to unrelated projects in future runs.
 [NuGet plugin discovery](https://learn.microsoft.com/en-us/nuget/reference/extensibility/nuget-cross-platform-plugins#plugin-installation-and-discovery).
 
 ```powershell
 $env:NUGET_NETCORE_PLUGIN_PATHS = 'C:\Tools\DevCredentialBridge\NuGet\CredentialProvider.DevCredentialBridge.dll'
 $env:DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT = 'developer@example.com'
-dotnet restore
+$feed = 'https://pkgs.dev.azure.com/example-team/sample-project/_packaging/dev/nuget/v3/index.json'
+dotnet restore --source $feed
 ```
+
+Plain `dotnet restore` works when the project's effective configuration already
+selects the intended feed alone on this host. The example's `--source` sets the
+package source for the trusted fixture. Review any additional restore or audit
+sources supplied by your project when applying the same condition.
 
 Use `dotnet restore --interactive` when a local sign-in dialog is acceptable.
 The Entra request has the CLI's normal 120-second budget when dialogs are
@@ -167,3 +194,30 @@ mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/
 The counterexample configurations replace one transition. The witness
 configurations check a deliberately negated reachable behavior of the original
 specification. Neither asserts that a real provider issued a particular token.
+
+### What NuGet can use after the plugin returns
+
+[NuGetHostSession](models/NuGetHostSession.tla) composes the successful plugin
+reply with the native client's in-process credential cache. It projects a reply
+to its selected identity. A fresh lookup can obtain that identity only for an
+authorized source. A cache hit can use it for any active source on the same
+scheme and server. The model tracks only material returned by this plugin and
+starts with an empty host cache. It abstracts away unrelated providers, token
+expiry, HTTP failures and the internal resources of the trusted service index.
+
+Run these configurations against the host module with the same TLC command.
+
+```sh
+models=src/private/app/dev-credential-bridge/docs/models
+mise run tla:tlc -- -workers 1 -config "$models/NuGetHostSession.cfg" "$models/NuGetHostSession.tla"
+```
+
+| Configuration              | Expected result for `AuthorizedUse`                                 |
+| -------------------------- | ------------------------------------------------------------------- |
+| NuGetHostSession           | Holds when a process uses one source on this host.                  |
+| NuGetHostDifferentAccounts | Fails when two active feeds bind different identities.              |
+| NuGetHostUnboundSibling    | Fails when a bound feed and an unbound sibling share the host.      |
+
+The two failures use the same state transitions as the passing configuration.
+Only the set of effective sources changes. This is a condition on the restore
+process and its trusted configuration. It is invisible to the plugin.
