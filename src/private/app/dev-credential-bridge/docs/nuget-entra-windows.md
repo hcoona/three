@@ -6,7 +6,12 @@ and `dotnet nuget push` with synthetic credentials. Live Azure Artifacts
 authorization with the Bridge's direct Entra token remains to be verified.
 
 The operator binds the **exact v3 service index** to an account, tenant and
-Client Profile. In the tested SDK, restore and push used the same
+Client Profile. Azure Artifacts sources can use `pkgs.dev.azure.com` or
+`<organization>.pkgs.visualstudio.com`. The hostname is part of the binding
+even when the same feed has both addresses. Copy the source URL used by NuGet
+into the binding. [Azure Artifacts source examples](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/nuget-authenticate-v1#restore-and-push-nuget-packages-within-your-organization)
+
+In the tested SDK, restore and push used the same
 source-authentication request. A binding lets the plugin provide credentials
 whenever NuGet requests them for that source.
 The plugin checks the source when NuGet calls it. NuGet can subsequently reuse
@@ -257,12 +262,13 @@ the wire. Actual UI behavior belongs to the downstream provider.
 The concrete call, pending material and result project to the shared
 [provider model](models/BridgeProvider.tla) and independently to the
 [public Bridge contract](models/BridgeContract.tla). The finite fixtures
-represent two bound feeds and an unbound sibling on the same host and
-organization, two configured accounts, an unmatched selector and both values
-of each NuGet flag. The model checks that a uniquely bound initial request or
-retry can start an acquisition. A local failure or cancellation can still end
-the request before the provider starts. Raw URI
-parsing, repeated requests in one plugin process, provider operation,
+represent two bound feeds and an unbound sibling on the same host, with a
+second address for one feed on the organization-specific host. They include
+two configured accounts, an unmatched selector and both values of each
+NuGet flag. The normal model exhausts 6,212 distinct states and checks that a
+uniquely bound initial request or retry can start an acquisition. A local
+failure or cancellation can still end the request before the provider starts.
+URI parsing, repeated requests in one plugin process, provider operation,
 Azure service acceptance and network transport need separate evidence.
 
 From the repository root, use the same module with each configuration.
@@ -276,13 +282,14 @@ mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | NuGetEntraRequest              | Both refinements and safe delivery hold. A uniquely bound initial request or retry can start a call. |
 | NuGetSourceCounterexample      | Host-wide routing can call a provider without a unique source binding.                               |
+| NuGetAuthorityCounterexample   | Erasing the authority can select a binding for the same feed's other address.                        |
 | NuGetInteractionCounterexample | Honoring only the dialog flag can grant UI to a noninteractive request.                              |
 | NuGetExitCounterexample        | A complete success-shaped frame can arrive with an unsuccessful process exit.                        |
 | NuGetBasicCounterexample       | A valid password can mistakenly be advertised for unrestricted authentication types.                 |
 | NuGetSecondAccountRetryWitness | An operator selecting the second account can receive a silent retry result.                          |
 | NuGetInteractionWitness        | A permitted interactive path can deliver an interactive result.                                      |
 
-Each of the four counterexample configurations uses `With` to allow one faulty
+Each of the five counterexample configurations uses `With` to allow one faulty
 alternative alongside `Next`. The two witness configurations keep `Spec` and
 ask TLC to check that each chosen behavior is unreachable. TLC finds a permitted
 second-account retry in one case and a permitted interactive result in the other.
