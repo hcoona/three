@@ -7,10 +7,13 @@ namespace DevCredentialBridge.Tests;
 public sealed class BridgeConfigurationScenarios
 {
     private const string Packaging = "https://pkgs.dev.azure.com/example/_packaging/";
-    private const string Source = Packaging + "Stable-Feed/nuget/v3/index.json";
+    private const string StableFeedIndex = "Stable-Feed/nuget/v3/index.json";
+    private const string Source = Packaging + StableFeedIndex;
     private const string ProjectSource =
         "https://pkgs.dev.azure.com/example/Build%20Tools/"
         + "_packaging/Stable-Feed/nuget/v3/index.json";
+    private const string LegacyPackaging = "https://example.pkgs.visualstudio.com/_packaging/";
+    private const string LegacySource = LegacyPackaging + StableFeedIndex;
     private const string Alice = "alice@example.test";
     private const string Bob = "bob@example.test";
     private const string AliceProfile = @"C:\Profiles\Alice Work.json";
@@ -55,6 +58,8 @@ public sealed class BridgeConfigurationScenarios
     [TestMethod]
     [DataRow(Packaging)]
     [DataRow("https://pkgs.dev.azure.com/example/Build%20Tools/_packaging/")]
+    [DataRow(LegacyPackaging)]
+    [DataRow("https://example.pkgs.visualstudio.com/Build%20Tools/_packaging/")]
     public void FeedViewRequiresItsOwnExactBinding(string prefix)
     {
         const string suffix = "/nuget/v3/index.json";
@@ -86,14 +91,24 @@ public sealed class BridgeConfigurationScenarios
     }
 
     [TestMethod]
-    public void SafeEscapesAndAuthorityCaseKeepTheExactFeedBinding()
+    [DataRow(
+        ProjectSource,
+        "HTTPS://PKGS.DEV.AZURE.COM/example/%42uild%20Tools/_packaging/"
+        + StableFeedIndex
+    )]
+    [DataRow(
+        "https://example.pkgs.visualstudio.com/Build%20Tools/_packaging/"
+        + StableFeedIndex,
+        "HTTPS://EXAMPLE.PKGS.VISUALSTUDIO.COM/%42uild%20Tools/_packaging/"
+        + StableFeedIndex
+    )]
+    public void SafeEscapesAndAuthorityCaseKeepTheExactFeedBinding(
+        string source, string escapedSource
+    )
     {
         BridgeConfiguration configuration = Config(
-            new Feed(ProjectSource, Alice, AliceTenant, AliceProfile)
+            new Feed(source, Alice, AliceTenant, AliceProfile)
         );
-        const string escapedSource =
-            "HTTPS://PKGS.DEV.AZURE.COM/example/%42uild%20Tools/"
-            + "_packaging/Stable-Feed/nuget/v3/index.json";
 
         Assert.AreEqual(
             new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
@@ -184,6 +199,25 @@ public sealed class BridgeConfigurationScenarios
         "https://pkgs.dev.azure.com/example@other/"
         + "_packaging/Stable-Feed@Release/nuget/v3/index.json"
     )]
+    [DataRow("http://example.pkgs.visualstudio.com/_packaging/Stable-Feed/nuget/v3/index.json")]
+    [DataRow("https://example.pkgs.visualstudio.com.evil.test/_packaging/" + StableFeedIndex)]
+    [DataRow("https://example.evil.pkgs.visualstudio.com/_packaging/" + StableFeedIndex)]
+    [DataRow(
+        "https://example.p\u212Ags.visualstudio.com/_packaging/" + StableFeedIndex,
+        DisplayName = "Unicode look-alike in the legacy DNS suffix"
+    )]
+    [DataRow("https://pkgs.visualstudio.com/_packaging/Stable-Feed/nuget/v3/index.json")]
+    [DataRow("https://example.pkgs.visualstudio.com./_packaging/Stable-Feed/nuget/v3/index.json")]
+    [DataRow("https://-example.pkgs.visualstudio.com/_packaging/Stable-Feed/nuget/v3/index.json")]
+    [DataRow("https://operator@example.pkgs.visualstudio.com/_packaging/" + StableFeedIndex)]
+    [DataRow("https://example.pkgs.visualstudio.com:443/_packaging/" + StableFeedIndex)]
+    [DataRow("https://example.pkgs.visualstudio.com:444/_packaging/" + StableFeedIndex)]
+    [DataRow(LegacySource + "?")]
+    [DataRow(LegacySource + "#")]
+    [DataRow("https://example.pkgs.visualstudio.com/%2e%2e/_packaging/" + StableFeedIndex)]
+    [DataRow("https://example.pkgs.visualstudio.com/project/extra/_packaging/" + StableFeedIndex)]
+    [DataRow(LegacyPackaging + "Stable%2FFeed/nuget/v3/index.json")]
+    [DataRow(LegacyPackaging + "Stable-Feed%40Release/nuget/v3/index.json")]
     public void InvalidServiceIndexIsRejectedInConfigurationAndRequests(string source)
     {
         Assert.ThrowsExactly<InvalidDataException>(() =>

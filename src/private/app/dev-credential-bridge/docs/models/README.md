@@ -65,6 +65,8 @@ reply to this provider specification.
 The [Windows NuGet journey](../nuget-entra-windows.md#checking-the-source-boundary)
 maps the requested feed, the operator's account selection, downstream interaction
 permission and the Basic credential response to the same provider and public contracts.
+The feed's authority remains part of the source even when another host exposes the
+same feed.
 Restore and same-organization push use this source-authentication projection.
 The target service separately authorizes the account's read or publish operation.
 The [NuGet host session](NuGetHostSession.tla) follows issued credentials across
