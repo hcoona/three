@@ -1275,3 +1275,254 @@ l1_converged_only=True)`, leaving groups with `0` unmasked elements
       permanently without reset or deletion alongside W1–W7 ledgers; `RUNS/w8-*`
       directories are retained unless explicitly deleted by the owner after
       closure.
+
+## W9 recognition and model evaluation protocol
+
+Under the active W9 Delivery Wave grant
+([PR #2298](https://github.com/hcoona/three/pull/2298) in
+[`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md)) and
+[OMR-REQ-034](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
+`sheet_music_omr` executes the local W9 (`#2281`–`#2284`, `#1499`) experiments
+on the repository owner's WSL2 RTX 4090 (`24 GiB`, `local_gpu_only`)
+workstation.
+
+The campaign prioritizes correct transcriptions and additional true errors
+found at the same review load. GPU time, wall time, and peak memory are
+reported separately and inform scheduling and deployment feasibility. The W9
+requirements and this protocol must be accepted on `main` before external
+fetches or private-input runs.
+
+1. **Preserved W1–W8 state, locked external models and `100 GB` download ledger:**
+    - Verify read-only by full `SHA-256` all `12` settled W1–W8 ledgers: the
+      `10` W1–W7 ledgers verified in W8 (with `w2-touch-log.jsonl` now frozen
+      across lines `1..8`, `SHA-256`
+      `f87b4bfaa1644bf36c6bf5b0723626d858a0567a87e9c4a6814a6eda62d3eab6`,
+      `2 / 5` cumulative pilot `TEST` touches spent), plus settled
+      `w8-download-ledger.json`
+      (`faf3c176c49208ae1e417773afbd5066fbeb5f3f389c9a2de6a9255f0a62b783`) and
+      settled `w8-run-ledger.jsonl`
+      (`31010cf715e034704405e725d6b43c9a9b7753ddef23257f9f7cc5c4b5d602d8`, `78`
+      lines), alongside `w6-crops-50k/summary.json` (`b0f3cf6e...`),
+      `EXPECTED_TRAINDEV_PORTABLE_SHA256` (`d52fbea0...`), and
+      `DOWNLOADS/w8-built-wheels/build-manifest.json` (`96e9449a...`), keeping
+      all prior virtual environments (`w6-*`, `w8-gpu-venv`) untouched.
+      Use the verified read-only `w8-gpu-venv` for W9 workers. Bind the
+      executable, installed package versions, CUDA runtime and driver,
+      device, and source commit/tree to formal run records. Before
+      training or evaluating a new family, verify its native offline
+      processor, forward pass and decoding on a synthetic fixture.
+      Recheck on relevant environment drift and stop if required
+      compatibility or CUDA kernels cannot be verified.
+    - `setup-w9-models` fetches only commit-, size-, and `SHA-256`-locked
+      permissive metadata and `.safetensors` weights admitted in
+      `W9_MODEL_METADATA_LOCKS` and `W9_MODEL_WEIGHT_LOCKS`
+      (`training/asset_locks.py`) with `trust_remote_code=False`, metered under
+      persistent `DOWNLOADS/w9-download-ledger.json` (`<= 100,000,000,000`
+      bytes = `100 GB` `4x` retry ceiling, reserving `expected_bytes` before
+      HTTPS transfer, charging partial/failed reads, and reusing verified cached
+      files at `0` new bytes):
+        - `zai-org/GLM-OCR@2e85a62840ccac27daa451df36c736c4636b8628` (`MIT`, `8`
+          metadata files + `model.safetensors`, `2,650,579,464` B, `SHA-256`
+          `a16eb0de...`, native `glm_ocr` + `Glm46VProcessor`, `24`-layer
+          `CogViT` `28x28 px/token`, `16`-layer GQA, `59,392` vocab);
+        - `lightonai/LightOnOCR-3-4B@b71010f095dc3735de7ee6b9969bff8f8f50b39a`
+          (`Apache-2.0`, `10` metadata files + single `model.safetensors`,
+          `9,078,620,536` B, `SHA-256` `6b0dab74...`, native `qwen3_5`);
+        - matched Track B2 control
+          `Qwen/Qwen3.5-4B@851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`
+          (`Apache-2.0`, `10` metadata files + `2` `.safetensors` shards +
+          `model.safetensors.index.json`, `9,319,904,292` B, native `qwen3_5`).
+
+        Cached W6/W8 checkpoints (`Qwen/Qwen3-VL-4B-Instruct@ebb281ec70`,
+        `PaddlePaddle/PaddleOCR-VL-1.6@132c45f52c`, `Qwen/Qwen3.5-2B@15852e8c16`,
+        `PekingU/rtdetr_v2_r18vd@5650961749`, and settled W8 checkpoints) are
+        reused locally at `0` new download bytes.
+2. **Local high-resolution re-cropping, training/inference efficiency and
+   experiment tracks (`0` `TEST` touches):**
+    - **Zero-render `300 dpi` high-resolution re-cropping (`recrop-w9-highres`):**
+      re-crops all `w6-crops-50k` `synth_train` (`45,004`) and `synth_val`
+      (`5,001`) systems from already-staged `w6-slice-a-package-formal-6`
+      `assets/pages/` (`14,569` degraded `~300 dpi` page PNGs) and
+      `page-boxes.jsonl` at `14.0` and `21.0 px/staff-space` with the same
+      source boxes, example identities, labels and split membership (`0` new
+      MuseScore or Verovio renders). The same inputs may reuse the existing
+      `14.0 px` crops if their geometry and provenance match. Optionally
+      generate matched single-measure zoom-in crops
+      (`24.0 px/staff-space`, `+/- 15%` horizontal context padding) from
+      `page-boxes.jsonl` `class_id=1` measure boxes aligned to `target_text_v2`
+      `MeasureBlock`s. Use the same blind `comb_dp_blind` boxes across scales
+      and report source, cropped, and processor-output geometry, including
+      effective staff spacing, vision token counts and clipping or tiling.
+    - **Baseline replay and controls:** on the pinned `TRAIN_DEV` split,
+      replay the saved W8 `formal-5` predictions through their original
+      scoring and routing, then pass the same saved predictions through
+      the W9 candidate-scoring entry point in W8 compatibility mode.
+      Reproduce `326 / 882` converged and `476 / 1,601` all-measure zero-error
+      L1 counts and `65 / 178` converged L1 errors caught at `20%`. Use
+      per-fold floor rounding for both flag budgets, yielding `159` flags
+      at `10%` and `319` at `20%` across the four folds. Match the exact
+      flag sets against the historical freeze artifact authenticated by
+      the pinned W8 report's `frozen_flags_before_reveal_sha256`. Verify the
+      original Arm A calibration inputs against `arma_oof_calibrators_sha256`
+      and use W8's frozen Arm B calibrators. Reuse the historical split,
+      assembly, disagreement and clean-primary routing settings. Match
+      reference support and recall for all eight G2 groups. Use the pinned
+      evidence and
+      [W8 report](https://github.com/hcoona/three/issues/1500#issuecomment-7421824699)
+      to check the replay. Resolve discrepancies in scoring, alignment or
+      candidate identity before using those measures for selection.
+    - **Track A (`#2281` / `#2283` / `#2284`):** first hold the W8 checkpoints
+      and crop boxes fixed. Compare W8 decoding with one change at a time:
+      lossless cross-beam stitching, blind header consensus after a gap,
+      and targeted zoom on existing `?(R)` slots. Compare any recovery of
+      wholly abstained systems separately, with blind measure localization
+      and full assembly validation. Score the same full gold-measure
+      universe for both arms after `Reveal`, including neighbouring
+      measures that were originally correct, with the same alignment and
+      fail-closed rules. Count wrong-to-correct and correct-to-wrong
+      transitions on that universe. For baseline review slots, separately
+      count slots still requiring review and incorrect readings released
+      without a flag, resolving corresponding slots through the same
+      alignment.
+      Defer online BPE duration-grammar masking until implicit tuplets and
+      carried durations can be handled safely.
+
+        Then cross matched `14.0` / `21.0 px/staff-space` inputs with legacy /
+        expanded `Qwen3.5-2B` LoRA targets. Start each cell from the same
+        pre-adaptation base and match train/validation examples, data
+        mixture, optimizer schedule, example exposure, decoding and seeds.
+        Record the actual trainable modules and gradients or weight deltas
+        for the added targets. Study longer synthetic warm-up, `3–5` epochs
+        of `REAL_TRAIN`, MuseScore oversampling, gated silver and zoom crops
+        as follow-up contrasts after the scale and target comparisons. Select
+        checkpoints by a fixed training schedule or an inner real validation
+        split. Record synthetic validation loss for diagnosis.
+
+    - **Track B1 (`#2282` / `#1499`):** compare a primary reader alone,
+      adapted `GLM-OCR` and `PaddleOCR-VL-1.6` individually, and each
+      heterogeneous pair with the primary. Keep the draft, scored cohort
+      and exact flag budget fixed. Treat cross-model corroboration for
+      replacing a `?(R)` slot as a separate decoding intervention.
+    - **Track B2 (`#2282`):** compare the selected 2B recipe with
+      `Qwen3-VL-4B-Instruct` and `LightOnOCR-3-4B` using the same folds,
+      target representation, example exposure and validation rules. Include
+      `Qwen3.5-4B` as the matched same-family control for `LightOnOCR-3-4B`.
+      Match crop geometry, decode policy, optimizer schedule, mixture and
+      seeds across that pair and fix the comparison before scoring any
+      4B arm. Report the net
+      effect of starting from the OCR-adapted checkpoint under this OMR
+      adaptation recipe. The comparison estimates the aggregate effect of
+      the checkpoint differences, including any differences besides OCR
+      post-training.
+    - **Efficiency controls:** compare the incremental Verovio BPE mask
+      exactly with the reference on representative and boundary-case
+      sequences. Compare chunked `lm_head` loss and gradients, single-pass
+      processor outputs, and CUDA arithmetic changes with their references
+      at the applicable precision. Report measured throughput and peak
+      memory. Check batched versus single-piece decode parity at the same
+      search settings. Evaluate greedy-first separately against beam
+      search on the same pieces, including grammatically valid wrong
+      notes that would skip fallback.
+    - **Fold isolation and selection:** reuse `TRAINDEV_FOLDS_4` with
+      plate-group separation, including the held-out Book 2 fold. Keep the
+      outer fold out of fitting weights, silver admission, checkpoint or
+      hyperparameter selection within the fold, confidence calibration and
+      routing settings. For a real-adapted reader, use a fold-excluded
+      synthetic-only calibrator or inner out-of-fold predictions from
+      models trained without both the outer and inner held-out folds.
+      Apply the same rule to each secondary reader and any learned router.
+      Seal flags on the held-out fold before `Reveal`. Record the planned
+      contrasts, fixed settings and candidate selection rule before the
+      corresponding runs. Rank drafters by converged zero-error L1
+      measures, checking all-measure results and G2. Rank second-reader
+      policies by L1 errors found at the fixed `20%` budget, reporting the
+      `10%` result for context. Retain eligible full configurations that
+      trade off drafter quality against second-reader recall for the pilot
+      decision. Report ties at the available resolution. Treat repeated
+      exploration on the four folds as development evidence.
+    - **Quality and review workload:** report primary W2 L1/L2 on the
+      fixed converged and all-measure cohorts, keeping failed and
+      unaligned cases in the applicable denominators. Report per-category
+      G2 support and results, grouped notation diagnostics, clean versus
+      salvaged systems, outstanding review markers, and L1 errors on
+      unflagged readings. For comparison with [W8 #2281](https://github.com/hcoona/three/issues/2281),
+      count aligned measures with zero errors across the eight core
+      categories (`pitch`, `chord_membership`, `rhythm_rest`, `voice`,
+      `accidental`, `clef`, `key_signature`, `time_signature`). Report the
+      aligned-measure denominator and full alignment coverage alongside
+      this rate (W8 `723 / 1,043` zero-error, `1,043 / 1,601` aligned).
+      Report any nine-category diagnostic including `tie` separately.
+      For the second-reader task, flag the fixed
+      initial agent draft and report the exact flag count and draft
+      denominator, target error count, caught count, and true errors
+      gained or displaced by each comparison at `10%` and `20%`. Compute
+      the attainable recall after `Reveal` from the scorer's catch mapping
+      under the same per-fold budget, counting each caught gold measure
+      once even when multiple flags cover it.
+      With one-to-one catches, the `86` flags and `198` wrong measures in
+      the [W2 historical result](https://github.com/hcoona/three/issues/1489#issuecomment-7108805391)
+      admit at most `43.4%` recall. Use the [W2 GO reference](evaluation-protocol.md#statistical-estimators-review-pass-model-and-gates)
+      where the target is attainable and retain the original recall for
+      comparison with W8. Report paired differences by fold and uncertainty
+      by resampling whole pieces, with a leave-one-piece-out sensitivity
+      summary for the selected candidate.
+3. **Execution hygiene, conditional `"W9-pilot-final"` `TEST` gate and cleanup:**
+    - **No artificial local caps; strict hygiene and single `TEST` cap:** local
+      re-cropping, offline `unshare -rn` GPU training (`28,800 s` per-run
+      timeout), and offline `unshare -rn` `TRAIN_DEV` evaluation
+      (`300 s`/batch heartbeat timeout) with read-only private inputs
+      impose no run-count, retry, or disk-byte caps, while writing immutable
+      `run-manifest.json` / summary records under `RUNS/w9-*`, enforcing
+      symlink-free external roots, killing worker process groups on timeout,
+      and cleaning `scratch/` in `finally:`.
+    - **Single conditional `"W9-pilot-final"` `TEST` pass (`pilot_touch_index == 3 / 5`):**
+      permitted **only if** the `TRAIN_DEV`-selected W9 candidate strictly
+      beats qualifying W8 `w8-eval-100pct-silver-salvage-formal-5`
+      (`w8-traindev-eval.json`
+      `8b2675e7658fc20e5d22b83faf44d5ab5bbaa2dc349c55d7683076abc0c59add`,
+      `raw-system-predictions.json`
+      `4cdc1e8be5b2d46716f2672ec0d7d9371dc4b3f6726a0544b9abb76e1e5ade94`) on
+      `4`-fold `TRAIN_DEV`. Compare integer counts from fixed support.
+      Require at least `326 / 882` converged zero-error L1 measures and at
+      least `65 / 178` converged L1 wrong measures caught within the
+      `319`-flag budget, with at least one numerator strictly greater.
+      Use rounded recall for display. Also require `passes_g2 == True`
+      (`recall_drop <= 0.05`) on every `"ok"` group in
+      `stats.g2_recall_table(cand_pieces, w8_formal5_pieces)`. Require the full
+      expected split and matching G2 reference support. Take both scores
+      from the same identified configuration, including its reader ranking
+      and routing policy. Record the paired differences, fold and piece
+      sensitivity, and changes in unflagged errors before deciding whether
+      the evidence warrants the pilot. Default to deferring the pilot
+      when the only improvement is one additional correct or caught
+      measure. Check whether the gain survives removing the piece with
+      the largest contribution and how often a wrong reading loses its
+      review flag. Obtain the pre-pilot independent evidence review and
+      record the repository owner's pilot disposition in the W9 work
+      carrier before acquiring the lease.
+
+        Refit the selected recipe on full `TRAIN_DEV` and fit the production
+        confidence mapping for each reader from the corresponding out-of-fold
+        predictions under the selected calibration recipe. Bind the qualifying
+        evaluation, fold checkpoint and input provenance, full-data refit
+        manifests and checkpoint digests, per-reader calibration, routing
+        and flag ordering, preprocessing, token/beam limits, and decoding
+        policy in immutable `w9-pilot-final-preregistration.json`. Exercise
+        the same selection and evaluation path on fixtures through
+        `FreezeFlags` and scoring. Include a positive fixture where the
+        union ranking wins and the final path executes that ranking using
+        each reader's own calibration. Verify that changing the winning route,
+        swapping a reader or its calibration, or dropping a fold causes
+        rejection before lease issuance. `run-w9-pilot-final` verifies these
+        bindings and acquires the sole authoritative `TEST` lease via
+        `issue_authoritative_pilot_test_lease` (`Pilot.Issue` targeting
+        `DOWNLOADS/w9-pilot-ledger.jsonl`, enforcing `expected_spent_pilot == 2`
+        and `0` prior `pilot_test` starts in `w9-pilot-ledger.jsonl` before
+        appending line `9` as `pilot_touch_index == 3`, keeping lines `1..8`
+        bit-identical and touches `4..5 / 5`, crash-reconciled via `Pilot.Recover`
+        with zero refunds), freezes blind flags before `Reveal` on the `7` `TEST`
+        pieces (`23` pages, `111` systems, `432` measures), reports strictly
+        aggregate `TEST` metrics, and passes `scan-public-report` (`OMR-REQ-015`)
+        before publication. Real-data-adapted weights remain strictly local and
+        unpublished; `w9-download-ledger.json` and `w9-pilot-ledger.jsonl` are
+        retained permanently alongside W1–W8 ledgers.
