@@ -1,26 +1,25 @@
 # Windows request lifetime models
 
-A caller can authorize interaction, observe one terminal result on stdout, and
-observe process exit. [EntraProcessContract](EntraProcessContract.tla) models
-these obligations for one invocation. Starting a write commits its result.
-Before a complete write has been observed, exit reports transport failure
-(`2`). Afterward it reports success (`0`) or a typed failure (`1`). A
-silent-only invocation cannot open interaction. A forced-interactive success
-requires an actual interactive provider call. Opening the owned UI and invoking
-the provider are separate public steps under
-[V2-REQ-014](../../product/requirements/strategy-interaction-and-host.md#v2-req-014-explicit-per-request-interaction-permission). The public vocabulary comes from the
-[result requirements](../../product/requirements/result-and-process-protocol.md).
+[EntraProcessContract](EntraProcessContract.tla) models one authentication
+invocation. `StartInteraction` records the start of owned UI opening.
+`DispatchInteractive` separately records entry into the provider's interactive
+method. The first step can occur without the second. Silent-only requests
+permit neither step, and forced-interactive success requires dispatch.
+[V2-REQ-014](../../product/requirements/strategy-interaction-and-host.md#v2-req-014-explicit-per-request-interaction-permission)
 
-[WindowsRequestLifetime](WindowsRequestLifetime.tla) separates three decisions
-that can happen at different times. The coordinator classifies the provider's
-response and attempts owned cleanup. The lifetime selects an outcome. The
-process commits that outcome for delivery. This lifetime specification assumes
-the required write/exit handoff. The Windows writer and watchdog are checked
-separately below. Its projection hides the worker,
-readiness and selected value until commitment. Entering interaction, committing,
-observing the write and exiting each take one public step. Other steps leave
-the projection unchanged. This use of a refinement mapping follows
-[Lamport, sections 8–10](https://lamport.azurewebsites.net/tla/proving-safety.pdf#page=38).
+`Commit(outcome)` fixes the result for delivery and changes the abstract stage
+to `writing`. In the process, commitment precedes native stdout I/O. Bytes may
+reach the caller later, in whole or in part. `Observe` records the host's
+observation that the complete frame was written. `Exit` records 0 for observed
+success, 1 for an observed typed failure, or 2 for unobserved delivery.
+[Result requirements](../../product/requirements/result-and-process-protocol.md)
+
+[WindowsRequestLifetime](WindowsRequestLifetime.tla) projects these transitions
+from the request lifetime. Worker classification, host readiness and the
+lifetime's provisional selection remain private. The projected delivery first
+contains the result at commitment. The separate output model below examines
+the writer and watchdog handoff that the lifetime specification assumes.
+[Refinement mappings in Lamport, sections 8–10](https://lamport.azurewebsites.net/tla/proving-safety.pdf#page=38).
 
 | Source boundary                                                          | Concrete action and abstraction                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
