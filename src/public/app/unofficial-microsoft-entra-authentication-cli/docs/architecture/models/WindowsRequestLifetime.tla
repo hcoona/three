@@ -18,6 +18,11 @@ Wire == [success |-> "success", interactionRequired |-> "interaction_required", 
          invalidCandidate |-> "identity_validation_failed", cancelled |-> "cancelled", denied |-> "denied",
          mechanismUnavailable |-> "mechanism_unavailable", temporarilyUnavailable |-> "temporarily_unavailable",
          timeout |-> "timeout", internalFailure |-> "internal_failure", invalidRequest |-> "invalid_request"]
+\* The continuation owns the call arguments after the last coordinator token
+\* check. Later lifetime selection cancels the token; it cannot unschedule an
+\* interface call. The Windows implementations check this token at entry.
+CallPhase == [callDiscovery |-> "discover", callSilent |-> "silent",
+              callHost |-> "opening", callInteractive |-> "interactive"]
 MatchCounts == {"zeroMatches", "oneMatch", "manyMatches"}
 LocalSignals == {"localCancel", "localFault"}
 Interactive == ui # "absent"
@@ -27,7 +32,7 @@ Abstract == INSTANCE EntraProcessContract WITH interaction <- Interaction, deliv
 RefinesProcessContract == Abstract!Spec
 
 Init ==
-    /\ mode \in Abstract!Modes /\ worker = "discover" /\ selected = "none"
+    /\ mode \in Abstract!Modes /\ worker = "start" /\ selected = "none"
     /\ called = FALSE /\ ready = {} /\ ui = "absent" /\ broker = FALSE /\ writeStage = "idle" /\ exit = "running"
 
 \* The worker records its local observation even if the lifetime has already ended.
@@ -40,23 +45,26 @@ ProviderException(report) ==
     /\ Move(IF worker = "silent" /\ report = "interactionRequired"
             THEN "silentInteractionRequired" ELSE Classify(report))
 WorkerStep ==
+    \/ worker = "start" /\ selected = "none" /\ Move("callDiscovery")
     \/ selected = "none" /\ worker = "discover"
        /\ \E observation \in MatchCounts : Move(observation)
-    \/ selected = "none" /\ worker \in MatchCounts
+    \/ worker \in MatchCounts
        /\ Move(CASE worker = "manyMatches" -> "ambiguous"
-                 [] worker = "oneMatch" /\ mode # "forceInteractive" -> "silent"
+                 [] worker = "oneMatch" /\ mode # "forceInteractive" -> "callSilent"
                  [] OTHER -> "eligible")
     \/ selected = "none" /\ worker = "silentInteractionRequired" /\ Move("eligible")
     \/ selected = "none" /\ worker = "eligible"
-       /\ IF mode = "silentOnly" THEN Move("interactionRequired") ELSE Open
+       /\ IF mode = "silentOnly" THEN Move("interactionRequired") ELSE Move("callHost")
     \/ worker = "opening" /\ selected = "none"
        /\ IF "localCancel" \in ready THEN Move("cancelled") ELSE Move("mechanismUnavailable")
-    \/ worker = "opening" /\ ui = "open" /\ selected = "none" /\ Move("parentReady")
+    \/ worker = "opening" /\ ui = "open" /\ selected = "none" /\ Move("readyToPublish")
+    \/ worker = "readyToPublish" /\ Move("parentReady")
+    \/ worker = "parentReady" /\ selected = "none" /\ Move("callInteractive")
     \/ worker \in {"silent", "interactive"} /\ Move("rawReturn")
     \/ worker = "rawReturn" /\ IF selected = "none" THEN Move("pastTokenCheck") ELSE Move("discarded")
     \/ worker = "pastTokenCheck" /\ \E outcome \in CandidateChecks : Move(outcome)
     \/ \E report \in ProviderReports : ProviderException(report)
-    \/ selected # "none" /\ worker \in {"discover", "opening", "parentReady", "eligible", "silentInteractionRequired"}
+    \/ selected # "none" /\ worker \in {"start", "discover", "opening", "parentReady", "eligible", "silentInteractionRequired"}
        /\ Move("discarded")
 
 Signal(cause) ==
@@ -79,6 +87,7 @@ HostFault ==
     /\ writeStage = "idle" /\ selected \in {"none", "success"}
     /\ Decision(IF "localCancel" \in ready THEN "cancelled" ELSE Arbitrate("internalFailure"))
 RecordLocal(cause) ==
+    /\ worker # "readyToPublish"
     /\ ready \cap LocalSignals = {}
     /\ (ui = "open" \/ (cause = "localFault" /\ ui \in {"closing", "requested", "destroyed"}))
     /\ ready' = ready \cup {cause} /\ ui' = IF ui = "open" THEN "closing" ELSE ui
@@ -93,6 +102,7 @@ LifetimeStep ==
        \/ "timeout" \in ready /\ selected = "none" /\ Decision("timeout")
 
 HostStep ==
+    /\ worker # "readyToPublish"
     /\ UNCHANGED <<worker, ready, broker, writeStage, exit>>
     /\ \/ ui = "open" /\ (worker \in WorkerOutcomes \/ selected # "none")
           /\ ui' = "closing" /\ UNCHANGED selected
@@ -101,6 +111,7 @@ HostStep ==
        \/ ui = "destroyed" /\ ui' = "drained" /\ UNCHANGED selected
 
 Commit ==
+    /\ worker # "readyToPublish"
     /\ writeStage = "idle" /\ selected # "none" /\ writeStage' = "writing"
     /\ selected' = IF selected # "success" THEN selected
                    ELSE IF ready \cap {"cancelled", "localCancel"} # {} THEN "cancelled"
@@ -119,12 +130,11 @@ BrokerStep ==
     /\ (broker \/ (worker = "interactive" /\ exit = "running" /\ selected = "none"))
     /\ broker' = ~broker /\ UNCHANGED <<worker, selected, ready, ui, writeStage, exit>>
 
-\* parentReady means the host has published a nonzero handle. A local window
-\* cancellation does not revoke that task result. The coordinator now checks
-\* its request token before invoking the interactive provider interface.
-Dispatch ==
-    /\ worker = "parentReady" /\ selected = "none"
-    /\ called' = TRUE /\ Move("interactive") /\ UNCHANGED mode
+Invoke ==
+    /\ worker \in DOMAIN CallPhase /\ UNCHANGED mode
+    /\ called' = (called \/ worker = "callInteractive")
+    /\ IF selected # "none" THEN Move("cancelledEntry")
+       ELSE IF worker = "callHost" THEN Open ELSE Move(CallPhase[worker])
 
 LifetimeStepOrExit ==
     /\ UNCHANGED mode
@@ -135,7 +145,7 @@ LifetimeStepOrExit ==
               \/ (\E cause \in Aborts : Signal(cause))
               \/ (\E cause \in LocalSignals : RecordLocal(cause)))
 
-Next == (UNCHANGED called /\ LifetimeStepOrExit) \/ (exit = "running" /\ Dispatch)
+Next == (UNCHANGED called /\ LifetimeStepOrExit) \/ (exit = "running" /\ Invoke)
 
 Spec == Init /\ [][Next]_Vars
 

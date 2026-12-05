@@ -50,19 +50,29 @@ cannot replace the selection. Provider-reported cancellation can also be a
 typed failure without an external caller signal. The model groups causes that
 have the same public outcome and omits diagnostic reason text.
 
-For Windows interaction, the model distinguishes parent creation, publication
-of a nonzero HWND, and interactive provider dispatch. The final coordinator
-token check and the immediately following interface call form the dispatch
-step. A caller cancellation that already selected the lifetime result while
-creation is pending blocks dispatch. The synthetic creation test also exercises
-a synchronous close on the creating thread before readiness. Ordinary native
-message pumping starts after readiness publication. A local window cancellation
-at that point cannot revoke the handle already published. The worker may still
-pass its token check and invoke the provider before cancellation forwarding
-selects the lifetime result. The later terminal decision remains stable.
-[Owned host scenarios](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios/OwnedHostScenarios.cs)
-and the [owned process child fixture](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios/OwnedProcessChild.cs)
-place their pauses on different sides of readiness.
+The coordinator's last cancellation check and the following interface call run
+without the lifetime lock. The worker retains the arguments it has prepared.
+This applies to account discovery, silent acquisition after a unique match,
+the host-open request, and interactive acquisition using a published nonzero
+HWND. Selection can cancel the request token in this gap. The result can even
+be committed and written before the worker enters the interface with that
+cancelled token. The model's `Invoke` step records this late entry. The
+[Windows MSAL provider](../../../Authentication.Windows/MsalAuthenticationProvider.cs)
+rechecks the token at entry to each provider method. The host checks it before
+starting owned work. Thus a raw interface call does not itself start broker
+UI, publish another result, or change the chosen exit status. Process exit ends
+worker execution.
+
+For owned UI, the hidden-parent thread can already be in native creation when
+the lifetime ends. The model hides native allocation and checks the final host
+readiness gate separately from publication under the host lock. A successful
+task result retains its HWND even if local window cancellation is queued before
+the coordinator resumes. The next coordinator token check determines whether
+an interactive call is prepared. The [owned host scenarios](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios/OwnedHostScenarios.cs)
+exercise caller cancellation during pending creation. The [owned process fixture](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios/OwnedProcessChild.cs)
+also injects a synchronous close on the creating thread before readiness.
+Ordinary native message pumping starts after readiness publication. Visibility
+and timing of an external WAM window are outside these interface-call checks.
 
 The existing [lifetime scenarios](../../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Scenarios/RequestLifetimeScenarios.cs)
 exercise delayed timer dispatch, pending dependencies, precommit cancellation
@@ -148,6 +158,7 @@ Witnesses run the ordinary model and negate the indicated reachable behavior.
 | WatchdogBeforeWriteWitness, VisibleFrameBeforeReceiptWitness                   | With WindowsOutputChecks, a complete frame can accompany exit 2 when the cutoff precedes host observation.                                                                           |
 | AmbiguousDiscoveryCounterexample                                               | Routing a many-match discovery observation to silent acquisition violates the strategy policy.                                                                                       |
 | ForcedDispatchSuccessWitness                                                   | Forced mode can dispatch the provider, deliver validated success and exit 0.                                                                                                         |
+| LateInteractiveEntryWitness, LateEntryRewritesResultCounterexample             | A prepared interactive provider call can enter after a failure has been written. Replacing that failure on late entry violates public refinement.                                    |
 | OpeningWithoutDispatchCounterexample                                           | A forced-interactive success produced after opening the UI without dispatching the provider violates public refinement.                                                              |
 | CallerCancellationDuringOpeningWitness, DispatchDuringLocalCancellationWitness | Propagated caller cancellation can end a pending open without dispatch. After readiness, a local window cancellation can precede provider dispatch while forwarding remains pending. |
 | SilentPromptCounterexample, ExitStatusCounterexample                           | A prohibited prompt or rewritten status violates the public contract.                                                                                                                |
