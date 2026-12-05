@@ -13,7 +13,9 @@ own the protocol.
 with account discovery, silent and interactive acquisition, candidate
 validation, cancellation or deadline latching, and owned UI cleanup. The
 `Abstract` instance maps those internal states to the result boundary. A
-started write commits its result. Observing completion sets the status to
+request's acquisition phase supplies the candidate or failure. Delivery moves
+from idle to writing to observed, independently of owned UI drain. A started
+write commits its result. Observing completion sets the status to
 preserve across later drain. A process may terminate with an unconfirmed
 write and transport failure. A selected failure remains fixed. An abort chosen
 before commitment prevents later success. When the deadline lands after

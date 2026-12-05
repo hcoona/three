@@ -8,15 +8,16 @@ Vars == <<mode, request>>
 
 Init ==
     /\ mode \in {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
-    /\ request = [phase |-> "discover", interactive |-> FALSE, ownedUi |-> FALSE,
+    /\ request = [phase |-> "discover", ownedUi |-> FALSE,
                   uiClose |-> "notNeeded", brokerWindow |-> FALSE,
-                  discoveryFailed |-> FALSE, outcome |-> "none", valid |-> FALSE,
-                  aborted |-> FALSE, committed |-> FALSE, observed |-> FALSE,
-                  status |-> "running"]
+                  discoveryFailed |-> FALSE, outcome |-> "none", aborted |-> FALSE,
+                  delivery |-> "idle", status |-> "running"]
 
 Advance(phase) == [request EXCEPT !.phase = phase]
 Select(result) == [Advance("selected") EXCEPT !.outcome = result]
-WithholdCandidate == [Select("internalFailure") EXCEPT !.valid = FALSE]
+HasCandidate == request.phase = "validated"
+AcquisitionFinished == request.phase \in {"validated", "selected"}
+Interactive == request.uiClose # "notNeeded"
 
 Discover(count) ==
     /\ request.phase = "discover"
@@ -42,7 +43,7 @@ HandleInteraction ==
     /\ request' =
         IF mode = "silentOnly" /\ Fault # "silentPrompt"
         THEN Select("interactionRequired")
-        ELSE [Advance("interactive") EXCEPT !.interactive = TRUE, !.ownedUi = TRUE,
+        ELSE [Advance("interactive") EXCEPT !.ownedUi = TRUE,
                                             !.uiClose = "pending"]
 
 BrokerPresentsWindow ==
@@ -58,7 +59,7 @@ ProviderCompletes(result) ==
     /\ request.phase \in {"silent", "interactive"}
     /\ result \in {"valid", "mismatch", "denied"}
     /\ request' =
-        CASE result = "valid" -> [Advance("validated") EXCEPT !.valid = TRUE]
+        CASE result = "valid" -> Advance("validated")
           [] result = "mismatch" -> Select("invalidCandidate")
           [] OTHER -> Select("denied")
 
@@ -66,107 +67,117 @@ Abort(cause) ==
     /\ \/ request.phase \in {"discover", "eligible", "silent", "interactive", "validated"}
        \/ Fault = "replaceFailure" /\ request.phase = "selected"
     /\ cause \in {"cancelled", "timeout"}
-    /\ request' = [Select(cause) EXCEPT !.valid = FALSE, !.aborted = TRUE]
+    /\ request' = [Select(cause) EXCEPT !.aborted = TRUE]
 
 AcceptLateCandidate ==
     /\ Fault = "acceptLate"
     /\ request.phase = "selected"
     /\ request.aborted
-    /\ request' = [Advance("validated") EXCEPT !.valid = TRUE]
+    /\ request' = Advance("validated")
 
 RequestOwnedUiClose(result) ==
     /\ request.uiClose = "pending"
-    /\ request.phase \in {"validated", "selected"}
+    /\ AcquisitionFinished
+    /\ request.delivery = "idle"
     /\ result \in {"requested", "failed"}
-    /\ LET completion == IF result = "failed" /\ request.phase = "validated"
-                         THEN WithholdCandidate
+    /\ LET completion == IF result = "failed" /\ HasCandidate
+                         THEN Select("internalFailure")
                          ELSE request
        IN request' = [completion EXCEPT !.uiClose = result]
 
 CompleteOwnedUi ==
     /\ request.ownedUi
     /\ request.uiClose = "requested"
-    /\ request.phase \in {"validated", "selected", "writing", "written"}
+    /\ AcquisitionFinished
     /\ request' = [request EXCEPT !.ownedUi = FALSE]
 
 ObserveOwnedUiFault ==
     /\ request.uiClose = "requested"
-    /\ request.phase \in {"validated", "selected", "writing", "written"}
-    /\ LET completion == IF request.phase = "validated" THEN WithholdCandidate ELSE request
+    /\ AcquisitionFinished
+    /\ LET completion == IF request.delivery = "idle" /\ HasCandidate
+                         THEN Select("internalFailure")
+                         ELSE request
        IN request' = [completion EXCEPT !.uiClose = "failed"]
 
 BeginWrite ==
-    /\ request.phase \in {"validated", "selected"}
+    /\ AcquisitionFinished
+    /\ request.delivery = "idle"
     /\ \/ request.uiClose # "pending"
        \/ request.aborted
-       \/ Fault = "skipUiCloseRequest" /\ request.phase = "validated"
-    /\ request' =
-        IF request.phase = "validated"
-        THEN [Advance("writing") EXCEPT !.outcome = "success", !.committed = TRUE]
-        ELSE [Advance("writing") EXCEPT !.committed = TRUE]
+       \/ Fault = "skipUiCloseRequest" /\ HasCandidate
+    /\ request' = [request EXCEPT !.delivery = "writing",
+                                  !.outcome = IF HasCandidate THEN "success" ELSE @]
 
 ObserveWrite ==
-    /\ request.phase = "writing"
-    /\ request' = [Advance("written") EXCEPT !.observed = TRUE]
+    /\ request.delivery = "writing"
+    /\ request' = [request EXCEPT !.delivery = "observed"]
 
 Terminate ==
-    /\ \/ request.phase \in {"selected", "writing", "written"}
-       \/ request.phase = "validated" /\ request.uiClose = "pending"
+    /\ \/ request.delivery # "idle"
+       \/ request.phase = "selected"
+       \/ HasCandidate /\ request.uiClose = "pending"
     /\ request' =
-        [Advance("exited") EXCEPT !.ownedUi = FALSE,
-         !.status = IF request.observed /\ Fault # "rewriteExit"
+        [request EXCEPT !.ownedUi = FALSE,
+         !.status = IF request.delivery = "observed" /\ Fault # "rewriteExit"
                     THEN IF request.outcome = "success" THEN "0" ELSE "1"
                     ELSE "2"]
 
-Done == request.phase = "exited" /\ UNCHANGED request
-
-Next ==
-    /\ UNCHANGED mode
+Acquire ==
+    /\ request.delivery = "idle"
     /\ \/ \E count \in {0, 1, 2} : Discover(count)
        \/ DiscoveryNeedsInteraction
        \/ ProviderNeedsInteraction
        \/ HandleInteraction
-       \/ BrokerPresentsWindow \/ BrokerClosesWindow
+       \/ BrokerPresentsWindow
        \/ \E result \in {"valid", "mismatch", "denied"} : ProviderCompletes(result)
        \/ \E cause \in {"cancelled", "timeout"} : Abort(cause)
-       \/ \E result \in {"requested", "failed"} : RequestOwnedUiClose(result)
-       \/ CompleteOwnedUi \/ ObserveOwnedUiFault
-       \/ AcceptLateCandidate \/ BeginWrite \/ ObserveWrite \/ Terminate \/ Done
+       \/ AcceptLateCandidate
+
+Next ==
+    /\ UNCHANGED mode
+    /\ \/ BrokerClosesWindow
+       \/ request.status # "running" /\ UNCHANGED request
+       \/ /\ request.status = "running"
+          /\ \/ Acquire
+             \/ \E result \in {"requested", "failed"} : RequestOwnedUiClose(result)
+             \/ CompleteOwnedUi \/ ObserveOwnedUiFault
+             \/ BeginWrite \/ ObserveWrite \/ Terminate
 
 Spec == Init /\ [][Next]_Vars
 
-Commitment == IF request.committed THEN request.outcome ELSE "none"
+Commitment == IF request.delivery = "idle" THEN "none" ELSE request.outcome
 
 Abstract == INSTANCE EntraProcessContract WITH
     mode <- mode,
-    interaction <- request.interactive,
+    interaction <- Interactive,
     commitment <- Commitment,
-    observation <- IF request.observed THEN request.outcome ELSE "none",
+    observation <- IF request.delivery = "observed" THEN request.outcome ELSE "none",
     exit <- request.status
 
 RefinesProcessContract == Abstract!Spec
 SelectedFailureIsStable ==
-    [][request.phase = "selected" => request'.outcome = request.outcome]_Vars
-SuccessIsValidated == request.outcome = "success" => request.valid
+    [][(request.phase = "selected" /\ request.delivery = "idle"
+        /\ request.status = "running") => request'.outcome = request.outcome]_Vars
+SuccessIsValidated == request.outcome = "success" => HasCandidate
 AbortedCannotSucceed == request.aborted => request.outcome # "success"
 DiscoveryFailureIsTerminal ==
     request.discoveryFailed =>
-        /\ request.phase \in {"selected", "writing", "written", "exited"}
+        /\ request.phase = "selected"
         /\ request.outcome = "interactionRequired"
-DiscoveryFailurePreventsInteraction == request.discoveryFailed => ~request.interactive
+DiscoveryFailurePreventsInteraction == request.discoveryFailed => ~Interactive
 CloseRequestedBeforeInteractiveSuccess ==
-    [][(~request.committed /\ request'.committed /\ request'.interactive
+    [][(request.delivery = "idle" /\ request'.delivery = "writing" /\ Interactive'
         /\ request'.outcome = "success") => request.uiClose = "requested"]_Vars
-ExitedWithoutOwnedUi == request.phase = "exited" => ~request.ownedUi
+ExitedWithoutOwnedUi == request.status # "running" => ~request.ownedUi
 CancelledBrokerWindowCloses ==
-    (request.phase = "exited" /\ request.outcome = "cancelled") => ~request.brokerWindow
+    (request.status # "running" /\ request.outcome = "cancelled") => ~request.brokerWindow
 ValidatedCleanupCannotEndInTransportFailure ==
-    ~(request.phase = "exited" /\ request.valid /\ request.uiClose = "pending"
-      /\ ~request.committed /\ request.status = "2")
+    ~(HasCandidate /\ request.uiClose = "pending"
+      /\ request.delivery = "idle" /\ request.status = "2")
 PendingClosePreventsAbortDelivery ==
-    ~(request.phase = "exited" /\ request.aborted /\ request.uiClose = "pending"
-      /\ request.observed /\ request.status = "1")
+    ~(request.aborted /\ request.uiClose = "pending"
+      /\ request.delivery = "observed" /\ request.status = "1")
 PendingOwnedDrainPreventsSuccessfulExit ==
-    [][(request.phase = "written" /\ request.ownedUi /\ request.outcome = "success"
-        /\ request'.phase = "exited") => request'.status # "0"]_Vars
+    [][(request.delivery = "observed" /\ request.ownedUi /\ request.outcome = "success"
+        /\ request'.status # "running") => request'.status # "0"]_Vars
 =============================================================================
