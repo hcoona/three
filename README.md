@@ -11,7 +11,7 @@ records, [CONTRIBUTING.md](CONTRIBUTING.md) for contribution and review, and
 [SECURITY.md](SECURITY.md) for private vulnerability reporting. The
 [Delivery Wave](docs/delivery-wave.md) identifies current authorized work. For
 GitHub Copilot Telegram notifications, see the
-[Copilot Telegram notification tool](src/public/app/vscode-copilot-telegram-hook/README.md).
+[Coding Agent Notifier](src/public/app/coding-agent-notifier/README.md).
 
 ## Supported Languages
 

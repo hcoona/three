@@ -306,7 +306,7 @@ public sealed class ReleaseJobInputsTests
 
     [TestMethod]
     [DataRow("cf-ddns-updater", FullPortableRoster)]
-    [DataRow("vscode-copilot-telegram-hook", FullPortableRoster)]
+    [DataRow("coding-agent-notifier", FullPortableRoster)]
     public void OfficialPortableRequestUsesItsDeclaredRunnerRoster(string unit, string rids)
     {
         using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
@@ -359,7 +359,7 @@ public sealed class ReleaseJobInputsTests
     [DataRow(false)]
     public void CopilotPortableJoinRequiresExactlyItsDeclaredProducerArtifacts(bool complete)
     {
-        const string unitId = "vscode-copilot-telegram-hook";
+        const string unitId = "coding-agent-notifier";
         const string version = "1.0.0";
         using var fixture = new Caller("github-release", GithubReleaseUnit.OfficialDestination);
         fixture.Env["DRY_RUN"] = "false";
@@ -428,8 +428,8 @@ public sealed class ReleaseJobInputsTests
     [DataRow("github-release", "refs/heads/feature", "image-occlusion-editor")]
     [DataRow("github-release", "refs/heads/feature", "cf-ddns-updater")]
     [DataRow("github-release-prerelease", "refs/heads/main", "cf-ddns-updater")]
-    [DataRow("github-release", "refs/heads/feature", "vscode-copilot-telegram-hook")]
-    [DataRow("github-release-prerelease", "refs/heads/main", "vscode-copilot-telegram-hook")]
+    [DataRow("github-release", "refs/heads/feature", "coding-agent-notifier")]
+    [DataRow("github-release-prerelease", "refs/heads/main", "coding-agent-notifier")]
     [DataRow("github-release-prerelease", "refs/tags/v1", "image-occlusion-editor")]
     [DataRow("github-release-prerelease", "refs/heads/feature", "another-app")]
     [DataRow("github-packages", "refs/heads/main", "image-occlusion-editor")]

@@ -6,20 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Rename Coding Agent Notifier
-
-- **Work carrier:** [PR #2304](https://github.com/hcoona/three/pull/2304)
-  and its linked implementation PR.
-- **Accepted inputs and outcome:** Rename the existing VS Code Copilot Telegram
-  Hook product to Coding Agent Notifier, including its project, CLI artifacts,
-  documentation and release identity. Keep the existing Copilot and Telegram
-  integration functional while allowing future agent and delivery integrations.
-- **Permitted effects:** Credential-free local development, tests, and ordinary
-  CI validation. No live publication or host installation is authorized.
-- **Exclusions and closure:** Existing installations and credentials need no
-  migration or compatibility path. Additional agent or delivery integrations
-  are outside this grant. Close when the rename is delivered and validated.
-
 ### Rebuild the credential provider as Dev Credential Bridge
 
 - **Work carrier:** [PR #2294](https://github.com/hcoona/three/pull/2294)

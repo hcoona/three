@@ -77,7 +77,7 @@ or exact runtime dependency pins:
   `Update-LocalSvgEditor.ps1`), referenced companion projects
   (`ProjectReference`), or root `global.json` compiler/runtime updates.
 - `dotnet/github-release-portable-aot-v1` (`cf-ddns-updater` and
-  `vscode-copilot-telegram-hook`): self-contained Native AOT archives for each
+  `coding-agent-notifier`): self-contained Native AOT archives for each
   declared runtime. Uses the same product-source, project-reference, and
   pinned SDK inputs.
 - `node/browser-extension-v1` (`steam-account-history-to-csv`): packaged Chrome,
