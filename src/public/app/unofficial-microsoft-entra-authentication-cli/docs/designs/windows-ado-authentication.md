@@ -719,7 +719,10 @@ not a guarantee that the provider renews credentials or displays a particular su
 WAM may reuse an existing session. Success reports `interaction: interactive` for the
 invoked path, not proof of visible UI.
 
-Do not implement this intent with `WithPrompt` alone. In pinned MSAL/Broker 4.83.1,
+Do not implement this intent with `WithPrompt` alone.
+The [4.92.0 source recheck](../research/local-workflow-recheck.md#forced-interaction-through-the-pinned-windows-broker)
+verifies this route for the current Windows package lock. The original design
+review examined MSAL/Broker 4.83.1. In that version,
 the [interactive builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/ApiConfig/AcquireTokenInteractiveParameterBuilder.cs#L177-L180)
 stores the requested `Prompt`, but [RuntimeBroker's interactive path](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L149-L292)
 does not read its interactive-parameters argument. Its selected-account and sign-in
