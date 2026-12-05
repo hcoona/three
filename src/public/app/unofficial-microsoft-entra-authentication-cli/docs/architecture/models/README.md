@@ -32,17 +32,21 @@ and host failure. The [owned-process scenarios](../../../../../../../tests/publi
 exercise close initiation, faults around commitment and actual thread drain.
 The model represents event order without elapsed durations, serialized bytes,
 platform scheduling or a fairness assumption. These checks establish finite
-safety and reachability. Source correspondence and real-host behavior require
+safety and reachability. The raw-return and post-check witnesses inject a core host fault through
+`RequestLifetime.FailHost`. The local-fault-at-commit witness uses the owned
+host observation sampled by the Windows process. Source correspondence and real-host behavior require
 separate evidence.
 
 ## Checking the model
 
 From the repository root, run the [locked TLC wrapper](../../../../../../../docs/engineering/workspaces.md#tla)
-with one configuration at a time.
+with one configuration at a time. [WindowsLifetimeChecks](WindowsLifetimeChecks.tla)
+imports the ordinary specification and supplies the assertions, witnesses and
+independent mutation actions used by TLC.
 
 ```sh
 model=src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models
-mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/WindowsRequestLifetime.tla"
+mise run tla:tlc -- -workers 1 -config "$model/$name.cfg" "$model/WindowsLifetimeChecks.tla"
 ```
 
 `WindowsRequestLifetime.cfg` must finish successfully. It checks public
