@@ -34,8 +34,7 @@ internal static class Program
             return 2;
         }
 
-        Console.OutputEncoding = new UTF8Encoding(false);
-        Console.Write(JsonSerializer.Serialize(new
+        byte[] response = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
             protocol = 1,
             outcome = "success",
@@ -53,6 +52,7 @@ internal static class Program
             interaction = "silent",
             warnings = Array.Empty<string>(),
         }) + "\n");
+        Console.OpenStandardOutput().Write(response);
         return 0;
     }
 }
