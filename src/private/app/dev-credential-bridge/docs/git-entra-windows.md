@@ -40,10 +40,12 @@ Publish the Windows x64 helper from the repository with the locked .NET SDK.
 Use a separately configured Entra CLI build containing the confirmed-delivery
 fix merged in [#2301](https://github.com/hcoona/three/commit/962234899eef6c713ebce9ac2d62d59a575a5af1).
 For a known compatible build, select an executable built from that commit or a
-descendant that retains the fix; verify the source revision of an existing
-installation before using it. Protocol 1 alone does not identify a compatible
-build: an older CLI can emit a complete success frame and exit 0 after its
-delivery cutoff, which the helper cannot distinguish from a timely result.
+descendant that retains the fix. Verify the source revision of an existing
+installation before using it. The [Windows package build instructions](../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#portable-package-and-version)
+describe local build prerequisites and version checks. Protocol 1 alone does not
+identify a compatible build. An older CLI can emit a complete success frame and
+exit 0 after its delivery cutoff, which the helper cannot distinguish from a
+timely result.
 Keep the CLI and Client Profile in their own location.
 
 ```powershell
@@ -85,11 +87,11 @@ credential context when DCB should be the sole helper.
 When multiple configured accounts can access the organization, select the
 account email with Git's credential `username`. This is a default only when the
 URL has no username. If the remote URL contains the organization as its
-username, remove it or replace it with the intended account; otherwise it takes
+username, remove it or replace it with the intended account. Otherwise it takes
 precedence and does not disambiguate the binding. For example, a username-free
 URL is `https://dev.azure.com/example-team/example-project/_git/example-repo`.
 In the relevant working copy, you can update the existing remote and set the
-repository-local default (substitute your own remote name, URL and email):
+repository-local default. Substitute your own remote name, URL and email.
 
 ```powershell
 git remote set-url origin 'https://dev.azure.com/example-team/example-project/_git/example-repo'
