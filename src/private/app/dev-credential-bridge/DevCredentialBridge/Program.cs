@@ -1,0 +1,117 @@
+using System.Runtime.InteropServices;
+using System.Text;
+using DevCredentialBridge;
+
+if (args is ["--help"])
+{
+    Console.WriteLine("Dev Credential Bridge for Git HTTPS and Azure Repos on Windows x64.");
+    Console.WriteLine(
+        "Usage: git-credential-devcred-bridge [--config <path>] <get|store|erase|capability>"
+    );
+    return 0;
+}
+
+string? operation = args switch
+{
+    [var verb] => verb,
+    ["--config", _, var verb] => verb,
+    _ => null,
+};
+if (operation is null)
+{
+    return 2;
+}
+
+if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+{
+    Console.Error.WriteLine("Dev Credential Bridge requires a Windows x64 process.");
+    return 2;
+}
+
+string configPath;
+if (args is ["--config", var explicitPath, _])
+{
+    if (!Path.IsPathFullyQualified(explicitPath))
+    {
+        Console.Error.WriteLine("Dev Credential Bridge requires an absolute configuration path.");
+        return 2;
+    }
+
+    configPath = explicitPath;
+}
+else
+{
+    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    if (!Path.IsPathFullyQualified(localAppData))
+    {
+        Console.Error.WriteLine("Dev Credential Bridge could not locate its user configuration.");
+        return 2;
+    }
+
+    configPath = Path.Combine(localAppData, "DevCredentialBridge", "config.json");
+}
+
+if (operation is not ("get" or "capability"))
+{
+    return 0;
+}
+
+var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += Cancel;
+try
+{
+    using StreamReader? input = operation == "get" && Console.IsInputRedirected
+        ? new StreamReader(
+            new FileStream(Console.OpenStandardInputHandle(), FileAccess.Read, bufferSize: 1),
+            utf8,
+            detectEncodingFromByteOrderMarks: false
+        )
+        : null;
+    // Console's redirected output stream suppresses broken-pipe write errors.
+    using StreamWriter? output = Console.IsOutputRedirected
+        ? new StreamWriter(
+            new FileStream(Console.OpenStandardOutputHandle(), FileAccess.Write, bufferSize: 1),
+            utf8
+        )
+        { AutoFlush = true }
+        : null;
+    var command = new GitCredentialCommand(
+        () => BridgeConfiguration.Load(configPath),
+        EntraProcess.AcquireAsync
+    );
+    return await command.RunAsync(
+        operation,
+        operation == "get" ? input ?? Console.In : TextReader.Null,
+        output ?? Console.Out,
+        Console.Error,
+        cancellation.Token
+    );
+}
+catch (Exception exception) when (
+    exception is IOException or UnauthorizedAccessException or ObjectDisposedException
+        or ArgumentException
+)
+{
+    try
+    {
+        Console.Error.WriteLine("Dev Credential Bridge could not read or write protocol streams.");
+    }
+    catch (Exception diagnosticFailure) when (
+        diagnosticFailure is IOException or UnauthorizedAccessException or ObjectDisposedException)
+    {
+        // The exit code still reports failure if standard error is unavailable.
+    }
+
+    return 2;
+}
+finally
+{
+    Console.CancelKeyPress -= Cancel;
+}
+
+void Cancel(object? sender, ConsoleCancelEventArgs eventArgs)
+{
+    eventArgs.Cancel = true;
+    cancellation.Cancel();
+}
