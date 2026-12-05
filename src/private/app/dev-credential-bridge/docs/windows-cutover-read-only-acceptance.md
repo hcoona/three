@@ -52,9 +52,10 @@ Profile.
   SDK startup. Use noninteractive restore and require exit zero and the expected
   package and version in the fresh directory within 240 seconds.
 
-Keep stdout and stderr in bounded local capture. Retain the result category,
-known process exit codes and boolean observations about the run and cleanup.
-The diagnostic follow-up also admits the bounded trace fields below.
+Keep stdout and stderr in bounded local capture. Limit each result receipt to
+the result category, known process exit codes and boolean observations about
+the run and cleanup. The diagnostic follow-up also permits the bounded trace
+fields defined below.
 A timeout, unexpected prompt or host effect ends the affected process and the
 remaining campaign. Reap owned processes and remove the temporary configuration
 and package data. Keep the sanitized ledger and source identity record. Use
