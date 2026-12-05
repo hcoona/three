@@ -68,7 +68,7 @@ and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azu
 
 | Platform            | Runtime environments                 | Delivery status                                                                                                              |
 | ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11 x64      | Native desktop                       | Git and the package adapters are in the internal bundle. Live cutover acceptance remains open.                               |
+| Windows 11 x64      | Native desktop                       | Open cutover. A Git clone and isolated pip and npm downloads passed against private services on the selected host.           |
 | Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                                                   |
 | WSL 2 x64           | Desktop and headless Linux workflows | Uses the Linux x64 payload for native Linux providers. Calling a Windows provider through interop needs separate validation. |
 | macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                                                   |

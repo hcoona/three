@@ -115,5 +115,10 @@ the expected Basic credential and complete wheel bytes on loopback. The
 observed Entra calls selected the install profile for pip and uv and the
 separate upload profile for Twine. The credential provider was synthetic.
 
-Azure Artifacts service acceptance of the direct Entra token for both the
-Python index and upload is a separate check.
+In a real Windows 11 x64 read, pip 26.3 was configured to use the extracted
+keyring helper and downloaded one locked wheel from the selected private
+Azure Artifacts index. The download completed silently and matched the
+lockfile's SHA-256 digest.
+This evidence covers the selected index and pip read. The uv and Twine
+observations above use the synthetic receiver.
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2312)
