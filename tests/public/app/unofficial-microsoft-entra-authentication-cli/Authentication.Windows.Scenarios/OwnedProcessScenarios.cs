@@ -12,7 +12,7 @@ namespace Authentication.Windows.Scenarios;
 public sealed class OwnedProcessScenarios(TestContext context)
 {
     [TestMethod]
-    public async Task NormalOwnedClosurePreservesSuccessAndDrains()
+    public async Task NormalOwnedClosurePreservesSuccess()
     {
         using var child = new ProcessFixture("host-success");
         await child.FinishAsync();
@@ -24,10 +24,9 @@ public sealed class OwnedProcessScenarios(TestContext context)
             "hidden-parent-created",
             "provider-ready",
             "candidate-returned",
-            "host-closing",
-            "native-cleanup-completed",
-            "host-drained"
+            "host-closing"
         );
+        AssertDrainedOnReturn(child);
         AssertExit(child, 0);
         AssertSuccess(child);
         Assert.IsFalse(child.Marked("cancel-pending"));
@@ -101,7 +100,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
         AssertFailure(child, "cancelled");
         // Failed owned cleanup is never marked drained, so the watchdog ends the
         // process; the complete result already written still fixes the exit status.
-        AssertExit(child, 1, watchdog: true);
+        AssertExit(child, 1);
         AssertExitBound(child, "host-closing");
     }
 
@@ -110,7 +109,8 @@ public sealed class OwnedProcessScenarios(TestContext context)
     {
         using var child = new ProcessFixture("host-create-failure");
         await child.FinishAsync();
-        RequireMarkers(child, "hidden-parent-created", "native-cleanup-completed", "host-drained");
+        RequireMarkers(child, "hidden-parent-created", "native-cleanup-completed");
+        AssertDrainedOnReturn(child);
         Assert.IsFalse(child.Marked("provider-ready"));
         Assert.IsFalse(child.Marked("cancel-pending"));
         AssertFailure(child, "mechanism_unavailable");
@@ -134,7 +134,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
         );
         AssertOrdered(child, "host-closing", "fault-pending", "before-commit", "after-commit");
         AssertFailure(child, "internal_failure");
-        AssertExit(child, 1, watchdog: true);
+        AssertExit(child, 1);
         AssertExitBound(child, "host-closing");
     }
 
@@ -153,7 +153,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
         );
         AssertOrdered(child, "after-commit", "cleanup-fault-injected", "fault-drained");
         AssertSuccess(child);
-        AssertExit(child, 0, watchdog: true);
+        AssertExit(child, 0);
         AssertExitBound(child, "host-closing");
     }
 
@@ -165,8 +165,9 @@ public sealed class OwnedProcessScenarios(TestContext context)
         await child.FinishAsync();
         RequireMarkers(child, "native-cleanup-completed", "after-commit");
         AssertSuccess(child);
-        AssertExit(child, 0, watchdog: true);
-        Assert.IsFalse(child.Marked("host-drained"));
+        AssertExit(child, 0);
+        Assert.IsFalse(child.Marked("run-owned-returned"), "The gated STA is still alive.");
+        AssertDrainedOnReturn(child);
         AssertExitBound(child, "host-closing");
     }
 
@@ -193,7 +194,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
             "cancel-forwarded"
         );
         AssertFailure(child, "cancelled");
-        AssertExit(child, 1, watchdog: true);
+        AssertExit(child, 1);
         Assert.IsFalse(child.Marked("cancel-drained"));
         AssertExitBound(child, "host-closing");
     }
@@ -236,8 +237,7 @@ public sealed class OwnedProcessScenarios(TestContext context)
         // Telemetry on: the completion event carries the token-shape category but
         // never token material or an accessToken member.
         var events = lines.Where(line => line.StartsWith('{')).ToArray();
-        // The process waits for the local writer before finishing, so the request
-        // span's stop event and the completion event are both present, not raced.
+        // This telemetry capture exercises the contents of both the request span and completion event.
         Assert.AreEqual(
             1,
             events.Count(line =>
@@ -315,13 +315,20 @@ public sealed class OwnedProcessScenarios(TestContext context)
             );
     }
 
-    // A watchdog exit ends the process before the diagnostic drain. With a written
-    // result it keeps that result's typed status, but the indication may be cut short.
-    internal static void AssertExit(ProcessFixture child, uint code, bool watchdog = false)
+    private static void AssertDrainedOnReturn(ProcessFixture child)
+    {
+        Assert.IsFalse(child.Marked("host-undrained"), "RunOwned returned before owned drainage.");
+        if (child.Marked("run-owned-returned"))
+            RequireMarkers(child, "native-cleanup-completed", "host-drained");
+    }
+
+    internal static void AssertExit(ProcessFixture child, uint code)
     {
         Assert.IsFalse(child.Forced, "The product must end before fixture enforcement.");
         Assert.AreEqual(code, child.ExitCode);
         ReadOnlySpan<byte> indication = [];
+        if (code is 0 or 1)
+            Assert.IsNotEmpty(child.Output, "A typed exit requires a complete result frame.");
         if (child.Output.Length != 0)
         {
             Assert.AreNotEqual(2u, code, "A complete written result must fix a typed exit status.");
@@ -341,12 +348,8 @@ public sealed class OwnedProcessScenarios(TestContext context)
                 _ => "Authentication request completed.\n"u8,
             };
         }
-        // A drained process waits for its fixed indication within the shutdown bound,
-        // so a normally drained exit carries it whole. Watchdog exits may cut it short.
-        if (!watchdog && code is 0 or 1)
-            Assert.IsTrue(indication.SequenceEqual(child.Error), "Incomplete diagnostic bytes.");
-        else
-            Assert.IsTrue(indication.StartsWith(child.Error), "Unexpected diagnostic bytes.");
+        // Even ordinary return waits for optional diagnostics only within the remaining budget.
+        Assert.IsTrue(indication.StartsWith(child.Error), "Unexpected diagnostic bytes.");
     }
 
     internal static void AssertExitBound(ProcessFixture child, string firstEnding)
