@@ -2,53 +2,47 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-VARIABLES mode, interaction, commitment, observation, exit
+VARIABLES mode, interaction, delivery, exit
 
 Modes == {"silentOnly", "interactiveIfNeeded", "forceInteractive"}
 Results == {"success", "interactionRequired", "ambiguous", "invalidCandidate",
             "denied", "cancelled", "timeout", "internalFailure"}
-Vars == <<mode, interaction, commitment, observation, exit>>
+Vars == <<mode, interaction, delivery, exit>>
 
 Init ==
     /\ mode \in Modes
     /\ interaction = FALSE
-    /\ commitment = "none"
-    /\ observation = "none"
+    /\ delivery = [stage |-> "idle", outcome |-> "none"]
     /\ exit = "running"
 
 StartInteraction ==
-    /\ mode # "silentOnly"
-    /\ ~interaction
-    /\ commitment = "none"
-    /\ exit = "running"
+    /\ mode # "silentOnly" /\ ~interaction /\ delivery.stage = "idle"
     /\ interaction' = TRUE
-    /\ UNCHANGED <<mode, commitment, observation, exit>>
+    /\ UNCHANGED <<mode, delivery, exit>>
 
-Commit(result) ==
-    /\ commitment = "none"
-    /\ exit = "running"
-    /\ result \in Results
-    /\ ((result = "success" /\ mode = "forceInteractive") => interaction)
-    /\ commitment' = result
-    /\ UNCHANGED <<mode, interaction, observation, exit>>
+Commit(outcome) ==
+    /\ delivery.stage = "idle" /\ outcome \in Results
+    /\ (outcome = "success" /\ mode = "forceInteractive") => interaction
+    /\ delivery' = [stage |-> "writing", outcome |-> outcome]
+    /\ UNCHANGED <<mode, interaction, exit>>
 
 Observe ==
-    /\ commitment # "none"
-    /\ observation = "none"
+    /\ delivery.stage = "writing"
+    /\ delivery' = [delivery EXCEPT !.stage = "observed"]
+    /\ UNCHANGED <<mode, interaction, exit>>
+
+ExitStatus(receipt) ==
+    IF receipt.stage # "observed" THEN "2"
+    ELSE IF receipt.outcome = "success" THEN "0" ELSE "1"
+
+Exit == exit' = ExitStatus(delivery) /\ UNCHANGED <<mode, interaction, delivery>>
+
+Next ==
     /\ exit = "running"
-    /\ observation' = commitment
-    /\ UNCHANGED <<mode, interaction, commitment, exit>>
+    /\ \/ StartInteraction
+       \/ \E outcome \in Results : Commit(outcome)
+       \/ Observe
+       \/ Exit
 
-Status(result) ==
-    CASE result = "none" -> "2"
-      [] result = "success" -> "0"
-      [] OTHER -> "1"
-
-Exit ==
-    /\ exit = "running"
-    /\ exit' = Status(observation)
-    /\ UNCHANGED <<mode, interaction, commitment, observation>>
-
-Next == StartInteraction \/ (\E result \in Results : Commit(result)) \/ Observe \/ Exit
 Spec == Init /\ [][Next]_Vars
 =============================================================================
