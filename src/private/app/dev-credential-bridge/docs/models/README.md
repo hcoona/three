@@ -81,4 +81,6 @@ violates that launch invariant when the check is removed.
 The [Windows npm and pnpm journey](../npm-entra-windows.md#model-and-evidence)
 models a named binding and credential delivery via a registry-scoped process
 environment. [The wrong-registry mutation](NpmWrongRegistryCounterexample.cfg)
-violates refinement by installing the credential under another registry's key.
+violates refinement by installing the credential under the same feed's other
+authority. [The alias witness](NpmAliasWitness.cfg) reaches a launch for that
+authority with its own binding.
