@@ -1,17 +1,17 @@
 # Windows NuGet source authentication
 
-A developer can use the standard `dotnet restore` command with a private Azure
-Artifacts feed. The Windows x64 NuGet plugin obtains an Entra access token from
-the configured Unofficial Entra CLI. The local operator binds the **exact v3
-service index** to an account, tenant and Client Profile. The NuGet protocol
-identifies a source but has no field for the command, package or account. A
-binding therefore permits the plugin to provide credentials to that source
-whenever NuGet requests them. The issued token targets the Azure DevOps resource.
+The Windows x64 NuGet plugin supplies an Entra access token for a bound Azure
+Artifacts v3 source. The Windows SDK loopback tests exercised `dotnet restore`
+and `dotnet nuget push` with synthetic credentials. Live Azure Artifacts
+authorization with the Bridge's direct Entra token remains to be verified.
+
+The operator binds the **exact v3 service index** to an account, tenant and
+Client Profile. In the tested SDK, restore and push used the same
+source-authentication request. A binding lets the plugin provide credentials
+whenever NuGet requests them for that source.
 The plugin checks the source when NuGet calls it. NuGet can subsequently reuse
 the returned credential for other feeds on the same host.
 Azure Artifacts enforces the account's read or publish permissions at the service.
-This journey covers local restore. The same binding applies during another
-NuGet command against that feed.
 
 ## Using several feeds on the same host
 
@@ -203,12 +203,51 @@ Use `dotnet restore --interactive` when a local sign-in dialog is acceptable.
 The Entra request has the CLI's normal 120-second budget when dialogs are
 permitted. Silent-only requests have a 30-second budget.
 
+## Validate local publish to a feed in the same organization
+
+Microsoft's same-organization workflow uses the exact v3 service index and
+requires a placeholder such as `AZ` for `--api-key`. A Feed Reader can
+restore packages. The account used for upload needs Feed Publisher
+(Contributor) or Feed Owner permissions on the target feed.
+[Microsoft's dotnet publish instructions](https://learn.microsoft.com/en-us/azure/devops/artifacts/nuget/dotnet-exe?view=azure-devops#publish-packages-to-a-feed-in-the-same-organization)
+and [feed roles](https://learn.microsoft.com/en-us/azure/devops/artifacts/feeds/feed-permissions?view=azure-devops#feed-roles-and-permissions).
+
+Use this command for the loopback fixture or a designated publishing test feed
+when validating Bridge service compatibility.
+
+```powershell
+dotnet nuget push .\bin\Sample.Package.1.0.0.nupkg --source $feed --api-key AZ
+```
+
+Append `--interactive` when a local sign-in dialog is acceptable. The tested
+SDK read the v3 service index and uploaded the package to its advertised
+`PackagePublish` resource. The authentication request identified the v3
+index. The Bridge applied the same account and interaction rules as for a
+restore.
+[NuGet v3 resource selection](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/Providers/PackageUpdateResourceV3Provider.cs#L21-L43)
+and [credential source URI](https://github.com/NuGet/NuGet.Client/blob/7719b2079546f52df28ecb639ce114ca8ca82440/src/NuGet.Core/NuGet.Protocol/HttpSource/HttpSourceAuthenticationHandler.cs#L259-L281).
+
+The Windows x64 SDK 11.0.100 loopback fixture exercised three fresh push
+processes. The relay observed one initial plugin request per process for the
+configured v3 index, with `CanShowDialog=true`. The SDK sent
+`IsNonInteractive=true` by default and `false` with `--interactive`. The
+production handlers called the synthetic Entra process with the corresponding
+`non-interactive-only` or `interactive-if-needed` mode. The synthetic Entra
+process reported a silent result in both modes. The fixture accepted the
+publisher's Basic-authenticated PUT in both modes after verifying the
+placeholder API-key header and the exact package bytes. Both commands exited
+zero. The reader's credential retrieved the service index, and the fixture
+returned HTTP 403 for its authenticated PUT. That command exited one.
+Live Azure Artifacts publication and WAM interaction require separate validation.
+
 ## Checking the source boundary
 
 [NuGetEntraRequest](models/NuGetEntraRequest.tla) models one authentication
 request from receipt to response. The exact feed after parsing is the target,
 the process environment is a separate account-selection input, and NuGet source
-authentication is the authorized operation. A received frame remains private
+authentication is the authorized operation. Restore and same-organization push
+project to this same request. The command, the publish resource and the account's
+feed role are outside the plugin protocol. A received frame remains private
 while its exit, metadata and selected identity are checked. A response delivered
 to NuGet contains only the validated material. Cancellation or timeout clears
 the pending frame. The downstream may start an interactive path within the

@@ -26,13 +26,52 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
   its own platform components. The [unofficial Entra CLI](../../../public/app/unofficial-microsoft-entra-authentication-cli/README.md)
   maintains its own platform and authentication contracts.
 
-## Scope selection
+## Delivery phases
 
-Candidate tools are Git HTTPS, Docker, pip, uv, Twine, dotnet, npm, pnpm, and Cargo.
-Eligible providers are the unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and
-`gh` for GitHub Git HTTPS. Each admitted journey needs a specific tool, target
-service, operation, provider, and runtime environment. These lists supply the
-axes for selection. Platform support follows the applicable validation evidence.
+1. **Replace the legacy provider.** Start with the Windows x64 Git and NuGet
+   paths. Complete local NuGet publishing, Python package install and upload,
+   and npm and pnpm workflows launched through the script wrapper. Exercise
+   Azure CLI as a second provider for Azure Repos. Cut over the selected local
+   workflows and remove the old provider and its official AzureAuth dependency
+   from active build, packaging and workspace configuration.
+2. **Extend the Bridge.** Add providers, tools and platform support as concrete
+   local workflows are selected. GitHub Git over HTTPS, Docker and Cargo are
+   candidates for exercising different integration boundaries.
+
+Cutover acceptance requires a clean package and setup for the selected local
+environment, recorded validation of the workflows it replaces, and no
+runtime reference to official AzureAuth in those workflows.
+
+## Tool and provider matrix
+
+**Merged** means the adapter is in the repository. The linked journey describes
+what has been verified. **Cutover** is planned for the first phase. **Candidate**
+requires selection and validation. Empty cells have no planned route.
+
+| Tool and operation               | Unofficial Entra CLI        | Azure CLI                   | gcloud                        | AWS CLI                  | gh CLI                 |
+| -------------------------------- | --------------------------- | --------------------------- | ----------------------------- | ------------------------ | ---------------------- |
+| Git HTTPS                        | Azure Repos · merged        | Azure Repos · cutover       |                               |                          | GitHub Git · candidate |
+| dotnet restore                   | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
+| dotnet nuget push                | Azure Artifacts · cutover   |                             |                               | CodeArtifact · candidate |                        |
+| pip and uv install               | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| Twine upload                     | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| npm and pnpm install and publish | Azure Artifacts · cutover   |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
+| Docker pull and push             | ACR · candidate             | ACR · candidate             | Artifact Registry · candidate | ECR · candidate          |                        |
+| Cargo download and publish       | Azure Artifacts · candidate | Azure Artifacts · candidate |                               | CodeArtifact · candidate |                        |
+
+Each selected journey specifies the service, operation, provider and runtime
+environment. ACR accepts an ACR-scoped Entra token as input to registry
+authentication. Azure Artifacts documents a bearer token path for Cargo. Both
+services have candidate routes through either Entra provider.
+[ACR authentication](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-disable-authentication-as-arm)
+and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azure/devops/artifacts/troubleshooting#troubleshoot-cargo).
+
+| Platform            | Runtime environments                 | Delivery status                                                                                                              |
+| ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| Windows 11 x64      | Native desktop                       | Git and NuGet restore merged. Cutover starts here.                                                                           |
+| Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                                                   |
+| WSL 2 x64           | Desktop and headless Linux workflows | Uses the Linux x64 payload for native Linux providers. Calling a Windows provider through interop needs separate validation. |
+| macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                                                   |
 
 GitHub Packages, classic PATs, bridge-owned credential caching, and legacy
 compatibility are excluded. Yarn, Maven, Gradle, Helm, ORAS, Go modules, Visual
@@ -45,6 +84,7 @@ The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
-The Windows x64 journeys use the Unofficial Entra CLI for
+The [internal Windows x64 bundle](docs/windows-bundle.md) includes the
+two native adapters. The Windows journeys use the Unofficial Entra CLI for
 [Git HTTPS to Azure Repos](docs/git-entra-windows.md) and
 [NuGet restore from Azure Artifacts](docs/nuget-entra-windows.md).
