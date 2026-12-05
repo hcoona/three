@@ -1,7 +1,10 @@
 using System.Buffers.Binary;
+using System.ComponentModel;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 
 namespace DevCredentialBridge.Tests;
 
@@ -51,6 +54,26 @@ internal static class EntraProcessChild
         await control.ReadExactlyAsync(command, token);
         var mode = (Mode)command[0];
 
+        if (mode == Mode.Success && OperatingSystem.IsWindows())
+        {
+            if (!args.Contains("--cancel-on-stdin-close", StringComparer.Ordinal))
+            {
+                return 93;
+            }
+
+            // Check the actual provider stdin at the completion gate. The control
+            // pipe only releases the check and never supplies its outcome.
+            if (!IsLifetimePipeOpen())
+            {
+                await Console.OpenStandardOutput().WriteAsync(
+                    "{\"protocol\":1,\"outcome\":\"cancelled\",\"reason\":\"cancelled\"}\n"u8
+                        .ToArray(),
+                    token
+                );
+                return 1;
+            }
+        }
+
         if (mode != Mode.StdoutOverflow)
         {
             string frame = JsonSerializer.Serialize(new
@@ -98,6 +121,35 @@ internal static class EntraProcessChild
         await control.ReadAtLeastAsync(command, 1, false, token);
         return 92;
     }
+
+    private static bool IsLifetimePipeOpen()
+    {
+        using SafeFileHandle input = Console.OpenStandardInputHandle();
+        if (PeekNamedPipe(input, 0, 0, 0, out uint available, 0) != 0)
+        {
+            if (available != 0)
+            {
+                throw new InvalidDataException("The fixture lifetime pipe contains data.");
+            }
+
+            return true;
+        }
+
+        const int brokenPipe = 109;
+        const int pipeClosing = 232;
+        const int pipeNotConnected = 233;
+        int error = Marshal.GetLastPInvokeError();
+        return error is brokenPipe or pipeClosing or pipeNotConnected
+            ? false
+            : throw new Win32Exception(error);
+    }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int PeekNamedPipe(
+        SafeFileHandle pipe, nint buffer, uint bufferSize, nint bytesRead,
+        out uint totalBytesAvailable, nint bytesLeftInMessage
+    );
 
     private static ValueTask WriteOverflowAsync(Stream stream, CancellationToken token) =>
         stream.WriteAsync(new byte[(64 * 1024) + 1], token);

@@ -36,6 +36,61 @@ public sealed class EntraProcessScenarios(TestContext testContext)
     public Task CallerCancellationDiscardsWrittenResultAndStopsTheChild() =>
         RunAsync(EntraProcessChild.Mode.Stall, "cancelled", cancelAfterWrite: true);
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public async Task ClosedLifetimePipePreventsTheSyntheticSuccessFrame()
+    {
+        string pipeName = EntraProcessChild.PipePrefix + Guid.NewGuid().ToString("N");
+        var start = new ProcessStartInfo(
+            Path.Combine(AppContext.BaseDirectory, "DevCredentialBridge.Tests.exe")
+        )
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        start.ArgumentList.Add("authenticate");
+        start.ArgumentList.Add("--protocol");
+        start.ArgumentList.Add("1");
+        start.ArgumentList.Add("--profile");
+        start.ArgumentList.Add(Path.Combine(Path.GetTempPath(), pipeName + ".json"));
+        start.ArgumentList.Add("--cancel-on-stdin-close");
+
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(
+            testContext.CancellationToken
+        );
+        guard.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var control = new NamedPipeServerStream(
+            pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
+        );
+        using var child = Process.Start(start)
+            ?? throw new AssertFailedException("Could not start the synthetic provider.");
+        try
+        {
+            Task<string> stdout = child.StandardOutput.ReadToEndAsync(guard.Token);
+            Task<string> stderr = child.StandardError.ReadToEndAsync(guard.Token);
+            await control.WaitForConnectionAsync(guard.Token);
+            await control.ReadExactlyAsync(new byte[sizeof(int)], guard.Token);
+            child.StandardInput.Close();
+            await control.WriteAsync(new[] { (byte)EntraProcessChild.Mode.Success }, guard.Token);
+            await child.WaitForExitAsync(guard.Token);
+
+            Assert.AreEqual(1, child.ExitCode);
+            Assert.AreEqual(
+                "{\"protocol\":1,\"outcome\":\"cancelled\",\"reason\":\"cancelled\"}\n",
+                await stdout
+            );
+            Assert.AreEqual("", await stderr);
+        }
+        finally
+        {
+            await StopChildAsync(child);
+        }
+    }
+
     private async Task RunAsync(
         EntraProcessChild.Mode mode,
         string expectedOutcome,
@@ -148,17 +203,25 @@ public sealed class EntraProcessScenarios(TestContext testContext)
             using (child)
             {
                 await cancellation.CancelAsync();
-                if (child is { HasExited: false })
+                if (child is not null)
                 {
-                    try
-                    {
-                        child.Kill();
-                    }
-                    catch (InvalidOperationException) when (child.HasExited) { }
-                    await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                    await StopChildAsync(child);
                 }
                 await pending.WaitAsync(TimeSpan.FromSeconds(5));
             }
+        }
+    }
+
+    private static async Task StopChildAsync(Process child)
+    {
+        if (!child.HasExited)
+        {
+            try
+            {
+                child.Kill();
+            }
+            catch (InvalidOperationException) when (child.HasExited) { }
+            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
 }
