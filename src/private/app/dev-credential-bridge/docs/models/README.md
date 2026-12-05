@@ -6,13 +6,14 @@ interaction initiation, and the terminal caller result. A credential can be
 delivered only for the selected binding, target, and operation and with an
 admitted credential class. A terminal decision remains fixed.
 
-[`BridgeRequest.tla`](BridgeRequest.tla) refines that contract. Target, account,
-and operation filters run before a provider is called. The candidate returned by
-the provider is independent of the request, so the model can exercise the
-credential checks. `Abstract` maps the resolution, invocation, and final result
-to the specification. Internal matching and receipt steps stutter in the
-abstract view. TLC checks the mapped abstract specification as a property of
-the lower-level behavior.
+The contract defines the set of bindings that match the target, account
+selector, and operation. Exactly one match permits a provider call.
+[`BridgeRequest.tla`](BridgeRequest.tla) uses that same rule and refines the
+request with one additional variable for the pending provider candidate. The
+provider may return material that fails validation. Cancellation can occur
+between receipt and delivery. `Abstract` hides only the pending candidate, so
+receipt stutters in the contract and the provider call, interaction, and
+terminal result remain visible.
 
 Use the [repository's locked TLC wrapper](../../../../../../docs/engineering/workspaces.md#tla).
 From the repository root, with `name` naming one configuration, run the following.

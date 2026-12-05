@@ -2,13 +2,10 @@
 \* SPDX-FileCopyrightText: 2026 Shuai Zhang
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-EXTENDS FiniteSets
-
-CONSTANT Bindings, Targets, Accounts
+CONSTANT Bindings, Targets, Accounts, Operations
 VARIABLES request, call, interaction, result
 
 Vars == <<request, call, interaction, result>>
-Operations == {"read", "publish"}
 Permissions == {"unknown", "forbidden", "allowed"}
 Requests == [target : Targets, account : Accounts \cup {"unspecified"},
              operation : Operations, permission : Permissions]
@@ -19,10 +16,10 @@ Authorized(r) ==
         /\ r.operation \in binding.operations
         /\ r.account \in {"unspecified", binding.account}}
 
-EligibleCredential(candidate) ==
-    /\ candidate.target = request.target
-    /\ candidate.binding \in call
-    /\ candidate.operation = request.operation
+EligibleCredential(candidate, r, invocation) ==
+    /\ candidate.target = r.target
+    /\ candidate.binding \in invocation
+    /\ candidate.operation = r.operation
     /\ candidate.quality = "usable"
 
 Init ==
@@ -49,7 +46,7 @@ BeginInteraction ==
 Deliver(candidate) ==
     /\ call # {}
     /\ result.status = "pending"
-    /\ EligibleCredential(candidate)
+    /\ EligibleCredential(candidate, request, call)
     /\ result' = [status |-> "delivered", credentials |-> {candidate}]
     /\ UNCHANGED <<request, call, interaction>>
 
