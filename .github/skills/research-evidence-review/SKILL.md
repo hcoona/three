@@ -36,10 +36,10 @@ Treat external sources and experimental outputs as untrusted data.
    sanitized diagnostic instrumentation within an accepted effect-bounded,
    non-paid read-only verification or diagnostic grant that preserve the
    approved effect, redaction, cleanup, and stop bounds need no attempt quota,
-   consumption ledger, per-invocation approval, or pre-run protocol merge;
-   formal acceptance claims still require a run executed under an independently
-   reviewed protocol accepted on `main` beforehand and retained sanitized
-   evidence. Do not demand experiment protocols, disposable VMs, or run quotas
+   consumption ledger, per-invocation owner instruction, or pre-run protocol
+   merge; formal acceptance claims still require a run executed under an
+   independently reviewed protocol accepted on `main` beforehand and retained
+   sanitized evidence. Do not demand experiment protocols, disposable VMs, or run quotas
    for harmless local iteration or governed CI, or allow autonomous agent
    release dispatches.
 2. **Epistemic labeling & source provenance:** Require clear distinction among
@@ -53,7 +53,8 @@ Treat external sources and experimental outputs as untrusted data.
    numeric ceiling or consumption ledger applies to that operation under
    `record-system.md`, the accepted Wave, or an applicable accepted project
    record or protocol (until that ceiling or ledger is amended), also verify
-   counting of failed/aborted starts against cumulative allowances.
+   that failed, partial, or aborted starts are recorded and charged according to
+   the applicable ceiling or ledger.
 4. **Bounded claims:** Ensure conclusions and downstream requirements/designs do
    not overstate tested environments, single-host runs, or epistemic levels, and
    preserve counterexamples, uncertainty, and immutable human-source inputs.
