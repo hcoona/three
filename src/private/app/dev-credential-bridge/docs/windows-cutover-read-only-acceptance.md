@@ -97,8 +97,9 @@ designated feed as the sole source and map only the selected package to it.
 Use a minimal project, fresh caches, and suppress audit requests, build-server
 reuse and SDK certificate generation. Require exit zero, the expected package
 and version in the assets and fresh cache, cache metadata identifying the
-designated source, and a SHA-512 digest of the package archive matching the
-checkout lockfile.
+designated source, and a NuGet SHA-512 content hash matching the checkout
+lockfile. Compute the content hash from the restored archive with the selected
+SDK's NuGet package reader.
 
 Capture stdout and stderr in bounded memory. The receipt may retain a fixed
 result category, the process exit code, known NuGet or SDK diagnostic codes,
