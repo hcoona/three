@@ -30,12 +30,12 @@ removes its own temporary validation directory.
 
 ## Runs
 
-Count up to two Git clone starts and two NuGet restore starts, including failed
-or interrupted starts. Each allocation consists of the original start and one
-approved diagnostic follow-up. Before each start commit its action and start
-state to its own local ledger. An occupied or uncertain ledger prevents a start
-in that slot. Use process-scoped configuration for each command and the
-reviewed binding for the selected account and Client Profile.
+The Git allocation covers the original clone and its approved diagnostic
+follow-up, including failed or interrupted starts. Before each Git or NuGet
+start, commit its action and start state to its own local ledger. An occupied
+or uncertain ledger prevents reuse of that invocation. Use process-scoped
+configuration for each command and the reviewed binding for the selected
+account and Client Profile.
 
 - Run Git for Windows with the extracted helper as its sole helper and with
   prompting disabled. Clone the designated Azure Repos HTTPS repository to the
@@ -81,19 +81,19 @@ permissions.
 Exclude all header values, URLs, raw logs and credential material from the
 receipt. [Git trace settings](https://git-scm.com/docs/git#_environment_variables)
 
-## NuGet diagnostic follow-up
+## NuGet restore diagnostics
 
-Preserve the original start ledger and receipt. Proceed after a recorded failed
-restore with no unexpected prompt or timeout, confirmed process and temporary
-directory cleanup, and a separate vacant follow-up ledger. Use the same host,
-work session, account, tenant, Client Profile, feed, package and version. Verify
-the checkout's NuGet source configuration against the original selection.
+Preserve earlier start ledgers and receipts. Before a diagnostic restore
+following a recorded failure, confirm process and temporary directory cleanup.
+Use the same host, work session, account, tenant, Client Profile, feed, package
+and version. Verify the checkout's NuGet source configuration against the
+original selection.
 Resolve the Windows SDK pinned by the checkout and use the target framework
 under which the package was locked. Confirm the SDK before the restore start.
 
-Use that SDK for one isolated noninteractive restore within the original
-240-second limit. Use the extracted Bridge plugin as the sole plugin. Use the
-designated feed as the sole source and map only the selected package to it.
+Use that SDK for an isolated noninteractive restore within 240 seconds. Use
+the extracted Bridge as the only credential provider. Use the designated feed
+as the sole source and map only the selected package to it.
 Use a minimal project, fresh caches, and suppress audit requests, build-server
 reuse and SDK certificate generation. Require exit zero, the expected package
 and version in the assets and fresh cache, cache metadata identifying the
@@ -109,6 +109,18 @@ leave the affected observations unknown. Discard the captured output. Retain
 only sanitized receipts and workstation-local input identities. Treat any
 HTTP status as an observation of this run. A passing result establishes restore
 acceptance for the observed host, SDK, identity and feed.
+
+When investigating lock-screen behavior, record whether the Windows session
+is locked, unlocked or unknown immediately before and after the restore. An
+unlocked-session diagnostic requires a known unlocked observation before
+the start. The two observations describe the sampled states.
+
+To observe credential requests, a local observer may run the exact extracted
+Bridge plugin and forward the NuGet protocol streams unchanged. Keep a
+bounded receipt of request and retry counts, response categories, and whether
+the observation completed. Use fixed categories for recognized Bridge outcomes.
+Keep the credential payloads, source URIs, requests and responses out of
+retained output. An incomplete observation leaves the missing events unknown.
 
 ## Python and npm downloads
 
