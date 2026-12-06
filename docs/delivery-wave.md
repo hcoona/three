@@ -26,9 +26,10 @@ for when a grant is needed and how it ends.
 - **Read-only acceptance:** Use the owner-confirmed private repository and
   checkout, and the selected private feed, with the existing Windows work session.
   The Git allocation is the original start plus one owner-approved diagnostic
-  follow-up to the same remote and checkout. The NuGet allocation remains one
-  isolated restore. Allow up to 1,000 combined Python and npm download starts
-  for packages locked by that checkout, using its private sources. Use the
+  follow-up to the same remote and checkout. The NuGet allocation is the
+  original isolated restore and one diagnostic follow-up for the same private
+  feed and locked package. Allow up to 1,000 combined Python and npm download
+  starts for packages locked by that checkout, using its private sources. Use the
   [read-only acceptance protocol](../src/private/app/dev-credential-bridge/docs/windows-cutover-read-only-acceptance.md).
 - **Exclusions and closure:** exclude classic PATs, bridge-owned credential caching,
   GitHub Packages, and legacy compatibility. CI authentication requires a new
