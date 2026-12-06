@@ -80,6 +80,9 @@ After Groups N1/N2/N3 plus the corrected low-risk `GitVersionBaseDirectory` foll
 
 The retained project exceptions include:
 
+- `src/public/app/dev-credential-bridge/Directory.Build.props` preserves `JsonSerializerIsReflectionEnabledByDefault=false` for the Bridge applications.
+- `tests/public/app/dev-credential-bridge/Directory.Build.props` retains `MSTestAnalysisMode=Default` for the Bridge scenario tests.
+
 - `Hjg.Pngcs` and its manual test app keep `AnalysisMode=Minimum` and remove `StyleCop.Analyzers`. Its distinct GPL source, Apache upstream, and LGPL package notices are recorded in [NOTICE](../../src/public/lib/Hjg.Pngcs/NOTICE).
 - `MicrosoftExtensions.Options.DedupChangeExtensions` still keeps `NoWarn+=SYSLIB0011` on `net10.0`/`net11.0` while its BinaryFormatter replacement is tracked in #1793.
 - The tracked `.editorconfig-checker.json` / `.typos.toml` carve-outs remain local until their dedicated cleanup work lands.

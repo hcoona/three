@@ -21,7 +21,7 @@ Use PowerShell 7.4 or later and the .NET SDK pinned by the checkout's
 `global.json`. Run from the repository root.
 
 ```powershell
-./src/private/app/dev-credential-bridge/packaging/windows/package.ps1
+./src/public/app/dev-credential-bridge/packaging/windows/package.ps1
 ```
 
 The script publishes the native adapters for `win-x64` with their dependencies locked
@@ -90,7 +90,7 @@ same credential context. Git calls helpers in order. When several accounts
 are bound to one organization, select the account email with the URL username
 or Git's credential `username` setting. The URL username takes precedence.
 An organization name in that field cannot disambiguate accounts. See the
-[Git journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/git-entra-windows.md#local-setup).
+[Git journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/git-entra-windows.md#local-setup).
 
 ### NuGet
 
@@ -115,21 +115,21 @@ NuGet can reuse a credential across sources on the same host within one
 process. Use separate fresh restores with only the intended sources when
 feeds on that host require different accounts. Include restore and audit
 sources when checking the effective configuration. See the
-[NuGet journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/nuget-entra-windows.md#using-several-feeds-on-the-same-host).
+[NuGet journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/nuget-entra-windows.md#using-several-feeds-on-the-same-host).
 
 ### Python
 
 Put the extracted `Keyring` directory on the PATH of the pip or uv process.
 The optional `Python` directory contains the import backend for Twine. Select
 the backend explicitly in the Python environment that runs Twine. The
-[Python journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/python-entra-windows.md)
+[Python journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/python-entra-windows.md)
 covers feed bindings and the appropriate client configuration.
 
 ### npm and pnpm
 
 Use the executable in the `Run` directory to launch a trusted script with a
 named npm binding. The
-[npm and pnpm journey](https://github.com/hcoona/three/blob/main/src/private/app/dev-credential-bridge/docs/npm-entra-windows.md)
+[npm and pnpm journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/npm-entra-windows.md)
 describes how the launched process and its descendants obtain credentials.
 
 ## Uninstall
