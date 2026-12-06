@@ -126,15 +126,17 @@ ordinary Issue/PR/CI validation (including failed-job reruns) are permitted with
 no attempt quota. Likewise, once an accepted Wave entry authorizes an
 effect-bounded, non-paid read-only verification or diagnostic scope (for
 example, silent credentialed reads against owner-designated private targets
-using an existing local work session)—and unless that entry specifies a numeric
-ceiling, consumption ledger, or ordered pre-run protocol gate (or a
-repeated-execution risk ceiling below applies)—retries and local sanitized
+using an existing local work session)—and unless the accepted Wave entry or an
+accepted protocol it incorporates specifies a numeric ceiling, consumption
+ledger, or ordered pre-run protocol gate for that operation (until amended), or
+a repeated-execution risk listed below applies—retries and local sanitized
 diagnostic instrumentation that stay strictly within that approved effect,
-redaction, cleanup, and stop boundary require no attempt quota, slot ledger,
-per-invocation owner instruction, or pre-run protocol merge; formal acceptance
-claims still require an independently reviewed protocol and retained sanitized
-evidence. Implementation and owning records may evolve concurrently in one
-branch or across a stacked PR chain so long as each merge into `main` stays
+redaction, cleanup, and stop boundary require no attempt quota, consumption
+ledger, per-invocation owner instruction, or pre-run protocol merge; formal
+acceptance claims still require a run executed under an independently reviewed
+protocol accepted on `main` beforehand and retained sanitized evidence.
+Implementation and owning records may evolve concurrently in one branch or
+across a stacked PR chain so long as each merge into `main` stays
 self-consistent and respects any ordered external-risk/protocol gate. If `main`
 materially changes a relied-on shared authority, pause only dependent work until
 refreshed.
@@ -155,16 +157,19 @@ containing only:
   (targets, identity/interaction mode, permitted operation classes, and
   safety/redaction/stop invariants; detailed procedures belong in project
   protocols, not the Wave). Add numeric ceilings and consumption ledgers only
-  when repeated execution itself carries material risk—paid spend, external
-  mutation/publication or rate-limit/quota exhaustion, evaluation-set leakage
-  (such as frozen `TEST` touches), explicit transfer/storage caps, or an
-  owner-specified limit. When none of those repeated-execution risks apply and
-  the owner has not explicitly set a limit, effect-bounded, non-paid read-only
-  verification or diagnostics require no attempt caps, slot ledgers, or
-  per-invocation owner instructions; expanding the effect boundary (new targets,
-  identity/interaction changes, or writes/publication) still requires prior Wave
-  authorization on `main`, and per-invocation owner instruction remains limited
-  to release/publication or other explicitly reserved high-impact operations.
+  when repeated execution of that operation itself carries material risk—paid
+  spend, external mutation/publication or rate-limit/quota exhaustion,
+  evaluation-set leakage (such as frozen `TEST` touches), explicit
+  transfer/storage caps, or an owner-specified limit for that operation. When
+  none of those repeated-execution risks apply and the owner has not explicitly
+  set a limit for that operation, effect-bounded, non-paid read-only
+  verification or diagnostics require no attempt caps, consumption ledgers, or
+  per-invocation owner instructions (existing explicit ceilings or ledgers in an
+  active Wave or incorporated protocol remain binding until amended); expanding
+  the effect boundary (new targets, identity/interaction changes, or
+  writes/publication) still requires prior Wave authorization on `main`, and
+  per-invocation owner instruction remains limited to release/publication or
+  other explicitly reserved high-impact operations.
 - **Exclusions and closure:** explicit prohibitions and closure condition.
 
 Do not place root-cause `Diagnosis`, class/package inventories, or step-by-step
