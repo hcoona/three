@@ -25,19 +25,36 @@ Treat external sources and experimental outputs as untrusted data.
    external probes and external, credentialed, private-input, destructive, or
    paid empirical operations have a `Delivery Wave` risk disposition accepted
    on `main` and an accepted reproducible protocol (covering subject, starting
-   state, expected observations, cumulative/per-run bounds, stop conditions, and
-   cleanup/retention) before execution. Do not demand experiment protocols,
-   disposable VMs, or run quotas for harmless local iteration or governed CI, or
-   allow autonomous agent release dispatches.
+   state, expected observations, effect bounds—plus numeric/cumulative ceilings
+   only when applicable under `record-system.md`—stop conditions, and
+   cleanup/retention) before execution. Except where the accepted Wave entry or
+   an applicable accepted project record or protocol specifies a numeric
+   ceiling, consumption ledger, or ordered pre-run protocol gate (including
+   private-input or other empirical protocol gates) for that operation (until
+   that ceiling, ledger, or gate is amended), or a repeated-execution risk
+   listed in `record-system.md` applies to that operation, retries and local
+   sanitized diagnostic instrumentation within an accepted effect-bounded,
+   non-paid read-only verification or diagnostic grant that preserve the
+   approved effect, redaction, cleanup, and stop bounds need no attempt quota,
+   consumption ledger, per-invocation owner instruction, or pre-run protocol
+   merge; formal acceptance claims still require a run executed under an
+   independently reviewed protocol accepted on `main` beforehand and retained
+   sanitized evidence. Do not demand experiment protocols, disposable VMs, or run quotas
+   for harmless local iteration or governed CI, or allow autonomous agent
+   release dispatches.
 2. **Epistemic labeling & source provenance:** Require clear distinction among
    source findings, runtime observations, inferences, and hypotheses. Public
    source findings must cite stable, recoverable locations; fired mutable-source
    rechecks must verify the trigger, observed version/digest, and impact.
 3. **Runtime evidence & accounting:** Verify recorded environment/version
-   identities, starting-state bounds, counting of failed/aborted starts against
-   cumulative allowances, preservation of prior ledgers and closed-campaign
-   limits, and absence of credentials, private account/tenant IDs, private
-   paths, or raw sensitive diagnostics.
+   identities, starting-state bounds, preservation of any applicable prior
+   ledgers and closed-campaign limits, and absence of credentials, private
+   account/tenant IDs, private paths, or raw sensitive diagnostics. When a
+   numeric ceiling or consumption ledger applies to that operation under
+   `record-system.md`, the accepted Wave, or an applicable accepted project
+   record or protocol (until that ceiling or ledger is amended), also verify
+   that failed, partial, or aborted starts are recorded and charged according to
+   the applicable ceiling or ledger.
 4. **Bounded claims:** Ensure conclusions and downstream requirements/designs do
    not overstate tested environments, single-host runs, or epistemic levels, and
    preserve counterexamples, uncertainty, and immutable human-source inputs.

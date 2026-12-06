@@ -24,10 +24,18 @@ authorities and cannot waive an accepted obligation during their own review.
    on `main` to the action, workstream stage and effects. Verify each merge
    stays self-consistent and no reserved step is taken early.
 2. **Thin Wave hygiene (when `docs/delivery-wave.md` changes):** Verify entries
-   stay concise (~15–25 lines: carrier, scope/outcome, numeric external/paid
-   ceilings when applicable, exclusions/closure), omit `Diagnosis` or
-   implementation inventories, preserve active risk bounds, and retire grants
-   only when their stated closure conditions are met.
+   stay concise (~15–25 lines: carrier, scope/outcome, effect-bounded
+   external/paid permissions with numeric ceilings only when applicable under
+   `record-system.md`, exclusions/closure), omit `Diagnosis` or implementation
+   inventories, preserve active risk bounds (including explicit ceilings or
+   consumption ledgers in an active Wave or applicable accepted project record
+   or protocol until those ceilings or ledgers are amended), and retire grants
+   only when their stated closure conditions are
+   met. Do not demand attempt ceilings, consumption ledgers, or per-invocation
+   owner instructions for an effect-bounded, non-paid read-only verification or
+   diagnostic operation when none of the repeated-execution risks in
+   `record-system.md` apply to it and the owner has not specified a limit for
+   it.
 3. **Single authority & namespaces:** Verify each concern has one canonical
    authority, audience/portal files route without duplicating rules, wildcard or
    explicit bindings in `record-families.yaml` map to `repository` or real
