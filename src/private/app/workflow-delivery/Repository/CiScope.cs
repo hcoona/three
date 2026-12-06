@@ -12,7 +12,7 @@ namespace WorkflowDelivery.Repository;
 internal sealed record RecordTaskOwner(string Script, string Rule);
 // Committed root HK and Renovate configuration text read at one endpoint.
 internal sealed record ToolingConfiguration(string? Hk, string? Renovate);
-internal sealed record CiScopeApplicability(bool Mise, bool AzureAuth, bool Scholarly,
+internal sealed record CiScopeApplicability(bool Mise, bool Scholarly,
     bool Renovate,
     bool GithubReleaseNativePreparation,
     SortedDictionary<string, string[]> Reasons);
@@ -31,7 +31,6 @@ internal static partial class CiScope
     // Every CI .NET test job runs this report after its tests.
     internal const string SkippedTestSummary = "eng/scripts/Write-SkippedTestSummary.ps1";
     private const string RenovateWorkflow = ".github/workflows/renovate.yml";
-    private const string Azure = "src/private/app/azureauth-credprovider";
     private const string Scholarly = "src/private/lib/scholarly-publication";
     internal const string FixtureProductsRoot =
         "tests/private/app/workflow-delivery/fixtures/products";
@@ -63,7 +62,6 @@ internal static partial class CiScope
         {
             ["validation"] = new(StringComparer.Ordinal) { "source conformance" },
             ["mise"] = new(StringComparer.Ordinal),
-            ["azureauth"] = new(StringComparer.Ordinal),
             ["scholarly"] = new(StringComparer.Ordinal),
             ["renovate"] = new(StringComparer.Ordinal),
         };
@@ -79,8 +77,8 @@ internal static partial class CiScope
         }
         if (full)
             foreach (SortedSet<string> why in reasons.Values) why.Add("explicit full validation");
-        return new(reasons["mise"].Count != 0, reasons["azureauth"].Count != 0,
-            reasons["scholarly"].Count != 0, reasons["renovate"].Count != 0,
+        return new(reasons["mise"].Count != 0, reasons["scholarly"].Count != 0,
+            reasons["renovate"].Count != 0,
             githubRelease,
             new(reasons.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()),
                 StringComparer.Ordinal));
@@ -197,9 +195,6 @@ internal static partial class CiScope
             if (jobs.Contains("mise"))
                 Add("mise", ".github/workflows/ci.yml#mise-lock", "retained-special-job-input",
                     "mise.toml", path);
-            if (jobs.Contains("azureauth"))
-                Add("azureauth", Azure, "retained-special-job-input", "dirs.proj",
-                    Azure + "/python/pyproject.toml");
             if (jobs.Contains("scholarly"))
                 Add("scholarly", Scholarly, "retained-special-job-input",
                     Scholarly + "/pyproject.toml", "apm.yml");
@@ -410,7 +405,7 @@ internal static partial class CiScope
     // The compatibility gate checks NBGV-backed Python workspace versions and the uv lock.
     private static bool RenovateMetadataInput(string path) =>
         path is "global.json" or ".config/dotnet-tools.json" or "nuget.config" or
-            "uv.lock" or ".python-version" or "version.json" or Azure + "/version.json" or
+            "uv.lock" or ".python-version" or "version.json" or
             "src/sample/nbgv-hatch-demo/version.json" or
             FixtureProductsRoot + "/hcoona-release-smoke-python/version.json" ||
         Name(path) is "pyproject.toml" or "uv.toml" ||
@@ -439,11 +434,9 @@ internal static partial class CiScope
     private static string[] Jobs(string path, string[] gems)
     {
         if (AllInputs.Contains(path, StringComparer.Ordinal))
-            return ["mise", "azureauth", "ruby", "scholarly", "renovate"];
+            return ["mise", "ruby", "scholarly", "renovate"];
         var jobs = new List<string>();
         if (Name(path) is "mise.toml" or "mise.lock") jobs.Add("mise");
-        // The AzureAuth artifact job runs the skipped-test summary; its Python tests do not.
-        if (AzureInput(path) || path == SkippedTestSummary) jobs.Add("azureauth");
         if (RubyInputs.Contains(path, StringComparer.Ordinal) ||
             gems.Any(root => Under(path, root))) jobs.Add("ruby");
         if (Under(path, Scholarly) ||
@@ -452,12 +445,6 @@ internal static partial class CiScope
         if (RenovateInput(path) || RenovateMetadataInput(path)) jobs.Add("renovate");
         return jobs.ToArray();
     }
-
-    private static bool AzureInput(string path) =>
-        DotNetInheritedInputs.Consumes(path, [Azure, "tests/private/app/azureauth-credprovider"]) ||
-        Under(path, "eng/scripts/azureauth-credprovider") ||
-        Under(path, "src/public/lib/nbgv-python") ||
-        PythonInputs.Contains(path, StringComparer.Ordinal);
 
     // The real GitHub Release recipe consumes its product and the preparation code; the
     // test fixture products are not its inputs.
@@ -521,7 +508,8 @@ internal static partial class CiScope
         PythonRepositoryInputs.IsSupplyChainPolicyInput(path) ||
         PythonRepositoryInputs.BuddyGuardInputs.Contains(path, StringComparer.Ordinal) ||
         PythonRepositoryInputs.IsWorkflow(path) ||
-        AzureInput(path);
+        DotNetInheritedInputs.Root.Contains(path, StringComparer.Ordinal) ||
+        Under(path, "src/public/lib/nbgv-python");
 
     private static string[] GemRoots(GitRevision revision) => revision.Entries
         .Select(entry => entry.Path).Where(path => path.EndsWith(".gemspec",

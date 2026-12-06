@@ -53,11 +53,6 @@ bindings:
       schema: src/public/app/unofficial-microsoft-entra-authentication-cli/schemas/rechecks.schema.json,
     }
   - {
-      id: azureauth-python-interface,
-      namespace: src/private/app/azureauth-credprovider,
-      path: src/private/app/azureauth-credprovider/python/README.md,
-    }
-  - {
       id: supermemo-knowledge,
       namespace: src/private/app/supermemo-mcp,
       path: 'src/private/app/supermemo-mcp/knowledge_base/*.md',

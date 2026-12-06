@@ -45,14 +45,14 @@ runtime reference to official AzureAuth in those workflows.
 ## Tool and provider matrix
 
 **Merged** means the adapter is in the repository. The linked journey describes
-what has been verified. **Cutover** is planned for the first phase. **Candidate**
-requires selection and validation. Empty cells have no planned route.
+what has been verified. **Candidate** requires selection and validation. Empty
+cells have no planned route.
 
 | Tool and operation               | Unofficial Entra CLI        | Azure CLI                   | gcloud                        | AWS CLI                  | gh CLI                 |
 | -------------------------------- | --------------------------- | --------------------------- | ----------------------------- | ------------------------ | ---------------------- |
 | Git HTTPS                        | Azure Repos · merged        | Azure Repos · candidate     |                               |                          | GitHub Git · candidate |
 | dotnet restore                   | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
-| dotnet nuget push                | Azure Artifacts · cutover   |                             |                               | CodeArtifact · candidate |                        |
+| dotnet nuget push                | Azure Artifacts · merged    |                             |                               | CodeArtifact · candidate |                        |
 | pip and uv install               | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
 | Twine upload                     | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
 | npm and pnpm install and publish | Azure Artifacts · merged    |                             | Artifact Registry · candidate | CodeArtifact · candidate |                        |
@@ -68,10 +68,14 @@ and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azu
 
 | Platform            | Runtime environments                 | Delivery status                                                                                                              |
 | ------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Windows 11 x64      | Native desktop                       | Open cutover. A Git clone and isolated pip and npm downloads passed against private services on the selected host.           |
+| Windows 11 x64      | Native desktop                       | Phase 1 complete. Selected private Git, NuGet, pip and npm reads passed on the Windows host.                                 |
 | Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                                                   |
 | WSL 2 x64           | Desktop and headless Linux workflows | Uses the Linux x64 payload for native Linux providers. Calling a Windows provider through interop needs separate validation. |
 | macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                                                   |
+
+The publishing paths, uv and pnpm were exercised with synthetic Windows
+receivers. The journey guides record the operations and credentials observed
+in each case.
 
 GitHub Packages, classic PATs, bridge-owned credential caching, and legacy
 compatibility are excluded. Yarn, Maven, Gradle, Helm, ORAS, Go modules, Visual

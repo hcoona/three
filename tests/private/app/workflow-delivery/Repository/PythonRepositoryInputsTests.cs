@@ -6,7 +6,6 @@ namespace WorkflowDelivery.Tests.Repository;
 [TestClass]
 public sealed class PythonRepositoryInputsTests
 {
-    private const string AzureAuthPytest = "src/private/app/azureauth-credprovider/python/tests";
     private const string NbgvPytest = "src/public/lib/nbgv-python/tests";
     private const string RuntimePytest = "tests/eng/test_python_runtime.py";
     private const string AnchorGatePytest = "tests/eng/test_official_anchor_gate.py";
@@ -91,14 +90,13 @@ public sealed class PythonRepositoryInputsTests
     public void AttributesSelectOnlyConfiguredDotnetDependentChecks()
     {
         const string path = ".gitattributes";
-        string[] targets = [NbgvPytest, AzureAuthPytest, "tests/unrelated.py"];
+        string[] targets = [NbgvPytest, "tests/unrelated.py"];
         CiPlan plan = Plan(Facts(Endpoint(targets, [path], "before")),
             Facts(Endpoint(targets, [path], "after")), path);
 
         CheckKey[] expected =
         [
-            new("pytest:" + NbgvPytest, "python/pytest-v1", "default"),
-            new("pytest:" + AzureAuthPytest, "python/pytest-v1", "default")
+            new("pytest:" + NbgvPytest, "python/pytest-v1", "default")
         ];
         CollectionAssert.AreEquivalent(expected, plan.Checks.Select(check => check.Work.Key)
             .ToArray());
@@ -113,26 +111,8 @@ public sealed class PythonRepositoryInputsTests
     }
 
     [TestMethod]
-    [DataRow("src/.gitattributes", true)]
-    [DataRow("src/private/.gitattributes", true)]
-    [DataRow("tests/.gitattributes", true)]
-    [DataRow("src/private/app/.gitattributes", true)]
-    [DataRow("unrelated/.gitattributes", false)]
-    [DataRow("src/public/.gitattributes", false)]
-    [DataRow("src/private/app/workflow-delivery-other/.gitattributes", false)]
-    public void AncestorAttributesRespectActualConsumerRoots(string path, bool consumed)
-    {
-        PythonFactsEndpoint endpoint = Facts(Endpoint([AzureAuthPytest, "tests/unrelated.py"],
-            [path]));
-        if (consumed)
-            Owners(endpoint.Inputs, path, "pytest:" + AzureAuthPytest);
-        else
-            Assert.DoesNotContain(path, endpoint.Inputs.Select(input => input.Path));
-    }
-
-    [TestMethod]
-    [DataRow(".gitattributes", AzureAuthPytest, true)]
-    [DataRow(".gitattributes", AzureAuthPytest, false)]
+    [DataRow(".gitattributes", NbgvPytest, true)]
+    [DataRow(".gitattributes", NbgvPytest, false)]
     [DataRow("renovate.json", RuntimePytest, true)]
     [DataRow(".github/workflows/lint.yaml", RuntimePytest, true)]
     [DataRow("src/public/lib/nbgv-python/src/removed.py",
@@ -253,14 +233,6 @@ public sealed class PythonRepositoryInputsTests
         "src/private/app/workflow-delivery/Native/Python/native/main.rs")]
     [DataRow("tests/private/app/workflow-delivery/Native/Python",
         "src/public/lib/nbgv-python/src/nbgv_python/config.py")]
-    [DataRow("src/private/app/azureauth-credprovider/tests",
-        "tests/private/app/azureauth-credprovider/Interop.cs")]
-    [DataRow("src/private/app/azureauth-credprovider/tests",
-        "eng/scripts/azureauth-credprovider/verify.py")]
-    [DataRow("src/private/app/azureauth-credprovider/tests",
-        "src/public/lib/nbgv-python/src/nbgv_python/plugin.py")]
-    [DataRow("src/private/app/azureauth-credprovider/tests",
-        "src/private/Directory.Packages.props")]
     [DataRow("src/public/lib/nbgv-python/tests", "global.json")]
     [DataRow("tests/eng/test_general_ci_workflow.py", "tests/eng/ci_workflow_shell.py")]
     [DataRow("tests/eng/test_check_python_types.py", "tests/eng/ci_workflow_shell.py")]
@@ -352,7 +324,7 @@ public sealed class PythonRepositoryInputsTests
         ".github/workflows/workflow-delivery-v3-github-release-preparation.yml")]
     [DataRow("tests/private/app/workflow-delivery/Native/Python",
         "src/public/lib/nbgv-python-other/source.py")]
-    [DataRow("src/private/app/azureauth-credprovider/tests", "src/other/Directory.Build.props")]
+    [DataRow(NbgvPytest, "src/other/Directory.Build.props")]
     public void NeighboringInputsDoNotSelectSpecialTargets(string target, string path)
     {
         var endpoint = Endpoint([target], [path]);

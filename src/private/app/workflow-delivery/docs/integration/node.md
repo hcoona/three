@@ -60,8 +60,8 @@ The [Python quality and caller mapping](python.md#python-quality-and-caller-mapp
 [native Python CI group](python.md#native-python-ci-group) own both-endpoint native facts,
 the single original mixed plan and candidate execution. Preserve the retained
 other jobs' candidate-execution semantics. A basis-only owner explains a
-removed input; it does not execute a deleted target. Preserve both general .NET
-and AzureAuth owners when applicable and the native
+removed input; it does not execute a deleted target. Preserve applicable .NET
+owners and the native
 [control-test resource reasons](dotnet.md#control-test-input-routing).
 
 Retired pytest preparation gates and the former Ruby pytest carrier do not give
@@ -144,8 +144,8 @@ file whose first line is `# /// script` with a later closing `# ///` line (PEP
 reason replaced, never added to, by owner `conformance`, target
 `.github/workflows/ci.yml#conformance` and rule `native-hk-python-lint` when the
 file is not `conftest.py` or under `tests/`, nothing but its `.py` suffix would
-give it a Python reason (no retained-job or Python input list, `tests/eng`,
-AzureAuth input, enclosing non-root `pyproject.toml` or record task), the shared
+give it a Python reason (no explicit Python caller input, `tests/eng`,
+enclosing non-root `pyproject.toml` or record task), the shared
 `ruff`/`ruff_format` exclusions that can match a Python file (`**/.github/**`,
 `**/.specify/**`, `**/generated/**`, the root-only `.agents/**` and
 `src/private/lib/scan-restoration/skills/**`) do not match it, and the endpoint

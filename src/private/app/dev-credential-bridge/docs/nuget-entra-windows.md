@@ -1,16 +1,25 @@
 # Windows NuGet source authentication
 
 The Windows x64 NuGet plugin supplies an Entra access token for a bound Azure
-Artifacts v3 source. The Windows SDK loopback tests exercised `dotnet restore`
-and `dotnet nuget push` with synthetic credentials. The first isolated restore
-from the designated private source exited 1 and preserved the exit code and
-cleanup observations. A diagnostic follow-up against the same locked package
-and feed used the checkout's Windows .NET SDK 10.0.404. It exited 1 with
-`NU1301` and HTTP 401, and the temporary data was removed. The receipt leaves
-the credential acquisition and delivery stages unresolved. Azure Artifacts
-restore acceptance remains open.
-[Diagnostic follow-up scope](https://github.com/hcoona/three/pull/2316).
-[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2309)
+Artifacts v3 source. Windows SDK loopback tests exercised `dotnet restore`
+and `dotnet nuget push` with synthetic credentials.
+
+A native Windows .NET SDK 10.0.404 restore passed for the selected private
+feed and locked package. The session was unlocked at the observations before
+and after the restore. The Bridge returned success for a noninteractive
+credential request. The receipt confirmed restore exit zero, the expected
+package, the matching source and lockfile content hash, and temporary-data
+cleanup. The outer PowerShell wrapper exited 1 after the receipt was written
+because the wrapper read an unset exit code. A separate offline Windows
+fixture verified the exit-code fix.
+[Observed restore protocol](https://github.com/hcoona/three/pull/2318).
+
+Two earlier isolated restores exited 1. The first retained the exit code and
+cleanup observations. The second captured `NU1301` and HTTP 401 without
+resolving the credential acquisition or delivery stage. The successful
+run establishes acceptance for the observed Windows account, SDK and feed.
+The receipts leave the cause of the earlier failures unresolved.
+[Earlier restore evidence](https://github.com/hcoona/three/pull/2317).
 
 The operator binds the **exact v3 service index** to an account, tenant and
 Client Profile. Azure Artifacts sources can use `pkgs.dev.azure.com` or

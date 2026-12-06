@@ -14,6 +14,7 @@ immutable full-SHA link to its last intact tree on `main`.
 
 | Project                                                                                                                                                 | Ecosystem         | Category       | Retired    | Successor / Alternative                                 |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | -------------- | ---------- | ------------------------------------------------------- |
+| [AzureAuth credential provider](#azureauth-credential-provider)                                                                                         | .NET / Python     | Application    | 2026-12-05 | Dev Credential Bridge                                   |
 | [DotNetLockFileLister](#dotnetlockfilelister)                                                                                                           | .NET              | Tool           | 2026-11-25 | NuGet SDK features and Renovate                         |
 | [Oxford Dictionary Extraction Suite](#oxford-dictionary-extraction-suite-oxforddictextractor-oxfordlearnersdictionaryprocessor-oxfordwordlistextractor) | .NET              | Tools          | 2026-11-25 | Lightweight `IChatClient` script, if needed             |
 | [PhiFailureDetector.Console](#phifailuredetectorconsole)                                                                                                | .NET              | Companion app  | 2026-11-25 | `PhiFailureDetector` library and tests                  |
@@ -40,6 +41,13 @@ immutable full-SHA link to its last intact tree on `main`.
 | [QuickGraph.All](#quickgraphall)                                                                                                                        | .NET              | NuGet package  | Legacy     | FastGraph or QuikGraph                                  |
 
 ## Applications and Personal Tools
+
+### AzureAuth credential provider
+
+- **Last intact tree:** [Product, models and engineering records](https://github.com/hcoona/three/tree/87fefe2a4c4433f26a70cc2546d7bde7a4c06013/src/private/app/azureauth-credprovider).
+- **Summary:** A private credential provider with C# adapters, a Python keyring backend and internal deployment tooling.
+- **Why retired:** Dev Credential Bridge rebuilt local developer authentication around explicit bindings and provider-owned sign-in. The legacy implementation depended on official AzureAuth.
+- **Recommended alternative:** Use [Dev Credential Bridge](../src/private/app/dev-credential-bridge/README.md) with the [Unofficial Microsoft Entra Authentication CLI](../src/public/app/unofficial-microsoft-entra-authentication-cli/README.md) for the supported Windows workflows.
 
 ### DotNetLockFileLister
 

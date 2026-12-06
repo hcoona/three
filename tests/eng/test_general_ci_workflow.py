@@ -1633,7 +1633,7 @@ def test_native_preparation_provisions_selected_tools_and_retains_failures(
 
 
 def test_github_release_native_preparation_runs_the_real_recipe(workflow):
-    """Per-PR CI qualifies the real ImageOcclusionEditor recipe on Windows."""
+    """Qualify ImageOcclusionEditor and the Unofficial Entra CLI on Windows."""
     name = "github-release-native-preparation"
     job = workflow["jobs"][name]
     assert job["runs-on"].startswith("windows-")
@@ -1650,6 +1650,12 @@ def test_github_release_native_preparation_runs_the_real_recipe(workflow):
         name,
         gate="always() && steps.scope.outputs.run == 'true'",
     )
+    retained = next(
+        step["run"]
+        for step in job["steps"]
+        if "foreach ($recipe in" in step.get("run", "")
+    )
+    assert "'github-release-native', 'azureauth-release-native'" in retained
 
 
 def test_ci_dotnet_test_steps_name_skipped_tests(workflow):

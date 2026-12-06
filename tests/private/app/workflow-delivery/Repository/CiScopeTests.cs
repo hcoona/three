@@ -466,25 +466,21 @@ public sealed class CiScopeTests
     }
 
     [TestMethod]
-    [DataRow("docs/README.md", false, false, false)]
-    [DataRow("mise.toml", true, true, true)]
-    [DataRow("eng/dotnet-frameworks/mise.toml", true, true, true)]
-    [DataRow("eng/dotnet-frameworks/mise.lock", true, true, true)]
-    [DataRow("src/mise.toml", true, false, false)]
-    [DataRow("eng/scripts/azureauth-credprovider/New-FoundationArtifact.ps1", false, true,
-        false)]
-    [DataRow("src/public/lib/nbgv-python/src/nbgv_python/cli.py", false, true, false)]
-    [DataRow("uv.lock", false, true, false)]
-    [DataRow("src/private/lib/scholarly-publication/tests/test_x.py", false, false, true)]
-    [DataRow("apm.lock.yaml", false, false, true)]
-    [DataRow(".git-blame-ignore-revs", false, false, false)]
-    [DataRow(CiScope.SkippedTestSummary, false, true, false)]
-    public void RetainedJobsFollowTheirFiniteInputs(string path, bool mise, bool azure,
-        bool scholarly)
+    [DataRow("docs/README.md", false, false)]
+    [DataRow("mise.toml", true, true)]
+    [DataRow("eng/dotnet-frameworks/mise.toml", true, true)]
+    [DataRow("eng/dotnet-frameworks/mise.lock", true, true)]
+    [DataRow("src/mise.toml", true, false)]
+    [DataRow("src/public/lib/nbgv-python/src/nbgv_python/cli.py", false, false)]
+    [DataRow("uv.lock", false, false)]
+    [DataRow("src/private/lib/scholarly-publication/tests/test_x.py", false, true)]
+    [DataRow("apm.lock.yaml", false, true)]
+    [DataRow(".git-blame-ignore-revs", false, false)]
+    [DataRow(CiScope.SkippedTestSummary, false, false)]
+    public void RetainedJobsFollowTheirFiniteInputs(string path, bool mise, bool scholarly)
     {
         CiScopeApplicability result = CiScope.Select([path], Comparison(path), false, []);
         Assert.AreEqual(mise, result.Mise);
-        Assert.AreEqual(azure, result.AzureAuth);
         Assert.AreEqual(scholarly, result.Scholarly);
         Assert.AreEqual("source conformance", Assert.ContainsSingle(result.Reasons["validation"]));
     }
@@ -508,7 +504,7 @@ public sealed class CiScopeTests
     [DataRow("nuget.config", true)]
     [DataRow("pyproject.toml", true)]
     [DataRow("uv.lock", true)]
-    [DataRow("src/private/app/azureauth-credprovider/python/pyproject.toml", true)]
+    [DataRow("src/sample/nbgv-hatch-demo/pyproject.toml", true)]
     [DataRow("src/public/lib/nbgv-python/src/nbgv_python/hatch_plugin.py", true)]
     [DataRow("src/sample/nbgv-hatch-demo/version.json", true)]
     [DataRow(CiScope.FixtureProductsRoot + "/hcoona-release-smoke-python/version.json", true)]
@@ -736,7 +732,7 @@ public sealed class CiScopeTests
         Assert.AreEqual(python, row.Reasons.Any(reason => reason.Owner == "python"), rows);
         Assert.AreEqual(python ? 2 : 1, row.Reasons.Length, rows);
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
-        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly);
+        Assert.IsFalse(jobs.Mise || jobs.Scholarly);
     }
 
     [TestMethod]
@@ -764,9 +760,7 @@ public sealed class CiScopeTests
         Assert.AreEqual(".github/workflows/ci.yml#conformance", lint.Target);
         CollectionAssert.AreEquivalent(WorkflowLintSources, lint.Sources);
         Assert.AreEqual(python, row.Reasons.Any(reason => reason.Owner == "python"), rows);
-        // The shell rule adds no retained job; only the existing Python input selects AzureAuth.
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
-        Assert.AreEqual(python, jobs.AzureAuth, rows);
         Assert.IsFalse(jobs.Mise || jobs.Scholarly);
     }
 
@@ -824,7 +818,7 @@ public sealed class CiScopeTests
         Assert.AreEqual("native-hk-python-lint", reason.Rule);
         CollectionAssert.AreEquivalent(WorkflowLintSources, reason.Sources);
         CiScopeApplicability jobs = CiScope.Select([path], Comparison(path), false, []);
-        Assert.IsFalse(jobs.Mise || jobs.AzureAuth || jobs.Scholarly);
+        Assert.IsFalse(jobs.Mise || jobs.Scholarly);
     }
 
     [TestMethod]

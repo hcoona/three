@@ -27,8 +27,6 @@ internal static class PythonRepositoryInputs
     // Executed by the Renovate setup contract in tests/eng/test_general_ci_workflow.py.
     internal const string RenovatePreviewWorkflow = ".github/workflows/renovate-preview.yml";
     internal const string RenovateCommandCheck = "eng/renovate/check-post-upgrade-commands.mjs";
-    private static readonly string[] AzureRoots = [
-        "src/private/app/azureauth-credprovider", "tests/private/app/azureauth-credprovider"];
     internal static PythonInputBinding[] Map(GitRevision revision,
         PythonProjectDependencies[] projects, PythonPytestTargetSet targets,
         ProjectFacts[] packages, VerificationInputs? verification = null) =>
@@ -114,10 +112,8 @@ internal static class PythonRepositoryInputs
         foreach (PythonPytestTarget target in targets.Targets)
         {
             string owner = "pytest:" + target.Target;
-            foreach (string path in DotNetInheritedInputs.Root)
-                if (target.Target.StartsWith("src/public/lib/nbgv-python/",
-                        StringComparison.Ordinal) ||
-                    target.Target.StartsWith(AzureRoots[0] + "/", StringComparison.Ordinal))
+            if (target.Target.StartsWith("src/public/lib/nbgv-python/", StringComparison.Ordinal))
+                foreach (string path in DotNetInheritedInputs.Root)
                     Add(path, owner);
             foreach (string path in paths)
                 if (Special(target.Target, path)) Add(path, owner);
@@ -158,7 +154,6 @@ internal static class PythonRepositoryInputs
              Under(path,
                  "tests/private/app/workflow-delivery/fixtures/products/" +
                  "hcoona-release-smoke-python"))) ||
-        (target.StartsWith(AzureRoots[0] + "/", StringComparison.Ordinal) && Azure(path)) ||
         (target == "tests/eng/test_general_ci_workflow.py" &&
             (path is ".github/workflows/workflow-delivery-v3-nuget-reproducibility.yml" or
                 ".github/workflows/renovate.yml" or RenovatePreviewWorkflow or
@@ -262,11 +257,6 @@ internal static class PythonRepositoryInputs
              path.EndsWith("/pyproject.toml", StringComparison.Ordinal) ||
              path.EndsWith(".csproj", StringComparison.Ordinal) ||
              path.EndsWith(".gemspec", StringComparison.Ordinal)));
-
-    private static bool Azure(string path) =>
-        DotNetInheritedInputs.Consumes(path, AzureRoots) ||
-        Under(path, "eng/scripts/azureauth-credprovider") ||
-        Under(path, "src/public/lib/nbgv-python");
 
     private static bool Under(string path, string root) =>
         !(root == "src/private/app/workflow-delivery" && ControlInputs.InertDocument(path)) &&
