@@ -123,13 +123,14 @@ applicable boundary is unclear, pause only the dependent action for the owner.
 Within authorized work, routine local editing, builds, lint, tests, scratch
 harnesses outside the repository, read-only inspection, independent review, and
 ordinary Issue/PR/CI validation (including failed-job reruns) are permitted with
-no attempt quota. Likewise, once an accepted Wave entry authorizes an
-effect-bounded, non-paid read-only verification or diagnostic scope (for
-example, silent credentialed reads against owner-designated private targets
-using an existing local work session)—and unless the accepted Wave entry or an
-accepted protocol it incorporates specifies a numeric ceiling, consumption
-ledger, or ordered pre-run protocol gate for that operation (until amended), or
-a repeated-execution risk listed below applies—retries and local sanitized
+no attempt quota. Likewise, once an accepted Wave entry authorizes an effect-bounded, non-paid
+read-only verification or diagnostic scope (for example, silent credentialed
+reads against owner-designated private targets using an existing local work
+session)—and unless the accepted Wave entry or an applicable accepted project
+record or protocol specifies a numeric ceiling, consumption ledger, or ordered
+pre-run protocol gate (including private-input or other empirical protocol
+gates) for that operation (until that ceiling, ledger, or gate is amended), or a
+repeated-execution risk listed below applies—retries and local sanitized
 diagnostic instrumentation that stay strictly within that approved effect,
 redaction, cleanup, and stop boundary require no attempt quota, consumption
 ledger, per-invocation owner instruction, or pre-run protocol merge; formal
@@ -164,8 +165,9 @@ containing only:
   none of those repeated-execution risks apply and the owner has not explicitly
   set a limit for that operation, effect-bounded, non-paid read-only
   verification or diagnostics require no attempt caps, consumption ledgers, or
-  per-invocation owner instructions (existing explicit ceilings or ledgers in an
-  active Wave or incorporated protocol remain binding until amended); expanding
+  per-invocation owner instructions (existing explicit ceilings or consumption
+  ledgers in an active Wave or applicable accepted project record or protocol
+  remain binding until those ceilings or ledgers are amended); expanding
   the effect boundary (new targets, identity/interaction changes, or
   writes/publication) still requires prior Wave authorization on `main`, and
   per-invocation owner instruction remains limited to release/publication or
@@ -175,9 +177,10 @@ containing only:
 Do not place root-cause `Diagnosis`, class/package inventories, or step-by-step
 implementation plans in `docs/delivery-wave.md`. A fresh session must be able
 to recover the approved boundary from `main`; changing a project protocol
-cannot enlarge it. When a grant specifies a numeric ceiling, that ceiling is not
-a remaining balance: check the existing consumption record before spending, and
-stop if the remaining balance is unknown.
+cannot enlarge it. When a grant or an applicable accepted project record or protocol specifies a
+numeric ceiling for an operation (until that ceiling is amended), that ceiling
+is not a remaining balance: check the existing consumption record before
+spending, and stop if the remaining balance is unknown.
 Delete an entry when its stated closure condition is met, in the final delivery
 PR unless the grant specifies otherwise. Issue closure alone does not override
 a reserved owner decision. Git and PR history retain rationale and progress.

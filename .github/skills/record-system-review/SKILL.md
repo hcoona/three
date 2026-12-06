@@ -28,8 +28,9 @@ authorities and cannot waive an accepted obligation during their own review.
    external/paid permissions with numeric ceilings only when applicable under
    `record-system.md`, exclusions/closure), omit `Diagnosis` or implementation
    inventories, preserve active risk bounds (including explicit ceilings or
-   consumption ledgers in an active Wave or incorporated protocol until
-   amended), and retire grants only when their stated closure conditions are
+   consumption ledgers in an active Wave or applicable accepted project record
+   or protocol until those ceilings or ledgers are amended), and retire grants
+   only when their stated closure conditions are
    met. Do not demand attempt ceilings, consumption ledgers, or per-invocation
    owner instructions for an effect-bounded, non-paid read-only verification or
    diagnostic operation when none of the repeated-execution risks in
