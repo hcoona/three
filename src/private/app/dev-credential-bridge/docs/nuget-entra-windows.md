@@ -2,9 +2,14 @@
 
 The Windows x64 NuGet plugin supplies an Entra access token for a bound Azure
 Artifacts v3 source. The Windows SDK loopback tests exercised `dotnet restore`
-and `dotnet nuget push` with synthetic credentials. The isolated restore from
-the designated private source exited 1. Its receipt preserved the exit code
-and cleanup observations. Azure Artifacts restore acceptance remains open.
+and `dotnet nuget push` with synthetic credentials. The first isolated restore
+from the designated private source exited 1 and preserved the exit code and
+cleanup observations. A diagnostic follow-up against the same locked package
+and feed used the checkout's Windows .NET SDK 10.0.404. It exited 1 with
+`NU1301` and HTTP 401, and the temporary data was removed. The receipt leaves
+the credential acquisition and delivery stages unresolved. Azure Artifacts
+restore acceptance remains open.
+[Diagnostic follow-up scope](https://github.com/hcoona/three/pull/2316).
 [Read-only acceptance receipt](https://github.com/hcoona/three/pull/2309)
 
 The operator binds the **exact v3 service index** to an account, tenant and
@@ -131,6 +136,18 @@ and one retry. The Bridge made two silent acquisitions for the same binding
 and the package restored. In a separate run the feed rejected every credential.
 NuGet ended the restore with NU1301 after one initial request and three
 retries.
+
+A replay on Windows SDK 10.0.404 used the same portable Bridge plugin as the
+private follow-up. A loopback relay translated the synthetic request URI to
+a synthetic legacy Azure Artifacts binding. With a synthetic Entra process,
+NuGet sent the expected Basic credential and restored the fixture package.
+When the loopback feed rejected every credential, NuGet reported `NU1301`
+and HTTP 401 after one initial plugin request and three retries. The
+receiver observed the expected Basic header. A direct plugin run against an
+unbound loopback source produced the same error and status without invoking
+the synthetic Entra process. These outcomes leave both a declined credential
+request and rejection after credential delivery consistent with the private
+receipt.
 
 Before issuing a password the plugin requires a complete successful Protocol 1
 response and process exit zero.
