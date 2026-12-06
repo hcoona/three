@@ -47,7 +47,7 @@ immutable full-SHA link to its last intact tree on `main`.
 - **Last intact tree:** [Product, models and engineering records](https://github.com/hcoona/three/tree/87fefe2a4c4433f26a70cc2546d7bde7a4c06013/src/private/app/azureauth-credprovider).
 - **Summary:** A private credential provider with C# adapters, a Python keyring backend and internal deployment tooling.
 - **Why retired:** Dev Credential Bridge rebuilt local developer authentication around explicit bindings and provider-owned sign-in. The legacy implementation depended on official AzureAuth.
-- **Recommended alternative:** Use [Dev Credential Bridge](../src/private/app/dev-credential-bridge/README.md) with the [Unofficial Microsoft Entra Authentication CLI](../src/public/app/unofficial-microsoft-entra-authentication-cli/README.md) for the supported Windows workflows.
+- **Recommended alternative:** Use [Dev Credential Bridge](../src/public/app/dev-credential-bridge/README.md) with the [Unofficial Microsoft Entra Authentication CLI](../src/public/app/unofficial-microsoft-entra-authentication-cli/README.md) for the supported Windows workflows.
 
 ### DotNetLockFileLister
 

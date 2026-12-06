@@ -4,7 +4,7 @@ This selected journey connects Git for Windows to Azure Repos HTTPS on
 `dev.azure.com` through a separately installed Unofficial Entra CLI. It uses
 an explicit Windows Client Profile and a unique organization and account binding.
 The helper launches the Entra CLI as a child process. The Entra CLI's
-[Protocol 1 design](../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#result-diagnostics-and-compatibility)
+[Protocol 1 design](../../unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#result-diagnostics-and-compatibility)
 defines the authentication request and result.
 
 Git supplies `protocol`, `host`, `path`, and an optional `username`. DCB requires
@@ -41,7 +41,7 @@ Use a separately configured Entra CLI build containing the confirmed-delivery
 fix merged in [#2301](https://github.com/hcoona/three/commit/962234899eef6c713ebce9ac2d62d59a575a5af1).
 For a known compatible build, select an executable built from that commit or a
 descendant that retains the fix. Verify the source revision of an existing
-installation before using it. The [Windows package build instructions](../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#portable-package-and-version)
+installation before using it. The [Windows package build instructions](../../unofficial-microsoft-entra-authentication-cli/docs/designs/windows-ado-authentication.md#portable-package-and-version)
 describe local build prerequisites and version checks. Protocol 1 alone does not
 identify a compatible build. An older CLI can emit a complete success frame and
 exit 0 after its delivery cutoff, which the helper cannot distinguish from a
@@ -49,7 +49,7 @@ timely result.
 Keep the CLI and Client Profile in their own location.
 
 ```powershell
-$project = 'src/private/app/dev-credential-bridge/DevCredentialBridge/DevCredentialBridge.csproj'
+$project = 'src/public/app/dev-credential-bridge/DevCredentialBridge/DevCredentialBridge.csproj'
 dotnet publish $project -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 ```
 
@@ -131,7 +131,7 @@ Four mutations violate those obligations. The ordinary model also produces a
 with its own tenant and Client Profile on a shared organization.
 
 ```sh
-model=src/private/app/dev-credential-bridge/docs/models
+model=src/public/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$model/GitEntraRequest.cfg" "$model/GitEntraChecks.tla"
 ```
 

@@ -574,7 +574,7 @@ wheels = [
 
 [[package]]
 name = "dev-credential-bridge-keyring"
-source = { editable = "src/private/app/dev-credential-bridge/python" }
+source = { editable = "src/public/app/dev-credential-bridge/python" }
 dependencies = [
     { name = "keyring" },
 ]

@@ -38,6 +38,9 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTOR = "workflow-delivery.release-unit.yml"
 NON_RELEASE_PUBLIC_DIRS = {
+    "src/public/app/dev-credential-bridge": (
+        "Public release onboarding pending; Windows bundle built locally"
+    ),
     "src/public/app/vscode-copilot-telegram-hook": (
         "Retired requirement identifiers pointing to Coding Agent Notifier"
     ),

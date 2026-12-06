@@ -99,13 +99,13 @@ bindings:
     }
   - {
       id: dev-credential-bridge-models,
-      namespace: src/private/app/dev-credential-bridge,
-      path: 'src/private/app/dev-credential-bridge/docs/models/*.tla',
+      namespace: src/public/app/dev-credential-bridge,
+      path: 'src/public/app/dev-credential-bridge/docs/models/*.tla',
     }
   - {
       id: dev-credential-bridge-model-configs,
-      namespace: src/private/app/dev-credential-bridge,
-      path: 'src/private/app/dev-credential-bridge/docs/models/*.cfg',
+      namespace: src/public/app/dev-credential-bridge,
+      path: 'src/public/app/dev-credential-bridge/docs/models/*.cfg',
     }
   - {
       id: azureauth-unofficial-design-models,

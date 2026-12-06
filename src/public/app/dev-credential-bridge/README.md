@@ -23,7 +23,7 @@ The [Delivery Wave](../../../../docs/delivery-wave.md) owns advancement and effe
   registry. The tool's own configuration determines its destination.
 - Native payloads target Windows 11 x64, Linux x64 and arm64, and macOS x64 and
   arm64. WSL 2 is an x64 Linux runtime and interop scenario. Each package contains
-  its own platform components. The [unofficial Entra CLI](../../../public/app/unofficial-microsoft-entra-authentication-cli/README.md)
+  its own platform components. The [unofficial Entra CLI](../unofficial-microsoft-entra-authentication-cli/README.md)
   maintains its own platform and authentication contracts.
 
 ## Delivery phases

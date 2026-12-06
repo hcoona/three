@@ -176,7 +176,7 @@ include the result-confirmation behavior from
 [the Windows delivery fix](https://github.com/hcoona/three/pull/2301).
 
 ```powershell
-$project = 'src/private/app/dev-credential-bridge/CredentialProvider.DevCredentialBridge'
+$project = 'src/public/app/dev-credential-bridge/CredentialProvider.DevCredentialBridge'
 dotnet publish "$project/CredentialProvider.DevCredentialBridge.csproj" -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
 ```
 
@@ -302,7 +302,7 @@ Azure service acceptance and network transport need separate evidence.
 From the repository root, use the same module with each configuration.
 
 ```sh
-models=src/private/app/dev-credential-bridge/docs/models
+models=src/public/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/NuGetEntraChecks.tla"
 ```
 
@@ -336,7 +336,7 @@ expiry, HTTP failures and the internal resources of the trusted service index.
 Run these configurations against the host module with the same TLC command.
 
 ```sh
-models=src/private/app/dev-credential-bridge/docs/models
+models=src/public/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$models/NuGetHostSession.cfg" "$models/NuGetHostSession.tla"
 ```
 

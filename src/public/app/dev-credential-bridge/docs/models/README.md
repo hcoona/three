@@ -38,7 +38,7 @@ from the repository root. To run another row, replace `BridgeRequest.cfg` with
 that configuration's name and the `.cfg` extension.
 
 ```sh
-model=src/private/app/dev-credential-bridge/docs/models
+model=src/public/app/dev-credential-bridge/docs/models
 mise run tla:tlc -- -workers 1 -config "$model/BridgeRequest.cfg" "$model/BridgeRequest.tla"
 ```
 
