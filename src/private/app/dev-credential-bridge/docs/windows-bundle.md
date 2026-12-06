@@ -7,8 +7,12 @@ wrapper for Azure Artifacts.
 On Windows 11 x64, Git for Windows 2.56.1 found the extracted helper on PATH.
 .NET SDK 11.0.100 launched the managed plugin through the explicit
 `NUGET_NETCORE_PLUGIN_PATHS` setting. The plugin advertised authentication and
-declined an unbound loopback source as expected. Live service use of the
-extracted bundle remains to be verified.
+declined an unbound loopback source as expected. On the owner's Windows host,
+the read-only campaign completed a Git clone with the Bridge helper and two
+private package downloads. pip was configured to use the extracted keyring
+helper, and npm ran through the extracted wrapper. The isolated NuGet restore
+remains open. [Git and NuGet receipts](https://github.com/hcoona/three/pull/2309)
+and [Python and npm receipts](https://github.com/hcoona/three/pull/2312).
 
 ## Build
 

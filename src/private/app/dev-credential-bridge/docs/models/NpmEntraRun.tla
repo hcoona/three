@@ -7,15 +7,20 @@
 VARIABLES request, call, prompted, material, environment, status
 Vars == <<request, call, prompted, material, environment, status>>
 
-Targets == {"tools", "libraries", "unbound"}
+Registry(authority, feed) == [authority |-> authority, feed |-> feed]
+Tools == Registry("shared-host", "tools")
+ToolsAlias == Registry("organization-host", "tools")
+Libraries == Registry("shared-host", "libraries")
+Unbound == Registry("shared-host", "unbound")
+Targets == {Tools, ToolsAlias, Libraries, Unbound}
 Accounts == {"alice", "bob"}
 Profiles == {"alice-profile", "bob-profile"}
 Operations == {"npmCommand"}
 Entry(target, account, profile) ==
     [target |-> target, account |-> account, profile |-> profile,
      provider |-> "entra", operations |-> Operations]
-Bindings == {Entry("tools", "alice", "alice-profile"), Entry("tools", "bob", "bob-profile"),
-             Entry("libraries", "alice", "alice-profile")}
+Bindings == {Entry(Tools, "alice", "alice-profile"), Entry(Tools, "bob", "bob-profile"),
+             Entry(ToolsAlias, "bob", "bob-profile"), Entry(Libraries, "alice", "alice-profile")}
 Result == [status |-> status,
            credentials |-> {[entry.credential EXCEPT !.route.target = entry.registry]
                             : entry \in environment}]
@@ -63,8 +68,12 @@ RefinesDelivery == Contract!Spec
 ReleasedMaterial == ~Pending => material = {}
 NoBobLaunch == ~(request.account = "bob"
                  /\ \E entry \in environment : entry.credential.route.account = "bob")
+NoAliasLaunch == \A entry \in environment : entry.registry # ToolsAlias
 
 WrongRegistry ==
     Next \/ (UNCHANGED request
-       /\ \E c \in material : \E registry \in Targets \ {c.route.target} : Spawn(c, registry))
+       /\ \E c \in material, registry \in Targets :
+            /\ registry.feed = c.route.target.feed
+            /\ registry.authority # c.route.target.authority
+            /\ Spawn(c, registry))
 =============================================================================

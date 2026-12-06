@@ -2,11 +2,23 @@
 
 The Windows x64 NuGet plugin supplies an Entra access token for a bound Azure
 Artifacts v3 source. The Windows SDK loopback tests exercised `dotnet restore`
-and `dotnet nuget push` with synthetic credentials. Live Azure Artifacts
-authorization with the Bridge's direct Entra token remains to be verified.
+and `dotnet nuget push` with synthetic credentials. The first isolated restore
+from the designated private source exited 1 and preserved the exit code and
+cleanup observations. A diagnostic follow-up against the same locked package
+and feed used the checkout's Windows .NET SDK 10.0.404. It exited 1 with
+`NU1301` and HTTP 401, and the temporary data was removed. The receipt leaves
+the credential acquisition and delivery stages unresolved. Azure Artifacts
+restore acceptance remains open.
+[Diagnostic follow-up scope](https://github.com/hcoona/three/pull/2316).
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2309)
 
 The operator binds the **exact v3 service index** to an account, tenant and
-Client Profile. In the tested SDK, restore and push used the same
+Client Profile. Azure Artifacts sources can use `pkgs.dev.azure.com` or
+`<organization>.pkgs.visualstudio.com`. The hostname is part of the binding
+even when the same feed has both addresses. Copy the source URL used by NuGet
+into the binding. [Azure Artifacts source examples](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/nuget-authenticate-v1#restore-and-push-nuget-packages-within-your-organization)
+
+In the tested SDK, restore and push used the same
 source-authentication request. A binding lets the plugin provide credentials
 whenever NuGet requests them for that source.
 The plugin checks the source when NuGet calls it. NuGet can subsequently reuse
@@ -124,6 +136,18 @@ and one retry. The Bridge made two silent acquisitions for the same binding
 and the package restored. In a separate run the feed rejected every credential.
 NuGet ended the restore with NU1301 after one initial request and three
 retries.
+
+A replay on Windows SDK 10.0.404 used the same portable Bridge plugin as the
+private follow-up. A loopback relay translated the synthetic request URI to
+a synthetic legacy Azure Artifacts binding. With a synthetic Entra process,
+NuGet sent the expected Basic credential and restored the fixture package.
+When the loopback feed rejected every credential, NuGet reported `NU1301`
+and HTTP 401 after one initial plugin request and three retries. The
+receiver observed the expected Basic header. A direct plugin run against an
+unbound loopback source produced the same error and status without invoking
+the synthetic Entra process. These outcomes leave both a declined credential
+request and rejection after credential delivery consistent with the private
+receipt.
 
 Before issuing a password the plugin requires a complete successful Protocol 1
 response and process exit zero.
@@ -257,12 +281,13 @@ the wire. Actual UI behavior belongs to the downstream provider.
 The concrete call, pending material and result project to the shared
 [provider model](models/BridgeProvider.tla) and independently to the
 [public Bridge contract](models/BridgeContract.tla). The finite fixtures
-represent two bound feeds and an unbound sibling on the same host and
-organization, two configured accounts, an unmatched selector and both values
-of each NuGet flag. The model checks that a uniquely bound initial request or
-retry can start an acquisition. A local failure or cancellation can still end
-the request before the provider starts. Raw URI
-parsing, repeated requests in one plugin process, provider operation,
+represent two bound feeds and an unbound sibling on the same host, with a
+second address for one feed on the organization-specific host. They include
+two configured accounts, an unmatched selector and both values of each
+NuGet flag. The normal model exhausts 6,212 distinct states and checks that a
+uniquely bound initial request or retry can start an acquisition. A local
+failure or cancellation can still end the request before the provider starts.
+URI parsing, repeated requests in one plugin process, provider operation,
 Azure service acceptance and network transport need separate evidence.
 
 From the repository root, use the same module with each configuration.
@@ -276,13 +301,14 @@ mise run tla:tlc -- -workers 1 -config "$models/NuGetEntraRequest.cfg" "$models/
 | ------------------------------ | ---------------------------------------------------------------------------------------------------- |
 | NuGetEntraRequest              | Both refinements and safe delivery hold. A uniquely bound initial request or retry can start a call. |
 | NuGetSourceCounterexample      | Host-wide routing can call a provider without a unique source binding.                               |
+| NuGetAuthorityCounterexample   | Erasing the authority can select a binding for the same feed's other address.                        |
 | NuGetInteractionCounterexample | Honoring only the dialog flag can grant UI to a noninteractive request.                              |
 | NuGetExitCounterexample        | A complete success-shaped frame can arrive with an unsuccessful process exit.                        |
 | NuGetBasicCounterexample       | A valid password can mistakenly be advertised for unrestricted authentication types.                 |
 | NuGetSecondAccountRetryWitness | An operator selecting the second account can receive a silent retry result.                          |
 | NuGetInteractionWitness        | A permitted interactive path can deliver an interactive result.                                      |
 
-Each of the four counterexample configurations uses `With` to allow one faulty
+Each of the five counterexample configurations uses `With` to allow one faulty
 alternative alongside `Next`. The two witness configurations keep `Spec` and
 ask TLC to check that each chosen behavior is unreachable. TLC finds a permitted
 second-account retry in one case and a permitted interactive result in the other.

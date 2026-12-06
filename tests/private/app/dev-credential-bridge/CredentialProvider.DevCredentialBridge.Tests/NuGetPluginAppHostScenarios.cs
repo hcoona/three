@@ -19,15 +19,20 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         RunAppHostAsync(authenticate: false);
 
     [TestMethod]
-    public async Task WindowsAppHostUsesAnExplicitOperatorConfig()
+    [DataRow(Feed, DisplayName = "Modern project feed uses the explicit operator config")]
+    [DataRow(
+        "https://example.pkgs.visualstudio.com/project/_packaging/team@Release/nuget/v3/index.json",
+        DisplayName = "Legacy project feed view uses the explicit operator config"
+    )]
+    public async Task WindowsAppHostUsesAnExplicitOperatorConfig(string source)
     {
         RequireX64();
         DirectoryInfo directory = Directory.CreateTempSubdirectory("dcb-nuget-config-");
         try
         {
             string config = Path.Combine(directory.FullName, ConfigName);
-            await WriteConfigurationAsync(directory.FullName, directory.FullName);
-            await RunAppHostAsync(authenticate: true, config);
+            await WriteConfigurationAsync(directory.FullName, directory.FullName, source);
+            await RunAppHostAsync(authenticate: true, config, source);
         }
         finally
         {
@@ -70,7 +75,9 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         }
     }
 
-    private async Task WriteConfigurationAsync(string staging, string finalDirectory)
+    private async Task WriteConfigurationAsync(
+        string staging, string finalDirectory, string source = Feed
+    )
     {
         await using var stream = new FileStream(
             Path.Combine(staging, ConfigName), FileMode.CreateNew, FileAccess.Write
@@ -86,7 +93,7 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
             {
                 new
                 {
-                    source = Feed,
+                    source,
                     accountEmail = Program.Account,
                     tenantId = Program.Tenant,
                     profile = Path.Combine(finalDirectory, Program.ProfileName),
@@ -96,7 +103,9 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
         using FileStream profile = File.Create(Path.Combine(staging, Program.ProfileName));
     }
 
-    private async Task RunAppHostAsync(bool authenticate, string? config = null)
+    private async Task RunAppHostAsync(
+        bool authenticate, string? config = null, string source = Feed
+    )
     {
         RequireX64();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
@@ -157,7 +166,7 @@ public sealed class NuGetPluginAppHostScenarios(TestContext testContext)
                         GetAuthenticationCredentialsRequest, GetAuthenticationCredentialsResponse
                     >(
                         MessageMethod.GetAuthenticationCredentials,
-                        new(new Uri(Feed), isRetry, isNonInteractive: true, canShowDialog: false),
+                        new(new Uri(source), isRetry, isNonInteractive: true, canShowDialog: false),
                         deadline.Token
                     );
                     Assert.IsNotNull(credential);

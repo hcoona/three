@@ -24,13 +24,16 @@ SafeReply ==
 
 With(step) == Next \/ (outcome = "pending" /\ UNCHANGED <<input, operatorAccount>> /\ step)
 HostOnly == With(\E b \in Config : Start(b, AllowUI))
+AuthorityErased ==
+    LET byIndex == {b \in Config : b.source.index = input.source.index /\ AccountMatches(b)}
+    IN With(\E b \in byIndex : byIndex = {b} /\ Start(b, AllowUI))
 IgnoresNonInteractive == With(\E b \in Matches : Matches = {b} /\ Start(b, input.canShowDialog))
 AcceptsUnconfirmed == With(\E r \in report, c \in child : r.frame = "silent" /\ r.email = c.email
                            /\ r.tenant = c.tenant /\ Finish("basic"))
 AnyAuthType == With(\E c \in child, r \in report : Usable(c, r) /\ c.email = r.email /\ Finish("unrestricted"))
 
 NoSecondAccountRetry ==
-    ~(input.source = "shared-feed" /\ operatorAccount = "bob" /\ input.retry /\ input.nonInteractive
+    ~(input.source = SharedFeed /\ operatorAccount = "bob" /\ input.retry /\ input.nonInteractive
       /\ outcome = "basic" /\ \E c \in child : c.profile = "bob-profile" /\ c.tenant = "tenant-b" /\ ~c.gui)
 NoPermittedPrompt ==
     [][~(outcome' = "basic" /\ interactive /\ AllowUI /\ \E r \in report : r.frame = "interactive")]_Vars

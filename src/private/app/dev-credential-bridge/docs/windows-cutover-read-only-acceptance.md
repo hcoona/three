@@ -1,13 +1,13 @@
 # Windows cutover read-only acceptance
 
-This protocol exercises the portable Windows x64 Git helper and NuGet plugin
-against the repository and private feed designated by the owner. Execute it
+This protocol exercises the portable Windows x64 Bridge against the repository
+and private package sources designated by the owner. Execute it
 under the matching [Delivery Wave grant](../../../../../docs/delivery-wave.md)
 accepted on main. The subject is a credential-free built Bridge archive from
 main with session configuration support and a separately built Unofficial Entra
 CLI with the confirmed Windows result-delivery behavior. Record the source
-commits, archive or executable SHA-256 values, Windows build, Git version and SDK
-version before starting.
+commits, archive or executable SHA-256 values, Windows build and the versions
+of Git, the SDK or the package clients used in that run before starting.
 
 ## Preflight
 
@@ -30,13 +30,12 @@ removes its own temporary validation directory.
 
 ## Runs
 
-Count up to two Git clone starts and one NuGet restore start, including failed
-or interrupted starts. The Git allocation consists of the original start and
-one approved follow-up for the same remote and checkout. Before each start
-commit its action and start state to its own local ledger. An occupied or
-uncertain ledger prevents a start in that slot. Use process-scoped configuration
-for each command and the reviewed binding for the selected account and Client
-Profile.
+The Git allocation covers the original clone and its approved diagnostic
+follow-up, including failed or interrupted starts. Before each Git or NuGet
+start, commit its action and start state to its own local ledger. An occupied
+or uncertain ledger prevents reuse of that invocation. Use process-scoped
+configuration for each command and the reviewed binding for the selected
+account and Client Profile.
 
 - Run Git for Windows with the extracted helper as its sole helper and with
   prompting disabled. Clone the designated Azure Repos HTTPS repository to the
@@ -82,6 +81,74 @@ permissions.
 Exclude all header values, URLs, raw logs and credential material from the
 receipt. [Git trace settings](https://git-scm.com/docs/git#_environment_variables)
 
-A successful run applies to this host, account and selected Git or NuGet
-target. Python, npm, package publication, installation, account and
-registration changes require their own evidence and applicable authorization.
+## NuGet restore diagnostics
+
+Preserve earlier start ledgers and receipts. Before a diagnostic restore
+following a recorded failure, confirm process and temporary directory cleanup.
+Use the same host, work session, account, tenant, Client Profile, feed, package
+and version. Verify the checkout's NuGet source configuration against the
+original selection.
+Resolve the Windows SDK pinned by the checkout and use the target framework
+under which the package was locked. Confirm the SDK before the restore start.
+
+Use that SDK for an isolated noninteractive restore within 240 seconds. Use
+the extracted Bridge as the only credential provider. Use the designated feed
+as the sole source and map only the selected package to it.
+Use a minimal project, fresh caches, and suppress audit requests, build-server
+reuse and SDK certificate generation. Require exit zero, the expected package
+and version in the assets and fresh cache, cache metadata identifying the
+designated source, and a NuGet SHA-512 content hash matching the checkout
+lockfile. Compute the content hash from the restored archive with the selected
+SDK's NuGet package reader.
+
+Capture stdout and stderr in bounded memory. The receipt may retain a fixed
+result category, the process exit code, known NuGet or SDK diagnostic codes,
+observed HTTP refusal statuses 401, 403 or 407, and boolean observations about
+package, source, digest and cleanup checks. Missing or truncated diagnostics
+leave the affected observations unknown. Discard the captured output. Retain
+only sanitized receipts and workstation-local input identities. Treat any
+HTTP status as an observation of this run. A passing result establishes restore
+acceptance for the observed host, SDK, identity and feed.
+
+When investigating lock-screen behavior, record whether the Windows session
+is locked, unlocked or unknown immediately before and after the restore. An
+unlocked-session diagnostic requires a known unlocked observation before
+the start. The two observations describe the sampled states.
+
+To observe credential requests, a local observer may run the exact extracted
+Bridge plugin and forward the NuGet protocol streams unchanged. Keep a
+bounded receipt of request and retry counts, response categories, and whether
+the observation completed. Use fixed categories for recognized Bridge outcomes.
+Keep the credential payloads, source URIs, requests and responses out of
+retained output. An incomplete observation leaves the missing events unknown.
+
+## Python and npm downloads
+
+Use the same checkout, Windows work account, tenant and Client Profile.
+Select one package and exact version per invocation from the checkout's
+lockfiles. Bind the exact private index or registry recorded in the checkout's
+configuration or lockfile for that package. Use fresh temporary directories
+for configuration, downloads and client caches. Keep the source and package
+coordinates in the workstation-local setup.
+
+Count up to 1,000 combined Python and npm download starts, including failed
+or interrupted starts. Before each invocation commit its start under a unique
+slot in one local campaign ledger shared by both clients. An uncertain
+count or occupied slot prevents reuse. Begin with one package per ecosystem.
+Use silent-only acquisition, 240 seconds per invocation, and the capture,
+stop, cleanup and receipt rules above.
+
+- Run the Windows Python client with the extracted Bridge keyring helper and
+  the selected private index as its only source. Use `pip download` with
+  subprocess keyring, wheels only, dependency resolution disabled and prompts
+  disabled. Require the selected wheel in the temporary download directory.
+- Run the Windows npm client through the extracted Bridge script wrapper with
+  the exact registry binding. Use `npm pack` for the locked package and version,
+  with the selected registry, lifecycle scripts disabled and an isolated
+  output directory. Require the selected tarball there.
+
+Require exit zero and verify the artifact digest against the lockfile when
+available. Retain sanitized outcomes and clean up download and cache data.
+Successful runs apply to the observed client, host, account and selected
+targets. Publication, installation, account and registration changes require
+their own evidence and applicable authorization.

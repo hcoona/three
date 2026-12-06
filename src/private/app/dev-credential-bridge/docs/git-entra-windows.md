@@ -151,4 +151,9 @@ violation exits 12 for an invariant or 13 for an action property.
 These checks cover finite modeled safety. Credential-free contract scenarios
 exercise helper behavior and process parsing. A Windows smoke check uses an
 isolated Git for Windows configuration and a synthetic Protocol 1 executable.
-Real WAM and Azure Repos authentication require their own runtime evidence.
+An isolated Windows 11 x64 clone with Git for Windows 2.56.1 used the Bridge as
+its sole helper and the existing Windows work session. The checkout was
+verified shallow at the expected origin. The client observed an authorization
+header and HTTP 401 followed by 200 in the clone. This evidence applies to the
+selected host, account and repository.
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2309)

@@ -8,17 +8,23 @@ Vars == <<input, operatorAccount, child, interactive, report, outcome>>
 \* input contains only NuGet protocol fields. operatorAccount is the optional
 \* local process environment selector; NuGet supplies no account or verb.
 \* "other" covers any supplied selector that cannot name a configured account.
-\* Symbols stand for complete, validated v3 service-index URIs. All three feeds
-\* share a host and organization. Only two have operator bindings.
-Targets == {"team-feed", "shared-feed", "sibling-feed"}
+\* Two authorities can expose the same feed. A binding names one service
+\* index, including the authority the operator chose.
+Source(authority, index) == [authority |-> authority, index |-> index]
+TeamFeed == Source("shared-host", "team-feed")
+TeamFeedAlias == Source("organization-host", "team-feed")
+SharedFeed == Source("shared-host", "shared-feed")
+SiblingFeed == Source("shared-host", "sibling-feed")
+Targets == {TeamFeed, TeamFeedAlias, SharedFeed, SiblingFeed}
 Accounts == {"alice", "bob", "other"}
 Profiles == {"alice-profile", "bob-profile"}
 Operations == {"nugetSourceAuthentication"}
 Entry(source, email, tenant, profile) ==
     [source |-> source, email |-> email, tenant |-> tenant, profile |-> profile]
-Config == {Entry("team-feed", "alice", "tenant-a", "alice-profile"),
-           Entry("shared-feed", "alice", "tenant-a", "alice-profile"),
-           Entry("shared-feed", "bob", "tenant-b", "bob-profile")}
+Config == {Entry(TeamFeed, "alice", "tenant-a", "alice-profile"),
+           Entry(TeamFeedAlias, "bob", "tenant-b", "bob-profile"),
+           Entry(SharedFeed, "alice", "tenant-a", "alice-profile"),
+           Entry(SharedFeed, "bob", "tenant-b", "bob-profile")}
 Binding(b) == [target |-> b.source, account |-> b.email, profile |-> b.profile,
                provider |-> "entra", operations |-> Operations]
 Bindings == {Binding(b) : b \in Config}
@@ -26,7 +32,8 @@ Bindings == {Binding(b) : b \in Config}
 AllowUI == ~input.nonInteractive /\ input.canShowDialog
 Request == [target |-> input.source, account |-> operatorAccount, profile |-> "unspecified",
             operation |-> "nugetSourceAuthentication", permission |-> IF AllowUI THEN "allowed" ELSE "forbidden"]
-Matches == {b \in Config : b.source = input.source /\ operatorAccount \in {"unspecified", b.email}}
+AccountMatches(b) == operatorAccount \in {"unspecified", b.email}
+Matches == {b \in Config : b.source = input.source /\ AccountMatches(b)}
 Invocation(b, gui) ==
     [source |-> b.source, email |-> b.email, tenant |-> b.tenant, profile |-> b.profile,
      scope |-> "ado-default", gui |-> gui]

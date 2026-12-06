@@ -65,6 +65,8 @@ reply to this provider specification.
 The [Windows NuGet journey](../nuget-entra-windows.md#checking-the-source-boundary)
 maps the requested feed, the operator's account selection, downstream interaction
 permission and the Basic credential response to the same provider and public contracts.
+The feed's authority remains part of the source even when another host exposes the
+same feed.
 Restore and same-organization push use this source-authentication projection.
 The target service separately authorizes the account's read or publish operation.
 The [NuGet host session](NuGetHostSession.tla) follows issued credentials across
@@ -79,4 +81,6 @@ violates that launch invariant when the check is removed.
 The [Windows npm and pnpm journey](../npm-entra-windows.md#model-and-evidence)
 models a named binding and credential delivery via a registry-scoped process
 environment. [The wrong-registry mutation](NpmWrongRegistryCounterexample.cfg)
-violates refinement by installing the credential under another registry's key.
+violates refinement by installing the credential under the same feed's other
+authority. [The alias witness](NpmAliasWitness.cfg) reaches a launch for that
+authority with its own binding.

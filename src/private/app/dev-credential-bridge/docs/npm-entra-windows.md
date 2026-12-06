@@ -24,7 +24,10 @@ Add an `npmBindings` array to the operator's Bridge configuration. To use
 a separate configuration for this shell, set `DEV_CREDENTIAL_BRIDGE_CONFIG`
 to its absolute file path. Each binding name is unique. The registry is the
 full Azure Artifacts npm registry URL with its trailing slash. Use the same
-path spelling in the binding and the project registry. Use `%20` for a space
+host and path spelling in the binding and the project registry. Supported
+hosts include `pkgs.dev.azure.com` and
+`<organization>.pkgs.visualstudio.com`. The auth keys retain the selected
+host, including when another address serves the same feed. Use `%20` for a space
 and literal characters for unreserved characters such as `t` in `tools`.
 The wrapper rejects paths that require normalization before it requests a token.
 
@@ -73,10 +76,11 @@ invocations that select only the sources intended for the same identity.
 credential environment to the Bridge contract. The environment key's
 registry determines the delivered route in the refinement mapping. The
 wrapper releases its pending material when it hands the credential to the
-child. TLC exhausts 195 distinct states. Assigning the token to another
-registry violates the delivery refinement. The second-account witness reaches
-a child launched for the other explicit binding. The model treats the
-caller's script and its use of the environment as external behavior.
+child. TLC exhausts 284 distinct states. Assigning the token to the same
+feed on another authority violates the delivery refinement. The witness
+configurations reach a second-account launch and a launch for the
+organization-specific authority. The model treats the caller's script and
+its use of the environment as external behavior.
 
 Windows wrapper tests use a synthetic child to check the four credential
 keys, argument handling, preservation of caller settings, exit propagation
@@ -85,4 +89,11 @@ install and a publish through the wrapper. The trusted test child verified
 the four Azure keys and translated them to equivalent loopback keys. The
 registry came from ordinary user configuration, and the loopback receiver
 observed the expected Bearer credential on registry requests and same-feed
-tarball requests. Azure Artifacts service acceptance remains to be verified.
+tarball requests.
+
+In a real Windows 11 x64 read, npm 11.20.0 downloaded one locked tarball from
+the selected organization-specific Azure Artifacts registry through the
+wrapper. The command completed silently and matched the lockfile's SHA-512
+integrity value. This evidence covers the selected registry and npm read.
+The pnpm and publish observations above use the synthetic receiver.
+[Read-only acceptance receipt](https://github.com/hcoona/three/pull/2312)

@@ -12,15 +12,12 @@ public sealed class NpmRunScenarios(TestContext testContext)
     private const string Source =
         "https://pkgs.dev.azure.com/example/project/_packaging/tools/npm/registry/";
     private const string Scope = "//pkgs.dev.azure.com/example/project/_packaging/tools/npm/";
+    private const string OrganizationHostSource =
+        "HTTPS://EXAMPLE.PKGS.VISUALSTUDIO.COM/Team%20Project/_packaging/tools/npm/registry/";
+    private const string OrganizationHostScope =
+        "//example.pkgs.visualstudio.com/Team%20Project/_packaging/tools/npm/";
     private const string SecondAccount = "second@example.test";
     private const string SyntheticToken = "synthetic.test.only";
-    private static readonly string[] ExpectedCredentialKeys =
-    [
-        "npm_config_" + Scope + ":_authToken",
-        "npm_config_" + Scope + "registry/:_authToken",
-        "pnpm_config_" + Scope + ":_authToken",
-        "pnpm_config_" + Scope + "registry/:_authToken",
-    ];
     private static readonly Dictionary<string, string> CallerSettings = new()
     {
         ["NPM_CONFIG_USERCONFIG"] = @"C:\Caller\.npmrc",
@@ -31,9 +28,6 @@ public sealed class NpmRunScenarios(TestContext testContext)
         ["npm_config_//pkgs.dev.azure.com/example/_packaging/sibling/npm/:_authToken"] =
             "synthetic-sibling",
     };
-    private const string AlternateKey =
-        "NPM_CONFIG_//PKGS.DEV.AZURE.COM/EXAMPLE/PROJECT/_PACKAGING/TOOLS/NPM/:_AUTHTOKEN";
-
     [TestMethod]
     [DataRow("http://pkgs.dev.azure.com/example/_packaging/tools/npm/registry/")]
     [DataRow("https://pkgs.dev.azure.com:443/example/_packaging/tools/npm/registry/")]
@@ -45,18 +39,48 @@ public sealed class NpmRunScenarios(TestContext testContext)
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/tools%2fother/npm/registry/")]
     [DataRow("https://pkgs.dev.azure.com/example/_packaging/%74ools/npm/registry/",
         DisplayName = "ParseRejectsEscapedUnreservedRegistryPath")]
+    [DataRow("https://example.pkgs.visualstudio.com/_packaging/%74ools/npm/registry/",
+        DisplayName = "ParseRejectsEscapedUnreservedRegistryPathOnOrganizationHost")]
+    [DataRow("https://pkgs.visualstudio.com/_packaging/tools/npm/registry/")]
+    [DataRow("https://-example.pkgs.visualstudio.com/_packaging/tools/npm/registry/")]
+    [DataRow("https://example.extra.pkgs.visualstudio.com/_packaging/tools/npm/registry/")]
+    [DataRow("https://example.pkgs.visualstudio.com.evil.test/_packaging/tools/npm/registry/")]
+    [DataRow("https://example.pkgs.visualstudio.com./_packaging/tools/npm/registry/")]
+    [DataRow("https://example.pkgs.visualstudio.com:443/_packaging/tools/npm/registry/")]
+    [DataRow("https://operator@example.pkgs.visualstudio.com/_packaging/tools/npm/registry/")]
+    [DataRow("https://example.p\u212Ags.visualstudio.com/_packaging/tools/npm/registry/",
+        DisplayName = "ParseRejectsNonAsciiOrganizationHost")]
     public void ParseRejectsAlternateAuthorityAndPaths(string registry) =>
         Assert.ThrowsExactly<InvalidDataException>(() => Configuration(registry));
 
     [TestMethod]
-    public void ParsePreservesEscapedSpaceInProjectPath()
+    [DataRow("https://pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/registry/",
+        "//pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/",
+        DisplayName = "ParsePreservesEscapedSpaceInSharedHostProjectPath")]
+    [DataRow(OrganizationHostSource, OrganizationHostScope,
+        DisplayName = "ParsePreservesEscapedSpaceInOrganizationHostProjectPath")]
+    public void ParsePreservesEscapedSpaceInProjectPath(string registry, string expectedScope)
     {
-        BridgeConfiguration configuration = Configuration(
-            "https://pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/registry/"
+        BridgeConfiguration configuration = Configuration(registry);
+        Assert.AreEqual(expectedScope, configuration.SelectNpmBinding("first")?.RegistryScope);
+    }
+
+    [TestMethod]
+    public void ParseDistinguishesTheTwoRegistryAuthorities()
+    {
+        BridgeConfiguration shared = Configuration(
+            "https://pkgs.dev.azure.com/example/_packaging/tools/npm/registry/"
+        );
+        BridgeConfiguration organization = Configuration(
+            "https://example.pkgs.visualstudio.com/_packaging/tools/npm/registry/"
         );
         Assert.AreEqual(
-            "//pkgs.dev.azure.com/example/team%20project/_packaging/tools/npm/",
-            configuration.SelectNpmBinding("first")?.RegistryScope
+            "//pkgs.dev.azure.com/example/_packaging/tools/npm/",
+            shared.SelectNpmBinding("first")?.RegistryScope
+        );
+        Assert.AreEqual(
+            "//example.pkgs.visualstudio.com/_packaging/tools/npm/",
+            organization.SelectNpmBinding("first")?.RegistryScope
         );
     }
 
@@ -130,18 +154,30 @@ public sealed class NpmRunScenarios(TestContext testContext)
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
-    [DataRow(false)]
-    [DataRow(true)]
+    [DataRow(false, Source, Scope, DisplayName = "RunAsyncSuppliesSharedHostCredentialsSilently")]
+    [DataRow(
+        true, Source, Scope, DisplayName = "RunAsyncSuppliesSharedHostCredentialsInteractively"
+    )]
+    [DataRow(false, OrganizationHostSource, OrganizationHostScope,
+        DisplayName = "RunAsyncSuppliesOrganizationHostCredentialsSilently")]
     [DoNotParallelize]
     public async Task RunAsyncSuppliesScopedCredentialsAndPreservesSettingsAndExitCode(
-        bool allowInteraction
+        bool allowInteraction, string registry, string expectedScope
     )
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
         string receipt = Path.Combine(scratch.FullName, "receipt.json");
         string argument = "space & quote \" | literal";
+        string alternateKey = $"npm_config_{expectedScope}:_authToken".ToUpperInvariant();
+        string[] expectedCredentialKeys =
+        [
+            "npm_config_" + expectedScope + ":_authToken",
+            "npm_config_" + expectedScope + "registry/:_authToken",
+            "pnpm_config_" + expectedScope + ":_authToken",
+            "pnpm_config_" + expectedScope + "registry/:_authToken",
+        ];
         var command = new NpmRunCommand(
-            () => Configuration(),
+            () => Configuration(registry),
             (executable, identity, interaction, _) =>
             {
                 Assert.AreEqual(@"C:\Entra\azureauth-unofficial.exe", executable);
@@ -156,7 +192,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
             }
         );
 
-        var previous = CallerSettings.Keys.Append(AlternateKey).ToDictionary(
+        var previous = CallerSettings.Keys.Append(alternateKey).ToDictionary(
             key => key,
             Environment.GetEnvironmentVariable,
             StringComparer.OrdinalIgnoreCase
@@ -168,8 +204,8 @@ public sealed class NpmRunScenarios(TestContext testContext)
                 Environment.SetEnvironmentVariable(key, value);
             }
 
-            Environment.SetEnvironmentVariable(AlternateKey, null);
-            Environment.SetEnvironmentVariable(AlternateKey, "synthetic-overwritten");
+            Environment.SetEnvironmentVariable(alternateKey, null);
+            Environment.SetEnvironmentVariable(alternateKey, "synthetic-overwritten");
             using var errors = new StringWriter();
             int exit = await command.RunAsync(
                 new(
@@ -186,10 +222,10 @@ public sealed class NpmRunScenarios(TestContext testContext)
             Assert.IsNotNull(observed);
             Assert.AreEqual(argument, observed.Argument);
             Assert.AreEqual(3, observed.ArgumentCount);
-            CollectionAssert.AreEquivalent(ExpectedCredentialKeys, observed.CredentialKeys);
+            CollectionAssert.AreEquivalent(expectedCredentialKeys, observed.CredentialKeys);
             Assert.IsTrue(observed.CallerSettingsMatch);
             Assert.AreEqual(
-                "synthetic-overwritten", Environment.GetEnvironmentVariable(AlternateKey)
+                "synthetic-overwritten", Environment.GetEnvironmentVariable(alternateKey)
             );
             Assert.IsFalse(Environment.GetEnvironmentVariables().Values.Cast<object>()
                 .Any(value => Equals(value, SyntheticToken)));

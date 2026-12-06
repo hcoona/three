@@ -16,6 +16,8 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
         "https://pkgs.dev.azure.com/example/project/_packaging/shared/nuget/v3/index.json";
     private const string Sibling =
         "https://pkgs.dev.azure.com/example/project/_packaging/sibling/nuget/v3/index.json";
+    private const string LegacyFeed =
+        "https://example.pkgs.visualstudio.com/example/_packaging/team/nuget/v3/index.json";
     private const string Alice = "alice@example.invalid";
     private const string Bob = "bob@example.invalid";
     private const string SyntheticToken = "synthetic.token";
@@ -101,6 +103,43 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
             Assert.AreEqual("Basic", response.AuthenticationTypes!.Single());
             Assert.IsNull(response.Message);
         }
+    }
+
+    [TestMethod]
+    public async Task LegacyBindingStaysOnItsExactAuthority()
+    {
+        int calls = 0;
+        var plugin = CreatePlugin(
+            acquire: (_, identity, _, _) =>
+            {
+                calls++;
+                Assert.AreEqual(Alice, identity.AccountEmail);
+                return Task.FromResult(new EntraResult("success", SyntheticToken));
+            },
+            feed: LegacyFeed
+        );
+        await using var session = new Session(plugin, testContext.CancellationToken);
+        await session.ConnectAsync();
+
+        var response = await session.AuthenticateAsync(LegacyFeed);
+        Assert.AreEqual(MessageResponseCode.Success, response.ResponseCode);
+        Assert.AreEqual("EntraToken", response.Username);
+        Assert.AreEqual(SyntheticToken, response.Password);
+        Assert.AreEqual("Basic", response.AuthenticationTypes!.Single());
+
+        // These first two sources have the same path as the bound legacy source.
+        foreach (string other in new[]
+        {
+            "https://pkgs.dev.azure.com/example/_packaging/team/nuget/v3/index.json",
+            "https://other.pkgs.visualstudio.com/example/_packaging/team/nuget/v3/index.json",
+            "https://pkgs.dev.azure.com/example/example/_packaging/team/nuget/v3/index.json",
+        })
+        {
+            AssertRejected(MessageResponseCode.NotFound, await session.AuthenticateAsync(other));
+        }
+
+        Assert.AreEqual(1, calls);
+        await session.CloseAsync();
     }
 
     [TestMethod]
@@ -238,33 +277,34 @@ public sealed class NuGetPluginScenarios(TestContext testContext)
     private static NuGetPlugin CreatePlugin(
         Func<string?>? readAccount = null,
         Func<string, EntraIdentity, bool, CancellationToken, Task<EntraResult>>?
-            acquire = null
+            acquire = null,
+        string feed = Feed
     ) => new(
         () => BridgeConfiguration.Parse(Encoding.UTF8.GetBytes($$"""
             {
-              "version": 1,
-              "entraExecutable": "C:/tools/entra.exe",
-              "bindings": [],
-              "nugetBindings": [
-                {
-                  "source": "{{Feed}}",
-                  "accountEmail": "{{Alice}}",
-                  "tenantId": "11111111-1111-1111-1111-111111111111",
-                  "profile": "C:/profiles/alice.json"
-                },
-                {
-                  "source": "{{Shared}}",
-                  "accountEmail": "{{Alice}}",
-                  "tenantId": "11111111-1111-1111-1111-111111111111",
-                  "profile": "C:/profiles/alice.json"
-                },
-                {
-                  "source": "{{Shared}}",
-                  "accountEmail": "{{Bob}}",
-                  "tenantId": "22222222-2222-2222-2222-222222222222",
-                  "profile": "C:/profiles/bob.json"
-                }
-              ]
+                "version": 1,
+                "entraExecutable": "C:/tools/entra.exe",
+                "bindings": [],
+                "nugetBindings": [
+                    {
+                        "source": "{{feed}}",
+                        "accountEmail": "{{Alice}}",
+                        "tenantId": "11111111-1111-1111-1111-111111111111",
+                        "profile": "C:/profiles/alice.json"
+                    },
+                    {
+                        "source": "{{Shared}}",
+                        "accountEmail": "{{Alice}}",
+                        "tenantId": "11111111-1111-1111-1111-111111111111",
+                        "profile": "C:/profiles/alice.json"
+                    },
+                    {
+                        "source": "{{Shared}}",
+                        "accountEmail": "{{Bob}}",
+                        "tenantId": "22222222-2222-2222-2222-222222222222",
+                        "profile": "C:/profiles/bob.json"
+                    }
+                ]
             }
             """)),
         readAccount ?? (() => null),
