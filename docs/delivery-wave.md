@@ -6,39 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Rebuild the credential provider as Dev Credential Bridge
-
-- **Work carrier:** [PR #2294](https://github.com/hcoona/three/pull/2294)
-  and its linked modeling and delivery PRs.
-- **Accepted inputs:** the [credential provider records](https://github.com/hcoona/three/blob/87fefe2a4c4433f26a70cc2546d7bde7a4c06013/src/private/app/azureauth-credprovider/docs/project-breakdown.md),
-  the [unofficial Entra CLI records](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md),
-  shared [engineering principles](engineering/engineering-principles.md), and the
-  [prior cutover authorization](https://github.com/hcoona/three/pull/2292).
-- **Advancement and permitted effects:** design a fresh-install rewrite for local
-  development and local publishing. Model each project separately in layered
-  TLA+. Check the refinements before implementing each owner-selected journey.
-  Target Windows 11 x64, Linux x64/arm64 including x64 WSL 2, and macOS x64/arm64
-  with per-OS payloads. Use explicit multi-account bindings and downstream sign-in
-  with caller-controlled interaction. Replace official AzureAuth with eligible
-  unofficial Entra CLI, Azure CLI, gcloud, AWS CLI, and gh integrations. Extend
-  the Entra CLI for admitted journeys within its scope. Permit credential-free
-  local and CI tests and internal build artifacts.
-- **Read-only acceptance:** Use the owner-confirmed private repository and
-  checkout, and the selected private feed, with the existing Windows work session.
-  The Git allocation is the original start plus one owner-approved diagnostic
-  follow-up to the same remote and checkout. Permit isolated NuGet restores
-  through Bridge with silent acquisition for owner-authorized validation and
-  diagnostic objectives on the selected feed and locked package. Allow up to
-  1,000 combined Python and npm download starts for packages locked by that
-  checkout, using its private sources. Use the
-  [read-only acceptance protocol](../src/private/app/dev-credential-bridge/docs/windows-cutover-read-only-acceptance.md).
-- **Exclusions and closure:** exclude classic PATs, bridge-owned credential caching,
-  GitHub Packages, and legacy compatibility. CI authentication requires a new
-  owner scope decision based on a concrete need. Other live sign-in, host installation,
-  external account or client-registration changes, and publication require separate
-  authorization. Retain explicit Client Profile selection and evidence gates. Close
-  after the admitted local journeys pass their gates and official AzureAuth is gone.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
