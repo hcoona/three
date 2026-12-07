@@ -22,7 +22,7 @@ internal sealed class ConditionalBucket : HttpMessageHandler
     private (HttpStatusCode Status, string Code)? nextReadError;
     private Func<HttpResponseMessage>? delayedWrite;
 
-    internal enum WriteFault { None, DropBeforeWrite, LoseReplyAfterWrite, DelayWrite }
+    internal enum WriteFault { None, DropBeforeWrite, LoseReplyAfterWrite, DelayWrite, Throttle }
 
     internal sealed record Stored(byte[] Bytes, string ETag);
     internal sealed record Exchange(string Verb, string Key,
@@ -33,6 +33,7 @@ internal sealed class ConditionalBucket : HttpMessageHandler
     internal IReadOnlyList<Exchange> Exchanges => exchanges;
 
     internal Action<HttpRequestMessage>? ObserveRequest { get; set; }
+    internal Func<string, WriteFault>? PersistentWriteFault { get; set; }
 
     internal AmazonS3Client CreateClient(Uri? endpoint = null)
     {
@@ -115,7 +116,7 @@ internal sealed class ConditionalBucket : HttpMessageHandler
                 await interleave();
             }
 
-            var activeFault = WriteFault.None;
+            var activeFault = PersistentWriteFault?.Invoke(key) ?? WriteFault.None;
             if (nextWriteFault is { } pending && pending.Matches(key))
             {
                 activeFault = pending.Fault;
@@ -126,6 +127,10 @@ internal sealed class ConditionalBucket : HttpMessageHandler
             {
                 delayedWrite = () => StoreIfCurrent(key, bytes, ifMatch, ifNoneMatch);
                 response = Error(HttpStatusCode.ServiceUnavailable, "ServiceUnavailable");
+            }
+            else if (activeFault == WriteFault.Throttle)
+            {
+                response = Error(HttpStatusCode.TooManyRequests, "TooManyRequests");
             }
             else if (activeFault == WriteFault.DropBeforeWrite)
             {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 
 namespace AptRepositoryPublisher.Tests;
@@ -397,6 +398,98 @@ public sealed class PublicationTests
         Assert.AreEqual(validator, committed.IfMatch);
         var current = await repo.VerifyViewAsync(repo.Head());
         string[] versions = ["1.0", "2.0"];
+        CollectionAssert.AreEquivalent(versions,
+            current["main/binary-amd64/Packages"].Select(p => p["Version"]).ToArray());
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public async Task RateLimitedPutRereadsTheOriginAndCommitsWithItsPrecondition(bool head)
+    {
+        await using var repo = await NativeRepository.CreateAsync(TestContext.CancellationToken);
+        var seed = await repo.MakeDebAsync("limit-fixture", "1.0", "amd64", "first");
+        var next = await repo.MakeDebAsync("limit-fixture", "2.0", "amd64", "next");
+        Assert.AreEqual(0, await repo.PublishAsync(seed));
+        var validator = repo.Bucket.Objects[ConditionalBucket.StableHead].ETag;
+        var key = head
+            ? ConditionalBucket.StableHead : "pool/limit-fixture/limit-fixture_2.0_amd64.deb";
+        var start = repo.Bucket.Exchanges.Count;
+        repo.Bucket.FaultNextWrite(candidate => candidate == key,
+            ConditionalBucket.WriteFault.Throttle);
+
+        Assert.AreEqual(0, await repo.PublishAsync(next));
+
+        var requests = repo.Bucket.Exchanges.Skip(start).Where(item => item.Key == key).ToArray();
+        var throttle = Array.FindIndex(requests,
+            item => item.Status == HttpStatusCode.TooManyRequests);
+        Assert.IsGreaterThanOrEqualTo(0, throttle);
+        Assert.AreEqual("PUT", requests[throttle].Verb);
+        Assert.AreEqual("GET", requests[throttle + 1].Verb);
+        Assert.AreEqual(head ? HttpStatusCode.OK : HttpStatusCode.NotFound,
+            requests[throttle + 1].Status);
+        var retry = requests.Skip(throttle + 1).Single(item => item.Verb == "PUT");
+        Assert.AreEqual(HttpStatusCode.OK, retry.Status);
+        Assert.AreEqual(head ? validator : null, retry.IfMatch);
+        Assert.AreEqual(head ? null : "*", retry.IfNoneMatch);
+        var view = await repo.VerifyViewAsync(repo.Head());
+        string[] versions = ["1.0", "2.0"];
+        CollectionAssert.AreEquivalent(versions,
+            view["main/binary-amd64/Packages"].Select(p => p["Version"]).ToArray());
+    }
+
+    [TestMethod]
+    [Timeout(30_000, CooperativeCancellation = true)]
+    public async Task BatchDeadlineStopsPersistentWritesAndReplayCompletesTheRemainingInputs()
+    {
+        var ct = TestContext.CancellationToken;
+        await using var repo = await NativeRepository.CreateAsync(ct);
+        var seed = await repo.MakeDebAsync("deadline-fixture", "1.0", "amd64", "seed");
+        var blocked = await repo.MakeDebAsync("deadline-fixture", "2.0", "amd64", "blocked");
+        var queued = await repo.MakeDebAsync("deadline-fixture", "3.0", "amd64", "queued");
+        Assert.AreEqual(0, await repo.PublishAsync(seed));
+        var pinned = repo.Head();
+        var validator = repo.Bucket.Objects[ConditionalBucket.StableHead].ETag;
+        const string seedKey = "pool/deadline-fixture/deadline-fixture_1.0_amd64.deb";
+        const string blockedKey = "pool/deadline-fixture/deadline-fixture_2.0_amd64.deb";
+        const string queuedKey = "pool/deadline-fixture/deadline-fixture_3.0_amd64.deb";
+        var start = repo.Bucket.Exchanges.Count;
+        repo.Bucket.PersistentWriteFault = key => key == blockedKey
+            ? ConditionalBucket.WriteFault.DropBeforeWrite : ConditionalBucket.WriteFault.None;
+        string[] batch = [seed, blocked, queued];
+        using var diagnostic = new StringWriter(CultureInfo.InvariantCulture);
+        var originalError = Console.Error;
+        try
+        {
+            Console.SetError(diagnostic);
+            Assert.AreEqual(1, await repo.PublishAsync(batch, timeoutSeconds: "1"));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        StringAssert.Contains(diagnostic.ToString(), "timed out");
+        StringAssert.Contains(diagnostic.ToString(), "Rerun the same input");
+        Assert.IsFalse(ct.IsCancellationRequested);
+        var trace = repo.Bucket.Exchanges.Skip(start).ToArray();
+        Assert.IsTrue(trace.Any(item => item.Key == seedKey && item.Verb == "GET"
+            && item.Status == HttpStatusCode.OK));
+        Assert.IsGreaterThanOrEqualTo(2, trace.Count(item => item.Key == blockedKey
+            && item.Verb == "PUT" && item.Status is null));
+        Assert.IsFalse(trace.Any(item => item.Key == queuedKey));
+        Assert.IsFalse(trace.Any(item =>
+            item.Verb == "PUT" && item.Key == ConditionalBucket.StableHead));
+        Assert.AreEqual(validator, repo.Bucket.Objects[ConditionalBucket.StableHead].ETag);
+        CollectionAssert.AreEqual(pinned, repo.Head());
+        var prior = await repo.VerifyViewAsync(pinned);
+        Assert.AreEqual("1.0", prior["main/binary-amd64/Packages"].Single()["Version"]);
+
+        repo.Bucket.PersistentWriteFault = null;
+        Assert.AreEqual(0, await repo.PublishAsync(batch));
+        var current = await repo.VerifyViewAsync(repo.Head());
+        string[] versions = ["1.0", "2.0", "3.0"];
         CollectionAssert.AreEquivalent(versions,
             current["main/binary-amd64/Packages"].Select(p => p["Version"]).ToArray());
     }

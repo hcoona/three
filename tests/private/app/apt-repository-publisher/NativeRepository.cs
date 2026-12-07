@@ -97,15 +97,24 @@ internal sealed class NativeRepository : IAsyncDisposable
     internal async Task<int> PublishAsync(
         string[] files, string suite = "stable", string component = "main",
         CancellationToken? token = null, string architectures = "amd64,arm64",
-        string? signingKey = null)
+        string? signingKey = null, string? timeoutSeconds = null)
     {
         using var client = Bucket.CreateClient();
         var store = new R2ObjectStore(client, ConditionalBucket.Bucket);
-        string[] args = ["publish", "--endpoint", ConditionalBucket.Endpoint.AbsoluteUri,
+        var args = Arguments(files, Keyring, signingKey ?? fingerprint, suite, component,
+            architectures, timeoutSeconds);
+        return await Program.PublishAsync(args, store, token ?? cancellationToken);
+    }
+
+    internal static string[] Arguments(string[] files, string keyring, string signingKey,
+        string suite = "stable", string component = "main", string architectures = "amd64,arm64",
+        string? timeoutSeconds = null)
+    {
+        string[] timeout = timeoutSeconds is null ? [] : ["--timeout-seconds", timeoutSeconds];
+        return ["publish", "--endpoint", ConditionalBucket.Endpoint.AbsoluteUri,
             "--bucket", ConditionalBucket.Bucket, "--suite", suite, "--components", "main,contrib",
             "--component", component, "--architectures", architectures,
-            "--signing-key", signingKey ?? fingerprint, "--keyring", Keyring, "--", .. files];
-        return await Program.PublishAsync(args, store, token ?? cancellationToken);
+            "--signing-key", signingKey, "--keyring", keyring, .. timeout, "--", .. files];
     }
 
     internal byte[] Head(string suite = "stable") =>
