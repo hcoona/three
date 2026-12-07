@@ -35,6 +35,10 @@ name: Publish an Artifact to an R2 APT Repository
         description: Full OpenPGP fingerprint trusted by the APT readers
         required: true
         type: string
+      timeout-minutes:
+        description: Time budget for the job, including setup and publication
+        type: number
+        default: 60
     secrets:
       R2_ACCESS_KEY_ID:
         required: false
@@ -50,6 +54,7 @@ jobs:
   publish:
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
       actions: read
@@ -96,6 +101,7 @@ jobs:
           COMPONENT: ${{ inputs.component }}
           ARCHITECTURES: ${{ inputs.architectures }}
           SIGNING_FINGERPRINT: ${{ inputs.signing-fingerprint }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout-minutes }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           APT_SIGNING_KEY_BASE64: ${{ secrets.APT_SIGNING_KEY_BASE64 }}
@@ -105,6 +111,7 @@ jobs:
           umask 077
           [[ "$R2_ACCOUNT" =~ ^[0-9a-f]{32}$ ]]
           [[ "$SIGNING_FINGERPRINT" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]
+          [[ "$TIMEOUT_MINUTES" =~ ^[1-9][0-9]{0,2}$ ]]
           : "${AWS_ACCESS_KEY_ID:?missing R2 access key}" "${AWS_SECRET_ACCESS_KEY:?missing R2 secret key}"
           : "${APT_SIGNING_KEY_BASE64:?missing signing key}"
           GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/apt-gnupg.XXXXXXXX")
@@ -125,4 +132,5 @@ jobs:
             --endpoint "https://$R2_ACCOUNT.r2.cloudflarestorage.com" --bucket "$R2_BUCKET" \
             --suite "$SUITE" --components "$COMPONENTS" --component "$COMPONENT" \
             --architectures "$ARCHITECTURES" --signing-key "$SIGNING_FINGERPRINT" \
-            --keyring "$GNUPGHOME/archive.gpg" -- "${packages[@]}"
+            --keyring "$GNUPGHOME/archive.gpg" --timeout-seconds "$(( TIMEOUT_MINUTES * 60 ))" \
+            -- "${packages[@]}"

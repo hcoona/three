@@ -1,16 +1,18 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace AptRepositoryPublisher;
 
 internal sealed partial record RepositoryOptions(
     Uri Endpoint, string Bucket, string Suite, string[] Components, string Component,
-    string[] Architectures, string SigningKey, string Keyring, string[] Files)
+    string[] Architectures, string SigningKey, string Keyring, TimeSpan Timeout, string[] Files)
 {
     internal const string Usage = """
         Publish one or more DEBs, in order, to a signed By-Hash APT repository.
         AptRepositoryPublisher publish --endpoint URL --bucket NAME --suite NAME
           --components main,contrib --component main --architectures amd64,arm64
-          --signing-key FINGERPRINT --keyring PUBLIC.gpg -- FILE.deb [FILE.deb ...]
+          --signing-key FINGERPRINT --keyring PUBLIC.gpg [--timeout-seconds SECONDS]
+          -- FILE.deb [FILE.deb ...]
         """;
 
     internal static RepositoryOptions Parse(string[] args)
@@ -68,8 +70,18 @@ internal sealed partial record RepositoryOptions(
             throw new ArgumentException("Use the full hexadecimal fingerprint of the signing key.");
         }
 
+        const int maxSeconds = (int)((uint.MaxValue - 1) / 1000); // CancellationTokenSource timer.
+        int seconds = 3600;
+        if (values.Remove("--timeout-seconds", out string? timeout) &&
+            (!int.TryParse(timeout, NumberStyles.None, CultureInfo.InvariantCulture, out seconds)
+             || seconds <= 0 || seconds > maxSeconds))
+        {
+            throw new ArgumentException($"Use a timeout from 1 to {maxSeconds} seconds.");
+        }
+
         var options = new RepositoryOptions(uri, bucket, suite, components, component,
-            architectures, key, Path.GetFullPath(Take("--keyring")), args[(separator + 1)..]);
+            architectures, key, Path.GetFullPath(Take("--keyring")), TimeSpan.FromSeconds(seconds),
+            args[(separator + 1)..]);
         if (values.Count != 0)
         {
             throw new ArgumentException($"Unknown option {values.Keys.First()}.");

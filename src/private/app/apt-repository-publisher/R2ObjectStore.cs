@@ -85,7 +85,8 @@ internal sealed class R2ObjectStore(IAmazonS3 client, string bucket) : IObjectSt
         }
         catch (AmazonServiceException ex) when (ex.StatusCode is HttpStatusCode.PreconditionFailed
             or HttpStatusCode.Conflict or HttpStatusCode.RequestTimeout
-            or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway
+            or HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError
+            or HttpStatusCode.BadGateway
             or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout ||
             (ex.StatusCode == 0 && ex.InnerException is HttpRequestException or IOException))
         {

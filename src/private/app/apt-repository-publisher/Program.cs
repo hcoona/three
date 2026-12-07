@@ -67,8 +67,11 @@ internal static class Program
         => PublishAsync(RepositoryOptions.Parse(args), store, ct);
 
     private static async Task<int> PublishAsync(
-        RepositoryOptions options, IObjectStore store, CancellationToken ct)
+        RepositoryOptions options, IObjectStore store, CancellationToken caller)
     {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
+        deadline.CancelAfter(options.Timeout);
+        CancellationToken ct = deadline.Token;
         var workspace = Directory.CreateTempSubdirectory("apt-publisher-");
         try
         {
@@ -92,6 +95,12 @@ internal static class Program
             }
 
             return 0;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested &&
+                                                !caller.IsCancellationRequested)
+        {
+            Console.Error.WriteLine("Publication timed out. Rerun the same input to reconcile.");
+            return 1;
         }
         finally
         {

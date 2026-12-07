@@ -66,12 +66,16 @@ Packages indexes for each slot. After these objects exist, it creates
 with `If-Match` using the exact ETag from the verified base read. A stale
 validator or ambiguous write sends the publisher back to the origin. The
 release is the only commit pointer. The ETag guards the write, and the
-OpenPGP signature and SHA-256 digests authenticate what APT reads.
+OpenPGP signature and SHA-256 digests authenticate what APT reads. When R2
+rate-limits a write with HTTP 429, the publisher rereads the affected object
+and retries with backoff.
 [R2 conditional writes](https://developers.cloudflare.com/r2/reference/consistency/#conditional-writes).
 
 Multiple file arguments commit in order. If an input fails or a run is
-interrupted, rerun the same files. Previously committed inputs can be
-confirmed from the signed catalog. Keep immutable objects indefinitely,
+interrupted, rerun the same files. The batch has a one-hour deadline by
+default. Set `--timeout-seconds` to change it. On timeout the CLI exits with
+status 1. A rerun confirms previously committed inputs from the signed
+catalog. Keep immutable objects indefinitely,
 including each older index. The CLI uses single-part object uploads within
 [R2's object limits](https://developers.cloudflare.com/r2/platform/limits/).
 
@@ -107,7 +111,8 @@ loading signing or storage credentials. Configure the caller
 repository's protected Environment with `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY`, `APT_SIGNING_KEY_BASE64` (base64 of the secret key
 export) and, for an encrypted key, `APT_SIGNING_PASSPHRASE`. The workflow
-creates and removes a temporary GnuPG home.
+creates and removes a temporary GnuPG home. The optional `timeout-minutes`
+input defaults to 60 and bounds the whole job, including setup.
 
 ```yaml
 jobs:
