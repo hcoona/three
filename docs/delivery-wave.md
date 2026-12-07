@@ -6,24 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Implement the append-only APT repository publisher
-
-- **Work carrier:** [Issue #2299](https://github.com/hcoona/three/issues/2299)
-  and its implementation and validation pull requests.
-- **Accepted inputs and outcome:** Implement the
-  [modeled publication protocol](../src/private/app/apt-repository-publisher/README.md)
-  in C# on .NET 11 under the owning project. Target Cloudflare R2 through its
-  S3 interface and serve signed By-Hash APT repositories. Deliver the CLI,
-  reusable workflow, operator instructions and protocol conformance checks.
-- **Permitted effects:** Ordinary public dependency and documentation reads,
-  builds, repository review and CI. Exercise publication, signing, recovery
-  and APT clients with synthetic packages, disposable keys, loopback stores
-  and isolated package state on local or ephemeral CI runners.
-- **Exclusions and closure:** Live R2 or CDN operations, production credentials
-  or signing, host package installation, release dispatch and deployment
-  remain outside this grant. Retire on delivery of the implementation and
-  controlled validation, or supersede on a further owner decision.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),

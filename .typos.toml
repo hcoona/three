@@ -69,6 +69,12 @@ extend-glob = ['.gitignore']
 extend-ignore-re = ['(?m)^\s*[^#\r\n].*$']
 extend-words = { Paket = 'Paket' }
 
+[type.apt-publisher-gpg-fixture]
+extend-glob = ["NativeRepository.cs"]
+extend-ignore-re = [
+  '"fpr:"',
+] # GnuPG fingerprint record in --with-colons output.
+
 [type.TestZlib]
 extend-glob = ["TestZlib.cs"]
 extend-words = { ist = 'ist' }

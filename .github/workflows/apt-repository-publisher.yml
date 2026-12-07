@@ -1,0 +1,130 @@
+name: Publish an Artifact to an R2 APT Repository
+'on':
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the current run artifact containing DEBs
+        required: true
+        type: string
+      environment:
+        description: Protected GitHub Environment for publication
+        required: true
+        type: string
+      r2-account-id:
+        required: true
+        type: string
+      bucket:
+        required: true
+        type: string
+      suite:
+        required: true
+        type: string
+      components:
+        description: Fixed comma-separated component list for this suite
+        required: true
+        type: string
+      component:
+        description: Destination component for this artifact
+        required: true
+        type: string
+      architectures:
+        description: Fixed comma-separated list of native binary architectures
+        required: true
+        type: string
+      signing-fingerprint:
+        description: Full OpenPGP fingerprint trusted by the APT readers
+        required: true
+        type: string
+    secrets:
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+      APT_SIGNING_KEY_BASE64:
+        description: Base64-encoded OpenPGP secret key export
+        required: false
+      APT_SIGNING_PASSPHRASE:
+        required: false
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Verify the publisher revision supplied by GitHub
+        id: source
+        shell: bash
+        env:
+          WORKFLOW_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
+          WORKFLOW_REVISION: ${{ fromJSON(toJSON(job)).workflow_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$WORKFLOW_REPOSITORY" == 'hcoona/three' ]]
+          [[ "$WORKFLOW_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$WORKFLOW_REVISION" >> "$GITHUB_OUTPUT"
+      - name: Check out the publisher at the called workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hcoona/three
+          ref: ${{ steps.source.outputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build the publisher before loading publication credentials
+        shell: bash
+        env:
+          WORKFLOW_REVISION: ${{ steps.source.outputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$WORKFLOW_REVISION" ]]
+          dotnet publish src/private/app/apt-repository-publisher/AptRepositoryPublisher.csproj \
+            -c Release -p:RestoreLockedMode=true -o "$RUNNER_TEMP/apt-publisher"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/apt-inputs
+      - name: Publish the DEBs in the artifact
+        shell: bash
+        env:
+          R2_ACCOUNT: ${{ inputs.r2-account-id }}
+          R2_BUCKET: ${{ inputs.bucket }}
+          SUITE: ${{ inputs.suite }}
+          COMPONENTS: ${{ inputs.components }}
+          COMPONENT: ${{ inputs.component }}
+          ARCHITECTURES: ${{ inputs.architectures }}
+          SIGNING_FINGERPRINT: ${{ inputs.signing-fingerprint }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          APT_SIGNING_KEY_BASE64: ${{ secrets.APT_SIGNING_KEY_BASE64 }}
+          APT_SIGNING_PASSPHRASE: ${{ secrets.APT_SIGNING_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$R2_ACCOUNT" =~ ^[0-9a-f]{32}$ ]]
+          [[ "$SIGNING_FINGERPRINT" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]
+          : "${AWS_ACCESS_KEY_ID:?missing R2 access key}" "${AWS_SECRET_ACCESS_KEY:?missing R2 secret key}"
+          : "${APT_SIGNING_KEY_BASE64:?missing signing key}"
+          GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/apt-gnupg.XXXXXXXX")
+          export GNUPGHOME
+          trap 'gpgconf --homedir "$GNUPGHOME" --kill all || true; rm -rf -- "$GNUPGHOME"' EXIT
+          printf '%s' "$APT_SIGNING_KEY_BASE64" | base64 --decode > "$GNUPGHOME/import.key"
+          unset APT_SIGNING_KEY_BASE64
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --import "$GNUPGHOME/import.key" <<< "$APT_SIGNING_PASSPHRASE"
+          rm -- "$GNUPGHOME/import.key"
+          gpg --batch --export "$SIGNING_FINGERPRINT" > "$GNUPGHOME/archive.gpg"
+          test -s "$GNUPGHOME/archive.gpg"
+          mapfile -d '' packages < <(find "$RUNNER_TEMP/apt-inputs" -type f -name '*.deb' -print0 | LC_ALL=C sort -z)
+          if (( ${#packages[@]} == 0 )); then
+            echo "The selected artifact contains no DEBs." >&2
+            exit 1
+          fi
+          dotnet "$RUNNER_TEMP/apt-publisher/AptRepositoryPublisher.dll" publish \
+            --endpoint "https://$R2_ACCOUNT.r2.cloudflarestorage.com" --bucket "$R2_BUCKET" \
+            --suite "$SUITE" --components "$COMPONENTS" --component "$COMPONENT" \
+            --architectures "$ARCHITECTURES" --signing-key "$SIGNING_FINGERPRINT" \
+            --keyring "$GNUPGHOME/archive.gpg" -- "${packages[@]}"

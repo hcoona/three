@@ -1,0 +1,11 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <WorkflowDeliveryTestOnLinux>true</WorkflowDeliveryTestOnLinux>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../src/private/app/apt-repository-publisher/AptRepositoryPublisher.csproj" />
+  </ItemGroup>
+</Project>

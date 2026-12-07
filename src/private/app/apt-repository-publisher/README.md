@@ -6,6 +6,38 @@ publisher can crash, retry or race another publisher without losing a committed
 package or breaking an older By-Hash view. The specifications model this part
 of [issue #2299](https://github.com/hcoona/three/issues/2299).
 
+The .NET 11 publisher implements the origin protocol for Cloudflare R2. See
+the [operator guide](docs/operations.md) for the CLI, signing, cache policy,
+APT source configuration and reusable GitHub Actions workflow.
+
+## Implementation and client checks
+
+The first storage backend uses the AWS SDK for .NET to send signed S3
+requests to Cloudflare R2. The reader needs a trusted OpenPGP key and APT
+with By-Hash enabled. The supported client configurations exercised so far are:
+
+| Distribution       | APT   | Observed behavior                                                                                                                                                               |
+| ------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Debian 13 (trixie) | 3.0.4 | Fetched signed releases and By-Hash indexes over HTTP, installed a first version, upgraded it, and installed native amd64 and foreign arm64 packages.                           |
+| Ubuntu 24.04       | 2.8.4 | Completed the same HTTP update, install and upgrade sequence. Both clients followed the signed `Acquire-By-Hash: yes` using their defaults and also worked with By-Hash forced. |
+| Ubuntu 26.04.1     | 3.2.1 | Installed from a cached index after the publisher switched releases, refreshed, and upgraded with a dependency in another component using an isolated local APT repository.     |
+
+The HTTP runs used disposable Debian and Ubuntu roots, a loopback S3 origin,
+and a temporary signing key. The origin checked SigV4 and write preconditions.
+The [test project](../../../../tests/private/app/apt-repository-publisher/AptRepositoryPublisher.Tests.csproj)
+also checks the production HTTPS request shape through an in-memory transport,
+interleaves competing publishers and injects ambiguous write outcomes.
+Live R2 conditional writes and the production CDN cache rules still need
+validation against the configured bucket and public hostname.
+
+On Linux with the tools listed in the [operator guide](docs/operations.md),
+run the suite from the repository root:
+
+```sh
+dotnet test --project tests/private/app/apt-repository-publisher/AptRepositoryPublisher.Tests.csproj \
+  -c Release -p:RestoreLockedMode=true
+```
+
 ## Observable contract and refinement
 
 | Specification                                    | State and behavior                                                                                                                                                                                                                 |
@@ -72,9 +104,9 @@ Origin reads are strongly consistent. An acknowledged write persists, and the
 store compares a validator and replaces the pointer atomically. The model
 distinguishes absent and different committed catalogs. Changes of validator
 for identical catalog bytes can cause extra retries. The checks give finite
-evidence under those assumptions. Progress under repeated failures and
-compatibility with a particular R2 SDK, APT version or CDN configuration
-remain open. A serialized publisher fallback,
+evidence under those assumptions. Progress under repeated failures depends on
+the store and scheduling. The implementation and client checks above exercise
+specific SDK and APT configurations. A serialized publisher fallback,
 detached signatures and transactions across suites would need their own
 argument. [R2 consistency and conditional writes](https://developers.cloudflare.com/r2/reference/consistency/).
 
