@@ -88,6 +88,9 @@ public sealed class PublicationTests
         CollectionAssert.AreEquivalent(expected,
             view["main/binary-amd64/Packages"].Select(x => x["Package"]).ToArray());
 
+        var losingArchive = view["main/binary-amd64/Packages"]
+            .Single(entry => entry["Package"] == "left-fixture")["Filename"];
+        AssertSingleArchiveUpload(repo.Bucket, losingArchive);
         var commits = repo.Bucket.Exchanges
             .Where(x => x.Key == ConditionalBucket.StableHead).ToArray();
         var stale = Array.FindIndex(commits, x => x.Status == HttpStatusCode.PreconditionFailed);
@@ -120,8 +123,9 @@ public sealed class PublicationTests
         Assert.AreEqual(!committed,
             head.Skip(failure + 1).Any(x => x.Verb == "PUT" && x.Status == HttpStatusCode.OK));
         var view = await repo.VerifyViewAsync(repo.Head());
-        Assert.AreEqual("ambiguous-fixture",
-            view["main/binary-amd64/Packages"].Single()["Package"]);
+        var entry = view["main/binary-amd64/Packages"].Single();
+        Assert.AreEqual("ambiguous-fixture", entry["Package"]);
+        AssertSingleArchiveUpload(repo.Bucket, entry["Filename"]);
     }
 
     [TestMethod]
@@ -146,6 +150,10 @@ public sealed class PublicationTests
         Assert.AreEqual(0, await repo.PublishAsync(original, suite: "testing"));
         var secondSuite = await repo.VerifyViewAsync(repo.Head("testing"), "testing");
         Assert.AreEqual(filename, secondSuite["main/binary-arm64/Packages"].Single()["Filename"]);
+
+        repo.Bucket.ReplaceBytes(filename, "damaged archive"u8.ToArray());
+        await Assert.ThrowsAsync<InvalidDataException>(() => repo.PublishAsync(original));
+        CollectionAssert.AreEqual(head, repo.Head());
     }
 
     [TestMethod]
@@ -492,5 +500,13 @@ public sealed class PublicationTests
         string[] versions = ["1.0", "2.0", "3.0"];
         CollectionAssert.AreEquivalent(versions,
             current["main/binary-amd64/Packages"].Select(p => p["Version"]).ToArray());
+    }
+
+    private static void AssertSingleArchiveUpload(ConditionalBucket bucket, string filename)
+    {
+        var transfers = bucket.Exchanges.Where(item => item.Key == filename).ToArray();
+        Assert.HasCount(1, transfers, filename);
+        Assert.AreEqual("PUT", transfers[0].Verb);
+        Assert.AreEqual(HttpStatusCode.OK, transfers[0].Status);
     }
 }
