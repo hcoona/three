@@ -54,8 +54,14 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Verify the publisher revision supplied by GitHub
-        id: source
+      - name: Check out the accepted upstream history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hcoona/three
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the called workflow revision from upstream main
         shell: bash
         env:
           WORKFLOW_REPOSITORY: ${{ fromJSON(toJSON(job)).workflow_repository }}
@@ -64,24 +70,16 @@ jobs:
           set -euo pipefail
           [[ "$WORKFLOW_REPOSITORY" == 'hcoona/three' ]]
           [[ "$WORKFLOW_REVISION" =~ ^[0-9a-f]{40}$ ]]
-          echo "revision=$WORKFLOW_REVISION" >> "$GITHUB_OUTPUT"
-      - name: Check out the publisher at the called workflow revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: hcoona/three
-          ref: ${{ steps.source.outputs.revision }}
-          fetch-depth: 0
-          persist-credentials: false
+          git merge-base --is-ancestor "$WORKFLOW_REVISION" HEAD
+          git switch --detach "$WORKFLOW_REVISION"
+          [[ "$(git rev-parse HEAD)" == "$WORKFLOW_REVISION" ]]
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
       - name: Build the publisher before loading publication credentials
         shell: bash
-        env:
-          WORKFLOW_REVISION: ${{ steps.source.outputs.revision }}
         run: |
           set -euo pipefail
-          [[ "$(git rev-parse HEAD)" == "$WORKFLOW_REVISION" ]]
           dotnet publish src/private/app/apt-repository-publisher/AptRepositoryPublisher.csproj \
             -c Release -p:RestoreLockedMode=true -o "$RUNNER_TEMP/apt-publisher"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

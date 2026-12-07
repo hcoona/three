@@ -100,9 +100,10 @@ indexes or detached Release signatures are outside this format.
 ## Call the GitHub Actions workflow
 
 The [reusable workflow](../../../../../.github/workflows/apt-repository-publisher.yml)
-consumes a named artifact from the same run. Pin a revision of this repository
-that contains the workflow. It builds the publisher at the called workflow's own
-revision before loading signing or storage credentials. Configure the caller
+consumes a named artifact from the same run. Pin a commit on this repository's
+`main` history that contains the workflow. The job checks that the called
+revision belongs to upstream `main`, then builds that exact revision before
+loading signing or storage credentials. Configure the caller
 repository's protected Environment with `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY`, `APT_SIGNING_KEY_BASE64` (base64 of the secret key
 export) and, for an encrypted key, `APT_SIGNING_PASSPHRASE`. The workflow
