@@ -69,14 +69,15 @@ release is the only commit pointer. The ETag guards the write, and the
 OpenPGP signature and SHA-256 digests authenticate what APT reads. When R2
 rate-limits a write with HTTP 429, the publisher rereads the affected object
 and retries with backoff.
-[R2 conditional writes](https://developers.cloudflare.com/r2/reference/consistency/#conditional-writes).
+[R2 conditional writes](https://developers.cloudflare.com/r2/reference/consistency/#conditional-writes),
+[R2 write rate limits](https://developers.cloudflare.com/r2/platform/limits/#footnotes).
 
 Multiple file arguments commit in order. If an input fails or a run is
 interrupted, rerun the same files. The batch has a one-hour deadline by
 default. Set `--timeout-seconds` to change it. On timeout the CLI exits with
 status 1. A rerun confirms previously committed inputs from the signed
-catalog. Keep immutable objects indefinitely,
-including each older index. The CLI uses single-part object uploads within
+catalog. Keep immutable objects indefinitely, including each older index.
+The CLI uses single-part object uploads within
 [R2's object limits](https://developers.cloudflare.com/r2/platform/limits/).
 
 ## Configure an APT client
