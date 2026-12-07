@@ -53,9 +53,13 @@ supply `APT_SIGNING_PASSPHRASE` through the runner's secret environment.
 The production endpoint is HTTPS. Loopback endpoints support isolated tests.
 
 Each DEB is snapshotted locally, inspected with Debian tools and hashed with
-SHA-256. The pool path is bound to the package name, version field and
-architecture across every suite and component. Uploading the same bytes
-again succeeds. Different bytes for that identity cause a conflict, even
+SHA-256. The pool path is bound to the package name, Debian version and
+architecture across every suite and component. Versions that compare equal
+share one path. For example, `1.0`, `0:1.0` and `1.0-0` all use `1.0` in
+the filename. The signed Packages entry preserves the original `Version`
+field from the DEB. [Debian version comparison](https://www.debian.org/doc/debian-policy/ch-controlfields.html#version).
+
+Uploading the same bytes again succeeds. Different bytes for that identity cause a conflict, even
 when an earlier upload reached the pool and crashed before committing its
 release. Publish different bytes with a new package version.
 

@@ -63,8 +63,9 @@ treatment of [refinement mappings and stuttering steps](https://lamport.azureweb
   resolved at the instant the store applies them. On a stale base the publisher
   rereads the committed indexes and merges its input again.
 - **Package identity.** The model chooses one pool path per
-  `(name, version, architecture)` across suites and components. Creating that
-  path binds the bytes. An identical upload can reuse it. Different bytes
+  `(name, version, architecture)` across suites and components. The publisher
+  maps Debian versions that compare equal to the same identity. Creating the
+  pool object binds the bytes. An identical upload can reuse it. Different bytes
   produce a conflict even if the first publisher crashed before its first
   commit. The orphan witness below reproduces this consequence of the path
   choice. A By-Hash index key includes its suite, slot and digest.

@@ -86,12 +86,14 @@ internal sealed partial class PackageEntry
         {
             throw new InvalidDataException("Invalid package name, version or architecture.");
         }
+
+        PoolKey = $"pool/{Name}/{Name}_{PoolVersion(Version)}_{Architecture}.deb";
     }
 
     internal string Name { get; }
     internal string Version { get; }
     internal string Architecture { get; }
-    internal string PoolKey => $"pool/{Name}/{Name}_{Version}_{Architecture}.deb";
+    internal string PoolKey { get; }
     internal string Sha256 => DebianControl.Required(fields, "SHA256");
     internal long Size => long.Parse(
         DebianControl.Required(fields, "Size"), NumberStyles.None, CultureInfo.InvariantCulture);
@@ -134,6 +136,45 @@ internal sealed partial class PackageEntry
 
         text.Append('\n');
     }
+
+    private static string PoolVersion(string version)
+    {
+        int colon = version.IndexOf(':');
+        int epoch = 0;
+        if (colon >= 0 && !int.TryParse(version.AsSpan(0, colon), NumberStyles.None,
+                CultureInfo.InvariantCulture, out epoch))
+        {
+            throw new InvalidDataException("Invalid Debian version epoch.");
+        }
+
+        string body = version[(colon + 1)..];
+        int dash = body.LastIndexOf('-');
+        string upstream = dash < 0 ? body : body[..dash];
+        string revision = dash < 0 ? "0" : body[(dash + 1)..];
+        if (upstream.Length == 0 || !char.IsAsciiDigit(upstream[0]) ||
+            revision.Length == 0 || revision.Contains(':'))
+        {
+            throw new InvalidDataException("Invalid Debian upstream version or revision.");
+        }
+
+        upstream = NormalizeVersionPart(upstream);
+        revision = NormalizeVersionPart(revision);
+        // Keep component delimiters when omitting them would change how dpkg splits the version.
+        string prefix = epoch != 0 || upstream.Contains(':')
+            ? epoch.ToString(CultureInfo.InvariantCulture) + ":" : string.Empty;
+        string suffix = revision != "0" || upstream.Contains('-') ? "-" + revision : string.Empty;
+        return prefix + upstream + suffix;
+    }
+
+    private static string NormalizeVersionPart(string part)
+    {
+        // dpkg compares digit runs numerically. An absent terminal digit run compares equal to 0.
+        string normalized = LeadingZeroes().Replace(part, string.Empty);
+        return char.IsAsciiDigit(normalized[^1]) ? normalized : normalized + "0";
+    }
+
+    [GeneratedRegex(@"(?<![0-9])0+(?=[0-9])")]
+    private static partial Regex LeadingZeroes();
 
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9.+-]+\z")]
     private static partial Regex PackageName();
