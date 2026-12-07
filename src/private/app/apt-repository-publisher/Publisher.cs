@@ -10,6 +10,7 @@ internal sealed class Publisher(IObjectStore store, RepositoryOptions options, D
     {
         PackageEntry package = await DebianTools.DescribeAsync(archive, ct).ConfigureAwait(false);
         int retryDelay = 100;
+        bool poolStaged = false;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -18,14 +19,22 @@ internal sealed class Publisher(IObjectStore store, RepositoryOptions options, D
             if (!catalog.Include(package))
             {
                 // The authenticated catalog identifies the request even if its PUT reply was lost.
-                await VerifyStoredAsync(package.PoolKey, package.Sha256, ct).ConfigureAwait(false);
+                if (!poolStaged)
+                {
+                    await VerifyStoredAsync(package.PoolKey, package.Sha256, ct)
+                        .ConfigureAwait(false);
+                }
+
                 return false;
             }
 
-            using (var file = File.OpenRead(archive))
+            // A successful create or byte comparison stays valid across head retries for this DEB.
+            if (!poolStaged)
             {
+                using var file = File.OpenRead(archive);
                 await EnsureImmutableAsync(package.PoolKey, file, package.Sha256, ct)
                     .ConfigureAwait(false);
+                poolStaged = true;
             }
 
             var refs = new List<IndexReference>();
