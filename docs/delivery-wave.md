@@ -6,6 +6,23 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Model append-only APT repository publication
+
+- **Work carrier:** [Issue #2299](https://github.com/hcoona/three/issues/2299)
+  and its modeling pull requests.
+- **Accepted inputs and outcome:** Use the issue's proposed By-Hash publication
+  protocol and the [engineering principles](engineering/engineering-principles.md)
+  to develop layered TLA+ specifications under
+  `src/private/app/apt-repository-publisher/`. Check the refinement, concurrency
+  and failure cases with the locked local tools. Record assumptions, finite
+  bounds and counterexamples with the models.
+- **Permitted effects:** Public documentation reads, repository review and CI,
+  and local model checking with synthetic inputs.
+- **Exclusions and closure:** Product implementation, packaging, deployment,
+  signing or publishing packages and live object-store or CDN probes are
+  outside this stage. Retire or supersede this entry on the owner's next stage
+  decision.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
