@@ -502,6 +502,33 @@ public sealed class PublicationTests
             current["main/binary-amd64/Packages"].Select(p => p["Version"]).ToArray());
     }
 
+    [TestMethod]
+    public async Task EquivalentDebianVersionsCannotClaimDifferentArchivesAcrossSuites()
+    {
+        var ct = TestContext.CancellationToken;
+        await using var repo = await NativeRepository.CreateAsync(ct);
+        var original = await repo.MakeDebAsync("alias-fixture", "1.0-0", "amd64", "published");
+        var draft = await repo.MakeDebAsync("alias-fixture", "0:1.0", "amd64", "draft");
+        Assert.AreEqual(0, await repo.PublishAsync(original));
+        var pinned = repo.Head();
+        var view = await repo.VerifyViewAsync(pinned);
+        var record = view["main/binary-amd64/Packages"].Single();
+        const string filename = "pool/alias-fixture/alias-fixture_1.0_amd64.deb";
+        Assert.AreEqual("1.0-0", record["Version"]);
+        Assert.AreEqual(filename, record["Filename"]);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => repo.PublishAsync(draft,
+            suite: "testing"));
+        Assert.DoesNotContain("dists/testing/InRelease", repo.Bucket.Objects.Keys);
+        CollectionAssert.AreEqual(pinned, repo.Head());
+        var archives = repo.Bucket.Objects.Keys.Where(key =>
+            key.StartsWith("pool/", StringComparison.Ordinal)).ToArray();
+        Assert.HasCount(1, archives);
+        Assert.AreEqual(filename, archives[0]);
+        CollectionAssert.AreEqual(await File.ReadAllBytesAsync(original, ct),
+            repo.Bucket.Objects[filename].Bytes);
+    }
+
     private static void AssertSingleArchiveUpload(ConditionalBucket bucket, string filename)
     {
         var transfers = bucket.Exchanges.Where(item => item.Key == filename).ToArray();
