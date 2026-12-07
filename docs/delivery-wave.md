@@ -6,22 +6,23 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Model append-only APT repository publication
+### Implement the append-only APT repository publisher
 
 - **Work carrier:** [Issue #2299](https://github.com/hcoona/three/issues/2299)
-  and its modeling pull requests.
-- **Accepted inputs and outcome:** Use the issue's proposed By-Hash publication
-  protocol and the [engineering principles](engineering/engineering-principles.md)
-  to develop layered TLA+ specifications under
-  `src/private/app/apt-repository-publisher/`. Check the refinement, concurrency
-  and failure cases with the locked local tools. Record assumptions, finite
-  bounds and counterexamples with the models.
-- **Permitted effects:** Public documentation reads, repository review and CI,
-  and local model checking with synthetic inputs.
-- **Exclusions and closure:** Product implementation, packaging, deployment,
-  signing or publishing packages and live object-store or CDN probes are
-  outside this stage. Retire or supersede this entry on the owner's next stage
-  decision.
+  and its implementation and validation pull requests.
+- **Accepted inputs and outcome:** Implement the
+  [modeled publication protocol](../src/private/app/apt-repository-publisher/README.md)
+  in C# on .NET 11 under the owning project. Target Cloudflare R2 through its
+  S3 interface and serve signed By-Hash APT repositories. Deliver the CLI,
+  reusable workflow, operator instructions and protocol conformance checks.
+- **Permitted effects:** Ordinary public dependency and documentation reads,
+  builds, repository review and CI. Exercise publication, signing, recovery
+  and APT clients with synthetic packages, disposable keys, loopback stores
+  and isolated package state on local or ephemeral CI runners.
+- **Exclusions and closure:** Live R2 or CDN operations, production credentials
+  or signing, host package installation, release dispatch and deployment
+  remain outside this grant. Retire on delivery of the implementation and
+  controlled validation, or supersede on a further owner decision.
 
 ### Design and plan sheet-music recognition
 
