@@ -1,8 +1,8 @@
 # Install cf-ddns-updater from APT
 
-Use these instructions once a stable package appears in the
-[package repository](https://app.cloudsmith.com/hcoona/r/one).
-Packages require an `amd64` installation with systemd and an `x86-64-v2` CPU.
+The new APT source at `https://apt.shuaizhang.cc/` requires a published signing
+key and fingerprint before use. Until those are announced, use the portable
+archives. Packages require `amd64`, systemd and an `x86-64-v2` CPU.
 
 | System           | Distribution | Suite      |
 | ---------------- | ------------ | ---------- |
@@ -12,14 +12,17 @@ Packages require an `amd64` installation with systemd and an `x86-64-v2` CPU.
 
 ## Add the source and install
 
+After the project announces the public key URL and its full fingerprint, set
+`APT_KEY_URL` and `APT_KEY_FINGERPRINT` to those independently verified values.
+Do not obtain the expected fingerprint from the same download as the key.
 If you already run the updater from an archive, complete the
 [migration steps](#migrate-from-a-manual-systemd-installation) first.
-Run the following in your shell. It selects the source for your installed
-distribution and suite and restricts APT to this repository's signing key.
 
 ```bash
 (
     set -eu
+    : "${APT_KEY_URL:?Set the announced public key URL}"
+    : "${APT_KEY_FINGERPRINT:?Set the independently announced fingerprint}"
     . /etc/os-release
     case "$ID/${VERSION_CODENAME:-}/$(dpkg --print-architecture)" in
         debian/trixie/amd64 | ubuntu/noble/amd64 | ubuntu/resolute/amd64) ;;
@@ -30,17 +33,17 @@ distribution and suite and restricts APT to this repository's signing key.
     sudo install -d -m 0755 /etc/apt/keyrings
     key_dir=$(mktemp -d)
     trap 'rm -rf "$key_dir"' EXIT
-    fingerprint=EF79662E8352CB283C66181C22C5C03030867BB9
-    curl -fsSL https://dl.cloudsmith.io/public/hcoona/one/gpg.22C5C03030867BB9.key -o "$key_dir/key.asc"
+    curl -fsSL "$APT_KEY_URL" -o "$key_dir/key.asc"
     gpg --batch --dearmor -o "$key_dir/key.gpg" "$key_dir/key.asc"
-    sudo install -m 0644 "$key_dir/key.gpg" /etc/apt/keyrings/hcoona-one.gpg
-    sudo tee /etc/apt/sources.list.d/hcoona-one.sources >/dev/null <<EOF
+    sudo install -m 0644 "$key_dir/key.gpg" /etc/apt/keyrings/hcoona-apt.gpg
+    sudo tee /etc/apt/sources.list.d/hcoona-apt.sources >/dev/null <<EOF
 Types: deb
-URIs: https://dl.cloudsmith.io/public/hcoona/one/deb/$ID
+URIs: https://apt.shuaizhang.cc/
 Suites: $VERSION_CODENAME
 Components: main
 Architectures: amd64
-Signed-By: /etc/apt/keyrings/hcoona-one.gpg $fingerprint
+Signed-By: /etc/apt/keyrings/hcoona-apt.gpg $APT_KEY_FINGERPRINT
+By-Hash: force
 EOF
     sudo apt-get update
     apt-cache policy cf-ddns-updater
@@ -48,11 +51,9 @@ EOF
 )
 ```
 
-If Cloudsmith rotates the signing key, obtain the replacement key and its
-fingerprint from the project's announcement. Repeat the source setup with the
-announced key URL and fingerprint, replacing both the dedicated keyring and
-its `Signed-By` fingerprint. Run `sudo apt-get update` to confirm the new index
-signature verifies.
+When the signing key rotates, use the replacement URL and fingerprint from the
+project's announcement and repeat the source setup. Verify that `apt-get update`
+accepts the new signature before relying on the source.
 
 ## Configure and start
 
@@ -108,7 +109,7 @@ candidate with `sudo unattended-upgrade --dry-run --debug`.
 
 ```text
 Unattended-Upgrade::Origins-Pattern {
-    "origin=cloudsmith/hcoona/one,codename=${distro_codename},component=main,site=dl.cloudsmith.io";
+    "codename=${distro_codename},component=main,site=apt.shuaizhang.cc";
 };
 ```
 

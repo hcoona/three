@@ -20,7 +20,7 @@ is not an Official route.
 | npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                                                        |
 | NuGet           | nuget.org            | Only [NuGet libraries](dotnet.md#concrete-nuget-release-integration). Live from `refs/heads/main`.                     |
 | GitHub Releases | GitHub release       | `image-occlusion-editor`, `cf-ddns-updater`, and `coding-agent-notifier`; live publication only from `refs/heads/main` |
-| Debian packages | Cloudsmith APT       | [`cf-ddns-updater` only](cloudsmith-apt.md#caller-and-destination); live publication only from `refs/heads/main`       |
+| Debian packages | R2 APT               | [`cf-ddns-updater` only](r2-apt-plan.md#release-journey); live publication only from `refs/heads/main`                 |
 | Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |
 | Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |
 | Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |

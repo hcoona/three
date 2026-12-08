@@ -155,11 +155,11 @@ internal static class ReleaseCli
                 ObserveBrowserStore(prepPath, originals, output, overrides),
             ("publish-browser-store", [var prepPath, var originals, var initialObsPath]) =>
                 PublishBrowserStore(prepPath, originals, initialObsPath, output, overrides),
-            ("observe-cloudsmith-apt", [var prepPath, var originals, var publicationPath]) =>
-                ObserveCloudsmithApt(prepPath, originals, publicationPath, output, overrides),
-            ("publish-cloudsmith-apt", [var prepPath, var originals, var initialObsPath]) =>
-                PublishCloudsmithApt(prepPath, originals, initialObsPath, output, overrides),
-            ("check-cloudsmith-apt-identity", []) => CheckCloudsmithAptIdentity(output, overrides),
+            ("observe-r2-apt", [var prepPath, var originals, var publicationPath, var keyring]) =>
+                ObserveR2Apt(prepPath, originals, publicationPath, keyring, output, overrides),
+            ("publish-r2-apt", [var prepPath, var originals, var initialObsPath, var keyring,
+                var publisher, var dotnet]) => PublishR2Apt(prepPath, originals, initialObsPath,
+                    keyring, publisher, dotnet, output, overrides),
             _ => null,
         };
     }
@@ -176,8 +176,8 @@ internal static class ReleaseCli
                 GithubReleasePreparation.PrepareAsync),
             "browser-store" => (ReleaseAdapters.BrowserStore,
                 BrowserStorePreparation.PrepareAsync),
-            CloudsmithAptPreparation.Destination => (ReleaseAdapters.CloudsmithApt,
-                CloudsmithAptPreparation.PrepareAsync),
+            R2AptPreparation.Destination => (ReleaseAdapters.R2Apt,
+                R2AptPreparation.PrepareAsync),
             _ => (null, null),
         };
 
@@ -191,8 +191,8 @@ internal static class ReleaseCli
             "ruby" => (ReleaseAdapters.Ruby, null),
             "github-release" => (ReleaseAdapters.GithubRelease, null),
             "browser-store" => (ReleaseAdapters.BrowserStore, null),
-            CloudsmithAptPreparation.Destination => (ReleaseAdapters.CloudsmithApt,
-                CloudsmithAptPreparation.Destination),
+            R2AptPreparation.Destination => (ReleaseAdapters.R2Apt,
+                R2AptPreparation.Destination),
             _ => (null, null),
         };
 
@@ -202,21 +202,21 @@ internal static class ReleaseCli
             throw new InvalidDataException("Unsupported destination for release route.");
     }
 
-    private static int ObserveCloudsmithApt(string preparationPath, string originals,
-        string publicationPath, TextWriter output, ReleaseCliOverrides? overrides)
+    private static int ObserveR2Apt(string preparationPath, string originals,
+        string publicationPath, string keyring, TextWriter output, ReleaseCliOverrides? overrides)
     {
         ReleasePreparationResult preparation = Preparation(preparationPath);
-        IDestinationAdapter adapter = ReleaseAdapters.CloudsmithApt;
+        IDestinationAdapter adapter = ReleaseAdapters.R2Apt;
         adapter.ValidatePreparation(preparation);
         adapter.VerifyOriginals(preparation, originals);
         ReleasePublicationResult? attempt = ReadOptional(publicationPath,
             TransferJson.Default.ReleasePublicationResult);
         if (attempt is not null && (preparation.Prepared.Subject.DryRun ||
             attempt.Subject != preparation.Prepared.Subject))
-            throw new InvalidDataException("Transferred Cloudsmith APT publication mismatch.");
+            throw new InvalidDataException("Transferred R2 APT publication mismatch.");
         using HttpClient client = overrides?.HttpClientFactory?.Invoke() ??
             RegistryHttpClient.Create();
-        var observer = new CloudsmithAptObservation(client);
+        var observer = new R2AptObservation(client, R2AptRepository.PublicRoot, keyring);
         bool settle = attempt?.Steps.Any(step => step.Acknowledged || step.Ambiguous) == true;
         ReleaseObservationResult result = ReleaseEngine.SettleAsync(preparation.Prepared,
             (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
@@ -226,50 +226,31 @@ internal static class ReleaseCli
         return EmitObservation(adapter, preparation, result, output);
     }
 
-    private static int PublishCloudsmithApt(string preparationPath, string originals,
-        string initialPath, TextWriter output, ReleaseCliOverrides? overrides)
+    private static int PublishR2Apt(string preparationPath, string originals, string initialPath,
+        string keyring, string publisherPath, string dotnet, TextWriter output,
+        ReleaseCliOverrides? overrides)
     {
         ReleasePreparationResult preparation = Preparation(preparationPath);
         Func<string, string?> environment = overrides?.Environment ??
             Environment.GetEnvironmentVariable;
-        RequireCloudsmithAptCaller(environment);
-        using HttpClient observerClient = overrides?.HttpClientFactory?.Invoke() ??
+        if (environment("GITHUB_REPOSITORY") != "hcoona/three" ||
+            environment("GITHUB_REF") != LiveReleaseRef.Official ||
+            environment("GITHUB_WORKFLOW_REF") != "hcoona/three/.github/workflows/" +
+                "workflow-delivery-v3-r2-apt-release.yml@refs/heads/main" ||
+            environment("GITHUB_EVENT_NAME") != "workflow_dispatch" ||
+            environment("GITHUB_RUN_ATTEMPT") != "1")
+            throw new InvalidDataException("R2 access requires an initial main dispatch.");
+        using HttpClient client = overrides?.HttpClientFactory?.Invoke() ??
             RegistryHttpClient.Create();
-        using HttpClient writerClient = overrides?.HttpClientFactory?.Invoke() ??
-            RegistryHttpClient.CreateNoRedirect();
-        var observer = new CloudsmithAptObservation(observerClient);
-        var publisher = new CloudsmithAptPublication(writerClient, environment);
-        ReleasePublicationResult result = ReleaseEngine.PublishAsync(ReleaseAdapters.CloudsmithApt,
+        var observer = new R2AptObservation(client, R2AptRepository.PublicRoot, keyring);
+        var publisher = new R2AptPublication(dotnet, publisherPath, keyring, environment);
+        ReleasePublicationResult result = ReleaseEngine.PublishAsync(ReleaseAdapters.R2Apt,
             preparation, originals, Observation(initialPath),
             DestinationPublishPlan.Files(preparation.Prepared,
                 (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
                 (file, token) => publisher.PublishAsync(file, originals, token)),
             CancellationToken.None).GetAwaiter().GetResult();
         return EmitPublication(result, output);
-    }
-
-    private static int CheckCloudsmithAptIdentity(TextWriter output, ReleaseCliOverrides? overrides)
-    {
-        Func<string, string?> environment = overrides?.Environment ??
-            Environment.GetEnvironmentVariable;
-        RequireCloudsmithAptCaller(environment);
-        using HttpClient client = overrides?.HttpClientFactory?.Invoke() ??
-            RegistryHttpClient.CreateNoRedirect();
-        new CloudsmithAptPublication(client, environment).CheckIdentityAsync(CancellationToken.None)
-            .GetAwaiter().GetResult();
-        output.WriteLine("Cloudsmith authenticated the configured APT publisher.");
-        return 0;
-    }
-
-    private static void RequireCloudsmithAptCaller(Func<string, string?> environment)
-    {
-        if (environment("GITHUB_REPOSITORY") != "hcoona/three" ||
-            environment("GITHUB_REF") != LiveReleaseRef.Official ||
-            environment("GITHUB_WORKFLOW_REF") != "hcoona/three/.github/workflows/" +
-                "workflow-delivery-v3-cloudsmith-apt-release.yml@refs/heads/main" ||
-            environment("GITHUB_EVENT_NAME") != "workflow_dispatch" ||
-            environment("GITHUB_RUN_ATTEMPT") != "1")
-            throw new InvalidDataException("Cloudsmith access requires an initial main dispatch.");
     }
 
     private static int ObserveNuGet(string preparationPath, string originals,

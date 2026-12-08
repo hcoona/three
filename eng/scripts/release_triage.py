@@ -65,7 +65,7 @@ STORES = ("chrome-web-store", "firefox-amo", "edge-addons")
 STORE_WORKFLOW = "workflow-delivery-v3-browser-store-release.yml"
 CF_DDNS_BUILDS = {
     "dotnet/github-release-portable-aot-v1",
-    "dotnet/cloudsmith-apt-v1",
+    "dotnet/r2-apt-v1",
 }
 DEV_SCRIPTS = frozenset(
     {"lint", "typecheck", "test", "test-cov", "format", "hooks", "dev", "clean"}

@@ -2,6 +2,13 @@
 
 This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.1] - 2026-12-08
+
+### Changed
+
+- Prepare APT packages for the new signed repository and normalize build paths
+  for repeatable NativeAOT and Debian package builds.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

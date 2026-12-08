@@ -402,15 +402,15 @@ reporting the version as received, in review or published satisfies the store
 condition. The [browser-store integration](docs/integration/browser-store.md)
 owns the store contracts and the owner setup.
 
-### Cloudsmith APT Release
+### R2 APT Release
 
-The [Cloudsmith APT caller](../../../../.github/workflows/workflow-delivery-v3-cloudsmith-apt-release.yml)
+The [R2 APT caller](../../../../.github/workflows/workflow-delivery-v3-r2-apt-release.yml)
 qualifies `cf-ddns-updater` for Debian 13, Ubuntu 24.04 LTS, and Ubuntu 26.04
-LTS on `amd64`. The Official destination is the public `hcoona/one` repository.
-An independent dry run qualifies packages and reads the public indexes.
-The protected jobs use GitHub OIDC to authenticate to Cloudsmith.
-The [APT integration contract](docs/integration/cloudsmith-apt.md) owns the
-package coordinates, publication flow, and initial identity-check protocol.
+LTS on `amd64`. The intended Official destination is `apt.shuaizhang.cc`.
+The protected publisher uses GitHub OIDC for the Azure signing-key vault and
+bucket-scoped R2 credentials. Deployment, signing-key provisioning and hosted
+verification require separate authorization. The [APT integration plan](docs/integration/r2-apt-plan.md)
+describes the release and verification boundaries.
 
 ## Validation and Evidence Limits
 

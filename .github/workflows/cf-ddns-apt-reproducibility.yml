@@ -1,0 +1,104 @@
+name: Verify cf-ddns-updater APT Reproducibility
+'on':
+  pull_request:
+    paths:
+      - .github/workflows/cf-ddns-apt-reproducibility.yml
+      - src/public/app/cf-ddns-updater/**
+      - src/private/app/workflow-delivery/**
+      - .config/dotnet-tools.json
+      - eng/dotnet-frameworks/**
+      - eng/scripts/locked_tool_versions.py
+      - Directory.Build.*
+      - Directory.Packages.props
+      - global.json
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/cf-ddns-apt-reproducibility.yml
+      - src/public/app/cf-ddns-updater/**
+      - src/private/app/workflow-delivery/**
+      - .config/dotnet-tools.json
+      - eng/dotnet-frameworks/**
+      - eng/scripts/locked_tool_versions.py
+      - Directory.Build.*
+      - Directory.Packages.props
+      - global.json
+  workflow_dispatch:
+permissions: {}
+jobs:
+  compare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the first independent source tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: first
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the second independent source tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: second
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: first/global.json
+      - name: Read the committed .NET tool runtime version
+        id: frameworks
+        run: python3 first/eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: ${{ steps.frameworks.outputs.dotnet-frameworks }}
+      - name: Independently qualify and compare the executable and DEBs
+        env:
+          DESTINATION: r2-apt
+          UNIT: cf-ddns-updater
+          DRY_RUN: 'true'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          dotnet --info
+          clang --version
+          ld --version
+          dpkg-deb --version
+          base="$RUNNER_TEMP"
+          (
+            cd "$GITHUB_WORKSPACE/first"
+            dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj \
+              -p:RestoreLockedMode=true -o "$base/apt-repro-control"
+          )
+          for tree in first second; do
+            checkout="$GITHUB_WORKSPACE/$tree"
+            result="$base/apt-repro-$tree"
+            mkdir -p "$result"
+            (
+              cd "$checkout"
+              expected_sdk=$(python3 -c 'import json; print(json.load(open("global.json"))["sdk"]["version"])')
+              selected_sdk=$(dotnet --version)
+              printf 'Selected SDK for %s: %s\n' "$tree" "$selected_sdk"
+              [[ "$selected_sdk" == "$expected_sdk" ]]
+              export GITHUB_WORKSPACE="$checkout" RUNNER_TEMP="$result"
+              control="$base/apt-repro-control/WorkflowDelivery.dll"
+              dotnet "$control" release job-inputs r2-apt request
+              dotnet "$control" release prepare-r2-apt "$result/prepared/request.json" > "$result/prepared/preparation.json"
+              dotnet "$control" release job-inputs r2-apt originals
+            )
+          done
+          cmp "$base/apt-repro-first/preparation-scratch/publish/cf-ddns-updater" "$base/apt-repro-second/preparation-scratch/publish/cf-ddns-updater"
+          cmp "$base/apt-repro-first/preparation-scratch/publish/cf-ddns-updater.dbg" "$base/apt-repro-second/preparation-scratch/publish/cf-ddns-updater.dbg"
+          first_packages="$base/apt-repro-first/prepared/packages"
+          second_packages="$base/apt-repro-second/prepared/packages"
+          mapfile -t files < <(find "$first_packages" -maxdepth 1 -type f -name '*.deb' -printf '%f\n' | LC_ALL=C sort)
+          mapfile -t other_files < <(find "$second_packages" -maxdepth 1 -type f -name '*.deb' -printf '%f\n' | LC_ALL=C sort)
+          (( ${#files[@]} == 3 && ${#other_files[@]} == 3 ))
+          for index in "${!files[@]}"; do
+            [[ "${files[$index]}" == "${other_files[$index]}" ]]
+            cmp "$first_packages/${files[$index]}" "$second_packages/${files[$index]}"
+            sha256sum "$first_packages/${files[$index]}"
+          done

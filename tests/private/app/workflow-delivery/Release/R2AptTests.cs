@@ -1,0 +1,516 @@
+using System.Diagnostics;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using WorkflowDelivery.Core;
+using WorkflowDelivery.Destinations;
+using WorkflowDelivery.Platform;
+using WorkflowDelivery.Release;
+
+namespace WorkflowDelivery.Tests.Release;
+
+[TestClass]
+public sealed class R2AptTests(TestContext context)
+{
+    private static readonly byte[] Original = [1, 2, 3];
+    private static readonly string[] PortableRids =
+        ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
+    private static readonly string[] PreviewVersions =
+        ["1.2.0~beta.3-1+trixie", "1.2.0~beta.3-1+noble", "1.2.0~beta.3-1+resolute"];
+    private static readonly string[] PublisherEnvironmentNames =
+        ["PATH", "HOME", "GNUPGHOME", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
+            "AWS_SESSION_TOKEN", "APT_SIGNING_PASSPHRASE", "DOTNET_ROOT", "TMPDIR", "PWD"];
+    private static readonly ReleaseSubject Subject = new(new string('a', 40), "refs/heads/main",
+        "cf-ddns-updater", "src/public/app/cf-ddns-updater/workflow-delivery.release-unit.yml",
+        "official", "r2-apt", false);
+    private static readonly ReleaseFile Debian = R2AptRepository.Suites[0].Package("1.1.0") with
+    { Size = Original.Length, Sha256 = Convert.ToHexStringLower(SHA256.HashData(Original)) };
+
+    [TestMethod]
+    public void NativePublishMapsTheCheckoutRootInTheProductionCommand()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "checkout with space");
+        string product = Path.Combine(root, "src", "product");
+        string publish = Path.Combine(Path.GetTempPath(), "publisher-output");
+        var environment = new Dictionary<string, string?> { ["GITHUB_ACTIONS"] = "true" };
+
+        NativeCommand command = R2AptPreparation.PublishCommand(root + Path.DirectorySeparatorChar,
+            product, "CfDdnsUpdater.csproj", publish, environment);
+
+        Assert.AreEqual("dotnet", command.Executable);
+        Assert.AreEqual(product, command.Directory);
+        Assert.AreEqual($"-p:PathMap={root}=/_", Assert.ContainsSingle(
+            command.Arguments.Where(argument => argument.StartsWith("-p:PathMap=",
+                StringComparison.Ordinal))));
+        Assert.Contains("-p:PublishAot=true", command.Arguments);
+        Assert.Contains("-p:RestoreLockedMode=true", command.Arguments);
+        Assert.AreSame(environment, command.Environment);
+    }
+
+    [TestMethod]
+    [DataRow(",")]
+    [DataRow(";")]
+    [DataRow("=")]
+    [DataRow("%")]
+    public void NativePublishRejectsCheckoutPathsContainingPathMapDelimiters(string delimiter)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "checkout" + delimiter + "suffix");
+        var environment = new Dictionary<string, string?>();
+        Assert.ThrowsExactly<InvalidDataException>(() => R2AptPreparation.PublishCommand(root,
+            Path.Combine(root, "product"), "CfDdnsUpdater.csproj", Path.Combine(root, "output"),
+            environment));
+    }
+
+    [TestMethod]
+    public void RecipeAdmitsThePortableUnitAndAllSuiteSpecificDebianVersions()
+    {
+        var unit = R2AptPreparation.Admit(Subject);
+        CollectionAssert.AreEqual(PortableRids, unit.DeclaredPortableRids);
+        CollectionAssert.AreEqual(PreviewVersions,
+            R2AptRepository.Suites.Select(suite => suite.Package("1.2.0-beta.3").Version)
+                .ToArray());
+        Assert.AreEqual("1.2.0-beta.3", R2AptPreparation.RequireVersion(
+            Subject with { DryRun = true }, "1.2.0-beta.3"));
+        Assert.ThrowsExactly<InvalidDataException>(() => R2AptPreparation.RequireVersion(
+            Subject, "1.2.0-beta.3"));
+        Assert.ThrowsExactly<InvalidDataException>(() => R2AptPreparation.Admit(
+            Subject with { SelectedRef = "refs/heads/topic" }));
+        Assert.ThrowsExactly<InvalidDataException>(() => R2AptPreparation.Admit(
+            Subject with { Channel = "buddy", DryRun = true }));
+    }
+
+    [TestMethod]
+    [DataRow("1.0.9", false)]
+    [DataRow("1.1.0", false)]
+    [DataRow("1.1.1", true)]
+    [DataRow("1.2.0", true)]
+    public void LiveVersionMustBeNewerThanThePreviouslyPublishedVersion(string version,
+        bool accepted)
+    {
+        if (accepted)
+            Assert.AreEqual(version, R2AptPreparation.RequireVersion(Subject, version));
+        else
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                R2AptPreparation.RequireVersion(Subject, version));
+        Assert.AreEqual(version, R2AptPreparation.RequireVersion(
+            Subject with { DryRun = true }, version));
+    }
+
+    [TestMethod]
+    public void LiveReviewSummarizesOnlyMissingSuiteCoordinatesAsUploads()
+    {
+        ReleaseFile[] files = [.. R2AptRepository.Suites.Select(suite =>
+            suite.Package("1.1.1") with { Size = Debian.Size, Sha256 = Debian.Sha256 })];
+        string[] needed = R2AptPreparation.Required;
+        var preparation = new ReleasePreparationResult(new(Subject, files, needed,
+            [.. needed.Select(check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))]),
+            new() { ["SemVer2"] = "1.1.1" }, [], []);
+        string check = R2AptRepository.IndexCheck;
+        var observation = new ReleaseObservationResult(new(Subject,
+            [new(files[0].Output, files[0].Name, files[0].Version, ReleaseFileState.Exact,
+                files[0].Size, files[0].Sha256), .. files.Skip(1).Select(file =>
+                new ReleaseFileObservation(file.Output, file.Name, file.Version,
+                    ReleaseFileState.Absent, null, null))],
+            [check], [new(check, ReleaseCheckStatus.Passed)]), []);
+        DirectoryInfo scratch = Directory.CreateTempSubdirectory("r2-apt-review-");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(scratch.FullName, "prepared"));
+            Directory.CreateDirectory(Path.Combine(scratch.FullName, "observation"));
+            File.WriteAllText(Path.Combine(scratch.FullName, "prepared", "preparation.json"),
+                JsonSerializer.Serialize(preparation,
+                    TransferJson.Default.ReleasePreparationResult));
+            File.WriteAllText(Path.Combine(scratch.FullName, "observation", "observation.json"),
+                JsonSerializer.Serialize(observation,
+                    TransferJson.Default.ReleaseObservationResult));
+            var env = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["RUNNER_TEMP"] = scratch.FullName,
+                ["GITHUB_SHA"] = Subject.Revision,
+                ["GITHUB_REF"] = Subject.SelectedRef,
+                ["GITHUB_RUN_ATTEMPT"] = "1",
+                ["UNIT"] = Subject.Unit,
+                ["DESTINATION"] = Subject.Destination,
+                ["DRY_RUN"] = "false",
+                ["GITHUB_OUTPUT"] = Path.Combine(scratch.FullName, "output"),
+                ["GITHUB_STEP_SUMMARY"] = Path.Combine(scratch.FullName, "summary"),
+            };
+
+            Assert.AreEqual(0, ReleaseJobInputs.Run(["release", "job-inputs", "r2-apt", "state"],
+                env.GetValueOrDefault));
+
+            Assert.AreEqual("write-needed=true\n", File.ReadAllText(env["GITHUB_OUTPUT"]));
+            string[] expected = ["## APT preflight", $"Revision `{Subject.Revision}`",
+                "Repository `https://apt.shuaizhang.cc/`, component `main`, architecture `amd64`",
+                .. files.Select((file, index) =>
+                    $"- `{R2AptRepository.Suites[index].Coordinate}` `{file.Name}` — " +
+                    $"`{file.Sha256}` " +
+                    (index == 0 ? "(Exact)" : "(upload planned)"))];
+            CollectionAssert.AreEqual(expected, File.ReadAllLines(env["GITHUB_STEP_SUMMARY"]));
+        }
+        finally
+        {
+            scratch.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DataRow("exact", "Exact", 3)]
+    [DataRow("index-digest", "Unknown", 2)]
+    [DataRow("signature", "Unknown", 1)]
+    [DataRow("untrusted", "Unknown", 1)]
+    [DataRow("package-bytes", "Conflict", 3)]
+    [DataRow("suite-missing", "Absent", 1)]
+    public async Task PublicObservationChecksTheSignedReleaseIndexAndPackage(
+        string scenario, string expectedState, int requestCount)
+    {
+        await using var fixture = await SignedFixture.CreateAsync(scenario == "untrusted",
+            context.CancellationToken);
+        string index = $"Package: cf-ddns-updater\nVersion: {Debian.Version}\n" +
+            $"Architecture: amd64\nSize: {Debian.Size}\nSHA256: {Debian.Sha256}\n" +
+            "Filename: pool/main/c/cf-ddns-updater/package.deb\nDescription: trusted\n\n";
+        byte[] indexBytes = Encoding.UTF8.GetBytes(index);
+        string indexHash = Convert.ToHexStringLower(SHA256.HashData(indexBytes));
+        string manifest = "Suite: trixie\nCodename: trixie\nLabel: repository\n" +
+            "Acquire-By-Hash: yes\nSHA256:\n" +
+            $" {indexHash} {indexBytes.Length} main/binary-amd64/Packages\n";
+        byte[] signed = await fixture.SignAsync(manifest, context.CancellationToken);
+        if (scenario == "signature")
+            signed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(signed)
+                .Replace("Label: repository", "Label: tampered!!", StringComparison.Ordinal));
+        byte[] mismatchedIndex = [.. indexBytes];
+        mismatchedIndex[^4] = (byte)'x';
+
+        using var handler = new ScriptedHttpHandler((_, request) => request switch
+        {
+            0 when scenario == "suite-missing" => new(HttpStatusCode.NotFound),
+            0 => Reply(signed),
+            1 => Reply(scenario == "index-digest" ? mismatchedIndex : indexBytes),
+            _ => Reply(scenario == "package-bytes" ? [3, 2, 1] : Original),
+        });
+        using var client = new HttpClient(handler);
+        var observer = new R2AptObservation(client, new("https://apt.example.invalid/"),
+            fixture.Keyring);
+
+        ReleaseObservationResult result = await observer.ObserveAsync(Subject, [Debian],
+            context.CancellationToken);
+
+        ReleaseFileObservation file = Assert.ContainsSingle(result.Observation.Files);
+        Assert.AreEqual(Enum.Parse<ReleaseFileState>(expectedState), file.State);
+        Assert.AreEqual(file.State == ReleaseFileState.Exact ? Debian.Sha256 : null, file.Sha256);
+        Assert.AreEqual(file.State == ReleaseFileState.Exact ? Debian.Size : null, file.Size);
+        Assert.AreEqual(file.State == ReleaseFileState.Unknown ? ReleaseCheckStatus.Failed :
+            ReleaseCheckStatus.Passed, Assert.ContainsSingle(result.Observation.Checks).Status);
+        Assert.HasCount(requestCount, handler.Requests);
+        Assert.AreEqual("/dists/trixie/InRelease", handler.Requests[0].Uri.AbsolutePath);
+        if (requestCount >= 2)
+            Assert.AreEqual($"/dists/trixie/main/binary-amd64/by-hash/SHA256/{indexHash}",
+                handler.Requests[1].Uri.AbsolutePath);
+        if (requestCount == 3)
+            Assert.AreEqual("/pool/main/c/cf-ddns-updater/package.deb",
+                handler.Requests[2].Uri.AbsolutePath);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task MissingKeyringFailsBeforeAnyPublicRequest()
+    {
+        using var handler = new ScriptedHttpHandler((_, _) => new(HttpStatusCode.OK));
+        using var client = new HttpClient(handler);
+        string missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"),
+            "keyring.gpg");
+        var observer = new R2AptObservation(client, new("https://apt.example.invalid/"), missing);
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            observer.ObserveAsync(Subject, [Debian], context.CancellationToken));
+        Assert.IsEmpty(handler.Requests);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DataRow("matching", true)]
+    [DataRow("wrong-keyring", false)]
+    [DataRow("wrong-passphrase", false)]
+    public async Task SigningPreflightRequiresTheReviewedKeyAndPassphrase(
+        string scenario, bool succeeds)
+    {
+        const string correctPassphrase = "fixture-signing-password";
+        CancellationToken token = context.CancellationToken;
+        await using var fixture = await SignedFixture.CreateAsync(scenario == "wrong-keyring",
+            token, correctPassphrase);
+        string fingerprint = await fixture.SigningFingerprintAsync(token);
+        await fixture.KillSigningAgentAsync(token);
+        string root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "global.json")))
+            root = Path.GetDirectoryName(root) ??
+                throw new InvalidDataException("Missing source root.");
+        string script = Path.Combine(root, "src", "private", "app", "workflow-delivery", "Release",
+            "r2-apt-signing-preflight.sh");
+        var environment = new Dictionary<string, string?>
+        {
+            ["PATH"] = "/usr/bin:/bin",
+            ["HOME"] = fixture.Root,
+            ["GNUPGHOME"] = fixture.SigningHome,
+            ["APT_SIGNING_FINGERPRINT"] = fingerprint,
+            ["APT_SIGNING_PASSPHRASE"] = scenario == "wrong-passphrase"
+                ? "incorrect-password" : correctPassphrase,
+        };
+
+        NativeCommandResult result = await NativeProcess.ExecuteAsync(new("/usr/bin/bash",
+            fixture.Root, [script, fixture.Keyring], 30, environment, InheritEnvironment: false),
+            token);
+
+        Assert.AreEqual(NativeTermination.Exited, result.Termination);
+        Assert.AreEqual(succeeds, result.ExitCode == 0);
+        Assert.IsEmpty(Directory.EnumerateDirectories(fixture.SigningHome, "preflight.*"));
+    }
+
+    [TestMethod]
+    [DataRow(0, true, false)]
+    [DataRow(1, false, true)]
+    [DataRow(42, false, true)]
+    public void PublisherExitIsProjectedAsAcknowledgedOrAmbiguous(int exitCode,
+        bool acknowledged, bool ambiguous)
+    {
+        var command = new NativeCommandResult(NativeTermination.Exited, exitCode, "", "", 1, null);
+        ReleaseWriteStep step = ReleaseWriteStep.FromR2Apt(new(Debian.Output, command));
+        OperationAttempt operation = PublicationBinding.Project(step);
+
+        Assert.AreEqual(new OperationId("r2-apt", Debian.Output), operation.Operation);
+        Assert.AreEqual(acknowledged, operation.Acknowledged);
+        Assert.AreEqual(ambiguous, operation.Ambiguous);
+        Assert.ThrowsExactly<InvalidDataException>(() => PublicationBinding.Project(
+            step with { Acknowledged = !step.Acknowledged }));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DoNotParallelize]
+    [DataRow("trixie", 0)]
+    [DataRow("noble", 1)]
+    [DataRow("resolute", 0)]
+    public async Task PublisherPassesOnlyTheSelectedSuiteOriginalAndCredentials(
+        string suite, int exitCode)
+    {
+        using var fixture = new PublisherFixture(exitCode);
+        ReleaseFile file = R2AptRepository.Suites.Single(s => s.Codename == suite)
+            .Package("1.1.0") with
+        { Size = Debian.Size, Sha256 = Debian.Sha256 };
+        string? previous = Environment.GetEnvironmentVariable("R2_APT_UNRELATED_FIXTURE");
+        Environment.SetEnvironmentVariable("R2_APT_UNRELATED_FIXTURE", "unrelated-sensitive-value");
+        try
+        {
+            ReleaseWriteStep step = await fixture.Publisher.PublishAsync(file, fixture.Root,
+                context.CancellationToken);
+
+            string[] expected = [fixture.PublisherPath, "publish", "--endpoint",
+                "https://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.r2.cloudflarestorage.com", "--bucket",
+                "fixture-bucket", "--suite", suite, "--components", "main", "--component", "main",
+                "--architectures", "amd64", "--signing-key", new string('B', 40), "--keyring",
+                fixture.Keyring, "--timeout-seconds", "900", "--",
+                Path.Combine(fixture.Root, file.Path)];
+            CollectionAssert.AreEqual(expected, File.ReadAllLines(fixture.ArgsPath));
+            Dictionary<string, string> actualEnvironment = File
+                .ReadAllLines(fixture.EnvironmentPath)
+                .Select(line => line.Split('=', 2))
+                .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
+            CollectionAssert.AreEquivalent(PublisherEnvironmentNames,
+                actualEnvironment.Keys.ToArray());
+            Assert.AreEqual("fixture-access", actualEnvironment["AWS_ACCESS_KEY_ID"]);
+            Assert.AreEqual("fixture-secret", actualEnvironment["AWS_SECRET_ACCESS_KEY"]);
+            Assert.AreEqual("fixture-session", actualEnvironment["AWS_SESSION_TOKEN"]);
+            Assert.AreEqual("fixture-passphrase", actualEnvironment["APT_SIGNING_PASSPHRASE"]);
+            Assert.AreEqual(fixture.Root, actualEnvironment["TMPDIR"]);
+            Assert.AreEqual(fixture.Root, actualEnvironment["PWD"]);
+            Assert.AreEqual(fixture.Root, actualEnvironment["HOME"]);
+            Assert.AreEqual(Path.Combine(fixture.Root, "gnupg"), actualEnvironment["GNUPGHOME"]);
+            Assert.AreEqual("/usr/bin:/bin", actualEnvironment["PATH"]);
+            Assert.AreEqual("/fixture/dotnet", actualEnvironment["DOTNET_ROOT"]);
+            Assert.IsFalse(actualEnvironment.ContainsKey("R2_APT_UNRELATED_FIXTURE"));
+
+            Assert.AreEqual(exitCode == 0, step.Acknowledged);
+            Assert.AreEqual(exitCode != 0, step.Ambiguous);
+            Assert.AreEqual(exitCode, step.Command?.ExitCode);
+            Assert.AreEqual("", step.Command?.Stdout);
+            Assert.AreEqual("", step.Command?.Stderr);
+            var before = new ReleaseObservationResult(new(Subject, [], [], []), []);
+            var receipt = new ReleasePublicationResult(Subject, before, [step], null, []);
+            string retained = JsonSerializer.Serialize(receipt,
+                TransferJson.Default.ReleasePublicationResult);
+            Assert.DoesNotContain("fixture-access", retained);
+            Assert.DoesNotContain("fixture-secret", retained);
+            Assert.DoesNotContain("fixture-passphrase", retained);
+            Assert.DoesNotContain("fixture-session", retained);
+            Assert.DoesNotContain("unrelated-sensitive-value", retained);
+            Assert.DoesNotContain("native-output-marker", retained);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("R2_APT_UNRELATED_FIXTURE", previous);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DataRow("missing-secret")]
+    [DataRow("bad-account")]
+    [DataRow("bad-fingerprint")]
+    public async Task PublisherRejectsInvalidConfigurationBeforeLaunching(string scenario)
+    {
+        using var fixture = new PublisherFixture(0);
+        switch (scenario)
+        {
+            case "missing-secret": fixture.Environment.Remove("AWS_SECRET_ACCESS_KEY"); break;
+            case "bad-account": fixture.Environment["R2_ACCOUNT_ID"] = new string('g', 32); break;
+            case "bad-fingerprint":
+                fixture.Environment["APT_SIGNING_FINGERPRINT"] = new string('Z', 40);
+                break;
+        }
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            fixture.Publisher.PublishAsync(Debian, fixture.Root, context.CancellationToken));
+        Assert.IsFalse(File.Exists(fixture.ArgsPath));
+        Assert.IsFalse(File.Exists(fixture.EnvironmentPath));
+    }
+
+    private static HttpResponseMessage Reply(byte[] bytes) => new(HttpStatusCode.OK)
+    { Content = new ByteArrayContent(bytes) };
+
+    private sealed class PublisherFixture : IDisposable
+    {
+        private readonly DirectoryInfo directory =
+            Directory.CreateTempSubdirectory("r2-apt-publish-");
+        private readonly string executable;
+
+        internal PublisherFixture(int exitCode)
+        {
+            executable = Path.Combine(Root, "fake-dotnet");
+            File.WriteAllText(executable, "#!/bin/sh\n" +
+                "printf '%s\\n' \"$@\" > \"$HOME/args\"\n" +
+                "/usr/bin/env > \"$HOME/environment\"\n" +
+                "printf '%s\\n' \"native-output-marker $AWS_SECRET_ACCESS_KEY\"\n" +
+                "printf '%s\\n' \"native-output-marker $APT_SIGNING_PASSPHRASE\" >&2\n" +
+                $"exit {exitCode}\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                    UnixFileMode.UserExecute);
+            Environment = new(StringComparer.Ordinal)
+            {
+                ["R2_ACCOUNT_ID"] = new string('a', 32),
+                ["R2_APT_BUCKET"] = "fixture-bucket",
+                ["APT_SIGNING_FINGERPRINT"] = new string('B', 40),
+                ["PATH"] = "/usr/bin:/bin",
+                ["HOME"] = Root,
+                ["GNUPGHOME"] = Path.Combine(Root, "gnupg"),
+                ["AWS_ACCESS_KEY_ID"] = "fixture-access",
+                ["AWS_SECRET_ACCESS_KEY"] = "fixture-secret",
+                ["AWS_SESSION_TOKEN"] = "fixture-session",
+                ["APT_SIGNING_PASSPHRASE"] = "fixture-passphrase",
+                ["DOTNET_ROOT"] = "/fixture/dotnet",
+                ["RUNNER_TEMP"] = Root,
+            };
+        }
+
+        internal string Root => directory.FullName;
+        internal string PublisherPath => Path.Combine(Root, "publisher.dll");
+        internal string Keyring => Path.Combine(Root, "trusted.gpg");
+        internal string ArgsPath => Path.Combine(Root, "args");
+        internal string EnvironmentPath => Path.Combine(Root, "environment");
+        internal Dictionary<string, string> Environment { get; }
+        internal R2AptPublication Publisher => new(executable, PublisherPath, Keyring,
+            Environment.GetValueOrDefault);
+        public void Dispose() => directory.Delete(recursive: true);
+    }
+
+    private sealed class SignedFixture(DirectoryInfo root, string trustedHome, string signingHome)
+        : IAsyncDisposable
+    {
+        internal string Root => root.FullName;
+        internal string SigningHome => signingHome;
+        internal string Keyring => Path.Combine(root.FullName, "trusted.gpg");
+
+        internal static async Task<SignedFixture> CreateAsync(bool untrusted,
+            CancellationToken token, string passphrase = "")
+        {
+            DirectoryInfo root = Directory.CreateTempSubdirectory("r2-apt-test-");
+            string trusted = Path.Combine(root.FullName, "trusted");
+            string signer = untrusted ? Path.Combine(root.FullName, "other") : trusted;
+            var fixture = new SignedFixture(root, trusted, signer);
+            try
+            {
+                await GenerateAsync(trusted, passphrase, token);
+                await RunAsync("/usr/bin/gpg", ["--homedir", trusted, "--batch", "--output",
+                    fixture.Keyring, "--export"], token);
+                if (untrusted) await GenerateAsync(signer, passphrase, token);
+                return fixture;
+            }
+            catch
+            {
+                await fixture.DisposeAsync();
+                throw;
+            }
+        }
+
+        internal async Task<byte[]> SignAsync(string manifest, CancellationToken token)
+        {
+            string source = Path.Combine(root.FullName, "release");
+            string signed = Path.Combine(root.FullName, "InRelease");
+            await File.WriteAllTextAsync(source, manifest, new UTF8Encoding(false), token);
+            await RunAsync("/usr/bin/gpg", ["--homedir", signingHome, "--batch", "--yes",
+                "--pinentry-mode", "loopback", "--passphrase", "", "--clearsign", "--output",
+                signed, source], token);
+            return await File.ReadAllBytesAsync(signed, token);
+        }
+
+        internal async Task<string> SigningFingerprintAsync(CancellationToken token)
+        {
+            string listing = await RunAsync("/usr/bin/gpg", ["--homedir", signingHome,
+                "--batch", "--with-colons", "--list-secret-keys"], token);
+            return listing.Split('\n')
+                .First(line => line.StartsWith("fpr:", StringComparison.Ordinal)).Split(':')[9];
+        }
+
+        internal Task<string> KillSigningAgentAsync(CancellationToken token) =>
+            RunAsync("/usr/bin/gpgconf", ["--homedir", signingHome, "--kill", "all"], token);
+
+        private static async Task GenerateAsync(string home, string passphrase,
+            CancellationToken token)
+        {
+            Directory.CreateDirectory(home);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(home, UnixFileMode.UserRead | UnixFileMode.UserWrite |
+                    UnixFileMode.UserExecute);
+            await RunAsync("/usr/bin/gpg", ["--homedir", home, "--batch", "--pinentry-mode",
+                "loopback", "--passphrase", passphrase, "--quick-generate-key",
+                "APT Fixture <fixture@example.invalid>", "ed25519", "sign", "0"], token);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            foreach (string home in new[] { trustedHome, signingHome }.Distinct())
+                if (Directory.Exists(home))
+                    await RunAsync("/usr/bin/gpgconf", ["--homedir", home, "--kill", "all"],
+                        CancellationToken.None);
+            root.Delete(recursive: true);
+        }
+
+        private static async Task<string> RunAsync(string program, string[] arguments,
+            CancellationToken token)
+        {
+            var start = new ProcessStartInfo(program)
+            { RedirectStandardError = true, RedirectStandardOutput = true };
+            foreach (string argument in arguments) start.ArgumentList.Add(argument);
+            using Process process = Process.Start(start) ??
+                throw new InvalidOperationException(program);
+            Task<string> stderr = process.StandardError.ReadToEndAsync(token);
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync(token);
+            await process.WaitForExitAsync(token);
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException($"{program} failed: {await stderr}");
+            return await stdout;
+        }
+    }
+}
