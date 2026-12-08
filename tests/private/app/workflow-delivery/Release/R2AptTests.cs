@@ -4,6 +4,7 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using WorkflowDelivery.Core;
 using WorkflowDelivery.Destinations;
@@ -407,6 +408,100 @@ public sealed class R2AptTests(TestContext context)
         using (var gzip = new GZipStream(output, CompressionMode.Compress, leaveOpen: true))
             gzip.Write(bytes);
         return output.ToArray();
+    }
+
+    [TestMethod]
+    [DataRow("first-read")]
+    [DataRow("later-read")]
+    [DataRow("delay")]
+    public async Task SettleDeadlineRetainsOnlyCompletedObservationEvidence(string boundary)
+    {
+        var clock = new FakeTimeProvider();
+        TimeSpan deadline = TimeSpan.FromMinutes(15);
+        (ReleasePreparationResult preparation, ReleaseObservationResult initial,
+            ReleaseObservationResult partial) = SettleFixture();
+        int calls = 0;
+        Task<ReleaseObservationResult> settling = ReleaseEngine.SettleAsync(preparation.Prepared,
+            (_, token) =>
+            {
+                calls++;
+                if (boundary == "first-read" || boundary == "later-read" && calls == 2)
+                {
+                    clock.Advance(deadline);
+                    token.ThrowIfCancellationRequested();
+                }
+                return Task.FromResult(partial);
+            }, partial, deadline, boundary == "delay" ? TimeSpan.FromMinutes(30) : TimeSpan.Zero,
+            context.CancellationToken, clock);
+        if (boundary == "delay") clock.Advance(deadline);
+
+        ReleaseObservationResult final = await settling;
+        ReleaseFileState[] expected = boundary == "first-read"
+            ? [ReleaseFileState.Unknown, ReleaseFileState.Unknown, ReleaseFileState.Unknown]
+            : [ReleaseFileState.Exact, ReleaseFileState.Unknown, ReleaseFileState.Unknown];
+        CollectionAssert.AreEqual(expected, final.Observation.Files.Select(file => file.State)
+            .ToArray());
+        Assert.AreEqual(boundary == "first-read" ? ReleaseCheckStatus.TimedOut :
+            ReleaseCheckStatus.Passed, Assert.ContainsSingle(final.Observation.Checks).Status);
+        Assert.AreEqual("settle", final.Reads[^1].Stage);
+        if (boundary == "first-read") Assert.HasCount(1, final.Reads);
+
+        ReleaseFile[] files = preparation.Prepared.Files;
+        var success = new NativeCommandResult(NativeTermination.Exited, 0, "", "", 1, null);
+        var timeout = new NativeCommandResult(NativeTermination.TimedOut, null, "", "", 1, null);
+        var publication = new ReleasePublicationResult(Subject, initial,
+            [ReleaseWriteStep.FromR2Apt(new(files[0].Output, success)),
+                ReleaseWriteStep.FromR2Apt(new(files[1].Output, timeout))], null, []);
+        ReleaseCompletionResult completion = ReleaseEngine.Complete(ReleaseAdapters.R2Apt,
+            preparation, initial, final, publication);
+        Assert.AreEqual(ReleaseBusinessState.Unknown, completion.Outcome.State);
+        Assert.AreEqual(true, completion.MutationAttempted);
+    }
+
+    [TestMethod]
+    [DataRow("read")]
+    [DataRow("swallowed-read")]
+    [DataRow("delay")]
+    public async Task SettlePropagatesCallerCancellation(string boundary)
+    {
+        var clock = new FakeTimeProvider();
+        using var caller =
+            CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        (ReleasePreparationResult preparation, _, ReleaseObservationResult partial) =
+            SettleFixture();
+        Task<ReleaseObservationResult> settling = ReleaseEngine.SettleAsync(preparation.Prepared,
+            (_, token) =>
+            {
+                if (boundary != "delay")
+                {
+                    caller.Cancel();
+                    if (boundary == "read") token.ThrowIfCancellationRequested();
+                }
+                return Task.FromResult(partial);
+            }, partial, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30), caller.Token, clock);
+        if (boundary == "delay") caller.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => settling);
+    }
+
+    private static (ReleasePreparationResult Preparation, ReleaseObservationResult Initial,
+        ReleaseObservationResult Partial) SettleFixture()
+    {
+        ReleaseFile[] files = [.. R2AptRepository.Suites.Select(suite =>
+            suite.Package("1.1.1") with { Size = Debian.Size, Sha256 = Debian.Sha256 })];
+        string[] checks = R2AptPreparation.Required;
+        var preparation = new ReleasePreparationResult(new(Subject, files, checks,
+            [.. checks.Select(check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))]),
+            new() { ["SemVer2"] = "1.1.1" }, [], []);
+        ReleaseObservationResult Snapshot(bool firstExact) => new(new(Subject,
+            [.. files.Select((file, index) => new ReleaseFileObservation(file.Output, file.Name,
+                file.Version, firstExact && index == 0 ? ReleaseFileState.Exact :
+                    ReleaseFileState.Absent, firstExact && index == 0 ? file.Size : null,
+                firstExact && index == 0 ? file.Sha256 : null))],
+            [R2AptRepository.IndexCheck],
+            [new(R2AptRepository.IndexCheck, ReleaseCheckStatus.Passed)]),
+            [new("fixture", 200, "Completed observation.")]);
+        return (preparation, Snapshot(false), Snapshot(true));
     }
 
     [TestMethod]

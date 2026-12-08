@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
 using WorkflowDelivery.Destinations;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
@@ -415,6 +416,44 @@ public sealed class NuGetReleaseTests(TestContext context)
         Assert.Contains("original native package bytes", error.ToString());
     }
 
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task FirstSettleReadDeadlineProducesValidUnknownNuGetCompletion(bool official)
+    {
+        using var fixture = new NuGetReleaseTestFixture();
+        ReleasePreparationResult preparation = official
+            ? WriteOfficialOriginal(fixture, Official()) : fixture.Preparation;
+        ReleaseObservationResult initial = official
+            ? OfficialObservation(preparation.Prepared, ReleaseFileState.Absent)
+            : fixture.Observe(ReleaseFileState.Absent);
+        var clock = new FakeTimeProvider();
+        TimeSpan deadline = TimeSpan.FromMinutes(15);
+
+        ReleaseObservationResult final = await ReleaseEngine.SettleAsync(preparation.Prepared,
+            (_, token) =>
+            {
+                clock.Advance(deadline);
+                token.ThrowIfCancellationRequested();
+                throw new AssertFailedException("Observation escaped the settle deadline.");
+            }, initial, deadline, TimeSpan.Zero, context.CancellationToken, clock);
+
+        ReleaseAdapters.NuGet.ValidateObservation(preparation, final);
+        Assert.AreEqual(ReleaseFileState.Unknown,
+            Assert.ContainsSingle(final.Observation.Files).State);
+        Assert.IsTrue(final.Observation.Checks.All(check =>
+            check.Status == ReleaseCheckStatus.TimedOut));
+        string output = Assert.ContainsSingle(preparation.Prepared.Files).Output;
+        var publication = new ReleasePublicationResult(preparation.Prepared.Subject, initial,
+            [ReleaseWriteStep.FromPush(output, new(true, false, null, 1))], initial, []);
+        ReleaseObservationResult? anchor = official
+            ? NuGetReleaseTestFixture.ExactAnchor(preparation.Prepared) : null;
+        ReleaseCompletionResult completion = ReleaseEngine.Complete(ReleaseAdapters.NuGet,
+            preparation, initial, final, publication, anchor, anchor);
+        Assert.AreEqual(ReleaseBusinessState.Unknown, completion.Outcome.State);
+        Assert.AreEqual(true, completion.MutationAttempted);
+    }
+
     // An accepted nuget.org upload not listed within about 15 minutes is uncertain and
     // returns to the owner; re-dispatching the same revision observes it without an upload.
     // The deadline cuts an in-flight read or a delay.
@@ -437,7 +476,7 @@ public sealed class NuGetReleaseTests(TestContext context)
                 await Assert.ThrowsAsync<OperationCanceledException>(() =>
                     Task.Delay(Timeout.Infinite, token));
                 return OfficialObservation(prepared, ReleaseFileState.Unknown);
-            }, TimeSpan.FromMilliseconds(200),
+            }, absent, TimeSpan.FromMilliseconds(200),
             hangingRead ? TimeSpan.Zero : Timeout.InfiniteTimeSpan, context.CancellationToken);
 
         ReleaseObservationResult anchor = NuGetReleaseTestFixture.ExactAnchor(

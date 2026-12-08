@@ -493,7 +493,7 @@ public sealed class ReleaseEngineModelCheckingTests(TestContext context)
                         clock.Advance(TimeSpan.FromMinutes(20));
                     return Task.FromResult(Observe(spec, prep.Prepared, pollWorld,
                         unprivilegedPhase: false));
-                }, TimeSpan.FromMinutes(15), TimeSpan.Zero, CancellationToken.None, clock)
+                }, initial, TimeSpan.FromMinutes(15), TimeSpan.Zero, CancellationToken.None, clock)
                     .GetAwaiter().GetResult();
                 if (vFault == VerificationFault.SettledRead &&
                     !HasAnyConflictOrUnreadable(spec, effectiveWorld) &&

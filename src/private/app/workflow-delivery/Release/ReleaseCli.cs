@@ -220,7 +220,7 @@ internal static class ReleaseCli
         bool settle = attempt?.Steps.Any(step => step.Acknowledged || step.Ambiguous) == true;
         ReleaseObservationResult result = ReleaseEngine.SettleAsync(preparation.Prepared,
             (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
-            settle ? ReleaseEngine.DefaultSettleDeadline : TimeSpan.Zero,
+            attempt?.Before, settle ? ReleaseEngine.DefaultSettleDeadline : TimeSpan.Zero,
             overrides?.SettleInterval ?? ReleaseEngine.DefaultSettleInterval,
             CancellationToken.None).GetAwaiter().GetResult();
         return EmitObservation(adapter, preparation, result, output);
@@ -259,14 +259,15 @@ internal static class ReleaseCli
         ReleasePreparationResult preparation = Preparation(preparationPath);
         ReleaseAdapters.NuGet.VerifyOriginals(preparation, originals);
         using HttpClient client = RegistryHttpClient.Create();
-        bool settle = ReadOptional(publicationPath, TransferJson.Default.ReleasePublicationResult)
-            ?.Invocation is { ReturnedSuccessfully: true };
+        ReleasePublicationResult? attempt = ReadOptional(publicationPath,
+            TransferJson.Default.ReleasePublicationResult);
+        bool settle = attempt?.Invocation is { ReturnedSuccessfully: true };
         string credential = NuGetObserveCredential(preparation.Prepared, overrides?.Environment);
         Func<PreparedRelease, string, CancellationToken, Task<ReleaseObservationResult>> reader =
             overrides?.ObserveNuGet ?? NuGetObserver(preparation.Prepared, client);
         ReleaseObservationResult result = ReleaseEngine.SettleAsync(preparation.Prepared,
             (prepared, token) => reader(prepared, credential, token),
-            settle ? ReleaseEngine.DefaultSettleDeadline : TimeSpan.Zero,
+            attempt?.Before, settle ? ReleaseEngine.DefaultSettleDeadline : TimeSpan.Zero,
             overrides?.SettleInterval ?? ReleaseEngine.DefaultSettleInterval,
             CancellationToken.None).GetAwaiter().GetResult();
         return EmitObservation(ReleaseAdapters.NuGet, preparation, result, output);
