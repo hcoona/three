@@ -28,6 +28,10 @@ originals to their respective suites and stops after failure or an ambiguous
 invocation. The existing append-only publisher owns origin verification,
 immutable objects, conditional writes and reconciliation within one native
 invocation. One successful suite is not an atomic commit of the other suites.
+A publisher receipt retains its termination and exit code but discards native
+output that might contain sensitive data, so it may not identify the cause of a
+failure. Re-observe the public state and follow an authorized recovery procedure
+before deciding whether to issue a new request.
 A separate unprivileged verifier repeats the public signed-index and actual
 DEB readback for every output, including after a partial or uncertain write.
 Completion follows the existing exact-served-byte Release contract. A fresh

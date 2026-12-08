@@ -203,6 +203,59 @@ public sealed class R2AptTests(TestContext context)
         Assert.AreEqual(3, result.RootElement.GetProperty("steps").GetArrayLength());
     }
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DataRow("unknown", "Unknown")]
+    [DataRow("conflict", "Conflict")]
+    public async Task PublishCallerStopsWhenFreshSignedIndexCannotAuthorizeWrites(
+        string scenario, string expectedState)
+    {
+        using var fixture = new PublisherFixture(0);
+        (string preparation, string observation) = CreatePublicationRequest(fixture);
+        await using var signer = await SignedFixture.CreateAsync(false, context.CancellationToken);
+        File.Copy(signer.Keyring, fixture.Keyring, overwrite: true);
+        string version = R2AptRepository.Suites[0].Package("1.1.1").Version;
+        string packageHash = scenario == "conflict" ? new string('f', 64) : Debian.Sha256;
+        byte[] index = Encoding.UTF8.GetBytes(
+            $"Package: cf-ddns-updater\nVersion: {version}\nArchitecture: amd64\n" +
+            $"Size: {Original.Length}\nSHA256: {packageHash}\n" +
+            "Filename: pool/main/c/cf-ddns-updater/package.deb\n\n");
+        byte[] compressed = Compress(index);
+        string indexHash = Convert.ToHexStringLower(SHA256.HashData(index));
+        string gzipHash = Convert.ToHexStringLower(SHA256.HashData(compressed));
+        string manifest = "Suite: trixie\nCodename: trixie\nAcquire-By-Hash: yes\nSHA256:\n" +
+            $" {indexHash} {index.Length} main/binary-amd64/Packages\n" +
+            $" {gzipHash} {compressed.Length} main/binary-amd64/Packages.gz\n";
+        byte[] signed = await signer.SignAsync(manifest, context.CancellationToken);
+        byte[] altered = [.. compressed];
+        altered[^1] ^= 1;
+        using var handler = new ScriptedHttpHandler((request, _) =>
+            request.RequestUri!.AbsolutePath switch
+            {
+                "/dists/trixie/InRelease" => Reply(signed),
+                var path when path.EndsWith(indexHash, StringComparison.Ordinal) => Reply(index),
+                var path when path.EndsWith(gzipHash, StringComparison.Ordinal) =>
+                    Reply(scenario == "unknown" ? altered : compressed),
+                _ => new(HttpStatusCode.NotFound),
+            });
+        var options = new ReleaseCliOverrides(HttpClientFactory: () => new(handler, false),
+            Environment: fixture.Environment.GetValueOrDefault);
+        using var output = new StringWriter();
+
+        int? status = ReleaseCli.Run(
+            ["release", "publish-r2-apt", preparation, fixture.Root, observation, fixture.Keyring,
+                fixture.PublisherPath, fixture.DotnetPath], output, options);
+
+        Assert.AreEqual(1, status);
+        Assert.IsFalse(File.Exists(fixture.ArgsPath));
+        ReleasePublicationResult result = JsonSerializer.Deserialize(output.ToString(),
+            TransferJson.Default.ReleasePublicationResult)!;
+        Assert.AreEqual(Enum.Parse<ReleaseFileState>(expectedState),
+            result.Before.Observation.Files[0].State);
+        Assert.IsEmpty(result.Steps);
+        Assert.IsNotEmpty(result.Errors);
+    }
+
     private static (string Preparation, string Observation) CreatePublicationRequest(
         PublisherFixture fixture)
     {
@@ -249,6 +302,13 @@ public sealed class R2AptTests(TestContext context)
     [DataRow("gzip-crc", "Unknown", 3)]
     [DataRow("gzip-different", "Unknown", 3)]
     [DataRow("gzip-too-long", "Unknown", 3)]
+    [DataRow("index-absent", "Absent", 3)]
+    [DataRow("index-duplicate", "Conflict", 3)]
+    [DataRow("index-architecture", "Conflict", 3)]
+    [DataRow("index-package-size", "Conflict", 3)]
+    [DataRow("index-package-digest", "Conflict", 3)]
+    [DataRow("index-missing-digest", "Unknown", 3)]
+    [DataRow("index-foreign-path", "Unknown", 3)]
     [DataRow("signature", "Unknown", 1)]
     [DataRow("untrusted", "Unknown", 1)]
     [DataRow("package-bytes", "Conflict", 4)]
@@ -261,6 +321,23 @@ public sealed class R2AptTests(TestContext context)
         string index = $"Package: cf-ddns-updater\nVersion: {Debian.Version}\n" +
             $"Architecture: amd64\nSize: {Debian.Size}\nSHA256: {Debian.Sha256}\n" +
             "Filename: pool/main/c/cf-ddns-updater/package.deb\nDescription: trusted\n\n";
+        index = scenario switch
+        {
+            "index-absent" => index.Replace(Debian.Version, "9.9.9-1+trixie",
+                StringComparison.Ordinal),
+            "index-duplicate" => index + index,
+            "index-architecture" => index.Replace("Architecture: amd64", "Architecture: arm64",
+                StringComparison.Ordinal),
+            "index-package-size" => index.Replace($"Size: {Debian.Size}", "Size: 99",
+                StringComparison.Ordinal),
+            "index-package-digest" => index.Replace(Debian.Sha256, new string('f', 64),
+                StringComparison.Ordinal),
+            "index-missing-digest" => index.Replace($"SHA256: {Debian.Sha256}\n", "",
+                StringComparison.Ordinal),
+            "index-foreign-path" => index.Replace("pool/main/c/cf-ddns-updater/package.deb",
+                "https://elsewhere.invalid/package.deb", StringComparison.Ordinal),
+            _ => index,
+        };
         byte[] indexBytes = Encoding.UTF8.GetBytes(index);
         string indexHash = Convert.ToHexStringLower(SHA256.HashData(indexBytes));
         byte[] compressed = Compress(scenario switch
