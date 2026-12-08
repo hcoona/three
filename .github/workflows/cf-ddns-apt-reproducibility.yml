@@ -51,7 +51,8 @@ jobs:
           global-json-file: first/global.json
       - name: Read the committed .NET tool runtime version
         id: frameworks
-        run: python3 first/eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
+        working-directory: first
+        run: python3 eng/scripts/locked_tool_versions.py dotnet-frameworks >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: ${{ steps.frameworks.outputs.dotnet-frameworks }}
