@@ -484,6 +484,40 @@ public sealed class R2AptTests(TestContext context)
         await Assert.ThrowsAsync<OperationCanceledException>(() => settling);
     }
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public async Task R2HttpReadInterruptedBySettleDeadlineYieldsUnknownObservation()
+    {
+        var clock = new FakeTimeProvider();
+        TimeSpan deadline = TimeSpan.FromMinutes(15);
+        (ReleasePreparationResult preparation, ReleaseObservationResult initial, _) =
+            SettleFixture();
+        using var fixture = new PublisherFixture(0);
+        File.WriteAllText(fixture.Keyring, "fixture");
+        using var handler = new ScriptedHttpHandler((_, index, token) =>
+        {
+            if (index == 0)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            clock.Advance(deadline);
+            token.ThrowIfCancellationRequested();
+            throw new AssertFailedException("HTTP read escaped the settle deadline.");
+        });
+        using var client = new HttpClient(handler);
+        var observer = new R2AptObservation(client, new("https://apt.example.invalid/"),
+            fixture.Keyring);
+
+        ReleaseObservationResult final = await ReleaseEngine.SettleAsync(preparation.Prepared,
+            (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
+            initial, deadline, TimeSpan.Zero, context.CancellationToken, clock);
+
+        ReleaseAdapters.R2Apt.ValidateObservation(preparation, final);
+        Assert.HasCount(2, handler.Requests);
+        Assert.IsTrue(final.Observation.Files.All(file => file.State == ReleaseFileState.Unknown));
+        Assert.AreEqual(ReleaseCheckStatus.TimedOut,
+            Assert.ContainsSingle(final.Observation.Checks).Status);
+        Assert.AreEqual("settle", Assert.ContainsSingle(final.Reads).Stage);
+    }
+
     private static (ReleasePreparationResult Preparation, ReleaseObservationResult Initial,
         ReleaseObservationResult Partial) SettleFixture()
     {
