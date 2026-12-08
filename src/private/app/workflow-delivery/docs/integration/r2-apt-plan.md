@@ -14,9 +14,11 @@ newer than 1.1.0: that earlier version was already published, and this source
 route does not assert that a rebuild reproduces those earlier originals. An
 unprivileged observer reads `InRelease` from
 `https://apt.shuaizhang.cc/`, verifies it against the reviewed public key,
-and checks the signed SHA-256 of the `main/binary-amd64/Packages` index fetched
-through its By-Hash URL. It then compares the matching entry and the downloaded
-DEB's size and SHA-256 with the qualified original. Invalid signatures,
+and checks the signed sizes and SHA-256 digests of both `Packages` and
+`Packages.gz` fetched through their By-Hash URLs. It verifies the gzip member
+and requires its bounded decompression to match the plain index. It then
+compares the matching entry and the downloaded DEB's size and SHA-256 with the
+qualified original. Invalid signatures,
 incomplete metadata, unreadable indexes and failed downloads are unknown, not
 absence or success. A missing suite pointer may represent a new suite; the
 publisher still checks authenticated origin state before a conditional write.

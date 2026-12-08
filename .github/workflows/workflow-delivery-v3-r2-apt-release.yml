@@ -4,12 +4,19 @@ name: Workflow Delivery v3 R2 APT Release
     paths:
       - .github/workflows/workflow-delivery-v3-r2-apt-release.yml
       - src/public/app/cf-ddns-updater/**
-      - src/private/app/workflow-delivery/**/R2Apt*.cs
+      - src/private/app/workflow-delivery/**
       - src/private/app/apt-repository-publisher/**
-      - src/private/app/workflow-delivery/Release/ReleaseCli.cs
-      - src/private/app/workflow-delivery/Release/ReleaseJobInputs.cs
-      - src/private/app/workflow-delivery/Release/r2-apt-signing-preflight.sh
-      - tests/private/app/workflow-delivery/Release/R2AptTests.cs
+      - tests/private/app/workflow-delivery/**
+      - .config/dotnet-tools.json
+      - Directory.Build.*
+      - '**/Directory.Build.*'
+      - Directory.Packages.props
+      - '**/Directory.Packages.props'
+      - eng/dotnet-frameworks/**
+      - eng/scripts/locked_tool_versions.py
+      - global.json
+      - mise.lock
+      - mise.toml
   workflow_dispatch:
     inputs:
       mode:

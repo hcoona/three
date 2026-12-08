@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -84,19 +85,11 @@ internal sealed class R2AptObservation(HttpClient client, Uri root, string keyri
         byte[] signed = await RegistryBody.LimitedAsync(stream,
             response.Content.Headers.ContentLength, MetadataLimit, token);
         string manifest = await VerifyAsync(signed, token);
-        string digest = IndexDigest(manifest, suite.Codename, out long expectedSize);
-        using HttpResponseMessage index = await client.GetAsync(new Uri(root,
-            $"dists/{suite.Codename}/main/binary-amd64/by-hash/SHA256/{digest}"),
-            HttpCompletionOption.ResponseHeadersRead, token);
-        reads.Add(new(file.Output, (int)index.StatusCode, "Public APT By-Hash index."));
-        index.EnsureSuccessStatusCode();
-        await using Stream indexStream = await index.Content.ReadAsStreamAsync(token);
-        byte[] bytes = await RegistryBody.LimitedAsync(indexStream,
-            index.Content.Headers.ContentLength, MetadataLimit, token);
-        if (bytes.LongLength != expectedSize ||
-            !Convert.ToHexStringLower(SHA256.HashData(bytes))
-                .Equals(digest, StringComparison.Ordinal))
-            throw new InvalidDataException("APT index does not match its signed digest.");
+        string digest = IndexDigest(manifest, suite.Codename, "Packages", out long expectedSize);
+        string gzipDigest = IndexDigest(manifest, suite.Codename, "Packages.gz", out long gzipSize);
+        byte[] bytes = await ReadIndexAsync(suite, file, digest, expectedSize, reads, token);
+        byte[] compressed = await ReadIndexAsync(suite, file, gzipDigest, gzipSize, reads, token);
+        await VerifyGzipAsync(compressed, bytes, token);
 
         Dictionary<string, string>[] entries = [.. ReadIndex(Utf8.GetString(bytes)).Where(entry =>
             entry["Package"] == R2AptRepository.Package && entry["Version"] == file.Version)];
@@ -129,6 +122,52 @@ internal sealed class R2AptObservation(HttpClient client, Uri root, string keyri
             : Observation(file, ReleaseFileState.Conflict);
     }
 
+    private async Task<byte[]> ReadIndexAsync(AptSuite suite, ReleaseFile file, string digest,
+        long expectedSize, List<DestinationRead> reads, CancellationToken token)
+    {
+        using HttpResponseMessage index = await client.GetAsync(new Uri(root,
+            $"dists/{suite.Codename}/main/binary-amd64/by-hash/SHA256/{digest}"),
+            HttpCompletionOption.ResponseHeadersRead, token);
+        reads.Add(new(file.Output, (int)index.StatusCode, "Public APT By-Hash index."));
+        index.EnsureSuccessStatusCode();
+        await using Stream stream = await index.Content.ReadAsStreamAsync(token);
+        byte[] bytes = await RegistryBody.LimitedAsync(stream,
+            index.Content.Headers.ContentLength, MetadataLimit, token);
+        if (bytes.LongLength != expectedSize ||
+            !Convert.ToHexStringLower(SHA256.HashData(bytes))
+                .Equals(digest, StringComparison.Ordinal))
+            throw new InvalidDataException("APT index does not match its signed digest.");
+        return bytes;
+    }
+
+    private static async Task VerifyGzipAsync(byte[] compressed, byte[] expected,
+        CancellationToken token)
+    {
+        using var input = new MemoryStream(compressed, writable: false);
+        await using var gzip = new GZipStream(input, CompressionMode.Decompress);
+        byte[] plain = await RegistryBody.LimitedAsync(gzip, null, expected.Length, token);
+        if (!plain.AsSpan().SequenceEqual(expected))
+            throw new InvalidDataException("APT compressed and plain indexes differ.");
+
+        // GZipStream can return all bytes even when the gzip trailer is truncated.
+        // Validate the complete member and trailer after bounding expansion above.
+        var workspace = Directory.CreateTempSubdirectory("r2-apt-gzip-");
+        try
+        {
+            string path = Path.Combine(workspace.FullName, "Packages.gz");
+            await File.WriteAllBytesAsync(path, compressed, token);
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("/usr/bin/gzip",
+                workspace.FullName, ["--test", "--", path], 30, InheritEnvironment: false), token);
+            token.ThrowIfCancellationRequested();
+            if (!result.Succeeded)
+                throw new InvalidDataException("Invalid compressed APT index.");
+        }
+        finally
+        {
+            workspace.Delete(recursive: true);
+        }
+    }
+
     private async Task<string> VerifyAsync(byte[] signed, CancellationToken token)
     {
         if (!signed.AsSpan().StartsWith("-----BEGIN PGP SIGNED MESSAGE-----"u8))
@@ -151,7 +190,7 @@ internal sealed class R2AptObservation(HttpClient client, Uri root, string keyri
         }
     }
 
-    private static string IndexDigest(string release, string suite, out long size)
+    private static string IndexDigest(string release, string suite, string name, out long size)
     {
         string[] lines = release.Split('\n');
         if (lines.Count(line => line == "Suite: " + suite) != 1 ||
@@ -162,7 +201,7 @@ internal sealed class R2AptObservation(HttpClient client, Uri root, string keyri
         int position = Array.IndexOf(lines, "SHA256:") + 1;
         string[][] entries = [.. lines.Skip(position).TakeWhile(line => line.StartsWith(' '))
             .Select(line => line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
-            .Where(parts => parts.Length == 3 && parts[2] == "main/binary-amd64/Packages")];
+            .Where(parts => parts.Length == 3 && parts[2] == "main/binary-amd64/" + name)];
         if (entries is not [var entry] || entry[0].Length != 64 ||
             !entry[0].All(char.IsAsciiHexDigit) ||
             !long.TryParse(entry[1], NumberStyles.None, CultureInfo.InvariantCulture, out size) ||

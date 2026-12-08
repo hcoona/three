@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
@@ -237,11 +238,20 @@ public sealed class R2AptTests(TestContext context)
 
     [TestMethod]
     [OSCondition(OperatingSystems.Linux)]
-    [DataRow("exact", "Exact", 3)]
+    [DataRow("exact", "Exact", 4)]
     [DataRow("index-digest", "Unknown", 2)]
+    [DataRow("gzip-missing-reference", "Unknown", 1)]
+    [DataRow("gzip-missing-object", "Unknown", 3)]
+    [DataRow("gzip-digest", "Unknown", 3)]
+    [DataRow("gzip-size", "Unknown", 3)]
+    [DataRow("gzip-invalid", "Unknown", 3)]
+    [DataRow("gzip-truncated", "Unknown", 3)]
+    [DataRow("gzip-crc", "Unknown", 3)]
+    [DataRow("gzip-different", "Unknown", 3)]
+    [DataRow("gzip-too-long", "Unknown", 3)]
     [DataRow("signature", "Unknown", 1)]
     [DataRow("untrusted", "Unknown", 1)]
-    [DataRow("package-bytes", "Conflict", 3)]
+    [DataRow("package-bytes", "Conflict", 4)]
     [DataRow("suite-missing", "Absent", 1)]
     public async Task PublicObservationChecksTheSignedReleaseIndexAndPackage(
         string scenario, string expectedState, int requestCount)
@@ -253,21 +263,39 @@ public sealed class R2AptTests(TestContext context)
             "Filename: pool/main/c/cf-ddns-updater/package.deb\nDescription: trusted\n\n";
         byte[] indexBytes = Encoding.UTF8.GetBytes(index);
         string indexHash = Convert.ToHexStringLower(SHA256.HashData(indexBytes));
+        byte[] compressed = Compress(scenario switch
+        {
+            "gzip-different" => Encoding.UTF8.GetBytes(index.Replace("trusted", "changed",
+                StringComparison.Ordinal)),
+            "gzip-too-long" => [.. indexBytes, (byte)'x'],
+            _ => indexBytes,
+        });
+        if (scenario == "gzip-invalid") compressed = [1, 2, 3];
+        if (scenario == "gzip-truncated") compressed = compressed[..^1];
+        if (scenario == "gzip-crc") compressed[^8] ^= 1;
+        string gzipHash = Convert.ToHexStringLower(SHA256.HashData(compressed));
+        int gzipSize = compressed.Length + (scenario == "gzip-size" ? 1 : 0);
         string manifest = "Suite: trixie\nCodename: trixie\nLabel: repository\n" +
             "Acquire-By-Hash: yes\nSHA256:\n" +
-            $" {indexHash} {indexBytes.Length} main/binary-amd64/Packages\n";
+            $" {indexHash} {indexBytes.Length} main/binary-amd64/Packages\n" +
+            (scenario == "gzip-missing-reference" ? "" :
+                $" {gzipHash} {gzipSize} main/binary-amd64/Packages.gz\n");
         byte[] signed = await fixture.SignAsync(manifest, context.CancellationToken);
         if (scenario == "signature")
             signed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(signed)
                 .Replace("Label: repository", "Label: tampered!!", StringComparison.Ordinal));
         byte[] mismatchedIndex = [.. indexBytes];
         mismatchedIndex[^4] = (byte)'x';
+        byte[] mismatchedGzip = [.. compressed];
+        mismatchedGzip[^1] ^= 1;
 
         using var handler = new ScriptedHttpHandler((_, request) => request switch
         {
             0 when scenario == "suite-missing" => new(HttpStatusCode.NotFound),
             0 => Reply(signed),
             1 => Reply(scenario == "index-digest" ? mismatchedIndex : indexBytes),
+            2 when scenario == "gzip-missing-object" => new(HttpStatusCode.NotFound),
+            2 => Reply(scenario == "gzip-digest" ? mismatchedGzip : compressed),
             _ => Reply(scenario == "package-bytes" ? [3, 2, 1] : Original),
         });
         using var client = new HttpClient(handler);
@@ -288,9 +316,20 @@ public sealed class R2AptTests(TestContext context)
         if (requestCount >= 2)
             Assert.AreEqual($"/dists/trixie/main/binary-amd64/by-hash/SHA256/{indexHash}",
                 handler.Requests[1].Uri.AbsolutePath);
-        if (requestCount == 3)
-            Assert.AreEqual("/pool/main/c/cf-ddns-updater/package.deb",
+        if (requestCount >= 3)
+            Assert.AreEqual($"/dists/trixie/main/binary-amd64/by-hash/SHA256/{gzipHash}",
                 handler.Requests[2].Uri.AbsolutePath);
+        if (requestCount == 4)
+            Assert.AreEqual("/pool/main/c/cf-ddns-updater/package.deb",
+                handler.Requests[3].Uri.AbsolutePath);
+    }
+
+    private static byte[] Compress(byte[] bytes)
+    {
+        using var output = new MemoryStream();
+        using (var gzip = new GZipStream(output, CompressionMode.Compress, leaveOpen: true))
+            gzip.Write(bytes);
+        return output.ToArray();
     }
 
     [TestMethod]
