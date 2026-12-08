@@ -158,6 +158,85 @@ public sealed class R2AptTests(TestContext context)
 
     [TestMethod]
     [OSCondition(OperatingSystems.Linux)]
+    [DataRow("GITHUB_REPOSITORY", "other/repository")]
+    [DataRow("GITHUB_REF", "refs/heads/topic")]
+    [DataRow("GITHUB_WORKFLOW_REF", "other/workflow")]
+    [DataRow("GITHUB_EVENT_NAME", "push")]
+    [DataRow("GITHUB_RUN_ATTEMPT", "2")]
+    public void PublishCallerRejectsUnapprovedContextsBeforeAnyExternalEffect(
+        string setting, string value)
+    {
+        using var fixture = new PublisherFixture(0);
+        (string preparation, string observation) = CreatePublicationRequest(fixture);
+        fixture.Environment[setting] = value;
+        using var handler = new ScriptedHttpHandler((_, _) => new(HttpStatusCode.NotFound));
+        var options = new ReleaseCliOverrides(HttpClientFactory: () => new(handler, false),
+            Environment: fixture.Environment.GetValueOrDefault);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => ReleaseCli.Run(
+            ["release", "publish-r2-apt", preparation, fixture.Root, observation, fixture.Keyring,
+                fixture.PublisherPath, fixture.DotnetPath], TextWriter.Null, options));
+        Assert.IsEmpty(handler.Requests);
+        Assert.IsFalse(File.Exists(fixture.ArgsPath));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public void PublishCallerAllowsInitialMainDispatchAndSendsOnlyReviewedOriginals()
+    {
+        using var fixture = new PublisherFixture(0);
+        (string preparation, string observation) = CreatePublicationRequest(fixture);
+        using var handler = new ScriptedHttpHandler((_, _) => new(HttpStatusCode.NotFound));
+        var options = new ReleaseCliOverrides(HttpClientFactory: () => new(handler, false),
+            Environment: fixture.Environment.GetValueOrDefault);
+        using var output = new StringWriter();
+
+        int? status = ReleaseCli.Run(
+            ["release", "publish-r2-apt", preparation, fixture.Root, observation, fixture.Keyring,
+                fixture.PublisherPath, fixture.DotnetPath], output, options);
+
+        Assert.AreEqual(0, status);
+        Assert.HasCount(3, handler.Requests);
+        Assert.IsTrue(File.Exists(fixture.ArgsPath));
+        using JsonDocument result = JsonDocument.Parse(output.ToString());
+        Assert.AreEqual(3, result.RootElement.GetProperty("steps").GetArrayLength());
+    }
+
+    private static (string Preparation, string Observation) CreatePublicationRequest(
+        PublisherFixture fixture)
+    {
+        fixture.Environment["GITHUB_REPOSITORY"] = "hcoona/three";
+        fixture.Environment["GITHUB_REF"] = "refs/heads/main";
+        fixture.Environment["GITHUB_WORKFLOW_REF"] = "hcoona/three/.github/workflows/" +
+            "workflow-delivery-v3-r2-apt-release.yml@refs/heads/main";
+        fixture.Environment["GITHUB_EVENT_NAME"] = "workflow_dispatch";
+        fixture.Environment["GITHUB_RUN_ATTEMPT"] = "1";
+        Directory.CreateDirectory(Path.Combine(fixture.Root, "packages"));
+        File.WriteAllText(fixture.Keyring, "fixture");
+        ReleaseFile[] files = [.. R2AptRepository.Suites.Select(suite =>
+            suite.Package("1.1.1") with { Size = Debian.Size, Sha256 = Debian.Sha256 })];
+        foreach (ReleaseFile file in files)
+            File.WriteAllBytes(Path.Combine(fixture.Root, file.Path), Original);
+        string[] required = R2AptPreparation.Required;
+        var preparation = new ReleasePreparationResult(new(Subject, files, required,
+            [.. required.Select(check => new ReleaseCheck(check, ReleaseCheckStatus.Passed))]),
+            new() { ["SemVer2"] = "1.1.1" }, [], []);
+        var observation = new ReleaseObservationResult(new(Subject,
+            [.. files.Select(file => new ReleaseFileObservation(file.Output, file.Name,
+                file.Version, ReleaseFileState.Absent, null, null))],
+            [R2AptRepository.IndexCheck],
+            [new(R2AptRepository.IndexCheck, ReleaseCheckStatus.Passed)]), []);
+        string preparationPath = Path.Combine(fixture.Root, "preparation.json");
+        string observationPath = Path.Combine(fixture.Root, "observation.json");
+        File.WriteAllText(preparationPath, JsonSerializer.Serialize(preparation,
+            TransferJson.Default.ReleasePreparationResult));
+        File.WriteAllText(observationPath, JsonSerializer.Serialize(observation,
+            TransferJson.Default.ReleaseObservationResult));
+        return (preparationPath, observationPath);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
     [DataRow("exact", "Exact", 3)]
     [DataRow("index-digest", "Unknown", 2)]
     [DataRow("signature", "Unknown", 1)]
@@ -356,6 +435,7 @@ public sealed class R2AptTests(TestContext context)
     [TestMethod]
     [OSCondition(OperatingSystems.Linux)]
     [DataRow("missing-secret")]
+    [DataRow("missing-session")]
     [DataRow("bad-account")]
     [DataRow("bad-fingerprint")]
     public async Task PublisherRejectsInvalidConfigurationBeforeLaunching(string scenario)
@@ -364,6 +444,7 @@ public sealed class R2AptTests(TestContext context)
         switch (scenario)
         {
             case "missing-secret": fixture.Environment.Remove("AWS_SECRET_ACCESS_KEY"); break;
+            case "missing-session": fixture.Environment.Remove("AWS_SESSION_TOKEN"); break;
             case "bad-account": fixture.Environment["R2_ACCOUNT_ID"] = new string('g', 32); break;
             case "bad-fingerprint":
                 fixture.Environment["APT_SIGNING_FINGERPRINT"] = new string('Z', 40);
@@ -415,6 +496,7 @@ public sealed class R2AptTests(TestContext context)
         }
 
         internal string Root => directory.FullName;
+        internal string DotnetPath => executable;
         internal string PublisherPath => Path.Combine(Root, "publisher.dll");
         internal string Keyring => Path.Combine(Root, "trusted.gpg");
         internal string ArgsPath => Path.Combine(Root, "args");

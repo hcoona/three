@@ -125,6 +125,15 @@ jobs:
           if-no-files-found: error
           retention-days: 45
           overwrite: false
+      - name: Test the R2 APT release boundary on Linux
+        if: github.event_name == 'pull_request'
+        run: |
+          set -Eeuo pipefail
+          mise exec --locked dotnet -- dotnet test \
+            --project tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj \
+            -c Release -p:RestoreLockedMode=true \
+            --filter 'FullyQualifiedName~WorkflowDelivery.Tests.Release.R2AptTests' \
+            -- --minimum-expected-tests 30
       - name: Build and qualify the Debian originals
         run: |
           set -Eeuo pipefail
@@ -249,6 +258,7 @@ jobs:
           R2_APT_BUCKET: ${{ vars.APT_R2_BUCKET }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.R2_SESSION_TOKEN }}
           APT_VAULT_NAME: ${{ vars.APT_AZURE_KEY_VAULT }}
         run: |
           set -Eeuo pipefail

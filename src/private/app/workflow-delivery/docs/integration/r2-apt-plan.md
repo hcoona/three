@@ -57,7 +57,8 @@ The [APT caller](../../../../../../.github/workflows/workflow-delivery-v3-r2-apt
 prepares the control and publisher from the selected source revision before
 the product executes. It retains those binaries, the reviewed public keyring,
 fingerprint, target binding and qualified originals as run artifacts. Pull
-request runs qualify the originals without a hosted read. A dispatch also
+request runs exercise the R2 boundary tests on Linux and qualify the originals
+without a hosted read. A dispatch also
 reads the configured public repository; it must not run until the separate
 external-effects authorization covers that read.
 
@@ -75,8 +76,16 @@ The `workflow-delivery-v3-r2-apt` Environment must restrict deployment to
 `main` and require owner approval. Its `APT_AZURE_CLIENT_ID`,
 `APT_AZURE_TENANT_ID`, `APT_AZURE_SUBSCRIPTION_ID` and
 `APT_AZURE_KEY_VAULT` variables configure Azure OIDC. Its
-`R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` secrets grant the publisher
-read and write access only to the selected repository bucket. The Azure
+`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_SESSION_TOKEN` secrets
+must contain a short-lived R2 session scoped to read and write only the selected
+repository bucket. The publisher requires the session token and has no fallback
+to a long-lived R2 key. Cloudflare's [temporary credentials](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
+can be issued outside the job and placed in the protected Environment before
+each release; a credential broker is not part of this integration. The trusted
+issuer retains the parent credential outside the workflow, and the session's
+lifetime must cover Environment approval and the 70-minute publisher job.
+Provisioning must verify the actual session lifetime and bucket permissions;
+the presence of a token alone does not establish either. The Azure
 identity needs secret-read access only for `apt-repository-signing-key` and
 `apt-repository-signing-passphrase`; its federation must accept the protected
 Environment subject and the Azure token-exchange audience. Provisioning and
@@ -102,11 +111,9 @@ The protected job receives no product checkout and never runs the built product.
   from the same revision in distinct clean directories, compare hashes, and
   state the exact SDK, native compiler, operating system and other relevant
   build inputs. Packaging the same prebuilt executable twice does not establish
-  whole-build reproducibility. The [reproducibility workflow](../../../../../../.github/workflows/cf-ddns-apt-reproducibility.yml)
-  runs the actual dry-run Release preparation in two checkouts on one runner
-  and compares the qualified outputs and retained native executable. Its
-  evidence is bounded to that runner, toolchain and dry-run version; it does
-  not establish equality with any previously published package.
+  whole-build reproducibility. An independent comparison provides evidence
+  only for its tested revision, runner, toolchain and version; it does not
+  establish equality with any previously published package.
 - Before production acceptance, separately authorize and verify the real R2
   conditional writes and public cache behavior, including uncached release
   pointers and negative responses. Follow the client and systemd acceptance

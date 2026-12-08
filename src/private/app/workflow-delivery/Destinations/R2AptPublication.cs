@@ -28,7 +28,7 @@ internal sealed class R2AptPublication(
             ["GNUPGHOME"] = Required("GNUPGHOME"),
             ["AWS_ACCESS_KEY_ID"] = Required("AWS_ACCESS_KEY_ID"),
             ["AWS_SECRET_ACCESS_KEY"] = Required("AWS_SECRET_ACCESS_KEY"),
-            ["AWS_SESSION_TOKEN"] = environment("AWS_SESSION_TOKEN"),
+            ["AWS_SESSION_TOKEN"] = Required("AWS_SESSION_TOKEN"),
             ["APT_SIGNING_PASSPHRASE"] = environment("APT_SIGNING_PASSPHRASE"),
             ["DOTNET_ROOT"] = environment("DOTNET_ROOT"),
             ["TMPDIR"] = environment("RUNNER_TEMP"),
