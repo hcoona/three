@@ -126,7 +126,7 @@
           "GitHub.Copilot.SDK": "[1.0.34, )",
           "Microsoft.Data.Sqlite": "[11.0.0, )",
           "ModelContextProtocol": "[2.4.1, )",
-          "YamlDotNet": "[18.1.0, )"
+          "YamlDotNet": "[18.1.1, )"
         }
       },
       "System.IO.Hashing": {
@@ -137,9 +137,9 @@
       },
       "YamlDotNet": {
         "type": "CentralTransitive",
-        "requested": "[18.1.0, )",
-        "resolved": "18.1.0",
-        "contentHash": "5K+9KFg2TdTl7VXv88Qzi/0lqK6JFoNP3lRuImPYGRV7K/QYklDyTrj4+A+KAki1JsQi6qKY+hDyY7d6WRqjrw=="
+        "requested": "[18.1.1, )",
+        "resolved": "18.1.1",
+        "contentHash": "K/mJp2XLo+4WXQqCIQmY1wBg5rUOq/sNcVUqF5jukMswYKVVzOPMVMDTBfTCOvyLIk9CXSVemJBaIMu2aDHQIg=="
       }
     }
   }
