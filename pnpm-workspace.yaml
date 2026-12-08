@@ -13,12 +13,12 @@ allowBuilds:
 autoInstallPeers: true
 
 catalog:
-  '@biomejs/biome': 2.6.9
+  '@biomejs/biome': 2.6.10
   '@types/node': ^26.0.0
   '@typescript/native-preview': ^7.0.0-dev.20260523.1
   markdownlint-cli2: 0.24.2
   nerdbank-gitversioning: 3.11.202-beta
-  prettier: 3.10.1
+  prettier: 3.10.2
   typescript: ^7.0.0
 
 linkWorkspacePackages: true
