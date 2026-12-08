@@ -35,18 +35,18 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" Condition="'$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Tests' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
-    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.92.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.7" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageVersion Include="Microsoft.Playwright" Version="1.65.1" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
     <!-- MSTest.Sdk owns these versions for SDK-style MSTest projects. -->
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.3.3" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
-    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
-    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'" />
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="NuGet.Commands" Version="8.0.0" Condition="'$(WorkflowDeliveryDotNetSdk)' == 'true'" />
     <PackageVersion Include="NuGet.Configuration" Version="8.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
@@ -57,15 +57,15 @@
     <PackageVersion Include="NuGet.Protocol" Version="8.0.0" />
     <PackageVersion Include="NuGet.Versioning" Version="8.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="Svg" Version="3.4.8" />
-    <PackageVersion Include="Svg.Skia" Version="5.2.4" />
+    <PackageVersion Include="Svg.Skia" Version="5.2.5" />
     <PackageVersion Include="System.IO.Compression.ZipFile" Version="4.3.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.0" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.0" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" Condition="'$(WorkflowDeliveryNuGet)' == 'true'" />
     <PackageVersion Include="System.Text.Json" Version="11.0.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
-    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
     <PackageVersion Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 

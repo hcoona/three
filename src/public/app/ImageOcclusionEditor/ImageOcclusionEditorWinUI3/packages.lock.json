@@ -48,9 +48,9 @@
       },
       "Microsoft.Windows.SDK.BuildTools": {
         "type": "Direct",
-        "requested": "[10.0.28000.2957, )",
-        "resolved": "10.0.28000.2957",
-        "contentHash": "nTsRheC9AO+if3BykWkRJ4QXkIMfkqufnBFPIcSEOj7rnX60fqiGrORnxzVFnIXJvsMIjlDOvs/K5EzMLA2RKQ=="
+        "requested": "[10.0.28000.3231, )",
+        "resolved": "10.0.28000.3231",
+        "contentHash": "Dhd/fRMkLrnTMae2lcFbcjjoxv71vNTmNVjQSdxQp4H2rwXnRz7jpSDsY1v3aCRW5BxrtvI3Uz9puWJ3jfvNdw=="
       },
       "Microsoft.WindowsAppSDK": {
         "type": "Direct",
@@ -78,19 +78,19 @@
       },
       "Svg.Skia": {
         "type": "Direct",
-        "requested": "[5.2.4, )",
-        "resolved": "5.2.4",
-        "contentHash": "UlSMkLCfxDrXz+knWqdYewoXmHr1/M5rO8WnxGZMFStf3TgZjq2YXrtMIITri7wkuCtag7b+aitB5DAdODm0VA==",
+        "requested": "[5.2.5, )",
+        "resolved": "5.2.5",
+        "contentHash": "mbe04sNFrtQ4OtKnTzen0F7Kk/2+8H+jJNs7MQirUlrgZERt9UEbceHlPkfvDwQJitripQGO8mC8KQmemFOvzg==",
         "dependencies": {
           "HarfBuzzSharp": "14.4.0",
           "HarfBuzzSharp.NativeAssets.Linux": "14.4.0",
           "HarfBuzzSharp.NativeAssets.Win32": "14.4.0",
           "HarfBuzzSharp.NativeAssets.macOS": "14.4.0",
           "SkiaSharp": "4.151.1",
-          "Svg.Animation": "5.2.4",
-          "Svg.Custom": "5.2.4",
-          "Svg.Model": "5.2.4",
-          "Svg.SceneGraph": "5.2.4"
+          "Svg.Animation": "5.2.5",
+          "Svg.Custom": "5.2.5",
+          "Svg.Model": "5.2.5",
+          "Svg.SceneGraph": "5.2.5"
         }
       },
       "HarfBuzzSharp": {
@@ -234,8 +234,8 @@
       },
       "ShimSkiaSharp": {
         "type": "Transitive",
-        "resolved": "5.2.4",
-        "contentHash": "Z93KLAD96oq2dgSBPr47WlnmsziOcUoGPzndHIuBuespqaPaQCqtieDlpqKCYMHNYBaUMM1dubMB/fyu49c6sw=="
+        "resolved": "5.2.5",
+        "contentHash": "iFO4RCNstCcDXhhiXQkIoKeq40DWBXlpIqZPSHkyd24wgwMk+oe+qbExaGofXdB2gZV9Ca3gbmRpXxxQWs0l1Q=="
       },
       "SkiaSharp": {
         "type": "Transitive",
@@ -252,40 +252,40 @@
       },
       "Svg.Animation": {
         "type": "Transitive",
-        "resolved": "5.2.4",
-        "contentHash": "ZvhT4dU2FlARvc8qsoCj4JG9dYpeuenQqoQQqGul7NxdrgCeEHxX7x7+UfZn2VNKOAJW2+PQXoVws2g3/57XJQ==",
+        "resolved": "5.2.5",
+        "contentHash": "tIcTpRk9syRdhMrD8+W+qemEDFH54+W5wN2EBWA5w0h67cvYHSnU4C4AIMH3SvDn00rvFsLN4uzyXAgaGsZLCg==",
         "dependencies": {
-          "ShimSkiaSharp": "5.2.4",
+          "ShimSkiaSharp": "5.2.5",
           "SkiaSharp": "4.151.1",
-          "Svg.Custom": "5.2.4",
-          "Svg.Model": "5.2.4"
+          "Svg.Custom": "5.2.5",
+          "Svg.Model": "5.2.5"
         }
       },
       "Svg.Custom": {
         "type": "Transitive",
-        "resolved": "5.2.4",
-        "contentHash": "MNHaY7BHZPJaE8zzKq4ldf9kxW1uvB91EnObHPxiRr+GTCBGgjoAu13od0q+5uChezKFlAaSVJAUsw6ukHRZ3w==",
+        "resolved": "5.2.5",
+        "contentHash": "H+j1q8tjq5xPuRr+Mv28f21M+KCKEXvhiCAw1pxljXBtJ0qk9dV+c0dATAWAe1ZBdDKNTmcJoIcaNwH2SSVt3w==",
         "dependencies": {
-          "ExCSS": "4.3.1"
+          "ExCSS": "4.3.2"
         }
       },
       "Svg.Model": {
         "type": "Transitive",
-        "resolved": "5.2.4",
-        "contentHash": "x1OiQDO2qLgH/Pwt19o/JpYlTmerlkWfU/RcsyOEUYbjgImcoQ+FAjzc70HzVyzmZA1A+v389gYpDveuYq6kLQ==",
+        "resolved": "5.2.5",
+        "contentHash": "joLSAtp5/iPwDBSJa85sorOBWl/iED95y1Y965tHpx/9MzGa9VU3e0doewsri5n9hILtTvlaljifOjmKSRLRIw==",
         "dependencies": {
-          "ShimSkiaSharp": "5.2.4",
-          "Svg.Custom": "5.2.4"
+          "ShimSkiaSharp": "5.2.5",
+          "Svg.Custom": "5.2.5"
         }
       },
       "Svg.SceneGraph": {
         "type": "Transitive",
-        "resolved": "5.2.4",
-        "contentHash": "A/h8VC7TrEN3EL66sb9VMqbJfNJvt13x+FhS1X1lIU2owxBtuskRaSjDqAjJ1/+sj+6LDmcnb4XKozjx5Ek/eA==",
+        "resolved": "5.2.5",
+        "contentHash": "4PdooCOlE9wXO1FT47Uf7XySSOY/3uLWaJkm+jPtFVbww66x1b5rb4bOQ40eIUgWwMnCziQtZiILCrue8LfJaQ==",
         "dependencies": {
-          "ShimSkiaSharp": "5.2.4",
-          "Svg.Custom": "5.2.4",
-          "Svg.Model": "5.2.4"
+          "ShimSkiaSharp": "5.2.5",
+          "Svg.Custom": "5.2.5",
+          "Svg.Model": "5.2.5"
         }
       },
       "System.Numerics.Tensors": {
