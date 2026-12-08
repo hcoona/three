@@ -534,6 +534,66 @@ public sealed class R2AptTests(TestContext context)
         Assert.AreEqual("settle", Assert.ContainsSingle(final.Reads).Stage);
     }
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [DataRow("settle")]
+    [DataRow("caller")]
+    [DataRow("process-timeout")]
+    public async Task SignatureProcessCancellationPreservesDeadlineAndCallerSemantics(
+        string boundary)
+    {
+        var clock = new FakeTimeProvider();
+        TimeSpan deadline = TimeSpan.FromMinutes(15);
+        using var caller =
+            CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        (ReleasePreparationResult preparation, ReleaseObservationResult initial, _) =
+            SettleFixture();
+        using var fixture = new PublisherFixture(0);
+        File.WriteAllText(fixture.Keyring, "fixture");
+        using var handler = new ScriptedHttpHandler((_, _) =>
+            Reply("-----BEGIN PGP SIGNED MESSAGE-----\n"u8.ToArray()));
+        using var client = new HttpClient(handler);
+        int invocations = 0;
+        var observer = new R2AptObservation(client, new("https://apt.example.invalid/"),
+            fixture.Keyring, (command, _) =>
+            {
+                Assert.AreEqual("/usr/bin/gpgv", command.Executable);
+                invocations++;
+                if (boundary == "settle") clock.Advance(deadline);
+                if (boundary == "caller") caller.Cancel();
+                NativeTermination termination = boundary == "process-timeout"
+                    ? NativeTermination.TimedOut : NativeTermination.Cancelled;
+                return Task.FromResult(new NativeCommandResult(termination, null, "", "", 1, null));
+            });
+
+        if (boundary == "caller")
+        {
+            await Assert.ThrowsAsync<OperationCanceledException>(() =>
+                observer.ObserveAsync(Subject, [Debian], caller.Token));
+        }
+        else if (boundary == "settle")
+        {
+            ReleaseObservationResult final = await ReleaseEngine.SettleAsync(preparation.Prepared,
+                (prepared, token) => observer.ObserveAsync(prepared.Subject, prepared.Files, token),
+                initial, deadline, TimeSpan.Zero, caller.Token, clock);
+            ReleaseAdapters.R2Apt.ValidateObservation(preparation, final);
+            Assert.IsTrue(final.Observation.Files.All(file =>
+                file.State == ReleaseFileState.Unknown));
+            Assert.AreEqual(ReleaseCheckStatus.TimedOut,
+                Assert.ContainsSingle(final.Observation.Checks).Status);
+        }
+        else
+        {
+            ReleaseObservationResult final = await observer.ObserveAsync(Subject, [Debian],
+                caller.Token);
+            Assert.AreEqual(ReleaseFileState.Unknown,
+                Assert.ContainsSingle(final.Observation.Files).State);
+            Assert.AreEqual(ReleaseCheckStatus.Failed,
+                Assert.ContainsSingle(final.Observation.Checks).Status);
+        }
+        Assert.AreEqual(1, invocations);
+    }
+
     private static (ReleasePreparationResult Preparation, ReleaseObservationResult Initial,
         ReleaseObservationResult Partial) SettleFixture()
     {

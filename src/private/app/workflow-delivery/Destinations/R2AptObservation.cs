@@ -32,7 +32,8 @@ internal static class R2AptRepository
 
 // Reads the signed pointer and immutable By-Hash index actually consumed by APT.
 // The caller supplies a keyring already bound to the reviewed release request.
-internal sealed class R2AptObservation(HttpClient client, Uri root, string keyring)
+internal sealed class R2AptObservation(HttpClient client, Uri root, string keyring,
+    Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? verify = null)
 {
     private const int MetadataLimit = 16 * 1024 * 1024;
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
@@ -177,9 +178,11 @@ internal sealed class R2AptObservation(HttpClient client, Uri root, string keyri
         {
             string input = Path.Combine(workspace.FullName, "InRelease");
             await File.WriteAllBytesAsync(input, signed, token);
-            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("/usr/bin/gpgv",
-                workspace.FullName, ["--keyring", keyring, "--output", "-", "--", input], 30,
-                InheritEnvironment: false), token);
+            NativeCommandResult result = await (verify ?? NativeProcess.ExecuteAsync)(
+                new("/usr/bin/gpgv", workspace.FullName,
+                    ["--keyring", keyring, "--output", "-", "--", input], 30,
+                    InheritEnvironment: false), token);
+            token.ThrowIfCancellationRequested();
             if (!result.Succeeded)
                 throw new InvalidDataException("APT release signature verification failed.");
             return result.Stdout;
