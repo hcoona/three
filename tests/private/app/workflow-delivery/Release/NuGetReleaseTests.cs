@@ -417,9 +417,12 @@ public sealed class NuGetReleaseTests(TestContext context)
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public async Task FirstSettleReadDeadlineProducesValidUnknownNuGetCompletion(bool official)
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    public async Task FirstSettleReadDeadlineProducesValidUnknownNuGetCompletion(
+        bool official, bool swallowCancellation)
     {
         using var fixture = new NuGetReleaseTestFixture();
         ReleasePreparationResult preparation = official
@@ -434,6 +437,10 @@ public sealed class NuGetReleaseTests(TestContext context)
             (_, token) =>
             {
                 clock.Advance(deadline);
+                if (swallowCancellation)
+                    return Task.FromResult(official
+                        ? OfficialObservation(preparation.Prepared, ReleaseFileState.Unknown)
+                        : fixture.Observe(ReleaseFileState.Unknown));
                 token.ThrowIfCancellationRequested();
                 throw new AssertFailedException("Observation escaped the settle deadline.");
             }, initial, deadline, TimeSpan.Zero, context.CancellationToken, clock);

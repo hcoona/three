@@ -208,8 +208,12 @@ internal static class ReleaseEngine
         {
             while (true)
             {
-                last = await observe(prepared, lifetime.Token);
+                ReleaseObservationResult current = await observe(prepared, lifetime.Token);
                 token.ThrowIfCancellationRequested();
+                // Observers may convert cancellation into Unknown instead of throwing.
+                // Keep the last complete snapshot when the deadline interrupted this read.
+                timer.Token.ThrowIfCancellationRequested();
+                last = current;
                 if (last.Observation.Files.All(file => file.State != ReleaseFileState.Absent))
                     return last;
                 await Task.Delay(interval, clock ?? TimeProvider.System, lifetime.Token);

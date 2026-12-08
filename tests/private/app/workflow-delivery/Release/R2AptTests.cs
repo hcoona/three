@@ -412,7 +412,9 @@ public sealed class R2AptTests(TestContext context)
 
     [TestMethod]
     [DataRow("first-read")]
+    [DataRow("first-swallowed")]
     [DataRow("later-read")]
+    [DataRow("later-swallowed")]
     [DataRow("delay")]
     public async Task SettleDeadlineRetainsOnlyCompletedObservationEvidence(string boundary)
     {
@@ -420,14 +422,26 @@ public sealed class R2AptTests(TestContext context)
         TimeSpan deadline = TimeSpan.FromMinutes(15);
         (ReleasePreparationResult preparation, ReleaseObservationResult initial,
             ReleaseObservationResult partial) = SettleFixture();
+        ReleaseObservationResult interrupted = partial with
+        {
+            Observation = partial.Observation with
+            {
+                Files = [.. partial.Observation.Files.Select(file => file with
+                { State = ReleaseFileState.Unknown, Size = null, Sha256 = null })],
+            },
+            Reads = [new("interrupted", null, "Incomplete observation.")],
+        };
         int calls = 0;
         Task<ReleaseObservationResult> settling = ReleaseEngine.SettleAsync(preparation.Prepared,
             (_, token) =>
             {
                 calls++;
-                if (boundary == "first-read" || boundary == "later-read" && calls == 2)
+                if (boundary.StartsWith("first-", StringComparison.Ordinal) ||
+                    boundary.StartsWith("later-", StringComparison.Ordinal) && calls == 2)
                 {
                     clock.Advance(deadline);
+                    if (boundary.EndsWith("-swallowed", StringComparison.Ordinal))
+                        return Task.FromResult(interrupted);
                     token.ThrowIfCancellationRequested();
                 }
                 return Task.FromResult(partial);
@@ -436,15 +450,17 @@ public sealed class R2AptTests(TestContext context)
         if (boundary == "delay") clock.Advance(deadline);
 
         ReleaseObservationResult final = await settling;
-        ReleaseFileState[] expected = boundary == "first-read"
+        bool first = boundary.StartsWith("first-", StringComparison.Ordinal);
+        ReleaseFileState[] expected = first
             ? [ReleaseFileState.Unknown, ReleaseFileState.Unknown, ReleaseFileState.Unknown]
             : [ReleaseFileState.Exact, ReleaseFileState.Unknown, ReleaseFileState.Unknown];
         CollectionAssert.AreEqual(expected, final.Observation.Files.Select(file => file.State)
             .ToArray());
-        Assert.AreEqual(boundary == "first-read" ? ReleaseCheckStatus.TimedOut :
+        Assert.AreEqual(first ? ReleaseCheckStatus.TimedOut :
             ReleaseCheckStatus.Passed, Assert.ContainsSingle(final.Observation.Checks).Status);
         Assert.AreEqual("settle", final.Reads[^1].Stage);
-        if (boundary == "first-read") Assert.HasCount(1, final.Reads);
+        if (first) Assert.HasCount(1, final.Reads);
+        else Assert.AreEqual("fixture", final.Reads[0].Stage);
 
         ReleaseFile[] files = preparation.Prepared.Files;
         var success = new NativeCommandResult(NativeTermination.Exited, 0, "", "", 1, null);
