@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.39.1
+apm_version: 0.39.2
 manifest_targets:
 - codex
 - copilot
@@ -230,8 +230,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: 9791d18ca4efa33e750492351ca764d655128d81
-  resolved_ref: v1.14.6
+  resolved_commit: 90457245bcd4a0af3ad32856c8a4f03051c43e5f
+  resolved_ref: v1.14.9
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
