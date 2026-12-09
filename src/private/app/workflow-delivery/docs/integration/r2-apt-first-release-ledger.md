@@ -28,9 +28,11 @@ Each pair of concurrent conditional-create or conditional-replacement requests
 forms one pending batch with two unique request IDs and both attempts charged
 before either is sent. A definitive 429 may be retried once within that batch
 after charging the follow-up; never replay an ambiguous request. A release
-dispatch is one pending batch with its complete byte and cost reservation; the
-native publisher's internal conditional reconciliation is governed by the
-existing release contract, not individual ledger pushes. These records do not
+dispatch is one pending batch with its complete byte and cost reservation; it
+may run the native publisher once per needed suite, sequentially, with internal
+conditional reconciliation governed by the existing release contract rather
+than individual ledger pushes. A failed or ambiguous invocation stops later
+suites. These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
 evidence before retiring the Wave.

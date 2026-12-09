@@ -44,9 +44,10 @@ private diagnostics. Reserve and reconcile cumulative incremental charges
 against the Wave ceiling, including incurred and committed usage and a
 conservative bound for unbilled or in-flight operations. Stop if the cost or
 balance cannot be bounded. Reconcile an ambiguous administrative or probe
-effect before any new independent mutation. The publisher's internal
-conditional reconciliation remains within its single authorized invocation;
-after it ends, reconcile an ambiguous outcome before any new invocation.
+effect before any new independent mutation. The single release dispatch may
+invoke the native publisher once per needed suite, sequentially. Its internal
+conditional reconciliation remains within each invocation; a failed or
+ambiguous invocation stops subsequent suites.
 
 ## Provision and establish trust
 
