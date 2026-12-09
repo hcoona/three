@@ -19,7 +19,7 @@ dev = [
   "ruff==0.17.6",
 ]
 workflow-delivery-python = ["build==1.6.1", "nbgv-python", "packaging==26.4"]
-z3 = ["z3-solver==5.4.1.0"]
+z3 = ["z3-solver==5.5.0.0"]
 
 [tool.uv]
 exclude-newer = "3 days"
