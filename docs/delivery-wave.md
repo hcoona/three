@@ -6,7 +6,7 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Provision and verify the first R2 APT release with a credential broker
+### Provision and verify the first R2 APT release with federated access
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
   [#2299](https://github.com/hcoona/three/issues/2299).
@@ -16,10 +16,11 @@ for when a grant is needed and how it ends.
   owning tenant and subscription.
   Independently distribute the APT public signing identity and verify the first
   specifically owner-instructed `cf-ddns-updater` Official release. Design,
-  implement and locally verify an Azure-hosted issuance service that replaces
-  manually supplied R2 sessions in the protected publisher job. Before live
-  effects, accept an independently reviewed first-release protocol updated for
-  the broker and its initial consumption ledger on `main`. Preserve any
+  implement and locally verify a Cloudflare Worker that accepts the protected
+  publisher's GitHub OIDC identity and accesses R2 through a bucket binding,
+  without R2 API credentials in the publishing path. Before live effects,
+  accept an independently reviewed first-release protocol updated for this
+  route and its initial consumption ledger on `main`. Preserve any
   previously charged effects in the running ledger. The owner retains
   protected-Environment approval and each release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
@@ -27,19 +28,17 @@ for when a grant is needed and how it ends.
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
   GitHub Environment and the required non-secret variables. Create at most one
-  Azure on-demand broker with provider-managed HTTPS, its managed identity and
-  the minimum hosting, deployment and identity resources in the designated
-  subscription. Authorize only the protected publisher identity to invoke it;
-  limit its vault access to the R2 parent secrets. If needed, create at most one
-  Object Read & Write parent R2 credential scoped to this bucket and keep its
-  private material in the designated vault outside the publisher's access. The
-  broker issues only short-lived sessions scoped to the repository bucket and
-  the publisher's required reads and writes, excluding deletion. The publisher
-  obtains each session after Environment approval without storing R2 secrets in
-  GitHub. A separate operator-issued probe session may access only the four
-  synthetic keys, including their cleanup; do not supply it to the publisher.
-  Never expose the parent credential to GitHub Actions.
-  Charge at most 40 provisioning mutation attempts including parent creation,
+  Worker with provider-managed HTTPS and a binding to the dedicated bucket.
+  Authenticate GitHub OIDC requests and authorize the intended protected
+  publisher workflow for reads and conditional writes only, never deletions.
+  A separate probe identity or interactive operator session may operate on
+  only the four synthetic keys, including their cleanup. Use interactive
+  Cloudflare account access or other short-lived administration credentials;
+  isolate and remove temporary Cloudflare administration authentication
+  material created for this work. Do not create or use a durable Cloudflare
+  API token or R2 access key. The Worker and publisher must not store R2 API
+  credentials.
+  Charge at most 40 provisioning mutation attempts including Worker setup,
   vault writes and those variable changes; 18 probe object mutation attempts
   (reserving four for cleanup); one probe-only cache purge; and one Official
   dispatch. Failed,
@@ -50,7 +49,7 @@ for when a grant is needed and how it ends.
   owner's private local archive directory designated in `AGENTS.local.md`.
   Limit incremental provider charges for operator-run provisioning, probes,
   publication and verification plus the first month of storage and on-demand
-  broker hosting to USD 5.
+  Worker hosting to USD 5.
   Public third-party requests may incur additional charges outside that ceiling.
   Record consumed
   limits and conservative reservations in the protocol's running ledger; stop
