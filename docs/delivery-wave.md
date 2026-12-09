@@ -6,26 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Replace the cf-ddns-updater APT destination
-
-- **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841)
-  and [#2299](https://github.com/hcoona/three/issues/2299).
-- **Accepted inputs and scope:** repository governance and engineering
-  principles; Workflow Delivery v3 and APT publisher records. Design and
-  implement the Official APT destination on Cloudflare R2, with a dedicated
-  repository signing key backed by the owner's Azure Key Vault; retire the
-  superseded Cloudsmith integration and update consumer instructions. Establish
-  and, where needed, improve byte-for-byte reproducibility of the qualified
-  NativeAOT executable and DEBs under a stated build environment.
-- **Permitted external effects:** none beyond ordinary public desk research
-  and repository pull request and CI operations.
-- **Exclusions and closure:** no cloud resource, credential, access, key or
-  secret reads or changes; no live publishing, external proving, or paid
-  operation. These require separate accepted authorization and applicable
-  protocols.
-  Close after the source changes and their required reviews are accepted;
-  deployed service and release acceptance remain separately authorized work.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),

@@ -8,11 +8,11 @@ using WorkflowDelivery.Repository;
 
 namespace WorkflowDelivery.Release;
 
-internal static partial class CloudsmithAptPreparation
+internal static partial class R2AptPreparation
 {
-    internal const string Unit = CloudsmithAptRepository.Package;
-    internal const string Destination = "cloudsmith-apt";
-    internal const string Definition = "dotnet/cloudsmith-apt-v1";
+    internal const string Unit = R2AptRepository.Package;
+    internal const string Destination = "r2-apt";
+    internal const string Definition = "dotnet/r2-apt-v1";
     internal static readonly string[] Required =
         ["native-input", "build", "package", "contents", "clean-consumer", "original-bytes"];
     private static readonly string[] Scripts =
@@ -22,7 +22,7 @@ internal static partial class CloudsmithAptPreparation
     {
         if (subject is not { Unit: Unit, Destination: Destination, Channel: "official" } ||
             !GitReader.IsCommitId(subject.Revision))
-            throw new InvalidDataException("Unsupported Cloudsmith APT release request.");
+            throw new InvalidDataException("Unsupported R2 APT release request.");
         ReleasePolicy.RequireEligible(subject);
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(subject.Unit);
         RequireDeclaration(subject, unit.Source, unit.EntryPoint);
@@ -36,17 +36,20 @@ internal static partial class CloudsmithAptPreparation
             !unit.AllowsChannel(subject.Channel, subject.DryRun) ||
             unit.Builds.Where(build => build.Definition == Definition).ToArray() is not
                 [{ Id: "apt", Qualification: null } build] || build.EntryPoint != entryPoint ||
-            build.Outputs.Length != CloudsmithAptRepository.Suites.Length ||
-            !build.Outputs.ToHashSet().SetEquals(CloudsmithAptRepository.Suites.Select(
+            build.Outputs.Length != R2AptRepository.Suites.Length ||
+            !build.Outputs.ToHashSet().SetEquals(R2AptRepository.Suites.Select(
                 suite => new ReleaseOutput(suite.Output, "primary-package", "deb-amd64"))))
-            throw new InvalidDataException("Unsupported Cloudsmith APT package set.");
+            throw new InvalidDataException("Unsupported R2 APT package set.");
     }
 
     internal static string RequireVersion(ReleaseSubject subject, string version)
     {
         if (!AcceptedVersion().IsMatch(version) ||
             !subject.DryRun && !ReleaseChangelog.IsStableVersion(version))
-            throw new InvalidDataException("Cloudsmith APT requires a supported upstream version.");
+            throw new InvalidDataException("R2 APT requires a supported upstream version.");
+        if (!subject.DryRun && (!Version.TryParse(version, out Version? parsed) ||
+            parsed <= new Version(1, 1, 0)))
+            throw new InvalidDataException("R2 APT requires a stable version newer than 1.1.0.");
         return version;
     }
 
@@ -56,8 +59,8 @@ internal static partial class CloudsmithAptPreparation
         ReleaseSubject subject = request.Subject;
         GithubReleaseUnit unit = Admit(subject);
         (string checkout, string scratch) = ReleaseQualification.RequireFreshScratch(
-            request.Checkout, request.Scratch, "Cloudsmith APT requires absolute paths.",
-            "Cloudsmith APT requires fresh external scratch.");
+            request.Checkout, request.Scratch, "R2 APT requires absolute paths.",
+            "R2 APT requires fresh external scratch.");
         var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
         string product = Path.Combine(checkout, unit.ProductDirectory);
         string packaging = Path.Combine(product, "packaging", "deb");
@@ -72,7 +75,9 @@ internal static partial class CloudsmithAptPreparation
             [], ReleasePreparationContext.GithubVersioningEnvironment(scratch, subject).Concat([
                 ("GITHUB_TOKEN", null), ("GH_TOKEN", null), ("ACTIONS_RUNTIME_TOKEN", null),
                 ("ACTIONS_ID_TOKEN_REQUEST_TOKEN", null), ("ACTIONS_ID_TOKEN_REQUEST_URL", null),
-                ("CLOUDSMITH_API_KEY", null), ("GITHUB_PATH", null), ("GITHUB_OUTPUT", null),
+                ("AWS_ACCESS_KEY_ID", null), ("AWS_SECRET_ACCESS_KEY", null),
+                ("AWS_SESSION_TOKEN", null), ("APT_SIGNING_PASSPHRASE", null),
+                ("GITHUB_PATH", null), ("GITHUB_OUTPUT", null),
                 ("GITHUB_STEP_SUMMARY", null), ("GITHUB_STATE", null), ("DOCKER_HOST", null),
                 ("DOCKER_CONTEXT", null), ("DOCKER_CONFIG", Path.Combine(scratch, "docker")),
             ]), home: null);
@@ -84,7 +89,7 @@ internal static partial class CloudsmithAptPreparation
             if (!OperatingSystem.IsLinux() ||
                 System.Runtime.InteropServices.RuntimeInformation.OSArchitecture !=
                     System.Runtime.InteropServices.Architecture.X64)
-                throw new InvalidDataException("Cloudsmith APT preparation requires Linux x64.");
+                throw new InvalidDataException("R2 APT preparation requires Linux x64.");
             GitMaterialization bound = await GitMaterialization.BindAsync(checkout,
                 subject.Revision, token);
             ReleaseUnitDeclaration committed = ReleaseUnitDeclarationReader.Read(
@@ -121,15 +126,18 @@ internal static partial class CloudsmithAptPreparation
         await qualification.CheckAsync("build", async () =>
         {
             Directory.CreateDirectory(publish);
-            NativeCommandResult result = await Run(PortableArchivePreparation.PublishCommand(
-                product, unit.EntryPoint, "linux-x64", publish, environment));
+            // The managed PDB path feeds the NativeAOT debug-link checksum. A
+            // fixed mapping makes independent checkout roots produce the same
+            // executable and DEBs without discarding debug information.
+            NativeCommandResult result = await Run(PublishCommand(checkout, product,
+                unit.EntryPoint, publish, environment));
             PortableArchivePreparation.RequirePublishedVersion(result.Stdout, informational,
                 subject.Revision);
         });
         await qualification.CheckAsync("package", async () =>
         {
             Directory.CreateDirectory(originals);
-            foreach (AptSuite suite in CloudsmithAptRepository.Suites)
+            foreach (AptSuite suite in R2AptRepository.Suites)
             {
                 ReleaseFile file = suite.Package(version);
                 await Run(new("python3", product, [Path.Combine(packaging, "build.py"),
@@ -165,7 +173,7 @@ internal static partial class CloudsmithAptPreparation
         {
             foreach (ReleaseFile file in files)
             {
-                AptSuite suite = CloudsmithAptRepository.Suites.Single(
+                AptSuite suite = R2AptRepository.Suites.Single(
                     candidate => candidate.Output == file.Output);
                 await Run(new("bash", product, [Path.Combine(packaging, "consume.sh"),
                     Path.Combine(scratch, file.Path), suite.Codename, file.Version], 600));
@@ -180,6 +188,17 @@ internal static partial class CloudsmithAptPreparation
         return new(new(subject, qualification.Errors.Length == 0 ? [.. files] : [], Required,
             qualification.Checks, ReleaseNotes: notes), native, qualification.Commands,
             qualification.Errors);
+    }
+
+    internal static NativeCommand PublishCommand(string checkout, string product, string entryPoint,
+        string publish, IReadOnlyDictionary<string, string?> environment)
+    {
+        string root = Path.TrimEndingDirectorySeparator(checkout);
+        if (root.IndexOfAny([',', ';', '=', '%']) >= 0)
+            throw new InvalidDataException("APT checkout path cannot be represented in PathMap.");
+        NativeCommand command = PortableArchivePreparation.PublishCommand(
+            product, entryPoint, "linux-x64", publish, environment);
+        return command with { Arguments = [.. command.Arguments, $"-p:PathMap={root}=/_"] };
     }
 
     [GeneratedRegex(@"\A[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9]+(?:\.[a-zA-Z0-9]+)*)?\z",

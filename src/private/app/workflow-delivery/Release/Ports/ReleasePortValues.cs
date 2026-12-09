@@ -78,11 +78,6 @@ internal sealed record ReleaseUpload(string Output, NativeCommandResult Command)
 internal sealed record NativeLibraryResult(bool ReturnedSuccessfully, bool Cancelled,
     string? FailureType, double DurationSeconds);
 
-internal enum CloudsmithAptWriteStage { Exchange, Reserve, Upload, Create }
-
-internal sealed record CloudsmithAptWriteResult(CloudsmithAptWriteStage Stage, int? Status,
-    bool Cancelled, double DurationSeconds);
-
 internal sealed record ReleaseWriteStep(
     string Kind,
     string Target,
@@ -96,9 +91,7 @@ internal sealed record ReleaseWriteStep(
     bool MaskForwardingFailed = false,
     bool Cancelled = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    bool Ambiguous = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    CloudsmithAptWriteResult? CloudsmithApt = null)
+    bool Ambiguous = false)
 {
     internal static ReleaseWriteStep FromUpload(ReleaseUpload upload,
         bool maskForwardingFailed = false) =>
@@ -106,6 +99,16 @@ internal sealed record ReleaseWriteStep(
             upload.Command.Succeeded && upload.Command.Error is null && !maskForwardingFailed,
             upload.Command.DurationSeconds, upload.Command.Error, upload.Command,
             maskForwardingFailed);
+
+    // The publisher can commit a suite before returning any failure, including
+    // a nonzero exit after a lost response. Every unsuccessful invocation must
+    // therefore be reconciled by observation rather than blindly repeated.
+    internal static ReleaseWriteStep FromR2Apt(ReleaseUpload upload) =>
+        new("r2-apt", upload.Output, upload.Command.Succeeded,
+            upload.Command.Succeeded && upload.Command.Error is null,
+            upload.Command.DurationSeconds, upload.Command.Error, upload.Command,
+            Cancelled: upload.Command.Termination == NativeTermination.Cancelled,
+            Ambiguous: !upload.Command.Succeeded || upload.Command.Error is not null);
 
     internal static ReleaseWriteStep FromContainer(NativeCommandResult command,
         bool resourceCreated) =>
@@ -121,18 +124,6 @@ internal sealed record ReleaseWriteStep(
         bool ambiguous = false) => new("store", operation, succeeded, succeeded, 0, detail,
             Ambiguous: ambiguous);
 
-    internal static ReleaseWriteStep FromCloudsmithApt(string target,
-        CloudsmithAptWriteResult write)
-    {
-        bool creating = write.Stage == CloudsmithAptWriteStage.Create;
-        bool accepted = creating && write.Status is >= 200 and < 300 && !write.Cancelled;
-        bool ambiguous = creating && write.Status is (null or >= 500);
-        string detail = write.Status is { } status
-            ? $"Cloudsmith {write.Stage} returned HTTP {status}."
-            : $"Cloudsmith {write.Stage} did not complete.";
-        return new("cloudsmith-apt", target, accepted, accepted, write.DurationSeconds, detail,
-            Cancelled: write.Cancelled, Ambiguous: ambiguous, CloudsmithApt: write);
-    }
 }
 
 internal static class LiveReleaseRef

@@ -195,34 +195,50 @@ internal static class ReleaseEngine
 
     internal static async Task<ReleaseObservationResult> SettleAsync(PreparedRelease prepared,
         Func<PreparedRelease, CancellationToken, Task<ReleaseObservationResult>> observe,
-        TimeSpan deadline, TimeSpan interval, CancellationToken token, TimeProvider? clock = null)
+        ReleaseObservationResult? template, TimeSpan deadline, TimeSpan interval,
+        CancellationToken token, TimeProvider? clock = null)
     {
         if (deadline <= TimeSpan.Zero) return await observe(prepared, token);
+        if (template is null)
+            throw new InvalidDataException("Settling requires a prior observation template.");
         using var timer = new CancellationTokenSource(deadline, clock ?? TimeProvider.System);
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token, timer.Token);
-        while (true)
+        ReleaseObservationResult? last = null;
+        try
         {
-            ReleaseObservationResult result = await observe(prepared, lifetime.Token);
-            if (result.Observation.Files.All(file => file.State != ReleaseFileState.Absent))
-                return result;
-            try
+            while (true)
             {
+                ReleaseObservationResult current = await observe(prepared, lifetime.Token);
+                token.ThrowIfCancellationRequested();
+                // Observers may convert cancellation into Unknown instead of throwing.
+                // Keep the last complete snapshot when the deadline interrupted this read.
+                timer.Token.ThrowIfCancellationRequested();
+                last = current;
+                if (last.Observation.Files.All(file => file.State != ReleaseFileState.Absent))
+                    return last;
                 await Task.Delay(interval, clock ?? TimeProvider.System, lifetime.Token);
             }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        }
+        catch (OperationCanceledException) when (timer.IsCancellationRequested &&
+            !token.IsCancellationRequested)
+        {
+            last ??= new(new(prepared.Subject,
+                [.. prepared.Files.Select(file => new ReleaseFileObservation(file.Output,
+                    file.Name, file.Version, ReleaseFileState.Unknown, null, null))],
+                template.Observation.RequiredChecks,
+                [.. template.Observation.RequiredChecks.Select(check =>
+                    new ReleaseCheck(check, ReleaseCheckStatus.TimedOut))]), []);
+            return last with
             {
-                return result with
+                Observation = last.Observation with
                 {
-                    Observation = result.Observation with
-                    {
-                        Files = [.. result.Observation.Files.Select(file =>
-                            file.State == ReleaseFileState.Absent
-                                ? file with { State = ReleaseFileState.Unknown } : file)],
-                    },
-                    Reads = [.. result.Reads, new("settle", null,
-                        "Coordinate not observed before the settle deadline.")],
-                };
-            }
+                    Files = [.. last.Observation.Files.Select(file =>
+                        file.State == ReleaseFileState.Absent
+                            ? file with { State = ReleaseFileState.Unknown } : file)],
+                },
+                Reads = [.. last.Reads, new("settle", null,
+                    "Coordinate not observed before the settle deadline.")],
+            };
         }
     }
 

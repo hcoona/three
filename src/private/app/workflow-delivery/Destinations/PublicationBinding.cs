@@ -142,6 +142,8 @@ internal sealed class PublicationBinding
         {
             "upload" when step.Command is { } command => ReleaseWriteStep.FromUpload(
                 new(step.Target, command), step.MaskForwardingFailed),
+            "r2-apt" when step.Command is { } command => ReleaseWriteStep.FromR2Apt(
+                new(step.Target, command)),
             "container" when step.Command is { } command =>
                 ReleaseWriteStep.FromContainer(command, step.Succeeded),
             "push" when (step.Succeeded ? !step.Cancelled && step.Detail is null
@@ -152,9 +154,6 @@ internal sealed class PublicationBinding
                     step.Detail == FirefoxAmo.CreateResponseUnavailable) =>
                 ReleaseWriteStep.FromStore(
                     step.Target, step.Succeeded, step.Detail, step.Ambiguous),
-            "cloudsmith-apt" when step.CloudsmithApt is { } write &&
-                Enum.IsDefined(write.Stage) && write.Status is (null or >= 100 and < 600) =>
-                ReleaseWriteStep.FromCloudsmithApt(step.Target, write),
             _ => null,
         };
         if (step != expected || !double.IsFinite(step.DurationSeconds) || step.DurationSeconds < 0)

@@ -70,7 +70,7 @@ extend-ignore-re = ['(?m)^\s*[^#\r\n].*$']
 extend-words = { Paket = 'Paket' }
 
 [type.apt-publisher-gpg-fixture]
-extend-glob = ["NativeRepository.cs"]
+extend-glob = ["NativeRepository.cs", "R2AptTests.cs"]
 extend-ignore-re = [
   '"fpr:"',
 ] # GnuPG fingerprint record in --with-colons output.

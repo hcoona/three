@@ -33,9 +33,9 @@ internal static class ReleaseJobInputs
         ["browser-store"] = new(ReleaseAdapters.BrowserStore,
             unit => ReleaseUnitCatalog.BrowserStore(unit).Declaration,
             subject => ReleaseUnitCatalog.AdmitBrowserStore(subject)),
-        [CloudsmithAptPreparation.Destination] = new(ReleaseAdapters.CloudsmithApt,
+        [R2AptPreparation.Destination] = new(ReleaseAdapters.R2Apt,
             unit => ReleaseUnitCatalog.GithubRelease(unit).Declaration,
-            subject => CloudsmithAptPreparation.Admit(subject)),
+            subject => R2AptPreparation.Admit(subject)),
     };
 
     internal static int? Run(string[] args, Func<string, string?>? environment = null)
@@ -61,8 +61,8 @@ internal static class ReleaseJobInputs
             ("ruby", "rubygems") or ("python", "pypi") or ("npm", "npmjs") or
                 ("nuget", "nugetorg") or
                 ("github-release", GithubReleaseUnit.OfficialDestination) or
-                (CloudsmithAptPreparation.Destination, CloudsmithAptPreparation.Destination) =>
-                (false, destination),
+                (R2AptPreparation.Destination, R2AptPreparation.Destination) =>
+                    (false, destination),
             // Browser stores are Official destinations; a Buddy request is a dry run.
             ("browser-store", BrowserStorePreparation.ChromeWebStore or
                 BrowserStorePreparation.FirefoxAmo or BrowserStorePreparation.EdgeAddons) =>
@@ -312,16 +312,16 @@ internal static class ReleaseJobInputs
                         (anchorNeeded && preflightProceeds ? "true" : "false") + "\n";
                 }
                 File.AppendAllText(Env("GITHUB_OUTPUT"), outputLines);
-                if (ecosystem == CloudsmithAptPreparation.Destination && !subject.DryRun)
+                if (ecosystem == R2AptPreparation.Destination && !subject.DryRun)
                 {
                     string[] planned = needed && preflightProceeds
                         ? ReleaseEngine.PlannedOutputs(route.Adapter, statePrep, observed,
-                            "Cloudsmith APT preflight did not proceed.")
+                            "APT preflight did not proceed.")
                         : [];
                     File.AppendAllLines(Env("GITHUB_STEP_SUMMARY"),
-                        ["## Cloudsmith APT preflight",
+                        ["## APT preflight",
                             $"Revision `{subject.Revision}`",
-                            $"Repository `{CloudsmithAptRepository.Repository}`, " +
+                            $"Repository `{R2AptRepository.PublicRoot}`, " +
                                 "component `main`, architecture `amd64`",
                             .. statePrep.Prepared.Files.Select(file => DescribeAptFile(
                                 file, observed, planned))]);
@@ -378,7 +378,7 @@ internal static class ReleaseJobInputs
     private static string DescribeAptFile(ReleaseFile file, ReleaseObservationResult observed,
         string[] planned)
     {
-        AptSuite suite = CloudsmithAptRepository.Suites.Single(candidate =>
+        AptSuite suite = R2AptRepository.Suites.Single(candidate =>
             candidate.Output == file.Output);
         ReleaseFileState state = observed.Observation.Files.Single(candidate =>
             candidate.Output == file.Output).State;

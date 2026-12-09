@@ -1,0 +1,349 @@
+name: Workflow Delivery v3 R2 APT Release
+'on':
+  pull_request:
+    paths:
+      - .github/workflows/workflow-delivery-v3-r2-apt-release.yml
+      - src/public/app/cf-ddns-updater/**
+      - src/private/app/workflow-delivery/**
+      - src/private/app/apt-repository-publisher/**
+      - tests/private/app/workflow-delivery/**
+      - .config/dotnet-tools.json
+      - Directory.Build.*
+      - '**/Directory.Build.*'
+      - Directory.Packages.props
+      - '**/Directory.Packages.props'
+      - eng/dotnet-frameworks/**
+      - eng/scripts/locked_tool_versions.py
+      - global.json
+      - mise.lock
+      - mise.toml
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Dry run or separately authorized Official release
+        type: choice
+        required: true
+        default: dry-run
+        options:
+          - dry-run
+          - publish
+permissions: {}
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('r2-apt-cf-ddns-updater-pr-{0}', github.event.number) || 'r2-apt-cf-ddns-updater' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+env:
+  DESTINATION: r2-apt
+  UNIT: cf-ddns-updater
+  DRY_RUN: ${{ inputs.mode != 'publish' }}
+jobs:
+  prepare:
+    if: github.repository == 'hcoona/three' && (github.event_name == 'pull_request' || inputs.mode == 'dry-run' || (github.ref == 'refs/heads/main' && github.run_attempt == '1'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 65
+    permissions:
+      contents: read
+    outputs:
+      control-id: ${{ steps.control.outputs.artifact-id }}
+      publisher-id: ${{ steps.publisher.outputs.artifact-id }}
+      dotnet: ${{ steps.tools.outputs.dotnet }}
+      dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
+      preparation-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - name: Check out exact source without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read committed tool versions
+        id: tools
+        run: python3 eng/scripts/locked_tool_versions.py dotnet dotnet-frameworks >> "$GITHUB_OUTPUT"
+      - &mise
+        name: Prepare runtime without product execution
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          version: 2026.11.14
+          install: false
+          working_directory: ${{ runner.temp }}
+      - name: Install selected toolchains
+        env:
+          DOTNET_VERSION: ${{ steps.tools.outputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ steps.tools.outputs.dotnet-frameworks }}
+        run: |
+          set -Eeuo pipefail
+          mise install --jobs 1 --yes "dotnet@$DOTNET_VERSION" "dotnet@$DOTNET_FRAMEWORKS_VERSION"
+        working-directory: ${{ runner.temp }}
+      - name: Build complete control before product execution
+        run: |
+          set -Eeuo pipefail
+          mise exec --locked dotnet -- dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$RUNNER_TEMP/control"
+          install -m 0755 src/private/app/workflow-delivery/Release/r2-apt-signing-preflight.sh "$RUNNER_TEMP/control/r2-apt-signing-preflight.sh"
+      - name: Bind the public repository key
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          PUBLIC_KEY: ${{ vars.APT_SIGNING_PUBLIC_KEY }}
+          FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
+          R2_ACCOUNT_ID: ${{ vars.APT_R2_ACCOUNT_ID }}
+          R2_APT_BUCKET: ${{ vars.APT_R2_BUCKET }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$FINGERPRINT" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]
+          [[ "$R2_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ "$R2_APT_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]
+          : "${PUBLIC_KEY:?missing public repository key}"
+          key_home=$(mktemp -d "$RUNNER_TEMP/apt-public.XXXXXXXX")
+          chmod 0700 "$key_home"
+          trap 'rm -rf -- "$key_home"' EXIT
+          printf '%s' "$PUBLIC_KEY" | gpg --homedir "$key_home" --batch --import
+          # shellcheck disable=SC2016 # awk reads the colon-separated gpg output.
+          actual=$(gpg --homedir "$key_home" --batch --with-colons --fingerprint "$FINGERPRINT" |
+            awk -F: '$1 == "fpr" && !found { print $10; found = 1 }')
+          [[ "$actual" == "${FINGERPRINT^^}" ]]
+          gpg --homedir "$key_home" --batch --export "$actual" > "$RUNNER_TEMP/control/apt-archive.gpg"
+          test -s "$RUNNER_TEMP/control/apt-archive.gpg"
+          printf '%s\n' "$actual" > "$RUNNER_TEMP/control/apt-fingerprint"
+          printf '%s\n%s\n' "$R2_ACCOUNT_ID" "$R2_APT_BUCKET" | sha256sum | cut -d ' ' -f 1 > "$RUNNER_TEMP/control/r2-target.sha256"
+          # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+          printf 'APT public key fingerprint: `%s`\n' "$actual" >> "$GITHUB_STEP_SUMMARY"
+          # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+          printf 'R2 account and bucket binding: `%s`\n' "$(< "$RUNNER_TEMP/control/r2-target.sha256")" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain control
+        id: control
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-control-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/control
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+      - name: Build the publisher before product execution
+        run: |
+          set -Eeuo pipefail
+          mise exec --locked dotnet -- dotnet publish src/private/app/apt-repository-publisher/AptRepositoryPublisher.csproj -c Release -p:RestoreLockedMode=true -o "$RUNNER_TEMP/apt-publisher"
+      - name: Retain publisher
+        id: publisher
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-publisher-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/apt-publisher
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+      - name: Test the R2 APT release boundary on Linux
+        if: github.event_name == 'pull_request'
+        run: |
+          set -Eeuo pipefail
+          mise exec --locked dotnet -- dotnet test \
+            --project tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj \
+            -c Release -p:RestoreLockedMode=true \
+            --filter 'FullyQualifiedName~WorkflowDelivery.Tests.Release.R2AptTests' \
+            -- --minimum-expected-tests 30
+      - name: Build and qualify the Debian originals
+        run: |
+          set -Eeuo pipefail
+          mise install --locked --jobs 1 --yes python
+          control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
+          mise exec --locked dotnet -- dotnet "$control" release job-inputs r2-apt request
+          mise exec --locked dotnet python -- dotnet "$control" release prepare-r2-apt "$RUNNER_TEMP/prepared/request.json" > "$RUNNER_TEMP/prepared/preparation.json"
+          mise exec --locked dotnet -- dotnet "$control" release job-inputs r2-apt originals
+      - name: Retain preparation and originals
+        id: retain
+        if: always() && steps.control.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-prepared-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prepared
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+  observe:
+    if: github.event_name == 'workflow_dispatch'
+    needs: prepare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      write-needed: ${{ steps.state.outputs.write-needed }}
+      observation-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - &control
+        name: Download control by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.control-id }}
+          path: ${{ runner.temp }}/control
+          digest-mismatch: error
+      - &prepared
+        name: Download preparation by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.preparation-id }}
+          path: ${{ runner.temp }}/prepared
+          digest-mismatch: error
+      - *mise
+      - &dotnet
+        name: Install selected control runtime
+        env:
+          DOTNET_VERSION: ${{ needs.prepare.outputs.dotnet }}
+          DOTNET_FRAMEWORKS_VERSION: ${{ needs.prepare.outputs.dotnet-frameworks }}
+        run: |
+          set -Eeuo pipefail
+          mise install --jobs 1 --yes "dotnet@$DOTNET_VERSION" "dotnet@$DOTNET_FRAMEWORKS_VERSION"
+          printf 'DOTNET_EXECUTABLE=%s\n' "$(mise which --tool "dotnet@$DOTNET_VERSION" dotnet)" >> "$GITHUB_ENV"
+        working-directory: ${{ runner.temp }}
+      - name: Observe the public APT index and prepared originals
+        id: state
+        run: |
+          set -Eeuo pipefail
+          control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
+          "$DOTNET_EXECUTABLE" "$control" release job-inputs r2-apt receive observation
+          "$DOTNET_EXECUTABLE" "$control" release observe-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/prepared" - "$RUNNER_TEMP/control/apt-archive.gpg" > "$RUNNER_TEMP/observation/observation.json" || {
+            status=$?
+            if [ "$status" -ne 1 ] || [ "$DRY_RUN" = true ]; then exit "$status"; fi
+            touch "$RUNNER_TEMP/primary-observation-refused"
+          }
+          "$DOTNET_EXECUTABLE" "$control" release job-inputs r2-apt state
+          if [ "$DRY_RUN" = true ]; then
+            "$DOTNET_EXECUTABLE" "$control" release describe-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/observation/observation.json" > "$RUNNER_TEMP/observation/dry-run.json"
+            cat "$RUNNER_TEMP/observation/dry-run.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Retain public observations
+        id: retain
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-observation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/observation
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.mode == 'publish' && needs.observe.outputs.write-needed == 'true'
+    needs: [prepare, observe]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 70
+    environment: workflow-delivery-v3-r2-apt
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    outputs:
+      publication-id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - *control
+      - *prepared
+      - &observation
+        name: Download initial observation by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.observe.outputs.observation-id }}
+          path: ${{ runner.temp }}/observation
+          digest-mismatch: error
+      - name: Download publisher by immutable artifact ID
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.publisher-id }}
+          path: ${{ runner.temp }}/apt-publisher
+          digest-mismatch: error
+      - *mise
+      - *dotnet
+      - name: Isolate the Azure CLI session
+        run: printf 'AZURE_CONFIG_DIR=%s/r2-apt-azure\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Authenticate to Azure with the protected publisher identity
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.APT_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.APT_AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.APT_AZURE_SUBSCRIPTION_ID }}
+      - name: Recheck the index and send the qualified originals
+        env:
+          R2_ACCOUNT_ID: ${{ vars.APT_R2_ACCOUNT_ID }}
+          R2_APT_BUCKET: ${{ vars.APT_R2_BUCKET }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.R2_SESSION_TOKEN }}
+          APT_VAULT_NAME: ${{ vars.APT_AZURE_KEY_VAULT }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          : "${APT_VAULT_NAME:?missing APT signing vault}"
+          target=$(printf '%s\n%s\n' "$R2_ACCOUNT_ID" "$R2_APT_BUCKET" | sha256sum | cut -d ' ' -f 1)
+          [[ "$target" == "$(< "$RUNNER_TEMP/control/r2-target.sha256")" ]]
+          GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/apt-signing.XXXXXXXX")
+          export GNUPGHOME
+          trap 'gpgconf --homedir "$GNUPGHOME" --kill all || true; rm -rf -- "$GNUPGHOME"' EXIT
+          az keyvault secret download --vault-name "$APT_VAULT_NAME" --name apt-repository-signing-key --encoding base64 --file "$GNUPGHOME/import.key" --only-show-errors
+          APT_SIGNING_PASSPHRASE=$(az keyvault secret show --vault-name "$APT_VAULT_NAME" --name apt-repository-signing-passphrase --query value -o tsv --only-show-errors)
+          : "${APT_SIGNING_PASSPHRASE:?missing APT signing passphrase}"
+          [[ "$APT_SIGNING_PASSPHRASE" =~ ^[a-zA-Z0-9_=-]{32,128}$ ]]
+          printf '::add-mask::%s\n' "$APT_SIGNING_PASSPHRASE"
+          export APT_SIGNING_PASSPHRASE
+          gpg --batch --pinentry-mode loopback --passphrase-fd 0 --import "$GNUPGHOME/import.key" <<< "$APT_SIGNING_PASSPHRASE"
+          rm -- "$GNUPGHOME/import.key"
+          APT_SIGNING_FINGERPRINT=$(< "$RUNNER_TEMP/control/apt-fingerprint")
+          export APT_SIGNING_FINGERPRINT
+          bash "$RUNNER_TEMP/control/r2-apt-signing-preflight.sh" "$RUNNER_TEMP/control/apt-archive.gpg"
+          control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
+          "$DOTNET_EXECUTABLE" "$control" release job-inputs r2-apt receive publication
+          "$DOTNET_EXECUTABLE" "$control" release publish-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/prepared" "$RUNNER_TEMP/observation/observation.json" "$RUNNER_TEMP/control/apt-archive.gpg" "$RUNNER_TEMP/apt-publisher/AptRepositoryPublisher.dll" "$DOTNET_EXECUTABLE" > "$RUNNER_TEMP/publication/publication.json"
+      - name: Retain actual publication results
+        id: retain
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/publication
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false
+  verify:
+    if: always() && !cancelled() && inputs.mode == 'publish' && needs.prepare.result == 'success' && needs.observe.result == 'success'
+    needs: [prepare, observe, publish]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - *control
+      - *prepared
+      - *observation
+      - name: Download actual publication results by immutable artifact ID
+        if: needs.publish.outputs.publication-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.publish.outputs.publication-id }}
+          path: ${{ runner.temp }}/publication
+          digest-mismatch: error
+      - *mise
+      - *dotnet
+      - name: Verify served originals and complete the request
+        run: |
+          set -Eeuo pipefail
+          control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
+          "$DOTNET_EXECUTABLE" "$control" release job-inputs r2-apt receive verification
+          publication=-
+          if [ -s "$RUNNER_TEMP/publication/publication.json" ]; then publication="$RUNNER_TEMP/publication/publication.json"; fi
+          final="$RUNNER_TEMP/verification/observation.json"
+          "$DOTNET_EXECUTABLE" "$control" release observe-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/prepared" "$publication" "$RUNNER_TEMP/control/apt-archive.gpg" > "$final" || {
+            status=$?
+            if [ "$status" -ne 1 ]; then exit "$status"; fi
+          }
+          "$DOTNET_EXECUTABLE" "$control" release complete-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/observation/observation.json" "$final" "$publication" > "$RUNNER_TEMP/verification/result.json" || {
+            status=$?
+            cat "$RUNNER_TEMP/verification/result.json" >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          }
+          cat "$RUNNER_TEMP/verification/result.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain settled observations and completion
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: r2-apt-verified-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification
+          if-no-files-found: error
+          retention-days: 45
+          overwrite: false

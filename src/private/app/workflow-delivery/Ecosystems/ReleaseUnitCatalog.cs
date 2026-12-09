@@ -361,9 +361,9 @@ internal static class ReleaseUnitCatalog
         ReleaseBuild[] githubBuilds = [.. decl.Builds.Where(build =>
             GithubReleaseUnit.IsDefinition(build.Definition))];
         if (githubBuilds is not [var build] || decl.Builds.Length != 1 &&
-            (decl.Id != CloudsmithAptPreparation.Unit || decl.Builds.Length != 2 ||
+            (decl.Id != R2AptPreparation.Unit || decl.Builds.Length != 2 ||
                 !decl.Builds.Any(candidate =>
-                    candidate.Definition == CloudsmithAptPreparation.Definition)))
+                    candidate.Definition == R2AptPreparation.Definition)))
             throw new InvalidDataException("Unsupported GitHub Release build set.");
         if (build is
             {
