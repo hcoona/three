@@ -109,6 +109,10 @@ The protected job receives no product checkout and never runs the built product.
 
 ## Required verification
 
+The [first-release operation and evidence protocol](r2-apt-first-release.md)
+describes the bounded live checks and their evidence; it does not itself grant
+permission to perform them.
+
 - Exercise the public observer with signed fixture releases, absence,
   conflicting bytes, bad signatures and index digests, partial publication,
   and interrupted or ambiguous publisher outcomes. A mutable named index is
