@@ -40,8 +40,8 @@ for when a grant is needed and how it ends.
   owner's private local archive directory designated in `AGENTS.local.md`.
   Limit incremental provider charges for operator-run provisioning, probes,
   publication and verification plus the first month of storage to USD 5.
-  Public third-party requests may incur additional uncapped charges; require
-  explicit owner acceptance before exposing the hostname. Record consumed
+  Public third-party requests may incur additional charges outside that ceiling.
+  Record consumed
   limits and conservative reservations in the protocol's running ledger; stop
   on unknown balance, trust, target or outcome. The single dispatch may invoke
   the native publisher once per needed suite, sequentially; conditional retry
