@@ -66,6 +66,24 @@ for when a grant is needed and how it ends.
   sanitized evidence and retire this entry after the bounded first release and
   cleanup are complete, or stop on the owner's instruction.
 
+### Prepare Cloudflare Worker Deployer and R2 OIDC Broker
+
+- [#2350](https://github.com/hcoona/three/issues/2350) and
+  [#2351](https://github.com/hcoona/three/issues/2351) carry this work.
+- When the owner starts source work, design both applications under
+  `src/private/app/`, implement the Broker update path, and verify it locally.
+  Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
+  Actions job with OIDC and deploys reviewed versions of the one existing R2
+  OIDC Broker Worker. The design uses administrator bootstrap with `cf` and a
+  Cloudflare API token held by the Deployer and scoped to that Broker.
+- Permit ordinary repository PRs and CI checks. Verify the update path with
+  local substitutes for GitHub OIDC and Cloudflare services. Cloudflare
+  provisioning, credential changes, hosted deployment, and live verification
+  require separate authorization.
+- R2 credential issuance and APT release integration are follow-on work
+  outside this grant. Retire this entry when the owner accepts the locally
+  verified Broker update path or stops this work.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
