@@ -568,10 +568,10 @@
       "allowedVersions": "/^v?6\\.\\d+\\.\\d+$/"
     },
     {
-      "description": "Pin TLA+ tools strictly to immutable stable vX.Y.Z releases (excluding rolling or overwritten pre-release assets).",
+      "description": "Keep TLA+ tools below the rolling v1.8.0 channel until an immutable release is available.",
       "matchManagers": ["mise"],
       "matchDepNames": ["github:tlaplus/tlaplus"],
-      "allowedVersions": "/^v?\\d+\\.\\d+\\.\\d+$/"
+      "allowedVersions": "<1.8.0"
     },
     {
       "description": "Update the HK binary and its Pkl schema together.",
