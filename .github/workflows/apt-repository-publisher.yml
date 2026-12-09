@@ -52,7 +52,7 @@ name: Publish an Artifact to an R2 APT Repository
 permissions: {}
 jobs:
   publish:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     environment: ${{ inputs.environment }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
