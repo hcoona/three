@@ -11,25 +11,32 @@ for when a grant is needed and how it ends.
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
   [#2299](https://github.com/hcoona/three/issues/2299).
 - **Scope:** Provision the owner's R2 APT target named in the private,
-  gitignored root `AGENTS.local.md`, independently
-  distribute its public signing identity, and verify the first specifically
-  owner-instructed `cf-ddns-updater` Official release. Before live effects,
-  accept an independently reviewed first-release protocol on `main`. The owner
-  retains protected-Environment approval and each release-dispatch decision.
+  gitignored root `AGENTS.local.md`, independently distribute its public
+  signing identity, and verify the first specifically owner-instructed
+  `cf-ddns-updater` Official release. Before live effects, accept the
+  independently reviewed `r2-apt-first-release.md` protocol and its initial
+  `r2-apt-first-release-ledger.md` from [#2337](https://github.com/hcoona/three/pull/2337)
+  on `main`. The owner retains protected-Environment approval and each
+  release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
   attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
-  GitHub Environment and scoped R2 sessions. Charge at most 40 provisioning
-  mutation attempts, 16 probe object mutation attempts (reserving four for
+  GitHub Environment, four required repository variables and scoped R2 sessions.
+  Charge at most 40 provisioning mutation attempts including those variable
+  changes, 16 probe object mutation attempts (reserving four for
   cleanup), one probe-only cache purge and one Official dispatch; failed,
   partial and ambiguous starts count. Restrict probe effects to four synthetic
-  object keys, production writes to one version's three suite packages and
-  their signed indexes, and retained bucket data to 250 MiB. Limit cumulative
-  incremental provider charges, incurred or committed, to USD 5, including the
-  first month of storage. Record consumed limits and conservative
-  reservations before each effect in the reviewed protocol's ledger; stop
-  on unknown balance, trust, target or outcome.
+  object keys, production writes to one version's three suite packages,
+  indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
+  Limit incremental provider charges for operator-run provisioning, probes,
+  publication and verification plus the first month of storage to USD 5.
+  Public third-party requests may incur additional uncapped charges; require
+  explicit owner acceptance before exposing the hostname. Record consumed
+  limits and conservative reservations in the protocol's running ledger; stop
+  on unknown balance, trust, target or outcome. Native conditional retry and
+  reconciliation remain permitted inside the one publisher invocation;
+  unresolved outcomes after it ends prohibit any new invocation.
 - **Exclusions and closure:** No other account or hostname, unrelated access
   changes, real DDNS token or updater-driven DNS change, host installation,
   private-key disclosure beyond the designated vault and signing contexts,
