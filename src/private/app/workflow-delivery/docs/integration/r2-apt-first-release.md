@@ -27,9 +27,11 @@ public evidence.
 The first upstream version must be stable and newer than `1.1.0`. Record the
 exact `main` revision and three prepared Debian versions and SHA-256 digests.
 The intended client checks use separate disposable `amd64` containers for
-Debian 13, Ubuntu 24.04 and Ubuntu 26.04 through the available WSL container
-runtime. They do not modify the owner's daily WSL distribution, use a real
-Cloudflare DNS token, or enable a host timer. Record each image's digest and
+Debian 13, Ubuntu 24.04 and Ubuntu 26.04 through the existing `wslc` runtime.
+Stop if it is unavailable rather than installing a host container runtime.
+The checks do not install packages or configure services in the owner's daily
+WSL distribution, use a real Cloudflare DNS token, or enable a host timer.
+Record each image's digest and
 tool version; a container that does not boot systemd cannot establish runtime
 systemd behavior.
 
@@ -83,18 +85,35 @@ Use a fresh random probe identifier, synthetic non-secret bytes and four exact
 object keys: one under a non-package probe prefix for conditional-write checks,
 one synthetic suite's `dists/<probe>/InRelease`, one synthetic suite's
 `dists/<probe>/main/binary-amd64/by-hash/SHA256/<digest>`, and one probe object
-under `pool/`. The latter three must match the production cache rules. None
-may overwrite an actual suite, pool object or signed index. Treat every probe
-object as publicly readable. Keep a sanitized ledger of each attempted mutation,
-including its cleanup reserve.
+ending in `.deb` under `pool/`. The latter three must match the production cache
+rules, and none may overwrite an actual suite, pool object or signed index.
+Treat every probe object as publicly readable. Use and record the publisher's
+object metadata:
+`Cache-Control: no-store` and `Content-Type: text/plain` for the pointer;
+`Cache-Control: public, max-age=31536000, immutable` and
+`Content-Type: application/octet-stream` for the By-Hash object; the same cache
+control and `Content-Type: application/vnd.debian.binary-package` for the pool
+object. Disable automatic retries in the probe client and transport so every
+mutating request is charged before it is sent; stop if that cannot be
+established. Keep a sanitized ledger of each attempted mutation, including
+its cleanup reserve.
 
 1. At the S3 origin, race two different bodies to the absent conditional key
-   using `If-None-Match: *`. Require one success, one precondition failure and
-   a read matching the winner; retain its ETag A. Replace that object with
-   different bytes using `If-Match: A`, read its ETag B and require B differs
-   from A. Attempt another replacement with stale `If-Match: A`: require a
-   precondition failure and the B bytes unchanged. Record statuses, ETags and
-   digests. An absent read alone does not settle an in-flight ambiguous write.
+   using `If-None-Match: *`. Require exactly one success and a read matching the
+   winner; retain its ETag A. Replace the object with different bytes using
+   `If-Match: A`, read its ETag B and require B differs from A. Attempt another
+   replacement with stale `If-Match: A`: require a precondition failure and
+   the B bytes unchanged. Race two further different replacements using
+   `If-Match: B`; require exactly one success and a read matching the winner.
+   For each race, the other request must return 412; if it returns a definitive
+   429 instead, wait at least one second after the winner's successful response
+   and charge one follow-up in the same batch with the original condition,
+   requiring 412 and unchanged winner bytes. Do not replay an ambiguous
+   request. Space subsequent stages
+   and cleanup to respect
+   [R2's same-key write limit](https://developers.cloudflare.com/r2/platform/limits/).
+   Record statuses, ETags and digests. An absent read alone does not settle an
+   in-flight ambiguous write.
 2. For each By-Hash and pool probe path, first GET the absent public URL, put
    the object at the origin, and GET the identical public URL without a cache
    buster. Require a 404 followed by 200 and the expected digest. Record
@@ -121,7 +140,8 @@ account, configuration, endpoints, edge locations and time.
 ## Publish and independently read back
 
 After the above checks pass, dispatch the existing R2 APT release workflow on
-`main` once as specifically instructed by the owner. Do not approve the
+`main` once with `mode=publish`, as specifically instructed by the owner. The
+campaign does not include a separate dry-run dispatch. Do not approve the
 Environment. Inspect the prepared revision, target binding, public-key
 fingerprint, suite versions and artifact hashes before the owner approves it.
 Retain the workflow's preparation, observation, publication and verification
@@ -129,6 +149,17 @@ artifacts and sanitized run identity. The job independently observes signed
 `InRelease`, By-Hash indexes and served DEBs for all three suites. Treat a
 failed, partial or ambiguous job as unknown until origin and public state have
 been reconciled; do not automatically rerun or dispatch another release.
+
+Before the workflow artifacts expire, copy the qualified originals and
+sanitized preparation, observation, publication receipt, verification and
+ledger evidence to the owner's designated persistent local archive. Avoid
+overwriting unrelated files, and verify each original's SHA-256 against the
+preparation result after copying.
+Record source revision, run and attempt, suite, package versions and all three
+original digests in a reviewed public repository manifest; retain its immutable
+commit ID as the independent recovery reference. The local archive is a single
+machine copy, not an offsite backup. Losing that machine may lose the originals
+even if the Git manifest survives.
 
 In each disposable suite container, follow the public APT setup with the
 independently announced key and fingerprint through `apt-get update`, but stop

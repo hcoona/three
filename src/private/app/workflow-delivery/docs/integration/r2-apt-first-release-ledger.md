@@ -24,10 +24,12 @@ record its known outcome or safely reconcile it. A crash after charging leaves
 the attempt consumed and its outcome unknown until reconciled, not eligible
 for automatic replay. Failed, partial and ambiguous starts count.
 
-The two concurrent conditional-create requests form one pending batch with two
-unique request IDs and both attempts charged before either is sent. A release
-dispatch is one pending batch with its complete byte and cost reservation;
-the native publisher's internal conditional reconciliation is governed by the
+Each pair of concurrent conditional-create or conditional-replacement requests
+forms one pending batch with two unique request IDs and both attempts charged
+before either is sent. A definitive 429 may be retried once within that batch
+after charging the follow-up; never replay an ambiguous request. A release
+dispatch is one pending batch with its complete byte and cost reservation; the
+native publisher's internal conditional reconciliation is governed by the
 existing release contract, not individual ledger pushes. These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
@@ -42,6 +44,7 @@ evidence before retiring the Wave.
 | Owner-instructed Official release dispatches                   |       0 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       0 |       5 |
 | Retained and reserved bucket bytes                             |       0 | 250 MiB |
+| Retained and reserved local archive bytes                      |       0 | 250 MiB |
 
 The accepted Wave owns the effect scope and ceilings; this table mirrors them
 for accounting. Stop if the table and the accepted Wave differ. The
@@ -60,6 +63,9 @@ would exceed the ceiling. Replace a reservation with confirmed object size
 only after observing the outcome; count an unknown outcome at its full reserved
 size. Release bytes only after deletion or non-creation is confirmed. Record
 the reconciliation and the running byte balance with each dated entry.
+Before copying to the local archive, likewise reserve its maximum retained
+bytes; count a partial or unknown copy at the full reservation and release
+that reservation only after non-creation or deletion is confirmed.
 
 For the Wave's operator-run cost ceiling, account for both incurred and
 committed incremental provider charges, including a conservative bound for
