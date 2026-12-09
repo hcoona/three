@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using WorkflowDelivery.Destinations;
 
@@ -10,7 +11,38 @@ internal static partial class ReleaseChangelog
 {
     internal static string Extract(string markdown, string version, string revision,
         string repositoryPath, bool allowLatestForPrerelease = false,
-        bool matchStableForCommitStampedVersion = false)
+        bool matchStableForCommitStampedVersion = false) =>
+        ExtractCore(markdown, version, revision, repositoryPath, allowLatestForPrerelease,
+            matchStableForCommitStampedVersion, nativeVersionCommit: null);
+
+    // A path-filtered NBGV projection can stamp the last relevant commit instead of HEAD.
+    // Callers obtain this projection from the qualified native tool for the selected revision.
+    internal static string ExtractNbgv(string markdown, string version, string revision,
+        string repositoryPath, bool dryRun, JsonElement projection)
+    {
+        Match stamped = CommitStampedStableVersion().Match(version);
+        string? nativeCommit = dryRun && stamped.Success &&
+            projection.ValueKind == JsonValueKind.Object &&
+            HasNativeString(projection, "SemVer2", version) &&
+            HasNativeString(projection, "GitCommitId", revision) &&
+            HasNativeString(projection, "PrereleaseVersion", "") &&
+            HasNativeString(projection, "BuildMetadataFragment",
+                "+" + stamped.Groups["commit"].Value) &&
+            projection.TryGetProperty("PublicRelease", out JsonElement release) &&
+            release.ValueKind == JsonValueKind.False
+            ? stamped.Groups["commit"].Value : null;
+        return ExtractCore(markdown, version, revision, repositoryPath,
+            allowLatestForPrerelease: false, matchStableForCommitStampedVersion: false,
+            nativeVersionCommit: nativeCommit);
+    }
+
+    private static bool HasNativeString(JsonElement projection, string name, string expected) =>
+        projection.TryGetProperty(name, out JsonElement property) &&
+        property.ValueKind == JsonValueKind.String && property.GetString() == expected;
+
+    private static string ExtractCore(string markdown, string version, string revision,
+        string repositoryPath, bool allowLatestForPrerelease,
+        bool matchStableForCommitStampedVersion, string? nativeVersionCommit)
     {
         if (string.IsNullOrWhiteSpace(version))
             throw new InvalidDataException("Missing release changelog version.");
@@ -22,9 +54,11 @@ internal static partial class ReleaseChangelog
 
         int targetIndex = sections.FindIndex(section =>
             string.Equals(section.Id, version, StringComparison.Ordinal));
-        if (targetIndex < 0 && matchStableForCommitStampedVersion &&
+        if (targetIndex < 0 &&
             CommitStampedStableVersion().Match(version) is { Success: true } stamped &&
-            revision.StartsWith(stamped.Groups["commit"].Value, StringComparison.Ordinal))
+            (matchStableForCommitStampedVersion &&
+                revision.StartsWith(stamped.Groups["commit"].Value, StringComparison.Ordinal) ||
+                nativeVersionCommit == stamped.Groups["commit"].Value))
         {
             // NBGV stamps a stable version with the commit on a non-public ref.
             string stableVersion = stamped.Groups["version"].Value;

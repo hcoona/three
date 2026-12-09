@@ -47,8 +47,8 @@ internal static class PortableArchivePreparation
             throw new InvalidDataException("Missing native informational version.");
         string changelog = unit.ProductDirectory + "/CHANGELOG.md";
         string? notes = await bound.ReadOptionalTextAsync(changelog, token) is { } content
-            ? ReleaseChangelog.Extract(content, version, subject.Revision, changelog,
-                matchStableForCommitStampedVersion: subject.DryRun)
+            ? ReleaseChangelog.ExtractNbgv(content, version, subject.Revision, changelog,
+                subject.DryRun, json.RootElement)
             : null;
         if (subject.Channel == "official" && notes is null)
             throw new InvalidDataException("Official portable preparation requires release notes.");
