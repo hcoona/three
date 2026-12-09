@@ -68,8 +68,8 @@ for when a grant is needed and how it ends.
 
 ### Prepare Cloudflare Worker Deployer and R2 OIDC Broker
 
-- [#2350](https://github.com/hcoona/three/issues/2350) and
-  [#2351](https://github.com/hcoona/three/issues/2351) carry this work.
+- The **work carriers** are [#2350](https://github.com/hcoona/three/issues/2350)
+  and [#2351](https://github.com/hcoona/three/issues/2351).
 - When the owner starts source work, design both applications under
   `src/private/app/`, implement the Broker update path, and verify it locally.
   Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
