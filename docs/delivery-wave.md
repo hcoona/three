@@ -29,6 +29,8 @@ for when a grant is needed and how it ends.
   partial and ambiguous starts count. Restrict probe effects to four synthetic
   object keys, production writes to one version's three suite packages,
   indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
+  Retain up to 250 MiB of qualified originals and sanitized evidence in the
+  owner's private local archive directory designated in `AGENTS.local.md`.
   Limit incremental provider charges for operator-run provisioning, probes,
   publication and verification plus the first month of storage to USD 5.
   Public third-party requests may incur additional uncapped charges; require
@@ -41,7 +43,8 @@ for when a grant is needed and how it ends.
   changes, real DDNS token or updater-driven DNS change, host installation,
   private-key disclosure beyond the designated vault and signing contexts,
   extra release dispatch, or deletion of the repository or production
-  objects. Use disposable WSL containers for client checks. Publish
+  objects. Use the existing `wslc` runtime for disposable client containers;
+  do not install or replace a host container runtime. Publish
   sanitized evidence and retire this entry after the bounded first release and
   cleanup are complete, or stop on the owner's instruction.
 
