@@ -113,7 +113,8 @@ def test_tla_toolchain_pins_immutable_release_with_platform_checksums():
         for rule in renovate["packageRules"]
         if rule.get("matchDepNames") == ["github:tlaplus/tlaplus"]
     )
-    assert guard["allowedVersions"] == r"/^v?\d+\.\d+\.\d+$/"
+    assert guard["matchManagers"] == ["mise"]
+    assert guard["allowedVersions"] == "<1.8.0"
 
 
 def test_jar_discovery_skips_non_zip_shims_and_falls_back_to_mise_where(
