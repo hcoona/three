@@ -24,10 +24,14 @@ for when a grant is needed and how it ends.
   attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
-  GitHub Environment, four required repository variables and scoped R2 sessions.
-  Charge at most 40 provisioning mutation attempts including those variable
-  changes, 16 probe object mutation attempts (reserving four for
-  cleanup), one probe-only cache purge and one Official dispatch; failed,
+  GitHub Environment and four required repository variables. If needed, create
+  at most one Object Read & Write parent R2 credential scoped to this bucket,
+  keep its private material in the designated vault outside the publisher's
+  access, and issue scoped temporary R2 sessions.
+  Charge at most 40 provisioning mutation attempts including parent creation,
+  vault writes and those variable changes; 18 probe object mutation attempts
+  (reserving four for cleanup); one probe-only cache purge; and one Official
+  dispatch. Failed,
   partial and ambiguous starts count. Restrict probe effects to four synthetic
   object keys, production writes to one version's three suite packages,
   indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
