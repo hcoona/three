@@ -10,9 +10,11 @@ for when a grant is needed and how it ends.
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
   [#2299](https://github.com/hcoona/three/issues/2299).
-- **Scope:** Provision the owner's R2 APT target named in the private,
-  gitignored root `AGENTS.local.md`, independently distribute its public
-  signing identity, and verify the first specifically owner-instructed
+- **Scope:** Provision R2 APT resources in the designated Cloudflare account,
+  using the existing Azure session and Key Vault in the private, gitignored root
+  `AGENTS.local.md`; target only the vault's owning tenant and subscription.
+  Independently distribute the APT public signing identity and verify the first
+  specifically owner-instructed
   `cf-ddns-updater` Official release. Before live effects, accept the
   independently reviewed `r2-apt-first-release.md` protocol and its initial
   `r2-apt-first-release-ledger.md` from [#2337](https://github.com/hcoona/three/pull/2337)
@@ -36,9 +38,10 @@ for when a grant is needed and how it ends.
   Public third-party requests may incur additional uncapped charges; require
   explicit owner acceptance before exposing the hostname. Record consumed
   limits and conservative reservations in the protocol's running ledger; stop
-  on unknown balance, trust, target or outcome. Native conditional retry and
-  reconciliation remain permitted inside the one publisher invocation;
-  unresolved outcomes after it ends prohibit any new invocation.
+  on unknown balance, trust, target or outcome. The single dispatch may invoke
+  the native publisher once per needed suite, sequentially; conditional retry
+  and reconciliation remain permitted within each invocation. A failed or
+  unresolved invocation prohibits starting any further suite.
 - **Exclusions and closure:** No other account or hostname, unrelated access
   changes, real DDNS token or updater-driven DNS change, host installation,
   private-key disclosure beyond the designated vault and signing contexts,
