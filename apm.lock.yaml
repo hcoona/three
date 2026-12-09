@@ -1,5 +1,5 @@
 lockfile_version: '4'
-apm_version: 0.39.2
+apm_version: 0.39.4
 manifest_targets:
 - codex
 - copilot
@@ -1173,7 +1173,7 @@ dependencies:
     .agents/skills/code-testing-extensions/extensions/kotlin-examples.md: sha256:7edadb6affff115d9bcb50271ec8f75a52c6b3a406d0ccc6e1671f0aa3454ef5
     .agents/skills/code-testing-extensions/extensions/kotlin.md: sha256:7553070dbf0254c1bb91c293ae8ce4313a68450cf1a451975d9f92d5367eb906
     .agents/skills/code-testing-extensions/extensions/powershell-examples.md: sha256:664d878564d384d578e70a11faebff324d255fb28a6fd2508e72ca36a738c797
-    .agents/skills/code-testing-extensions/extensions/powershell.md: sha256:4c13ad96420bce0a4aadde41197699dbf6beaf880a14b60beba85c92ddeddd69
+    .agents/skills/code-testing-extensions/extensions/powershell.md: sha256:f34c954bf4b5816347767370011abd8c9b1dacf1c614f1d159437f02456d9dc9
     .agents/skills/code-testing-extensions/extensions/python-examples.md: sha256:d142728fb8fcd5e0977e317cf52b14bbaa2efb403d8a3dd341470b1fa2f5f238
     .agents/skills/code-testing-extensions/extensions/python.md: sha256:613cd80d37dadd5237e39eb860aacb0617ad68a75f28a802b835cae63c64c381
     .agents/skills/code-testing-extensions/extensions/ruby-examples.md: sha256:0320df5702892f3057d33f56e384a9b992f104438a32c7141ef61b5a5db544cf
@@ -1182,7 +1182,7 @@ dependencies:
     .agents/skills/code-testing-extensions/extensions/rust.md: sha256:6228a43826eb47112bee333ba34ebbb692770907da235af20296d8938e96ceea
     .agents/skills/code-testing-extensions/extensions/swift.md: sha256:6765fb1f54ffbe34ecd25099ea5c735bae1c2f8f93bb7ac21d3b1fa0821d2adb
     .agents/skills/code-testing-extensions/extensions/typescript-examples.md: sha256:0f95defcae997f2e15d71f379e08e043987f5fb9892a82669505bfdfd3767b16
-    .agents/skills/code-testing-extensions/extensions/typescript.md: sha256:911f87b7659b0141681e52f5f7e3a7850dec6698bea01568782499a49c8fa94c
+    .agents/skills/code-testing-extensions/extensions/typescript.md: sha256:c6662430a1e0f04658d210f0031bd7fcc4de362bb64660a924d4fa5842012dbb
     .agents/skills/code-testing/LICENSE: sha256:cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310
     .agents/skills/code-testing/SKILL.md: sha256:1a6adfcfe2d3be48c7ad2a72b1d1bd09991cfe5f5273708e58c88e84865fb332
     .agents/skills/code-testing/unit-test-generation.prompt.md: sha256:9d5fe6443d540846945061916e35a4d78212f491251cbb80f75432ce300c7adc
@@ -2437,7 +2437,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:4c13ad96420bce0a4aadde41197699dbf6beaf880a14b60beba85c92ddeddd69
+  content_hash: sha256:f34c954bf4b5816347767370011abd8c9b1dacf1c614f1d159437f02456d9dc9
 - kind: project-relative
   target: codex
   value: .agents/skills/code-testing-extensions/extensions/python-examples.md
@@ -2518,7 +2518,7 @@ deployments:
   owners:
   - dotnet/skills/plugins/dotnet-test
   active_owner: dotnet/skills/plugins/dotnet-test
-  content_hash: sha256:911f87b7659b0141681e52f5f7e3a7850dec6698bea01568782499a49c8fa94c
+  content_hash: sha256:c6662430a1e0f04658d210f0031bd7fcc4de362bb64660a924d4fa5842012dbb
 - kind: project-relative
   target: codex
   value: .agents/skills/code-testing/LICENSE
