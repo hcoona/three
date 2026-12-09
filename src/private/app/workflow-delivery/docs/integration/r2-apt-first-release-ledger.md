@@ -77,5 +77,4 @@ free allowance. Reserve the upper bound before each operation, then reconcile
 it without counting the same charge twice. Include one month's storage for
 retained objects. If an operation's maximum cost cannot be bounded or the
 balance is unknown, stop instead of treating a forecast as an actual charge.
-Third-party public traffic is not covered by this ceiling and needs the owner's
-explicit acceptance before the hostname is exposed.
+Third-party public traffic is not covered by this ceiling.
