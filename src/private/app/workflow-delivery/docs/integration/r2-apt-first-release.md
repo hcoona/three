@@ -3,7 +3,7 @@
 This protocol covers the first `cf-ddns-updater` release to the dedicated R2
 APT repository in [#1841](https://github.com/hcoona/three/issues/1841) and the
 live R2 assumptions in [#2299](https://github.com/hcoona/three/issues/2299).
-It is a procedure, not an effect or release grant. Before the first external,
+It is a procedure, not an effect or release grant. Before the first covered external,
 credentialed or persistent effect, an applicable
 [Delivery Wave](../../../../../../docs/delivery-wave.md) entry and this
 independently reviewed protocol must both be accepted on `main`. The owner must
@@ -15,8 +15,8 @@ release and trust contracts.
 
 Use only the Cloudflare account and Azure session and Key Vault identified in
 the private, gitignored root `AGENTS.local.md`, a new repository-only R2
-bucket, `https://apt.shuaizhang.cc/`, the owner's designated Azure Key Vault,
-and the repository's protected R2 APT Environment. Confirm the account, zone,
+bucket, `https://apt.shuaizhang.cc/`, and the repository's protected R2 APT
+Environment. Confirm the account, zone,
 vault and existing resources before changing them. Do not replace a pre-existing
 hostname, bucket, secret, identity, cache rule or client configuration. Stop
 and report an unexpected conflict or a missing capability. Secret names and
@@ -41,8 +41,10 @@ outcomes in the retained evidence; never record credential values or raw
 private diagnostics. Reserve and reconcile cumulative incremental charges
 against the Wave ceiling, including incurred and committed usage and a
 conservative bound for unbilled or in-flight operations. Stop if the cost or
-balance cannot be bounded. Reconcile any ambiguous effect before considering
-another request.
+balance cannot be bounded. Reconcile an ambiguous administrative or probe
+effect before any new independent mutation. The publisher's internal
+conditional reconciliation remains within its single authorized invocation;
+after it ends, reconcile an ambiguous outcome before any new invocation.
 
 ## Provision and establish trust
 
@@ -59,8 +61,11 @@ another request.
    verifies. Destroy temporary secret material after use.
 3. Publish the public key and full fingerprint through the owner-controlled
    source repository, independently of the R2 endpoint. The public guide must
-   identify both before use. Configure the matching reviewed public key,
-   fingerprint and target binding as repository variables. Use an Azure OIDC
+   identify both before use. Configure the matching reviewed public key and
+   fingerprint as repository variables `APT_SIGNING_PUBLIC_KEY` and
+   `APT_SIGNING_FINGERPRINT`, and the target as `APT_R2_ACCOUNT_ID` and
+   `APT_R2_BUCKET`. The workflow derives its target binding from those last
+   two variables. Use an Azure OIDC
    identity restricted to the protected GitHub Environment and secret reads;
    configure that Environment for `main` and owner approval. Confirm that its
    secret access does not extend to unrelated vault secrets.
@@ -94,10 +99,12 @@ including its cleanup reserve.
    the object at the origin, and GET the identical public URL without a cache
    buster. Require a 404 followed by 200 and the expected digest. Record
    response times, statuses, cache headers and observed edge when available.
-3. Put the synthetic release pointer, GET it publicly, overwrite it at the
-   origin with different bytes and immediately GET the same public URL. Require
-   the new digest. Repeat public reads sufficiently to record the observed
-   cache behavior without claiming coverage of every edge location.
+3. GET the absent synthetic release pointer and require 404. Put it at the
+   origin, then GET the identical public URL without a cache buster and require
+   200 and the expected digest. Overwrite it at the origin with different bytes
+   and immediately GET the same public URL; require the new digest. Repeat
+   public reads sufficiently to record the observed cache behavior without
+   claiming coverage of every edge location.
 4. On success, known failure or interruption, stop new probes and resolve any
    in-flight writes before cleanup. With known outcomes and reserved budget,
    delete only this run's known created probe keys and purge only their exact
@@ -124,10 +131,12 @@ failed, partial or ambiguous job as unknown until origin and public state have
 been reconciled; do not automatically rerun or dispatch another release.
 
 In each disposable suite container, follow the public APT setup with the
-independently announced key and fingerprint, perform `apt-get update`, and
-download the exact published `cf-ddns-updater` version with `apt-get download`.
-Compare the DEB's SHA-256 with the qualified original and install that exact
-version from the same signed source. Check the installed binary, package
+independently announced key and fingerprint through `apt-get update`, but stop
+before the guide's `apt-get install cf-ddns-updater` command. Confirm the
+candidate comes from the new source, then download the exact published version
+with `apt-get download`. Compare the DEB's SHA-256 with the qualified original
+and install that exact version from the same signed source. Check the installed
+binary, package
 version, service identity and unit files; verify the timer is not enabled by
 first install. With an empty environment, a direct invocation must fail for a
 missing API token. Capture sanitized command results, image identity, APT

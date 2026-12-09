@@ -3,11 +3,35 @@
 This is the initial, unconsumed ledger for the
 [first-release protocol](r2-apt-first-release.md). It grants no effects. Start
 only after the applicable Delivery Wave and reviewed protocol are accepted on
-`main`. Before each bounded effect, durably charge its start here, including
-failed, partial and ambiguous attempts. Retain sanitized outcomes and the
-finished ledger with the evidence. If the remaining balance cannot be
-established, stop. Do not put private identifiers, credential values, private
-paths or raw sensitive diagnostics in this record.
+`main`. The running ledger is the copy on the repository branch
+`operations/r2-apt-first-release-ledger`, not the initial zero values on
+`main`. After both prerequisites are accepted, initialize that branch from
+`main` only if it does not already exist, and record its initial commit and
+branch link in the description of [#2337](https://github.com/hcoona/three/pull/2337)
+before any effect. Never delete or rewrite the branch. Every session fetches
+and reads its latest remote state and the initialization marker before
+spending; a missing, inaccessible, unexpectedly reverted or divergent running
+branch after initialization means the balance is unknown and work must stop.
+Do not put private identifiers, credential values, private paths or raw
+sensitive diagnostics in this record.
+
+Before each bounded effect, charge its start as a unique `pending` operation,
+commit the sanitized entry and push the branch by fast-forward; start the
+effect only after the remote acknowledges that commit. Never force-push. A
+concurrent non-fast-forward failure stops the session before its effect. No
+new independent mutation may start while any operation is pending; first
+record its known outcome or safely reconcile it. A crash after charging leaves
+the attempt consumed and its outcome unknown until reconciled, not eligible
+for automatic replay. Failed, partial and ambiguous starts count.
+
+The two concurrent conditional-create requests form one pending batch with two
+unique request IDs and both attempts charged before either is sent. A release
+dispatch is one pending batch with its complete byte and cost reservation;
+the native publisher's internal conditional reconciliation is governed by the
+existing release contract, not individual ledger pushes. These records do not
+make Git and an external effect atomic or guarantee exactly-once execution.
+Retain the finished branch and incorporate its sanitized ledger with the
+evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
@@ -16,14 +40,16 @@ paths or raw sensitive diagnostics in this record.
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
-| Incremental first-month provider charges and reservations, USD |       0 |       5 |
+| Operator-run charges and first-month storage reservations, USD |       0 |       5 |
 | Retained and reserved bucket bytes                             |       0 | 250 MiB |
 
-The effect scope, resource-count ceilings, maximum retained bytes and exact
-retry, stop and cleanup boundaries are in the accepted Wave. A spent dispatch
-cannot be recovered by rerunning the job or issuing another dispatch. Append
-sanitized dated entries with the operation class and outcome as work proceeds;
-if an outcome remains unknown, say so without assuming it failed.
+The accepted Wave owns the effect scope and ceilings; this table mirrors them
+for accounting. Stop if the table and the accepted Wave differ. The
+[protocol](r2-apt-first-release.md) specifies retry, stop and cleanup
+procedures. A spent dispatch cannot be recovered by rerunning the job or
+issuing another dispatch. Append sanitized dated entries with the operation
+class and outcome as work proceeds; if an outcome remains unknown, say so
+without assuming it failed.
 
 Before any upload, inventory confirmed retained bytes and reserve a conservative
 upper bound for every object that the operation may add, including a partial or
@@ -35,11 +61,13 @@ only after observing the outcome; count an unknown outcome at its full reserved
 size. Release bytes only after deletion or non-creation is confirmed. Record
 the reconciliation and the running byte balance with each dated entry.
 
-For charges, account for both incurred and committed incremental provider
-charges, including a conservative bound for unbilled or in-flight usage. Use
-the greater of available metered billing and a conservative estimate at current
-provider list prices without assuming a free allowance. Reserve the upper bound
-before each operation, then reconcile it without counting the same charge
-twice. Include one month's storage for retained objects. If an operation's
-maximum cost cannot be bounded, usage is unavailable or the balance is unknown,
-stop instead of treating a forecast as an actual charge.
+For the Wave's operator-run cost ceiling, account for both incurred and
+committed incremental provider charges, including a conservative bound for
+unbilled or in-flight usage. Use the greater of attributable metered billing
+and a conservative estimate at current provider list prices without assuming a
+free allowance. Reserve the upper bound before each operation, then reconcile
+it without counting the same charge twice. Include one month's storage for
+retained objects. If an operation's maximum cost cannot be bounded or the
+balance is unknown, stop instead of treating a forecast as an actual charge.
+Third-party public traffic is not covered by this ceiling and needs the owner's
+explicit acceptance before the hostname is exposed.
