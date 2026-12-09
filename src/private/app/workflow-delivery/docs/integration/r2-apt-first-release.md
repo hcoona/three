@@ -1,0 +1,156 @@
+# First R2 APT release: operation and evidence protocol
+
+This protocol covers the first `cf-ddns-updater` release to the dedicated R2
+APT repository in [#1841](https://github.com/hcoona/three/issues/1841) and the
+live R2 assumptions in [#2299](https://github.com/hcoona/three/issues/2299).
+It is a procedure, not an effect or release grant. Before the first external,
+credentialed or persistent effect, an applicable
+[Delivery Wave](../../../../../../docs/delivery-wave.md) entry and this
+independently reviewed protocol must both be accepted on `main`. The owner must
+instruct the specific release dispatch and approve its protected Environment;
+an agent must not approve it. The [integration plan](r2-apt-plan.md) owns the
+release and trust contracts.
+
+## Scope and starting state
+
+Use only the Cloudflare account and Azure session and Key Vault identified in
+the private, gitignored root `AGENTS.local.md`, a new repository-only R2
+bucket, `https://apt.shuaizhang.cc/`, the owner's designated Azure Key Vault,
+and the repository's protected R2 APT Environment. Confirm the account, zone,
+vault and existing resources before changing them. Do not replace a pre-existing
+hostname, bucket, secret, identity, cache rule or client configuration. Stop
+and report an unexpected conflict or a missing capability. Secret names and
+the exact Environment inputs are specified by the integration plan; private
+account identifiers, vault names, credentials and local paths do not belong in
+public evidence.
+
+The first upstream version must be stable and newer than `1.1.0`. Record the
+exact `main` revision and three prepared Debian versions and SHA-256 digests.
+The intended client checks use separate disposable `amd64` containers for
+Debian 13, Ubuntu 24.04 and Ubuntu 26.04 through the available WSL container
+runtime. They do not modify the owner's daily WSL distribution, use a real
+Cloudflare DNS token, or enable a host timer. Record each image's digest and
+tool version; a container that does not boot systemd cannot establish runtime
+systemd behavior.
+
+Before starting, establish the [consumption ledger](r2-apt-first-release-ledger.md), charge a
+start before issuing an effect, and retain partial, failed, ambiguous and
+cleanup attempts. Stop if the remaining budget or outcome is unknown. Record
+the planned scope, non-secret request identities, timestamps and sanitized
+outcomes in the retained evidence; never record credential values or raw
+private diagnostics. Reserve and reconcile cumulative incremental charges
+against the Wave ceiling, including incurred and committed usage and a
+conservative bound for unbilled or in-flight operations. Stop if the cost or
+balance cannot be bounded. Reconcile any ambiguous effect before considering
+another request.
+
+## Provision and establish trust
+
+1. Create the dedicated bucket and attach the designated custom domain. Set
+   rules restricted to that hostname and the publisher paths: serve
+   `dists/*/InRelease` fresh; permit caching successful immutable By-Hash and
+   pool objects; and give their 404 responses zero cache TTL. Do not change
+   other hostnames or replace unrelated rules. Record the observed settings.
+2. Generate one dedicated passphrase-protected OpenPGP signing identity and
+   a revocation certificate in a private temporary GnuPG home. Store the
+   exported private key, passphrase and revocation certificate in the owner's
+   Key Vault; never place them in source, artifacts, shell traces or logs.
+   Verify the downloaded key signs and the separately exported public key
+   verifies. Destroy temporary secret material after use.
+3. Publish the public key and full fingerprint through the owner-controlled
+   source repository, independently of the R2 endpoint. The public guide must
+   identify both before use. Configure the matching reviewed public key,
+   fingerprint and target binding as repository variables. Use an Azure OIDC
+   identity restricted to the protected GitHub Environment and secret reads;
+   configure that Environment for `main` and owner approval. Confirm that its
+   secret access does not extend to unrelated vault secrets.
+4. Keep the parent R2 credential outside GitHub Actions. Issue only the
+   bucket-scoped temporary read/write session needed for the protected job,
+   with a lifetime covering approval and its 70-minute job. Verify scope and
+   expiry before dispatch; do not infer scope from a session token's presence.
+   Use a separate short-lived, scoped session for the probe below. The
+   [provider's temporary credential documentation](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
+   describes the session boundary.
+
+## Live R2 and public cache probe
+
+Use a fresh random probe identifier, synthetic non-secret bytes and four exact
+object keys: one under a non-package probe prefix for conditional-write checks,
+one synthetic suite's `dists/<probe>/InRelease`, one synthetic suite's
+`dists/<probe>/main/binary-amd64/by-hash/SHA256/<digest>`, and one probe object
+under `pool/`. The latter three must match the production cache rules. None
+may overwrite an actual suite, pool object or signed index. Treat every probe
+object as publicly readable. Keep a sanitized ledger of each attempted mutation,
+including its cleanup reserve.
+
+1. At the S3 origin, race two different bodies to the absent conditional key
+   using `If-None-Match: *`. Require one success, one precondition failure and
+   a read matching the winner; retain its ETag A. Replace that object with
+   different bytes using `If-Match: A`, read its ETag B and require B differs
+   from A. Attempt another replacement with stale `If-Match: A`: require a
+   precondition failure and the B bytes unchanged. Record statuses, ETags and
+   digests. An absent read alone does not settle an in-flight ambiguous write.
+2. For each By-Hash and pool probe path, first GET the absent public URL, put
+   the object at the origin, and GET the identical public URL without a cache
+   buster. Require a 404 followed by 200 and the expected digest. Record
+   response times, statuses, cache headers and observed edge when available.
+3. Put the synthetic release pointer, GET it publicly, overwrite it at the
+   origin with different bytes and immediately GET the same public URL. Require
+   the new digest. Repeat public reads sufficiently to record the observed
+   cache behavior without claiming coverage of every edge location.
+4. On success, known failure or interruption, stop new probes and resolve any
+   in-flight writes before cleanup. With known outcomes and reserved budget,
+   delete only this run's known created probe keys and purge only their exact
+   public URLs if cached. Charge and record each attempt and classify each key
+   and URL as cleaned, retained or unknown. If a write outcome cannot be
+   resolved or cleanup budget is insufficient, leave the affected object in
+   place, record the uncertainty and stop. Do not guess or delete package
+   objects, release pointers, the bucket or unrelated cache entries.
+
+The [R2 consistency and caching documentation](https://developers.cloudflare.com/r2/reference/consistency/)
+is the provider contract; this bounded run is evidence only for the observed
+account, configuration, endpoints, edge locations and time.
+
+## Publish and independently read back
+
+After the above checks pass, dispatch the existing R2 APT release workflow on
+`main` once as specifically instructed by the owner. Do not approve the
+Environment. Inspect the prepared revision, target binding, public-key
+fingerprint, suite versions and artifact hashes before the owner approves it.
+Retain the workflow's preparation, observation, publication and verification
+artifacts and sanitized run identity. The job independently observes signed
+`InRelease`, By-Hash indexes and served DEBs for all three suites. Treat a
+failed, partial or ambiguous job as unknown until origin and public state have
+been reconciled; do not automatically rerun or dispatch another release.
+
+In each disposable suite container, follow the public APT setup with the
+independently announced key and fingerprint, perform `apt-get update`, and
+download the exact published `cf-ddns-updater` version with `apt-get download`.
+Compare the DEB's SHA-256 with the qualified original and install that exact
+version from the same signed source. Check the installed binary, package
+version, service identity and unit files; verify the timer is not enabled by
+first install. With an empty environment, a direct invocation must fail for a
+missing API token. Capture sanitized command results, image identity, APT
+version and relevant unit status; remove the disposable containers afterward.
+Only assert live systemd behavior when systemd is actually PID 1 in the tested
+guest. This first-install check does not satisfy the multi-guest, configured
+timer, upgrade, migration and removal acceptance in
+[#2220](https://github.com/hcoona/three/issues/2220).
+
+## Stop, retention and key recovery
+
+Stop on authorization, scope, trust, budget, cache, signature, target, package
+digest or cleanup uncertainty. Preserve sanitized evidence and the consumption
+ledger, state which suites were published, and leave existing release objects
+untouched. Never interpret an unreadable repository as an empty one.
+
+Monitor signing-key expiry. Before planned rotation, independently distribute
+and verify the successor key and announce its full fingerprint. A separately
+authorized operator can verify the old signed release, preserve its release
+body and immutable indexes, sign it with the successor, and use a conditional
+origin write against the observed ETag before verifying all public suites.
+If the key is lost or compromised, stop publishing and treat the old signature
+as untrusted; independently establish package provenance from retained
+qualified originals before a separately authorized recovery or new repository.
+Do not rely on a key downloaded from the affected repository to authenticate
+itself. Rotation and recovery effects are not authorized by this protocol.
