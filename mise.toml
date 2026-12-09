@@ -26,7 +26,7 @@ ruby = "4.0.10"
 
 # Package Managers
 pnpm = "12.26.0"
-uv = "0.13.10"
+uv = "0.13.13"
 
 # Git Commit Hook Manager
 "aqua:jdx/hk" = "2.15.0"
