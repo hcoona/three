@@ -10,9 +10,10 @@ for when a grant is needed and how it ends.
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
   [#2299](https://github.com/hcoona/three/issues/2299).
-- **Scope:** Provision R2 APT resources in the designated Cloudflare account,
-  using the existing Azure session and Key Vault in the private, gitignored root
-  `AGENTS.local.md`; target only the vault's owning tenant and subscription.
+- **Scope:** Provision R2 APT resources in the existing Cloudflare account,
+  using the existing Azure session and Key Vault; all three are designated in
+  the private, gitignored root `AGENTS.local.md`. Target only the vault's
+  owning tenant and subscription.
   Independently distribute the APT public signing identity and verify the first
   specifically owner-instructed
   `cf-ddns-updater` Official release. Before live effects, accept the
