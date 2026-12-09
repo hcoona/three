@@ -40,7 +40,7 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       0 |      40 |
-| Probe object mutation attempts, including cleanup              |       0 |      16 |
+| Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |

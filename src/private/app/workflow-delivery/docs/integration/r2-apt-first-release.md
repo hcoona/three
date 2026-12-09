@@ -72,11 +72,20 @@ ambiguous invocation stops subsequent suites.
    identity restricted to the protected GitHub Environment and secret reads;
    configure that Environment for `main` and owner approval. Confirm that its
    secret access does not extend to unrelated vault secrets.
-4. Keep the parent R2 credential outside GitHub Actions. Issue only the
-   bucket-scoped temporary read/write session needed for the protected job,
-   with a lifetime covering approval and its 70-minute job. Verify scope and
-   expiry before dispatch; do not infer scope from a session token's presence.
-   Use a separate short-lived, scoped session for the probe below. The
+4. Verify an existing parent R2 credential is scoped to the repository bucket,
+   or create at most one bucket-scoped Object Read & Write parent if needed.
+   Store its private material in separate secrets in the designated vault,
+   outside GitHub Actions and inaccessible to the publisher identity. Locally
+   sign an action-scoped temporary session for the protected job with only
+   required reads and writes and no deletion; its lifetime must cover approval
+   and the 70-minute job. Verify its bucket, expiry, action and path claims:
+   they must include the production paths and the pool probe key but exclude
+   `DeleteObject` and `DeleteObjects`. Locally sign a separate short-lived
+   probe session scoped to the four synthetic keys. During the probe, charge
+   and send one publisher-session delete against the existing pool probe key
+   and require the provider's `AccessDenied` error. Verify authorized GETs of
+   that exact key before and after the denied delete; stop if scope, expiry or
+   the positive controls cannot be established. The
    [provider's temporary credential documentation](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
    describes the session boundary.
 
@@ -119,6 +128,13 @@ its cleanup reserve.
    the object at the origin, and GET the identical public URL without a cache
    buster. Require a 404 followed by 200 and the expected digest. Record
    response times, statuses, cache headers and observed edge when available.
+   GET the existing pool probe through the publisher session as a positive
+   control and require the expected digest. After waiting at least one second
+   from its successful creation, attempt the charged delete on that synthetic
+   key and require `AccessDenied`; GET it again through the same
+   session and require the same digest. If deletion unexpectedly succeeds,
+   record that probe key as deleted, do not delete it again, and stop new probes;
+   clean other known keys as described below. Never test a production key.
 3. GET the absent synthetic release pointer and require 404. Put it at the
    origin, then GET the identical public URL without a cache buster and require
    200 and the expected digest. Overwrite it at the origin with different bytes
@@ -195,3 +211,9 @@ as untrusted; independently establish package provenance from retained
 qualified originals before a separately authorized recovery or new repository.
 Do not rely on a key downloaded from the affected repository to authenticate
 itself. Rotation and recovery effects are not authorized by this protocol.
+
+If the R2 parent credential is lost, exposed, or its creation or vault write is
+ambiguous, stop issuing sessions and publishing. Do not create a second parent
+or assume the original secret can be recovered from Cloudflare. Revocation,
+replacement and resumption require separate authorization and accounting;
+revocation invalidates derived sessions but does not undo published objects.
