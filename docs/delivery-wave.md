@@ -6,7 +6,7 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Provision and verify the first R2 APT release
+### Provision and verify the first R2 APT release with a credential broker
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
   [#2299](https://github.com/hcoona/three/issues/2299).
@@ -15,20 +15,30 @@ for when a grant is needed and how it ends.
   the private, gitignored root `AGENTS.local.md`. Target only the vault's
   owning tenant and subscription.
   Independently distribute the APT public signing identity and verify the first
-  specifically owner-instructed
-  `cf-ddns-updater` Official release. Before live effects, accept the
-  independently reviewed `r2-apt-first-release.md` protocol and its initial
-  `r2-apt-first-release-ledger.md` from [#2337](https://github.com/hcoona/three/pull/2337)
-  on `main`. The owner retains protected-Environment approval and each
-  release-dispatch decision.
+  specifically owner-instructed `cf-ddns-updater` Official release. Design,
+  implement and locally verify an Azure-hosted issuance service that replaces
+  manually supplied R2 sessions in the protected publisher job. Before live
+  effects, accept an independently reviewed first-release protocol updated for
+  the broker and its initial consumption ledger on `main`. Preserve any
+  previously charged effects in the running ledger. The owner retains
+  protected-Environment approval and each release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
   attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
-  GitHub Environment and four required repository variables. If needed, create
-  at most one Object Read & Write parent R2 credential scoped to this bucket,
-  keep its private material in the designated vault outside the publisher's
-  access, and issue scoped temporary R2 sessions.
+  GitHub Environment and the required non-secret variables. Create at most one
+  Azure on-demand broker with provider-managed HTTPS, its managed identity and
+  the minimum hosting, deployment and identity resources in the designated
+  subscription. Authorize only the protected publisher identity to invoke it;
+  limit its vault access to the R2 parent secrets. If needed, create at most one
+  Object Read & Write parent R2 credential scoped to this bucket and keep its
+  private material in the designated vault outside the publisher's access. The
+  broker issues only short-lived sessions scoped to the repository bucket and
+  the publisher's required reads and writes, excluding deletion. The publisher
+  obtains each session after Environment approval without storing R2 secrets in
+  GitHub. A separate operator-issued probe session may access only the four
+  synthetic keys, including their cleanup; do not supply it to the publisher.
+  Never expose the parent credential to GitHub Actions.
   Charge at most 40 provisioning mutation attempts including parent creation,
   vault writes and those variable changes; 18 probe object mutation attempts
   (reserving four for cleanup); one probe-only cache purge; and one Official
@@ -39,7 +49,8 @@ for when a grant is needed and how it ends.
   Retain up to 250 MiB of qualified originals and sanitized evidence in the
   owner's private local archive directory designated in `AGENTS.local.md`.
   Limit incremental provider charges for operator-run provisioning, probes,
-  publication and verification plus the first month of storage to USD 5.
+  publication and verification plus the first month of storage and on-demand
+  broker hosting to USD 5.
   Public third-party requests may incur additional charges outside that ceiling.
   Record consumed
   limits and conservative reservations in the protocol's running ledger; stop
@@ -47,9 +58,9 @@ for when a grant is needed and how it ends.
   the native publisher once per needed suite, sequentially; conditional retry
   and reconciliation remain permitted within each invocation. A failed or
   unresolved invocation prohibits starting any further suite.
-- **Exclusions and closure:** No other account or hostname, unrelated access
-  changes, real DDNS token or updater-driven DNS change, host installation,
-  private-key disclosure beyond the designated vault and signing contexts,
+- **Exclusions and closure:** No other Cloudflare account or APT hostname,
+  unrelated access changes, real DDNS token or updater-driven DNS change, host
+  installation, private-key disclosure beyond the designated vault and signing contexts,
   extra release dispatch, or deletion of the repository or production
   objects. Use the existing `wslc` runtime for disposable client containers;
   do not install or replace a host container runtime. Publish
