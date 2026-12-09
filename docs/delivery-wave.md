@@ -6,6 +6,56 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Provision and verify the first R2 APT release
+
+- **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
+  [#2299](https://github.com/hcoona/three/issues/2299).
+- **Scope:** Provision R2 APT resources in the existing Cloudflare account,
+  using the existing Azure session and Key Vault; all three are designated in
+  the private, gitignored root `AGENTS.local.md`. Target only the vault's
+  owning tenant and subscription.
+  Independently distribute the APT public signing identity and verify the first
+  specifically owner-instructed
+  `cf-ddns-updater` Official release. Before live effects, accept the
+  independently reviewed `r2-apt-first-release.md` protocol and its initial
+  `r2-apt-first-release-ledger.md` from [#2337](https://github.com/hcoona/three/pull/2337)
+  on `main`. The owner retains protected-Environment approval and each
+  release-dispatch decision.
+- **Permitted effects and ceilings:** Create at most one dedicated bucket,
+  attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
+  dedicated signing identity and one Azure federated publisher identity, store
+  signing material in the designated Key Vault, and configure one protected
+  GitHub Environment and four required repository variables. If needed, create
+  at most one Object Read & Write parent R2 credential scoped to this bucket,
+  keep its private material in the designated vault outside the publisher's
+  access, and issue scoped temporary R2 sessions.
+  Charge at most 40 provisioning mutation attempts including parent creation,
+  vault writes and those variable changes; 18 probe object mutation attempts
+  (reserving four for cleanup); one probe-only cache purge; and one Official
+  dispatch. Failed,
+  partial and ambiguous starts count. Restrict probe effects to four synthetic
+  object keys, production writes to one version's three suite packages,
+  indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
+  Retain up to 250 MiB of qualified originals and sanitized evidence in the
+  owner's private local archive directory designated in `AGENTS.local.md`.
+  Limit incremental provider charges for operator-run provisioning, probes,
+  publication and verification plus the first month of storage to USD 5.
+  Public third-party requests may incur additional charges outside that ceiling.
+  Record consumed
+  limits and conservative reservations in the protocol's running ledger; stop
+  on unknown balance, trust, target or outcome. The single dispatch may invoke
+  the native publisher once per needed suite, sequentially; conditional retry
+  and reconciliation remain permitted within each invocation. A failed or
+  unresolved invocation prohibits starting any further suite.
+- **Exclusions and closure:** No other account or hostname, unrelated access
+  changes, real DDNS token or updater-driven DNS change, host installation,
+  private-key disclosure beyond the designated vault and signing contexts,
+  extra release dispatch, or deletion of the repository or production
+  objects. Use the existing `wslc` runtime for disposable client containers;
+  do not install or replace a host container runtime. Publish
+  sanitized evidence and retire this entry after the bounded first release and
+  cleanup are complete, or stop on the owner's instruction.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
