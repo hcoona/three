@@ -89,10 +89,13 @@ for when a grant is needed and how it ends.
   rerun. Permit operator recovery of those resources without fencing
   independent in-flight requests.
 - **Bounds:** At most 30 Cloudflare mutation attempts and 10 GitHub settings
-  mutation attempts; failed and ambiguous attempts count. Incremental provider
-  charges for this work and the first month of these Workers are capped at
-  USD 5. Keep credentials and bearer tokens out of evidence. Stop on unknown
-  target, authority, remaining allowance or ambiguous effect until reconciled.
+  mutation attempts; failed and ambiguous attempts count. Use Workers Free
+  without plan upgrades or new separately billed products. Account for existing
+  workloads and the new Workers' traffic against the shared request allowance;
+  stop if headroom is unknown or insufficient or existing workloads are
+  threatened, or before an action expected to incur incremental charges. Keep
+  credentials and bearer tokens out of evidence. Stop on unknown target,
+  authority, remaining allowance or ambiguous effect until reconciled.
 - **Exclusions and closure:** No credential-exchange implementation or R2
   credential issuance, APT integration, release dispatch, unrelated resources
   or access changes, or deletion of pre-existing resources. This grant does
