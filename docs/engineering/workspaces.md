@@ -141,8 +141,23 @@ exceptions; the referenced build files own their values.
 The repository's [framework profile](../../eng/dotnet-frameworks/mise.toml)
 and lock install the existing controller and consumer frameworks alongside the
 native SDK, in the same `DOTNET_ROOT`. The provider SDK is installation-only:
-root `global.json` still selects the compiler and native MSBuild. Prepare these
-frameworks before local .NET checks or tool restoration:
+root `global.json` still selects the compiler and native MSBuild. Repository
+setup requires shared .NET installs.
+
+Before selecting shared mode or installing, ensure `DOTNET_ROOT` does not point
+inside a version-specific isolated SDK installation. Unset it to use mise's
+default shared root, or set `dotnet.dotnet_root` to a separate shared directory.
+Otherwise mise can remove the SDK directory while creating its tracking link. If
+a global mise configuration enables isolated installs, select shared mode for
+the repository setup session by setting `MISE_DOTNET_ISOLATED=false`. Mise does
+not move existing SDKs when the isolation setting changes; after selecting a safe
+shared root, reinstall the selected versions if they remain isolated:
+
+```bash
+mise install --monorepo --locked --force --jobs 1 dotnet
+```
+
+Prepare the frameworks before local .NET checks or tool restoration:
 
 ```bash
 mise run bootstrap:dotnet-frameworks

@@ -80,7 +80,9 @@ Toolchain versions are managed with [MISE](https://mise.jdx.dev/)
 ([`mise.toml`](mise.toml) and `mise.lock`), and Git hooks plus CI source
 conformance use [HK](https://hk.jdx.dev/) (`hk.pkl`).
 
-Install the locked tools, required .NET frameworks, and Git hooks from the
+Before selecting shared .NET installs or installing, ensure `DOTNET_ROOT` does
+not point inside an isolated SDK installation, as described in [.NET setup](docs/engineering/workspaces.md#net).
+Then install the locked tools, required .NET frameworks, and Git hooks from the
 repository root:
 
 ```bash

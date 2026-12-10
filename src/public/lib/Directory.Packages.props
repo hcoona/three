@@ -15,7 +15,7 @@
     <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="[6.1.2,)" />
     <PackageVersion Include="System.Runtime.Serialization.Formatters" Version="[9.0.0,)" />
     <PackageVersion Include="System.Text.RegularExpressions" Version="[4.3.1,)" />
-    <PackageVersion Update="System.Text.Json" Version="[10.0.14,)" />
+    <PackageVersion Update="System.Text.Json" Version="[10.0.16,)" />
     <PackageVersion Include="System.ValueTuple" Version="[4.4.0,)" />
     <PackageVersion Include="xunit.abstractions" Version="[2.0.1,)" />
     <PackageVersion Include="xunit.v3.extensibility.core" Version="[1.0.0,)" />
