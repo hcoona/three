@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using WorkflowDelivery.CI;
 using WorkflowDelivery.Repository;
 using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 
@@ -11,6 +12,7 @@ public sealed class NodeRepositoryReaderTests(TestContext context)
     private static readonly JsonSerializerOptions NativeJsonOptions = new()
     { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
     private const string Project = "src/private/app/im-acp-gateway/poc/telegram-bot-verifier";
+    private const string Worker = "src/private/app/cloudflare-worker-deployer";
     private static readonly string[] SetupInputs =
         ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "mise.toml", "mise.lock"];
 
@@ -89,6 +91,96 @@ public sealed class NodeRepositoryReaderTests(TestContext context)
             context.CancellationToken);
         var reader = new NodeRepositoryReader(checkout, (arguments, token) =>
             NativeAnswer(repo.Directory, "src/unknown", arguments, token));
+
+        InvalidDataException error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            reader.ReadAsync(context.CancellationToken));
+
+        Assert.Contains("Unresolved Node script input scope: src/unknown", error.Message);
+    }
+
+    [TestMethod]
+    public async Task ReadBindsWorkerInputsToTheDeployerAndSelectsTheirConsumer()
+    {
+        string[] workerInputs =
+        [
+            Worker + "/src/index.js",
+            "src/private/app/r2-oidc-broker/package.json",
+            "src/private/app/r2-oidc-broker/src/index.js",
+            "src/private/app/r2-oidc-broker/src/nested/module.js",
+            "tests/private/app/cloudflare-worker-deployer/deployment.test.mjs",
+            "tests/private/app/cloudflare-worker-deployer/nested/candidate.json",
+        ];
+        string[] unrelatedInputs =
+        [
+            "src/private/app/r2-oidc-broker/README.md",
+            "src/private/app/r2-oidc-broker/src-other/index.js",
+            "tests/private/app/cloudflare-worker-deployer-other/example.test.mjs",
+        ];
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        foreach (string path in SetupInputs)
+            await repo.SetAsync(path);
+        foreach (string path in new[] { Worker + "/package.json", Project + "/package.json" })
+            await repo.SetAsync(path, "{}");
+        foreach (string path in workerInputs.Concat(unrelatedInputs))
+            await repo.SetAsync(path, "example");
+        string commit = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", commit);
+        GitRevision revision = await new GitReader(repo.Directory).ReadAsync(commit,
+            context.CancellationToken);
+        GitMaterialization checkout = await GitMaterialization.BindAsync(repo.Directory, revision,
+            context.CancellationToken);
+        var reader = new NodeRepositoryReader(checkout, (arguments, token) =>
+            NativeAnswer(repo.Directory, [Worker, Project], arguments, token));
+
+        NodeRevisionInputs inputs = await reader.ReadAsync(context.CancellationToken);
+        RepositoryFacts facts = NodeFactsAssembler.Assemble(inputs);
+
+        foreach (string path in workerInputs)
+        {
+            Dictionary<string, HashSet<SelectionReason>> selected = ImpactPlanner.SelectProjects(
+                new(facts, facts, [path], false));
+            Assert.AreEqual(Worker, Assert.ContainsSingle(selected.Keys), path);
+            Assert.Contains(new SelectionReason(path, commit, Worker), selected[Worker], path);
+            if (!path.StartsWith(Worker + "/", StringComparison.Ordinal))
+            {
+                AssertConsumers(inputs, path, Worker);
+                RepositoryFacts absent = facts with
+                {
+                    Revision = new string('f', 40),
+                    SharedInputs = [.. facts.SharedInputs.Where(input => input.Path != path)],
+                };
+                Dictionary<string, HashSet<SelectionReason>> added = ImpactPlanner.SelectProjects(
+                    new(absent, facts, [path], false));
+                Dictionary<string, HashSet<SelectionReason>> deleted = ImpactPlanner.SelectProjects(
+                    new(facts, absent, [path], false));
+                Assert.AreEqual(Worker, Assert.ContainsSingle(added.Keys), path);
+                Assert.AreEqual(Worker, Assert.ContainsSingle(deleted.Keys), path);
+                Assert.Contains(new SelectionReason(path, commit, Worker), added[Worker], path);
+                Assert.Contains(new SelectionReason(path, commit, Worker), deleted[Worker], path);
+            }
+        }
+        foreach (string path in unrelatedInputs)
+        {
+            Assert.DoesNotContain(path, inputs.OperationInputs.Select(input => input.Path));
+            InvalidDataException error = Assert.ThrowsExactly<InvalidDataException>(() =>
+                ImpactPlanner.SelectProjects(new(facts, facts, [path], false)));
+            Assert.Contains("Unresolved changed path: " + path, error.Message);
+        }
+    }
+
+    [TestMethod]
+    public async Task ReadStillRejectsUnknownNodeScopeAlongsideTheWorker()
+    {
+        using var repo = await GitFixture.CreateAsync(context.CancellationToken);
+        await repo.SetAsync(Worker + "/package.json", "{}");
+        string commit = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", commit);
+        GitRevision revision = await new GitReader(repo.Directory).ReadAsync(commit,
+            context.CancellationToken);
+        GitMaterialization checkout = await GitMaterialization.BindAsync(repo.Directory, revision,
+            context.CancellationToken);
+        var reader = new NodeRepositoryReader(checkout, (arguments, token) =>
+            NativeAnswer(repo.Directory, [Worker, "src/unknown"], arguments, token));
 
         InvalidDataException error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
             reader.ReadAsync(context.CancellationToken));

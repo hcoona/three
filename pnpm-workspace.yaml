@@ -2,6 +2,7 @@ packages:
   - src/public/lib/hexo-renderer-asciidoc
   - tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-npm
   - src/public/lib/steam-account-history-to-csv
+  - src/private/app/cloudflare-worker-deployer
 
 allowBuilds:
   esbuild: true

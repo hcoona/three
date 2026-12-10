@@ -22,12 +22,13 @@ artifact. They answer two different questions about the same deployment.
 1. **Prepare.** A dedicated workflow, proposed as
    `.github/workflows/r2-oidc-broker-deploy.yml`, is dispatched on protected
    `main`. Its `prepare` job builds the single Worker module from the run's
-   exact Git SHA. It uploads the file as `broker-v1.mjs` with
-   `archive: false` and replacement disabled. The filename is reserved for
-   the one Broker deployment profile. With the repository's pinned upload
-   action, the artifact name is the basename and its digest covers the raw
-   file. The preparation summary shows the revision, artifact ID and digest
-   before the deployment job asks for approval. [Pinned upload action][upload].
+   exact Git SHA. It uploads the file as `broker-v1-<profile-sha256>.mjs` with
+   `archive: false` and replacement disabled. The filename identifies the
+   Broker deployment profile. With the repository's pinned upload action,
+   the artifact name is the basename and its digest covers the raw file.
+   The preparation summary shows the revision, profile fingerprint, artifact
+   ID and digest before the deployment job asks for approval. The Cloudflare
+   module remains named `broker-v1.mjs`. [Pinned upload action][upload].
 2. **Approve and send.** The `deploy` job depends on `prepare` and references
    a dedicated GitHub Environment, proposed as `r2-oidc-broker-deploy`, with
    required reviewers and the protected branch restriction. GitHub owns this
@@ -40,7 +41,8 @@ artifact. They answer two different questions about the same deployment.
    policy][auth]. It binds the trusted repository IDs, deployment
    workflow/ref and Environment to the signed `sha` and `run_id`. The body
    revision must equal that SHA. From the fixed repository and authenticated
-   run ID it reads the metadata for the one reserved artifact by name. It
+   run ID it reads the metadata for the artifact whose name contains the
+   fingerprint computed from its fixed profile. It
    accepts one unexpired record for that run and revision with a SHA-256
    digest equal to the hash of the decoded request bytes. GitHub documents
    run-scoped artifact metadata for public repositories with anonymous read
@@ -71,7 +73,15 @@ inside the Deployer Worker. The Broker is the deployment target. Its
 credential-exchange handler is outside this design. The fixed profile names
 the existing `three-r2-oidc-broker` and its approved configuration. A
 materially different target or deployment configuration needs a distinct
-profile identity so an old candidate cannot acquire a new meaning.
+profile identity so a Deployer using the new profile rejects candidates
+prepared under the old profile. The
+fingerprint covers the Cloudflare account, fixed Worker name, administrator's
+profile revision and exact upload metadata. The administrator advances that
+revision when a material change to an inherited binding's resource or
+authority would not change the metadata. Cloudflare resolves inherited binding
+values independently. The fingerprint cannot observe those changes or stop
+an in-flight request. A request waiting for artifact metadata can still upload
+after a profile change and inherit the newer binding values.
 
 ## Retry, failure and recovery
 
@@ -88,7 +98,10 @@ upload. An unavailable metadata service yields 503 before the Deployer
 contacts Cloudflare. A 503 after preliminary work also requires certainty
 that this call cannot activate a version. After an activation
 submission whose result is uncertain, the job records 504 or transport loss
-as an unknown outcome. The outstanding request can complete.
+as an unknown outcome. GitHub artifact lookup and Cloudflare requests have a
+60-second deadline through response parsing; the deployment client waits up
+to five minutes for the Deployer response and its body. After submission, a
+timeout does not establish whether the outstanding activation completed.
 
 Ordinary recovery is a reviewed forward fix. For an exceptional case the
 administrator can correlate the non-secret run, revision, artifact and any
