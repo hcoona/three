@@ -34,8 +34,9 @@ The build produces `dist/deployer.mjs` and `dist/broker-v1.mjs` inside this
 project. The Broker currently responds with HTTP 503 to credential-exchange
 requests. The repository's [deployment workflow](../../../../.github/workflows/r2-oidc-broker-deploy.yml)
 builds a candidate before a protected GitHub Environment releases the deploy
-job. The repository Node CI group runs the build and tests using synthetic
-dependencies.
+job. It binds the candidate to a Broker configuration fingerprint and shows
+that fingerprint and the candidate digest in the preparation summary. The
+repository Node CI group runs the build and tests using synthetic dependencies.
 The final command also runs TLC against the actual responses for the three
 deployment examples. Its mutation controls check that the model rejects an
 unrelated receipt and disabled artifact-digest checking.
@@ -54,14 +55,45 @@ additional server-side values.
 | `GITHUB_OWNER_ID`, `GITHUB_REPOSITORY_ID` | The corresponding GitHub numeric identifiers, represented as strings.                                                                                |
 | `GITHUB_WORKFLOW_REF`                     | Exact deployment workflow ref, such as `hcoona/three/.github/workflows/r2-oidc-broker-deploy.yml@refs/heads/main`.                                   |
 | `GITHUB_SUBJECT`                          | Exact GitHub OIDC subject for the protected `r2-oidc-broker-deploy` Environment, using the repository's configured subject format.                   |
+| `BROKER_PROFILE_REVISION`                 | Administrator-managed, non-secret revision of the Broker's deployment profile.                                                                       |
 | `BROKER_CONFIG_JSON`                      | Approved Cloudflare upload metadata as a JSON object, including `compatibility_date`. The Deployer supplies the module name and fixed Broker target. |
 
 Configure `CLOUDFLARE_WORKER_DEPLOYER_URL` as the HTTPS origin in the protected
 GitHub Environment. Configure its required reviewers and branch restriction in
-GitHub. Broker Version URLs and aliases must be disabled or inaccessible to
-publisher calls, as specified by the [HTTP mapping](docs/contracts/README.md).
-Cloudflare provisioning and hosted verification require the separate
-authorization stated in the Delivery Wave.
+GitHub. Set the repository variable `CLOUDFLARE_BROKER_PROFILE_SHA256` to the
+profile fingerprint computed from the Deployer's account, profile revision
+and exact `BROKER_CONFIG_JSON`. With those three non-secret values in the local
+environment, calculate the lowercase fingerprint as follows:
+
+```sh
+mise exec -- node -e '
+const { createHash } = require("node:crypto");
+const { CLOUDFLARE_ACCOUNT_ID, BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON } = process.env;
+if (![CLOUDFLARE_ACCOUNT_ID, BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON].every(Boolean)) process.exit(1);
+const profile = JSON.stringify([
+  "three-broker-profile-v1", CLOUDFLARE_ACCOUNT_ID, "three-r2-oidc-broker",
+  BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON,
+]);
+console.log(createHash("sha256").update(profile, "utf8").digest("hex"));
+'
+```
+
+The candidate's immutable artifact name contains this fingerprint. The
+Deployer computes it from its own settings before looking up the run artifact.
+A candidate prepared for another profile is rejected before upload. Update
+the fingerprint and start a fresh run when the profile changes. The fingerprint
+is visible in artifact metadata; keep secret values in inherited bindings
+instead of the metadata profile. Cloudflare resolves inherited bindings from
+the most recently uploaded version, so the fingerprint does not detect
+independent changes to their values. The trusted administrator advances
+`BROKER_PROFILE_REVISION` for a material change to a bound resource or its
+authority; an equivalent secret rotation need not change it. This coordination
+does not cancel an already issued upload.
+
+Broker Version URLs and aliases must be disabled or inaccessible to publisher
+calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
+provisioning and hosted verification require the separate authorization stated
+in the Delivery Wave.
 
 The version upload uses Cloudflare's [multipart Version Upload API][upload-api],
 followed by its [deployment API][deploy-api]. The upload endpoint is documented

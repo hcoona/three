@@ -85,6 +85,7 @@ function configured(env) {
     'GITHUB_SUBJECT',
     'CLOUDFLARE_ACCOUNT_ID',
     'CLOUDFLARE_API_TOKEN',
+    'BROKER_PROFILE_REVISION',
     'BROKER_CONFIG_JSON',
   ];
   if (names.some((name) => typeof env[name] !== 'string' || !env[name])) {
@@ -155,12 +156,26 @@ async function readJson(fetchImpl, url, options) {
   }
 }
 
-async function approvedArtifact(fetchImpl, env, claims, bytes) {
+async function sha256Hex(bytes) {
   const digest = await crypto.subtle.digest('SHA-256', bytes);
-  const expected = `sha256:${Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join(
-    '',
-  )}`;
-  const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${MODULE}&per_page=100`;
+  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function approvedArtifact(fetchImpl, env, claims, bytes) {
+  const expected = `sha256:${await sha256Hex(bytes)}`;
+  const profile = await sha256Hex(
+    new TextEncoder().encode(
+      JSON.stringify([
+        'three-broker-profile-v1',
+        env.CLOUDFLARE_ACCOUNT_ID,
+        BROKER,
+        env.BROKER_PROFILE_REVISION,
+        env.BROKER_CONFIG_JSON,
+      ]),
+    ),
+  );
+  const artifactName = `broker-v1-${profile}.mjs`;
+  const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${artifactName}&per_page=100`;
   const result = await readJson(fetchImpl, endpoint, {
     headers: {
       accept: 'application/vnd.github+json',
@@ -176,7 +191,7 @@ async function approvedArtifact(fetchImpl, env, claims, bytes) {
   const artifact = result.artifacts[0];
   const run = artifact?.workflow_run;
   return (
-    artifact?.name === MODULE &&
+    artifact?.name === artifactName &&
     artifact.expired === false &&
     artifact.digest === expected &&
     String(run?.id) === claims.run_id &&

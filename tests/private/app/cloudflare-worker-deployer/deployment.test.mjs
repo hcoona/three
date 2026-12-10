@@ -20,6 +20,7 @@ const env = {
   GITHUB_SUBJECT: 'repo:hcoona/three:environment:r2-oidc-broker-deploy',
   CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
   CLOUDFLARE_API_TOKEN: 'fake-cloudflare-token',
+  BROKER_PROFILE_REVISION: 'profile-1',
   BROKER_CONFIG_JSON: JSON.stringify({
     compatibility_date: '2025-01-01',
     bindings: [],
@@ -40,10 +41,26 @@ const claims = {
   event_name: 'workflow_dispatch',
 };
 
+function artifactName(
+  configuration = env.BROKER_CONFIG_JSON,
+  accountId = env.CLOUDFLARE_ACCOUNT_ID,
+  profileRevision = env.BROKER_PROFILE_REVISION,
+) {
+  const binding = JSON.stringify([
+    'three-broker-profile-v1',
+    accountId,
+    'three-r2-oidc-broker',
+    profileRevision,
+    configuration,
+  ]);
+  const profile = createHash('sha256').update(binding, 'utf8').digest('hex');
+  return `broker-v1-${profile}.mjs`;
+}
+
 function artifact(overrides = {}) {
   return {
     id: 91,
-    name: 'broker-v1.mjs',
+    name: artifactName(),
     expired: false,
     digest: `sha256:${digest}`,
     workflow_run: {
@@ -172,7 +189,7 @@ test('an approved candidate yields its own confirmed single-version deployment r
 
   const github = h.calls.find((call) => call.url.hostname === 'api.github.com');
   assert.equal(github.url.pathname, '/repos/hcoona/three/actions/runs/1001/artifacts');
-  assert.equal(github.url.searchParams.get('name'), 'broker-v1.mjs');
+  assert.equal(github.url.searchParams.get('name'), artifactName());
 
   const cloudflare = h.cloudflareCalls();
   assert.equal(cloudflare.length, 2);
@@ -431,6 +448,119 @@ test('accepts an approved full 64-character Git object ID', async () => {
     workerVersionId: versionId,
     deploymentId,
   });
+});
+
+test('rejects the previous candidate when the server Broker configuration changes', async () => {
+  const changed = JSON.stringify({ compatibility_date: '2025-02-01', bindings: [] });
+  const h = harness();
+  const response = await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: changed });
+  await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(changed));
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('rejects the previous candidate when the target Cloudflare account changes', async () => {
+  const accountId = 'b'.repeat(32);
+  const h = harness();
+  const response = await h.worker.fetch(request(), { ...env, CLOUDFLARE_ACCOUNT_ID: accountId });
+  await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(env.BROKER_CONFIG_JSON, accountId));
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('rejects the previous candidate when the administrator changes the profile revision', async () => {
+  const profileRevision = 'profile-2';
+  const h = harness();
+  const response = await h.worker.fetch(request(), { ...env, BROKER_PROFILE_REVISION: profileRevision });
+  await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+  assert.equal(
+    h.calls[0].url.searchParams.get('name'),
+    artifactName(env.BROKER_CONFIG_JSON, env.CLOUDFLARE_ACCOUNT_ID, profileRevision),
+  );
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('admits a candidate bound to the new account and profile revision', async () => {
+  const accountId = 'b'.repeat(32);
+  const profileRevision = 'profile-2';
+  const h = harness({
+    githubResponse: json({
+      total_count: 1,
+      artifacts: [artifact({ name: artifactName(env.BROKER_CONFIG_JSON, accountId, profileRevision) })],
+    }),
+  });
+  const response = await h.worker.fetch(request(), {
+    ...env,
+    CLOUDFLARE_ACCOUNT_ID: accountId,
+    BROKER_PROFILE_REVISION: profileRevision,
+  });
+  await expectResult(response, 200, { sourceRevision: revision, workerVersionId: versionId, deploymentId });
+  assert.equal(
+    h.calls[0].url.searchParams.get('name'),
+    artifactName(env.BROKER_CONFIG_JSON, accountId, profileRevision),
+  );
+  assert.equal(
+    h.cloudflareCalls()[0].url.pathname,
+    `/client/v4/accounts/${accountId}/workers/scripts/three-r2-oidc-broker/versions`,
+  );
+});
+
+test('rejects deployment when the administrator profile revision is missing', async () => {
+  const h = harness();
+  const response = await h.worker.fetch(request(), { ...env, BROKER_PROFILE_REVISION: '' });
+  await expectResult(response, 503, { code: 'dependency_unavailable' });
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('admits the same candidate when its artifact is bound to the new Broker configuration', async () => {
+  const changed = JSON.stringify({ compatibility_date: '2025-02-01', bindings: [] });
+  const h = harness({
+    githubResponse: json({
+      total_count: 1,
+      artifacts: [artifact({ name: artifactName(changed) })],
+    }),
+  });
+  const response = await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: changed });
+  await expectResult(response, 200, { sourceRevision: revision, workerVersionId: versionId, deploymentId });
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(changed));
+  const upload = h.cloudflareCalls()[0].init.body;
+  const metadata = JSON.parse(await upload.get('metadata').text());
+  assert.equal(metadata.compatibility_date, '2025-02-01');
+  assert.equal(metadata.main_module, 'broker-v1.mjs');
+  assert.equal(await upload.get('broker-v1.mjs').text(), candidate);
+});
+
+test('rejects an absent artifact for the current Broker configuration before uploading', async () => {
+  const h = harness({ githubResponse: json({ total_count: 0, artifacts: [] }) });
+  const response = await h.worker.fetch(request(), env);
+  await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName());
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('binds the profile to exact UTF-8 configuration bytes including whitespace', async () => {
+  const differentlyFormatted = ` ${env.BROKER_CONFIG_JSON}`;
+  const h = harness();
+  const response = await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: differentlyFormatted });
+  await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(differentlyFormatted));
+  assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('computes the profile over UTF-8 bytes for non-ASCII configuration', async () => {
+  const changed = JSON.stringify({
+    compatibility_date: '2025-02-01',
+    bindings: [{ type: 'plain_text', name: 'LABEL', text: '测试' }],
+  });
+  const h = harness({
+    githubResponse: json({
+      total_count: 1,
+      artifacts: [artifact({ name: artifactName(changed) })],
+    }),
+  });
+  const response = await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: changed });
+  await expectResult(response, 200, { sourceRevision: revision, workerVersionId: versionId, deploymentId });
+  assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(changed));
 });
 
 for (const [name, configuration] of [

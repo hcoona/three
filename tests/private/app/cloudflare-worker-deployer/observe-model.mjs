@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const modulePath =
   process.env.WORKER_SOURCE_MODULE ??
   new URL('../../../../src/private/app/cloudflare-worker-deployer/src/index.js', import.meta.url).href;
@@ -15,8 +17,17 @@ const env = {
   GITHUB_SUBJECT: 'repo:hcoona/three:environment:r2-oidc-broker-deploy',
   CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
   CLOUDFLARE_API_TOKEN: 'fake-cloudflare-token',
+  BROKER_PROFILE_REVISION: 'profile-1',
   BROKER_CONFIG_JSON: JSON.stringify({ compatibility_date: '2025-01-01', bindings: [] }),
 };
+const binding = JSON.stringify([
+  'three-broker-profile-v1',
+  env.CLOUDFLARE_ACCOUNT_ID,
+  'three-r2-oidc-broker',
+  env.BROKER_PROFILE_REVISION,
+  env.BROKER_CONFIG_JSON,
+]);
+const profile = createHash('sha256').update(binding, 'utf8').digest('hex');
 const claims = {
   iss: 'https://token.actions.githubusercontent.com',
   aud: 'urn:three:cloudflare-worker-deployer',
@@ -39,7 +50,7 @@ async function fetchProvider(target) {
       artifacts: [
         {
           id: 91,
-          name: 'broker-v1.mjs',
+          name: `broker-v1-${profile}.mjs`,
           expired: false,
           digest: `sha256:${input.reviewedBundleSha256}`,
           workflow_run: {
