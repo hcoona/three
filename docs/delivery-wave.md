@@ -95,11 +95,17 @@ for when a grant is needed and how it ends.
   [models](https://github.com/hcoona/three/pull/2356),
   [HTTP contracts](https://github.com/hcoona/three/pull/2358) and
   [locally verified update path](https://github.com/hcoona/three/pull/2360).
-- **Outcome:** Prepare and locally validate bootstrap tooling, bootstrap the
-  Broker and Deployer, then verify a protected GitHub job can activate a
-  reviewed Broker version and retain its receipt. Before live effects, merge
-  an independently reviewed hosted protocol and its initial consumption
-  ledger. The owner retains Environment approvals.
+  Refine the models and their cross-project semantic contract to cover the
+  Deployer's first Broker deployment from a provisioned Worker with no selected
+  version, as well as subsequent updates.
+- **Outcome:** Prepare and locally validate bootstrap tooling, provision the
+  Broker Worker resource without a selected version and bootstrap the Deployer.
+  Verify protected GitHub jobs can activate the first reviewed Broker version
+  and a subsequent reviewed update, retaining their receipts. Before live effects,
+  merge an independently reviewed hosted protocol and its initial consumption
+  ledger; before hosted effects under this first-deployment path, also merge
+  independently reviewed protocol and ledger updates covering it. The owner
+  retains Environment approvals.
 - **Targets and effects:** Use only the existing Cloudflare account designated
   for R2 APT in the private root `AGENTS.local.md`, the Workers
   `three-r2-oidc-broker` and `three-cloudflare-worker-deployer`, and the
