@@ -93,11 +93,12 @@ for when a grant is needed and how it ends.
   charges for this work and the first month of these Workers are capped at
   USD 5. Keep credentials and bearer tokens out of evidence. Stop on unknown
   target, authority, remaining allowance or ambiguous effect until reconciled.
-- **Exclusions and closure:** No R2 credential issuance, APT integration,
-  release dispatch, unrelated resources or access changes, or deletion of
-  pre-existing resources. This grant does not change the separate R2 APT
-  publisher's credential restrictions or allowances. Retire it after owner
-  acceptance of hosted evidence or an explicit stop.
+- **Exclusions and closure:** No credential-exchange implementation or R2
+  credential issuance, APT integration, release dispatch, unrelated resources
+  or access changes, or deletion of pre-existing resources. This grant does
+  not change the separate R2 APT publisher's credential restrictions or
+  allowances. Retire it after owner acceptance of hosted evidence or an
+  explicit stop.
 
 ### Design and plan sheet-music recognition
 
