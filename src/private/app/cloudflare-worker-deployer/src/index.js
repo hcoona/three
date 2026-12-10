@@ -1,10 +1,11 @@
 import { createRemoteJWKSet, customFetch, errors, jwtVerify } from 'jose';
+import { BROKER, brokerProfileFingerprint, sha256Hex } from './profile.js';
 
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const AUDIENCE = 'urn:three:cloudflare-worker-deployer';
 const JWKS = new URL('https://token.actions.githubusercontent.com/.well-known/jwks');
-const BROKER = 'three-r2-oidc-broker';
 const MODULE = 'broker-v1.mjs';
+const PROVIDER_TIMEOUT_MS = 60_000;
 const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?(?![\s\S])/;
 
@@ -146,7 +147,7 @@ function parseBundle(body) {
 async function readJson(fetchImpl, url, options) {
   let response;
   try {
-    response = await fetchImpl(url, options);
+    response = await fetchImpl(url, { ...options, signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS) });
     if (!response.ok) {
       throw new DependencyUnavailable();
     }
@@ -156,23 +157,12 @@ async function readJson(fetchImpl, url, options) {
   }
 }
 
-async function sha256Hex(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join('');
-}
-
 async function approvedArtifact(fetchImpl, env, claims, bytes) {
   const expected = `sha256:${await sha256Hex(bytes)}`;
-  const profile = await sha256Hex(
-    new TextEncoder().encode(
-      JSON.stringify([
-        'three-broker-profile-v1',
-        env.CLOUDFLARE_ACCOUNT_ID,
-        BROKER,
-        env.BROKER_PROFILE_REVISION,
-        env.BROKER_CONFIG_JSON,
-      ]),
-    ),
+  const profile = await brokerProfileFingerprint(
+    env.CLOUDFLARE_ACCOUNT_ID,
+    env.BROKER_PROFILE_REVISION,
+    env.BROKER_CONFIG_JSON,
   );
   const artifactName = `broker-v1-${profile}.mjs`;
   const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${artifactName}&per_page=100`;

@@ -111,6 +111,7 @@ function harness(options = {}) {
       return options.jwksResponse ?? json(options.jwks);
     }
     if (url.hostname === 'api.github.com') {
+      if (options.onGithub) return options.onGithub(call);
       if (options.githubFailure) throw new Error('GitHub unavailable');
       return options.githubResponse ?? json({ total_count: 1, artifacts: [artifact()] });
     }
@@ -127,6 +128,7 @@ function harness(options = {}) {
       return options.activationResponse ?? json({ success: true, result: cloudflareDeployment() });
     }
     if (url.pathname.endsWith(`/deployments/${deploymentId}`)) {
+      if (options.onConfirmation) return options.onConfirmation(call);
       if (options.confirmationFailure) throw new Error('Confirmation unavailable');
       return options.confirmationResponse ?? json({ success: true, result: cloudflareDeployment() });
     }
@@ -142,6 +144,34 @@ function harness(options = {}) {
     worker,
     cloudflareCalls: () => calls.filter((call) => call.url.hostname === 'api.cloudflare.com'),
   };
+}
+
+async function withSyntheticDeadlines(body) {
+  const originalTimeout = AbortSignal.timeout;
+  const deadlines = [];
+  AbortSignal.timeout = (milliseconds) => {
+    const controller = new AbortController();
+    deadlines.push({ milliseconds, controller });
+    return controller.signal;
+  };
+  try {
+    await body(deadlines);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+}
+
+function stalledJsonBody(call, deadlines) {
+  const deadline = deadlines.find((item) => item.controller.signal === call.init.signal);
+  assert.ok(deadline, 'provider request must carry its deadline signal');
+  const signal = deadline.controller.signal;
+  const stream = new ReadableStream({
+    start(controller) {
+      signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+      queueMicrotask(() => deadline.controller.abort(new Error('synthetic deadline')));
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-type': 'application/json' } });
 }
 
 async function makeSigner() {
@@ -297,14 +327,13 @@ test('rejects text/plain even when its bytes form valid JSON', async () => {
 
 test('rejects a request with no Content-Type before contacting Cloudflare', async () => {
   const h = harness();
-  const response = await h.worker.fetch(
-    new Request('https://deployer.example.invalid/v1/deployments', {
-      method: 'POST',
-      headers: { authorization: 'Bearer fake-token' },
-      body: JSON.stringify({ sourceRevision: revision, bundle }),
-    }),
-    env,
-  );
+  const incoming = new Request('https://deployer.example.invalid/v1/deployments', {
+    method: 'POST',
+    headers: { authorization: 'Bearer fake-token' },
+    body: new TextEncoder().encode(JSON.stringify({ sourceRevision: revision, bundle })),
+  });
+  assert.equal(incoming.headers.has('content-type'), false);
+  const response = await h.worker.fetch(incoming, env);
   await expectResult(response, 400, { code: 'invalid_request' });
   assert.equal(h.cloudflareCalls().length, 0);
 });
@@ -406,6 +435,18 @@ test('returns 503 when GitHub metadata is unavailable before upload', async () =
   const h = harness({ githubFailure: true });
   await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
   assert.equal(h.cloudflareCalls().length, 0);
+});
+
+test('a stalled GitHub response body reaches its deadline before upload', async () => {
+  await withSyntheticDeadlines(async (deadlines) => {
+    const h = harness({ onGithub: (call) => stalledJsonBody(call, deadlines) });
+    await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
+    assert.equal(deadlines.length, 1);
+    assert.equal(deadlines[0].milliseconds, 60_000);
+    assert.equal(h.calls[0].init.signal, deadlines[0].controller.signal);
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.cloudflareCalls().length, 0);
+  });
 });
 
 test('rejects a validly encoded but substituted bundle for the same signed source', async () => {
@@ -585,6 +626,20 @@ test('returns 503 when upload fails before any activation can be submitted', asy
   );
 });
 
+test('a stalled upload response body reaches its deadline before activation', async () => {
+  await withSyntheticDeadlines(async (deadlines) => {
+    const h = harness({ onUpload: (call) => stalledJsonBody(call, deadlines) });
+    await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
+    assert.equal(deadlines.length, 2);
+    assert.equal(deadlines[1].milliseconds, 60_000);
+    assert.equal(h.cloudflareCalls()[0].init.signal, deadlines[1].controller.signal);
+    assert.deepEqual(
+      h.cloudflareCalls().map((call) => call.url.pathname.split('/').at(-1)),
+      ['versions'],
+    );
+  });
+});
+
 test('returns 503 on an unsuccessful provider upload without submitting an activation', async () => {
   const h = harness({ uploadResponse: json({ success: false, errors: [{ message: 'unavailable' }] }, 503) });
   await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
@@ -601,6 +656,23 @@ test('returns 504 when activation submission loses its response', async () => {
   const h = harness({ activationFailure: true });
   await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
   assert.equal(h.cloudflareCalls().filter((call) => call.url.pathname.endsWith('/deployments')).length, 1);
+});
+
+test('a stalled activation response body is unknown after the submission deadline', async () => {
+  await withSyntheticDeadlines(async (deadlines) => {
+    const h = harness({ onActivation: (call) => stalledJsonBody(call, deadlines) });
+    await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
+    assert.equal(deadlines.length, 3);
+    assert.equal(deadlines[2].milliseconds, 60_000);
+    assert.equal(h.cloudflareCalls()[1].init.signal, deadlines[2].controller.signal);
+    assert.deepEqual(
+      h.cloudflareCalls().map((call) => [call.method, call.url.pathname.split('/').at(-1)]),
+      [
+        ['POST', 'versions'],
+        ['POST', 'deployments'],
+      ],
+    );
+  });
 });
 
 test('returns 504 when an activation response does not identify a deployment', async () => {
@@ -632,6 +704,20 @@ test('returns 504 if the submitted activation cannot be confirmed', async () => 
     confirmationFailure: true,
   });
   await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
+});
+
+test('a stalled confirmation response body is unknown after the lookup deadline', async () => {
+  await withSyntheticDeadlines(async (deadlines) => {
+    const h = harness({
+      activationResponse: json({ success: true, result: { id: deploymentId } }),
+      onConfirmation: (call) => stalledJsonBody(call, deadlines),
+    });
+    await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
+    assert.equal(deadlines.length, 4);
+    assert.equal(deadlines[3].milliseconds, 60_000);
+    assert.equal(h.cloudflareCalls()[2].init.signal, deadlines[3].controller.signal);
+    assert.equal(h.cloudflareCalls().filter((call) => call.url.pathname.endsWith('/deployments')).length, 1);
+  });
 });
 
 test('does not accept the result of a different deployment on confirmation', async () => {

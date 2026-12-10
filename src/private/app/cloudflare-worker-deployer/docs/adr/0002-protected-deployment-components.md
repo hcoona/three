@@ -73,13 +73,15 @@ inside the Deployer Worker. The Broker is the deployment target. Its
 credential-exchange handler is outside this design. The fixed profile names
 the existing `three-r2-oidc-broker` and its approved configuration. A
 materially different target or deployment configuration needs a distinct
-profile identity so an old candidate cannot acquire a new meaning. The
+profile identity so a Deployer using the new profile rejects candidates
+prepared under the old profile. The
 fingerprint covers the Cloudflare account, fixed Worker name, administrator's
 profile revision and exact upload metadata. The administrator advances that
 revision when a material change to an inherited binding's resource or
 authority would not change the metadata. Cloudflare resolves inherited binding
-values independently, and the fingerprint cannot observe those changes or
-cancel an upload already issued before a profile change.
+values independently. The fingerprint cannot observe those changes or stop
+an in-flight request. A request waiting for artifact metadata can still upload
+after a profile change and inherit the newer binding values.
 
 ## Retry, failure and recovery
 
@@ -96,7 +98,10 @@ upload. An unavailable metadata service yields 503 before the Deployer
 contacts Cloudflare. A 503 after preliminary work also requires certainty
 that this call cannot activate a version. After an activation
 submission whose result is uncertain, the job records 504 or transport loss
-as an unknown outcome. The outstanding request can complete.
+as an unknown outcome. GitHub artifact lookup and Cloudflare requests have a
+60-second deadline through response parsing; the deployment client waits up
+to five minutes for the Deployer response and its body. After submission, a
+timeout does not establish whether the outstanding activation completed.
 
 Ordinary recovery is a reviewed forward fix. For an exceptional case the
 administrator can correlate the non-secret run, revision, artifact and any

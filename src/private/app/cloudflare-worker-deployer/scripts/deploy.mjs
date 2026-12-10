@@ -1,6 +1,16 @@
 import { appendFile, readFile } from 'node:fs/promises';
 
 const audience = 'urn:three:cloudflare-worker-deployer';
+const deploymentTimeoutMs = 300_000;
+
+function receiptField(value) {
+  return JSON.stringify(value)
+    .slice(1, -1)
+    .replace(
+      /[ #`\u007f-\u009f\u2028\u2029]/g,
+      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
+}
 
 async function deploy() {
   const {
@@ -53,6 +63,7 @@ async function deploy() {
     response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
+      signal: AbortSignal.timeout(deploymentTimeoutMs),
       headers: {
         authorization: `Bearer ${token}`,
         'content-type': 'application/json',
@@ -62,22 +73,22 @@ async function deploy() {
   } catch {
     throw new Error('Deployment outcome unknown; the request may have completed');
   }
-  if (response.status >= 500) {
-    if (response.status === 503) {
-      let body;
-      try {
-        body = await response.json();
-      } catch {
-        body = null;
-      }
-      if (body?.code === 'dependency_unavailable' && Object.keys(body).length === 1) {
-        throw new Error('Deployer returned HTTP 503');
-      }
+  if (response.status === 503) {
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      body = null;
     }
-    throw new Error('Deployment outcome unknown; the request may still complete');
+    if (body?.code === 'dependency_unavailable' && Object.keys(body).length === 1) {
+      throw new Error('Deployer returned HTTP 503');
+    }
+  }
+  if ([400, 401, 403].includes(response.status)) {
+    throw new Error(`Deployer returned HTTP ${response.status}`);
   }
   if (response.status !== 200) {
-    throw new Error(`Deployer returned HTTP ${response.status}`);
+    throw new Error(`Deployment outcome unknown; Deployer returned HTTP ${response.status}`);
   }
 
   let receipt;
@@ -95,11 +106,13 @@ async function deploy() {
   ) {
     throw new Error('Deployment outcome unknown; the success receipt was incomplete');
   }
-  await appendFile(
-    GITHUB_STEP_SUMMARY,
-    `Broker revision: \x60${receipt.sourceRevision}\x60\n\nWorker version: \x60${receipt.workerVersionId}\x60\n\nDeployment: \x60${receipt.deploymentId}\x60\n`,
-  );
-  process.stdout.write('Broker deployment confirmed.\n');
+  const summary = `Broker revision: \x60${receiptField(receipt.sourceRevision)}\x60\n\nWorker version: \x60${receiptField(receipt.workerVersionId)}\x60\n\nDeployment: \x60${receiptField(receipt.deploymentId)}\x60\n`;
+  process.stdout.write(`Broker deployment confirmed.\n${summary}`);
+  try {
+    await appendFile(GITHUB_STEP_SUMMARY, summary);
+  } catch {
+    throw new Error('Broker deployment confirmed, but writing the job summary failed');
+  }
 }
 
 deploy().catch((error) => {

@@ -41,6 +41,28 @@ The final command also runs TLC against the actual responses for the three
 deployment examples. Its mutation controls check that the model rejects an
 unrelated receipt and disabled artifact-digest checking.
 
+## Implementation and model
+
+The [Worker implementation](src/index.js) keeps each deployment's state in
+one call. Its main decisions and provider interactions correspond to the model
+as follows.
+
+| Model action or decision              | Implementation                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DeploymentCaller` and `Authenticate` | `verifyGithubToken` verifies the issuer, audience and token; `admittedIdentity` checks the dedicated repository, workflow, Environment and run.    |
+| `ReviewedRequest` and `Authorize`     | The request handler matches the revision to the signed SHA; `approvedArtifact` checks the run's digest and profile against the bytes and settings. |
+| `BindUpload`                          | `deploy` keeps the version ID returned by this call's Cloudflare upload.                                                                           |
+| `Send`                                | `deploy` submits that version to the fixed Broker as the sole 100% allocation.                                                                     |
+| `Confirm`                             | `deploymentMatches` checks the deployment response or lookup; the [client](scripts/deploy.mjs) validates and records the returned receipt.         |
+| `LoseReply`                           | `unknown` or the client reports an uncertain outcome when an activation or its receipt may have been lost.                                         |
+
+Cloudflare owns the version store and activation represented by
+`BrokerInterface`; the bootstrap Broker does not implement that platform
+interface itself. The finite TLC checks and local tests provide bounded
+evidence, not a proof that the Worker refines the model.
+The client can also lose its connection before any activation is sent; that
+uncertain outcome leaves the modeled deployment state unchanged.
+
 ## Deployment configuration
 
 An administrator bootstraps the two Workers and configures the Deployer's
@@ -66,16 +88,7 @@ and exact `BROKER_CONFIG_JSON`. With those three non-secret values in the local
 environment, calculate the lowercase fingerprint as follows:
 
 ```sh
-mise exec -- node -e '
-const { createHash } = require("node:crypto");
-const { CLOUDFLARE_ACCOUNT_ID, BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON } = process.env;
-if (![CLOUDFLARE_ACCOUNT_ID, BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON].every(Boolean)) process.exit(1);
-const profile = JSON.stringify([
-  "three-broker-profile-v1", CLOUDFLARE_ACCOUNT_ID, "three-r2-oidc-broker",
-  BROKER_PROFILE_REVISION, BROKER_CONFIG_JSON,
-]);
-console.log(createHash("sha256").update(profile, "utf8").digest("hex"));
-'
+mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/profile-digest.mjs
 ```
 
 The candidate's immutable artifact name contains this fingerprint. The
@@ -88,7 +101,8 @@ the most recently uploaded version, so the fingerprint does not detect
 independent changes to their values. The trusted administrator advances
 `BROKER_PROFILE_REVISION` for a material change to a bound resource or its
 authority; an equivalent secret rotation need not change it. This coordination
-does not cancel an already issued upload.
+does not stop an in-flight request. A request waiting for artifact metadata
+can still upload after the change and inherit the newer binding values.
 
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
 calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare

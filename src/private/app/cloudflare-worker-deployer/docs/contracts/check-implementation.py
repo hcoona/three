@@ -138,6 +138,9 @@ def _main() -> None:
         (work / "node_modules").symlink_to(
             CONTRACTS.parents[1] / "node_modules", target_is_directory=True
         )
+        (work / "profile.js").symlink_to(
+            CONTRACTS.parents[1] / "src/profile.js"
+        )
         mutated_rows = _observe(checker, deploy, fixture, mutant)
         _expect_model_rejection(checker, mutated_rows, exchange_rows)
     sys.stdout.write("Model rejected a real artifact-digest code mutation.\n")
