@@ -1,0 +1,142 @@
+openapi: 3.1.1
+info:
+  title: Cloudflare Worker Deployer
+  version: 0.1.0
+  description: Engineering contract draft for the protected GitHub Actions caller.
+servers:
+  - url: https://deployer.example.invalid
+    description: Placeholder for the configured HTTPS Worker origin.
+security:
+  - githubJob: []
+paths:
+  /v1/deployments:
+    post:
+      operationId: deployBroker
+      summary: Activate a reviewed version of the existing Broker
+      description: >-
+        A single call uploads the reviewed module and activates that version at the fixed
+        Broker target. A successful response confirms this call's activation at the control plane.
+        A later release can already be serving. The operator handles recovery independently.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeployRequest' }
+            examples:
+              reviewed:
+                value: { sourceRevision: '1111111111111111111111111111111111111111', bundle: ZXhwb3J0IHt9Owo= }
+              changedBytes:
+                value: { sourceRevision: '1111111111111111111111111111111111111111', bundle: ZXhwb3J0e307Cg== }
+            x-invalid-examples:
+              callerSelectsTarget:
+                { sourceRevision: '1111111111111111111111111111111111111111', bundle: ZXhwb3J0IHt9Owo=, target: other }
+              invalidBase64: { sourceRevision: '1111111111111111111111111111111111111111', bundle: '!!!!' }
+      responses:
+        '200':
+          description: The platform confirmed this call's activation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeploymentReceipt' }
+              examples:
+                confirmed:
+                  value:
+                    sourceRevision: '1111111111111111111111111111111111111111'
+                    workerVersionId: '00000000-0000-4000-8000-000000000001'
+                    deploymentId: '00000000-0000-4000-8000-000000000002'
+        '400':
+          description: The JSON payload, fields or values are malformed or unsupported.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: invalid_request } }
+              examples:
+                invalid_request:
+                  value: { code: invalid_request }
+        '401':
+          description: A valid GitHub bearer token for this audience is required.
+          headers:
+            WWW-Authenticate:
+              required: true
+              schema: { type: string, const: Bearer }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: invalid_identity } }
+              examples:
+                invalid_identity:
+                  value: { code: invalid_identity }
+        '403':
+          description: The authenticated principal or requested operation is outside the approved policy.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: denied } }
+              examples:
+                denied:
+                  value: { code: denied }
+        '503':
+          description: A required dependency was unavailable and the service knows the protected effect did not occur and cannot still occur from this call.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: dependency_unavailable } }
+              examples:
+                dependency_unavailable:
+                  value: { code: dependency_unavailable }
+        '504':
+          description: The submitted operation may have taken effect or may still complete. A transport timeout has the same uncertainty.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: outcome_unknown } }
+              examples:
+                outcome_unknown:
+                  value: { code: outcome_unknown }
+components:
+  securitySchemes:
+    githubJob:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: GitHub Actions OIDC token for exactly urn:three:cloudflare-worker-deployer.
+  schemas:
+    SourceRevision:
+      type: string
+      pattern: '^(?:[0-9a-f]{40}|[0-9a-f]{64})$'
+      description: Full lowercase hexadecimal Git commit object ID.
+    DeployRequest:
+      type: object
+      additionalProperties: false
+      required: [sourceRevision, bundle]
+      properties:
+        sourceRevision: { $ref: '#/components/schemas/SourceRevision' }
+        bundle:
+          type: string
+          contentEncoding: base64
+          minLength: 4
+          pattern: '^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$'
+          description: Standard padded base64 of the exact prebundled UTF-8 ES module bytes. The Deployer checks their digest against a trusted review record for this revision and fixed configuration.
+    DeploymentReceipt:
+      type: object
+      additionalProperties: false
+      required: [sourceRevision, workerVersionId, deploymentId]
+      properties:
+        sourceRevision: { $ref: '#/components/schemas/SourceRevision' }
+        workerVersionId: { type: string, minLength: 1, description: Opaque ID bound to this call's upload. }
+        deploymentId: { type: string, minLength: 1, description: Opaque ID of the corresponding completed activation. }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string }

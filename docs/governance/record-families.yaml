@@ -97,6 +97,21 @@ bindings:
       namespace: src/private/app/workflow-delivery,
       path: 'src/private/app/workflow-delivery/docs/design/models/*.cfg',
     }
+  - {
+      id: cloudflare-worker-deployer-http,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/contracts/openapi.yaml',
+    }
+  - {
+      id: r2-oidc-broker-http,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/r2-oidc-broker/docs/contracts/openapi.yaml',
+    }
+  - {
+      id: cloudflare-worker-deployer-http-fixtures,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/contracts/examples.json',
+    }
   # The Worker projects share one TLA+ module search directory.
   - {
       id: r2-oidc-broker-exchange-models,

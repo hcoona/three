@@ -9,7 +9,7 @@ credentials for the designated bucket and approved operations.
 [#2351](https://github.com/hcoona/three/issues/2351) gives a different protected
 job authority to deploy reviewed versions of this Broker. The
 [Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-authorizes local modeling of their interaction.
+defines the current work stage.
 
 GitHub documents signed job identity tokens with an issuer, audience,
 subject, workflow context and validity window. The model represents their
@@ -19,11 +19,12 @@ together. Concrete claim encodings and production identifiers are open.
 [GitHub OIDC documentation][github-oidc].
 
 Cloudflare documents a parent-derived temporary key, secret and session token
-bounded by a bucket, permissions and expiry. The Temporary Credentials API
-takes permission presets. Individual S3 action lists are supported through
-local signing in the cited revision. An object-read-write preset grants a
-whole class of operations, including more than one upload action.
-[Temporary credentials][r2-credentials].
+bounded by a bucket, permissions and expiry. The [R2 guide][r2-credentials]
+describes individual S3 actions under local signing. The [hosted API
+reference][r2-api] and [versioned SDK request type][r2-sdk] also accept
+an explicit action list, including `PutObject`, as an alternative to a
+permission preset. The broader object-read-write preset grants a whole group
+of operations. The v1 Broker models the two object presets.
 
 ## Decisions for the model
 
@@ -37,9 +38,9 @@ whole class of operations, including more than one upload action.
   subset of reviewed operations within the parent scope. For this protocol
   choose the provider API and require one object permission preset to express
   exactly the requested scope. Decline an unrepresentable subset such as
-  put alone. The alternative of local signing would need its own trust
-  boundary. Neither the provider preset nor a write-capable parent constitutes
-  owner approval for every action in that preset.
+  put alone. An action-list Broker contract could use the hosted API if a
+  publisher needs a narrower grant. Local signing would introduce a separate
+  trust boundary. The owner must approve every action in an offered preset.
 - **Serving policy.** Each request keeps the policy of the immutable release
   serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve
   different versions. The model permits an outstanding selection to reach
@@ -55,7 +56,7 @@ whole class of operations, including more than one upload action.
   model's ledger, clock and call tags are specification observers. A call tag
   correlates the response and confers no holder binding on an S3 bearer token.
 
-## Recovery decision left to the owner
+## In-flight exchanges and administrator recovery
 
 Suppose a write-capable release serves a request, then both the control plane
 and the edge return to a read-only known-good release. With a policy pinned
@@ -67,11 +68,15 @@ An owner requirement that rollback prevent further delegation by in-flight
 requests would change the submission contract. A requirement to invalidate
 already issued children would also need a mechanism at the credential
 authority. The model assumes an otherwise valid child can remain usable
-until expiry. The project has selected neither stronger recovery guarantee,
-a concrete lifetime, nor the production bucket's approved operation list.
+until expiry. The [HTTP contracts](../../../cloudflare-worker-deployer/docs/contracts/README.md)
+carry this behavior into the publisher boundary and use roll-forward for
+routine deployments. Privileged recovery stays with the administrator. The
+production bucket, permitted presets and TTL cap require owner configuration.
 The [executable cases](../models/README.md) distinguish these decisions from
 the constraints already carried by the two issues.
 
 [github-oidc]: https://github.com/github/docs/blob/ae46c6db260490a6b8d738d65a011d901eb8899b/content/actions/concepts/security/openid-connect.md
 [r2-credentials]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/r2/api/s3/temporary-credentials.mdx
+[r2-api]: https://developers.cloudflare.com/api/r2/temporary-credentials/methods/create/
+[r2-sdk]: https://github.com/cloudflare/cloudflare-python/blob/a4f6bd2aab8798808ea4d4c63481fc4d416278c0/src/cloudflare/types/r2/temporary_credential_create_params.py
 [worker-deployments]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/index.mdx

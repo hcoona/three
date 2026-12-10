@@ -57,8 +57,14 @@ v1, then send a command for v2 and time out, restore the known-good v0, and
 finally apply the outstanding command so v2 becomes current. The operator
 really did restore v0. Keeping it current against older in-flight commands
 would be a stronger owner requirement. An ordinary lock around local response
-handling gives no evidence that a remote command has finished. No ordering
-guarantee between the two authorities is assumed here.
+handling gives no evidence that a remote command has finished.
+
+The owner selected low-frequency roll-forward releases for the
+[deployment HTTP contract](../contracts/README.md#routine-deployment-and-administrator-recovery).
+A reviewed forward fix is the routine response to a bad release. An
+in-flight command can finish. When an ambiguous outcome needs privileged
+reconciliation, the administrator can inspect the provider history and use
+the separate break-glass path. The deployment job has no rollback operation.
 
 The split into outside, protocol and component views follows the [VDD
 guide][vdd]. The interface projections and deliberate faults draw on the

@@ -1,7 +1,7 @@
 # Checking the Broker update models
 
 This suite checks the [Broker update tree](../../README.md#refinement-tree)
-within the [modeling stage](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
+and the routine deployment behavior in the [Delivery Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
 The modules sit in one directory so the repository SANY and TLC launchers
 resolve both branches from the same source files. The Broker has its own
 [interface and standalone check](../../../r2-oidc-broker/README.md).
@@ -89,6 +89,10 @@ modules. Each successful search below finished with an empty queue.
 | RejectedInputs   | WorkerUpdateComposition | Eight ineligible requests, including a valid publisher job, self-target, substituted bundle and changed configuration. None are authorized or cause an upload, activation or success report |               9 |
 | FairCompletion   | WorkerUpdateComposition | Both authorized jobs eventually obtain success records in the loss-free fair run                                                                                                            |             640 |
 | MixedJobs        | WorkerUpdateComposition | An eligible job completes alongside an ineligible job requesting the very same artifact                                                                                                     |              42 |
+| ForwardOnly      | WorkerUpdateComposition | One reviewed deployment, bootstrap and ordinary job steps including reply loss. The run checks L0 and L1 refinement without an operator restore.                                            |              24 |
+
+The [HTTP example checker](../contracts/README.md#reproduce-the-checks) also
+loads `UpdateHttpExamples` with the mapped deployment and exchange examples.
 
 ## Counterexamples and witnesses
 
@@ -98,21 +102,22 @@ stopped at a send that bound the other job's version. Every other row produced
 the indicated counterexample. A parser error, timeout or unrelated violation
 does not reproduce one of these results.
 
-| Configuration            | Root module         | Expected result and observation                                                                                                                                                                          |
-| ------------------------ | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SameBytesSystem          | UpdateControlChecks | Pass, 3,948 distinct states. Two jobs upload identical bytes. Using the peer's version can still satisfy the L0 activation and reporting contract.                                                       |
-| SameBytesProtocol        | UpdateControlChecks | Fail `RefinesProtocol`. At send, the L1 interface requires this job's own upload reply.                                                                                                                  |
-| IssuerOnly               | UpdateControlChecks | Fail `AuthorizedUploads`. Accepting valid GitHub tokens on issuer alone admits an ineligible identity to upload.                                                                                         |
-| UncheckedRequest         | UpdateControlChecks | Fail `AuthorizedUploads`. Skipping target and artifact admission after authentication reaches a forbidden upload.                                                                                        |
-| MisdirectedCommand       | UpdateControlChecks | Fail `RefinesDeployer`. A valid request emits an activation command addressed to the Deployer itself.                                                                                                    |
-| UncorrelatedUpload       | UpdateControlChecks | Fail `RefinesSystem`. With distinct revisions, binding a peer's upload can activate the wrong bytes for the job.                                                                                         |
-| SelectOnUpload           | UpdateControlChecks | Fail `RefinesSystem`. The selected version changes without an activation or eligible restore.                                                                                                            |
-| RevisionOnlyReceipt      | UpdateControlChecks | Fail `ReportsMatchHistory`. Matching on source revision credits the second job with the first job's deployment ID.                                                                                       |
-| UncheckedReplyVersion    | DeployerPortChecks  | Fail `ExactOffers`. The call and artifact match, but the accepted reply names v2 while the pinned and reported version is v1.                                                                            |
-| SupersededReceiptWitness | UpdateControlChecks | Fail `OnlyCurrentVersionReported` on the original protocol. A correct confirmation arrives after a different job's version has become current.                                                           |
-| KnownGoodWitness         | UpdateControlChecks | Fail `OnlyBootstrapCanBeRestored` on the original protocol. The operator marks a new version good, leaves it and can select it again.                                                                    |
-| RestoreRaceWitness       | RestoreRace         | Fail `RestoreFencesLostCalls` on the original protocol with a history observer. The operator restores the baseline with an earlier lost call still pending. That call then changes the selected version. |
-| SwappedRestoreTarget     | UpdateControlChecks | Fail `SwappedRestoreExact`. With v0 selected and v1 and v2 both known good, swapping the two requested destinations preserves enabledness but violates exact selection.                                  |
+| Configuration            | Root module             | Expected result and observation                                                                                                                                                                          |
+| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SameBytesSystem          | UpdateControlChecks     | Pass, 3,948 distinct states. Two jobs upload identical bytes. Using the peer's version can still satisfy the L0 activation and reporting contract.                                                       |
+| SameBytesProtocol        | UpdateControlChecks     | Fail `RefinesProtocol`. At send, the L1 interface requires this job's own upload reply.                                                                                                                  |
+| IssuerOnly               | UpdateControlChecks     | Fail `AuthorizedUploads`. Accepting valid GitHub tokens on issuer alone admits an ineligible identity to upload.                                                                                         |
+| UncheckedRequest         | UpdateControlChecks     | Fail `AuthorizedUploads`. Skipping target and artifact admission after authentication reaches a forbidden upload.                                                                                        |
+| MisdirectedCommand       | UpdateControlChecks     | Fail `RefinesDeployer`. A valid request emits an activation command addressed to the Deployer itself.                                                                                                    |
+| UncorrelatedUpload       | UpdateControlChecks     | Fail `RefinesSystem`. With distinct revisions, binding a peer's upload can activate the wrong bytes for the job.                                                                                         |
+| SelectOnUpload           | UpdateControlChecks     | Fail `RefinesSystem`. The selected version changes without an activation or eligible restore.                                                                                                            |
+| RevisionOnlyReceipt      | UpdateControlChecks     | Fail `ReportsMatchHistory`. Matching on source revision credits the second job with the first job's deployment ID.                                                                                       |
+| UncheckedReplyVersion    | DeployerPortChecks      | Fail `ExactOffers`. The call and artifact match, but the accepted reply names v2 while the pinned and reported version is v1.                                                                            |
+| SupersededReceiptWitness | UpdateControlChecks     | Fail `OnlyCurrentVersionReported` on the original protocol. A correct confirmation arrives after a different job's version has become current.                                                           |
+| KnownGoodWitness         | UpdateControlChecks     | Fail `OnlyBootstrapCanBeRestored` on the original protocol. The operator marks a new version good, leaves it and can select it again.                                                                    |
+| ForwardUnknown           | WorkerUpdateComposition | Fail `NoApplyAfterLostReply` during routine roll-forward. The provider applies the already submitted command after the job loses its reply.                                                              |
+| RestoreRaceWitness       | RestoreRace             | Fail `RestoreFencesLostCalls` on the original protocol with a history observer. The operator restores the baseline with an earlier lost call still pending. That call then changes the selected version. |
+| SwappedRestoreTarget     | UpdateControlChecks     | Fail `SwappedRestoreExact`. With v0 selected and v1 and v2 both known good, swapping the two requested destinations preserves enabledness but violates exact selection.                                  |
 
 In the restore-race trace the selected version changes from v1 to v0 to v2.
 Call 2 was already sent and lost before the restore to v0. The

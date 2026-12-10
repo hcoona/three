@@ -1,0 +1,95 @@
+{
+  "reviewedRevision": "1111111111111111111111111111111111111111",
+  "reviewedBundleSha256": "8e609bb71c20b858c77f0e9f90bb1319db8477b13f9f965f1a1e18524bf50881",
+  "activation": {
+    "workerVersionId": "00000000-0000-4000-8000-000000000001",
+    "deploymentId": "00000000-0000-4000-8000-000000000002"
+  },
+  "designatedBucket": "example-publish",
+  "secondsPerTick": 450,
+  "issuerResults": {
+    "readOrder": {
+      "accessKeyId": "EXAMPLE-ID",
+      "secretAccessKey": "EXAMPLE-SECRET",
+      "sessionToken": "EXAMPLE-SESSION"
+    },
+    "writeOrder": {
+      "accessKeyId": "EXAMPLE-WRITE-ID",
+      "secretAccessKey": "EXAMPLE-WRITE-SECRET",
+      "sessionToken": "EXAMPLE-WRITE-SESSION"
+    }
+  },
+  "deploy": [
+    {
+      "request": "reviewed",
+      "principal": "deployment",
+      "status": 200,
+      "response": "confirmed"
+    },
+    {
+      "request": "changedBytes",
+      "principal": "deployment",
+      "status": 403,
+      "response": "denied"
+    },
+    {
+      "request": "reviewed",
+      "principal": "publisher",
+      "status": 401,
+      "response": "invalid_identity"
+    }
+  ],
+  "exchange": [
+    {
+      "request": "read",
+      "principal": "publisher",
+      "policy": "base",
+      "status": 200,
+      "issuerOrder": "readOrder",
+      "response": "readChild"
+    },
+    {
+      "request": "write",
+      "principal": "publisher",
+      "policy": "r1",
+      "status": 200,
+      "issuerOrder": "writeOrder",
+      "response": "writeChild"
+    },
+    {
+      "request": "write",
+      "principal": "publisher",
+      "policy": "base",
+      "status": 403,
+      "response": "denied"
+    },
+    {
+      "request": "otherBucket",
+      "principal": "publisher",
+      "policy": "r1",
+      "status": 403,
+      "response": "denied"
+    },
+    {
+      "request": "longLifetime",
+      "principal": "publisher",
+      "policy": "r1",
+      "status": 403,
+      "response": "denied"
+    },
+    {
+      "request": "read",
+      "principal": "deployment",
+      "policy": "base",
+      "status": 401,
+      "response": "invalid_identity"
+    },
+    {
+      "request": "read",
+      "principal": "unprotected-publisher",
+      "policy": "base",
+      "status": 403,
+      "response": "denied"
+    }
+  ]
+}
