@@ -11,7 +11,8 @@ Real-platform support evidence is a validation obligation rather than product be
 
 ## V2-REQ-052: Retired - current authority: [dependency-upgrade matrix](../../validation/strategy.md#dependency-upgrade-matrix)
 
-Dependency-upgrade validation is an engineering practice rather than product behavior.
+The validation strategy defines the routine locked checks for dependency upgrades and
+the conditions that call for additional host evidence.
 
 ## V2-REQ-053: Public Build Chain
 

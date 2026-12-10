@@ -718,6 +718,12 @@ this desk review invents no measurement or benefit threshold after seeing result
 
 ## Dependency Upgrade Matrix
 
+The [product version inputs](../../version.json) include the CLI projects' NuGet
+locks and the [README shipped in the Windows bundle](../../packaging/windows/README.md).
+This strategy and its requirements index are maintained as project records. The
+[repository version policy](../../../../../../docs/engineering/workspaces.md#product-version-inputs)
+explains how those roles affect the version height.
+
 Use this matrix as a scenario catalog for changes to MSAL, the native broker,
 cache, platform dependencies, native interop, and the SDK or runtime. Routine
 dependency updates use the applicable locked restore, build, test, and publishing
