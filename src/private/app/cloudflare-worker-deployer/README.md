@@ -104,6 +104,16 @@ authority; an equivalent secret rotation need not change it. This coordination
 does not stop an in-flight request. A request waiting for artifact metadata
 can still upload after the change and inherit the newer binding values.
 
+An older-profile request can also upload after a profile change and become
+the source for a later upload using the default `latest` inheritance. The
+later upload fails if a required inherited binding is missing, but its profile
+fingerprint does not detect a different resource that is successfully inherited.
+When handling a material binding change or an uncertain upload, the
+administrator can set `version_id` on the affected `inherit` bindings in
+`BROKER_CONFIG_JSON` to a known version with the intended bindings, update the
+profile fingerprint, and prepare a fresh run. This does not cancel outstanding
+uploads or activations; the administrator handles their outcomes independently.
+
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
 calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
 provisioning and hosted verification require the separate authorization stated
