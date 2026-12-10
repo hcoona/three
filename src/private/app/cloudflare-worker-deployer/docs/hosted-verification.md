@@ -23,6 +23,11 @@ separate recovery route; normal deployment remains roll-forward.
   interactive `cf` login and verify the selected profile and account privately.
   Never put the account ID, private paths, bearer values or raw sensitive
   provider diagnostics in committed evidence or job output.
+- For a new interactive session, explicitly request the account, Worker,
+  account-token creation and usage-observation scopes needed for this protocol.
+  The CLI's [default login scopes](https://github.com/cloudflare/workers-sdk/blob/8c48b7fdcc699bc7cc6adcfeebb64f6487f9f28b/packages/workers-auth/src/cf/scopes.ts#L530-L536)
+  include many unrelated permissions; do not depend on that default for a new
+  session.
 - Use `cf` 1.1.0 and the repository's locked Node and pnpm toolchain. Run
   administrative commands from a clean temporary directory with no `.env` or
   mode-specific environment files, explicitly select `--profile default`, and
