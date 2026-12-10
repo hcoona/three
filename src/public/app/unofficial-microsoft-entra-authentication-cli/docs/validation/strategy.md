@@ -680,21 +680,24 @@ including duplicate/unknown JSON fields and synthetic secret markers. Use the ex
 scenario matrix for account, tenant, interaction, reuse and lifetime semantics rather
 than treating an AOT publish as their acceptance.
 
-Before claiming a publishing mode is supported, retain evidence for the exact source,
-SDK, runtime identifier, native compiler, dependency versions, and publish configuration.
-Verify that the artifact uses the selected mode, includes every required native/runtime
-asset, and starts on its declared host without undeclared development-machine packages.
-Inspect AOT/trimming diagnostics and justify each remaining suppression against a real
-reachable-path obligation. A successful publish or absence of warnings alone does not
-prove runtime compatibility.
+When establishing support for a publishing mode, retain the exact source, SDK, runtime
+identifier, native compiler, dependency versions, and publish configuration for the
+artifacts evaluated. Verify that the artifact uses the selected mode, includes every
+required native/runtime asset, and starts on its declared host without undeclared
+development-machine packages. Inspect AOT/trimming diagnostics and justify each
+remaining suppression against a real reachable-path obligation. A successful publish
+or absence of warnings alone does not prove runtime compatibility.
 
 Exercise the applicable existing contract and scenario basis on the published artifact,
 including serialization, native broker loading, strict account/result validation,
 silent and permitted interactive paths, hidden parent, cancellation, deadline, and process
 termination. Select the least costly evidence level that establishes each property;
 real WAM/UI behavior still needs bounded Windows evidence. Apply these obligations to
-an accepted non-AOT exception as well. Do not add redundant copies of the scenario matrix
-or weaken the primary-journey, Profile, security, and release gates.
+an accepted non-AOT exception as well. For later changes, select additional checks using
+the [dependency upgrade matrix](#dependency-upgrade-matrix); a version change alone does
+not require repeating the published-artifact or real-host matrix. Retain the provenance
+and limits of earlier observations. Do not weaken the primary-journey, Profile,
+security, and release gates.
 
 Before a performance comparison runs, define a representative workload, host and
 account-state assumptions, the selected non-AOT baseline, sample/attempt limits, and
@@ -715,27 +718,28 @@ this desk review invents no measurement or benefit threshold after seeing result
 
 ## Dependency Upgrade Matrix
 
-Each MSAL, native broker, cache, and platform dependency upgrade, including native
-interop, must be independently testable, pinnable, and reversible. An evaluation must
-isolate the target upgrade and any directly required adaptation from unrelated product
-or dependency changes.
+Use this matrix as a scenario catalog for changes to MSAL, the native broker,
+cache, platform dependencies, native interop, and the SDK or runtime. Routine
+dependency updates use the applicable locked restore, build, test, and publishing
+checks. A version change alone, including a security or SDK servicing update,
+does not require repeating the real-host matrix or invalidate earlier observations.
 
-At minimum:
+Choose additional checks according to the affected behavior and available evidence.
+For example, a documented breaking change, a changed application integration
+boundary, an observed regression, or a new support claim can make particular
+Windows, WSL, account, claims, cancellation, cache, secure-storage, or host
+scenarios relevant. Use the least costly test level that establishes the property;
+use bounded real-environment observations when the claim depends on actual host or
+provider behavior that the available evidence does not establish. Existing
+[experiment authorization](../research/experiment-safety.md#experiment-authorization)
+still applies to those observations.
 
-1. establish a known baseline source and explicitly pinned dependency set;
-2. change one target dependency category per evaluation;
-3. verify that both the baseline and proposed versions can be selected through explicit
-   pins and tested independently;
-4. exercise the applicable Windows, WSL, multiple-account, claims, cancellation, cache,
-   secure-storage, and host states;
-5. record whether a failure belongs to v2 policy, MSAL, the native broker, cache, platform
-   integration, or host
-   configuration;
-6. restore the prior pin, rerun the applicable matrix, and retain the verified rollback
-   path.
-
-The 0.9.5 to 0.9.6 public dependency change is an initial case study, not a presumed
-root cause.
+Keep observations attributed to the versions, source, and environments actually
+tested; earlier evidence is not a new observation of a later version. When diagnosing
+a suspected regression, independently pinning or reverting an upgrade and comparing
+targeted scenarios can help isolate its cause. Neither one-dependency-at-a-time
+evaluation nor rollback and matrix replay is a prerequisite for every update. The
+[release gates](#release-gates) remain in effect for support claims.
 
 ## Release Gates
 
@@ -755,3 +759,8 @@ A platform or mechanism is supported only when:
 - the selected publishing mode meets the [Native AOT validation basis](#native-aot-publishing),
   including any accepted target-specific exception;
 - installation and update behavior cannot collide with upstream AzureAuth.
+
+Recording a release's exact versions identifies the shipped artifact; it does not,
+by itself, require rerunning real-environment tests for every dependency update.
+Reuse earlier observations within their documented scope and select any additional
+checks using the [dependency upgrade matrix](#dependency-upgrade-matrix).

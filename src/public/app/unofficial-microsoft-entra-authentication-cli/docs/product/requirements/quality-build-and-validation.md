@@ -11,8 +11,7 @@ Real-platform support evidence is a validation obligation rather than product be
 
 ## V2-REQ-052: Retired - current authority: [dependency-upgrade matrix](../../validation/strategy.md#dependency-upgrade-matrix)
 
-Dependency-upgrade isolation is an engineering and validation practice rather than
-product behavior.
+Dependency-upgrade validation is an engineering practice rather than product behavior.
 
 ## V2-REQ-053: Public Build Chain
 
