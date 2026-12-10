@@ -1,0 +1,365 @@
+import { createRemoteJWKSet, customFetch, errors, jwtVerify } from 'jose';
+
+const ISSUER = 'https://token.actions.githubusercontent.com';
+const AUDIENCE = 'urn:three:cloudflare-worker-deployer';
+const JWKS = new URL('https://token.actions.githubusercontent.com/.well-known/jwks');
+const BROKER = 'three-r2-oidc-broker';
+const MODULE = 'broker-v1.mjs';
+const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?(?![\s\S])/;
+
+class DependencyUnavailable extends Error {}
+
+function errorResponse(status, code, challenge) {
+  const headers = { 'content-type': 'application/json' };
+  if (challenge) {
+    headers['www-authenticate'] = challenge;
+  }
+  return new Response(JSON.stringify(code ? { code } : {}), { status, headers });
+}
+
+function unavailable() {
+  return errorResponse(503, 'dependency_unavailable');
+}
+
+function unknown() {
+  return errorResponse(504, 'outcome_unknown');
+}
+
+function denied() {
+  return errorResponse(403, 'denied', 'Bearer realm="three", error="insufficient_scope"');
+}
+
+function validAudience(audience) {
+  return audience === AUDIENCE || (Array.isArray(audience) && audience.length === 1 && audience[0] === AUDIENCE);
+}
+
+export async function verifyGithubToken(token, fetchImpl = globalThis.fetch) {
+  const keys = createRemoteJWKSet(JWKS, {
+    [customFetch]: async (...args) => {
+      try {
+        const response = await fetchImpl(...args);
+        if (!response.ok) {
+          throw new DependencyUnavailable();
+        }
+        const keyset = await response.clone().json();
+        if (!keyset || typeof keyset !== 'object' || !Array.isArray(keyset.keys)) {
+          throw new DependencyUnavailable();
+        }
+        return response;
+      } catch {
+        throw new DependencyUnavailable();
+      }
+    },
+  });
+  try {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer: ISSUER,
+      audience: AUDIENCE,
+      algorithms: ['RS256'],
+      requiredClaims: ['exp', 'nbf', 'iss', 'aud'],
+    });
+    if (!validAudience(payload.aud)) {
+      throw new errors.JWTClaimValidationFailed('Unexpected audience');
+    }
+    return payload;
+  } catch (error) {
+    if (
+      error instanceof DependencyUnavailable ||
+      error instanceof errors.JWKSTimeout ||
+      error instanceof errors.JWKSInvalid
+    ) {
+      throw new DependencyUnavailable();
+    }
+    throw error;
+  }
+}
+
+function configured(env) {
+  const names = [
+    'GITHUB_OWNER',
+    'GITHUB_REPO',
+    'GITHUB_REPOSITORY_ID',
+    'GITHUB_OWNER_ID',
+    'GITHUB_WORKFLOW_REF',
+    'GITHUB_SUBJECT',
+    'CLOUDFLARE_ACCOUNT_ID',
+    'CLOUDFLARE_API_TOKEN',
+    'BROKER_CONFIG_JSON',
+  ];
+  if (names.some((name) => typeof env[name] !== 'string' || !env[name])) {
+    return false;
+  }
+  return (
+    /^[A-Za-z0-9_.-]+$/.test(env.GITHUB_OWNER) &&
+    /^[A-Za-z0-9_.-]+$/.test(env.GITHUB_REPO) &&
+    /^[0-9]+$/.test(env.GITHUB_REPOSITORY_ID) &&
+    /^[0-9]+$/.test(env.GITHUB_OWNER_ID) &&
+    /^[0-9a-f]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID)
+  );
+}
+
+function admittedIdentity(claims, env) {
+  return (
+    claims.repository === `${env.GITHUB_OWNER}/${env.GITHUB_REPO}` &&
+    claims.repository_id === env.GITHUB_REPOSITORY_ID &&
+    claims.repository_owner_id === env.GITHUB_OWNER_ID &&
+    claims.workflow_ref === env.GITHUB_WORKFLOW_REF &&
+    claims.sub === env.GITHUB_SUBJECT &&
+    claims.ref === 'refs/heads/main' &&
+    claims.event_name === 'workflow_dispatch' &&
+    typeof claims.sha === 'string' &&
+    REVISION.test(claims.sha) &&
+    typeof claims.run_id === 'string' &&
+    /^[0-9]+$/.test(claims.run_id)
+  );
+}
+
+function parseBundle(body) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).length !== 2 ||
+    typeof body.sourceRevision !== 'string' ||
+    !REVISION.test(body.sourceRevision) ||
+    typeof body.bundle !== 'string' ||
+    body.bundle.length < 4 ||
+    !BASE64.test(body.bundle)
+  ) {
+    return null;
+  }
+  try {
+    const binary = atob(body.bundle);
+    if (btoa(binary) !== body.bundle) {
+      return null;
+    }
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+async function readJson(fetchImpl, url, options) {
+  let response;
+  try {
+    response = await fetchImpl(url, options);
+    if (!response.ok) {
+      throw new DependencyUnavailable();
+    }
+    return await response.json();
+  } catch {
+    throw new DependencyUnavailable();
+  }
+}
+
+async function approvedArtifact(fetchImpl, env, claims, bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const expected = `sha256:${Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0')).join(
+    '',
+  )}`;
+  const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${MODULE}&per_page=100`;
+  const result = await readJson(fetchImpl, endpoint, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'three-cloudflare-worker-deployer',
+    },
+  });
+  if (!result || !Array.isArray(result.artifacts) || !Number.isInteger(result.total_count)) {
+    throw new DependencyUnavailable();
+  }
+  if (result.total_count !== 1 || result.artifacts.length !== 1) {
+    return false;
+  }
+  const artifact = result.artifacts[0];
+  const run = artifact?.workflow_run;
+  return (
+    artifact?.name === MODULE &&
+    artifact.expired === false &&
+    artifact.digest === expected &&
+    String(run?.id) === claims.run_id &&
+    String(run?.repository_id) === env.GITHUB_REPOSITORY_ID &&
+    String(run?.head_repository_id) === env.GITHUB_REPOSITORY_ID &&
+    run?.head_sha === claims.sha
+  );
+}
+
+function brokerMetadata(env) {
+  try {
+    const profile = JSON.parse(env.BROKER_CONFIG_JSON);
+    if (
+      !profile ||
+      typeof profile !== 'object' ||
+      Array.isArray(profile) ||
+      Object.hasOwn(profile, 'main_module') ||
+      typeof profile.compatibility_date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(profile.compatibility_date)
+    ) {
+      return null;
+    }
+    return { ...profile, main_module: MODULE };
+  } catch {
+    return null;
+  }
+}
+
+function deploymentMatches(deployment, version) {
+  return (
+    deployment &&
+    typeof deployment.id === 'string' &&
+    deployment.id.length > 0 &&
+    deployment.strategy === 'percentage' &&
+    Array.isArray(deployment.versions) &&
+    deployment.versions.length === 1 &&
+    deployment.versions[0]?.version_id === version &&
+    deployment.versions[0]?.percentage === 100
+  );
+}
+
+function deploymentConflicts(deployment, version) {
+  if (deployment.strategy !== undefined && deployment.strategy !== 'percentage') {
+    return true;
+  }
+  if (deployment.versions === undefined) {
+    return false;
+  }
+  if (!Array.isArray(deployment.versions) || deployment.versions.length !== 1) {
+    return true;
+  }
+  const entry = deployment.versions[0];
+  return (
+    !entry ||
+    (entry.version_id !== undefined && entry.version_id !== version) ||
+    (entry.percentage !== undefined && entry.percentage !== 100)
+  );
+}
+
+async function deploy(fetchImpl, env, metadata, bytes, revision) {
+  const root = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${BROKER}`;
+  const headers = { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` };
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+  form.append(MODULE, new Blob([bytes], { type: 'application/javascript+module' }), MODULE);
+
+  let uploaded;
+  try {
+    uploaded = await readJson(fetchImpl, `${root}/versions?bindings_inherit=strict`, {
+      method: 'POST',
+      headers,
+      body: form,
+    });
+  } catch {
+    return unavailable();
+  }
+  const version = uploaded?.result?.id;
+  if (uploaded?.success !== true || typeof version !== 'string' || !version) {
+    return unavailable();
+  }
+
+  let result;
+  try {
+    result = await readJson(fetchImpl, `${root}/deployments`, {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        strategy: 'percentage',
+        versions: [{ version_id: version, percentage: 100 }],
+      }),
+    });
+    if (result?.success !== true || typeof result.result?.id !== 'string' || !result.result.id) {
+      return unknown();
+    }
+    const id = result.result.id;
+    let deployment = result.result;
+    if (!deploymentMatches(deployment, version)) {
+      if (deploymentConflicts(deployment, version)) {
+        return unknown();
+      }
+      const lookup = await readJson(fetchImpl, `${root}/deployments/${encodeURIComponent(id)}`, { headers });
+      if (lookup?.success !== true || lookup.result?.id !== id) {
+        return unknown();
+      }
+      deployment = lookup.result;
+    }
+    if (!deploymentMatches(deployment, version)) {
+      return unknown();
+    }
+    return Response.json({
+      sourceRevision: revision,
+      workerVersionId: version,
+      deploymentId: id,
+    });
+  } catch {
+    return unknown();
+  }
+}
+
+export function createDeployer({ fetch: fetchImpl = globalThis.fetch, verifyToken = verifyGithubToken } = {}) {
+  return {
+    async fetch(request, env) {
+      const url = new URL(request.url);
+      if (url.pathname !== '/v1/deployments' || request.method !== 'POST') {
+        return new Response(null, { status: 404 });
+      }
+      const authorization = request.headers.get('authorization');
+      if (!authorization) {
+        return errorResponse(401, null, 'Bearer realm="three"');
+      }
+      const match = /^Bearer ([^\s]+)$/i.exec(authorization);
+      if (!match) {
+        return errorResponse(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
+      }
+      if (!configured(env)) {
+        return unavailable();
+      }
+      let claims;
+      try {
+        claims = await verifyToken(match[1], fetchImpl);
+      } catch (error) {
+        if (error instanceof DependencyUnavailable) {
+          return unavailable();
+        }
+        return errorResponse(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
+      }
+      if (!claims || claims.iss !== ISSUER || !validAudience(claims.aud)) {
+        return errorResponse(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
+      }
+      if (!admittedIdentity(claims, env)) {
+        return denied();
+      }
+      const contentType = request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+      if (contentType !== 'application/json') {
+        return errorResponse(400, 'invalid_request');
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return errorResponse(400, 'invalid_request');
+      }
+      const bytes = parseBundle(body);
+      if (!bytes) {
+        return errorResponse(400, 'invalid_request');
+      }
+      if (body.sourceRevision !== claims.sha) {
+        return denied();
+      }
+      const metadata = brokerMetadata(env);
+      if (!metadata) {
+        return unavailable();
+      }
+      try {
+        if (!(await approvedArtifact(fetchImpl, env, claims, bytes))) {
+          return denied();
+        }
+      } catch {
+        return unavailable();
+      }
+      return deploy(fetchImpl, env, metadata, bytes, body.sourceRevision);
+    },
+  };
+}
+
+export default createDeployer();

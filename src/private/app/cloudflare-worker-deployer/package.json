@@ -1,0 +1,16 @@
+{
+  "name": "@hcoona/cloudflare-worker-deployer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/deployer.mjs && esbuild ../r2-oidc-broker/src/index.js --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/broker-v1.mjs",
+    "test": "node --test ../../../../tests/private/app/cloudflare-worker-deployer/*.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.4"
+  }
+}

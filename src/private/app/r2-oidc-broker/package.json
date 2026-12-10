@@ -1,0 +1,5 @@
+{
+  "name": "@hcoona/r2-oidc-broker",
+  "private": true,
+  "type": "module"
+}

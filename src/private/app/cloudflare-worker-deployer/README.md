@@ -18,6 +18,59 @@ The [deployment component design](docs/adr/0002-protected-deployment-components.
 assigns the approval to GitHub and traces the prepared bundle through
 admission, upload, activation and the job's receipt.
 
+## Build and local verification
+
+The Deployer owns a small, separately locked Node workspace. From the repository
+root, install its locked dependencies, build both Workers and run the local
+boundary tests.
+
+```sh
+mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer install --frozen-lockfile
+mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer build
+mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer test
+mise exec -- uv run --script tests/private/app/cloudflare-worker-deployer/check-model-conformance.py
+```
+
+The build produces `dist/deployer.mjs` and `dist/broker-v1.mjs` inside this
+project. The Broker currently responds with HTTP 503 to credential-exchange
+requests. The repository's [deployment workflow](../../../../.github/workflows/r2-oidc-broker-deploy.yml)
+builds a candidate before a protected GitHub Environment releases the deploy
+job. Pull requests run the build and Node tests using synthetic dependencies.
+The final command also runs TLC against the actual responses for the three
+deployment examples. Its mutation controls check that the model rejects an
+unrelated receipt and disabled artifact-digest checking.
+
+## Deployment configuration
+
+An administrator bootstraps the two Workers and configures the Deployer's
+bindings. The Deployer-held `CLOUDFLARE_API_TOKEN` is a secret scoped to the
+Broker with the Individual Workers Editor role. The Deployer takes these
+additional server-side values.
+
+| Binding                                   | Purpose                                                                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID`                   | The 32-character Cloudflare account ID containing the Broker.                                                                                        |
+| `GITHUB_OWNER`, `GITHUB_REPO`             | The trusted public repository owner and name used for artifact metadata lookup.                                                                      |
+| `GITHUB_OWNER_ID`, `GITHUB_REPOSITORY_ID` | The corresponding GitHub numeric identifiers, represented as strings.                                                                                |
+| `GITHUB_WORKFLOW_REF`                     | Exact deployment workflow ref, such as `hcoona/three/.github/workflows/r2-oidc-broker-deploy.yml@refs/heads/main`.                                   |
+| `GITHUB_SUBJECT`                          | Exact GitHub OIDC subject for the protected `r2-oidc-broker-deploy` Environment, using the repository's configured subject format.                   |
+| `BROKER_CONFIG_JSON`                      | Approved Cloudflare upload metadata as a JSON object, including `compatibility_date`. The Deployer supplies the module name and fixed Broker target. |
+
+Configure `CLOUDFLARE_WORKER_DEPLOYER_URL` as the HTTPS origin in the protected
+GitHub Environment. Configure its required reviewers and branch restriction in
+GitHub. Broker Version URLs and aliases must be disabled or inaccessible to
+publisher calls, as specified by the [HTTP mapping](docs/contracts/README.md).
+Cloudflare provisioning and hosted verification require the separate
+authorization stated in the Delivery Wave.
+
+The version upload uses Cloudflare's [multipart Version Upload API][upload-api],
+followed by its [deployment API][deploy-api]. The upload endpoint is documented
+as deprecated. Local substitutes check the request and response shape; real
+provider behavior remains to be verified during the hosted stage.
+
+[upload-api]: https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/create/
+[deploy-api]: https://developers.cloudflare.com/api/workers/deployments/methods/create/
+
 ## Refinement tree
 
 Read the tree from the observable promise down to the responsibilities that
