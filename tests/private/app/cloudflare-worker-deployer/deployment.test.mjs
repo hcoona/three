@@ -97,6 +97,18 @@ function cloudflareDeployment(overrides = {}) {
   };
 }
 
+// A 307/308 preserves the method and body when Fetch follows the location.
+function redirectingProvider(call, status, followed, success) {
+  const request = new Request(call.url, call.init);
+  const location = 'https://api.cloudflare.com/redirected-write';
+  if (request.redirect === 'follow') {
+    followed.push({ method: request.method, location });
+    return json(success);
+  }
+  if (request.redirect === 'error') throw new TypeError('Unexpected redirect');
+  return new Response(null, { status, headers: { location } });
+}
+
 function harness(options = {}) {
   const calls = [];
   const fetch = async (input, init = {}) => {
@@ -676,6 +688,18 @@ test('returns 503 on an unsuccessful provider upload without submitting an activ
   assert.equal(h.cloudflareCalls().length, 1);
 });
 
+for (const status of [307, 308]) {
+  test(`upload HTTP ${status} stops without following the redirect or activating`, async () => {
+    const followed = [];
+    const h = harness({
+      onUpload: (call) => redirectingProvider(call, status, followed, { success: true, result: { id: versionId } }),
+    });
+    await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
+    assert.equal(h.cloudflareCalls().length, 1);
+    assert.deepEqual(followed, []);
+  });
+}
+
 test('returns 503 for a successful HTTP upload with no provider version', async () => {
   const h = harness({ uploadResponse: json({ success: true, result: {} }) });
   await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
@@ -687,6 +711,22 @@ test('returns 504 when activation submission loses its response', async () => {
   await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
   assert.equal(h.cloudflareCalls().filter((call) => call.url.pathname.endsWith('/deployments')).length, 1);
 });
+
+for (const status of [307, 308]) {
+  test(`activation HTTP ${status} is unknown without following the redirect`, async () => {
+    const followed = [];
+    const h = harness({
+      onActivation: (call) =>
+        redirectingProvider(call, status, followed, { success: true, result: cloudflareDeployment() }),
+    });
+    await expectResult(await h.worker.fetch(request(), env), 504, { code: 'outcome_unknown' });
+    assert.deepEqual(
+      h.cloudflareCalls().map((call) => call.method),
+      ['POST', 'POST'],
+    );
+    assert.deepEqual(followed, []);
+  });
+}
 
 test('a stalled activation response body is unknown after the submission deadline', async () => {
   await withSyntheticDeadlines(async (deadlines) => {

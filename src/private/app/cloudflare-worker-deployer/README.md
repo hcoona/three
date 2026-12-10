@@ -62,6 +62,8 @@ interface itself. The finite TLC checks and local tests provide bounded
 evidence, not a proof that the Worker refines the model.
 The client can also lose its connection before any activation is sent; that
 uncertain outcome leaves the modeled deployment state unchanged.
+The two Cloudflare write requests do not follow redirects: an upload redirect
+cannot activate a version, and an activation redirect has an unknown outcome.
 
 ## Deployment configuration
 
@@ -120,8 +122,10 @@ fingerprint for a fresh run.
 
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
 calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
-provisioning and hosted verification require the separate authorization stated
-in the Delivery Wave.
+bootstrap and hosted verification follow the [hosted verification
+protocol](docs/hosted-verification.md) and its
+[consumption ledger](docs/hosted-verification-ledger.md), within the
+authorization stated in the Delivery Wave.
 
 The Deployer uses Cloudflare's [Create Worker Version API][upload-api] with
 `deploy=false`, followed by its [deployment API][deploy-api]. The first call
