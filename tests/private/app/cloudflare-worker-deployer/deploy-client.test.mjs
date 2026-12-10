@@ -34,6 +34,10 @@ globalThis.fetch = async (input, options = {}) => {
   if (scenario === 'network_loss') throw new Error('fake-runner-secret fake-oidc-token');
   if (scenario === 'outcome_unknown') return Response.json({ code: 'outcome_unknown' }, { status: 504 });
   if (scenario === 'provider_failure') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+  if (scenario === 'gateway_failure') return new Response('gateway error', { status: 502 });
+  if (scenario === 'gateway_unavailable') return new Response('gateway error', { status: 503 });
+  if (scenario === 'worker_failure') return new Response('worker error', { status: 500 });
+  if (scenario === 'invalid_503') return Response.json({ code: 'dependency_unavailable', extra: true }, { status: 503 });
   if (scenario === 'bad_json') return new Response('{', { status: 200 });
   if (scenario === 'missing_deployment') return Response.json({ sourceRevision: process.env.GITHUB_SHA, workerVersionId: 'version-1' });
   if (scenario === 'wrong_source') return Response.json({ sourceRevision: '2'.repeat(40), workerVersionId: 'version-1', deploymentId: 'deployment-1' });
@@ -112,6 +116,10 @@ test('deployment client sends the exact prepared bytes with the correct OIDC aud
 for (const [name, scenario, message] of [
   ['an explicit unknown response', 'outcome_unknown', /outcome unknown/i],
   ['a lost network response', 'network_loss', /outcome unknown/i],
+  ['a gateway 502 response', 'gateway_failure', /outcome unknown/i],
+  ['a gateway 503 response', 'gateway_unavailable', /outcome unknown/i],
+  ['an unclassified Worker 500 response', 'worker_failure', /outcome unknown/i],
+  ['an invalid 503 envelope', 'invalid_503', /outcome unknown/i],
   ['invalid success JSON', 'bad_json', /outcome unknown/i],
   ['an incomplete success receipt', 'missing_deployment', /outcome unknown/i],
   ['a receipt for another source revision', 'wrong_source', /outcome unknown/i],

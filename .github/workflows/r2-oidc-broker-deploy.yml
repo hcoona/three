@@ -1,38 +1,8 @@
 name: Deploy R2 OIDC Broker
 'on':
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/r2-oidc-broker-deploy.yml
-      - src/private/app/cloudflare-worker-deployer/**
-      - src/private/app/r2-oidc-broker/**
-      - tests/private/app/cloudflare-worker-deployer/**
-      - mise.toml
-      - mise.lock
 permissions: {}
 jobs:
-  verify:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Prepare toolchain
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        with:
-          version: 2026.11.14
-          install: false
-      - name: Build and verify Workers
-        run: |
-          set -Eeuo pipefail
-          mise install --locked node pnpm
-          mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer install --frozen-lockfile
-          mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer build
-          mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer test
   prepare:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
@@ -58,8 +28,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           mise install --locked node pnpm
-          mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer install --frozen-lockfile
-          mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer build
+          mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer... install --frozen-lockfile
+          mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer build
       - name: Retain immutable Broker candidate
         id: candidate
         if: github.run_attempt == '1'

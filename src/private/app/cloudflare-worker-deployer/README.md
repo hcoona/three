@@ -20,14 +20,13 @@ admission, upload, activation and the job's receipt.
 
 ## Build and local verification
 
-The Deployer owns a small, separately locked Node workspace. From the repository
-root, install its locked dependencies, build both Workers and run the local
-boundary tests.
+From the repository root, install the locked Node dependencies, build both
+Workers and run the local boundary tests.
 
 ```sh
-mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer install --frozen-lockfile
-mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer build
-mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer test
+mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer... install --frozen-lockfile
+mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer build
+mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer test
 mise exec -- uv run --script src/private/app/cloudflare-worker-deployer/docs/contracts/check-implementation.py
 ```
 
@@ -35,7 +34,8 @@ The build produces `dist/deployer.mjs` and `dist/broker-v1.mjs` inside this
 project. The Broker currently responds with HTTP 503 to credential-exchange
 requests. The repository's [deployment workflow](../../../../.github/workflows/r2-oidc-broker-deploy.yml)
 builds a candidate before a protected GitHub Environment releases the deploy
-job. Pull requests run the build and Node tests using synthetic dependencies.
+job. The repository Node CI group runs the build and tests using synthetic
+dependencies.
 The final command also runs TLC against the actual responses for the three
 deployment examples. Its mutation controls check that the model rejects an
 unrelated receipt and disabled artifact-digest checking.

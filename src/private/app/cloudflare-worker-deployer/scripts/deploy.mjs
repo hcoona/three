@@ -62,7 +62,18 @@ async function deploy() {
   } catch {
     throw new Error('Deployment outcome unknown; the request may have completed');
   }
-  if (response.status === 504) {
+  if (response.status >= 500) {
+    if (response.status === 503) {
+      let body;
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
+      }
+      if (body?.code === 'dependency_unavailable' && Object.keys(body).length === 1) {
+        throw new Error('Deployer returned HTTP 503');
+      }
+    }
     throw new Error('Deployment outcome unknown; the request may still complete');
   }
   if (response.status !== 200) {

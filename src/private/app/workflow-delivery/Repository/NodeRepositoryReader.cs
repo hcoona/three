@@ -8,6 +8,7 @@ internal sealed class NodeRepositoryReader
     internal const string FixtureName = "@hcoona/hcoona-release-smoke-npm";
     private const string Hexo = "src/public/lib/hexo-renderer-asciidoc";
     private const string Steam = "src/public/lib/steam-account-history-to-csv";
+    private const string WorkerDeployer = "src/private/app/cloudflare-worker-deployer";
     // .npmrc, the default pnpmfiles PNPM 12.14.0 discovers in its root (hooks/finder.rs probes
     // .pnpmfile.mjs, then .pnpmfile.cjs) and the retained undotted pnpmfile.cjs.
     internal static readonly string[] HookFiles =
@@ -47,7 +48,7 @@ internal sealed class NodeRepositoryReader
             // These are input contracts for existing opaque scripts, not membership
             // declarations. PNPM still supplies the complete actual project roster.
             if (!fixtures.Contains(directory, StringComparer.Ordinal) &&
-                directory is not (Hexo or Steam or
+                directory is not (Hexo or Steam or WorkerDeployer or
                 "src/private/app/im-acp-gateway/poc/telegram-bot-verifier" or
                 "src/private/app/im-acp-gateway/poc/telegram-topic-session-bridge" or
                 "src/private/app/im-acp-gateway/poc/wechat-ilink-verifier"))
@@ -120,6 +121,14 @@ internal sealed class NodeRepositoryReader
             Add(path, directories.Where(directory => directory == Hexo).ToArray());
         foreach (string path in new[] { "COPYING", "COPYING.LESSER" })
             Add(path, directories.Where(directory => directory == Steam).ToArray());
+        // These inputs are consumed by the Worker's build and test scripts.
+        foreach (GitEntry entry in checkout.Revision.Entries.Where(entry =>
+            entry.Path == "src/private/app/r2-oidc-broker/package.json" ||
+            entry.Path.StartsWith("src/private/app/r2-oidc-broker/src/",
+                StringComparison.Ordinal) ||
+            entry.Path.StartsWith("tests/private/app/cloudflare-worker-deployer/",
+                StringComparison.Ordinal)))
+            Add(entry.Path, directories.Where(directory => directory == WorkerDeployer).ToArray());
         foreach (GitEntry entry in checkout.Revision.Entries.Where(entry =>
             entry.Path.StartsWith("LICENSES/", StringComparison.Ordinal) &&
             !entry.Path["LICENSES/".Length..].Contains('/') &&
