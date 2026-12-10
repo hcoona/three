@@ -82,20 +82,24 @@ for when a grant is needed and how it ends.
   for R2 APT in the private root `AGENTS.local.md`, the Workers
   `three-r2-oidc-broker` and `three-cloudflare-worker-deployer`, and the
   `r2-oidc-broker-deploy` Environment and repository variable
-  `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Permit administrator
-  bootstrap with `cf`, configuration of those Workers and GitHub settings, one
-  Broker-scoped Individual Workers Editor token held by the Deployer, and up
-  to ten protected deployment-workflow attempts, counting each dispatch or
-  rerun. Permit operator recovery of those resources without fencing
-  independent in-flight requests.
+  `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Use the `cf` session
+  established by the owner's interactive login for Cloudflare administration
+  and an existing authorized repository-admin session for GitHub settings.
+  Permit configuration of those Workers and settings, one Broker-scoped
+  Individual Workers Editor token held by the Deployer, and up to ten protected
+  deployment-workflow attempts, counting each dispatch or rerun. Remove any
+  temporary credential copies created for this work; retain the owner's
+  session and the Deployer token. Permit operator recovery of those resources
+  without fencing independent in-flight requests.
 - **Bounds:** At most 60 Cloudflare mutation attempts and 20 GitHub settings
   mutation attempts; failed and ambiguous attempts count. Use Workers Free
   without plan upgrades or new separately billed products. Account for existing
   workloads and the new Workers' traffic against the shared request allowance;
   stop if headroom is unknown or insufficient or existing workloads are
-  threatened, or before an action expected to incur incremental charges. Keep
-  credentials and bearer tokens out of evidence. Stop on unknown target,
-  authority, remaining allowance or ambiguous effect until reconciled.
+  threatened, or before an action expected to incur incremental charges. Retain
+  only sanitized evidence omitting credentials, bearer tokens, private account
+  identifiers and paths, and raw sensitive diagnostics. Stop on unknown
+  target, authority, remaining allowance or ambiguous effect until reconciled.
 - **Exclusions and closure:** No credential-exchange implementation or R2
   credential issuance, APT integration, release dispatch, unrelated resources
   or access changes, or deletion of pre-existing resources. This grant does
