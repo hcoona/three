@@ -113,6 +113,10 @@ administrator can set `version_id` on the affected `inherit` bindings in
 `BROKER_CONFIG_JSON` to a known version with the intended bindings, update the
 profile fingerprint, and prepare a fresh run. This does not cancel outstanding
 uploads or activations; the administrator handles their outcomes independently.
+After rotating a Worker secret stored in a pinned version, the pin still refers
+to the earlier value. Advance each affected pin to a version with the rotated
+value, or remove the pin if the default source is acceptable, and refresh the
+fingerprint for a fresh run.
 
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
 calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
