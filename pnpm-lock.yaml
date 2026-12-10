@@ -66,6 +66,16 @@ importers:
         specifier: 'catalog:'
         version: 3.10.2
 
+  src/private/app/cloudflare-worker-deployer:
+    dependencies:
+      jose:
+        specifier: 6.3.0
+        version: 6.3.0
+    devDependencies:
+      rolldown:
+        specifier: 1.4.0
+        version: 1.4.0
+
   src/public/lib/hexo-renderer-asciidoc:
     dependencies:
       '@asciidoctor/core':

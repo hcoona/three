@@ -13,6 +13,10 @@ publisher request, the temporary S3 response and failure outcomes. The
 connects this exchange and the deployment API to their separate authorities
 and to the serving Broker release.
 
+The initial Worker is bundled by the [Deployer workspace](../cloudflare-worker-deployer/README.md#build-and-local-verification).
+It returns HTTP 503 for credential-exchange requests until that follow-on
+functionality is implemented.
+
 ## Refinement tree
 
 ```text

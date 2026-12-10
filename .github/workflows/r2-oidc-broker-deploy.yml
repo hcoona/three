@@ -1,0 +1,122 @@
+name: Deploy R2 OIDC Broker
+'on':
+  workflow_dispatch:
+permissions: {}
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact-id: ${{ steps.candidate.outputs.artifact-id || steps.existing.outputs.artifact-id }}
+      artifact-name: ${{ steps.profile.outputs.artifact-name || steps.existing.outputs.artifact-name }}
+    steps:
+      - name: Checkout candidate revision
+        if: github.run_attempt == '1'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare toolchain
+        if: github.run_attempt == '1'
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.11.14
+          install: false
+      - name: Build Broker candidate
+        if: github.run_attempt == '1'
+        run: |
+          set -Eeuo pipefail
+          mise install --locked node pnpm
+          mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer... install --frozen-lockfile
+          mise exec -- pnpm --filter @hcoona/cloudflare-worker-deployer build
+      - name: Bind Broker configuration profile
+        id: profile
+        if: github.run_attempt == '1'
+        env:
+          PROFILE_SHA256: ${{ vars.CLOUDFLARE_BROKER_PROFILE_SHA256 }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$PROFILE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          name="broker-v1-$PROFILE_SHA256.mjs"
+          cp src/private/app/cloudflare-worker-deployer/dist/broker-v1.mjs "$RUNNER_TEMP/$name"
+          printf 'artifact-name=%s\n' "$name" >> "$GITHUB_OUTPUT"
+      - name: Retain immutable Broker candidate
+        id: candidate
+        if: github.run_attempt == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/${{ steps.profile.outputs.artifact-name }}
+          archive: false
+          overwrite: false
+          if-no-files-found: error
+          retention-days: 45
+      - name: Reuse candidate on rerun
+        id: existing
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -Eeuo pipefail
+          data=$(gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/artifacts?per_page=100")
+          # shellcheck disable=SC2016 # jq reads its own variables.
+          id=$(jq -er --arg sha "$SOURCE_SHA" --arg run "$RUN_ID" '
+            select(.total_count == 1 and (.artifacts | length) == 1) |
+            .artifacts[0] |
+            select(.expired == false and (.name | test("^broker-v1-[0-9a-f]{64}\\.mjs$")) and
+              (.digest | test("^sha256:[0-9a-f]{64}$")) and
+              (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $sha) |
+            .id' <<< "$data")
+          digest=$(jq -er '.artifacts[0].digest' <<< "$data")
+          name=$(jq -er '.artifacts[0].name' <<< "$data")
+          printf 'artifact-id=%s\nartifact-name=%s\ndigest=%s\n' "$id" "$name" "$digest" >> "$GITHUB_OUTPUT"
+      - name: Summarize candidate for approval
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+          ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id || steps.existing.outputs.artifact-id }}
+          ARTIFACT_NAME: ${{ steps.profile.outputs.artifact-name || steps.existing.outputs.artifact-name }}
+          ARTIFACT_DIGEST: ${{ steps.candidate.outputs.artifact-digest || steps.existing.outputs.digest }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$ARTIFACT_NAME" =~ ^broker-v1-([0-9a-f]{64})\.mjs$ ]]
+          profile=${BASH_REMATCH[1]}
+          # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+          printf 'Broker revision: `%s`\n\nProfile SHA-256: `%s`\n\nArtifact ID: `%s`\n\nArtifact digest: `%s`\n' \
+            "$SOURCE_SHA" "$profile" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-26.04
+    environment: r2-oidc-broker-deploy
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      - name: Checkout deployment client
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare Node
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.11.14
+          install: false
+      - name: Install Node
+        run: mise install --locked node
+      - name: Download approved candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: ${{ runner.temp }}/broker
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          digest-mismatch: error
+      - name: Activate Broker
+        env:
+          DEPLOYER_URL: ${{ vars.CLOUDFLARE_WORKER_DEPLOYER_URL }}
+          CANDIDATE_NAME: ${{ needs.prepare.outputs.artifact-name }}
+        run: mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/deploy.mjs "$RUNNER_TEMP/broker/$CANDIDATE_NAME"
