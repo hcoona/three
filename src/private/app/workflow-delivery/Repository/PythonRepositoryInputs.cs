@@ -140,6 +140,7 @@ internal static class PythonRepositoryInputs
         (path == "tests/eng/ci_workflow_shell.py" && target is
             "tests/eng/test_browser_store_release_caller.py" or
             "tests/eng/test_check_python_types.py" or
+            "tests/eng/test_ci_docs_preflight.py" or
             "tests/eng/test_general_ci_workflow.py" or
             "tests/eng/test_node_release_schedule.py" or
             "tests/eng/test_official_anchor_gate.py" or
