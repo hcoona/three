@@ -28,7 +28,8 @@ public sealed class DotNetRestoreCoverageTask : ITask
         {
             ProjectInstance project = node.ProjectInstance;
             if (DotNetOwnership.IsManagedProject(project) &&
-                project.GetPropertyValue("IsCrossTargetingBuild") != "true")
+                !string.Equals(project.GetPropertyValue("IsCrossTargetingBuild"), "true",
+                    StringComparison.OrdinalIgnoreCase))
                 DotNetConfigurationInputs.RequireRestoredTarget(project);
         }
         return true;

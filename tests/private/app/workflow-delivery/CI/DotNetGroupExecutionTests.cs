@@ -271,8 +271,10 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
                 candidate, candidate, DotNetTools.None, token);
         }
 
+        // Set the value after SDK evaluation and only on outer nodes.
         string Project(string? reference = null, string runtime = "") => $$"""
-            <Project Sdk="Microsoft.NET.Sdk">
+            <Project>
+              <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
               <PropertyGroup>
                 <TargetFrameworks>{{primary}};{{secondary}}</TargetFrameworks>
                 <RuntimeIdentifier>{{runtime}}</RuntimeIdentifier>
@@ -282,6 +284,10 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
               <ItemGroup Condition="'{{reference ?? ""}}' != ''">
                 <ProjectReference Include="../{{reference}}" />
               </ItemGroup>
+              <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+              <PropertyGroup Condition="'$(TargetFramework)' == ''">
+                <IsCrossTargetingBuild>True</IsCrossTargetingBuild>
+              </PropertyGroup>
             </Project>
             """;
 
