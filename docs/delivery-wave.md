@@ -68,30 +68,36 @@ for when a grant is needed and how it ends.
 
 ### Prepare Cloudflare Worker Deployer and R2 OIDC Broker
 
-- The **work carriers** are [#2350](https://github.com/hcoona/three/issues/2350)
-  and [#2351](https://github.com/hcoona/three/issues/2351).
-- The owner has started engineering contract design from the
-  [accepted Worker models](https://github.com/hcoona/three/pull/2356). Specify
-  the deployment and publisher exchange HTTP contracts, map them to the
-  individual and joint TLA+ specifications, and check examples and any model
-  refinements locally. Model routine Broker deployment as low-frequency
-  roll-forward with independently completing in-flight work. Preserve the
-  separate administrator recovery path. Stop at the contracts until the owner
-  starts source work.
-- When the owner starts source work, design both applications under
-  `src/private/app/`, implement the Broker update path, and verify it locally.
-  Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
-  Actions job with OIDC and deploys reviewed versions of the one existing R2
-  OIDC Broker Worker. The design uses administrator bootstrap with `cf` and a
-  Cloudflare API token held by the Deployer and scoped to that Broker.
-- Permit ordinary repository PRs and CI checks. Verify the update path with
-  local substitutes for GitHub OIDC and Cloudflare services. Cloudflare
-  provisioning, credential changes, hosted deployment, and live verification
-  require separate authorization.
-- Implementing credential exchange, issuing real R2 credentials, and
-  integrating the APT release remain follow-on work outside this grant. Retire
-  this entry when the owner accepts the locally verified Broker update path or
-  stops this work.
+- **Work carriers:** [#2350](https://github.com/hcoona/three/issues/2350) and
+  [#2351](https://github.com/hcoona/three/issues/2351). Apply the accepted
+  [models](https://github.com/hcoona/three/pull/2356),
+  [HTTP contracts](https://github.com/hcoona/three/pull/2358) and
+  [locally verified update path](https://github.com/hcoona/three/pull/2360).
+- **Outcome:** Prepare and locally validate bootstrap tooling, bootstrap the
+  Broker and Deployer, then verify a protected GitHub job can activate a
+  reviewed Broker version and retain its receipt. Before live effects, merge
+  an independently reviewed hosted protocol and its initial consumption
+  ledger. The owner retains Environment approvals.
+- **Targets and effects:** Use only the existing Cloudflare account designated
+  for R2 APT in the private root `AGENTS.local.md`, the Workers
+  `three-r2-oidc-broker` and `three-cloudflare-worker-deployer`, and the
+  `r2-oidc-broker-deploy` Environment and repository variable
+  `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Permit administrator
+  bootstrap with `cf`, configuration of those Workers and GitHub settings, one
+  Broker-scoped Individual Workers Editor token held by the Deployer, and up
+  to two protected deployment-workflow attempts, counting each dispatch or
+  rerun. Permit operator recovery of those resources without fencing
+  independent in-flight requests.
+- **Bounds:** At most 30 Cloudflare mutation attempts and 10 GitHub settings
+  mutation attempts; failed and ambiguous attempts count. Incremental provider
+  charges for this work and the first month of these Workers are capped at
+  USD 5. Keep credentials and bearer tokens out of evidence. Stop on unknown
+  target, authority, remaining allowance or ambiguous effect until reconciled.
+- **Exclusions and closure:** No R2 credential issuance, APT integration,
+  release dispatch, unrelated resources or access changes, or deletion of
+  pre-existing resources. This grant does not change the separate R2 APT
+  publisher's credential restrictions or allowances. Retire it after owner
+  acceptance of hosted evidence or an explicit stop.
 
 ### Design and plan sheet-music recognition
 
