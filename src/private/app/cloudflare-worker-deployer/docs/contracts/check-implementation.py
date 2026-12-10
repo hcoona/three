@@ -14,15 +14,22 @@ import os
 import runpy
 import subprocess
 import sys
+from http import HTTPStatus
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Any
 
-ROOT = Path(__file__).resolve().parents[4]
-HERE = Path(__file__).resolve().parent
-CONTRACTS = ROOT / "src/private/app/cloudflare-worker-deployer/docs/contracts"
+CONTRACTS = Path(__file__).resolve().parent
+ROOT = CONTRACTS.parents[5]
+HERE = ROOT / "tests/private/app/cloudflare-worker-deployer"
 
 
-def _observe(checker, deploy, fixture, worker_source=None):
+def _observe(
+    checker: dict[str, Any],
+    deploy: dict[str, Any],
+    fixture: dict[str, Any],
+    worker_source: Path | None = None,
+) -> list[dict[str, Any]]:
     examples = [
         {
             "principal": case["principal"],
@@ -69,10 +76,14 @@ def _observe(checker, deploy, fixture, worker_source=None):
     return checker["_deploy_rows"](actual_operation, actual_fixture)
 
 
-def _expect_model_rejection(checker, rows, exchange_rows) -> None:
+def _expect_model_rejection(
+    checker: dict[str, Any],
+    rows: list[dict[str, Any]],
+    exchange_rows: list[dict[str, Any]],
+) -> None:
     original_run = subprocess.run
 
-    def capture_run(*args, **kwargs):
+    def capture_run(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess:  # noqa: ANN401
         kwargs["stdout"] = subprocess.PIPE
         kwargs["stderr"] = subprocess.STDOUT
         kwargs["text"] = True
@@ -109,7 +120,7 @@ def _main() -> None:
     )
 
     bad_rows = copy.deepcopy(rows)
-    success = next(row for row in bad_rows if row["status"] == 200)
+    success = next(row for row in bad_rows if row["status"] == HTTPStatus.OK)
     success["returnedDeployment"] = "other"
     _expect_model_rejection(checker, bad_rows, exchange_rows)
     sys.stdout.write("Negative control rejected a substituted deployment ID.\n")

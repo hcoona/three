@@ -28,7 +28,7 @@ boundary tests.
 mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer install --frozen-lockfile
 mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer build
 mise exec -- pnpm --dir src/private/app/cloudflare-worker-deployer test
-mise exec -- uv run --script tests/private/app/cloudflare-worker-deployer/check-model-conformance.py
+mise exec -- uv run --script src/private/app/cloudflare-worker-deployer/docs/contracts/check-implementation.py
 ```
 
 The build produces `dist/deployer.mjs` and `dist/broker-v1.mjs` inside this
