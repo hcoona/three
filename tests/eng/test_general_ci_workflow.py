@@ -540,6 +540,11 @@ def test_validate_docs_route_rejects_incomplete_or_inconsistent_results(
 
 def test_optional_docs_classification_cannot_mask_required_validation(workflow):
     """A failed optional producer leaves prior validation and upload gating."""
+    scope = workflow["jobs"]["scope"]
+    assert _step_id(scope, "docs")["continue-on-error"] is True
+    assert "steps.docs.outcome == 'success'" in scope["outputs"][
+        "documentation_candidates"
+    ]
     job = workflow["jobs"]["validation"]
     producer = _step_id(job, "classification")
     upload = next(

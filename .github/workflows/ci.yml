@@ -135,7 +135,7 @@ jobs:
       run:
         shell: bash
     outputs:
-      documentation_candidates: ${{ steps.docs.outputs.documentation_candidates }}
+      documentation_candidates: ${{ steps.docs.outcome == 'success' && steps.docs.outputs.documentation_candidates || '' }}
       validation: ${{ steps.select.outputs.validation }}
       mise: ${{ steps.select.outputs.mise }}
       scholarly: ${{ steps.select.outputs.scholarly }}
@@ -227,6 +227,7 @@ jobs:
             "${{ steps.control.outputs.transfer }}" artifacts/ci-scope.json
       - name: Export proposed documentation candidates
         id: docs
+        continue-on-error: true
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           python eng/scripts/ci_docs_preflight.py candidates artifacts/ci-scope.json
