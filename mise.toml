@@ -18,7 +18,7 @@ config_roots = [
 # Runtimes
 go = "latest"
 java = "temurin-25"
-node = "26.14.0"
+node = "26.15.0"
 pkl = "0.33.1"
 powershell = "7"
 python = "3.14"
@@ -68,11 +68,11 @@ dotenv-linter = "latest"
 # Utilities
 #
 fd = "latest"
-gopass = "1.17.5"
+gopass = "1.17.6"
 ripgrep = "latest"
 github-cli = "latest"
 "github:microsoft/apm" = "v0.39.4"
-"github:alibaba/open-code-review" = { version = "v1.14.6", bin = "ocr" }
+"github:alibaba/open-code-review" = { version = "v1.14.9", bin = "ocr" }
 
 #
 # Environment Variables

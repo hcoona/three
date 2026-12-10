@@ -259,49 +259,49 @@ url = "https://github.com/AlloyTools/org.alloytools.alloy/releases/download/v6.2
 url_api = "https://api.github.com/repos/AlloyTools/org.alloytools.alloy/releases/assets/219079279"
 
 [[tools."github:alibaba/open-code-review"]]
-version = "1.14.6"
+version = "1.14.9"
 backend = "github:alibaba/open-code-review"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64"]
-checksum = "sha256:14178ea02994a1857181ce8cba26cb0fd3ca7c9fbaf95cddd6e356d96314b9c3"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816033002"
+checksum = "sha256:6b70a2514a4a5e33c0c2181e41560556b089ea722194c4f80cc75cf391cfa0cf"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551246"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-arm64-musl"]
-checksum = "sha256:14178ea02994a1857181ce8cba26cb0fd3ca7c9fbaf95cddd6e356d96314b9c3"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-linux-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816033002"
+checksum = "sha256:6b70a2514a4a5e33c0c2181e41560556b089ea722194c4f80cc75cf391cfa0cf"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-linux-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551246"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64"]
-checksum = "sha256:a91fea039d7070f8155e8bdaac3b8324e97104fb510ac0fa97de40e622ee3fff"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816032994"
+checksum = "sha256:0aa015188399050504beb5dff362f4ca1932e1a5fc3a035a98c8076a55130617"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551245"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.linux-x64-musl"]
-checksum = "sha256:a91fea039d7070f8155e8bdaac3b8324e97104fb510ac0fa97de40e622ee3fff"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-linux-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816032994"
+checksum = "sha256:0aa015188399050504beb5dff362f4ca1932e1a5fc3a035a98c8076a55130617"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-linux-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551245"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-arm64"]
-checksum = "sha256:24d043eefd63dadfbf64b1dcc49eb3430bf63c518d6b4d7627985a4e5f0c87a8"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-darwin-arm64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816032995"
+checksum = "sha256:53222825fdb51e722040e6146b86b889539341623c707a3976070f6e433f074f"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-darwin-arm64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551243"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.macos-x64"]
-checksum = "sha256:2b2e0ca708615f83970d3bb4713c6ac1a18bf22fb455816db33661ea3053bc9d"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-darwin-amd64"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816032998"
+checksum = "sha256:d2cff79fd460972c94ddf94be250f349c35d0da5d7d7383637ae8b0e37b6ac81"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-darwin-amd64"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551242"
 provenance = "github-attestations"
 
 [tools."github:alibaba/open-code-review"."platforms.windows-x64"]
-checksum = "sha256:15793e1bc2ca115d42db6001888f51670166161b4cd8f45d46f5ab6a41cadf57"
-url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.6/opencodereview-windows-amd64.exe"
-url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/816032992"
+checksum = "sha256:15b07d33fd036ddeca50a35b11c3d1ce8f6a8f5c11fd3c3b1b838841236b5727"
+url = "https://github.com/alibaba/open-code-review/releases/download/v1.14.9/opencodereview-windows-amd64.exe"
+url_api = "https://api.github.com/repos/alibaba/open-code-review/releases/assets/830551247"
 provenance = "github-attestations"
 
 [[tools."github:hadolint/hadolint"]]
@@ -564,49 +564,49 @@ version = "3.15.0"
 backend = "go:mvdan.cc/sh/v3/cmd/shfmt"
 
 [[tools.gopass]]
-version = "1.17.5"
+version = "1.17.6"
 backend = "aqua:gopasspw/gopass"
 
 [tools.gopass."platforms.linux-arm64"]
-checksum = "sha256:b1f9951daed81847c4732ad9d878e7b0f318a32d7da4bdc46815c2b1bc02f704"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779863937"
+checksum = "sha256:a7b4917ee485a160f6495639150870ab3a22fc27b6787dc348ca6ac44a92c150"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112444"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-arm64-musl"]
-checksum = "sha256:b1f9951daed81847c4732ad9d878e7b0f318a32d7da4bdc46815c2b1bc02f704"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779863937"
+checksum = "sha256:a7b4917ee485a160f6495639150870ab3a22fc27b6787dc348ca6ac44a92c150"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112444"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-x64"]
-checksum = "sha256:956a8492d154245f29df481aa3cc6439789a047e1d942aeccc2daf2a6a94daa4"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779864073"
+checksum = "sha256:ab026429757c3597ad1d51b84505c954ebb57da1f7fb44883978404b347ee231"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112463"
 provenance = "cosign"
 
 [tools.gopass."platforms.linux-x64-musl"]
-checksum = "sha256:956a8492d154245f29df481aa3cc6439789a047e1d942aeccc2daf2a6a94daa4"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779864073"
+checksum = "sha256:ab026429757c3597ad1d51b84505c954ebb57da1f7fb44883978404b347ee231"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112463"
 provenance = "cosign"
 
 [tools.gopass."platforms.macos-arm64"]
-checksum = "sha256:a96c8aed3d32c8768b2f2b690c3d1f0f5aeb4445fd0877e9d4c5c105adb209ce"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779863846"
+checksum = "sha256:fe26a15228e4e234b079392a4c5043842e79be91716ec917fe2619136a120559"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112388"
 provenance = "cosign"
 
 [tools.gopass."platforms.macos-x64"]
-checksum = "sha256:dc1740595bdde75bebe3d56ed0b30ba42c4101930bc6625a95de9176db7cfcf4"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-darwin-amd64.tar.gz"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779863989"
+checksum = "sha256:631b235276c1e43cf1084e7e83cdd8a59bf985b643f066614453fa2c6bf529f0"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-darwin-amd64.tar.gz"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112394"
 provenance = "cosign"
 
 [tools.gopass."platforms.windows-x64"]
-checksum = "sha256:17b4cc64a0b1626a7bf311156005c46f3632dd2b18f703c244f12eec47234c99"
-url = "https://github.com/gopasspw/gopass/releases/download/v1.17.5/gopass-1.17.5-windows-amd64.zip"
-url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/779863991"
+checksum = "sha256:313d40bbf10de1489c1ef0721c660231a7c4be62a3ca21b5b0528e6d0c2929f2"
+url = "https://github.com/gopasspw/gopass/releases/download/v1.17.6/gopass-1.17.6-windows-amd64.zip"
+url_api = "https://api.github.com/repos/gopasspw/gopass/releases/assets/842112465"
 provenance = "cosign"
 
 [[tools.java]]
@@ -642,37 +642,36 @@ checksum = "sha256:849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5e
 url = "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip"
 
 [[tools.node]]
-version = "26.14.0"
+version = "26.15.0"
 backend = "core:node"
 
 [tools.node."platforms.linux-arm64"]
-checksum = "sha256:206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.gz"
+checksum = "sha256:7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.gz"
 
 [tools.node."platforms.linux-arm64-musl"]
-checksum = "sha256:1e922b2dfe8f04a58e8af7c1f77caf0e346a5095a9f84a928c8a10cbfcb91c0e"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.gz"
-install = "source"
+checksum = "sha256:0627d69272f0f6a5e039ab6181886a58fb61c2a4f01f7988c04393551133008c"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.0/node-v26.15.0-linux-arm64-musl.tar.gz"
 
 [tools.node."platforms.linux-x64"]
-checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
+checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 
 [tools.node."platforms.linux-x64-musl"]
-checksum = "sha256:fc9dc1fe503d016738415448e8514d163a2db632ba10a96185bfc618f401520c"
-url = "https://unofficial-builds.nodejs.org/download/release/v26.14.0/node-v26.14.0-linux-x64-musl.tar.gz"
+checksum = "sha256:533401eda25d4f517d668d1f93bc586eca1e120ca9d68f966518fd4268cfa352"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.0/node-v26.15.0-linux-x64-musl.tar.gz"
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-arm64.tar.gz"
+checksum = "sha256:6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
 
 [tools.node."platforms.macos-x64"]
-checksum = "sha256:beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-x64.tar.gz"
+checksum = "sha256:4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-x64.tar.gz"
 
 [tools.node."platforms.windows-x64"]
-checksum = "sha256:3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip"
+checksum = "sha256:879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-win-x64.zip"
 
 [[tools.pkl]]
 version = "0.33.1"
