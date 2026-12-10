@@ -56,6 +56,9 @@ paths:
                       secretAccessKey: EXAMPLE-WRITE-SECRET,
                       sessionToken: EXAMPLE-WRITE-SESSION,
                     }
+                readWithinWriteCeiling:
+                  value:
+                    { accessKeyId: EXAMPLE-READ-8, secretAccessKey: EXAMPLE-SECRET-8, sessionToken: EXAMPLE-SESSION-8 }
               x-invalid-examples:
                 incompleteChild: { accessKeyId: EXAMPLE-ID, secretAccessKey: EXAMPLE-SECRET }
                 parentField:
@@ -157,7 +160,10 @@ components:
         permission:
           type: string
           enum: [object-read-only, object-read-write]
-          description: The entirety of the named R2 object preset must be authorized.
+          description: >-
+            The policy and the parent must both cover every operation in the requested preset.
+            A ceiling covering object-read-write also covers object-read-only for the same bucket.
+            The issued child grants only the requested preset.
         ttlSeconds:
           type: integer
           minimum: 1

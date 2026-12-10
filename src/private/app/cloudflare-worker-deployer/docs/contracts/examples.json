@@ -29,6 +29,17 @@
         "secretAccessKey": "EXAMPLE-WRITE-SECRET",
         "sessionToken": "EXAMPLE-WRITE-SESSION"
       }
+    },
+    {
+      "call": 8,
+      "bucket": "example-publish",
+      "permission": "object-read-only",
+      "ttlSeconds": 900,
+      "child": {
+        "accessKeyId": "EXAMPLE-READ-8",
+        "secretAccessKey": "EXAMPLE-SECRET-8",
+        "sessionToken": "EXAMPLE-SESSION-8"
+      }
     }
   ],
   "deploy": [
@@ -107,6 +118,14 @@
       "policy": "base",
       "status": 403,
       "response": "denied"
+    },
+    {
+      "call": 8,
+      "request": "read",
+      "principal": "publisher",
+      "policy": "r1",
+      "status": 200,
+      "response": "readWithinWriteCeiling"
     }
   ]
 }

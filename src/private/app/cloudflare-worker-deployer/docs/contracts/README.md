@@ -15,10 +15,10 @@ to the job that needs to request it. The permission allows obtaining a JWT.
 The receiving Worker makes its own authorization decision. [GitHub OIDC
 reference][github-oidc].
 
-| Recipient | Exact audience                         | Authorized caller                           | Server-side authority                                                                                                             |
-| --------- | -------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Deployer  | `urn:three:cloudflare-worker-deployer` | Dedicated protected deployment workflow job | Deployer-held Cloudflare token scoped to the one existing Broker. The Deployer fixes the target and configuration.                |
-| Broker    | `urn:three:r2-oidc-broker`             | Dedicated protected publisher workflow job  | Broker-held R2 parent credential, one approved bucket, an allowlist of complete permission presets, and a maximum child lifetime. |
+| Recipient | Exact audience                         | Authorized caller                           | Server-side authority                                                                                                     |
+| --------- | -------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Deployer  | `urn:three:cloudflare-worker-deployer` | Dedicated protected deployment workflow job | Deployer-held Cloudflare token scoped to the one existing Broker. The Deployer fixes the target and configuration.        |
+| Broker    | `urn:three:r2-oidc-broker`             | Dedicated protected publisher workflow job  | Broker-held R2 parent credential, one approved bucket, a ceiling on approved S3 operations, and a maximum child lifetime. |
 
 Both verifiers pin the GitHub Actions issuer
 (`https://token.actions.githubusercontent.com`), use its trusted discovery
@@ -82,8 +82,11 @@ The deployment job receives no rollback operation or admin token.
 `POST /v1/credentials` requests one named bucket, one entire object permission
 preset and an integral TTL in seconds. Only a request within the serving
 Broker policy and the R2 parent's permissions qualifies. The bucket must
-match exactly. Check the complete requested preset and the TTL cap. Decline
-an excessive request without silently widening or narrowing it. An unknown
+match exactly. Compare every operation in the requested preset with the
+reviewed set of operations and the parent permissions. A ceiling covering
+the whole read-write group also permits a read-only request when the parent
+covers the read-only group. Check the TTL cap independently. Decline an
+excessive request without silently widening or narrowing it. An unknown
 preset, such as a request for `PutObject` alone, is an invalid v1 payload.
 A recognized preset which policy excludes yields 403.
 
@@ -166,7 +169,7 @@ body and response header examples and the rejected shapes in `x-invalid-examples
 the named HTTP examples using a [synthetic review record, activation and
 policy fixture](examples.json), then evaluates the existing model decisions
 and checks the deployment receipt and the returned child against the issuer's
-independent call, bucket, permission and lifetime record in TLC. The ten fixture cases include changed bytes,
+independent call, bucket, permission and lifetime record in TLC. The eleven fixture cases include a read-only request under a read-write ceiling, changed bytes,
 a crossed audience, an unprotected publisher, allowed and denied presets,
 the wrong bucket and an excessive TTL. One fixture tick stands for 450
 seconds. Production durations need only be integral seconds. The example

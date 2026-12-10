@@ -41,7 +41,10 @@ of operations. The v1 Broker models the two object presets.
   exactly the requested scope. Decline an unrepresentable subset such as
   put alone. A future action-list contract would need to verify the
   documented hosted capability for the intended provider environment. Local signing would introduce a separate
-  trust boundary. The owner must approve every action in an offered preset.
+  trust boundary. Approval is a ceiling on operations. The owner must
+  approve every action in an offered preset. A ceiling that covers the
+  entire write preset also covers the read preset for the same bucket.
+  The parent must independently cover all requested actions.
 - **Serving policy.** Each request keeps the policy of the immutable release
   serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve
   different versions. The model permits an outstanding selection to reach
@@ -72,7 +75,7 @@ authority. The model assumes an otherwise valid child can remain usable
 until expiry. The [HTTP contracts](../../../cloudflare-worker-deployer/docs/contracts/README.md)
 carry this behavior into the publisher boundary and use roll-forward for
 routine deployments. Privileged recovery stays with the administrator. The
-production bucket, permitted presets and TTL cap require owner configuration.
+production bucket, approved operations and TTL cap require owner configuration.
 The [executable cases](../models/README.md) distinguish these decisions from
 the constraints already carried by the two issues.
 
