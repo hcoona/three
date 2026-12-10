@@ -343,6 +343,30 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
     }
 
     [TestMethod]
+    public async Task CancelledRestoreRetainsOutputBeforePropagatingCancellation()
+    {
+        using var fixture = RetainedFixture();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            context.CancellationToken);
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            DotNetGroupExecution.RunAsync(fixture.Plan, fixture.Request, null, null,
+                cancellation.Token, (command, _) =>
+                {
+                    Assert.IsTrue(IsProducerRestore(command, fixture.Repo.Directory));
+                    cancellation.Cancel();
+                    return Task.FromResult(new NativeCommandResult(NativeTermination.Cancelled,
+                        null, "restore stdout", "restore stderr", 0, "Command cancelled."));
+                }));
+
+        string log = await File.ReadAllTextAsync(Path.Combine(fixture.Scratch, "restore-0.log"),
+            context.CancellationToken);
+        Assert.Contains("restore stdout", log);
+        Assert.Contains("restore stderr", log);
+        Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Scratch, "retained")));
+    }
+
+    [TestMethod]
     public async Task CancelledTestRetainsCompletedBuildAndSkipsNativePackageWork()
     {
         using var retained = RetainedFixture();

@@ -122,10 +122,12 @@ internal static class DotNetGroupExecution
             token.ThrowIfCancellationRequested();
             var command = new NativeCommand("dotnet", checkout, arguments, request.DeadlineSeconds);
             NativeCommandResult result = await scoped(command, token);
-            token.ThrowIfCancellationRequested();
             string log = Path.Combine(scratch,
                 "restore-" + (restoreIndex++).ToString(CultureInfo.InvariantCulture) + ".log");
-            await File.WriteAllLinesAsync(log, [operation, result.Stdout, result.Stderr], token);
+            // The native process can return captured output after caller cancellation.
+            await File.WriteAllLinesAsync(log, [operation, result.Stdout, result.Stderr],
+                CancellationToken.None);
+            token.ThrowIfCancellationRequested();
             if (!result.Succeeded)
                 throw new InvalidDataException(operation + " failed: " +
                     NativeDiagnostic.Describe(result, includeStdout: true));
