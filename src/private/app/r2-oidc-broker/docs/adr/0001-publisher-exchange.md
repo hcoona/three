@@ -41,10 +41,12 @@ whole class of operations, including more than one upload action.
   boundary. Neither the provider preset nor a write-capable parent constitutes
   owner approval for every action in that preset.
 - **Serving policy.** Each request keeps the policy of the immutable release
-  serving it at dispatch. One representative edge can lag the selected
-  control-plane release. Updates and operator restores can interleave with a
-  pending request. This captures the documented distinction between deployment
-  and propagation without choosing an edge convergence deadline.
+  serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve
+  different versions. The model permits an outstanding selection to reach
+  one representative edge after an operator restore. This conservative
+  scheduling choice makes rollback safety independent of notification order.
+  The provider documentation cited here specifies neither cancellation of a
+  pending selection nor its eventual delivery order after a restore.
   [Workers deployment documentation][worker-deployments].
 - **State ownership.** The Deployer has deployment authority. The Broker
   has the publisher verifier, its reviewed policy, per-request state and

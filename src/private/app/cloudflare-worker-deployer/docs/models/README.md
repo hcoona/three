@@ -19,6 +19,12 @@ exchange.
 | `UpdateProtocol`          | `BrokerUpdate`                | Keep the selected release, known-good releases, activation history and success records. Upload and send can stutter. Recording a success must match an actual activation for that call.                                                                        |
 | `WorkerUpdateComposition` | `UpdateProtocol`              | Project both local states through their respective `View` mappings and retain the upload replies. Run the concrete actions, then check the mapped `Spec` as a temporal property. The main configuration also checks L0 and both component interfaces directly. |
 
+The standalone and composed restore checks exercise the same contract on
+their respective operator actions. Each other known-good target must be
+enabled. For each exact argument, TLC also checks that no possible successor
+selects a different version. Matching a successor to some legal restore
+would discard the operator's requested target.
+
 ## Bounds and assumptions
 
 - One trusted administrator bootstraps the two Workers. The model collapses
@@ -77,7 +83,7 @@ modules. Each successful search below finished with an empty queue.
 | Protocol         | UpdateProtocol          | The composition of the two interfaces refines L0                                                                                                                                            |             477 |
 | Deployer         | DeployerPortChecks      | Two eligible calls, projected refinement, exact accepted offers and no success after loss                                                                                                   |             169 |
 | DeployerMixed    | DeployerPortChecks      | One eligible call and one publisher. Only the eligible call can be authorized, with the same exact-offer and loss checks                                                                    |              13 |
-| Broker           | BrokerVersions          | Independent version refinement, retention and an enabled operator restore for each other known-good version                                                                                 |             490 |
+| Broker           | BrokerVersions          | Independent version refinement, retention and exact selection of each requested known-good restore target                                                                                   |             490 |
 | Composition      | WorkerUpdateComposition | Two different reviewed revisions, reply loss, all four refinement checks and operator recovery                                                                                              |           1,194 |
 | RepeatedRevision | WorkerUpdateComposition | Two calls for identical content, unique deployment IDs and correlated reports                                                                                                               |           1,194 |
 | RejectedInputs   | WorkerUpdateComposition | Eight ineligible requests, including a valid publisher job, self-target, substituted bundle and changed configuration. None are authorized or cause an upload, activation or success report |               9 |
@@ -106,6 +112,7 @@ does not reproduce one of these results.
 | SupersededReceiptWitness | UpdateControlChecks | Fail `OnlyCurrentVersionReported` on the original protocol. A correct confirmation arrives after a different job's version has become current.                                                           |
 | KnownGoodWitness         | UpdateControlChecks | Fail `OnlyBootstrapCanBeRestored` on the original protocol. The operator marks a new version good, leaves it and can select it again.                                                                    |
 | RestoreRaceWitness       | RestoreRace         | Fail `RestoreFencesLostCalls` on the original protocol with a history observer. The operator restores the baseline with an earlier lost call still pending. That call then changes the selected version. |
+| SwappedRestoreTarget     | UpdateControlChecks | Fail `SwappedRestoreExact`. With v0 selected and v1 and v2 both known good, swapping the two requested destinations preserves enabledness but violates exact selection.                                  |
 
 In the restore-race trace the selected version changes from v1 to v0 to v2.
 Call 2 was already sent and lost before the restore to v0. The

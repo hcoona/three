@@ -1,24 +1,26 @@
 -------------------------- MODULE WorkerFederation --------------------------
 EXTENDS UpdateValues, ExchangeValues
 
-VARIABLES client, store, replies, edge, clock, lanes
+VARIABLES client, store, replies, edge, pendingRoutes, clock, lanes
 updateVars == <<client, store, replies>>
 exchangeVars == <<clock, lanes>>
-vars == <<updateVars, edge, exchangeVars>>
+routeVars == <<edge, pendingRoutes>>
+vars == <<updateVars, routeVars, exchangeVars>>
 Update == INSTANCE WorkerUpdateComposition
 Exchange == INSTANCE BrokerExchangeProtocol
+Routing == INSTANCE FederationRouting
 
-Init == Update!Init /\ edge = NoRelease /\ Exchange!Init
+Init == Update!Init /\ Routing!Init /\ Exchange!Init
 Selected == Update!Target!Materialize(store.selected)
 ObserveRoute ==
-    /\ Selected # NoRelease /\ edge # Selected /\ edge' = Selected
+    /\ Routing!Observe(Selected)
     /\ UNCHANGED <<updateVars, exchangeVars>>
 DispatchFrom(i, release) ==
     /\ release # NoRelease /\ Exchange!Start(i, release.artifact.revision)
-    /\ UNCHANGED <<updateVars, edge>>
-Apart == \/ Update!Next /\ UNCHANGED <<edge, exchangeVars>>
+    /\ UNCHANGED <<updateVars, routeVars>>
+Apart == \/ Update!Next /\ Routing!Track(Selected, Selected') /\ UNCHANGED exchangeVars
          \/ ObserveRoute
-         \/ Exchange!Internal /\ UNCHANGED <<updateVars, edge>>
+         \/ Exchange!Internal /\ UNCHANGED <<updateVars, routeVars>>
 Next == Apart \/ \E i \in CallIds : DispatchFrom(i, edge)
 Spec == Init /\ [][Next]_vars
 

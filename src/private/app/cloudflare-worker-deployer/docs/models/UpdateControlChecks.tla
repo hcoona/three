@@ -33,6 +33,14 @@ RevisionOnlyReceipt(j) ==
         /\ ClientStep(Client!Record(j, e.deployment))
 RevisionOnlyReceiptSpec == Init /\ [][Next \/ (\E j \in Jobs : RevisionOnlyReceipt(j))]_vars
 
+\* From the bootstrap release, swap the two known-good destinations.
+SwappedRestore(v) ==
+    IF store.selected = BaseVersion /\ Versions \subseteq store.goodIds /\ v \in Versions
+    THEN Restore(IF v = "v1" THEN "v2" ELSE "v1")
+    ELSE Restore(v)
+SwappedRestoreEnabled == \A v \in store.goodIds : v = store.selected \/ ENABLED SwappedRestore(v)
+SwappedRestoreExact == Target!CanRestoreExactly(SwappedRestore)
+
 \* False witness properties of the original protocol. The failing transition
 \* distinguishes an out-of-order confirmation or a later activation from a mere state coincidence.
 OnlyCurrentVersionReported ==

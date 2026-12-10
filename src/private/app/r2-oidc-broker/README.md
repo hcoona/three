@@ -24,8 +24,9 @@ WorkerFederation                             L2   run WorkerUpdateComposition + 
        └── checked against FederationProtocol and FederationContract
 ```
 
-The serving revision connects the two branches. A control-plane update can
-precede propagation to the modeled edge. A publisher request pins the policy
+The serving revision connects the two branches. Control-plane selections can
+reach the modeled edge out of order, including an old selection arriving after
+a restore. A publisher request pins the policy
 of the release serving it at dispatch. Dispatch, provider submission,
 issuance and delivery can all be separated by update, restore or time steps.
 The [joint system contract](../cloudflare-worker-deployer/docs/models/FederationContract.tla)

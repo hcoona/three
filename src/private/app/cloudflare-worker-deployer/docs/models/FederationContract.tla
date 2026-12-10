@@ -9,8 +9,9 @@ Update == INSTANCE BrokerUpdate
 Exchange == INSTANCE ExchangeContract
 
 Init == Update!Init /\ edge = NoRelease /\ Exchange!Init
+SelectedReleases == IF live = NoRelease THEN {} ELSE {BootstrapRelease} \cup {e.release : e \in history}
 ObserveRoute ==
-    /\ live # NoRelease /\ edge # live /\ edge' = live
+    /\ \E r \in SelectedReleases : r # edge /\ edge' = r
     /\ UNCHANGED <<updateVars, exchangeVars>>
 Dispatch(i) ==
     /\ edge # NoRelease /\ Exchange!Start(i, edge.artifact.revision)
@@ -20,7 +21,7 @@ Next == \/ Update!Next /\ UNCHANGED <<edge, exchangeVars>>
         \/ \E i \in CallIds : Dispatch(i)
         \/ Exchange!Internal /\ UNCHANGED <<updateVars, edge>>
 Spec == Init /\ [][Next]_vars
-ReviewedRoute == edge \in ({NoRelease, BootstrapRelease} \cup {e.release : e \in history})
+ReviewedRoute == edge \in ({NoRelease} \cup SelectedReleases)
 SafeExchange == Exchange!ScopedIssuance /\ Exchange!PrivateParent
 SafeUpdate == Update!ReportedActivations /\ Update!ReviewedActivations
 =============================================================================

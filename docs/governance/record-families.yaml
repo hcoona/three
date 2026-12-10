@@ -104,9 +104,44 @@ bindings:
       path: 'src/private/app/cloudflare-worker-deployer/docs/models/Exchange*.tla',
     }
   - {
-      id: r2-oidc-broker-contract-models,
+      id: r2-oidc-broker-exchange-protocol,
       namespace: src/private/app/r2-oidc-broker,
-      path: 'src/private/app/cloudflare-worker-deployer/docs/models/Broker*.tla',
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/BrokerExchangeProtocol.tla',
+    }
+  - {
+      id: r2-oidc-broker-interface,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/BrokerInterface.tla',
+    }
+  - {
+      id: r2-oidc-broker-versions,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/BrokerVersions.tla',
+    }
+  - {
+      id: cloudflare-worker-deployer-admission,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/*Admission*.tla',
+    }
+  - {
+      id: cloudflare-worker-deployer-components,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/Deployer*.tla',
+    }
+  - {
+      id: cloudflare-worker-deployer-updates,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/*Update*.tla',
+    }
+  - {
+      id: cloudflare-worker-deployer-federation,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/*Federation*.tla',
+    }
+  - {
+      id: cloudflare-worker-deployer-restore,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/Restore*.tla',
     }
   - {
       id: r2-oidc-broker-model-configs,

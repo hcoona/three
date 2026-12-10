@@ -51,7 +51,7 @@ AuthorizedUploads ==
     \A u \in replies : Permitted(Requests[u.job]) /\ u.release.artifact = Requests[u.job].artifact
 ReportsMatchHistory == Protocol!System!ReportedActivations
 NoRequestsAdvanced == client.allowed = {} /\ replies = {} /\ store.ledger = {} /\ client.reports = {}
-OperatorCanRestore == \A v \in store.goodIds : v = store.selected \/ ENABLED Restore(v)
+OperatorCanRestore == Target!CanRestoreExactly(Restore)
 
 \* The covered jobs each fit one version and one deployment ID. Every step of
 \* Advance makes durable or local progress for its job in the loss-free run.

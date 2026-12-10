@@ -46,5 +46,9 @@ Next == \/ Bootstrap \/ MarkGood \/ \E v \in store.goodIds : Restore(v)
 Spec == Init /\ [][Next]_store
 
 KnownGoodRetained == store.goodIds \subseteq Present
-OperatorCanRestore == \A v \in store.goodIds : v = store.selected \/ ENABLED Restore(v)
+CanRestoreExactly(restore(_)) ==
+    \A v \in store.goodIds :
+        /\ v = store.selected \/ ENABLED restore(v)
+        /\ ~ENABLED (restore(v) /\ store'.selected # v)
+OperatorCanRestore == CanRestoreExactly(Restore)
 =============================================================================
