@@ -3,9 +3,9 @@
 The modeled Broker exchanges a protected GitHub Actions publisher identity for
 short-lived S3 credentials for the designated R2 bucket and approved
 operations. A separate protected deployment job updates the Broker through
-the Cloudflare Worker Deployer. The current stage covers executable TLA+
-specifications and local model checking. [Issue #2350](https://github.com/hcoona/three/issues/2350)
-and the [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
+the Cloudflare Worker Deployer. [Issue #2350](https://github.com/hcoona/three/issues/2350)
+describes the workstream. The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+defines the current work stage.
 
 ## Refinement tree
 
