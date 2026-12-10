@@ -219,8 +219,12 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         JsonElement restore = assets.RootElement.GetProperty("project").GetProperty("restore");
         Assert.AreEqual("true", restore.GetProperty("restoreAuditProperties")
             .GetProperty("enableAudit").GetString());
-        Assert.IsTrue(restore.GetProperty("configFilePaths").EnumerateArray().Any(config =>
-            Path.GetFileName(config.GetString()) == "nuget.config"));
+        string expectedConfig = Path.GetFullPath("nuget.config", repo.Directory);
+        JsonElement configs = restore.GetProperty("configFilePaths");
+        Assert.IsTrue(configs.EnumerateArray().Any(config =>
+            config.GetString() is string path && Path.IsPathFullyQualified(path) &&
+            string.Equals(Path.GetFullPath(path), expectedConfig, OwnedPath.Comparison)),
+            "Expected repository NuGet configuration in " + configs.GetRawText());
 
         Assert.IsTrue(restore.GetProperty("restoreLockProperties")
             .GetProperty("restoreLockedMode").GetBoolean());
