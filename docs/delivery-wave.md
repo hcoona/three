@@ -68,30 +68,44 @@ for when a grant is needed and how it ends.
 
 ### Prepare Cloudflare Worker Deployer and R2 OIDC Broker
 
-- The **work carriers** are [#2350](https://github.com/hcoona/three/issues/2350)
-  and [#2351](https://github.com/hcoona/three/issues/2351).
-- The owner has started engineering contract design from the
-  [accepted Worker models](https://github.com/hcoona/three/pull/2356). Specify
-  the deployment and publisher exchange HTTP contracts, map them to the
-  individual and joint TLA+ specifications, and check examples and any model
-  refinements locally. Model routine Broker deployment as low-frequency
-  roll-forward with independently completing in-flight work. Preserve the
-  separate administrator recovery path. Stop at the contracts until the owner
-  starts source work.
-- When the owner starts source work, design both applications under
-  `src/private/app/`, implement the Broker update path, and verify it locally.
-  Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
-  Actions job with OIDC and deploys reviewed versions of the one existing R2
-  OIDC Broker Worker. The design uses administrator bootstrap with `cf` and a
-  Cloudflare API token held by the Deployer and scoped to that Broker.
-- Permit ordinary repository PRs and CI checks. Verify the update path with
-  local substitutes for GitHub OIDC and Cloudflare services. Cloudflare
-  provisioning, credential changes, hosted deployment, and live verification
-  require separate authorization.
-- Implementing credential exchange, issuing real R2 credentials, and
-  integrating the APT release remain follow-on work outside this grant. Retire
-  this entry when the owner accepts the locally verified Broker update path or
-  stops this work.
+- **Work carriers:** [#2350](https://github.com/hcoona/three/issues/2350) and
+  [#2351](https://github.com/hcoona/three/issues/2351). Apply the accepted
+  [models](https://github.com/hcoona/three/pull/2356),
+  [HTTP contracts](https://github.com/hcoona/three/pull/2358) and
+  [locally verified update path](https://github.com/hcoona/three/pull/2360).
+- **Outcome:** Prepare and locally validate bootstrap tooling, bootstrap the
+  Broker and Deployer, then verify a protected GitHub job can activate a
+  reviewed Broker version and retain its receipt. Before live effects, merge
+  an independently reviewed hosted protocol and its initial consumption
+  ledger. The owner retains Environment approvals.
+- **Targets and effects:** Use only the existing Cloudflare account designated
+  for R2 APT in the private root `AGENTS.local.md`, the Workers
+  `three-r2-oidc-broker` and `three-cloudflare-worker-deployer`, and the
+  `r2-oidc-broker-deploy` Environment and repository variable
+  `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Use the `cf` session
+  established by the owner's interactive login for Cloudflare administration
+  and an existing authorized repository-admin session for GitHub settings.
+  Permit configuration of those Workers and settings, one Broker-scoped
+  Individual Workers Editor token held by the Deployer, and up to ten protected
+  deployment-workflow attempts, counting each dispatch or rerun. Remove any
+  temporary credential copies created for this work; retain the owner's
+  session and the Deployer token. Permit operator recovery of those resources
+  without fencing independent in-flight requests.
+- **Bounds:** At most 60 Cloudflare mutation attempts and 20 GitHub settings
+  mutation attempts; failed and ambiguous attempts count. Use Workers Free
+  without plan upgrades or new separately billed products. Account for existing
+  workloads and the new Workers' traffic against the shared request allowance;
+  stop if headroom is unknown or insufficient or existing workloads are
+  threatened, or before an action expected to incur incremental charges. Retain
+  only sanitized evidence omitting credentials, bearer tokens, private account
+  identifiers and paths, and raw sensitive diagnostics. Stop on unknown
+  target, authority, remaining allowance or ambiguous effect until reconciled.
+- **Exclusions and closure:** No credential-exchange implementation or R2
+  credential issuance, APT integration, release dispatch, unrelated resources
+  or access changes, or deletion of pre-existing resources. This grant does
+  not change the separate R2 APT publisher's credential restrictions or
+  allowances. Retire it after owner acceptance of hosted evidence or an
+  explicit stop.
 
 ### Design and plan sheet-music recognition
 
