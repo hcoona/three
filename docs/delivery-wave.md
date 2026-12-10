@@ -104,8 +104,10 @@ for when a grant is needed and how it ends.
   and a subsequent reviewed update, retaining their receipts. Before live effects,
   merge an independently reviewed hosted protocol and its initial consumption
   ledger; before hosted effects under this first-deployment path, also merge
-  independently reviewed protocol and ledger updates covering it. The owner
-  retains Environment approvals.
+  independently reviewed protocol and ledger updates covering it. Before
+  hosted effects under the Dashboard token path, merge independently reviewed
+  protocol and ledger updates covering that path. The owner retains
+  Environment approvals.
 - **Targets and effects:** Use only the existing Cloudflare account designated
   for R2 APT in the private root `AGENTS.local.md`, the Workers
   `three-r2-oidc-broker` and `three-cloudflare-worker-deployer`, and the
@@ -113,21 +115,31 @@ for when a grant is needed and how it ends.
   `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Use the `cf` session
   established by the owner's interactive login for Cloudflare administration
   and an existing authorized repository-admin session for GitHub settings.
-  Permit configuration of those Workers and settings, one Broker-scoped
-  Individual Workers Editor token held by the Deployer, and up to ten protected
-  deployment-workflow attempts, counting each dispatch or rerun. Remove any
-  temporary credential copies created for this work; retain the owner's
-  session and the Deployer token. Permit operator recovery of those resources
-  without fencing independent in-flight requests.
-- **Bounds:** At most 60 Cloudflare mutation attempts and 20 GitHub settings
-  mutation attempts; failed and ambiguous attempts count. Use Workers Free
-  without plan upgrades or new separately billed products. Account for existing
-  workloads and the new Workers' traffic against the shared request allowance;
-  stop if headroom is unknown or insufficient or existing workloads are
-  threatened, or before an action expected to incur incremental charges. Retain
-  only sanitized evidence omitting credentials, bearer tokens, private account
-  identifiers and paths, and raw sensitive diagnostics. Stop on unknown
-  target, authority, remaining allowance or ambiguous effect until reconciled.
+  For token creation only, the owner may instead make one final submission in
+  the Dashboard for a Broker-scoped Individual Workers Editor account token.
+  Permit configuration of those Workers and settings, at most one intentionally
+  created Broker-scoped Individual Workers Editor account token across both
+  paths, at most one such token held by the Deployer after its scope is verified,
+  and up to ten protected deployment-workflow attempts, counting each dispatch
+  or rerun. Remove temporary credential copies created for this work; retain
+  the owner's session and the Deployer token. Permit operator recovery of those
+  resources without fencing independent in-flight requests.
+- **Bounds:** At most 60 Cloudflare mutation attempts outside that Dashboard
+  submission and 20 GitHub settings mutation attempts; failed and ambiguous
+  attempts count. The Dashboard submission's background requests and their
+  possible retries are not covered by the 60-attempt ceiling, so no total
+  Cloudflare mutation-attempt ceiling is claimed. The number of tokens created
+  by that submission cannot be guaranteed. Count the owner's submission even
+  on failure or an unknown outcome; do not submit the Dashboard form again.
+  Stop and hand an unknown or duplicate token outcome to the owner. Use Workers
+  Free without plan upgrades or new separately billed products. Account for
+  existing workloads and the new Workers' traffic against the shared request
+  allowance; stop if headroom is unknown or insufficient or existing workloads
+  are threatened, or before an action expected to incur incremental charges.
+  Retain only sanitized evidence omitting credentials, bearer tokens, private
+  account identifiers and paths, and raw sensitive diagnostics. Stop on
+  unknown target, authority, remaining allowance or ambiguous effect until
+  reconciled.
 - **Exclusions and closure:** No credential-exchange implementation or R2
   credential issuance, APT integration, release dispatch, unrelated resources
   or access changes, or deletion of pre-existing resources. This grant does
