@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security;
+using System.Text.Json;
 using WorkflowDelivery.Repository;
 using WorkflowDelivery.Platform;
 
@@ -87,6 +89,9 @@ internal static class DotNetGroupExecution
                     : ["restore", entry.Project, .. DotNetChecks.Properties(entry.Globals)];
                 await RestoreAsync(arguments, "Locked .NET restore for " + project);
             }
+            if (!linux)
+                await VerifyRestoreAsync(nativeNodes.Values.Concat(
+                    packageNodes.Values.Select(package => package.Node)));
         }
         retained ??= (partition, partitionRequest, cancellation) =>
             DotNetExecution.RunAsync(partition, partitionRequest, scoped, cancellation,
@@ -116,6 +121,31 @@ internal static class DotNetGroupExecution
         if (native.Candidate != plan.Candidate || package.Candidate != plan.Candidate)
             throw new InvalidDataException("Native group result has a different candidate.");
         return new(plan.Candidate, results, native, package, outcome);
+
+        async Task VerifyRestoreAsync(IEnumerable<DotNetGraphNode> nodes)
+        {
+            string input = Path.Combine(scratch, "restore-coverage-request.json");
+            string wrapper = Path.Combine(scratch, "restore-coverage.proj");
+            DotNetNodeIdentity[] identities = nodes.Select(node => node.Identity)
+                .DistinctBy(DotNetRepositoryReader.Key,
+                    new DotNetRepositoryReader.NativeIdentityComparer()).ToArray();
+            await File.WriteAllTextAsync(input, JsonSerializer.Serialize(identities,
+                DotNetNativeJson.Default.DotNetNodeIdentityArray), token);
+            string assembly = SecurityElement.Escape(DotNetTaskHost.AssemblyPath)!;
+            string requestFile = SecurityElement.Escape(input)!;
+            await File.WriteAllTextAsync(wrapper, $"""
+                <Project>
+                  <UsingTask TaskName="WorkflowDelivery.CI.DotNetRestoreCoverageTask"
+                    AssemblyFile="{assembly}" />
+                  <Target Name="VerifySelectedRestore">
+                    <WorkflowDelivery.CI.DotNetRestoreCoverageTask RequestFile="{requestFile}" />
+                  </Target>
+                </Project>
+                """, token);
+            await RestoreAsync(["msbuild", DotNetCli.DisableBuildServers, wrapper, "-nologo",
+                "-noAutoResponse", "-target:VerifySelectedRestore"],
+                "Selected .NET locked assets verification");
+        }
 
         async Task RestoreAsync(string[] arguments, string operation)
         {

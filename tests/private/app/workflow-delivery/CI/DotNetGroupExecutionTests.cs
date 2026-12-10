@@ -94,8 +94,9 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
             Path.Combine(fixture.Scratch, "received-run")).FullName;
         DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(transferred,
             new(receiver, execution, 60), null, null, context.CancellationToken,
-            (command, token) => IsProducerRestore(command, receiver)
-                ? SuccessfulRestore() : fixture.ExecuteAsync(command, token));
+            (command, token) => IsProducerRestore(command, receiver) ||
+                IsRestoreVerification(command) ? SuccessfulRestore() :
+                fixture.ExecuteAsync(command, token));
         if (alterProjection is not null)
             Assert.AreEqual(receiver, Assert.ContainsSingle(fixture.Commands).Directory);
         Assert.AreEqual(original, JsonSerializer.Serialize(transferred,
@@ -238,6 +239,20 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.IsFalse(File.Exists(files.At("rejected/" + receiptFile)));
         Assert.Contains("NU1101", await File.ReadAllTextAsync(
             files.At("rejected/execution/restore-1.log"), token));
+        const string foreign = "net8.0";
+        CiPlan missingFramework = DotNetExecutionFixture.CreatePlan(repo.Directory, candidate,
+            "None", DotNetNativeFixture.Globals(foreign, appHost: false), healthy, rid);
+        CiPlan uncovered = selected with
+        { Checks = [.. selected.Checks, .. missingFramework.Checks] };
+        var coverageFailure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => ExecuteAsync(uncovered, "uncovered"));
+        Assert.Contains("selected framework '" + foreign + "'", coverageFailure.Message);
+        Assert.IsFalse(Directory.Exists(files.At("uncovered/execution/retained")));
+        using JsonDocument remaining = JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(repo.Directory, "ok", "obj", "project.assets.json"), token));
+        JsonElement remainingTargets = remaining.RootElement.GetProperty("targets");
+        Assert.IsTrue(remainingTargets.TryGetProperty(primary + "/" + rid, out _));
+        Assert.IsTrue(remainingTargets.TryGetProperty(secondary + "/" + rid, out _));
         CiOutcome empty = await ExecuteAsync(selected with { Checks = [] }, "empty");
         Assert.IsTrue(empty.Satisfied);
         Assert.IsEmpty(files.Read("empty/" + receiptFile,
@@ -409,13 +424,17 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         DotNetExecutionFixture retained, DotNetPackageFixture packages, CancellationToken token) =>
         DotNetGroupExecution.RunAsync(plan, packages.Request, null, null, token,
             (command, cancellation) =>
-                IsProducerRestore(command, packages.Repo.Directory) ? SuccessfulRestore() :
+                IsProducerRestore(command, packages.Repo.Directory) ||
+                IsRestoreVerification(command) ? SuccessfulRestore() :
                 command.Arguments[^1] is "-target:BuildSelected" or "-target:TestSelected"
                     ? retained.ExecuteAsync(command, cancellation)
                     : packages.ExecuteAsync(command, cancellation));
 
     private static bool IsProducerRestore(NativeCommand command, string root) =>
         command.Arguments[0] == "restore" && command.Directory == root;
+
+    private static bool IsRestoreVerification(NativeCommand command) =>
+        command.Arguments.Contains("-target:VerifySelectedRestore");
 
     private static Task<NativeCommandResult> SuccessfulRestore() =>
         Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 0, "", "", 0, null));

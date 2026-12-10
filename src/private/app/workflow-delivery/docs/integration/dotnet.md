@@ -343,6 +343,11 @@ The Windows executor restores the selected retained build/test projects and
 package producers in locked mode with their native Debug and CI properties.
 It leaves framework selection to each outer project so NuGet generates one
 assets file for all declared frameworks, including the project's RID settings.
+Before building or packing, the executor evaluates the selected SDK graph and
+checks the actual assets file used by each managed inner project for its
+framework and RID. A variant outside the native locked restore fails before
+build. A forced inner restore can replace shared assets for other frameworks
+and may require updating the committed lock; execution avoids that mutation.
 Equivalent restore properties share one restore; competing properties for a
 single entry fail the group. Native NuGet configuration, central package
 versions, auditing and project references apply. References and unselected
