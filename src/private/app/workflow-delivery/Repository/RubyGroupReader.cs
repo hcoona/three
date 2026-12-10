@@ -79,7 +79,8 @@ internal static class RubyGroupReader
         {
             Native = endpoint.Native with
             {
-                Inputs = [.. endpoint.Native.Inputs, .. paths.Select(path => new SharedInput(path, []))],
+                Inputs = [.. endpoint.Native.Inputs,
+                    .. paths.Select(path => new SharedInput(path, []))],
             },
         };
         RubyFactAssembly assembly = RubyFactsAssembler.Assemble(facts, facts, paths, false);

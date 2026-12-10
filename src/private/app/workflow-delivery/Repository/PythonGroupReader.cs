@@ -73,7 +73,7 @@ internal static class PythonGroupReader
         CiPlan plan = PythonGroupPlanning.Plan(before, after, comparison, request.Full);
         return new(plan, after.Graph.Metadata.Members, after.Graph.Interpreter,
             after.Facts.Configuration, after.Targets, after.Facts.Operation)
-            { DocumentationPaths = documentation };
+        { DocumentationPaths = documentation };
     }
 
     internal static string[] DocumentationPaths(PythonFactsEndpoint endpoint, string[] paths)
@@ -83,7 +83,8 @@ internal static class PythonGroupReader
         // package inputs, verification and paired operation reasons still take precedence.
         var facts = endpoint with
         {
-            Inputs = [.. endpoint.Inputs, .. paths.Select(path => new PythonInputBinding(path, [], []))],
+            Inputs = [.. endpoint.Inputs,
+                .. paths.Select(path => new PythonInputBinding(path, [], []))],
         };
         PythonFactAssembly assembly = PythonFactsAssembler.Assemble(facts, facts, paths, false,
             PythonRepositoryInputs.Pair(facts, facts, paths));

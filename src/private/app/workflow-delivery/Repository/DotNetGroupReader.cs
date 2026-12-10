@@ -92,7 +92,8 @@ internal static class DotNetGroupReader
             DotNetFactsAssembler.Select(bound, after), request.Completion, token);
         return new(plan, joined.Basis, joined.Candidate)
         {
-            DocumentationCandidates = afterPreparation is not null && documentation is { Length: > 0 }
+            DocumentationCandidates = afterPreparation is not null &&
+                documentation is { Length: > 0 }
                 ? DocumentationRecords.RootPaths(documentation, second, afterPreparation) : [],
         };
     }

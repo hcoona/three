@@ -45,7 +45,8 @@ internal static class DocumentationRecords
         try { return collect(); }
         catch (InvalidDataException error)
         {
-            Console.Error.WriteLine("Optional documentation classification unavailable: " + error.Message);
+            Console.Error.WriteLine("Optional documentation classification unavailable: " +
+                error.Message);
             return [];
         }
     }
