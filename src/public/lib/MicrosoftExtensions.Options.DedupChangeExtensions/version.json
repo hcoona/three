@@ -4,7 +4,7 @@
   "pathFilters": ["."],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/OptionsDedupChangeExtensions/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/OptionsDedupChangeExtensions/v{version}",
+    "tagName": "release/microsoft-extensions-options-dedup-change-extensions/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true

@@ -4,7 +4,7 @@
   "pathFilters": [".", "../Memoization.Generators"],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/Memoization/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/Memoization/v{version}",
+    "tagName": "release/memoization/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true

@@ -4,7 +4,7 @@
   "pathFilters": [".", ":/eng/shared/xunit-logging"],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/XUnitLoggingExtensions/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/XUnitLoggingExtensions/v{version}",
+    "tagName": "release/microsoft-extensions-logging-xunit/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true

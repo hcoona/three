@@ -4,7 +4,7 @@
   "pathFilters": ["."],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/PhiFailureDetector/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/PhiFailureDetector/v{version}",
+    "tagName": "release/phi-failure-detector/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true

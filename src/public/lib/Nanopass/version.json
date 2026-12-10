@@ -4,7 +4,7 @@
   "pathFilters": [".", "../Nanopass.Generators"],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/Nanopass/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/Nanopass/v{version}",
+    "tagName": "release/nanopass/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true
