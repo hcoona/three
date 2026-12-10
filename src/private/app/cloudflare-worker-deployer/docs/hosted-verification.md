@@ -156,7 +156,9 @@ configuration; it does not establish hosted behavior.
    using the owner's session. If the exact scope cannot be established, stop.
    If token creation has an ambiguous result or its one-time value is lost,
    stop and reconcile with the administrator; do not create another token.
-4. Temporarily retain the one-time token response only in process memory, with
+4. Return to the prepared Deployer output directory created by
+   `prepare-bootstrap.mjs` before running `cf deploy --prebuilt`. Temporarily
+   retain the one-time token response only in process memory, with
    shell tracing disabled, while verifying its policy. Keep the value out of
    arguments, logs and files. Provide the Deployer's account ID and token as
    JSON through standard input to `cf deploy --prebuilt --no-provision
