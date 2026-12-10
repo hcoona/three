@@ -41,6 +41,13 @@ NormalNext == Bootstrap \/ MarkGood \/ (\E v \in store.goodIds : Restore(v))
 Next == NormalNext \/ \E j \in Jobs : LoseReply(j)
 Spec == Init /\ [][Next]_vars
 
+\* A routine release exposes only forward deployment. An accepted remote
+\* command may finish after the caller loses the response.
+ForwardNext == Bootstrap \/ \E j \in Jobs : Advance(j) \/ LoseReply(j)
+ForwardSpec == Init /\ [][ForwardNext]_vars
+NoApplyAfterLostReply ==
+    [][\A j \in client.lost \ JobsIn(store.ledger) : j \notin JobsIn(store'.ledger)]_vars
+
 Protocol == INSTANCE UpdateProtocol WITH d <- Client!View, b <- Target!View, uploads <- replies
 RefinesProtocol == Protocol!Spec
 RefinesSystem == Protocol!System!Spec

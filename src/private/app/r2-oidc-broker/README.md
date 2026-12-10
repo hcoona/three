@@ -7,6 +7,12 @@ the Cloudflare Worker Deployer. [Issue #2350](https://github.com/hcoona/three/is
 describes the workstream. The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
 defines the current work stage.
 
+The [credential-exchange HTTP draft](docs/contracts/openapi.yaml) defines the
+publisher request, the temporary S3 response and failure outcomes. The
+[contract-to-model mapping](../cloudflare-worker-deployer/docs/contracts/README.md)
+connects this exchange and the deployment API to their separate authorities
+and to the serving Broker release.
+
 ## Refinement tree
 
 ```text
@@ -47,8 +53,9 @@ The [exchange contract](../cloudflare-worker-deployer/docs/models/ExchangeContra
 admits exact approved scopes. The [exchange protocol](../cloudflare-worker-deployer/docs/models/BrokerExchangeProtocol.tla)
 chooses the Temporary Credentials API and checks its own behavior against
 that contract. The [exchange ADR](docs/adr/0001-publisher-exchange.md) records
-which choices follow from the issue, which depend on provider capabilities
-and which recovery decision is still open. The [model checks](docs/models/README.md)
+why v1 accepts whole presets, how in-flight calls complete under the serving
+policy and where the administrator handles exceptional recovery.
+The [model checks](docs/models/README.md)
 include independent, composed and deliberately weakened configurations.
 
 ## Deployment and recovery

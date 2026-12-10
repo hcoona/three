@@ -1,0 +1,186 @@
+openapi: 3.1.1
+info:
+  title: R2 OIDC Broker
+  version: 0.1.0
+  description: Engineering contract draft for the protected GitHub Actions caller.
+servers:
+  - url: https://broker.example.invalid
+    description: Placeholder for the configured HTTPS Worker origin.
+security:
+  - githubJob: []
+paths:
+  /v1/credentials:
+    post:
+      operationId: exchangeR2Credentials
+      summary: Exchange a protected publisher identity for temporary S3 credentials
+      description: >-
+        The Broker checks the exact requested scope under the policy serving this request.
+        It verifies token freshness at provider handoff and returns the matching temporary child.
+        Production publisher exchange is available only through the configured production origin. Version URLs and
+        their aliases must be disabled or inaccessible to publisher calls. The caller accesses R2 directly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExchangeRequest' }
+            examples:
+              read:
+                value: { bucket: example-publish, permission: object-read-only, ttlSeconds: 900 }
+              write:
+                value: { bucket: example-publish, permission: object-read-write, ttlSeconds: 900 }
+              otherBucket:
+                value: { bucket: example-other, permission: object-read-only, ttlSeconds: 900 }
+              longLifetime:
+                value: { bucket: example-publish, permission: object-read-only, ttlSeconds: 1350 }
+            x-invalid-examples:
+              unsupportedAction: { bucket: example-publish, permission: PutObject, ttlSeconds: 900 }
+              zeroLifetime: { bucket: example-publish, permission: object-read-only, ttlSeconds: 0 }
+      responses:
+        '200':
+          description: The issuer returned the temporary credential for this call. It is unexpired when the Broker commits the response. Network delay can consume the remaining lifetime.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
+              examples:
+                issued: { value: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TemporaryCredentials' }
+              examples:
+                readChild:
+                  value: { accessKeyId: EXAMPLE-ID, secretAccessKey: EXAMPLE-SECRET, sessionToken: EXAMPLE-SESSION }
+                writeChild:
+                  value:
+                    {
+                      accessKeyId: EXAMPLE-WRITE-ID,
+                      secretAccessKey: EXAMPLE-WRITE-SECRET,
+                      sessionToken: EXAMPLE-WRITE-SESSION,
+                    }
+                readWithinWriteCeiling:
+                  value:
+                    { accessKeyId: EXAMPLE-READ-8, secretAccessKey: EXAMPLE-SECRET-8, sessionToken: EXAMPLE-SESSION-8 }
+              x-invalid-examples:
+                incompleteChild: { accessKeyId: EXAMPLE-ID, secretAccessKey: EXAMPLE-SECRET }
+                parentField:
+                  {
+                    accessKeyId: EXAMPLE-ID,
+                    secretAccessKey: EXAMPLE-SECRET,
+                    sessionToken: EXAMPLE-SESSION,
+                    parent: EXAMPLE,
+                  }
+        '400':
+          description: The JSON payload, fields or values are malformed or unsupported.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: invalid_request } }
+              examples:
+                invalid_request:
+                  value: { code: invalid_request }
+        '401':
+          description: A valid GitHub bearer token for this audience is required.
+          headers:
+            WWW-Authenticate:
+              required: true
+              description: v1 emits the realm challenge for missing credentials and adds the error parameter for an invalid token.
+              schema:
+                type: string
+                enum: ['Bearer realm="three"', 'Bearer realm="three", error="invalid_token"']
+              examples:
+                missing: { value: 'Bearer realm="three"' }
+                invalid_identity: { value: 'Bearer realm="three", error="invalid_token"' }
+              x-invalid-examples: { bareChallenge: Bearer }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { type: object, maxProperties: 0 }
+                  - allOf:
+                      - { $ref: '#/components/schemas/Error' }
+                      - properties: { code: { const: invalid_identity } }
+              examples:
+                missing: { value: {} }
+                invalid_identity:
+                  value: { code: invalid_identity }
+        '403':
+          description: The authenticated principal or requested operation is outside the approved policy.
+          headers:
+            WWW-Authenticate:
+              required: true
+              schema: { type: string, const: 'Bearer realm="three", error="insufficient_scope"' }
+              examples:
+                denied: { value: 'Bearer realm="three", error="insufficient_scope"' }
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: denied } }
+              examples:
+                denied:
+                  value: { code: denied }
+        '503':
+          description: A required dependency was unavailable and the service knows the protected effect did not occur and cannot still occur from this call.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: dependency_unavailable } }
+              examples:
+                dependency_unavailable:
+                  value: { code: dependency_unavailable }
+        '504':
+          description: The submitted operation may have taken effect or may still complete. A transport timeout has the same uncertainty.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Error' }
+                  - properties: { code: { const: outcome_unknown } }
+              examples:
+                outcome_unknown:
+                  value: { code: outcome_unknown }
+components:
+  securitySchemes:
+    githubJob:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: GitHub Actions OIDC token for exactly urn:three:r2-oidc-broker.
+  schemas:
+    ExchangeRequest:
+      type: object
+      additionalProperties: false
+      required: [bucket, permission, ttlSeconds]
+      properties:
+        bucket: { type: string, minLength: 1, description: Must equal the single bucket permitted by server policy. }
+        permission:
+          type: string
+          enum: [object-read-only, object-read-write]
+          description: >-
+            The policy and the parent must both cover every operation in the requested preset.
+            A ceiling covering object-read-write also covers object-read-only for the same bucket.
+            The issued child grants only the requested preset.
+        ttlSeconds:
+          type: integer
+          minimum: 1
+          maximum: 604800
+          description: Requested lifetime from provider issuance in seconds. The Broker enforces its own shorter policy cap and rejects an excessive request.
+    TemporaryCredentials:
+      type: object
+      additionalProperties: false
+      required: [accessKeyId, secretAccessKey, sessionToken]
+      properties:
+        accessKeyId: { type: string, minLength: 1 }
+        secretAccessKey: { type: string, minLength: 1 }
+        sessionToken: { type: string, minLength: 1 }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { type: string }

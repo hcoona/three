@@ -10,6 +10,11 @@ defines the current work stage. The [combined refinement tree](../r2-oidc-broker
 also covers which Broker policy serves each credential exchange during an
 update or restore.
 
+The [deployment HTTP draft](docs/contracts/openapi.yaml) defines the reviewed
+bundle, activation receipt and ambiguous outcome. Routine releases roll
+forward. The [contract-to-model mapping](docs/contracts/README.md) also
+describes the administrator's independent break-glass recovery path.
+
 ## Refinement tree
 
 Read the tree from the observable promise down to the responsibilities that
@@ -42,6 +47,6 @@ each component interface. Admission has its own finite decision check.
 | [Broker deployment surface](../r2-oidc-broker/README.md)    | Cloudflare owns version contents and the selected version. The operator identifies known-good versions. | Upload returns a version. Activating an uploaded version produces a deployment ID. The operator can restore an eligible known-good version independently of the deployment job.             |
 
 The [model decision](docs/adr/0001-broker-update.md) traces these boundaries to
-owner constraints and records the remaining recovery question. The [check
+owner constraints and explains recovery with an outstanding command. The [check
 matrix](docs/models/README.md) gives the projection on each edge, finite bounds,
 reproduction commands and counterexamples.
