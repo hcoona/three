@@ -30,10 +30,12 @@ ExchangeAgrees(e) ==
         r == [PublishRequest(ops) EXCEPT !.bucket = e.bucket, !.ttl = e.ticks, !.identity = identity]
         preset == Exchange!ChoosePreset(r, e.policy)
         admitted == Exchange!PublisherAt(r, 0) /\ preset # Exchange!NoPreset
+        returned == Order(e.returnedBucket, Exchange!PresetOps(e.returnedPreset), e.returnedTicks, 0)
+        requested == Order(r.bucket, r.ops, r.ttl, 0)
     IN /\ e.status = Status(identity.audience = Publisher.audience, admitted)
        /\ e.status = 200 =>
             /\ Exchange!PresetOps(preset) = r.ops
-            /\ e.returnedOrder = e.issuerOrder
+            /\ Exchange!ServiceGrant(e.returnedCall, returned, 0) = Exchange!ServiceGrant(e.call, requested, 0)
 
 ExamplesAgree == (\A e \in DeployRows : DeployAgrees(e)) /\ (\A e \in ExchangeRows : ExchangeAgrees(e))
 =============================================================================

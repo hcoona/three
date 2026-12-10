@@ -30,12 +30,12 @@ MODELS = HERE.parent / "models"
 TLA = HERE.parents[5] / "eng/scripts/tla.py"
 
 
-def _check_media(media: JsonMap, components: JsonMap) -> None:
-    root = {"components": components, "allOf": [media["schema"]]}
+def _check_examples(container: JsonMap, components: JsonMap) -> None:
+    root = {"components": components, "allOf": [container["schema"]]}
     validator = Draft202012Validator(root)
-    for example in media["examples"].values():
+    for example in container["examples"].values():
         validator.validate(example["value"])
-    for name, value in media.get("x-invalid-examples", {}).items():
+    for name, value in container.get("x-invalid-examples", {}).items():
         if validator.is_valid(value):
             message = f"Malformed example {name!r} unexpectedly passed"
             raise ValueError(message)
@@ -46,7 +46,9 @@ def _operation(path: Path, route: str) -> JsonMap:
     validate(spec)
     op = spec["paths"][route]["post"]
     for body in (op["requestBody"], *op["responses"].values()):
-        _check_media(body["content"]["application/json"], spec["components"])
+        _check_examples(body["content"]["application/json"], spec["components"])
+        for header in body.get("headers", {}).values():
+            _check_examples(header, spec["components"])
     return op
 
 
@@ -102,38 +104,43 @@ def _deploy_rows(op: JsonMap, fixture: JsonMap) -> list[Row]:
     return rows
 
 
+def _ticks(seconds: int, seconds_per_tick: int) -> int:
+    ticks, remainder = divmod(seconds, seconds_per_tick)
+    if remainder:
+        message = "The example lifetime must map to whole model ticks"
+        raise ValueError(message)
+    return ticks
+
+
 def _exchange_rows(op: JsonMap, fixture: JsonMap) -> list[Row]:
     rows = []
+    bucket = fixture["designatedBucket"]
+    tick = fixture["secondsPerTick"]
     for case in fixture["exchange"]:
         request, response = _messages(op, case)
-        returned_order = next(
-            (
-                order
-                for order, child in fixture["issuerResults"].items()
-                if child == response
-            ),
-            "unrecognized",
-        )
-        ticks, remainder = divmod(
-            request["ttlSeconds"], fixture["secondsPerTick"]
-        )
-        if remainder:
-            message = "The example lifetime must map to whole model ticks"
-            raise ValueError(message)
+        matches = [
+            order
+            for order in fixture["issuerResults"]
+            if order["child"] == response
+        ]
+        returned = matches[0] if len(matches) == 1 else {}
         rows.append(
             {
+                "call": case["call"],
                 "role": case["principal"],
                 "policy": case["policy"],
                 "status": case["status"],
                 "bucket": _classify(
-                    request["bucket"],
-                    fixture["designatedBucket"],
-                    "publish-bucket",
+                    request["bucket"], bucket, "publish-bucket"
                 ),
                 "preset": request["permission"],
-                "ticks": ticks,
-                "issuerOrder": case.get("issuerOrder", "none"),
-                "returnedOrder": returned_order,
+                "ticks": _ticks(request["ttlSeconds"], tick),
+                "returnedCall": returned.get("call", 0),
+                "returnedBucket": _classify(
+                    returned.get("bucket"), bucket, "publish-bucket"
+                ),
+                "returnedPreset": returned.get("permission", "unavailable"),
+                "returnedTicks": _ticks(returned.get("ttlSeconds", 0), tick),
             }
         )
     return rows

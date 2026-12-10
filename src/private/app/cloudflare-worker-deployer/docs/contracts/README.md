@@ -36,6 +36,9 @@ with identical signed claims cannot be distinguished by a display name.
 
 An absent, invalid, expired or wrong-audience token yields HTTP 401. A valid
 token for the recipient whose principal lacks the required role yields 403.
+For a missing token the 401 carries a Bearer realm challenge and an empty
+JSON object. For an invalid token the challenge also carries
+`error="invalid_token"`. The 403 challenge uses `insufficient_scope`.
 If a dependency failure prevents verification, fail closed. Keep raw OIDC
 tokens, parent secrets and child credentials out of logs, errors and recovery
 evidence. This contract assumes authenticated TLS all the way to the Worker.
@@ -53,7 +56,9 @@ target or Worker configuration in this payload. How the trusted review
 record is populated is a separate internal dependency.
 
 The caller needs one positive receipt. Its source revision, Worker version
-ID and deployment ID describe the same confirmed activation. An upload
+ID and deployment ID describe the same confirmed activation. The Deployer
+requests and confirms 100% of control-plane traffic for this one version.
+Edge propagation can continue after confirmation. An upload
 alone cannot produce that receipt. A later version might already be
 selected by the time the caller receives it. A lost reply leaves the caller
 uncertain even when activation ultimately succeeds.
@@ -84,9 +89,10 @@ A recognized preset which policy excludes yields 403.
 
 Configure the parent as narrowly as the job permits. Production approval
 must identify the whole permission group actually required. Cloudflare's
-hosted API accepts either a permission preset or an explicit S3 action
-list. The v1 Broker deliberately exposes only the two modeled object
-presets. A job approved only for `PutObject` cannot receive the broader
+[R2 guide][r2-temp] says explicit S3 actions require local signing and
+hosted support is forthcoming. Its [API reference][r2-api] documents
+action lists for hosted issuance. Both sources document permission presets.
+The v1 Broker uses the two modeled object presets. A job approved only for `PutObject` cannot receive the broader
 object-read-write preset. A read-only parent
 limits even a write-capable serving policy. A missing approval grants no
 access. Set the policy TTL to the shortest duration that covers one intended
@@ -156,10 +162,11 @@ mise run tla:tlc -- -workers 1 -fp 0 -config "$m/ForwardUnknown.cfg" "$m/WorkerU
 ```
 
 The checker validates both OpenAPI 3.1.1 documents, their request/response
-body examples and the rejected shapes in `x-invalid-examples`. It projects
+body and response header examples and the rejected shapes in `x-invalid-examples`. It projects
 the named HTTP examples using a [synthetic review record, activation and
 policy fixture](examples.json), then evaluates the existing model decisions
-and checks the deployment receipt and the returned child's issuer order in TLC. The ten fixture cases include changed bytes,
+and checks the deployment receipt and the returned child against the issuer's
+independent call, bucket, permission and lifetime record in TLC. The ten fixture cases include changed bytes,
 a crossed audience, an unprotected publisher, allowed and denied presets,
 the wrong bucket and an excessive TTL. One fixture tick stands for 450
 seconds. Production durations need only be integral seconds. The example

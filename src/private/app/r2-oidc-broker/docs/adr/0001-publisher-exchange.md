@@ -20,10 +20,11 @@ together. Concrete claim encodings and production identifiers are open.
 
 Cloudflare documents a parent-derived temporary key, secret and session token
 bounded by a bucket, permissions and expiry. The [R2 guide][r2-credentials]
-describes individual S3 actions under local signing. The [hosted API
-reference][r2-api] and [versioned SDK request type][r2-sdk] also accept
-an explicit action list, including `PutObject`, as an alternative to a
-permission preset. The broader object-read-write preset grants a whole group
+says that individual S3 actions require local signing and hosted support is
+forthcoming. The [hosted API reference][r2-api] and [versioned SDK request
+type][r2-sdk] already describe an explicit action list, including
+`PutObject`. This discrepancy leaves live action-list availability
+unverified here. All three references document permission presets. The broader object-read-write preset grants a whole group
 of operations. The v1 Broker models the two object presets.
 
 ## Decisions for the model
@@ -38,8 +39,8 @@ of operations. The v1 Broker models the two object presets.
   subset of reviewed operations within the parent scope. For this protocol
   choose the provider API and require one object permission preset to express
   exactly the requested scope. Decline an unrepresentable subset such as
-  put alone. An action-list Broker contract could use the hosted API if a
-  publisher needs a narrower grant. Local signing would introduce a separate
+  put alone. A future action-list contract would need to verify the
+  documented hosted capability for the intended provider environment. Local signing would introduce a separate
   trust boundary. The owner must approve every action in an offered preset.
 - **Serving policy.** Each request keeps the policy of the immutable release
   serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve

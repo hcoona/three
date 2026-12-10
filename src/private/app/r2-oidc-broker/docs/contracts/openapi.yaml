@@ -41,6 +41,8 @@ paths:
             Cache-Control:
               required: true
               schema: { type: string, const: no-store }
+              examples:
+                issued: { value: no-store }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TemporaryCredentials' }
@@ -79,18 +81,34 @@ paths:
           headers:
             WWW-Authenticate:
               required: true
-              schema: { type: string, const: Bearer }
+              description: v1 emits the realm challenge for missing credentials and adds the error parameter for an invalid token.
+              schema:
+                type: string
+                enum: ['Bearer realm="three"', 'Bearer realm="three", error="invalid_token"']
+              examples:
+                missing: { value: 'Bearer realm="three"' }
+                invalid_identity: { value: 'Bearer realm="three", error="invalid_token"' }
+              x-invalid-examples: { bareChallenge: Bearer }
           content:
             application/json:
               schema:
-                allOf:
-                  - { $ref: '#/components/schemas/Error' }
-                  - properties: { code: { const: invalid_identity } }
+                oneOf:
+                  - { type: object, maxProperties: 0 }
+                  - allOf:
+                      - { $ref: '#/components/schemas/Error' }
+                      - properties: { code: { const: invalid_identity } }
               examples:
+                missing: { value: {} }
                 invalid_identity:
                   value: { code: invalid_identity }
         '403':
           description: The authenticated principal or requested operation is outside the approved policy.
+          headers:
+            WWW-Authenticate:
+              required: true
+              schema: { type: string, const: 'Bearer realm="three", error="insufficient_scope"' }
+              examples:
+                denied: { value: 'Bearer realm="three", error="insufficient_scope"' }
           content:
             application/json:
               schema:
