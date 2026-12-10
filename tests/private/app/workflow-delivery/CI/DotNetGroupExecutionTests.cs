@@ -237,8 +237,10 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.Contains("WorkflowFixture.Unavailable", failure.Message);
         Assert.IsFalse(Directory.Exists(files.At("rejected/execution/retained")));
         Assert.IsFalse(File.Exists(files.At("rejected/" + receiptFile)));
-        Assert.Contains("NU1101", await File.ReadAllTextAsync(
-            files.At("rejected/execution/restore-1.log"), token));
+        string failedEvidence = await File.ReadAllTextAsync(
+            files.At("rejected/execution/restore-1.log"), token);
+        Assert.Contains("Diagnostic codes: NU1101", failedEvidence);
+        Assert.DoesNotContain("WorkflowFixture.Unavailable", failedEvidence);
         const string foreign = "net8.0";
         CiPlan missingFramework = DotNetExecutionFixture.CreatePlan(repo.Directory, candidate,
             "None", DotNetNativeFixture.Globals(foreign, appHost: false), healthy, rid);
@@ -247,6 +249,11 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         var coverageFailure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
             () => ExecuteAsync(uncovered, "uncovered"));
         Assert.Contains("selected framework '" + foreign + "'", coverageFailure.Message);
+        string coverageEvidence = await File.ReadAllTextAsync(
+            files.At("uncovered/execution/restore-2.log"), token);
+        Assert.Contains("Selected .NET locked assets verification", coverageEvidence);
+        Assert.Contains("Diagnostic codes: MSB4018", coverageEvidence);
+        Assert.DoesNotContain("selected framework '" + foreign + "'", coverageEvidence);
         Assert.IsFalse(Directory.Exists(files.At("uncovered/execution/retained")));
         using JsonDocument remaining = JsonDocument.Parse(await File.ReadAllTextAsync(
             Path.Combine(repo.Directory, "ok", "obj", "project.assets.json"), token));
@@ -362,26 +369,49 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
     }
 
     [TestMethod]
-    public async Task CancelledRestoreRetainsOutputBeforePropagatingCancellation()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task UnsuccessfulRestoreKeepsNativeTextOutOfArtifacts(bool cancel)
     {
         using var fixture = RetainedFixture();
+        using var diagnostics = new StringWriter();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
             context.CancellationToken);
+        const string stdoutMarker = "fixture-native-stdout-marker";
+        const string stderrMarker = "fixture-native-stderr-marker";
+        Task<DotNetGroupRunResult> execution = DotNetGroupExecution.RunAsync(fixture.Plan,
+            fixture.Request, null, null, cancellation.Token, (command, _) =>
+            {
+                Assert.IsTrue(IsProducerRestore(command, fixture.Repo.Directory));
+                if (cancel) cancellation.Cancel();
+                return Task.FromResult(new NativeCommandResult(
+                    cancel ? NativeTermination.Cancelled : NativeTermination.Exited,
+                    cancel ? null : 1, $"warning NU1901: {stdoutMarker}",
+                    $"error NU1101: {stderrMarker}", 0, null));
+            }, diagnostics);
 
-        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
-            DotNetGroupExecution.RunAsync(fixture.Plan, fixture.Request, null, null,
-                cancellation.Token, (command, _) =>
-                {
-                    Assert.IsTrue(IsProducerRestore(command, fixture.Repo.Directory));
-                    cancellation.Cancel();
-                    return Task.FromResult(new NativeCommandResult(NativeTermination.Cancelled,
-                        null, "restore stdout", "restore stderr", 0, "Command cancelled."));
-                }));
+        string stepText;
+        if (cancel)
+        {
+            await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => execution);
+            stepText = diagnostics.ToString();
+        }
+        else
+        {
+            var failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => execution);
+            stepText = failure.Message;
+        }
+        Assert.Contains(stdoutMarker, stepText);
+        Assert.Contains(stderrMarker, stepText);
 
         string log = await File.ReadAllTextAsync(Path.Combine(fixture.Scratch, "restore-0.log"),
             context.CancellationToken);
-        Assert.Contains("restore stdout", log);
-        Assert.Contains("restore stderr", log);
+        Assert.Contains(fixture.Plan.Candidate, log);
+        Assert.Contains(Path.GetFileName(RetainedProject), log);
+        Assert.Contains(cancel ? "Cancelled, exit unknown." : "Exited, exit 1.", log);
+        Assert.Contains("Diagnostic codes: NU1901, NU1101", log);
+        Assert.DoesNotContain(stdoutMarker, log);
+        Assert.DoesNotContain(stderrMarker, log);
         Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Scratch, "retained")));
     }
 

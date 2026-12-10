@@ -354,7 +354,9 @@ versions, auditing and project references apply. References and unselected
 frameworks of a selected multi-target project can therefore broaden its
 restore. Package consumers still restore in their isolated probe. A restore
 failure stops the group before build or pack and the required join cannot
-qualify the plan. Native restore output is retained in the group artifacts.
+qualify the plan. Group artifacts retain the candidate, restore operation,
+native outcome and recognized diagnostic codes. Bounded native failure and
+cancellation details go to the runner step log.
 The comparison endpoint restores serve discovery separately.
 
 Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project

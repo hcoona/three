@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using WorkflowDelivery.Repository;
 using WorkflowDelivery.Platform;
 
@@ -10,18 +11,24 @@ internal sealed record DotNetGroupRunResult(string Candidate, CheckResult[] Resu
     DotNetRunResult Retained, DotNetPackageRunResult Packages, CiOutcome Outcome);
 
 // The two current contracts are explicit partitions of one unchanged original plan.
-internal static class DotNetGroupExecution
+internal static partial class DotNetGroupExecution
 {
+    [GeneratedRegex(@"\b(?:error|warning) ((?:NU|MSB|NETSDK)[0-9]{4}):",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex RestoreDiagnosticCode();
+
     // The product partitions reuse this group's checkout binding.
     internal static Task<DotNetGroupRunResult> RunAsync(CiPlan plan, DotNetRunRequest request,
-        CancellationToken token) => RunAsync(plan, request, null, null, token);
+        CancellationToken token, TextWriter? diagnostics = null) =>
+        RunAsync(plan, request, null, null, token, diagnostics: diagnostics);
 
     internal static async Task<DotNetGroupRunResult> RunAsync(CiPlan plan,
         DotNetRunRequest request,
         Func<CiPlan, DotNetRunRequest, CancellationToken, Task<DotNetRunResult>>? retained,
         Func<CiPlan, DotNetRunRequest, CancellationToken, Task<DotNetPackageRunResult>>? packages,
         CancellationToken token,
-        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? execute = null)
+        Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? execute = null,
+        TextWriter? diagnostics = null)
     {
         plan.Validate();
         if (plan.Scope != DotNetFactsAssembler.Scope)
@@ -154,10 +161,24 @@ internal static class DotNetGroupExecution
             NativeCommandResult result = await scoped(command, token);
             string log = Path.Combine(scratch,
                 "restore-" + (restoreIndex++).ToString(CultureInfo.InvariantCulture) + ".log");
-            // The native process can return captured output after caller cancellation.
-            await File.WriteAllLinesAsync(log, [operation, result.Stdout, result.Stderr],
+            string[] codes = new[] { result.Stdout, result.Stderr }
+                .SelectMany(stream => RestoreDiagnosticCode().Matches(NativeDiagnostic.Tail(stream))
+                    .Select(match => match.Groups[1].Value))
+                .Distinct(StringComparer.Ordinal).Take(32).ToArray();
+            string exit = result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+            string outcome = $"{result.Termination}, exit {exit}.";
+            // Artifact evidence must be safe without runner log masking.
+            await File.WriteAllLinesAsync(log,
+                [$"Candidate: {plan.Candidate}", $"Operation: {NativeDiagnostic.Tail(operation)}",
+                    $"Outcome: {outcome}", $"Diagnostic codes: {string.Join(", ", codes)}"],
                 CancellationToken.None);
-            token.ThrowIfCancellationRequested();
+            if (token.IsCancellationRequested)
+            {
+                if (diagnostics is not null)
+                    RunnerLog.Write(diagnostics, operation + ": " +
+                        NativeDiagnostic.Describe(result, includeStdout: true), "  | ");
+                token.ThrowIfCancellationRequested();
+            }
             if (!result.Succeeded)
                 throw new InvalidDataException(operation + " failed: " +
                     NativeDiagnostic.Describe(result, includeStdout: true));
