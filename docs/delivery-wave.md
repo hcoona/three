@@ -6,6 +6,28 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Align public product versions and CI with consumed inputs
+
+- **Work carriers:** [#2363](https://github.com/hcoona/three/issues/2363) and
+  [#2367](https://github.com/hcoona/three/issues/2367) for version ownership
+  and inputs. [#2364](https://github.com/hcoona/three/issues/2364),
+  [#2365](https://github.com/hcoona/three/issues/2365) and
+  [#2366](https://github.com/hcoona/three/issues/2366) cover related CI work.
+- **Scope and outcome:** Design, implement and validate an independent version
+  line for each public product from its move to public, and a shared internal
+  baseline for private projects. Base public version height on the inputs used
+  to produce its artifacts. Preserve native build dependencies and existing
+  public dependency floors. Scope group restore and release preparation checks
+  to their consumers. Allow documentation-only CI when both revisions establish
+  that only documentation and record checks apply. Preserve the required
+  `Validate` result for the tested candidate under the
+  [Workflow Delivery selection contract](../src/private/app/workflow-delivery/docs/design/repository-and-selection.md).
+- **Effects and closure:** Permit repository changes, local builds and tests,
+  and ordinary governed PR/CI validation. Exclude release dispatch, publication,
+  tag mutation, changes to release scope or access, and paid experiments.
+  Retire this entry in the final delivery PR once the version and CI outcomes
+  above have been implemented and validated, or on an explicit owner stop.
+
 ### Provision and verify the first R2 APT release with federated access
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
