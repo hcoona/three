@@ -3,6 +3,6 @@
 lockfile_version = 3
 
 [[tools.dotnet]]
-version = "10.0.404"
+version = "10.0.405"
 backend = "core:dotnet"
-specifiers = ["10.0.404"]
+specifiers = ["10.0.405"]

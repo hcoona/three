@@ -8,6 +8,14 @@ design record, not an activated Client Profile or support claim. The Slice is im
 under `src/` and `tests/`; the [validation strategy](../validation/strategy.md#windows-slice-requirement-to-evidence-ledger)
 owns its evidence and the release gates that remain open.
 
+The previous repository selection used SDK 11.0.100 and runtime 11.0.0, as
+recorded in the [owner-host protocol](../research/experiments/owner-host-install-smoke.md)
+and the runtime comparison below. The repository now selects SDK 11.0.101 and
+runtime 11.0.1 for security servicing. The existing Windows and real-host
+observations do not qualify that patch; apply the
+[dependency upgrade matrix](../validation/strategy.md#dependency-upgrade-matrix)
+before treating it as qualified for this application.
+
 ## Selected Boundary and Dependencies
 
 A WSL caller explicitly launches one Windows executable for one authentication request.
@@ -19,7 +27,7 @@ applies to every operation, configuration, and failure path.
 
 | Choice                      | Concrete design and reason                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.100 and runtime 11.0.0, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                                              |
+| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.101 and runtime 11.0.1, with roll-forward disabled. Qualification of this patch is pending. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                      |
 | Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.92.0, with `Microsoft.Identity.Client.NativeInterop` 0.20.7. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
 | Provider                    | Windows WAM only. One real-account discovery, at most one selected-account silent call for the two existing modes, and at most one permitted or explicitly required interactive call. Forced interaction skips silent acquisition. No application-level network retry or second provider.                                                                                                                     |
 | State                       | Broker-owned reusable state; a fresh in-memory MSAL application per invocation. No MSAL Extensions cache helper, serialized MSAL cache, shadow refresh-token store, engine account binding, or cross-process lock.                                                                                                                                                                                            |
@@ -36,17 +44,20 @@ later changes.
 Select **Native AOT** for the one .NET 11 `net11.0-windows` / `win-x64` executable
 with the small in-process Win32 host, under
 [V2-REQ-055](../product/requirements/quality-build-and-validation.md#v2-req-055-native-aot-publishing).
-Use SDK 11.0.100 and version 11.0.0 of the runtime, ILCompiler and ILLink, with
-MSAL/Broker 4.92.0 and NativeInterop 0.20.7. Historical Native AOT and real-host
-observations apply to the runtime packs and source revisions in their records.
+The previous design specified SDK 11.0.100 and version 11.0.0 of the runtime,
+ILCompiler and ILLink, with MSAL/Broker 4.92.0 and NativeInterop 0.20.7.
+Historical Native AOT and real-host observations apply to the runtime packs and
+source revisions in their records.
 No non-AOT exception is needed. This selection is not complete-application
 compatibility, release or support acceptance.
 
 The [Native AOT assessment](../research/experiments/windows-native-aot.md#windows-native-aot-assessment)
-owns the public toolchain/Win32 contracts and the bounded synthetic observations that
-support this path without changing authentication dependencies or relaxing DLL search,
-together with their limits. The [validation basis](../validation/strategy.md#native-aot-publishing)
-retains complete-application, WAM/UI, account/Profile, dynamic-dependency, symbol,
+used SDK 10.0.401 and runtime 10.0.12 with MSAL/Broker 4.83.1 and NativeInterop
+0.20.3. It owns the public toolchain/Win32 contracts and the bounded synthetic
+observations that support this path without changing authentication dependencies
+or relaxing DLL search, together with their limits. The
+[validation basis](../validation/strategy.md#native-aot-publishing) retains
+complete-application, WAM/UI, account/Profile, dynamic-dependency, symbol,
 performance, release and support obligations.
 
 For the runtime change, the scoped [RECHECK-008](../research/rechecks.yaml) disposition

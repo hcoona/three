@@ -377,10 +377,13 @@ def test_detects_public_library_floor_and_cpm_isolation_violations(
     #    PrivateAssets in NuGet public-library files fail closed.
     props_path = ws / "src/public/lib/Directory.Packages.props"
     props_text = props_path.read_text(encoding="utf-8")
-    stj_entry = (
-        '    <PackageVersion Update="System.Text.Json"'
-        ' Version="[10.0.14,)" />\n'
-    )
+    stj_entries = [
+        line
+        for line in props_text.splitlines(keepends=True)
+        if '<PackageVersion Update="System.Text.Json"' in line
+    ]
+    assert len(stj_entries) == 1
+    stj_entry = stj_entries[0]
     props_text = (
         props_text.replace(stj_entry, "")
         .replace(
