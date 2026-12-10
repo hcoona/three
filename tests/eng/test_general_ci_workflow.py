@@ -257,15 +257,14 @@ def test_required_general_ci_checks_remain_eligible(workflow):
             for step in job["steps"]
             if step.get("continue-on-error", False)
         ]
-        assert optional == (
-            [
+        assert optional == {
+            "scope": ["Export proposed documentation candidates"],
+            "validation": [
                 "Checkout successful ordinary main push",
                 "Bind the native documentation classification to this push",
                 "Retain optional reusable documentation classification",
-            ]
-            if name == "validation"
-            else []
-        )
+            ],
+        }.get(name, [])
 
 
 def _probe_value(expr: str, probe: Path, flag_value: str) -> str:
@@ -542,9 +541,10 @@ def test_optional_docs_classification_cannot_mask_required_validation(workflow):
     """A failed optional producer leaves prior validation and upload gating."""
     scope = workflow["jobs"]["scope"]
     assert _step_id(scope, "docs")["continue-on-error"] is True
-    assert "steps.docs.outcome == 'success'" in scope["outputs"][
-        "documentation_candidates"
-    ]
+    assert (
+        "steps.docs.outcome == 'success'"
+        in scope["outputs"]["documentation_candidates"]
+    )
     job = workflow["jobs"]["validation"]
     producer = _step_id(job, "classification")
     upload = next(
