@@ -4,7 +4,7 @@
   "pathFilters": ["."],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/MsTestLoggingExtensions/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/MsTestLoggingExtensions/v{version}",
+    "tagName": "release/microsoft-extensions-logging-mstest/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true

@@ -4,7 +4,7 @@
   "pathFilters": ["."],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/WebHdfsFileProvider/v\\d+\\.\\d+\\.x$"],
   "release": {
-    "tagName": "release/WebHdfsFileProvider/v{version}",
+    "tagName": "release/webhdfs-extensions-file-providers/v{version}",
     "firstUnstableTag": "beta"
   },
   "inherit": true
