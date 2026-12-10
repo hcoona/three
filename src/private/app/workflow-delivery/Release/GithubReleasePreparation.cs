@@ -15,7 +15,16 @@ internal static class GithubReleasePreparation
     internal static readonly string[] ZipChecks =
         ["native-input", "build", "contents", "portable-consumer", "original-bytes"];
 
-    private static string[] InputsFor(GithubReleaseUnit unit) => unit.WindowsZip is { } zip
+    // Published by Publish-ImageOcclusionEditor.ps1 and consumed by Build-InnoInstaller.ps1.
+    private static readonly string[] InstallerInputs =
+    [
+        "README.md", "CHANGELOG.md", "LICENSE", "LICENSE.GPL3.txt", "LICENSE.MIT.txt",
+        "THIRD-PARTY-NOTICES.TXT", "imageocclusioneditor.ico",
+    ];
+    internal static readonly string[] OptionalInstallerInputs =
+        ["Resources/Template_IIOT.txt", "Resources/Template_IIOTT.txt"];
+
+    internal static string[] InputsFor(GithubReleaseUnit unit) => unit.WindowsZip is { } zip
         ? ["global.json", ".config/dotnet-tools.json", unit.ProductDirectory + "/version.json",
             unit.ProductDirectory + "/" + unit.EntryPoint, unit.ProductDirectory + "/" +
             zip.PackagingScript, .. unit.RepositoryInputs] :
@@ -28,6 +37,7 @@ internal static class GithubReleasePreparation
         unit.ProductDirectory + "/script/Publish-ImageOcclusionEditor.ps1",
         unit.ProductDirectory + "/script/Build-InnoInstaller.ps1",
         unit.ProductDirectory + "/script/Setup.iss",
+        .. InstallerInputs.Select(path => unit.ProductDirectory + "/" + path),
     ];
 
     internal static Task<ReleasePreparationResult> PrepareAsync(
@@ -140,12 +150,7 @@ internal static class GithubReleasePreparation
                 !unit.AllowsChannel(subject.Channel, subject.DryRun))
                 throw new InvalidDataException("Different committed Windows portable ZIP recipe.");
         }
-        else if (build.Definition != GithubReleaseUnit.BuildDefinition ||
-            build.Outputs.Length != 2 ||
-            build.Outputs.Count(output => output is
-            { Role: "primary-package", Kind: "inno-installer" }) != 1 ||
-            build.Outputs.Count(output => output is
-            { Role: "portable-package", Kind: "portable-zip" }) != 1)
+        else if (!GithubReleaseUnit.HasWindowsAssetsRoster(build))
             throw new InvalidDataException("Unsupported complete GitHub Release asset set.");
         await ReleasePreparationContext.RequireCommittedInputsAsync(read,
             InputsFor(expectedUnit), token);

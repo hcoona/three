@@ -1,10 +1,13 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
 using NuGet.ProjectModel;
 using WorkflowDelivery.CI;
+using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
+using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 using GraphFixture = WorkflowDelivery.Tests.Repository.DotNetGraphTaskFixture;
 using static WorkflowDelivery.Tests.Repository.DotNetGraphTaskFixture;
 
@@ -258,6 +261,262 @@ public sealed class DotNetGraphTaskTests(TestContext context)
         InvalidDataException error = Assert.ThrowsExactly<InvalidDataException>(() =>
             DotNetGraph.Read(request));
         Assert.Contains("does not accept caller variant selectors", error.Message);
+    }
+
+    [TestMethod]
+    [Timeout(120000, CooperativeCancellation = true)]
+    public async Task ReleaseRuntimeGraphRestoresConditionalInputsWithoutReusingDebugAssets()
+    {
+        const string app = "product/app.csproj";
+        const string producer = "outside/producer.csproj";
+        const string published = "outside/published.md";
+        const string copiedOutput = "outside/output-only.txt";
+        const string resolved = "outside/resolved.txt";
+        const string never = "product/excluded.md";
+        const string targetOnly = "outside/target-only.txt";
+        const string packageInput = "outside/package-input.txt";
+        const string releaseLock = "outside/packages.Release.lock.json";
+        CancellationToken token = context.CancellationToken;
+        using var source = await GitFixture.CreateAsync(token);
+        string scratch = Directory.CreateTempSubdirectory("workflow-release-facts-").FullName;
+        try
+        {
+            string feed = Directory.CreateDirectory(Path.Combine(scratch, "feed")).FullName;
+            string archive = Path.Combine(feed, "ReleaseFixture.1.0.0.nupkg");
+            using (ZipArchive package = ZipFile.Open(archive, ZipArchiveMode.Create))
+            {
+                AddEntry("ReleaseFixture.nuspec", """
+                    <package><metadata><id>ReleaseFixture</id><version>1.0.0</version>
+                    <authors>Fixture</authors><description>Release input fixture.</description>
+                    </metadata></package>
+                    """);
+                AddEntry("build/ReleaseFixture.props", """
+                    <Project><ItemGroup>
+                      <AdditionalFiles
+                        Include="$(MSBuildProjectDirectory)/../outside/package-input.txt" />
+                    </ItemGroup></Project>
+                    """);
+                void AddEntry(string name, string content)
+                {
+                    using var writer = new StreamWriter(package.CreateEntry(name).Open());
+                    writer.Write(content);
+                }
+            }
+            await source.SetAsync("global.json", RepositoryToolSelection.GlobalJson());
+            await source.SetAsync("nuget.config", $"""
+                <configuration><packageSources><clear />
+                  <add key="fixture" value="{System.Security.SecurityElement.Escape(feed)}" />
+                </packageSources></configuration>
+                """);
+            await source.SetAsync("version.json", """{"version":"1.0","pathFilters":["."]}""");
+            await source.SetAsync("Directory.Build.props", """
+                <Project><PropertyGroup>
+                  <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+                  <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
+                </PropertyGroup></Project>
+                """);
+            const string application = """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+                    <UseAppHost>false</UseAppHost>
+                  </PropertyGroup>
+                  <ItemGroup
+                    Condition="'$(Configuration)|$(RuntimeIdentifier)' == 'Release|win-x64'">
+                    <ProjectReference Include="../outside/producer.csproj" />
+                    <PackageReference Include="ReleaseFixture" Version="1.0.0" />
+                    <None Include="../outside/published.md" Link="published.md"
+                      CopyToPublishDirectory="aLwAyS" />
+                    <None Include="../outside/output-only.txt" Link="output-only.txt"
+                      CopyToOutputDirectory="pReSeRvEnEwEsT" />
+                    <None Update="excluded.md" CopyToPublishDirectory="nEvEr"
+                      CopyToOutputDirectory="nEvEr" />
+                    <ResolvedFileToPublish Include="../outside/resolved.txt"
+                      RelativePath="resolved.txt" CopyToPublishDirectory="ifdifferent" />
+                  </ItemGroup>
+                </Project>
+                """;
+            await source.SetAsync(app, application);
+            await source.SetAsync(producer, """
+                <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                </PropertyGroup></Project>
+                """);
+            await source.SetAsync("outside/producer.cs", "internal class Producer {}");
+            await source.SetAsync(published, "Published Windows documentation");
+            await source.SetAsync(copiedOutput, "Output file copied through publish defaults");
+            await source.SetAsync(resolved, "Evaluated resolved file");
+            await source.SetAsync(never, "Explicitly excluded documentation");
+            await source.SetAsync(targetOnly, "Input for a subsequent execution-time target");
+            await source.SetAsync(packageInput, "Explicit imported package input");
+            await source.SetAsync("product/inert.md", "Documentation outside the publish recipe");
+            string initial = await source.CommitAsync();
+            await source.GitAsync("reset", "--hard", initial);
+            await SeedLockAsync("Debug", null);
+            string releaseSeed = Path.Combine(scratch, "seed-release");
+            await SeedLockAsync("Release", releaseSeed);
+            string[] locks =
+                ["product/packages.Debug.lock.json", "product/packages.Release.lock.json",
+                    releaseLock];
+            foreach (string file in locks)
+                await source.SetAsync(file, File.ReadAllText(Path.Combine(source.Directory, file)));
+            string revision = await source.CommitAsync(initial);
+            await source.GitAsync("reset", "--hard", revision);
+            string ordinary = Path.Combine(source.Directory, "product/obj/project.assets.json");
+            string debugAssets = File.ReadAllText(ordinary);
+            Assert.DoesNotContain("ReleaseFixture/1.0.0", debugAssets);
+
+            var commands = new List<NativeCommand>();
+            DotNetEndpointFacts result = await ReadAsync("first", (command, cancellation) =>
+            {
+                commands.Add(command);
+                return NativeProcess.ExecuteAsync(command, cancellation);
+            });
+
+            NativeCommand plan = commands.Single(command => command.Arguments.Contains(
+                "-target:GenerateRestoreGraphFile"));
+            NativeCommand restore = commands.Single(command => command.Arguments.Contains(
+                "-target:Restore"));
+            CollectionAssert.AreEqual(plan.Arguments.Where(argument =>
+                !argument.StartsWith("-target:", StringComparison.Ordinal)).ToArray(),
+                restore.Arguments.Where(argument =>
+                    !argument.StartsWith("-target:", StringComparison.Ordinal)).ToArray());
+            Assert.Contains(producer, result.Nodes.Select(node => node.Project));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == packageInput &&
+                input.Native.Role == "AdditionalFiles"));
+            string[] configuration = result.Inputs.Where(input =>
+                    input.Native.Role == "RestoreConfiguration")
+                .Select(input => input.Native.Path).Distinct(StringComparer.Ordinal).ToArray();
+            Assert.AreEqual(Path.Combine(source.Directory, "nuget.config"),
+                Assert.ContainsSingle(configuration));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == published && input.Native.Copied));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == copiedOutput && input.Native.Copied));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == resolved &&
+                input.Native is { Role: "ResolvedFileToPublish", Copied: true }));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == never && input.Native is { Role: "None", Copied: false }));
+            Assert.IsFalse(result.Inputs.Any(input => input.Path == never && input.Native.Copied));
+
+            string output = await PublishAsync("metadata");
+            Assert.IsTrue(File.Exists(Path.Combine(output, "published.md")));
+            Assert.IsTrue(File.Exists(Path.Combine(output, "output-only.txt")));
+            Assert.IsTrue(File.Exists(Path.Combine(output, "resolved.txt")));
+            Assert.IsFalse(File.Exists(Path.Combine(output, "excluded.md")));
+            Assert.IsFalse(File.Exists(Path.Combine(output, "target-only.txt")));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == "product/inert.md" &&
+                input.Native.Role == "None" && !input.Native.Copied));
+            Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+            Assert.IsFalse(File.Exists(Path.Combine(source.Directory,
+                "outside/obj/project.assets.json")));
+
+            await source.SetAsync(app, application.Replace("</Project>", """
+                <Target Name="InjectPublishFile" BeforeTargets="ComputeFilesToPublish">
+                  <ItemGroup>
+                    <ResolvedFileToPublish Include="../outside/target-only.txt"
+                      RelativePath="target-only.txt" />
+                  </ItemGroup>
+                </Target>
+                </Project>
+                """, StringComparison.Ordinal));
+            string targetRevision = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", targetRevision);
+            string dynamicOutput = await PublishAsync("target");
+            Assert.IsTrue(File.Exists(Path.Combine(dynamicOutput, "target-only.txt")));
+            InvalidDataException unsupported =
+                await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                    () => ReadAsync("unsupported-publish-target"));
+            Assert.Contains("Unsupported effective repository producer InjectPublishFile",
+                unsupported.Message);
+            await source.GitAsync("reset", "--hard", revision);
+
+            if (!OperatingSystem.IsWindows())
+            {
+                InvalidDataException linked = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                    () => ReadAsync("linked-output", LinkOutputAsync));
+                Assert.Contains("ReleaseRestoreOutput", linked.Message);
+                Assert.Contains("crosses a link", linked.Message);
+                Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+            }
+
+            await source.SetAsync(app, application.Replace("<UseAppHost>false</UseAppHost>",
+                """
+                <UseAppHost>false</UseAppHost>
+                <RestoreOutputPath Condition="'$(Configuration)' == 'Release'">
+                  $(MSBuildProjectDirectory)/obj
+                </RestoreOutputPath>
+                """, StringComparison.Ordinal));
+            string redirected = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", redirected);
+            InvalidDataException escaped = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                () => ReadAsync("overridden-output"));
+            Assert.Contains("ReleaseRestoreOutput", escaped.Message);
+            Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+
+            await source.GitAsync("reset", "--hard", revision);
+            await source.GitAsync("rm", releaseLock);
+            string missing = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", missing);
+            InvalidDataException unresolved = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                () => ReadAsync("missing-lock"));
+            Assert.Contains("ReleaseRestoreLock", unresolved.Message);
+            Assert.IsFalse(File.Exists(Path.Combine(source.Directory, releaseLock)));
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+
+        async Task<string> PublishAsync(string name)
+        {
+            string output = Path.Combine(scratch, "publish-" + name);
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("dotnet",
+                source.Directory, ["publish", app, "-c", "Release", "--no-restore", "-o", output,
+                    DotNetCli.DisableBuildServers], 60, new Dictionary<string, string?>
+                    { ["ArtifactsPath"] = Path.Combine(scratch, "seed-release") }), token);
+            Assert.IsTrue(result.Succeeded, result.Stdout + result.Stderr);
+            return output;
+        }
+
+        async Task SeedLockAsync(string configuration, string? artifacts)
+        {
+            // Generate only synthetic fixture locks. The selector itself must use existing locks.
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("dotnet",
+                source.Directory, ["restore", app, "-property:Configuration=" + configuration,
+                    DotNetCli.DisableBuildServers], 60, artifacts is null ? null :
+                    new Dictionary<string, string?> { ["ArtifactsPath"] = artifacts }), token);
+            Assert.IsTrue(result.Succeeded, result.Stdout + result.Stderr);
+        }
+
+        async Task<NativeCommandResult> LinkOutputAsync(NativeCommand command,
+            CancellationToken cancellation)
+        {
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(command, cancellation);
+            if (result.Succeeded && command.Arguments.Contains("-target:GenerateRestoreGraphFile"))
+            {
+                string artifacts = command.Environment!["ArtifactsPath"]!;
+                string output = Path.Combine(artifacts, "obj", "app");
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                Directory.CreateSymbolicLink(output, Path.Combine(source.Directory, "product/obj"));
+            }
+            return result;
+        }
+
+        async Task<DotNetEndpointFacts> ReadAsync(string name,
+            Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? query = null)
+        {
+            GitMaterialization checkout = await GitMaterialization.BindHeadAsync(source.Directory,
+                token);
+            var files = new DotNetReadFiles(typeof(DotNetGraphTask).Assembly.Location,
+                Path.Combine(scratch, name + ".proj"),
+                Path.Combine(scratch, name + ".request.json"),
+                Path.Combine(scratch, name + ".response.json"), 60);
+            return await new DotNetRepositoryReader(checkout, files, query, entryProject: app,
+                release: new("win-x64", null, RestoreConfigFile: "nuget.config"))
+                .ReadEndpointAsync(token);
+        }
     }
 
     [TestMethod]

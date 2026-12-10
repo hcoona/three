@@ -2,7 +2,6 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.FileSystemGlobbing;
 using WorkflowDelivery.CI;
-using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
@@ -37,24 +36,17 @@ internal static partial class CiScope
     internal static readonly string[] ManagedControlRoots =
         ["src/private/app/workflow-delivery", "tests/private/app/workflow-delivery"];
     // Inputs of every retained job: the workflow itself and its locked tools.
-    private static readonly string[] AllInputs = [".github/workflows/ci.yml",
+    internal static readonly string[] AllInputs = [".github/workflows/ci.yml",
         "eng/scripts/Bootstrap-CiControl.ps1", "eng/scripts/locked_tool_versions.py",
         "mise.toml", "mise.lock", "eng/dotnet-frameworks/mise.toml",
         "eng/dotnet-frameworks/mise.lock"];
     private static readonly string[] PythonInputs = ["pyproject.toml", "uv.lock", "uv.toml",
         ".python-version", ".config/uv/uv.toml", "conftest.py", "pytest.ini",
         "eng/scripts/sync_python_version.py", "eng/scripts/test-python.sh"];
-    private static readonly ILookup<string, string> GithubReleaseRepositoryInputs =
-        ReleaseUnitCatalog.GithubReleaseUnits.SelectMany(unit =>
-            unit.RepositoryInputs.Select(path => (Path: path, unit.Declaration)))
-            .ToLookup(input => input.Path, input => input.Declaration, StringComparer.Ordinal);
-    private static readonly string[] GithubReleasePreparationRoots =
-        [.. ManagedControlRoots,
-            .. ReleaseUnitCatalog.GithubReleaseUnits.Select(unit => unit.ProductDirectory)];
     private static readonly string[] RubyInputs = ["Gemfile", "Gemfile.lock", ".ruby-version"];
 
     internal static CiScopeApplicability Select(string[] changed, GitComparison comparison,
-        bool full, string[] resourceInputs)
+        bool full, ScopeCoordinate[]? basis = null, ScopeCoordinate[]? candidate = null)
     {
         string[] gems = GemRoots(comparison.Basis).Union(GemRoots(comparison.Candidate),
             StringComparer.Ordinal).ToArray();
@@ -65,23 +57,30 @@ internal static partial class CiScope
             ["scholarly"] = new(StringComparer.Ordinal),
             ["renovate"] = new(StringComparer.Ordinal),
         };
-        bool githubRelease = full;
+        reasons["github-release-native-preparation"] = new(StringComparer.Ordinal);
+        AddPreparationReasons(comparison.Basis.Commit, basis ?? []);
+        AddPreparationReasons(comparison.Candidate.Commit, candidate ?? []);
         foreach (string path in changed)
         {
             foreach (string job in Jobs(path, gems).Where(reasons.ContainsKey))
                 reasons[job].Add(path);
-            bool shared = AllInputs.Contains(path, StringComparer.Ordinal) ||
-                path is "stylecop.json" or SkippedTestSummary ||
-                resourceInputs.Contains(path, StringComparer.Ordinal);
-            githubRelease |= shared || GithubReleasePreparationInput(path);
         }
         if (full)
             foreach (SortedSet<string> why in reasons.Values) why.Add("explicit full validation");
         return new(reasons["mise"].Count != 0, reasons["scholarly"].Count != 0,
             reasons["renovate"].Count != 0,
-            githubRelease,
+            reasons["github-release-native-preparation"].Count != 0,
             new(reasons.ToDictionary(pair => pair.Key, pair => pair.Value.ToArray()),
                 StringComparer.Ordinal));
+
+        void AddPreparationReasons(string revision, ScopeCoordinate[] rows)
+        {
+            foreach (ScopeCoordinate row in rows)
+                foreach (ScopeResponsibility reason in row.Reasons.Where(reason =>
+                             reason.Owner == GithubReleasePreparationScope.Owner))
+                    reasons["github-release-native-preparation"].Add(
+                        $"{row.Path} -> {reason.Target} ({revision})");
+        }
     }
 
     internal static async Task<ScopeCoordinate[]> OwnersAsync(GitMaterialization checkout,
@@ -228,9 +227,6 @@ internal static partial class CiScope
                     path.EndsWith(".py", StringComparison.Ordinal)))
                 Add("python", ".github/workflows/ci.yml#python-tests",
                     "native-python-caller-responsibility", ["pyproject.toml", .. python]);
-            foreach (string declaration in GithubReleaseRepositoryInputs[path].Where(Regular))
-                Add("github-release", declaration, "retained-release-preparation-input",
-                    declaration, path);
             if (resourceInputs.Contains(path, StringComparer.Ordinal))
                 Add("dotnet", ControlTestInputs.Project, "native-embedded-resource",
                     ControlTestInputs.Project);
@@ -445,13 +441,6 @@ internal static partial class CiScope
         if (RenovateInput(path) || RenovateMetadataInput(path)) jobs.Add("renovate");
         return jobs.ToArray();
     }
-
-    // The real GitHub Release recipe consumes its product and the preparation code; the
-    // test fixture products are not its inputs.
-    private static bool GithubReleasePreparationInput(string path) =>
-        GithubReleaseRepositoryInputs.Contains(path) ||
-        (!ControlInputs.InertDocument(path) && !Under(path, FixtureProductsRoot) &&
-         DotNetInheritedInputs.Consumes(path, GithubReleasePreparationRoots));
 
     internal const string WorkflowLint = "native-hk-workflow-lint";
     internal const string ShellLint = "native-hk-shell-lint";

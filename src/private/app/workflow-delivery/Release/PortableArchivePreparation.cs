@@ -159,18 +159,20 @@ internal static class PortableArchivePreparation
             plan.Notes), native, [], []);
     }
 
-    private static async Task RequireInputsAsync(GitMaterialization bound, GithubReleaseUnit unit,
-        CancellationToken token)
+    private static Task RequireInputsAsync(GitMaterialization bound, GithubReleaseUnit unit,
+        CancellationToken token) =>
+        ReleasePreparationContext.RequireCommittedInputsAsync(bound, InputsFor(unit), token);
+
+    internal static string[] InputsFor(GithubReleaseUnit unit)
     {
         PortableAssetsQualification recipe = unit.Portable ??
             throw new InvalidDataException("Missing portable archive recipe.");
-        await ReleasePreparationContext.RequireCommittedInputsAsync(bound,
-            ["global.json", ".config/dotnet-tools.json", unit.Declaration,
+        return ["global.json", ".config/dotnet-tools.json", unit.Declaration,
                 unit.ProductDirectory + "/" + unit.EntryPoint,
                 unit.ProductDirectory + "/version.json",
                 unit.ProductDirectory + "/packages.lock.json",
                 .. recipe.Payload.Concat(recipe.LinuxPayload)
-                    .Select(path => unit.ProductDirectory + "/" + path)], token);
+                    .Select(path => unit.ProductDirectory + "/" + path)];
     }
 
     internal static NativeCommand PublishCommand(string product, string entryPoint, string rid,

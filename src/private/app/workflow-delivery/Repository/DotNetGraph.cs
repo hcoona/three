@@ -13,7 +13,8 @@ using WorkflowDelivery.Platform;
 namespace WorkflowDelivery.Repository;
 
 internal sealed record DotNetGraphRequest(string Revision, string Root, string Entry,
-    Dictionary<string, string> Globals, string Destination, string[] CommittedPaths);
+    Dictionary<string, string> Globals, string Destination, string[] CommittedPaths,
+    string? ReleaseArtifacts = null);
 internal sealed record DotNetNodeIdentity(string Project, Dictionary<string, string> Globals);
 internal sealed record DotNetGraphNode(DotNetNodeIdentity Identity, bool OuterBuild,
     MsBuildDimension Dimension, string TargetFrameworks, string RuntimeIdentifiers,
@@ -21,7 +22,7 @@ internal sealed record DotNetGraphNode(DotNetNodeIdentity Identity, bool OuterBu
     string[]? RequiredTools = null, bool TestOnLinux = false);
 internal sealed record DotNetGraphEdge(DotNetNodeIdentity Consumer, DotNetNodeIdentity Dependency);
 internal sealed record DotNetGraphInput(string Path, string Role, string Stage,
-    DotNetNodeIdentity Consumer, DotNetInputProvider? Provider = null);
+    DotNetNodeIdentity Consumer, DotNetInputProvider? Provider = null, bool Copied = false);
 internal sealed record DotNetInputProvider(string Kind, string Root, string Identity,
     string Version);
 internal sealed record DotNetGraphResponse(string Revision, string Root, string Entry,
@@ -37,6 +38,9 @@ internal static class DotNetGraph
         "PotentialEditorConfigFiles",
         "GlobalAnalyzerConfigFiles", "ApplicationDefinition", "Page", "Resource",
         "SplashScreen", "Manifest"];
+    private static readonly string[] CopyModes = ["Always", "PreserveNewest", "IfDifferent"];
+    private static readonly string[] ReleaseInputTypes =
+        [.. EvaluatedInputTypes, "ResolvedFileToPublish"];
     private static readonly string[] UnsupportedControlIndirectInputs = ["CompilerResponseFile",
         "AdditionalLibPaths", "AddModules", "LinkResource", "KeyOriginatorFile"];
     private static readonly string[] EvaluatedFileProperties = ["ApplicationIcon",
@@ -56,12 +60,15 @@ internal static class DotNetGraph
             throw new InvalidDataException("Native graph entry is outside its endpoint.");
         if (!File.Exists(entry))
             throw new InvalidDataException("Native graph entry is unavailable.");
+        bool release = request.Globals.TryGetValue("Configuration", out string? configuration) &&
+            configuration == "Release";
         if (request.Globals.Keys.Any(name => CallerVariantSelectors.Contains(name,
-            StringComparer.OrdinalIgnoreCase)))
+                StringComparer.OrdinalIgnoreCase) && !(release && name == "RuntimeIdentifier")))
             throw new InvalidDataException(
                 "Native graph discovery does not accept caller variant selectors.");
-        if (!request.Globals.TryGetValue("Configuration", out string? configuration) ||
-            configuration != "Debug" ||
+        if (configuration is not ("Debug" or "Release") ||
+            release != (request.ReleaseArtifacts is not null) ||
+            (release && !relative.EndsWith(".csproj", StringComparison.Ordinal)) ||
             !request.Globals.TryGetValue("ContinuousIntegrationBuild", out string? ci) ||
             ci != "true" ||
             !request.Globals.TryGetValue("RestoreLockedMode", out string? locked) ||
@@ -167,10 +174,10 @@ internal static class DotNetGraph
                 "Evaluation", consumer) }
                 .Concat(project.ImportPaths.Select(path => new DotNetGraphInput(Absolute(path),
                     "Import", "Evaluation", consumer)))
-                .Concat(EvaluatedInputTypes.SelectMany(type => project.GetItems(type)
-                    .Select(item => new DotNetGraphInput(
+                .Concat((release ? ReleaseInputTypes : EvaluatedInputTypes)
+                    .SelectMany(type => project.GetItems(type).Select(item => new DotNetGraphInput(
                         Absolute(item.GetMetadataValue("FullPath")), type,
-                        "Evaluation", consumer))))
+                        "Evaluation", consumer, Copied: Copied(item, type)))))
                 .Concat(project.GetItems("Reference").Where(item =>
                     item.GetMetadataValue("HintPath").Length != 0).Select(
                         item => new DotNetGraphInput(
@@ -183,6 +190,13 @@ internal static class DotNetGraph
                     .Select(property => new DotNetGraphInput(Path.GetFullPath(property.Value,
                             Path.GetDirectoryName(project.FullPath)!), property.Name,
                         "Evaluation", consumer)));
+
+        static bool Copied(ProjectItemInstance item, string type) =>
+            CopyModes.Contains(item.GetMetadataValue("CopyToPublishDirectory"),
+                StringComparer.OrdinalIgnoreCase) ||
+            type != "ResolvedFileToPublish" &&
+            CopyModes.Contains(item.GetMetadataValue("CopyToOutputDirectory"),
+                StringComparer.OrdinalIgnoreCase);
 
         string VersionBase(ProjectInstance project)
         {
@@ -274,7 +288,8 @@ internal static class DotNetGraph
                 throw new InvalidDataException(
                     "Native outer restore contributors are unavailable.");
             return sources.Select(source => DotNetConfigurationInputs.Restore(source,
-                identities[node], root, request.CommittedPaths)).ToArray();
+                identities[node], root, request.CommittedPaths, request.ReleaseArtifacts))
+                .ToArray();
         }
 
         DotNetNodeIdentity Identity(ProjectInstance project)
@@ -283,6 +298,11 @@ internal static class DotNetGraph
             foreach (var property in project.GlobalProperties.OrderBy(property =>
                 property.Key, StringComparer.Ordinal))
             {
+                if (release && property.Key == "GitVersionBaseDirectory")
+                {
+                    // VersionBaseDirectory binds the physical path separately to this endpoint.
+                    continue;
+                }
                 if (property.Value.Replace('\\', '/').Contains(root.Replace('\\', '/'),
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase :
                         StringComparison.Ordinal))

@@ -1,11 +1,15 @@
 using System.Security;
 using System.Text.Json;
+using NuGet.Commands;
+using NuGet.ProjectModel;
 using WorkflowDelivery.Platform;
 
 namespace WorkflowDelivery.Repository;
 
 internal sealed record DotNetReadFiles(string Assembly, string Wrapper, string Request,
     string Response, int DeadlineSeconds);
+internal sealed record DotNetReleaseVariant(string Runtime, string? PortableVersionDirectory,
+    bool UseExplicitRuntime = false, string? RestoreConfigFile = null);
 internal sealed record DotNetBoundNode(string Project, DotNetGraphNode Native,
     string[] OwnedPaths);
 internal sealed record DotNetBoundInput(string? Path, DotNetGraphInput Native);
@@ -13,8 +17,8 @@ internal sealed record DotNetVersionScope(NbgvInputs Version, string[] Consumers
 internal sealed record DotNetEndpointFacts(GitRevision Revision, DotNetGraphResponse Graph,
     DotNetBoundNode[] Nodes, DotNetBoundInput[] Inputs, DotNetVersionScope[] Versions);
 
-// The caller owns prepared checkouts, the complete task distribution, and scratch
-// lifetime. This reader binds native answers; it does not restore or build projects.
+// The caller owns prepared checkouts, the complete task distribution, and scratch lifetime.
+// Ordinary CI reads prepared restore state. Release discovery prepares its own locked variant.
 internal sealed class DotNetRepositoryReader
 {
     private static readonly StringComparer PhysicalPaths = OperatingSystem.IsWindows()
@@ -22,6 +26,7 @@ internal sealed class DotNetRepositoryReader
     private static readonly HashSet<string> EvaluationRoles = new(StringComparer.Ordinal)
     {
         "Project", "Import", "Compile", "EmbeddedResource", "Content", "None",
+        "ResolvedFileToPublish",
         "AdditionalFiles", "Analyzer", "EditorConfigFiles", "GlobalAnalyzerConfigFiles",
         "PotentialEditorConfigFiles", "ApplicationDefinition", "Page", "Resource",
         "SplashScreen", "Manifest", "ApplicationIcon", "ApplicationManifest",
@@ -34,17 +39,24 @@ internal sealed class DotNetRepositoryReader
     private readonly DotNetReadFiles files;
     private readonly string entryProject;
     private readonly string entryPath;
+    private readonly DotNetReleaseVariant? release;
+    private readonly string? releaseArtifacts;
     private readonly Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> query;
     private readonly Dictionary<string, GitEntry> coordinates = new(PhysicalPaths);
 
     internal DotNetRepositoryReader(GitMaterialization checkout, DotNetReadFiles files,
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? query = null,
-        string entryProject = "dirs.proj")
+        string entryProject = "dirs.proj", DotNetReleaseVariant? release = null)
     {
         Checkout = checkout;
         this.files = files;
-        if (entryProject is not ("dirs.proj" or DotNetTaskHost.ControlProject))
+        if (release is null && entryProject is not ("dirs.proj" or
+                DotNetTaskHost.ControlProject) || release is not null &&
+            (!entryProject.EndsWith(".csproj", StringComparison.Ordinal) ||
+                Path.IsPathRooted(entryProject)))
             throw new InvalidDataException("Unsupported native graph entry.");
+        this.release = release;
+        releaseArtifacts = release is null ? null : files.Response + ".artifacts";
         this.entryProject = entryProject;
         entryPath = Path.GetFullPath(entryProject, checkout.Root);
         this.query = query ?? NativeProcess.ExecuteAsync;
@@ -63,13 +75,34 @@ internal sealed class DotNetRepositoryReader
             .Any(path => !Path.IsPathFullyQualified(path)) || files.DeadlineSeconds <= 0 ||
             !File.Exists(files.Assembly))
             throw Unavailable("Invocation", "Complete task distribution/scratch is unavailable.");
-        var request = new DotNetGraphRequest(Checkout.Revision.Commit, Checkout.Root, entryPath,
-            new(StringComparer.Ordinal)
+        var globals = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Configuration"] = release is null ? "Debug" : "Release",
+            ["ContinuousIntegrationBuild"] = "true",
+            ["RestoreLockedMode"] = "true",
+        };
+        if (release is { } variant &&
+            (variant.UseExplicitRuntime || variant.PortableVersionDirectory is not null))
+            globals["RuntimeIdentifier"] = variant.Runtime;
+        if (release?.PortableVersionDirectory is { } directory)
+        {
+            globals["PublishAot"] = "true";
+            globals["SelfContained"] = "true";
+            globals["GitVersionBaseDirectory"] = Path.GetFullPath(directory, Checkout.Root);
+        }
+        Dictionary<string, string?>? environment = null;
+        if (releaseArtifacts is { } artifacts)
+        {
+            environment = new(StringComparer.Ordinal)
             {
-                ["Configuration"] = "Debug",
-                ["ContinuousIntegrationBuild"] = "true",
-                ["RestoreLockedMode"] = "true",
-            }, files.Response, coordinates.Keys.ToArray());
+                ["ArtifactsPath"] = artifacts,
+                // Preserve the recipe's normal per-project exclusions for ordinary outputs.
+                ["DefaultItemExcludes"] = "obj/**;bin/**",
+            };
+            await PrepareReleaseAssetsAsync(artifacts, globals, environment, token);
+        }
+        var request = new DotNetGraphRequest(Checkout.Revision.Commit, Checkout.Root, entryPath,
+            globals, files.Response, coordinates.Keys.ToArray(), releaseArtifacts);
         await using (var output = new FileStream(files.Request, FileMode.CreateNew,
                          FileAccess.Write, FileShare.None))
             await JsonSerializer.SerializeAsync(output, request,
@@ -91,7 +124,7 @@ internal sealed class DotNetRepositoryReader
         NativeCommandResult result = await query(new("dotnet", Checkout.Root,
             ["msbuild", DotNetCli.DisableBuildServers, files.Wrapper, "-nologo",
                 "-noAutoResponse", "-target:Read"],
-            files.DeadlineSeconds), token);
+            files.DeadlineSeconds, environment), token);
         token.ThrowIfCancellationRequested();
         if (!result.Succeeded)
             throw Unavailable("Invocation", "Native graph query failed: " +
@@ -101,6 +134,85 @@ internal sealed class DotNetRepositoryReader
             DotNetNativeJson.Default.DotNetGraphResponse, token)
             ?? throw Unavailable("Response", "Missing native graph response.");
         return BindEndpoint(graph, token);
+    }
+
+    private async Task PrepareReleaseAssetsAsync(string artifacts,
+        Dictionary<string, string> globals, IReadOnlyDictionary<string, string?> environment,
+        CancellationToken token)
+    {
+        if (IsInside(artifacts) || Directory.Exists(artifacts) || File.Exists(artifacts))
+            throw Unavailable("ReleaseRestore", "Release restore requires fresh external state.");
+        RequireUnlinkedRestorePath(artifacts);
+        Directory.CreateDirectory(artifacts);
+        string[] properties = [.. globals.Select(pair =>
+            $"-property:{pair.Key}={pair.Value}")];
+        string? configuration = release?.RestoreConfigFile is { } config
+            ? Path.GetFullPath(config, Checkout.Root) : null;
+        if (configuration is not null)
+        {
+            RequireFile(configuration, "ReleaseRestoreConfiguration");
+            properties = [.. properties, "-property:RestoreConfigFile=" + configuration];
+        }
+        string graphPath = Path.Combine(artifacts, "restore-graph.json");
+        properties = [.. properties, "-property:RestoreGraphOutputPath=" + graphPath];
+        // Keep the native globals identical while checking the graph and restoring it.
+        await RunAsync("GenerateRestoreGraphFile");
+        DependencyGraphSpec graph = DependencyGraphSpec.Load(graphPath);
+        if (graph.Projects.Count == 0)
+            throw Unavailable("ReleaseRestore", "Native release restore graph is empty.");
+        var outputs = new HashSet<string>(PhysicalPaths);
+        foreach (PackageSpec project in graph.Projects)
+        {
+            RequireFile(project.FilePath, "ReleaseRestoreProject");
+            RequireFile(PackagesLockFileUtilities.GetNuGetLockFilePath(project),
+                "ReleaseRestoreLock");
+            if (project.RestoreMetadata is not { OutputPath: { } output })
+                throw Unavailable("ReleaseRestoreOutput", "Native restore output is missing.");
+            string full = Path.TrimEndingDirectorySeparator(Absolute(output));
+            if (PhysicalPaths.Equals(full, artifacts) || !OwnedPath.Within(full, artifacts) ||
+                !outputs.Add(full))
+                throw Unavailable("ReleaseRestoreOutput",
+                    "Native restore requires a distinct output inside this variant's scratch: " +
+                    output);
+            RequireUnlinkedRestorePath(full);
+            if (configuration is not null &&
+                !project.RestoreMetadata.ConfigFilePaths.SequenceEqual([configuration],
+                    PhysicalPaths))
+                throw Unavailable("ReleaseRestoreConfiguration",
+                    "Native restore did not use the recipe's explicit NuGet configuration.");
+        }
+        await RunAsync("Restore");
+
+        async Task RunAsync(string target)
+        {
+            NativeCommandResult result = await query(new("dotnet", Checkout.Root,
+                ["msbuild", DotNetCli.DisableBuildServers, entryPath, "-nologo",
+                    "-noAutoResponse", "-target:" + target, .. properties],
+                files.DeadlineSeconds, environment), token);
+            token.ThrowIfCancellationRequested();
+            if (!result.Succeeded)
+                throw Unavailable("ReleaseRestore", NativeDiagnostic.Describe(result,
+                    includeStdout: true));
+        }
+    }
+
+    private void RequireUnlinkedRestorePath(string path)
+    {
+        // Walk ancestors before restoring. A junction, symlink (including a dangling link),
+        // or a redirected scratch parent can defeat a purely lexical containment check.
+        for (DirectoryInfo? directory = new(path); directory is not null;
+             directory = directory.Parent)
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(directory.FullName); }
+            catch (FileNotFoundException) { continue; }
+            catch (DirectoryNotFoundException) { continue; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                (attributes & FileAttributes.Directory) == 0)
+                throw Unavailable("ReleaseRestoreOutput",
+                    "Native restore output crosses a link or non-directory: " +
+                    directory.FullName);
+        }
     }
 
     internal DotNetEndpointFacts BindEndpoint(DotNetGraphResponse graph,
@@ -121,7 +233,8 @@ internal sealed class DotNetRepositoryReader
         {
             if (node is null || node.Identity is null || node.Dimension is null ||
                 node.OwnedPaths is null || node.TargetFrameworks is null ||
-                node.RuntimeIdentifiers is null || node.Dimension.Configuration != "Debug" ||
+                node.RuntimeIdentifiers is null ||
+                node.Dimension.Configuration != (release is null ? "Debug" : "Release") ||
                 node.Dimension.TargetFramework is null ||
                 node.Dimension.RuntimeIdentifier is null ||
                 node.VersionBaseDirectory is null ||
@@ -138,11 +251,18 @@ internal sealed class DotNetRepositoryReader
                     node.Identity);
             var bound = new DotNetBoundNode(project, node, node.OwnedPaths.Select(path =>
                 RequireFile(path, "Ownership")).Distinct(StringComparer.Ordinal).ToArray());
-            if (!nodes.TryAdd(Key(node.Identity), bound))
+            var key = Key(node.Identity);
+            if (!node.Identity.Globals.Any(pair =>
+                    string.Equals(pair.Key, "Configuration", StringComparison.OrdinalIgnoreCase) &&
+                    pair.Value == node.Dimension.Configuration))
+                throw Unavailable("Node", "Different native operation configuration.",
+                    node.Identity);
+            if (!nodes.TryAdd(key, bound))
                 throw Unavailable("Node", "Duplicate complete native identity.", node.Identity);
         }
-        if (!nodes.Values.Any(node => node.Project == entryProject))
-            throw Unavailable("Entry", "Native traversal node is absent.");
+        if (!nodes.Values.Any(node => node.Project == entryProject &&
+                (release is null || node.Native.Dimension.RuntimeIdentifier == release.Runtime)))
+            throw Unavailable("Entry", "Native entry or required release runtime is absent.");
         foreach (DotNetGraphEdge edge in graph.Edges)
         {
             if (edge is null) throw Unavailable("Edge", "Missing native edge.");
@@ -281,7 +401,7 @@ internal sealed class DotNetRepositoryReader
             throw new InvalidDataException("Malformed complete native identity.");
         var properties = new Dictionary<string, string>(identity.Globals,
             StringComparer.OrdinalIgnoreCase);
-        if (properties.GetValueOrDefault("Configuration") != "Debug" ||
+        if (properties.GetValueOrDefault("Configuration") is not ("Debug" or "Release") ||
             properties.GetValueOrDefault("ContinuousIntegrationBuild") != "true" ||
             properties.GetValueOrDefault("RestoreLockedMode") != "true")
             throw new InvalidDataException("Unsupported native operation globals.");

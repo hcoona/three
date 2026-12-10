@@ -129,7 +129,7 @@ function Write-ProfileTelemetry {
 $repoRoot = Get-RepoRoot
 $projectDir = Join-Path $repoRoot 'ImageOcclusionEditorWinUI3'
 $csprojPath = Join-Path $projectDir 'ImageOcclusionEditorWinUI3.csproj'
-$proj = Get-ProjectInfo -CsprojPath $csprojPath -DefaultAssemblyName 'ImageOcclusionEditor'
+$proj = Get-ProjectInfo -CsprojPath $csprojPath -Configuration $Configuration -DefaultAssemblyName 'ImageOcclusionEditor'
 $assemblyName = $proj.AssemblyName
 ${Framework} = $proj.TargetFramework
 ${Runtime} = $proj.RuntimeIdentifier

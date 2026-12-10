@@ -64,11 +64,14 @@ try {
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
     $env:DOTNET_NOLOGO = '1'
 
-    $restore = @('restore', $Project, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
+    # The entry project owns win-x64. A command-line RID would propagate to library locks.
+    $configuration = 'Release'
+    $configurationProperty = "-property:Configuration=$configuration"
+    $restore = @('restore', $Project, $configurationProperty, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
     if ($DisableNuGetAudit) { $restore += '-p:NuGetAudit=false' }
     dotnet @restore
 
-    $versionJson = dotnet msbuild $Project -nologo -target:GetBuildVersion `
+    $versionJson = dotnet msbuild $Project $configurationProperty -nologo -target:GetBuildVersion `
         -getProperty:NuGetPackageVersion -getProperty:GitCommitId -getProperty:PublicRelease `
         -getProperty:AssemblyInformationalVersion -getProperty:AssemblyFileVersion
     $build = ($versionJson -join "`n" | ConvertFrom-Json).Properties
@@ -94,7 +97,7 @@ try {
     $stage = Join-Path $work 'stage'
     New-Item -ItemType Directory -Path $publish, $stage | Out-Null
 
-    dotnet publish $Project -c Release -r win-x64 --no-restore -o $publish
+    dotnet publish $Project -c $configuration --no-restore -o $publish
 
     # Archive content allowlist. The publish output may add only symbol files: the
     # native one and the managed ones of the project's own assemblies. They go into the

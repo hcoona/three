@@ -14,8 +14,9 @@ internal static class DotNetConfigurationInputs
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     internal static DotNetRestoreInputs Restore(ProjectInstance project,
-        DotNetNodeIdentity consumer, string root, string[] committedPaths)
-        => Read(project, consumer, root, committedPaths, false);
+        DotNetNodeIdentity consumer, string root, string[] committedPaths,
+        string? releaseArtifacts = null) =>
+        Read(project, consumer, root, committedPaths, false, releaseArtifacts);
 
     internal static DotNetRestoreInputs Traversal(ProjectInstance project,
         DotNetNodeIdentity consumer, string root, string[] committedPaths)
@@ -23,13 +24,20 @@ internal static class DotNetConfigurationInputs
         if (!Paths.Equals(Path.GetFullPath(project.FullPath), Path.Combine(root, "dirs.proj")) ||
             project.GetPropertyValue("UsingMicrosoftTraversalSdk") != "true")
             throw new InvalidDataException("Unsupported traversal restore subject.");
-        return Read(project, consumer, root, committedPaths, true);
+        return Read(project, consumer, root, committedPaths, true, null);
     }
 
     private static DotNetRestoreInputs Read(ProjectInstance project,
-        DotNetNodeIdentity consumer, string root, string[] committedPaths, bool traversal)
+        DotNetNodeIdentity consumer, string root, string[] committedPaths, bool traversal,
+        string? releaseArtifacts)
     {
         string assetsPath = Absolute(project.GetPropertyValue("ProjectAssetsFile"));
+        if (releaseArtifacts is not null && !assetsPath.StartsWith(
+                Path.TrimEndingDirectorySeparator(Absolute(releaseArtifacts)) +
+                Path.DirectorySeparatorChar, OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidDataException(
+                "Native Release restore assets are outside this variant's fresh state.");
         LockFile assets = new LockFileFormat().Read(assetsPath)
             ?? throw new InvalidDataException("Native restore assets are unavailable.");
         PackageSpec spec = assets.PackageSpec
@@ -47,6 +55,10 @@ internal static class DotNetConfigurationInputs
             !restore.ConfigFilePaths.Select(Absolute).Contains(configuration, Paths) ||
             !committedPaths.Contains(configuration, Paths))
             throw new InvalidDataException("Missing or different native locked restore metadata.");
+        string runtime = project.GetPropertyValue("RuntimeIdentifier");
+        if (releaseArtifacts is not null && !assets.Targets.Any(target =>
+                (target.RuntimeIdentifier ?? "") == runtime))
+            throw new InvalidDataException("Native Release restore has a different runtime.");
         if (!File.Exists(assetsPath) ||
             restore.ConfigFilePaths.Any(path => !File.Exists(Absolute(path))))
             throw new InvalidDataException("Native locked restore input is unavailable.");

@@ -59,6 +59,15 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
     internal static bool IsDefinition(string definition) =>
         definition is BuildDefinition or WindowsZipDefinition or PortableDefinition;
 
+    internal static bool HasWindowsAssetsRoster(ReleaseBuild build) =>
+        build.Definition == BuildDefinition &&
+        build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) &&
+        build.Outputs.Length == 2 &&
+        build.Outputs.Count(output => output is
+        { Role: "primary-package", Kind: "inno-installer" }) == 1 &&
+        build.Outputs.Count(output => output is
+        { Role: "portable-package", Kind: "portable-zip" }) == 1;
+
     internal ReleaseBuild Build => Source.Builds.Single(build => IsDefinition(build.Definition));
 
     internal string[] RepositoryInputs =>
@@ -398,8 +407,9 @@ internal static class ReleaseUnitCatalog
                 WindowsZip: new(zip.AssetPrefix, zip.Executable, zip.PackagingScript, zip.Payload,
                     zip.SymbolNotices));
         }
-        WindowsAssetsQualification qual = build.Qualification as WindowsAssetsQualification
-            ?? throw new InvalidDataException("Missing GitHub Release qualification.");
+        if (build.Qualification is not WindowsAssetsQualification qual ||
+            !GithubReleaseUnit.HasWindowsAssetsRoster(build))
+            throw new InvalidDataException("Unsupported Windows GitHub Release asset set.");
         return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath), build.EntryPoint,
             qual.AssetPrefix, qual.Executable, qual.Editor, decl);
     }
