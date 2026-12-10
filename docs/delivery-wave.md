@@ -70,11 +70,14 @@ for when a grant is needed and how it ends.
 
 - The **work carriers** are [#2350](https://github.com/hcoona/three/issues/2350)
   and [#2351](https://github.com/hcoona/three/issues/2351).
-- The owner has started the TLA+ modeling stage. Specify and locally check each
-  Worker and their composition, including Broker updates, recovery, and the
-  protected publisher job's exchange of GitHub OIDC identity for short-lived
-  S3 credentials scoped to the designated R2 bucket and approved operations.
-  Stop at the models until the owner starts source work.
+- The owner has started engineering contract design from the
+  [accepted Worker models](https://github.com/hcoona/three/pull/2356). Specify
+  the deployment and publisher exchange HTTP contracts, map them to the
+  individual and joint TLA+ specifications, and check examples and any model
+  refinements locally. Model routine Broker deployment as low-frequency
+  roll-forward with independently completing in-flight work. Preserve the
+  separate administrator recovery path. Stop at the contracts until the owner
+  starts source work.
 - When the owner starts source work, design both applications under
   `src/private/app/`, implement the Broker update path, and verify it locally.
   Cloudflare Worker Deployer authenticates a dedicated, protected GitHub

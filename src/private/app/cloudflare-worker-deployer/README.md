@@ -6,7 +6,7 @@ one existing Worker. A protected deployment job supplies a source revision and
 bundle. A successful result identifies that revision, the Worker version and
 the deployment that activated it. The administrator can restore a known-good
 version. The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the current modeling stage. The [combined refinement tree](../r2-oidc-broker/README.md#refinement-tree)
+defines the current work stage. The [combined refinement tree](../r2-oidc-broker/README.md#refinement-tree)
 also covers which Broker policy serves each credential exchange during an
 update or restore.
 
