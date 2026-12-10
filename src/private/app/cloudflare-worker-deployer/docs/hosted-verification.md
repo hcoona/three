@@ -52,6 +52,17 @@ separate recovery route; normal deployment remains roll-forward.
   changes the estimate; stop if headroom is unknown, insufficient or existing
   workloads are threatened. Do not configure an account-wide spending limit,
   upgrade a plan or create a separately billed product as part of this protocol.
+- Before exposing the Deployer, identify the owner-administrator who can
+  [disable its `workers.dev` route](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+  if traffic threatens existing workloads. Stopping verification alone does
+  not prevent further requests to that route. If a stop condition is reached,
+  pause verification mutations and hand the situation to the owner for
+  independent glass break. An explicit stop ends the grant; otherwise resume
+  only after the stop condition is reconciled. Reserve and charge any route
+  change made under this Wave in the ledger, including retries. Record any
+  independently observed containment separately. Already-submitted work may
+  still complete, and a later deployment can enable the route again; verify
+  provider state before resuming.
 - Read and update the [running ledger](hosted-verification-ledger.md) before
   each bounded effect. A `cf deploy` may upload and change its subdomain, and
   may retry; charge the conservative reservation, including failed and
