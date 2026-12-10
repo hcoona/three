@@ -44,7 +44,8 @@ internal static class DotNetGroupReader
     // The caller has already compared and bound both request endpoints in this invocation.
     internal static async Task<DotNetGroupReadback> ReadAsync(DotNetGroupRequest request,
         ScopeInputs scope, GitComparison comparison, GitMaterialization basis,
-        GitMaterialization candidate, CancellationToken token)
+        GitMaterialization candidate, CancellationToken token,
+        string[]? basisResources = null, string[]? candidateResources = null)
     {
         // Earlier native queries may have changed tracked files; re-check before evaluation.
         basis = await GitMaterialization.ReuseOrBindAsync(basis, request.Basis.Directory,
@@ -61,6 +62,17 @@ internal static class DotNetGroupReader
         DotNetRevisionInputs after = sameEndpoint && request.BasisFiles == request.CandidateFiles
             ? before :
             await new DotNetRepositoryReader(candidate, request.CandidateFiles).ReadAsync(token);
+        if (scope.ChangedPaths.Length != 0)
+        {
+            var beforePreparation = await GithubReleasePreparationScope.ReadAsync(basis, before,
+                request.BasisFiles, basisResources ?? [], token);
+            var afterPreparation = sameEndpoint ? beforePreparation :
+                await GithubReleasePreparationScope.ReadAsync(candidate, after,
+                    request.CandidateFiles, candidateResources ?? [], token);
+            scope = scope.WithResponsibilities(comparison,
+                GithubReleasePreparationScope.Attach(scope.Basis, beforePreparation),
+                GithubReleasePreparationScope.Attach(scope.Candidate, afterPreparation));
+        }
         ControlInputFacts? controlBasis = ControlInputs.Read(before, false);
         ControlInputFacts controlCandidate = ControlInputs.Read(after, true) ??
             throw new InvalidDataException("Missing candidate control inputs.");

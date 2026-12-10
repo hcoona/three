@@ -1660,16 +1660,13 @@ public sealed partial class GithubReleaseTests(TestContext context)
             try
             {
                 GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("image-occlusion-editor");
-                string product = unit.ProductDirectory + "/";
                 await repo.SetAsync("global.json",
                     "{\"sdk\":{\"version\":\"" + PreviewSdk + "\",\"rollForward\":\"disable\"}}");
-                foreach (string input in new[] { ".config/dotnet-tools.json",
-                    product + "version.json", product + unit.EntryPoint,
-                    product + "ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1",
-                    product + "script/Helpers.ps1",
-                    product + "script/Publish-ImageOcclusionEditor.ps1",
-                    product + "script/Build-InnoInstaller.ps1", product + "script/Setup.iss" })
-                    await repo.SetAsync(input);
+                foreach (string input in GithubReleasePreparation.InputsFor(unit).Where(
+                             input => input != "global.json"))
+                    await repo.SetAsync(input, input.EndsWith("/CHANGELOG.md",
+                        StringComparison.Ordinal)
+                        ? "# Changelog\n\n## [Unreleased]\n\n- Controlled changes.\n" : "input");
                 await repo.SetAsync(unit.Declaration, File.ReadAllText(
                     Path.Combine(RepositoryToolSelection.SourceRoot,
                         unit.Declaration)));

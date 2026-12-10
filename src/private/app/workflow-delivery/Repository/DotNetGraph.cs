@@ -21,7 +21,7 @@ internal sealed record DotNetGraphNode(DotNetNodeIdentity Identity, bool OuterBu
     string[]? RequiredTools = null, bool TestOnLinux = false);
 internal sealed record DotNetGraphEdge(DotNetNodeIdentity Consumer, DotNetNodeIdentity Dependency);
 internal sealed record DotNetGraphInput(string Path, string Role, string Stage,
-    DotNetNodeIdentity Consumer, DotNetInputProvider? Provider = null);
+    DotNetNodeIdentity Consumer, DotNetInputProvider? Provider = null, bool Copied = false);
 internal sealed record DotNetInputProvider(string Kind, string Root, string Identity,
     string Version);
 internal sealed record DotNetGraphResponse(string Revision, string Root, string Entry,
@@ -56,12 +56,17 @@ internal static class DotNetGraph
             throw new InvalidDataException("Native graph entry is outside its endpoint.");
         if (!File.Exists(entry))
             throw new InvalidDataException("Native graph entry is unavailable.");
+        bool release = request.Globals.TryGetValue("Configuration", out string? configuration) &&
+            configuration == "Release";
         if (request.Globals.Keys.Any(name => CallerVariantSelectors.Contains(name,
-            StringComparer.OrdinalIgnoreCase)))
+                StringComparer.OrdinalIgnoreCase) && !(release && name == "RuntimeIdentifier")))
             throw new InvalidDataException(
                 "Native graph discovery does not accept caller variant selectors.");
-        if (!request.Globals.TryGetValue("Configuration", out string? configuration) ||
-            configuration != "Debug" ||
+        if (configuration is not ("Debug" or "Release") ||
+            (release && (!relative.EndsWith(".csproj", StringComparison.Ordinal) ||
+                !request.Globals.TryGetValue("RuntimeIdentifier", out string? rid) ||
+                rid is not ("win-x64" or "linux-x64" or "linux-arm64" or
+                    "osx-x64" or "osx-arm64"))) ||
             !request.Globals.TryGetValue("ContinuousIntegrationBuild", out string? ci) ||
             ci != "true" ||
             !request.Globals.TryGetValue("RestoreLockedMode", out string? locked) ||
@@ -170,7 +175,10 @@ internal static class DotNetGraph
                 .Concat(EvaluatedInputTypes.SelectMany(type => project.GetItems(type)
                     .Select(item => new DotNetGraphInput(
                         Absolute(item.GetMetadataValue("FullPath")), type,
-                        "Evaluation", consumer))))
+                        "Evaluation", consumer, Copied: item.GetMetadataValue(
+                            "CopyToPublishDirectory") is "Always" or "PreserveNewest" or
+                            "IfDifferent" || item.GetMetadataValue("CopyToOutputDirectory") is
+                            "Always" or "PreserveNewest" or "IfDifferent"))))
                 .Concat(project.GetItems("Reference").Where(item =>
                     item.GetMetadataValue("HintPath").Length != 0).Select(
                         item => new DotNetGraphInput(

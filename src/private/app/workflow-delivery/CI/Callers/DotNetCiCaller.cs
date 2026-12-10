@@ -94,9 +94,9 @@ internal static class DotNetCiCaller
             await CiScope.OwnersAsync(candidate, changed, control.Candidate.Inputs,
                 CiScope.MiseTasksAsync, CiScope.HkImportsAsync, token));
         DotNetGroupReadback readback = await DotNetGroupReader.ReadAsync(request, scope,
-            comparison, basis, candidate, token);
+            comparison, basis, candidate, token, control.Basis.Inputs, control.Candidate.Inputs);
         CiScopeApplicability retained = CiScope.Select(changed, comparison, request.Full,
-            [.. control.Basis.Inputs, .. control.Candidate.Inputs]);
+            readback.Basis, readback.Candidate);
         CiCallerTransfer.Plan(readback.Plan, request.Basis.Reference,
             request.Candidate.Reference, Scope, request.Full);
         CiCallerTransfer.Write(Path.Combine(transfer, "dotnet-plan.json"), readback.Plan,

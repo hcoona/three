@@ -34,17 +34,25 @@ internal sealed class DotNetRepositoryReader
     private readonly DotNetReadFiles files;
     private readonly string entryProject;
     private readonly string entryPath;
+    private readonly string? releaseRuntime;
+    private readonly bool portable;
     private readonly Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> query;
     private readonly Dictionary<string, GitEntry> coordinates = new(PhysicalPaths);
 
     internal DotNetRepositoryReader(GitMaterialization checkout, DotNetReadFiles files,
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? query = null,
-        string entryProject = "dirs.proj")
+        string entryProject = "dirs.proj", string? releaseRuntime = null,
+        bool portable = false)
     {
         Checkout = checkout;
         this.files = files;
-        if (entryProject is not ("dirs.proj" or DotNetTaskHost.ControlProject))
+        if (releaseRuntime is null && entryProject is not ("dirs.proj" or
+                DotNetTaskHost.ControlProject) || releaseRuntime is not null &&
+            (!entryProject.EndsWith(".csproj", StringComparison.Ordinal) ||
+                Path.IsPathRooted(entryProject)))
             throw new InvalidDataException("Unsupported native graph entry.");
+        this.releaseRuntime = releaseRuntime;
+        this.portable = portable;
         this.entryProject = entryProject;
         entryPath = Path.GetFullPath(entryProject, checkout.Root);
         this.query = query ?? NativeProcess.ExecuteAsync;
@@ -63,13 +71,20 @@ internal sealed class DotNetRepositoryReader
             .Any(path => !Path.IsPathFullyQualified(path)) || files.DeadlineSeconds <= 0 ||
             !File.Exists(files.Assembly))
             throw Unavailable("Invocation", "Complete task distribution/scratch is unavailable.");
+        var globals = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Configuration"] = releaseRuntime is null ? "Debug" : "Release",
+            ["ContinuousIntegrationBuild"] = "true",
+            ["RestoreLockedMode"] = "true",
+        };
+        if (releaseRuntime is not null) globals["RuntimeIdentifier"] = releaseRuntime;
+        if (portable)
+        {
+            globals["PublishAot"] = "true";
+            globals["SelfContained"] = "true";
+        }
         var request = new DotNetGraphRequest(Checkout.Revision.Commit, Checkout.Root, entryPath,
-            new(StringComparer.Ordinal)
-            {
-                ["Configuration"] = "Debug",
-                ["ContinuousIntegrationBuild"] = "true",
-                ["RestoreLockedMode"] = "true",
-            }, files.Response, coordinates.Keys.ToArray());
+            globals, files.Response, coordinates.Keys.ToArray());
         await using (var output = new FileStream(files.Request, FileMode.CreateNew,
                          FileAccess.Write, FileShare.None))
             await JsonSerializer.SerializeAsync(output, request,
@@ -121,7 +136,8 @@ internal sealed class DotNetRepositoryReader
         {
             if (node is null || node.Identity is null || node.Dimension is null ||
                 node.OwnedPaths is null || node.TargetFrameworks is null ||
-                node.RuntimeIdentifiers is null || node.Dimension.Configuration != "Debug" ||
+                node.RuntimeIdentifiers is null ||
+                node.Dimension.Configuration != (releaseRuntime is null ? "Debug" : "Release") ||
                 node.Dimension.TargetFramework is null ||
                 node.Dimension.RuntimeIdentifier is null ||
                 node.VersionBaseDirectory is null ||
@@ -138,7 +154,13 @@ internal sealed class DotNetRepositoryReader
                     node.Identity);
             var bound = new DotNetBoundNode(project, node, node.OwnedPaths.Select(path =>
                 RequireFile(path, "Ownership")).Distinct(StringComparer.Ordinal).ToArray());
-            if (!nodes.TryAdd(Key(node.Identity), bound))
+            var key = Key(node.Identity);
+            if (!node.Identity.Globals.Any(pair =>
+                    string.Equals(pair.Key, "Configuration", StringComparison.OrdinalIgnoreCase) &&
+                    pair.Value == node.Dimension.Configuration))
+                throw Unavailable("Node", "Different native operation configuration.",
+                    node.Identity);
+            if (!nodes.TryAdd(key, bound))
                 throw Unavailable("Node", "Duplicate complete native identity.", node.Identity);
         }
         if (!nodes.Values.Any(node => node.Project == entryProject))
@@ -281,7 +303,7 @@ internal sealed class DotNetRepositoryReader
             throw new InvalidDataException("Malformed complete native identity.");
         var properties = new Dictionary<string, string>(identity.Globals,
             StringComparer.OrdinalIgnoreCase);
-        if (properties.GetValueOrDefault("Configuration") != "Debug" ||
+        if (properties.GetValueOrDefault("Configuration") is not ("Debug" or "Release") ||
             properties.GetValueOrDefault("ContinuousIntegrationBuild") != "true" ||
             properties.GetValueOrDefault("RestoreLockedMode") != "true")
             throw new InvalidDataException("Unsupported native operation globals.");

@@ -282,7 +282,14 @@ root input of the Python caller:
   CI scripts) adds Python caller responsibility, and `RubyInputs` selects the
   retained Ruby job. Renovate's configuration, workflow,
   isolated npm project, shared setup and locked-tool reader select its retained
-  compatibility job. Native facts still own product consumption.
+  compatibility job. GitHub Release preparation uses each compared revision's
+  release declarations, concrete recipe inputs, effective MSBuild Release
+  and RID inputs, NBGV version inputs, and the job's control and test inputs.
+  The same endpoint responsibility rows supply the Windows applicability flag
+  and its reasons. A removed input keeps its basis reason. Full validation
+  enables the job, and unavailable required inputs fail scope selection.
+  [GitHub Release CI qualification](../integration/github-release.md#caller)
+  describes the retained job.
 - **Root shared inputs of an ecosystem caller**: root files that one ecosystem's
   caller treats as inputs of its root owner, such as root pytest configuration;
   the ecosystem's integration file owns them, for example the

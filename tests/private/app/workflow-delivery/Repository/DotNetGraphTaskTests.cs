@@ -262,6 +262,42 @@ public sealed class DotNetGraphTaskTests(TestContext context)
 
     [TestMethod]
     [Timeout(30000, CooperativeCancellation = true)]
+    public async Task ReleaseRuntimeGraphPreservesConditionalProducerAndPublishedItem()
+    {
+        using var fixture = new GraphFixture();
+        fixture.Globals["Configuration"] = "Release";
+        fixture.Globals["RuntimeIdentifier"] = "win-x64";
+        fixture.SdkProject("product/app.csproj", body: """
+            <ItemGroup Condition="'$(Configuration)|$(RuntimeIdentifier)' == 'Release|win-x64'">
+              <ProjectReference Include="../outside/producer.csproj" />
+              <None Include="../outside/published.md" CopyToPublishDirectory="Always" />
+            </ItemGroup>
+            """);
+        fixture.SdkProject("outside/producer.csproj");
+        fixture.Write("outside/producer.cs", "internal class Producer {}");
+        fixture.Write("outside/published.md", "Published Windows documentation");
+        fixture.Write("product/inert.md", "Documentation outside the publish recipe");
+        fixture.Commit("global.json", "Directory.Build.props", "product/app.csproj",
+            "outside/producer.csproj", "outside/producer.cs", "outside/published.md",
+            "product/inert.md");
+
+        DotNetGraphResponse graph = await fixture.ReadAsync(context.CancellationToken,
+            "product/app.csproj");
+
+        Assert.IsTrue(graph.Edges.Any(edge => edge.Dependency.Project ==
+            fixture.PathOf("outside/producer.csproj")));
+        Assert.IsTrue(graph.Inputs.Any(input => input.Path == fixture.PathOf(
+            "outside/producer.cs") && input.Role == "Compile"));
+        Assert.IsTrue(graph.Inputs.Any(input => input.Path == fixture.PathOf(
+            "outside/published.md") && input.Role == "None" && input.Copied));
+        DotNetGraphInput[] inert = graph.Inputs.Where(input =>
+            input.Path == fixture.PathOf("product/inert.md") && input.Role == "None").ToArray();
+        Assert.IsNotEmpty(inert);
+        Assert.IsFalse(inert.Any(input => input.Copied));
+    }
+
+    [TestMethod]
+    [Timeout(30000, CooperativeCancellation = true)]
     public async Task CallerVariantSelectorFailsWithoutANativeResponse()
     {
         using var fixture = new GraphFixture();
