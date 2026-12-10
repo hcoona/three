@@ -16,11 +16,12 @@ implement or issue R2 credentials, publish APT packages or dispatch a release.
 GitHub Environment is the approval authority. An administrator retains a
 separate recovery route; normal deployment remains roll-forward.
 
-**Deployment stop:** Do not run `cf deploy` under this protocol until an
-independently reviewed transport control is accepted on `main`. In isolated
-local tests, `cf` 1.1.0 followed 307/308 responses and resent a secret-bearing
-request body. Without an effective control, the 12-attempt deployment reservation
-cannot be enforced for that behavior.
+**Deployment stop:** Do not run a hosted `cf deploy` under this protocol until
+an independently reviewed transport control and protocol and ledger updates
+requiring its use are accepted on `main`. Every hosted deployment must use that
+control. In isolated local tests, `cf` 1.1.0 followed 307/308 responses and
+resent a secret-bearing request body. Without an effective control, the
+12-attempt deployment reservation cannot be enforced for that behavior.
 
 ## Starting state and accounting
 
