@@ -351,8 +351,21 @@ public sealed class DotNetGraphTaskTests(TestContext context)
             string debugAssets = File.ReadAllText(ordinary);
             Assert.DoesNotContain("ReleaseFixture/1.0.0", debugAssets);
 
-            DotNetEndpointFacts result = await ReadAsync("first");
+            var commands = new List<NativeCommand>();
+            DotNetEndpointFacts result = await ReadAsync("first", (command, cancellation) =>
+            {
+                commands.Add(command);
+                return NativeProcess.ExecuteAsync(command, cancellation);
+            });
 
+            NativeCommand plan = commands.Single(command => command.Arguments.Contains(
+                "-target:GenerateRestoreGraphFile"));
+            NativeCommand restore = commands.Single(command => command.Arguments.Contains(
+                "-target:Restore"));
+            CollectionAssert.AreEqual(plan.Arguments.Where(argument =>
+                !argument.StartsWith("-target:", StringComparison.Ordinal)).ToArray(),
+                restore.Arguments.Where(argument =>
+                    !argument.StartsWith("-target:", StringComparison.Ordinal)).ToArray());
             Assert.Contains(producer, result.Nodes.Select(node => node.Project));
             Assert.IsTrue(result.Inputs.Any(input => input.Path == packageInput &&
                 input.Native.Role == "AdditionalFiles"));

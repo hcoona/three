@@ -153,10 +153,9 @@ internal sealed class DotNetRepositoryReader
             properties = [.. properties, "-property:RestoreConfigFile=" + configuration];
         }
         string graphPath = Path.Combine(artifacts, "restore-graph.json");
-        // Validate every native lock before NuGet can create a missing one.
-        await RunAsync(["msbuild", DotNetCli.DisableBuildServers, entryPath, "-nologo",
-            "-noAutoResponse", "-target:GenerateRestoreGraphFile",
-            "-property:RestoreGraphOutputPath=" + graphPath, .. properties]);
+        properties = [.. properties, "-property:RestoreGraphOutputPath=" + graphPath];
+        // Keep the native globals identical while checking the graph and restoring it.
+        await RunAsync("GenerateRestoreGraphFile");
         DependencyGraphSpec graph = DependencyGraphSpec.Load(graphPath);
         if (graph.Projects.Count == 0)
             throw Unavailable("ReleaseRestore", "Native release restore graph is empty.");
@@ -181,12 +180,13 @@ internal sealed class DotNetRepositoryReader
                 throw Unavailable("ReleaseRestoreConfiguration",
                     "Native restore did not use the recipe's explicit NuGet configuration.");
         }
-        await RunAsync(["restore", DotNetCli.DisableBuildServers, entryPath,
-            "-noAutoResponse", .. properties]);
+        await RunAsync("Restore");
 
-        async Task RunAsync(string[] arguments)
+        async Task RunAsync(string target)
         {
-            NativeCommandResult result = await query(new("dotnet", Checkout.Root, arguments,
+            NativeCommandResult result = await query(new("dotnet", Checkout.Root,
+                ["msbuild", DotNetCli.DisableBuildServers, entryPath, "-nologo",
+                    "-noAutoResponse", "-target:" + target, .. properties],
                 files.DeadlineSeconds, environment), token);
             token.ThrowIfCancellationRequested();
             if (!result.Succeeded)
