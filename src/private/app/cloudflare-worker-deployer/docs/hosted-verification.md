@@ -19,19 +19,22 @@ separate recovery route; normal deployment remains roll-forward.
 
 - Before any account-level read or write, identify the designated existing R2
   APT account in the private, gitignored root `AGENTS.local.md`. If the file or
-  designation is missing, identify it privately with the owner. Use the owner's
-  interactive `cf` login and verify the selected profile and account privately.
+  designation is missing, identify it privately with the owner and record the
+  designation there before proceeding. Use the owner's interactive `cf` login
+  and verify the selected profile and account privately.
   Never put the account ID, private paths, bearer values or raw sensitive
   provider diagnostics in committed evidence or job output.
 - For a new interactive session, explicitly request the account, Worker,
   account-token creation and usage-observation scopes needed for this protocol.
+  Run `cf auth login` with both `CLOUDFLARE_API_TOKEN` and `CF_API_TOKEN` unset
+  and without `--profile`; it authenticates the default profile.
   The CLI's [default login scopes](https://github.com/cloudflare/workers-sdk/blob/8c48b7fdcc699bc7cc6adcfeebb64f6487f9f28b/packages/workers-auth/src/cf/scopes.ts#L530-L536)
   include many unrelated permissions; do not depend on that default for a new
   session.
 - Use `cf` 1.1.0 and the repository's locked Node and pnpm toolchain. Run
-  administrative commands from a clean temporary directory with no `.env` or
-  mode-specific environment files, explicitly select `--profile default`, and
-  unset `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_AUTH_PROFILE`,
+  administrative provider commands from a clean temporary directory with no
+  `.env` or mode-specific environment files, explicitly select `--profile
+default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PROFILE`,
   `CLOUDFLARE_API_BASE_URL`, `CF_API_BASE_URL`, `CLOUDFLARE_API_HEADERS` and
   `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. Leave `DEBUG` and
   `WRANGLER_LOG_SANITIZE` unset so administrative diagnostics do not expose
@@ -101,8 +104,9 @@ mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/prepare-boo
 The second command needs the privately designated `CLOUDFLARE_ACCOUNT_ID` to
 calculate its fingerprint. In each output directory, use `cf deploy --prebuilt
 --dry-run --no-provision` to validate the output without credentials or API
-requests. Supply synthetic secret JSON through standard input for the Deployer
-dry run. Compare each module with the corresponding freshly built file. The
+requests. For the Deployer dry run, add `--secrets-file /dev/stdin` and supply
+synthetic secret JSON through standard input. Compare each module with the
+corresponding freshly built file. The
 local check establishes only that `cf` accepts the artifact and its declared
 configuration; it does not establish hosted behavior.
 

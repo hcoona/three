@@ -6,12 +6,14 @@ applicable Delivery Wave, protocol and this initial ledger are accepted on
 `main`. The running ledger is the copy on
 `operations/broker-hosted-verification-ledger`, not the zero values on `main`.
 After those prerequisites are accepted, initialize that branch from `main` only
-if it does not already exist and record its initial commit in the PR for the
-protocol. Do not delete, force-push or rewrite it. Each session fetches the
-branch and reads that initialization marker before spending. Create the branch
-only when neither the marker nor the branch exists. If the marker exists but
-the branch is missing, or the branch does not contain the recorded initial
-commit, stop and reconcile; do not recreate a zero ledger. An inaccessible,
+if it does not already exist. Record its branch link and initial commit in the
+description of [protocol PR #2370](https://github.com/hcoona/three/pull/2370);
+that description is the fixed location of the initialization marker. Do not
+delete, force-push or rewrite the branch. Each session fetches the branch and
+reads that initialization marker before spending. Create the branch only when
+neither the marker nor the branch exists. If the marker exists but the branch
+is missing, or the branch does not contain the recorded initial commit, stop
+and reconcile; do not recreate a zero ledger. An inaccessible,
 unexpectedly reverted or divergent ledger likewise means the balance is unknown.
 
 Before each bounded effect, check that the charged total plus the complete
