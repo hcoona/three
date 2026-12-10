@@ -15,6 +15,9 @@ neither the marker nor the branch exists. If the marker exists but the branch
 is missing, or the branch does not contain the recorded initial commit, stop
 and reconcile; do not recreate a zero ledger. An inaccessible,
 unexpectedly reverted or divergent ledger likewise means the balance is unknown.
+After this protocol update is accepted on `main`, apply its accounting rules
+to the existing running branch by fast-forward, preserving its initialization
+marker, history and all prior charges. Do not create or reset a second ledger.
 
 Before each bounded effect, check that the charged total plus the complete
 reservation fits the ceiling in every affected category; stop if any balance is
@@ -49,6 +52,14 @@ assumes direct, non-redirecting provider endpoints and no other triggers or
 provisioned resources; stop if the starting state or behavior differs. Charge
 each protected workflow attempt for two Cloudflare attempts whether or not both
 requests are observed. A dispatch and each rerun count separately.
+For each `provision-broker.mjs --create` invocation, charge two Cloudflare
+attempts. The helper uses one application-level POST with redirects disabled;
+the pinned Node 26.15.0 / Undici 8.14.1 [Fetch](https://github.com/nodejs/node/blob/v26.15.0/deps/undici/src/lib/web/fetch/index.js#L1795-L1821)
+may repeat a replayable request once after a 421 response. The pinned
+[`cf` client](https://github.com/cloudflare/cf/blob/fc9d819f5bc4abb1f086e50eb39c833dbf7d45b3/packages/cli/src/lib/auth.ts#L255-L274)
+disables SDK retries. If the
+versions, request path or retry bound differ, stop before creating the Worker.
+The helper's `--check` mode is read-only and does not consume this allowance.
 Charge token creation, settings changes, recovery and any other allowed
 mutation separately. Do not release a conservative charge merely because a
 reply is missing. Record a stop or reconciliation without assuming that an

@@ -1,6 +1,6 @@
 # Hosted Broker deployment verification
 
-This protocol checks the first hosted update path for
+This protocol checks the first hosted deployment and update path for
 [#2351](https://github.com/hcoona/three/issues/2351) and
 [#2350](https://github.com/hcoona/three/issues/2350). The
 [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
@@ -8,8 +8,9 @@ defines the account, named resources, sessions, effect limits and exclusions.
 This document does not authorize an effect. Merge this protocol and the
 [initial ledger](hosted-verification-ledger.md) before the first live effect.
 
-The observation is one reviewed GitHub job activating a Broker version through
-the Deployer and retaining the revision, version and deployment receipt. The
+The observations are two reviewed GitHub jobs: the first activates a Broker
+version on a Worker with no selected version, and the second activates a later
+version. Retain each revision, version and deployment receipt. The
 Broker currently returns HTTP 503 for credential exchange; this run does not
 implement or issue R2 credentials, publish APT packages or dispatch a release.
 GitHub Environment is the approval authority. An administrator retains a
@@ -40,6 +41,14 @@ default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PRO
   `WRANGLER_LOG_SANITIZE` unset so administrative diagnostics do not expose
   secret-bearing request bodies.
   Set the privately verified account ID through `CLOUDFLARE_ACCOUNT_ID`.
+  The Worker identity helper below uses the same default OAuth session through
+  a pinned `cf` internal client, not an additional credential. It explicitly
+  selects the default profile and checks the installed `cf` files, Node and
+  Undici versions; it stops if those private interfaces differ. The pinned
+  [credential resolution](https://github.com/cloudflare/cf/blob/fc9d819f5bc4abb1f086e50eb39c833dbf7d45b3/packages/cli/src/lib/auth-token.ts#L12-L40)
+  and [profile selection](https://github.com/cloudflare/cf/blob/fc9d819f5bc4abb1f086e50eb39c833dbf7d45b3/packages/cli/src/lib/oauth/index.ts#L242-L282)
+  are implementation dependencies for this one-time operation, not stable
+  public interfaces.
   The CLI's [credential and account selection](https://developers.cloudflare.com/cf/get-started/#credential-order)
   and [prebuilt deploy](https://developers.cloudflare.com/cf/projects/#deploy)
   are provider contracts, not locally proven behavior. Its [worker-name
@@ -67,7 +76,10 @@ default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PRO
   still complete, and a later deployment can enable the route again; verify
   provider state before resuming.
 - Read and update the [running ledger](hosted-verification-ledger.md) before
-  each bounded effect. A `cf deploy` may upload and change its subdomain, and
+  each bounded effect. Reserve two Cloudflare attempts for the Worker identity
+  helper's single create call. Its pinned client disables SDK retries and
+  redirects; Node's pinned Fetch can resend a replayable request once on HTTP 421. Local loopback checks cover that case and other failures, not production
+  behavior. A `cf deploy` may upload and change its subdomain, and
   may retry; charge the conservative reservation, including failed and
   ambiguous starts. Use only the specified Worker configuration, without
   extra routes, resources or bindings, and pass `--prebuilt --no-provision`.
@@ -86,27 +98,23 @@ default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PRO
 ## Prepare locally
 
 Build with the commands in the [Deployer README](../README.md#build-and-local-verification).
-`prepare-bootstrap.mjs` packages an already-built module into a private
+`prepare-bootstrap.mjs` packages an already-built Deployer module into a private
 temporary Cloudflare Build Output v1 directory; it does not contact Cloudflare.
-It fixes the Broker route and preview settings, the protected GitHub identity,
-and a Broker configuration profile. The Deployer's account ID and API token
+It fixes the protected GitHub identity and a Broker configuration profile. The
+Deployer's account ID and API token
 are declared as secret bindings, not written into that output. Its result is a
 local directory and, for the Deployer, the profile fingerprint. Do not commit
 the temporary directory or its path.
 
 ```sh
 mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/prepare-bootstrap.mjs \
-  broker src/private/app/cloudflare-worker-deployer/dist/broker-v1.mjs
-mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/prepare-bootstrap.mjs \
   deployer src/private/app/cloudflare-worker-deployer/dist/deployer.mjs
 ```
 
-The second command needs the privately designated `CLOUDFLARE_ACCOUNT_ID` to
-calculate its fingerprint. In each output directory, use `cf deploy --prebuilt
---dry-run --no-provision` to validate the output without credentials or API
-requests. For the Deployer dry run, add `--secrets-file /dev/stdin` and supply
-synthetic secret JSON through standard input. Compare each module with the
-corresponding freshly built file. The
+The command needs the privately designated `CLOUDFLARE_ACCOUNT_ID` to calculate
+its fingerprint. In its output directory, use `cf deploy --prebuilt --dry-run
+--no-provision --secrets-file /dev/stdin` and supply synthetic secret JSON
+through standard input. Compare the module with the freshly built file. The
 local check establishes only that `cf` accepts the artifact and its declared
 configuration; it does not establish hosted behavior.
 
@@ -117,12 +125,24 @@ configuration; it does not establish hosted behavior.
    expects the default subject for `r2-oidc-broker-deploy`; stop if the
    repository or owner has customized that subject. Confirm that the main
    revision and artifact being prepared are the reviewed source.
-2. Using the owner's Cloudflare session and a ledger reservation, deploy the
-   Broker's prebuilt output. Verify the resulting selected version and record
-   its non-secret ID. Confirm its `workers.dev` route and version preview URLs
-   are disabled; a URL in provider metadata alone does not establish that it
-   is enabled. The owner designates a compatible known-good version separately
-   from a successful deployment.
+2. Before creating either Worker, confirm the owner's current `cf` session can
+   select the Individual Workers Editor permission group. This does not yet
+   establish the Broker resource scope. If the group is not
+   selectable, stop; do not substitute an account-wide role or create a token
+   to probe the permission. With the verified account ID in
+   `CLOUDFLARE_ACCOUNT_ID`, capture the helper's output and diagnostics privately
+   and retain only the sanitized outcome. Run
+   `mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/provision-broker.mjs --check`.
+   This read-only check verifies the account, unused name and permission-group
+   selectability. `role-unavailable` is a stop, not evidence that a scoped token
+   can be issued.
+   After a ledger reservation of two Cloudflare attempts, run the same helper
+   with `--create`. It creates the Worker resource without a module, confirms
+   that it has never been deployed, and verifies its `workers.dev` and preview
+   settings are disabled. If creation or verification is uncertain, stop and
+   reconcile before another mutation. Cloudflare's [Worker create API](https://developers.cloudflare.com/api/workers/methods/create/)
+   and [separate Worker version and deployment resources](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/)
+   describe the provider operations, not a completed hosted observation.
 3. Create at most one token scoped to **Individual Workers Editor** for that
    existing Broker only. Cloudflare documents that this role cannot create or
    delete Workers and that [per-Worker access requires an existing Worker](https://developers.cloudflare.com/workers/authorization/workers/#grant-access-to-all-or-selected-workers).
@@ -151,18 +171,33 @@ configuration; it does not establish hosted behavior.
    administrator bypass policy and rerun approval behavior. The owner reviews
    and releases the Environment job using GitHub's own controls; no separate
    approval attestation is required.
-6. Charge one workflow attempt and two Cloudflare mutation attempts, then
-   dispatch the dedicated workflow on `main`. The owner reviews the prepared
+6. Immediately before the first job, recheck that the Broker has no selected
+   version; stop if that cannot be established. Charge one workflow attempt
+   and two Cloudflare mutation attempts, then dispatch the dedicated workflow
+   on `main` for the first Broker version. The owner reviews the prepared
    revision, artifact digest and profile before approving the job. Retain the
    sanitized run ID, attempt, deployment job ID, revision, candidate digest and
    receipt. Correlate them with GitHub's own [Environment review history](https://docs.github.com/en/rest/actions/workflow-runs#get-the-review-history-for-a-workflow-run),
    accounting for the configured rerun rules. Look up the receipt's deployment
-   ID and confirm that it contains exactly the returned version at 100%. A
+   ID and confirm that it contains exactly the returned version at 100%. Check
+   the provider's deployment history for evidence of an earlier activation;
+   if one exists, the history is incomplete, or the order is uncertain, do not
+   claim that this was the first deployment. The pre-dispatch read does not fence other
+   operations. A
    successful Free-plan invocation establishes that this call succeeded; it
    does not establish an exact CPU measurement or general performance bound.
    A receipt confirms that call's activation, not completed edge propagation
    or that the same version remains selected forever.
-7. Confirm the owner-designated known-good Broker version remains eligible and
+7. Charge another workflow attempt and two Cloudflare mutation attempts, then
+   repeat the protected job for a later version. The owner reviews and releases
+   this job through GitHub Environment, and its receipt is correlated with its
+   own Environment review history and provider deployment record, including the
+   exact one-version 100% allocation. Confirm a different version and deployment
+   ID and retain its receipt. The candidate may contain the same
+   reviewed bytes; in that case this observes a second activation, not a change
+   in application behavior. The owner separately designates a compatible
+   known-good version; before that decision no restore target is assumed.
+8. Confirm the owner-designated known-good Broker version remains eligible and
    that the administrator can prepare the independent deployment command. A
    dry run and eligibility check do not prove an actual restore; use the
    administrator's recovery path only if needed. An older in-flight activation
@@ -180,9 +215,9 @@ provider or GitHub changes as cleanup.
 
 ## Model and evidence
 
-Broker bootstrap establishes the initial version and selection represented by
-`BrokerVersions`; the protected update follows `DeployerSteps` through
-admission, upload, activation and confirmation. The administrator's separate
+The provisioned Broker resource has no selected version, matching the initial
+`BrokerVersions` state. Each protected deployment follows `DeployerSteps`
+through admission, upload, activation and confirmation. The administrator's separate
 known-good designation and recovery correspond to `BrokerInterface`. The
 [refinement tree and model checks](../README.md#refinement-tree) do not prove that Cloudflare,
 GitHub, the local helper or the running implementation refine those models.

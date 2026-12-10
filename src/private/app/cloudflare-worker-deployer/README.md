@@ -123,12 +123,10 @@ value, or remove the pin if the default source is acceptable, and refresh the
 fingerprint for a fresh run.
 
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
-calls, as specified by the [HTTP mapping](docs/contracts/README.md). The current
+calls, as specified by the [HTTP mapping](docs/contracts/README.md). The
 [hosted verification protocol](docs/hosted-verification.md) and its
-[consumption ledger](docs/hosted-verification-ledger.md) describe the earlier
-baseline-first procedure. Do not use that procedure for the first-deployment
-path; the Delivery Wave requires independently reviewed updates to both records
-to be accepted before hosted effects on that path.
+[consumption ledger](docs/hosted-verification-ledger.md) describe the
+first-deployment procedure within the Delivery Wave's authorization.
 
 The Deployer uses Cloudflare's [Create Worker Version API][upload-api] with
 `deploy=false`, followed by its [deployment API][deploy-api]. The first call
