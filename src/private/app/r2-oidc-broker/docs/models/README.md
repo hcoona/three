@@ -19,6 +19,11 @@ correlation and operator recovery independently of credential exchange.
 | `FederationProtocol` to `FederationContract`   | Hide protocol-local upload, command and pending route state. Retain the update result, selected and serving releases, each pinned request and all observable exchange transitions.                                                                 |
 | `WorkerFederation` to `FederationProtocol`     | Project both concrete update components through their existing views and each exchange lane through its public view. At dispatch, the only policy input comes from the serving edge. Each independent branch may stutter while the other advances. |
 
+The joint contract derives eligible edge releases from recorded activations
+and the administrator's actual bootstrap, if any. The first-deployment witness
+also reaches a modeled exchange without a bootstrap version. It does not claim
+that the current Broker implementation issues credentials.
+
 The protected deployment and publishing jobs use different audiences and
 roles. The fixtures include an authentic deployment identity at the Broker.
 A trusted verifier supplies normalized authenticated claims and validity
@@ -42,9 +47,10 @@ observation boundary.
   These are synthetic reviewed policies. The operation classes include all
   rights in each represented preset, including operations a real publisher
   might never need. An exact put request exercises an unrepresentable subset.
-- The federation cases use one reviewed update and one publisher request,
-  with either allocatable version/deployment ID, an eligible bootstrap
-  version and one representative edge. L0 permits any previously selected
+- The federation cases use one reviewed deployment and one publisher request,
+  with either allocatable version/deployment ID, an optional eligible bootstrap
+  version and one representative edge. They include a first deployment with no
+  selected version. L0 permits any previously selected
   release to be observed. At L1 and L2 each change in selection queues the
   new release. An edge observation consumes an outstanding selection or
   refreshes the current one. Repeated notifications for the same release
@@ -87,12 +93,12 @@ SANY checked all modules.
 | PermissionPresets  | ExchangePolicyChecks   | All operation subsets, two buckets, four lifetimes, three policies and an unknown policy               |           1,024 |
 | ParentPresets      | ExchangePolicyChecks   | Same decision matrix with a read-only parent                                                           |           1,024 |
 | ExactActionAtPort  | BrokerExchangeProtocol | Every fair run declines the put-only request and sends no child.                                       |               4 |
-| FederatedSystem    | FederationContract     | Only activated or bootstrap releases reach the edge. Public update, issuance and response safety hold. |           5,396 |
-| FederatedProtocol  | FederationProtocol     | Composed update and exchange ports refine the public system.                                           |          14,228 |
-| FederatedWorkers   | WorkerFederation       | Both independent projections, both joint levels and role separation pass.                              |          25,040 |
+| FederatedSystem    | FederationContract     | Only activated or bootstrap releases reach the edge. Public update, issuance and response safety hold. |           6,644 |
+| FederatedProtocol  | FederationProtocol     | Composed update and exchange ports refine the public system.                                           |          15,496 |
+| FederatedWorkers   | WorkerFederation       | Both independent projections, both joint levels and role separation pass.                              |          27,192 |
 
 Running the same faulty dispatch against just the independent project views
-also succeeds in `WrongRouteLocally` (`FederationChecks`, 27,920 distinct
+also succeeds in `WrongRouteLocally` (`FederationChecks`, 30,072 distinct
 states). Both projects admit the projected histories. The joint
 `WrongServingPolicy` case below rejects the mismatched serving revision
 at dispatch.
@@ -100,21 +106,23 @@ at dispatch.
 ## Counterexamples and witnesses
 
 The following configurations intentionally stop at the named property. The
-first four add a faulty transition. The other six query reachability on
+first five add a faulty transition. The others query reachability on
 the original behavior using state or action properties that the witnesses disprove.
 
-| Configuration            | Root module            | Expected violation and observation                                                                                                                                                   |
-| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| StaleIdentity            | ExchangeControlChecks  | `ScopedIssuance`. A token valid at verification has expired by provider handoff. Skipping the second time check sends the order.                                                     |
-| ExpandedScope            | ExchangeControlChecks  | `ScopedIssuance`. Rounding a put-only request up to the whole write preset exposes an overbroad order at handoff.                                                                    |
-| ParentExposure           | ExchangeControlChecks  | `PrivateParent`. Changing the returned credential kind to parent is observable even if other metadata match.                                                                         |
-| WrongServingPolicy       | FederationChecks       | `RefinesSystem`. Dispatch uses the selected control-plane revision while the edge still serves another release.                                                                      |
-| ExactActionAtL0          | ExchangeContract       | `NeverIssued`. The public contract permits a child for put alone under a write-capable policy. Compare the successful ExactActionAtPort check.                                       |
-| HeldSessionExpiry        | ExchangeControlChecks  | `NoHeldExpiry`. Time can reach expiry after a valid child has been delivered.                                                                                                        |
-| MintAfterTokenExpiry     | ExchangeControlChecks  | `NoLateMint`. A valid order is handed off at tick 1. At tick 2 the OIDC token expires and the provider can mint the child.                                                           |
-| LateMintAfterRestore     | FederationChecks       | `NoLateDelivery`. A write-capable edge accepts a call before restore. After both the controller and edge return to baseline, it submits the order, receives a child and delivers it. |
-| OldGrantAfterRestore     | FederationChecks       | `RollbackRevokes`. A write child delivered before restore can still be usable after the edge returns to the read-only baseline.                                                      |
-| DelayedRouteAfterRestore | FederationRouteWitness | `NoDispatchAfterDelayedRoute`. r1 is activated and restored before the edge ever sees it. With baseline still selected, the delayed r1 reaches the edge and a new call pins r1.      |
+| Configuration            | Root module              | Expected violation and observation                                                                                                                                                   |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| StaleIdentity            | ExchangeControlChecks    | `ScopedIssuance`. A token valid at verification has expired by provider handoff. Skipping the second time check sends the order.                                                     |
+| ExpandedScope            | ExchangeControlChecks    | `ScopedIssuance`. Rounding a put-only request up to the whole write preset exposes an overbroad order at handoff.                                                                    |
+| ParentExposure           | ExchangeControlChecks    | `PrivateParent`. Changing the returned credential kind to parent is observable even if other metadata match.                                                                         |
+| WrongServingPolicy       | FederationChecks         | `RefinesSystem`. Dispatch uses the selected control-plane revision while the edge still serves another release.                                                                      |
+| PhantomBootstrap         | FederationContractChecks | `NoPhantomBootstrap`. The old route rule exposes an administrator bootstrap release after a first deployment even though that release was never selected.                            |
+| ExactActionAtL0          | ExchangeContract         | `NeverIssued`. The public contract permits a child for put alone under a write-capable policy. Compare the successful ExactActionAtPort check.                                       |
+| HeldSessionExpiry        | ExchangeControlChecks    | `NoHeldExpiry`. Time can reach expiry after a valid child has been delivered.                                                                                                        |
+| MintAfterTokenExpiry     | ExchangeControlChecks    | `NoLateMint`. A valid order is handed off at tick 1. At tick 2 the OIDC token expires and the provider can mint the child.                                                           |
+| LateMintAfterRestore     | FederationChecks         | `NoLateDelivery`. A write-capable edge accepts a call before restore. After both the controller and edge return to baseline, it submits the order, receives a child and delivers it. |
+| OldGrantAfterRestore     | FederationChecks         | `RollbackRevokes`. A write child delivered before restore can still be usable after the edge returns to the read-only baseline.                                                      |
+| DelayedRouteAfterRestore | FederationRouteWitness   | `NoDispatchAfterDelayedRoute`. r1 is activated and restored before the edge ever sees it. With baseline still selected, the delayed r1 reaches the edge and a new call pins r1.      |
+| InitialFederationWitness | FederationChecks         | `NoInitialDelivery`. A first deployed release reaches the edge and completes a modeled exchange without an administrator bootstrap version.                                          |
 
 The late-mint and delivered-grant witnesses record which calls were
 pending or delivered at restore. The delayed-route witness records the

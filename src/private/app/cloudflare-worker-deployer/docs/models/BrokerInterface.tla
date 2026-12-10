@@ -1,18 +1,18 @@
 -------------------------- MODULE BrokerInterface ---------------------------
 EXTENDS UpdateValues
 
-\* The existing Broker's deployment surface. The platform allocates the
-\* identifiers. Operator actions use an independent administrative path.
+\* The provisioned Broker Worker's deployment surface, including its first
+\* version. The platform allocates identifiers. Operator actions are independent.
 VARIABLE b
 Init == b = [available |-> {}, live |-> NoRelease, good |-> {}, history |-> {}]
 
 Bootstrap ==
     /\ b.live = NoRelease
-    /\ b' = [b EXCEPT !.available = {BootstrapRelease}, !.live = BootstrapRelease,
+    /\ b' = [b EXCEPT !.available = @ \cup {BootstrapRelease}, !.live = BootstrapRelease,
                      !.good = {BootstrapRelease}]
 
 Upload(r) ==
-    /\ b.live # NoRelease /\ r \in Releases
+    /\ r \in Releases
     /\ r.version \notin {a.version : a \in b.available}
     /\ b' = [b EXCEPT !.available = @ \cup {r}]
 

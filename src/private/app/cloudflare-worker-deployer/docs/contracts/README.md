@@ -56,11 +56,17 @@ target or Worker configuration in this payload. GitHub Environment approval
 releases the deployment job. The [deployment component design](../adr/0002-protected-deployment-components.md)
 binds that job to the immutable candidate prepared in its GitHub Actions run.
 
+The target Worker resource must already exist, but it need not have a selected
+version. Before the first activation there is no previous version to restore.
+A successful activation does not by itself designate a known-good version;
+that is a separate administrator decision.
+
 The caller needs one positive receipt. Its source revision, Worker version
 ID and deployment ID describe the same confirmed activation. The Deployer
 submits and confirms a control-plane deployment containing exactly one
 entry, the reviewed version at 100%. The same one-entry allocation applies
-at bootstrap or an administrator's restore. Cloudflare permits overrides
+when an administrator selects a bootstrap release or restores a version.
+Cloudflare permits overrides
 for zero-percent entries in deployments that list multiple versions.
 Retained versions belong in history. [Cloudflare version overrides][overrides].
 Edge propagation can continue after confirmation. An upload

@@ -1,8 +1,8 @@
 ---------------------------- MODULE BrokerUpdate ----------------------------
 EXTENDS UpdateValues
 
-\* The observable contract of a Broker update. An activation and the caller
-\* learning its outcome may occur on opposite sides of another deployment.
+\* The observable contract of Broker deployment, including the first version.
+\* An activation and its reported outcome can straddle another deployment.
 VARIABLE live, knownGood, history, reports
 vars == <<live, knownGood, history, reports>>
 
@@ -14,7 +14,7 @@ Bootstrap ==
     /\ UNCHANGED <<history, reports>>
 
 Activate(j, r, id) ==
-    /\ live # NoRelease /\ Permitted(Requests[j])
+    /\ Permitted(Requests[j])
     /\ r \in Releases /\ r.artifact = Requests[j].artifact
     /\ j \notin JobsIn(history) /\ id \in DeploymentIds \ IdsIn(history)
     /\ \A e \in history : e.release.version = r.version => e.release = r

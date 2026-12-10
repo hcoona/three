@@ -20,7 +20,7 @@ Bootstrap ==
                              !.goodIds = {BaseVersion}]
 
 StoreVersion(v, a) ==
-    /\ store.selected # NoVersion /\ v \in Versions \ Present /\ a \in Artifacts
+    /\ v \in Versions \ Present /\ a \in Artifacts
     /\ store' = [store EXCEPT !.images[v] = a]
 
 Activate(j, v, id) ==

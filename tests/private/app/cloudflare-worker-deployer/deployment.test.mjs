@@ -263,6 +263,47 @@ test('an approved candidate yields its own confirmed single-version deployment r
   assert.deepEqual(activationBody.versions, [{ version_id: versionId, percentage: 100 }]);
 });
 
+test('deploys an initial version and a later update to a provisioned Worker', async () => {
+  const versions = new Set();
+  const previousSelections = [];
+  let selected = null;
+  const h = harness({
+    onUpload: () => {
+      const version = `version-${versions.size + 1}`;
+      versions.add(version);
+      return json({ success: true, result: { id: version } });
+    },
+    onActivation: (call) => {
+      const allocation = JSON.parse(call.init.body).versions;
+      assert.equal(allocation.length, 1);
+      assert.equal(allocation[0].percentage, 100);
+      assert.ok(versions.has(allocation[0].version_id));
+      previousSelections.push(selected);
+      selected = allocation[0].version_id;
+      return json({
+        success: true,
+        result: cloudflareDeployment({
+          id: `deployment-${previousSelections.length}`,
+          versions: allocation,
+        }),
+      });
+    },
+  });
+
+  await expectResult(await h.worker.fetch(request(), env), 200, {
+    sourceRevision: revision,
+    workerVersionId: 'version-1',
+    deploymentId: 'deployment-1',
+  });
+  await expectResult(await h.worker.fetch(request(), env), 200, {
+    sourceRevision: revision,
+    workerVersionId: 'version-2',
+    deploymentId: 'deployment-2',
+  });
+  assert.deepEqual(previousSelections, [null, 'version-1']);
+  assert.equal(selected, 'version-2');
+});
+
 test('verifies a real RS256 GitHub-shaped JWT using the trusted JWKS', async () => {
   const signer = await makeSigner();
   const token = await signer.sign({ ...claims, iat: 1, nbf: 1, exp: 4102444800 });
