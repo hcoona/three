@@ -21,8 +21,113 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docs-preflight:
+    name: Resolve CI route
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      route: ${{ steps.select.outputs.route }}
+      base: ${{ steps.select.outputs.base }}
+      candidate: ${{ steps.select.outputs.candidate }}
+      artifact_id: ${{ steps.retain.outputs.artifact-id }}
+    steps:
+      - name: Checkout tested candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Select the route from exact endpoints
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          def oid(value):
+              if not isinstance(value, str) or not re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", value) or not value.strip("0"):
+                  raise ValueError("The CI comparison requires full nonzero commit identities.")
+              return value.lower()
+
+          def git(*args):
+              return subprocess.check_output(["git", "--no-replace-objects", *args])
+
+          candidate = oid(os.environ["GITHUB_SHA"])
+          event = os.environ["GITHUB_EVENT_NAME"]
+          payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          if not isinstance(payload, dict):
+              raise ValueError("The CI event payload must be an object.")
+          if event == "pull_request":
+              base = oid(payload["pull_request"]["base"]["sha"])
+          elif event == "push" and payload.get("deleted") is False and oid(payload["after"]) == candidate:
+              base = oid(payload["before"])
+          elif event == "merge_group" and payload.get("action") == "checks_requested" and oid(payload["merge_group"]["head_sha"]) == candidate:
+              base = oid(payload["merge_group"]["base_sha"])
+          elif event == "workflow_dispatch":
+              base = candidate
+          else:
+              raise ValueError("Unsupported or malformed CI comparison event.")
+
+          for revision in {base, candidate}:
+              if git("cat-file", "-t", revision).strip() != b"commit":
+                  raise ValueError("The CI endpoint must name a commit.")
+              git("cat-file", "-t", f"{revision}^{{tree}}")
+          if git("rev-parse", "--verify", "HEAD").decode().strip() != candidate:
+              raise ValueError("The checkout must be at the tested candidate commit.")
+
+          selector = "eng/scripts/ci_docs_preflight.py"
+          workflow = ".github/workflows/ci.yml"
+          if event != "workflow_dispatch":
+              comparison = subprocess.run(
+                  ["git", "--no-replace-objects", "diff", "--quiet", "--no-ext-diff", base, candidate, "--", workflow, selector],
+                  check=False,
+              )
+              if comparison.returncode not in (0, 1):
+                  comparison.check_returncode()
+              if comparison.returncode == 0:
+                  source = subprocess.run(
+                      ["git", "--no-replace-objects", "cat-file", "blob", f"{base}:{selector}"],
+                      check=False, capture_output=True,
+                  )
+                  if source.returncode == 0:
+                      script = Path(os.environ["RUNNER_TEMP"]) / "trusted-ci-docs-preflight.py"
+                      script.write_bytes(source.stdout)
+                      subprocess.run(
+                          [sys.executable, "-I", str(script), "select", "artifacts/ci-scope.json"], check=True,
+                      )
+                      sys.exit(0)
+
+          # A first rollout, a changed selector/workflow, or a full dispatch uses ordinary planning.
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as outputs:
+              print(f"route=ordinary\nbase={base}\ncandidate={candidate}", file=outputs)
+          PY
+      - name: Retain the current documentation selection
+        id: retain
+        if: steps.select.outputs.route == 'docs'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-scope
+          path: artifacts/ci-scope.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Reject canceled validation
+        if: cancelled()
+        run: exit 1
+
   scope:
     name: Select affected validation
+    needs: docs-preflight
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     runs-on: windows-latest
     env:
       MISE_EXEC_AUTO_INSTALL: '0'
@@ -30,6 +135,7 @@ jobs:
       run:
         shell: bash
     outputs:
+      documentation_candidates: ${{ steps.docs.outputs.documentation_candidates }}
       validation: ${{ steps.select.outputs.validation }}
       mise: ${{ steps.select.outputs.mise }}
       scholarly: ${{ steps.select.outputs.scholarly }}
@@ -119,6 +225,11 @@ jobs:
           dotnet "${{ steps.control.outputs.application }}" ci caller-dotnet select "$GITHUB_WORKSPACE" \
             "${{ steps.dotnet-group.outputs.request }}" "$CONTROL_REQUEST" \
             "${{ steps.control.outputs.transfer }}" artifacts/ci-scope.json
+      - name: Export proposed documentation candidates
+        id: docs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          python eng/scripts/ci_docs_preflight.py candidates artifacts/ci-scope.json
       - name: Retain selection and reasons
         id: retain
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -151,6 +262,10 @@ jobs:
     # transitive dependency (tests/eng/test_general_ci_workflow.py enforces this).
     needs:
       [
+        docs-preflight,
+        docs-conformance,
+        scope,
+        node-group,
         mise-lock,
         conformance,
         dotnet-tests,
@@ -171,6 +286,12 @@ jobs:
       - name: Require complete validation results
         if: always()
         env:
+          PREFLIGHT_RESULT: ${{ needs.docs-preflight.result }}
+          CI_ROUTE: ${{ needs.docs-preflight.outputs.route }}
+          DOCS_SCOPE_ARTIFACT: ${{ needs.docs-preflight.outputs.artifact_id }}
+          DOCS_RESULT: ${{ needs.docs-conformance.result }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          NODE_GROUP_RESULT: ${{ needs.node-group.result }}
           MISE_LOCK_RESULT: ${{ needs.mise-lock.result }}
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           DOTNET_RESULT: ${{ needs.dotnet-tests.result }}
@@ -187,25 +308,76 @@ jobs:
           VERIFICATION_EXECUTION_RESULT: ${{ needs.verification-tests.result }}
           VERIFICATION_RESULTS_RESULT: ${{ needs.verification-results.result }}
         run: |
+          ordinary=(
+            "scope=$SCOPE_RESULT" "node-group=$NODE_GROUP_RESULT"
+            "mise-lock=$MISE_LOCK_RESULT" "source=$CONFORMANCE_RESULT" "dotnet=$DOTNET_RESULT"
+            "dotnet-results=$DOTNET_RESULTS_RESULT" "scholarly=$SCHOLARLY_RESULT"
+            "renovate=$RENOVATE_RESULT" "github-release=$GITHUB_RELEASE_PREPARATION_RESULT"
+            "python=$PYTHON_RESULT" "preparation=$PREPARATION_RESULT" "ruby=$RUBY_RESULT"
+            "node-matrix=$NODE_MATRIX_RESULT" "verification-plan=$VERIFICATION_PLAN_RESULT"
+          )
           failed=()
-          for result in \
-            "mise-lock=$MISE_LOCK_RESULT" "source=$CONFORMANCE_RESULT" "dotnet=$DOTNET_RESULT" \
-            "dotnet-results=$DOTNET_RESULTS_RESULT" \
-            "scholarly=$SCHOLARLY_RESULT" \
-            "renovate=$RENOVATE_RESULT" \
-            "github-release=$GITHUB_RELEASE_PREPARATION_RESULT" \
-            "python=$PYTHON_RESULT" "preparation=$PREPARATION_RESULT" "ruby=$RUBY_RESULT" \
-            "node-matrix=$NODE_MATRIX_RESULT" "verification-plan=$VERIFICATION_PLAN_RESULT"; do
-            [[ "${result#*=}" == success ]] || failed+=("$result")
-          done
-          case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
-            false:skipped:skipped|true:success:success) ;;
-            *) failed+=("verification=$VERIFICATION_SELECTED/$VERIFICATION_EXECUTION_RESULT/$VERIFICATION_RESULTS_RESULT") ;;
+          [[ "$PREFLIGHT_RESULT" == success ]] || failed+=("preflight=$PREFLIGHT_RESULT")
+          case "$CI_ROUTE" in
+            ordinary)
+              [[ "$DOCS_RESULT" == skipped && -z "$DOCS_SCOPE_ARTIFACT" ]] || failed+=("docs=$DOCS_RESULT/$DOCS_SCOPE_ARTIFACT")
+              required=success
+              case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
+                false:skipped:skipped|true:success:success) ;;
+                *) failed+=("verification=$VERIFICATION_SELECTED/$VERIFICATION_EXECUTION_RESULT/$VERIFICATION_RESULTS_RESULT") ;;
+              esac
+              ;;
+            docs)
+              [[ "$DOCS_RESULT" == success && "$DOCS_SCOPE_ARTIFACT" =~ ^[1-9][0-9]*$ ]] || failed+=("docs=$DOCS_RESULT/$DOCS_SCOPE_ARTIFACT")
+              required=skipped
+              case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
+                :skipped:skipped) ;;
+                *) failed+=("verification=$VERIFICATION_SELECTED/$VERIFICATION_EXECUTION_RESULT/$VERIFICATION_RESULTS_RESULT") ;;
+              esac
+              ;;
+            *)
+              failed+=("route=$CI_ROUTE")
+              required=success
+              ;;
           esac
+          for result in "${ordinary[@]}"; do
+            [[ "${result#*=}" == "$required" ]] || failed+=("$result")
+          done
           if (( ${#failed[@]} )); then
             echo "Required validation did not complete: ${failed[*]}." >&2
             exit 1
           fi
+      - name: Checkout successful ordinary main push
+        id: classification-checkout
+        continue-on-error: true
+        if: >-
+          ${{ success() && !cancelled() && needs.docs-preflight.outputs.route == 'ordinary'
+          && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && needs.scope.outputs.documentation_candidates != ''
+          && needs.python-tests.outputs.documentation_paths != ''
+          && needs.ruby-group.outputs.documentation_paths != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Bind the native documentation classification to this push
+        id: classification
+        continue-on-error: true
+        if: ${{ success() && !cancelled() && steps.classification-checkout.outcome == 'success' }}
+        env:
+          DOCS_SCOPE_CANDIDATES: ${{ needs.scope.outputs.documentation_candidates }}
+          DOCS_PYTHON_PATHS: ${{ needs.python-tests.outputs.documentation_paths }}
+          DOCS_RUBY_PATHS: ${{ needs.ruby-group.outputs.documentation_paths }}
+        run: python3 eng/scripts/ci_docs_preflight.py emit "$RUNNER_TEMP/ci-docs/receipt.json"
+      - name: Retain optional reusable documentation classification
+        if: ${{ success() && !cancelled() && steps.classification.outcome == 'success' && steps.classification.outputs.available == 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-docs-classification-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-docs/receipt.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Reject canceled validation
         if: cancelled()
         shell: bash
@@ -221,8 +393,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
 
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
 
     steps:
       - name: Require successful scope selection
@@ -264,8 +436,8 @@ jobs:
   renovate-compat:
     name: Renovate compatibility
     runs-on: ubuntu-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
 
     steps:
       - name: Require successful scope selection
@@ -356,8 +528,8 @@ jobs:
     env:
       MISE_DISABLE_TOOLS: dotnet,node,pnpm,powershell,python,ruby,gopass
 
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
 
     steps:
       - name: Require successful scope selection
@@ -476,6 +648,90 @@ jobs:
           echo 'Validation was canceled before a complete result.' >&2
           exit 1
 
+  docs-conformance:
+    name: Documentation source and record conformance
+    runs-on: ubuntu-latest
+    needs: docs-preflight
+    if: ${{ !cancelled() && needs.docs-preflight.result == 'success' && needs.docs-preflight.outputs.route == 'docs' }}
+    env:
+      MISE_DISABLE_TOOLS: dotnet,node,pnpm,powershell,python,ruby,gopass
+      MISE_EXEC_AUTO_INSTALL: '0'
+      MISE_TASK_RUN_AUTO_INSTALL: 'false'
+    steps:
+      - name: Checkout tested candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read committed tool versions
+        id: tools
+        run: python3 eng/scripts/locked_tool_versions.py node pnpm ruby >> "$GITHUB_OUTPUT"
+      - name: Set up PNPM
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ steps.tools.outputs.pnpm }}
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.tools.outputs.node }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Set up Ruby for the supply-chain manifest check
+        uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          ruby-version: ${{ steps.tools.outputs.ruby }}
+          bundler: none
+          bundler-cache: false
+      - name: Set up mise without workspace bootstrap
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: '2026.11.14'
+          experimental: true
+          install: false
+      - name: Install tools required by documentation conformance
+        env:
+          MISE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mise install --locked go pkl uv aqua:jdx/hk aqua:lycheeverse/lychee \
+            go:github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker \
+            github:microsoft/apm typos
+          pnpm --filter @hcoona/three-monorepo install --frozen-lockfile --ignore-scripts
+      - name: Verify APM lockfile
+        run: mise exec -- apm audit --ci --no-policy
+
+      - name: Validate with HK
+        env:
+          HK_PROFILE: small,medium,large
+          CI_BASE: ${{ needs.docs-preflight.outputs.base }}
+          CI_CANDIDATE: ${{ needs.docs-preflight.outputs.candidate }}
+        run: |
+          set -Eeuo pipefail
+          python eng/scripts/workflow_delivery_v3_hk.py \
+            --from-ref "$CI_BASE" --to-ref "$CI_CANDIDATE" --files0 \
+            -- hk --profile small --profile medium --profile large check --check --no-stage --no-progress --no-fail-fast
+
+      - name: Type-check the Python workspace
+        shell: bash
+        env:
+          CI_BASE: ${{ needs.docs-preflight.outputs.base }}
+          CI_CANDIDATE: ${{ needs.docs-preflight.outputs.candidate }}
+          CI_FULL: 'false'
+        run: >-
+          python eng/scripts/check_python_types.py
+          --base "$CI_BASE" --candidate "$CI_CANDIDATE" --full "$CI_FULL"
+
+      - name: Reject canceled validation
+        if: cancelled()
+        shell: bash
+        run: |
+          echo 'Validation was canceled before a complete result.' >&2
+          exit 1
+
   dotnet-tests:
     name: .NET group (${{ matrix.group.key }})
     runs-on: ${{ matrix.group.runner }}
@@ -490,8 +746,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
 
     steps:
       - name: Require successful scope and exact native plan artifact
@@ -596,8 +852,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: [scope, dotnet-tests]
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope, dotnet-tests]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     outputs:
       verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
 
@@ -686,8 +942,8 @@ jobs:
   verification-plan:
     name: Plan adopted verification producers
     runs-on: ubuntu-latest
-    needs: [scope, dotnet-results, node-group, python-tests, ruby-group]
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope, dotnet-results, node-group, python-tests, ruby-group]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     permissions:
       contents: read
       actions: read
@@ -785,8 +1041,8 @@ jobs:
   verification-tests:
     name: Adopted verification (${{ matrix.group.key }})
     runs-on: ${{ matrix.group.runner }}
-    needs: [scope, verification-plan]
-    if: ${{ !cancelled() && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
+    needs: [docs-preflight, scope, verification-plan]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
     permissions:
       contents: read
       actions: read
@@ -882,8 +1138,8 @@ jobs:
   verification-results:
     name: Join original verification receipts
     runs-on: ubuntu-latest
-    needs: [scope, verification-plan, verification-tests]
-    if: ${{ !cancelled() && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
+    needs: [docs-preflight, scope, verification-plan, verification-tests]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' && needs.verification-plan.result == 'success' && needs.verification-plan.outputs.run == 'true' }}
     permissions:
       contents: read
       actions: read
@@ -961,8 +1217,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MISE_EXEC_AUTO_INSTALL: '0'
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     permissions:
       contents: read
       actions: read
@@ -1101,8 +1357,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    needs: [scope, node-group]
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope, node-group]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
 
     steps:
       - name: Require successful scope selection
@@ -1220,8 +1476,8 @@ jobs:
   github-release-native-preparation:
     name: GitHub Release native preparation (Windows)
     runs-on: windows-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     env:
       WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE: ${{ github.workspace }}/artifacts/github-release-native-preparation
     steps:
@@ -1299,9 +1555,10 @@ jobs:
   python-tests:
     name: Test (Python)
     runs-on: ubuntu-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     outputs:
+      documentation_paths: ${{ steps.plan.outputs.documentation_paths }}
       verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
     permissions:
       contents: read
@@ -1416,8 +1673,8 @@ jobs:
   native-preparation-tests:
     name: Qualify selected native preparation (.NET on Linux)
     runs-on: ubuntu-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     permissions:
       contents: read
       actions: read
@@ -1530,9 +1787,10 @@ jobs:
   ruby-group:
     name: Plan and execute native Ruby checks
     runs-on: ubuntu-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     outputs:
+      documentation_paths: ${{ steps.plan.outputs.documentation_paths }}
       verification: ${{ steps.verification.outputs.selected == 'false' && 'none' || steps.retain-verification.outputs.artifact-id }}
     permissions:
       contents: read
@@ -1688,8 +1946,8 @@ jobs:
   scholarly-tests:
     name: Test scholarly publication
     runs-on: ubuntu-latest
-    needs: scope
-    if: ${{ !cancelled() }}
+    needs: [docs-preflight, scope]
+    if: ${{ !cancelled() && needs.docs-preflight.outputs.route == 'ordinary' }}
     steps:
       - name: Require successful scope selection
         id: scope

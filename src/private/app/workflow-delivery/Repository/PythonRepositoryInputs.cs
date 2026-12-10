@@ -135,6 +135,8 @@ internal static class PythonRepositoryInputs
     }
 
     private static bool Special(string target, string path) =>
+        (target == "tests/eng/test_ci_docs_preflight.py" &&
+            path == "eng/scripts/ci_docs_preflight.py") ||
         (path == "tests/eng/ci_workflow_shell.py" && target is
             "tests/eng/test_browser_store_release_caller.py" or
             "tests/eng/test_check_python_types.py" or

@@ -12,7 +12,10 @@ internal sealed record DotNetGroupRequest(MaterializedEndpoint Basis,
 internal sealed record GroupEndpointFacts(RepositoryFacts DotNet, RepositoryFacts Node,
     RepositoryFacts NativeDotNet, RepositoryFacts NativeNode);
 internal sealed record DotNetGroupReadback(CiPlan Plan, ScopeCoordinate[] Basis,
-    ScopeCoordinate[] Candidate);
+    ScopeCoordinate[] Candidate)
+{
+    internal string[] DocumentationCandidates { get; init; } = [];
+}
 
 // The root caller joins actual native responsibilities before the shared scope binder.
 internal static class DotNetGroupReader
@@ -45,7 +48,8 @@ internal static class DotNetGroupReader
     internal static async Task<DotNetGroupReadback> ReadAsync(DotNetGroupRequest request,
         ScopeInputs scope, GitComparison comparison, GitMaterialization basis,
         GitMaterialization candidate, CancellationToken token,
-        string[]? basisResources = null, string[]? candidateResources = null)
+        string[]? basisResources = null, string[]? candidateResources = null,
+        ScopeCoordinate[]? documentation = null)
     {
         // Earlier native queries may have changed tracked files; re-check before evaluation.
         basis = await GitMaterialization.ReuseOrBindAsync(basis, request.Basis.Directory,
@@ -62,13 +66,14 @@ internal static class DotNetGroupReader
         DotNetRevisionInputs after = sameEndpoint && request.BasisFiles == request.CandidateFiles
             ? before :
             await new DotNetRepositoryReader(candidate, request.CandidateFiles).ReadAsync(token);
+        ILookup<string, ScopeResponsibility>? afterPreparation = null;
         if (scope.ChangedPaths.Length != 0)
         {
-            var beforePreparation = await GithubReleasePreparationScope.ReadAsync(basis, before,
-                request.BasisFiles, basisResources ?? [], token);
-            var afterPreparation = sameEndpoint ? beforePreparation :
-                await GithubReleasePreparationScope.ReadAsync(candidate, after,
-                    request.CandidateFiles, candidateResources ?? [], token);
+            afterPreparation = await GithubReleasePreparationScope.ReadAsync(candidate, after,
+                request.CandidateFiles, candidateResources ?? [], token);
+            var beforePreparation = sameEndpoint ? afterPreparation :
+                await GithubReleasePreparationScope.ReadAsync(basis, before,
+                    request.BasisFiles, basisResources ?? [], token);
             scope = scope.WithResponsibilities(comparison,
                 GithubReleasePreparationScope.Attach(scope.Basis, beforePreparation),
                 GithubReleasePreparationScope.Attach(scope.Candidate, afterPreparation));
@@ -85,7 +90,11 @@ internal static class DotNetGroupReader
         PlanRequest bound = joined.Bind(first.DotNet, second.DotNet);
         CiPlan plan = await DotNetFactsAssembler.CompleteAsync(
             DotNetFactsAssembler.Select(bound, after), request.Completion, token);
-        return new(plan, joined.Basis, joined.Candidate);
+        return new(plan, joined.Basis, joined.Candidate)
+        {
+            DocumentationCandidates = afterPreparation is not null && documentation is { Length: > 0 }
+                ? DocumentationRecords.RootPaths(documentation, second, afterPreparation) : [],
+        };
     }
 
     // Resolve the endpoint's locked mise environment and PNPM executable once, as

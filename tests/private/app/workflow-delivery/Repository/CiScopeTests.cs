@@ -14,6 +14,42 @@ public sealed class CiScopeTests
     private const string Codeowners = ".github/CODEOWNERS";
 
     [TestMethod]
+    public void DocumentationRequiresPositiveRecordOwnershipAndAllNativeVetoes()
+    {
+        const string guide = "docs/engineering/guide.md";
+        const string dotnet = "docs/engineering/readme.md";
+        const string node = "docs/engineering/template.md";
+        const string release = "docs/engineering/bundle.md";
+        const string proof = "docs/engineering/model.md";
+        const string browser = "src/public/lib/steam-account-history-to-csv/docs/source.md";
+        const string unknown = "docs/unclaimed.md";
+        string[] names = [guide, dotnet, node, release, proof, browser, unknown];
+        var revision = new GitRevision("head",
+            names.Select(path => new GitEntry(path, "100644", "blob")).ToArray());
+        RepositoryFacts Facts(string path) => new("head", "scope", [],
+            [new(path, ["product"])], [], []);
+        RepositoryFacts managed = Facts(dotnet), javascript = Facts(node);
+        var facts = new GroupEndpointFacts(managed, javascript, managed, javascript);
+        var record = new ScopeResponsibility("record-system", "docs", "record-binding:record",
+            [CiScope.FamilyCatalog]);
+        var native = new ScopeResponsibility("python", "formal", "declared-z3-proof-input",
+            ["proof.py"]);
+        ScopeCoordinate[] rows = names.Select(path => new ScopeCoordinate(path, true, "100644",
+            path == unknown ? [] : path == proof ? [record, native] : [record])).ToArray();
+        var recipes = new[] { release }.ToLookup(path => path, _ => native,
+            StringComparer.Ordinal);
+
+        CollectionAssert.AreEqual(new[] { guide }, DocumentationRecords.RootPaths(rows, facts,
+            recipes));
+        using JsonDocument paths = JsonDocument.Parse("[\"docs/engineering/guide.md\"]");
+        CollectionAssert.AreEqual(new[] { guide },
+            DocumentationRecords.ReadCandidates(paths.RootElement, revision));
+        foreach (string mode in new[] { "100755", "120000", "160000" })
+            Assert.IsEmpty(DocumentationRecords.ReadCandidates(paths.RootElement,
+                new("head", [new(guide, mode, "blob")])));
+    }
+
+    [TestMethod]
     [DataRow(true, false)]
     [DataRow(false, true)]
     public void PlatformRoutingAtThePresentEndpointKeepsNativeWorkEmpty(

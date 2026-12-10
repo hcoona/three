@@ -8,7 +8,10 @@ internal sealed record RubyGroupEndpoint(MaterializedEndpoint Checkout,
 internal sealed record RubyGroupRequest(RubyGroupEndpoint Basis, RubyGroupEndpoint Candidate,
     bool Full, string ScopePath);
 internal sealed record RubyGroupReadback(CiPlan Plan, RubyRevisionInputs Basis,
-    RubyRevisionInputs Candidate);
+    RubyRevisionInputs Candidate)
+{
+    internal string[] DocumentationPaths { get; init; } = [];
+}
 
 // Native endpoint collection and one paired selection; the caller owns preparation.
 internal static class RubyGroupReader
@@ -62,7 +65,25 @@ internal static class RubyGroupReader
             throw new InvalidDataException("Ruby collection returned different endpoints.");
         RubyFactAssembly assembly = RubyFactsAssembler.Assemble(beforeFacts, afterFacts,
             comparison.ChangedPaths, request.Full);
-        return new(CiPlanner.Plan(assembly.Request, assembly.PairedReasons), before, after);
+        return new(CiPlanner.Plan(assembly.Request, assembly.PairedReasons), before, after)
+        {
+            DocumentationPaths = DocumentationRecords.TryClassify(() =>
+                DocumentationPaths(after.Facts, scope.DocumentationCandidates)),
+        };
+    }
+
+    internal static string[] DocumentationPaths(RubyFactsEndpoint endpoint, string[] paths)
+    {
+        if (paths.Length == 0) return [];
+        var facts = endpoint with
+        {
+            Native = endpoint.Native with
+            {
+                Inputs = [.. endpoint.Native.Inputs, .. paths.Select(path => new SharedInput(path, []))],
+            },
+        };
+        RubyFactAssembly assembly = RubyFactsAssembler.Assemble(facts, facts, paths, false);
+        return DocumentationRecords.Unconsumed(assembly.Request.Candidate, assembly.PairedReasons);
     }
 
     private static RubyFactsEndpoint WithOtherResponsibilities(RubyFactsEndpoint inputs,

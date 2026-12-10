@@ -9,7 +9,10 @@ internal sealed record PythonGroupRequest(PythonGroupEndpoint Basis, PythonGroup
     bool Full, string ScopePath);
 internal sealed record PythonGroupReadback(CiPlan Plan, PythonMetadataMember[] Members,
     string Interpreter, PythonPytestConfiguration Configuration, PythonPytestTargetSet Targets,
-    PythonPytestOperation Operation);
+    PythonPytestOperation Operation)
+{
+    internal string[] DocumentationPaths { get; init; } = [];
+}
 
 // The caller prepares exact endpoints/tools; one native group owns paired Python selection.
 internal static class PythonGroupReader
@@ -63,11 +66,28 @@ internal static class PythonGroupReader
         PythonRevisionInputs after = await collect(candidate, request.Candidate, token);
         token.ThrowIfCancellationRequested();
         PythonRepositoryReader.RequireRegisteredUnits(after);
+        string[] documentation = DocumentationRecords.TryClassify(() =>
+            DocumentationPaths(after.Facts, scope.DocumentationCandidates));
         before = WithOtherResponsibilities(before, scope.Basis);
         after = WithOtherResponsibilities(after, scope.Candidate);
         CiPlan plan = PythonGroupPlanning.Plan(before, after, comparison, request.Full);
         return new(plan, after.Graph.Metadata.Members, after.Graph.Interpreter,
-            after.Facts.Configuration, after.Targets, after.Facts.Operation);
+            after.Facts.Configuration, after.Targets, after.Facts.Operation)
+            { DocumentationPaths = documentation };
+    }
+
+    internal static string[] DocumentationPaths(PythonFactsEndpoint endpoint, string[] paths)
+    {
+        if (paths.Length == 0) return [];
+        // The root record binding supplies foreign responsibility. Native ownership,
+        // package inputs, verification and paired operation reasons still take precedence.
+        var facts = endpoint with
+        {
+            Inputs = [.. endpoint.Inputs, .. paths.Select(path => new PythonInputBinding(path, [], []))],
+        };
+        PythonFactAssembly assembly = PythonFactsAssembler.Assemble(facts, facts, paths, false,
+            PythonRepositoryInputs.Pair(facts, facts, paths));
+        return DocumentationRecords.Unconsumed(assembly.Request.Candidate, assembly.PairedReasons);
     }
 
     private static PythonRevisionInputs WithOtherResponsibilities(PythonRevisionInputs inputs,

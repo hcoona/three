@@ -49,6 +49,19 @@ public sealed class PythonFactsAssemblerTests
         CiPlanner.Plan(assembly.Request, assembly.PairedReasons);
 
     [TestMethod]
+    public void DocumentationClassificationVetoesNativePythonPackageInputs()
+    {
+        const string prose = "docs/engineering/guide.md";
+        const string payload = "docs/engineering/package.md";
+        var package = Package("src/package") with { OwnedPaths = [payload] };
+        var endpoint = Endpoint("same", [Member("."), Member("src/package")],
+            ["tests/standalone.py"], [package], paths: [prose, payload]);
+
+        CollectionAssert.AreEqual(new[] { prose },
+            PythonGroupReader.DocumentationPaths(endpoint, [payload, prose]));
+    }
+
+    [TestMethod]
     [TestCategory("DeliveryTlcConformance")]
     public void PairedPythonWorkspaceSelectionAgreesWithComponentPlan()
     {

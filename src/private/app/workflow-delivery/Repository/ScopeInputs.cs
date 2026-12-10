@@ -14,6 +14,10 @@ internal sealed record ScopeCoordinate(string Path, bool Present, string? Mode,
 internal sealed record ScopeInputs(CiComparison Comparison, string[] ChangedPaths,
     ScopeCoordinate[] Basis, ScopeCoordinate[] Candidate)
 {
+    // Optional positives from the ordinary scope producer. Only the protected push join
+    // can turn its intersection with the native Python and Ruby answers into a receipt.
+    internal string[] DocumentationCandidates { get; init; } = [];
+
     internal static ScopeInputs Read(string text, GitComparison native, bool full)
     {
         using JsonDocument document = JsonDocument.Parse(text);
@@ -29,7 +33,11 @@ internal sealed record ScopeInputs(CiComparison Comparison, string[] ChangedPath
             throw new InvalidDataException("Scope omitted or added changed coordinates.");
         JsonElement endpoints = Field(root, "endpoint_owners");
         return new(comparison, paths, Endpoint(Field(endpoints, "basis"), native.Basis, paths),
-            Endpoint(Field(endpoints, "candidate"), native.Candidate, paths));
+            Endpoint(Field(endpoints, "candidate"), native.Candidate, paths))
+        {
+            DocumentationCandidates = root.TryGetProperty("documentation_candidates", out var docs)
+                ? DocumentationRecords.ReadCandidates(docs, native.Candidate) : [],
+        };
     }
 
     internal PlanRequest Bind(RepositoryFacts basis, RepositoryFacts candidate)

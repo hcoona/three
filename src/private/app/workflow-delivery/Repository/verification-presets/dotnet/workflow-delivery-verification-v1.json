@@ -209,6 +209,30 @@
     {
       "key": {
         "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
+        "check": "CiDocumentationRoute",
+        "variant": "linux"
+      },
+      "runner": "ubuntu-latest",
+      "required": true,
+      "prerequisites": [],
+      "nativeProjects": [],
+      "operation": {
+        "kind": "ModelCheck",
+        "producer": "workflow-delivery-ci-models",
+        "module": "src/private/app/workflow-delivery/docs/design/models/CiDocumentationRoute.tla",
+        "configuration": "src/private/app/workflow-delivery/docs/design/models/CiDocumentationRoute.cfg",
+        "inputs": [
+          "src/private/app/workflow-delivery/docs/design/models",
+          ".github/workflows/ci.yml",
+          "eng/scripts/ci_docs_preflight.py"
+        ],
+        "expectedCases": ["CiDocumentationRoute"],
+        "outputs": ["model.stdout"]
+      }
+    },
+    {
+      "key": {
+        "target": "tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj",
         "check": "CiFlatJoinCounterexample",
         "variant": "linux"
       },

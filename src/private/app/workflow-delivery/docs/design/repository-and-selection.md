@@ -227,6 +227,17 @@ Version and impact input declarations must include genuine shared build and
 dependency inputs. A selection optimization cannot make a version-affecting
 dependency invisible to the project's native version contract.
 
+On an ordinary protected-main push, the scope reader also examines existing
+regular Markdown files in documentation directories. Admission requires a
+committed record binding and a positive result from each provider. The scope
+reader checks native .NET and Node consumers, release preparation, native
+qualification, adopted checks and retained jobs. The Python and Ruby planners
+evaluate the same proposed coordinates against their native ownership,
+operation and verification facts. The join intersects all three sets and binds
+them to the tree. These additional queries use the candidate's existing facts
+and leave the ordinary changed-path comparison intact. See the [CI route
+contract](ci.md) and [composition model](models/CiDocumentationRoute.tla).
+
 ### Paired Direct-Selection Reasons
 
 Keep same-endpoint exact input consumers in existing `SharedInput` and explicit

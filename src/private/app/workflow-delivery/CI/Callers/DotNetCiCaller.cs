@@ -88,13 +88,22 @@ internal static class DotNetCiCaller
         GitMaterialization candidate = await GitMaterialization.BindAsync(
             request.Candidate.Directory, comparison.Candidate, token);
         string[] changed = comparison.ChangedPaths;
+        bool classify = Environment.GetEnvironmentVariable("GITHUB_EVENT_NAME") == "push" &&
+            Environment.GetEnvironmentVariable("GITHUB_REF") == "refs/heads/main";
+        string[] proposals = classify ? candidate.Revision.Entries
+            .Where(DocumentationRecords.Consider).Select(entry => entry.Path).ToArray() : [];
+        ScopeCoordinate[] candidateOwners = await CiScope.OwnersAsync(candidate,
+            changed.Union(proposals, StringComparer.Ordinal).ToArray(), control.Candidate.Inputs,
+            CiScope.MiseTasksAsync, CiScope.HkImportsAsync, token);
+        var diff = changed.ToHashSet(StringComparer.Ordinal);
+        var proposed = proposals.ToHashSet(StringComparer.Ordinal);
         var scope = new ScopeInputs(controlRequest.Comparison, changed,
             await CiScope.OwnersAsync(basis, changed, control.Basis.Inputs,
                 CiScope.MiseTasksAsync, CiScope.HkImportsAsync, token),
-            await CiScope.OwnersAsync(candidate, changed, control.Candidate.Inputs,
-                CiScope.MiseTasksAsync, CiScope.HkImportsAsync, token));
+            candidateOwners.Where(row => diff.Contains(row.Path)).ToArray());
         DotNetGroupReadback readback = await DotNetGroupReader.ReadAsync(request, scope,
-            comparison, basis, candidate, token, control.Basis.Inputs, control.Candidate.Inputs);
+            comparison, basis, candidate, token, control.Basis.Inputs, control.Candidate.Inputs,
+            candidateOwners.Where(row => proposed.Contains(row.Path)).ToArray());
         CiScopeApplicability retained = CiScope.Select(changed, comparison, request.Full,
             readback.Basis, readback.Candidate);
         CiCallerTransfer.Plan(readback.Plan, request.Basis.Reference,
@@ -116,6 +125,7 @@ internal static class DotNetCiCaller
             ["candidate"] = request.Candidate.Reference,
             ["full"] = request.Full,
             ["changed_paths"] = Strings(changed),
+            ["documentation_candidates"] = Strings(readback.DocumentationCandidates),
             ["endpoint_owners"] = new JsonObject
             {
                 ["basis"] = Endpoint(request.Basis.Reference, readback.Basis),

@@ -73,6 +73,7 @@ internal static class PythonCiCaller
                 readback.Configuration,
                 readback.Targets, readback.Operation), TransferJson.Default.PythonCiCallerReadback);
         CiCallerTransfer.WritePlan(directory, readback.Plan);
+        CiCallerTransfer.OutputArray("documentation_paths", readback.DocumentationPaths);
         return readback;
     }
 
