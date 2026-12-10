@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using WorkflowDelivery.Core;
 using WorkflowDelivery.Platform;
+using WorkflowDelivery.Tests;
 
 namespace WorkflowDelivery.Ecosystems.Tests;
 
@@ -32,6 +33,23 @@ public sealed class WindowsProductZipRecipeTests
     ];
     private static readonly string[] RequiredChecks =
         ["build", "contents", "portable-consumer", "original-bytes"];
+
+    [TestMethod]
+    public void PackagingUsesOneReleaseConfigurationForRestoreVersionAndPublish()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease(Command);
+        string script = File.ReadAllText(Path.Combine(RepositoryToolSelection.SourceRoot,
+            unit.ProductDirectory, Script));
+        Assert.Contains("$configuration = 'Release'", script);
+        Assert.Contains(
+            "$configurationProperty = \"-property:Configuration=$configuration\"", script);
+        Assert.Contains("'restore', $Project, $configurationProperty, '--locked-mode'", script);
+        Assert.Contains("'--configfile', (Join-Path $Repository 'nuget.config')", script);
+        Assert.Contains("dotnet msbuild $Project $configurationProperty -nologo " +
+            "-target:GetBuildVersion", script);
+        Assert.Contains(
+            "dotnet publish $Project -c $configuration --no-restore -o $publish", script);
+    }
 
     [TestMethod]
     [DataRow(false)]

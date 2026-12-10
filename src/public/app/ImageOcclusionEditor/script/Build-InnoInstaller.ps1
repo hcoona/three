@@ -237,7 +237,7 @@ if (-not (Test-Path -Path $SetupIss -PathType Leaf)) {
 }
 
 # Use shared helper to read project info
-$projInfo = Get-ProjectInfo -CsprojPath $WinUIProj -DefaultAssemblyName 'ImageOcclusionEditor' -DefaultRid 'win-x64'
+$projInfo = Get-ProjectInfo -CsprojPath $WinUIProj -Configuration $Configuration -DefaultAssemblyName 'ImageOcclusionEditor' -DefaultRid 'win-x64'
 $TargetFramework = $projInfo.TargetFramework
 $AssemblyName = $projInfo.AssemblyName
 $RuntimeIdentifier = $projInfo.RuntimeIdentifier

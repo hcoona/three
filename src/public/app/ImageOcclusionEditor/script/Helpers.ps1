@@ -54,6 +54,8 @@ function Get-ProjectInfo {
         Reads basic project info from a csproj: TargetFramework, AssemblyName, RuntimeIdentifier(s).
     .PARAMETER CsprojPath
         Path to the csproj file.
+    .PARAMETER Configuration
+        Optional configuration used to evaluate the framework.
     .PARAMETER DefaultAssemblyName
         Fallback if AssemblyName is not present. Default: ImageOcclusionEditor
     .PARAMETER DefaultRid
@@ -63,6 +65,7 @@ function Get-ProjectInfo {
     #>
     param(
         [Parameter(Mandatory)][string]$CsprojPath,
+        [string]$Configuration,
         [string]$DefaultAssemblyName = 'ImageOcclusionEditor',
         [string]$DefaultRid
     )
@@ -71,6 +74,7 @@ function Get-ProjectInfo {
     }
     [xml]$projXml = Get-Content -LiteralPath $CsprojPath -Raw
     $msbuildArguments = @('msbuild', $CsprojPath, '-nologo', '-getProperty:TargetFramework')
+    if ($Configuration) { $msbuildArguments += "-property:Configuration=$Configuration" }
     if (-not $IsWindows) { $msbuildArguments += '-p:EnableWindowsTargeting=true' }
     $tfm = & dotnet @msbuildArguments
     if ($LASTEXITCODE -ne 0 -or $tfm -isnot [string] -or [string]::IsNullOrWhiteSpace($tfm)) {

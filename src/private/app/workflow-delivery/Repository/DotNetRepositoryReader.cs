@@ -8,7 +8,8 @@ namespace WorkflowDelivery.Repository;
 
 internal sealed record DotNetReadFiles(string Assembly, string Wrapper, string Request,
     string Response, int DeadlineSeconds);
-internal sealed record DotNetReleaseVariant(string Runtime, string? PortableVersionDirectory);
+internal sealed record DotNetReleaseVariant(string Runtime, string? PortableVersionDirectory,
+    bool UseExplicitRuntime = false, string? RestoreConfigFile = null);
 internal sealed record DotNetBoundNode(string Project, DotNetGraphNode Native,
     string[] OwnedPaths);
 internal sealed record DotNetBoundInput(string? Path, DotNetGraphInput Native);
@@ -79,9 +80,11 @@ internal sealed class DotNetRepositoryReader
             ["ContinuousIntegrationBuild"] = "true",
             ["RestoreLockedMode"] = "true",
         };
+        if (release is { } variant &&
+            (variant.UseExplicitRuntime || variant.PortableVersionDirectory is not null))
+            globals["RuntimeIdentifier"] = variant.Runtime;
         if (release?.PortableVersionDirectory is { } directory)
         {
-            globals["RuntimeIdentifier"] = release.Runtime;
             globals["PublishAot"] = "true";
             globals["SelfContained"] = "true";
             globals["GitVersionBaseDirectory"] = Path.GetFullPath(directory, Checkout.Root);
@@ -138,9 +141,17 @@ internal sealed class DotNetRepositoryReader
     {
         if (IsInside(artifacts) || Directory.Exists(artifacts) || File.Exists(artifacts))
             throw Unavailable("ReleaseRestore", "Release restore requires fresh external state.");
+        RequireUnlinkedRestorePath(artifacts);
         Directory.CreateDirectory(artifacts);
         string[] properties = [.. globals.Select(pair =>
             $"-property:{pair.Key}={pair.Value}")];
+        string? configuration = release?.RestoreConfigFile is { } config
+            ? Path.GetFullPath(config, Checkout.Root) : null;
+        if (configuration is not null)
+        {
+            RequireFile(configuration, "ReleaseRestoreConfiguration");
+            properties = [.. properties, "-property:RestoreConfigFile=" + configuration];
+        }
         string graphPath = Path.Combine(artifacts, "restore-graph.json");
         // Validate every native lock before NuGet can create a missing one.
         await RunAsync(["msbuild", DotNetCli.DisableBuildServers, entryPath, "-nologo",
@@ -149,11 +160,26 @@ internal sealed class DotNetRepositoryReader
         DependencyGraphSpec graph = DependencyGraphSpec.Load(graphPath);
         if (graph.Projects.Count == 0)
             throw Unavailable("ReleaseRestore", "Native release restore graph is empty.");
+        var outputs = new HashSet<string>(PhysicalPaths);
         foreach (PackageSpec project in graph.Projects)
         {
             RequireFile(project.FilePath, "ReleaseRestoreProject");
             RequireFile(PackagesLockFileUtilities.GetNuGetLockFilePath(project),
                 "ReleaseRestoreLock");
+            if (project.RestoreMetadata is not { OutputPath: { } output })
+                throw Unavailable("ReleaseRestoreOutput", "Native restore output is missing.");
+            string full = Path.TrimEndingDirectorySeparator(Absolute(output));
+            if (PhysicalPaths.Equals(full, artifacts) || !OwnedPath.Within(full, artifacts) ||
+                !outputs.Add(full))
+                throw Unavailable("ReleaseRestoreOutput",
+                    "Native restore requires a distinct output inside this variant's scratch: " +
+                    output);
+            RequireUnlinkedRestorePath(full);
+            if (configuration is not null &&
+                !project.RestoreMetadata.ConfigFilePaths.SequenceEqual([configuration],
+                    PhysicalPaths))
+                throw Unavailable("ReleaseRestoreConfiguration",
+                    "Native restore did not use the recipe's explicit NuGet configuration.");
         }
         await RunAsync(["restore", DotNetCli.DisableBuildServers, entryPath,
             "-noAutoResponse", .. properties]);
@@ -166,6 +192,25 @@ internal sealed class DotNetRepositoryReader
             if (!result.Succeeded)
                 throw Unavailable("ReleaseRestore", NativeDiagnostic.Describe(result,
                     includeStdout: true));
+        }
+    }
+
+    private void RequireUnlinkedRestorePath(string path)
+    {
+        // Walk ancestors before restoring. A junction, symlink (including a dangling link),
+        // or a redirected scratch parent can defeat a purely lexical containment check.
+        for (DirectoryInfo? directory = new(path); directory is not null;
+             directory = directory.Parent)
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(directory.FullName); }
+            catch (FileNotFoundException) { continue; }
+            catch (DirectoryNotFoundException) { continue; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0 ||
+                (attributes & FileAttributes.Directory) == 0)
+                throw Unavailable("ReleaseRestoreOutput",
+                    "Native restore output crosses a link or non-directory: " +
+                    directory.FullName);
         }
     }
 

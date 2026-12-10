@@ -42,7 +42,9 @@ internal static class GithubReleasePreparationScope
                     Request = files.Request + suffix,
                     Response = files.Response + suffix,
                 }, entryProject: entry, release: new(rids[variant], unit.Portable is null ? null :
-                    unit.ProductDirectory));
+                    unit.ProductDirectory,
+                    UseExplicitRuntime: unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
+                    RestoreConfigFile: unit.WindowsZip is null ? null : "nuget.config"));
                 builds[variant] = await reader.ReadEndpointAsync(cancellation);
             });
             NbgvInputs version = new NbgvInputReader(checkout.Root).Read(inputs.Revision,

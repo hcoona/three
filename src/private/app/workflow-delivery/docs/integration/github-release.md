@@ -276,11 +276,15 @@ changed preparation input. The scope reader takes entry projects and recipe
 definitions from each revision's committed release declarations. MSBuild
 supplies source, reference, import and publish-item inputs for the supported
 Release/RID variants. Each query first checks the native restore graph for
-committed locks, then restores its entry project in fresh external state with
-locked mode and the repository's normal NuGet audit. Windows recipes use the
-entry project's declared runtime. Portable recipes set the recipe's RID,
-NativeAOT, self-contained and version-base properties. The graph requires
-restore assets from the same variant's external state. NBGV supplies the effective version inputs for each build and the recipe's direct
+committed locks and distinct, unlinked restore output directories inside the
+variant's external scratch. It then restores its entry project in locked mode
+with the repository's normal NuGet audit. Entra uses its declared Windows
+runtime and the repository NuGet configuration for a Release restore. Its
+version query and publish use the same Release configuration. ImageOcclusionEditor
+uses the explicit Windows RID from its publish command and evaluates the
+framework in the requested configuration for both publish and the installer.
+Portable recipes set the recipe's RID, NativeAOT, self-contained and version-base
+properties. The graph requires restore assets from the same variant's external state. NBGV supplies the effective version inputs for each build and the recipe's direct
 version projection. Each recipe contributes its scripts and explicit assets,
 including the Entra Windows README, notices, profile and shared licenses,
 ImageOcclusionEditor's installer and editor inputs, and the portable recipes'

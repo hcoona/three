@@ -311,7 +311,7 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                   <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
                 </PropertyGroup></Project>
                 """);
-            await source.SetAsync(app, """
+            const string application = """
                 <Project Sdk="Microsoft.NET.Sdk">
                   <PropertyGroup>
                     <TargetFramework>net10.0</TargetFramework>
@@ -325,7 +325,8 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                     <None Include="../outside/published.md" CopyToPublishDirectory="Always" />
                   </ItemGroup>
                 </Project>
-                """);
+                """;
+            await source.SetAsync(app, application);
             await source.SetAsync(producer, """
                 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
                     <TargetFramework>net10.0</TargetFramework>
@@ -355,6 +356,11 @@ public sealed class DotNetGraphTaskTests(TestContext context)
             Assert.Contains(producer, result.Nodes.Select(node => node.Project));
             Assert.IsTrue(result.Inputs.Any(input => input.Path == packageInput &&
                 input.Native.Role == "AdditionalFiles"));
+            string[] configuration = result.Inputs.Where(input =>
+                    input.Native.Role == "RestoreConfiguration")
+                .Select(input => input.Native.Path).Distinct(StringComparer.Ordinal).ToArray();
+            Assert.AreEqual(Path.Combine(source.Directory, "nuget.config"),
+                Assert.ContainsSingle(configuration));
             Assert.IsTrue(result.Inputs.Any(input =>
                 input.Path == published && input.Native.Copied));
             Assert.IsTrue(result.Inputs.Any(input => input.Path == "product/inert.md" &&
@@ -363,6 +369,30 @@ public sealed class DotNetGraphTaskTests(TestContext context)
             Assert.IsFalse(File.Exists(Path.Combine(source.Directory,
                 "outside/obj/project.assets.json")));
 
+            if (!OperatingSystem.IsWindows())
+            {
+                InvalidDataException linked = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                    () => ReadAsync("linked-output", LinkOutputAsync));
+                Assert.Contains("ReleaseRestoreOutput", linked.Message);
+                Assert.Contains("crosses a link", linked.Message);
+                Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+            }
+
+            await source.SetAsync(app, application.Replace("<UseAppHost>false</UseAppHost>",
+                """
+                <UseAppHost>false</UseAppHost>
+                <RestoreOutputPath Condition="'$(Configuration)' == 'Release'">
+                  $(MSBuildProjectDirectory)/obj
+                </RestoreOutputPath>
+                """, StringComparison.Ordinal));
+            string redirected = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", redirected);
+            InvalidDataException escaped = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                () => ReadAsync("overridden-output"));
+            Assert.Contains("ReleaseRestoreOutput", escaped.Message);
+            Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+
+            await source.GitAsync("reset", "--hard", revision);
             await source.GitAsync("rm", releaseLock);
             string missing = await source.CommitAsync(revision);
             await source.GitAsync("reset", "--hard", missing);
@@ -386,7 +416,22 @@ public sealed class DotNetGraphTaskTests(TestContext context)
             Assert.IsTrue(result.Succeeded, result.Stdout + result.Stderr);
         }
 
-        async Task<DotNetEndpointFacts> ReadAsync(string name)
+        async Task<NativeCommandResult> LinkOutputAsync(NativeCommand command,
+            CancellationToken cancellation)
+        {
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(command, cancellation);
+            if (result.Succeeded && command.Arguments.Contains("-target:GenerateRestoreGraphFile"))
+            {
+                string artifacts = command.Environment!["ArtifactsPath"]!;
+                string output = Path.Combine(artifacts, "obj", "app");
+                Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                Directory.CreateSymbolicLink(output, Path.Combine(source.Directory, "product/obj"));
+            }
+            return result;
+        }
+
+        async Task<DotNetEndpointFacts> ReadAsync(string name,
+            Func<NativeCommand, CancellationToken, Task<NativeCommandResult>>? query = null)
         {
             GitMaterialization checkout = await GitMaterialization.BindHeadAsync(source.Directory,
                 token);
@@ -394,8 +439,9 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                 Path.Combine(scratch, name + ".proj"),
                 Path.Combine(scratch, name + ".request.json"),
                 Path.Combine(scratch, name + ".response.json"), 60);
-            return await new DotNetRepositoryReader(checkout, files, entryProject: app,
-                release: new("win-x64", null)).ReadEndpointAsync(token);
+            return await new DotNetRepositoryReader(checkout, files, query, entryProject: app,
+                release: new("win-x64", null, RestoreConfigFile: "nuget.config"))
+                .ReadEndpointAsync(token);
         }
     }
 
