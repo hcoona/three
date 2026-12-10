@@ -97,6 +97,27 @@ bindings:
       namespace: src/private/app/workflow-delivery,
       path: 'src/private/app/workflow-delivery/docs/design/models/*.cfg',
     }
+  # The Worker projects share one TLA+ module search directory.
+  - {
+      id: r2-oidc-broker-exchange-models,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/Exchange*.tla',
+    }
+  - {
+      id: r2-oidc-broker-contract-models,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/Broker*.tla',
+    }
+  - {
+      id: r2-oidc-broker-model-configs,
+      namespace: src/private/app/r2-oidc-broker,
+      path: 'src/private/app/r2-oidc-broker/docs/models/*.cfg',
+    }
+  - {
+      id: cloudflare-worker-deployer-model-configs,
+      namespace: src/private/app/cloudflare-worker-deployer,
+      path: 'src/private/app/cloudflare-worker-deployer/docs/models/*.cfg',
+    }
   - {
       id: dev-credential-bridge-models,
       namespace: src/public/app/dev-credential-bridge,
