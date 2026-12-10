@@ -7,7 +7,6 @@ const JWKS = new URL('https://token.actions.githubusercontent.com/.well-known/jw
 const MODULE = 'broker-v1.mjs';
 const PROVIDER_TIMEOUT_MS = 60_000;
 const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
-const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?(?![\s\S])/;
 
 class DependencyUnavailable extends Error {}
 
@@ -126,8 +125,7 @@ function parseBundle(body) {
     typeof body.sourceRevision !== 'string' ||
     !REVISION.test(body.sourceRevision) ||
     typeof body.bundle !== 'string' ||
-    body.bundle.length < 4 ||
-    !BASE64.test(body.bundle)
+    body.bundle.length < 4
   ) {
     return null;
   }
@@ -199,6 +197,7 @@ function brokerMetadata(env) {
       typeof profile !== 'object' ||
       Array.isArray(profile) ||
       Object.hasOwn(profile, 'main_module') ||
+      Object.hasOwn(profile, 'modules') ||
       typeof profile.compatibility_date !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(profile.compatibility_date)
     ) {
@@ -241,19 +240,20 @@ function deploymentConflicts(deployment, version) {
   );
 }
 
-async function deploy(fetchImpl, env, metadata, bytes, revision) {
+async function deploy(fetchImpl, env, metadata, bundle, revision) {
   const root = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/${BROKER}`;
+  const versions = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/workers/${BROKER}/versions`;
   const headers = { authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}` };
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  form.append(MODULE, new Blob([bytes], { type: 'application/javascript+module' }), MODULE);
 
   let uploaded;
   try {
-    uploaded = await readJson(fetchImpl, `${root}/versions?bindings_inherit=strict`, {
+    uploaded = await readJson(fetchImpl, `${versions}?deploy=false`, {
       method: 'POST',
-      headers,
-      body: form,
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...metadata,
+        modules: [{ name: MODULE, content_type: 'application/javascript+module', content_base64: bundle }],
+      }),
     });
   } catch {
     return unavailable();
@@ -362,7 +362,7 @@ export function createDeployer({ fetch: fetchImpl = globalThis.fetch, verifyToke
       } catch {
         return unavailable();
       }
-      return deploy(fetchImpl, env, metadata, bytes, body.sourceRevision);
+      return deploy(fetchImpl, env, metadata, body.bundle, body.sourceRevision);
     },
   };
 }

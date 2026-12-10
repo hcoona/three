@@ -70,15 +70,15 @@ bindings. The Deployer-held `CLOUDFLARE_API_TOKEN` is a secret scoped to the
 Broker with the Individual Workers Editor role. The Deployer takes these
 additional server-side values.
 
-| Binding                                   | Purpose                                                                                                                                              |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_ACCOUNT_ID`                   | The 32-character Cloudflare account ID containing the Broker.                                                                                        |
-| `GITHUB_OWNER`, `GITHUB_REPO`             | The trusted public repository owner and name used for artifact metadata lookup.                                                                      |
-| `GITHUB_OWNER_ID`, `GITHUB_REPOSITORY_ID` | The corresponding GitHub numeric identifiers, represented as strings.                                                                                |
-| `GITHUB_WORKFLOW_REF`                     | Exact deployment workflow ref, such as `hcoona/three/.github/workflows/r2-oidc-broker-deploy.yml@refs/heads/main`.                                   |
-| `GITHUB_SUBJECT`                          | Exact GitHub OIDC subject for the protected `r2-oidc-broker-deploy` Environment, using the repository's configured subject format.                   |
-| `BROKER_PROFILE_REVISION`                 | Administrator-managed, non-secret revision of the Broker's deployment profile.                                                                       |
-| `BROKER_CONFIG_JSON`                      | Approved Cloudflare upload metadata as a JSON object, including `compatibility_date`. The Deployer supplies the module name and fixed Broker target. |
+| Binding                                   | Purpose                                                                                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_ACCOUNT_ID`                   | The 32-character Cloudflare account ID containing the Broker.                                                                                         |
+| `GITHUB_OWNER`, `GITHUB_REPO`             | The trusted public repository owner and name used for artifact metadata lookup.                                                                       |
+| `GITHUB_OWNER_ID`, `GITHUB_REPOSITORY_ID` | The corresponding GitHub numeric identifiers, represented as strings.                                                                                 |
+| `GITHUB_WORKFLOW_REF`                     | Exact deployment workflow ref, such as `hcoona/three/.github/workflows/r2-oidc-broker-deploy.yml@refs/heads/main`.                                    |
+| `GITHUB_SUBJECT`                          | Exact GitHub OIDC subject for the protected `r2-oidc-broker-deploy` Environment, using the repository's configured subject format.                    |
+| `BROKER_PROFILE_REVISION`                 | Administrator-managed, non-secret revision of the Broker's deployment profile.                                                                        |
+| `BROKER_CONFIG_JSON`                      | Approved Cloudflare version configuration as a JSON object, including `compatibility_date`. The Deployer supplies the module and fixed Broker target. |
 
 Configure `CLOUDFLARE_WORKER_DEPLOYER_URL` as the HTTPS origin in the protected
 GitHub Environment. Configure its required reviewers and branch restriction in
@@ -96,8 +96,8 @@ Deployer computes it from its own settings before looking up the run artifact.
 A candidate prepared for another profile is rejected before upload. Update
 the fingerprint and start a fresh run when the profile changes. The fingerprint
 is visible in artifact metadata; keep secret values in inherited bindings
-instead of the metadata profile. Cloudflare resolves inherited bindings from
-the most recently uploaded version, so the fingerprint does not detect
+instead of the metadata profile. By default, Cloudflare resolves inherited
+bindings from the most recently uploaded version, so the fingerprint does not detect
 independent changes to their values. The trusted administrator advances
 `BROKER_PROFILE_REVISION` for a material change to a bound resource or its
 authority; an equivalent secret rotation need not change it. This coordination
@@ -109,13 +109,17 @@ calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
 provisioning and hosted verification require the separate authorization stated
 in the Delivery Wave.
 
-The version upload uses Cloudflare's [multipart Version Upload API][upload-api],
-followed by its [deployment API][deploy-api]. The upload endpoint is documented
-as deprecated. Local substitutes check the request and response shape; real
-provider behavior remains to be verified during the hosted stage.
+The Deployer uses Cloudflare's [Create Worker Version API][upload-api] with
+`deploy=false`, followed by its [deployment API][deploy-api]. The first call
+maps to `BrokerInterface.Upload`; only the second can activate the returned
+version. Cloudflare documents that the Version API rejects an
+[unresolvable inherited binding][inherit-errors]. Local substitutes check the
+request and response shape; real provider behavior remains to be verified
+during the hosted stage.
 
-[upload-api]: https://developers.cloudflare.com/api/workers/legacy/scripts/versions/methods/create/
+[upload-api]: https://developers.cloudflare.com/api/workers/versions/methods/create/
 [deploy-api]: https://developers.cloudflare.com/api/workers/deployments/methods/create/
+[inherit-errors]: https://developers.cloudflare.com/workers/observability/errors/#inherit-binding-errors-10057
 
 ## Refinement tree
 

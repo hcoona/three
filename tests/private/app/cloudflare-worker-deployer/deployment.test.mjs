@@ -227,15 +227,18 @@ test('an approved candidate yields its own confirmed single-version deployment r
   assert.equal(upload.method, 'POST');
   assert.equal(
     upload.url.pathname,
-    `/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/scripts/three-r2-oidc-broker/versions`,
+    `/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/workers/three-r2-oidc-broker/versions`,
   );
-  assert.equal(upload.url.searchParams.get('bindings_inherit'), 'strict');
+  assert.equal(upload.url.searchParams.get('deploy'), 'false');
   assert.equal(new Headers(upload.init.headers).get('authorization'), 'Bearer fake-cloudflare-token');
-  const form = upload.init.body;
-  const metadata = JSON.parse(await form.get('metadata').text());
+  assert.equal(new Headers(upload.init.headers).get('content-type'), 'application/json');
+  const metadata = JSON.parse(upload.init.body);
   assert.equal(metadata.main_module, 'broker-v1.mjs');
   assert.equal(metadata.compatibility_date, '2025-01-01');
-  assert.equal(await form.get('broker-v1.mjs').text(), candidate);
+  assert.deepEqual(metadata.modules, [
+    { name: 'broker-v1.mjs', content_type: 'application/javascript+module', content_base64: bundle },
+  ]);
+  assert.equal(Buffer.from(metadata.modules[0].content_base64, 'base64').toString('utf8'), candidate);
 
   const activation = cloudflare[1];
   assert.equal(activation.method, 'POST');
@@ -407,6 +410,16 @@ for (const [name, body] of [
   });
 }
 
+test('rejects a large malformed base64 bundle without throwing or contacting providers', async () => {
+  const h = harness();
+  const response = await h.worker.fetch(
+    request({ sourceRevision: revision, bundle: `${'A'.repeat(8_000_000)}!` }),
+    env,
+  );
+  await expectResult(response, 400, { code: 'invalid_request' });
+  assert.equal(h.calls.length, 0);
+});
+
 for (const [name, records, total] of [
   ['missing candidate', [], 0],
   ['expired candidate', [artifact({ expired: true })], 1],
@@ -542,7 +555,7 @@ test('admits a candidate bound to the new account and profile revision', async (
   );
   assert.equal(
     h.cloudflareCalls()[0].url.pathname,
-    `/client/v4/accounts/${accountId}/workers/scripts/three-r2-oidc-broker/versions`,
+    `/client/v4/accounts/${accountId}/workers/workers/three-r2-oidc-broker/versions`,
   );
 });
 
@@ -564,11 +577,10 @@ test('admits the same candidate when its artifact is bound to the new Broker con
   const response = await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: changed });
   await expectResult(response, 200, { sourceRevision: revision, workerVersionId: versionId, deploymentId });
   assert.equal(h.calls[0].url.searchParams.get('name'), artifactName(changed));
-  const upload = h.cloudflareCalls()[0].init.body;
-  const metadata = JSON.parse(await upload.get('metadata').text());
+  const metadata = JSON.parse(h.cloudflareCalls()[0].init.body);
   assert.equal(metadata.compatibility_date, '2025-02-01');
   assert.equal(metadata.main_module, 'broker-v1.mjs');
-  assert.equal(await upload.get('broker-v1.mjs').text(), candidate);
+  assert.equal(Buffer.from(metadata.modules[0].content_base64, 'base64').toString('utf8'), candidate);
 });
 
 test('rejects an absent artifact for the current Broker configuration before uploading', async () => {
@@ -608,6 +620,7 @@ for (const [name, configuration] of [
   ['invalid JSON', '{'],
   ['missing compatibility date', '{}'],
   ['caller-selected main module', JSON.stringify({ compatibility_date: '2025-01-01', main_module: 'other.mjs' })],
+  ['caller-selected modules', JSON.stringify({ compatibility_date: '2025-01-01', modules: [] })],
 ]) {
   test(`returns 503 for ${name} in the fixed Broker configuration`, async () => {
     const h = harness();
@@ -624,6 +637,23 @@ test('returns 503 when upload fails before any activation can be submitted', asy
     h.cloudflareCalls().map((call) => call.url.pathname.split('/').at(-1)),
     ['versions'],
   );
+});
+
+test('an unresolved inherited binding prevents activation', async () => {
+  const configuration = JSON.stringify({
+    compatibility_date: '2025-01-01',
+    bindings: [{ name: 'BROKER_SECRET', type: 'inherit' }],
+  });
+  const h = harness({
+    githubResponse: json({ total_count: 1, artifacts: [artifact({ name: artifactName(configuration) })] }),
+    uploadResponse: json({ success: false, errors: [{ code: 10057 }] }, 400),
+  });
+  await expectResult(await h.worker.fetch(request(), { ...env, BROKER_CONFIG_JSON: configuration }), 503, {
+    code: 'dependency_unavailable',
+  });
+  const calls = h.cloudflareCalls();
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(calls[0].init.body).bindings, [{ name: 'BROKER_SECRET', type: 'inherit' }]);
 });
 
 test('a stalled upload response body reaches its deadline before activation', async () => {
