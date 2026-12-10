@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WorkflowDelivery.CI;
+using WorkflowDelivery.CI.Callers;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
 using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
@@ -12,6 +13,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
 {
     // Transferred-projection rows read one committed repository and one detached receiver
     // worktree created here; each row still owns fresh scratch for every native effect.
+    private const string RetainedProject = "retained/retained.csproj";
     private static GitFixture? shared;
     private static string sharedCandidate = "";
     private static string sharedReceiver = "";
@@ -22,6 +24,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         GitFixture repo = await GitFixture.CreateAsync(classContext.CancellationToken);
         try
         {
+            await repo.SetAsync(RetainedProject, "<Project />");
             sharedCandidate = await DotNetPackageFixture.CommitAsync(repo);
             // A sibling of the repository is removed with the fixture's temporary root.
             sharedReceiver = Path.Combine(Path.GetDirectoryName(repo.Directory)!, "receiver");
@@ -39,7 +42,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
 
     private static DotNetExecutionFixture RetainedFixture() =>
         new(shared!, DotNetExecutionFixture.CreatePlan(shared!.Directory, sharedCandidate, "MTP",
-            project: DotNetPackageFixture.Project), ownsRepository: false);
+            project: RetainedProject), ownsRepository: false);
 
     [TestMethod]
     public async Task TransferredPackageControlQualifies()
@@ -91,7 +94,8 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
             Path.Combine(fixture.Scratch, "received-run")).FullName;
         DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(transferred,
             new(receiver, execution, 60), null, null, context.CancellationToken,
-            fixture.ExecuteAsync);
+            (command, token) => IsProducerRestore(command, receiver)
+                ? SuccessfulRestore() : fixture.ExecuteAsync(command, token));
         if (alterProjection is not null)
             Assert.AreEqual(receiver, Assert.ContainsSingle(fixture.Commands).Directory);
         Assert.AreEqual(original, JsonSerializer.Serialize(transferred,
@@ -126,11 +130,170 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
     }
 
     [TestMethod]
+    [Timeout(360000, CooperativeCancellation = true)]
+    public async Task NativeRestoreIsolatesUnavailablePackagesAndKeepsFrameworkAndRidAssets()
+    {
+        CancellationToken token = context.CancellationToken;
+        using var repo = await GitFixture.CreateAsync(token);
+        const string healthy = "ok/Selected.csproj";
+        const string broken = "bad/Selected.csproj";
+        const string dependency = "dep/Dependency.csproj";
+        const string unavailable = "missing/Unavailable.csproj";
+        const string rid = "win-x64";
+        string primary = DotNetNativeFixture.PrimaryFramework;
+        string secondary = DotNetNativeFixture.SecondaryFramework;
+        await repo.SetAsync("global.json", DotNetNativeFixture.SdkSelection);
+        await repo.SetAsync(".config/dotnet-tools.json",
+            """{"version":1,"isRoot":true,"tools":{}}""");
+        await repo.SetAsync("nuget.config", """
+            <configuration>
+              <packageSources><clear /><add key="fixture" value="feed" /></packageSources>
+            </configuration>
+            """);
+        await repo.SetAsync("Directory.Build.props", """
+            <Project><PropertyGroup>
+              <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+              <NuGetAudit>true</NuGetAudit>
+              <WarningsAsErrors>NU1903</WarningsAsErrors>
+            </PropertyGroup></Project>
+            """);
+        await repo.SetAsync("Directory.Packages.props", """
+            <Project>
+              <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+              </PropertyGroup>
+              <ItemGroup><PackageVersion Include="WorkflowFixture.Unavailable" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """);
+        await repo.SetAsync(healthy, Project(dependency, rid));
+        await repo.SetAsync(broken, Project(unavailable));
+        await repo.SetAsync(dependency, Project());
+        await repo.SetAsync(unavailable, Project().Replace("</Project>", """
+            <ItemGroup><PackageReference Include="WorkflowFixture.Unavailable" /></ItemGroup>
+            </Project>
+            """, StringComparison.Ordinal));
+        await repo.SetAsync("dep/Answer.cs",
+            "public static class Answer { public const int N = 42; }");
+        await repo.SetAsync("ok/UsesAnswer.cs",
+            "public class UsesAnswer { public int N => Answer.N; }");
+
+        string initial = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", initial);
+        Directory.CreateDirectory(Path.Combine(repo.Directory, "feed"));
+        // Seed and commit the healthy lock files, then remove every preparation artifact.
+        var setup = await NativeProcess.ExecuteAsync(new("dotnet", repo.Directory,
+            ["restore", healthy, "--use-lock-file", "-property:Configuration=Debug",
+                "-property:ContinuousIntegrationBuild=true"], 90), token);
+        DotNetNativeFixture.RequireSuccess(setup, "Fixture lock preparation");
+        foreach (string directory in new[] { "ok", "dep" })
+        {
+            string path = Path.Combine(repo.Directory, directory);
+            await repo.SetAsync(directory + "/packages.lock.json",
+                await File.ReadAllTextAsync(Path.Combine(path, "packages.lock.json"), token));
+            Directory.Delete(Path.Combine(path, "obj"), recursive: true);
+        }
+        string candidate = await repo.CommitAsync(initial);
+        await repo.GitAsync("reset", "--hard", candidate);
+        using var files = new CiCallerState();
+        string transfer = files.Transfer();
+        string receiptFile = DotNetCiCaller.GroupReceiptFile(DotNetTools.None);
+        CiPlan selected = Plan(healthy, rid);
+        CiOutcome outcome = await ExecuteAsync(selected, "selected");
+        Assert.IsTrue(outcome.Satisfied);
+        DotNetGroupRunResult result = files.Read("selected/result.json",
+            TransferJson.Default.DotNetGroupRunResult);
+        Assert.HasCount(2, result.Retained.Outputs);
+        CiGroupReceipt receipt = files.Read("selected/" + receiptFile,
+            TransferJson.Default.CiGroupReceipt);
+        Assert.AreEqual(candidate, receipt.Candidate);
+        Assert.AreEqual(JsonSerializer.Serialize(selected, TransferJson.Default.CiPlan),
+            JsonSerializer.Serialize(receipt.OriginalPlan, TransferJson.Default.CiPlan));
+        CollectionAssert.AreEqual(selected.Checks.Select(check => check.Work.Key).ToArray(),
+            receipt.Results.Select(check => check.Key).ToArray());
+        Assert.IsFalse(Directory.Exists(Path.Combine(repo.Directory, "missing", "obj")));
+        using JsonDocument assets = JsonDocument.Parse(await File.ReadAllTextAsync(
+            Path.Combine(repo.Directory, "ok", "obj", "project.assets.json"), token));
+        JsonElement targets = assets.RootElement.GetProperty("targets");
+        Assert.IsTrue(targets.TryGetProperty(primary + "/" + rid, out _));
+        Assert.IsTrue(targets.TryGetProperty(secondary + "/" + rid, out _));
+        JsonElement restore = assets.RootElement.GetProperty("project").GetProperty("restore");
+        Assert.AreEqual("true", restore.GetProperty("restoreAuditProperties")
+            .GetProperty("enableAudit").GetString());
+        Assert.IsTrue(restore.GetProperty("configFilePaths").EnumerateArray().Any(config =>
+            Path.GetFileName(config.GetString()) == "nuget.config"));
+
+        Assert.IsTrue(restore.GetProperty("restoreLockProperties")
+            .GetProperty("restoreLockedMode").GetBoolean());
+        Assert.Contains("NU1903", restore.GetProperty("warningProperties")
+            .GetProperty("warnAsError").EnumerateArray().Select(value => value.GetString()));
+        InvalidDataException failure = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+            () => ExecuteAsync(Plan(broken, ""), "rejected"));
+        Assert.Contains("NU1101", failure.Message);
+        Assert.Contains("WorkflowFixture.Unavailable", failure.Message);
+        Assert.IsFalse(Directory.Exists(files.At("rejected/execution/retained")));
+        Assert.IsFalse(File.Exists(files.At("rejected/" + receiptFile)));
+        Assert.Contains("NU1101", await File.ReadAllTextAsync(
+            files.At("rejected/execution/restore-1.log"), token));
+        CiOutcome empty = await ExecuteAsync(selected with { Checks = [] }, "empty");
+        Assert.IsTrue(empty.Satisfied);
+        Assert.IsEmpty(files.Read("empty/" + receiptFile,
+            TransferJson.Default.CiGroupReceipt).Results);
+
+        Task<CiOutcome> ExecuteAsync(CiPlan plan, string output)
+        {
+            files.WriteDotNetPlan(plan);
+            return DotNetCiCaller.ExecuteAsync(repo.Directory, transfer, files.At(output),
+                candidate, candidate, DotNetTools.None, token);
+        }
+
+        string Project(string? reference = null, string runtime = "") => $$"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFrameworks>{{primary}};{{secondary}}</TargetFrameworks>
+                <RuntimeIdentifier>{{runtime}}</RuntimeIdentifier>
+                <UseAppHost>false</UseAppHost>
+                <SelfContained>false</SelfContained>
+              </PropertyGroup>
+              <ItemGroup Condition="'{{reference ?? ""}}' != ''">
+                <ProjectReference Include="../{{reference}}" />
+              </ItemGroup>
+            </Project>
+            """;
+
+        CiPlan Plan(string entry, string runtime)
+        {
+            CiPlan first = DotNetExecutionFixture.CreatePlan(repo.Directory, candidate, "None",
+                DotNetNativeFixture.Globals(primary, appHost: false), entry, runtime);
+            CiPlan second = DotNetExecutionFixture.CreatePlan(repo.Directory, candidate, "None",
+                DotNetNativeFixture.Globals(secondary, appHost: false), entry, runtime);
+            return first with { Checks = [.. first.Checks, .. second.Checks] };
+        }
+    }
+
+    [TestMethod]
+    [Timeout(360000, CooperativeCancellation = true)]
+    public async Task NativeRestoreFeedsSelectedBuildAndTest()
+    {
+        CancellationToken token = context.CancellationToken;
+        using var fixture = await DotNetNativeFixture.CreateAsync("MTP", token);
+        foreach (string directory in new[] { "tests", "library", "analyzer" })
+            Directory.Delete(Path.Combine(fixture.Root, directory, "obj"), recursive: true);
+        CiPlan plan = DotNetExecutionFixture.CreatePlan(fixture.Root, fixture.Candidate, "MTP",
+            DotNetNativeFixture.Globals(), DotNetNativeFixture.Project);
+        DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(plan,
+            new(fixture.Root, fixture.RunScratch, 150), token);
+        Assert.IsTrue(result.Outcome.Satisfied, string.Join(Environment.NewLine,
+            result.Retained.Failures.Select(failure => failure.Error)));
+        Assert.HasCount(2, result.Retained.Outputs);
+        Assert.AreEqual("Success", Assert.ContainsSingle(result.Retained.Tests).Test);
+    }
+
+    [TestMethod]
     public async Task InvalidSelectedContractFailsBeforeEffects()
     {
         using var fixture = PackageFixture();
         CiPlan retained = DotNetExecutionFixture.CreatePlan(fixture.Repo.Directory,
-            fixture.Candidate, "None", project: DotNetPackageFixture.Project);
+            fixture.Candidate, "None", project: RetainedProject);
         PlannedCheck broken = fixture.Plan.Checks[0] with
         { Work = fixture.Plan.Checks[0].Work with { Dimensions = [] } };
         CiPlan original = fixture.Plan with
@@ -145,7 +308,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
     {
         using var fixture = PackageFixture();
         CiPlan retained = DotNetExecutionFixture.CreatePlan(fixture.Repo.Directory,
-            fixture.Candidate, "MTP", project: DotNetPackageFixture.Project);
+            fixture.Candidate, "MTP", project: RetainedProject);
         PlannedCheck[] node = [.. retained.Checks.Select(check => check with
         {
             Work = check.Work with
@@ -168,7 +331,8 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         using var fixture = RetainedFixture();
         CiPlan original = fixture.Plan with { Checks = [] };
         DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(original,
-            fixture.Request, context.CancellationToken);
+            fixture.Request, null, null, context.CancellationToken,
+            (_, _) => throw new AssertFailedException("Empty plan reached native work."));
         Assert.IsTrue(result.Outcome.Satisfied);
         Assert.AreEqual(original.Comparison, result.Outcome.Comparison);
         Assert.AreEqual(original.Candidate, result.Outcome.Candidate);
@@ -217,7 +381,14 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         DotNetExecutionFixture retained, DotNetPackageFixture packages, CancellationToken token) =>
         DotNetGroupExecution.RunAsync(plan, packages.Request, null, null, token,
             (command, cancellation) =>
+                IsProducerRestore(command, packages.Repo.Directory) ? SuccessfulRestore() :
                 command.Arguments[^1] is "-target:BuildSelected" or "-target:TestSelected"
                     ? retained.ExecuteAsync(command, cancellation)
                     : packages.ExecuteAsync(command, cancellation));
+
+    private static bool IsProducerRestore(NativeCommand command, string root) =>
+        command.Arguments[0] == "restore" && command.Directory == root;
+
+    private static Task<NativeCommandResult> SuccessfulRestore() =>
+        Task.FromResult(new NativeCommandResult(NativeTermination.Exited, 0, "", "", 0, null));
 }

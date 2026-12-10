@@ -45,10 +45,7 @@ internal static class DotNetExecution
             throw new InvalidDataException("Native .NET execution requires its exact candidate.");
         GitRevision revision = (await GitMaterialization.ReuseOrBindAsync(bound, checkout,
             plan.Candidate, token)).Revision;
-        foreach (CheckKey key in nodes.Keys)
-            if (!revision.Entries.Any(entry => entry.Path == key.Target &&
-                    entry.ObjectType == "blob" && entry.Mode is "100644" or "100755"))
-                throw new InvalidDataException("Selected native project is not committed source.");
+        RequireCommittedProjects(nodes.Keys, revision);
         var results = new Dictionary<CheckKey, CheckResult>();
         var outputs = new List<DotNetNativeOutput>();
         var failures = new List<DotNetCheckFailure>();
@@ -342,6 +339,15 @@ internal static class DotNetExecution
                 throw new InvalidDataException("Incomplete selected native identity obligations.");
         }
         return nodes;
+    }
+
+    internal static void RequireCommittedProjects(IEnumerable<CheckKey> keys, GitRevision revision)
+    {
+        var committed = revision.Entries.Where(entry =>
+            entry.ObjectType == "blob" && entry.Mode is "100644" or "100755")
+            .Select(entry => entry.Path).ToHashSet(StringComparer.Ordinal);
+        if (keys.Any(key => !committed.Contains(key.Target)))
+            throw new InvalidDataException("Selected native project is not committed source.");
     }
 
     private static string RegularOutput(string path)

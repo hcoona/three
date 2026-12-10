@@ -334,6 +334,24 @@ applicability. Failed/missing/cancelled planning cannot become a successful skip
 Successful empty work remains valid; required CI composition still accounts for
 the planning owner and .NET execution/result check.
 
+A Windows group validates the transferred plan, group assignment and committed
+entry points before restoring. It restores the committed local tool manifest
+for nonempty groups and uses the group's validated tool environment for native
+restore and execution. Empty groups emit a receipt without restoring.
+
+The Windows executor restores the selected retained build/test projects and
+package producers in locked mode with their native Debug and CI properties.
+It leaves framework selection to each outer project so NuGet generates one
+assets file for all declared frameworks, including the project's RID settings.
+Equivalent restore properties share one restore; competing properties for a
+single entry fail the group. Native NuGet configuration, central package
+versions, auditing and project references apply. References and unselected
+frameworks of a selected multi-target project can therefore broaden its
+restore. Package consumers still restore in their isolated probe. A restore
+failure stops the group before build or pack and the required join cannot
+qualify the plan. Native restore output is retained in the group artifacts.
+The comparison endpoint restores serve discovery separately.
+
 Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project
 with a platform-neutral framework and shared native inputs. The supported
 Linux test variant has an empty RID and no versioned external tool declarations.

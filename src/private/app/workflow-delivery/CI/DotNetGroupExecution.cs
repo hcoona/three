@@ -1,3 +1,4 @@
+using System.Globalization;
 using WorkflowDelivery.Repository;
 using WorkflowDelivery.Platform;
 
@@ -46,32 +47,46 @@ internal static class DotNetGroupExecution
         GitMaterialization materialization = await GitMaterialization.BindAsync(checkout,
             plan.Candidate, token);
         // Reuse each executor's complete contract validation before either product partition.
-        DotNetExecution.ReadChecks(nativePlan, checkout);
-        await DotNetPackageExecution.ReadChecksAsync(packagePlan, materialization, token);
+        var nativeNodes = DotNetExecution.ReadChecks(nativePlan, checkout);
+        DotNetExecution.RequireCommittedProjects(nativeNodes.Keys, materialization.Revision);
+        var packageNodes = await DotNetPackageExecution.ReadChecksAsync(packagePlan,
+            materialization, token);
         execute ??= NativeProcess.ExecuteAsync;
         Func<NativeCommand, CancellationToken, Task<NativeCommandResult>> scoped = execute;
-        if (nativeGroup?.Runner == DotNetChecks.LinuxRunner)
+        int restoreIndex = 0;
+        if (nativeGroup is not null)
         {
-            if (!OperatingSystem.IsLinux())
+            bool linux = nativeGroup.Runner == DotNetChecks.LinuxRunner;
+            if (linux && !OperatingSystem.IsLinux())
                 throw new InvalidDataException("The .NET group requires its planned Linux runner.");
-            foreach (string project in nativePlan.Checks.Select(item => item.Work.Key.Target)
-                .Distinct(StringComparer.Ordinal))
+            DotNetNodeIdentity[] restoreEntries = linux
+                ? nativeNodes.Values.Select(node => node.Identity)
+                    .DistinctBy(identity => identity.Project,
+                        StringComparer.FromComparison(OwnedPath.Comparison)).ToArray()
+                : WindowsRestoreEntries(nativeNodes.Values.Concat(
+                    packageNodes.Values.Select(package => package.Node)));
+            if (!linux)
             {
-                var restore = new NativeCommand("dotnet", checkout,
-                    ["restore", project, "--locked-mode", "-property:Configuration=Debug",
-                        "-property:ContinuousIntegrationBuild=true"], request.DeadlineSeconds);
-                NativeCommandResult result = await execute(restore, token);
-                if (!result.Succeeded)
-                    throw new InvalidDataException("Locked Linux restore failed for " + project +
-                        ": " + NativeDiagnostic.Describe(result, includeStdout: true));
+                string path = await DotNetToolEnvironment.PathAsync(nativeGroup.Tools, checkout,
+                    Environment.GetEnvironmentVariable("PATH"),
+                    Environment.GetEnvironmentVariable("PATHEXT"), execute, token);
+                scoped = DotNetToolEnvironment.Scoped(path, execute);
             }
-        }
-        else
-        {
-            string path = await DotNetToolEnvironment.PathAsync(nativeGroup?.Tools ?? [], checkout,
-                Environment.GetEnvironmentVariable("PATH"),
-                Environment.GetEnvironmentVariable("PATHEXT"), execute, token);
-            scoped = DotNetToolEnvironment.Scoped(path, execute);
+
+            const string manifest = ".config/dotnet-tools.json";
+            if (materialization.Revision.Entries.Any(entry => entry.Path == manifest &&
+                    entry.ObjectType == "blob" && entry.Mode is "100644" or "100755"))
+                await RestoreAsync(["tool", "restore", "--tool-manifest", manifest],
+                    "Local .NET tool restore");
+            foreach (DotNetNodeIdentity entry in restoreEntries)
+            {
+                string project = Path.GetRelativePath(checkout, entry.Project);
+                string[] arguments = linux
+                    ? ["restore", project, "--locked-mode", "-property:Configuration=Debug",
+                        "-property:ContinuousIntegrationBuild=true"]
+                    : ["restore", entry.Project, .. DotNetChecks.Properties(entry.Globals)];
+                await RestoreAsync(arguments, "Locked .NET restore for " + project);
+            }
         }
         retained ??= (partition, partitionRequest, cancellation) =>
             DotNetExecution.RunAsync(partition, partitionRequest, scoped, cancellation,
@@ -101,5 +116,40 @@ internal static class DotNetGroupExecution
         if (native.Candidate != plan.Candidate || package.Candidate != plan.Candidate)
             throw new InvalidDataException("Native group result has a different candidate.");
         return new(plan.Candidate, results, native, package, outcome);
+
+        async Task RestoreAsync(string[] arguments, string operation)
+        {
+            token.ThrowIfCancellationRequested();
+            var command = new NativeCommand("dotnet", checkout, arguments, request.DeadlineSeconds);
+            NativeCommandResult result = await scoped(command, token);
+            token.ThrowIfCancellationRequested();
+            string log = Path.Combine(scratch,
+                "restore-" + (restoreIndex++).ToString(CultureInfo.InvariantCulture) + ".log");
+            await File.WriteAllLinesAsync(log, [operation, result.Stdout, result.Stderr], token);
+            if (!result.Succeeded)
+                throw new InvalidDataException(operation + " failed: " +
+                    NativeDiagnostic.Describe(result, includeStdout: true));
+        }
+    }
+
+    private static DotNetNodeIdentity[] WindowsRestoreEntries(IEnumerable<DotNetGraphNode> nodes)
+    {
+        var entries = new Dictionary<string, (DotNetNodeIdentity Identity, string Globals)>(
+            StringComparer.FromComparison(OwnedPath.Comparison));
+        foreach (DotNetGraphNode node in nodes)
+        {
+            // Restore through the outer project so all native frameworks share one assets
+            // file. Keep the other semantic globals, including an explicit RID, if supplied.
+            var globals = new Dictionary<string, string>(node.Identity.Globals,
+                StringComparer.OrdinalIgnoreCase);
+            globals.Remove("TargetFramework");
+            var identity = new DotNetNodeIdentity(node.Identity.Project, globals);
+            (string project, string key) = DotNetRepositoryReader.Key(identity);
+            if (entries.TryGetValue(project, out var previous) && previous.Globals != key)
+                throw new InvalidDataException(
+                    "Conflicting selected .NET restore properties for " + project);
+            entries.TryAdd(project, (identity, key));
+        }
+        return entries.Values.Select(entry => entry.Identity).ToArray();
     }
 }

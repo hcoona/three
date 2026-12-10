@@ -549,13 +549,6 @@ jobs:
           TESTINGPLATFORM_DIAGNOSTIC_OUTPUT_DIRECTORY: ${{ runner.temp }}/dotnet-execution/${{ matrix.group.key }}/mtp-diagnostics
         run: |
           control="$RUNNER_TEMP/dotnet-plan-transfer/control/WorkflowDelivery.dll"
-          if [[ $(jq '[.checks[]|select(.work.verification == null)]|length' "$RUNNER_TEMP/dotnet-plan-transfer/dotnet-plan.json") -gt 0 ]]; then
-            dotnet tool restore
-            if [[ "$RUNNER_OS" == Windows ]]; then
-              dotnet restore dirs.proj -property:Configuration=Debug \
-                -property:ContinuousIntegrationBuild=true -property:RestoreLockedMode=true
-            fi
-          fi
           dotnet "$control" ci caller-dotnet execute "$GITHUB_WORKSPACE" \
             "$RUNNER_TEMP/dotnet-plan-transfer" "$RUNNER_TEMP/dotnet-execution/$GROUP_KEY" \
             "$COMPARISON_BASIS" "$TESTED_CANDIDATE" "$GROUP_KEY"

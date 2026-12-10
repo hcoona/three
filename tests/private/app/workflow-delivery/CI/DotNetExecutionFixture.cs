@@ -54,7 +54,8 @@ internal sealed class DotNetExecutionFixture(GitFixture repo, CiPlan plan,
         new(repo, CreatePlan(repo.Directory, commit, capability), ownsRepository: false);
 
     internal static CiPlan CreatePlan(string root, string candidate, string capability,
-        Dictionary<string, string>? globals = null, string project = "product.csproj")
+        Dictionary<string, string>? globals = null, string project = "product.csproj",
+        string runtime = "")
     {
         globals ??= new(StringComparer.Ordinal)
         {
@@ -65,7 +66,7 @@ internal sealed class DotNetExecutionFixture(GitFixture repo, CiPlan plan,
             ["IsGraphBuild"] = "true",
         };
         var native = new DotNetGraphNode(new(Path.Combine(root, project), globals), false,
-            new("Debug", globals.GetValueOrDefault("TargetFramework", ""), ""), "", "", [],
+            new("Debug", globals.GetValueOrDefault("TargetFramework", ""), runtime), "", "", [],
             capability);
         return new(candidate, candidate, DotNetFactsAssembler.Scope,
             DotNetChecks.Expand(project, native).Select(check => new PlannedCheck(check, [],
