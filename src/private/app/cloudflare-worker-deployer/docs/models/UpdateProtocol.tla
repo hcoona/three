@@ -13,7 +13,7 @@ Admin == /\ \/ BrokerPort!Bootstrap \/ BrokerPort!MarkGood
             \/ \E r \in b.good : BrokerPort!Restore(r)
          /\ UNCHANGED <<d, uploads>>
 
-Authorize(j) == b.live # NoRelease /\ Deployer!Authorize(j) /\ UNCHANGED <<b, uploads>>
+Authorize(j) == Deployer!Authorize(j) /\ UNCHANGED <<b, uploads>>
 
 Upload(j, v) ==
     LET r == Release(v, Requests[j].artifact) IN

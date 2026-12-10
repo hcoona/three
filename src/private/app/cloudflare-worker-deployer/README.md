@@ -1,11 +1,12 @@
 # Cloudflare Worker Deployer
 
 The first milestone for [the Deployer](https://github.com/hcoona/three/issues/2351)
-and [the R2 OIDC Broker](../r2-oidc-broker/README.md) is a reviewed update to
-one existing Worker. A protected deployment job supplies a source revision and
-bundle. A successful result identifies that revision, the Worker version and
-the deployment that activated it. The administrator can restore a known-good
-version. The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+and [the R2 OIDC Broker](../r2-oidc-broker/README.md) is an initial reviewed
+deployment and a later update to one provisioned Worker. A protected deployment
+job supplies a source revision and bundle. A successful result identifies that
+revision, the Worker version and the deployment that activated it. The
+administrator can designate and restore a known-good version after one exists.
+The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
 defines the current work stage. The [combined refinement tree](../r2-oidc-broker/README.md#refinement-tree)
 also covers which Broker policy serves each credential exchange during an
 update or restore.
@@ -67,10 +68,11 @@ cannot activate a version, and an activation redirect has an unknown outcome.
 
 ## Deployment configuration
 
-An administrator bootstraps the two Workers and configures the Deployer's
-bindings. The Deployer-held `CLOUDFLARE_API_TOKEN` is a secret scoped to the
-Broker with the Individual Workers Editor role. The Deployer takes these
-additional server-side values.
+An administrator provisions the Broker Worker resource and bootstraps the
+Deployer with its bindings. The Broker resource need not have a selected
+version before the Deployer's first deployment. The Deployer-held
+`CLOUDFLARE_API_TOKEN` is a secret scoped to the Broker with the Individual
+Workers Editor role. The Deployer takes these additional server-side values.
 
 | Binding                                   | Purpose                                                                                                                                               |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -121,11 +123,12 @@ value, or remove the pin if the default source is acceptable, and refresh the
 fingerprint for a fresh run.
 
 Broker Version URLs and aliases must be disabled or inaccessible to publisher
-calls, as specified by the [HTTP mapping](docs/contracts/README.md). Cloudflare
-bootstrap and hosted verification follow the [hosted verification
-protocol](docs/hosted-verification.md) and its
-[consumption ledger](docs/hosted-verification-ledger.md), within the
-authorization stated in the Delivery Wave.
+calls, as specified by the [HTTP mapping](docs/contracts/README.md). The current
+[hosted verification protocol](docs/hosted-verification.md) and its
+[consumption ledger](docs/hosted-verification-ledger.md) describe the earlier
+baseline-first procedure. Do not use that procedure for the first-deployment
+path; the Delivery Wave requires independently reviewed updates to both records
+to be accepted before hosted effects on that path.
 
 The Deployer uses Cloudflare's [Create Worker Version API][upload-api] with
 `deploy=false`, followed by its [deployment API][deploy-api]. The first call
@@ -162,7 +165,9 @@ instantiates both interfaces. It wires the version returned by an upload to the
 activation command, and an actual activation to the confirmation.
 [WorkerUpdateComposition](docs/models/WorkerUpdateComposition.tla) runs both
 component state machines together. TLC checks its behavior against L1, L0 and
-each component interface. Admission has its own finite decision check.
+each component interface, including an initial deployment with no selected or
+known-good version. Admission has its own finite decision check. Provisioning
+the Worker and issuing its scoped token are outside these model checks.
 
 | Responsibility                                              | Owned state or decision                                                                                 | Input and guarantee at the boundary                                                                                                                                                         |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

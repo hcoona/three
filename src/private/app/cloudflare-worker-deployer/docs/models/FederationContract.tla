@@ -9,7 +9,9 @@ Update == INSTANCE BrokerUpdate
 Exchange == INSTANCE ExchangeContract
 
 Init == Update!Init /\ edge = NoRelease /\ Exchange!Init
-SelectedReleases == IF live = NoRelease THEN {} ELSE {BootstrapRelease} \cup {e.release : e \in history}
+\* Bootstrap records the baseline as known good; later activations are in history.
+SelectedReleases == {e.release : e \in history}
+                    \cup IF BootstrapRelease \in knownGood THEN {BootstrapRelease} ELSE {}
 ObserveRoute ==
     /\ \E r \in SelectedReleases : r # edge /\ edge' = r
     /\ UNCHANGED <<updateVars, exchangeVars>>
@@ -22,6 +24,7 @@ Next == \/ Update!Next /\ UNCHANGED <<edge, exchangeVars>>
         \/ Exchange!Internal /\ UNCHANGED <<updateVars, edge>>
 Spec == Init /\ [][Next]_vars
 ReviewedRoute == edge \in ({NoRelease} \cup SelectedReleases)
+NoPhantomBootstrap == edge = BootstrapRelease => BootstrapRelease \in knownGood
 SafeExchange == Exchange!ScopedIssuance /\ Exchange!PrivateParent
 SafeUpdate == Update!ReportedActivations /\ Update!ReviewedActivations
 =============================================================================

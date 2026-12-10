@@ -67,8 +67,11 @@ include independent, composed and deliberately weakened configurations.
 The [Broker interface](../cloudflare-worker-deployer/docs/models/BrokerInterface.tla)
 exposes upload, activation, designation of a known-good version, and operator
 restore. Upload makes a version available. Activation selects it in the
-Cloudflare control plane. Marking a selected version good is a separate human
-decision. A successful deploy alone does not make it a recovery target.
+Cloudflare control plane. A provisioned Worker can begin with no selected
+version; the Deployer can activate its first version. Marking a selected
+version good is a separate human decision. A successful deploy alone does not
+make it a recovery target, and there is no previous version to restore before
+the first activation.
 
 The [Broker version model](../cloudflare-worker-deployer/docs/models/BrokerVersions.tla)
 represents an image table keyed by immutable version ID, a selection pointer,
@@ -82,7 +85,7 @@ The standalone [Broker configuration](../cloudflare-worker-deployer/docs/models/
 checks this mapping, retention and the availability of operator restore under
 arbitrary modeled client choices. The [joint model](../cloudflare-worker-deployer/docs/models/WorkerUpdateComposition.tla)
 adds the Deployer's identity, reviewed-input and reply-correlation guarantees.
-The control-plane model covers a single selected version and retains its
+The control-plane model covers at most one selected version and retains its
 eligible predecessors for the duration of each finite run. The joint model adds one delayed edge. Compatibility of
 resources attached to an old version remains a deployment assumption. See the
 [update results and assumptions](../cloudflare-worker-deployer/docs/models/README.md).

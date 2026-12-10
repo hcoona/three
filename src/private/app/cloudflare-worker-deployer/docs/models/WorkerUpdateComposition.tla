@@ -13,7 +13,7 @@ TargetStep(step) == step /\ UNCHANGED <<client, replies>>
 Bootstrap == TargetStep(Target!Bootstrap)
 MarkGood == TargetStep(Target!MarkGood)
 Restore(v) == TargetStep(Target!Restore(v))
-Authenticate(j) == store.selected # NoVersion /\ ClientStep(Client!Authenticate(j))
+Authenticate(j) == ClientStep(Client!Authenticate(j))
 Authorize(j) == ClientStep(Client!Authorize(j))
 Send(j) == ClientStep(Client!Send(j))
 LoseReply(j) == ClientStep(Client!LoseReply(j))
@@ -41,6 +41,18 @@ NormalNext == Bootstrap \/ MarkGood \/ (\E v \in store.goodIds : Restore(v))
 Next == NormalNext \/ \E j \in Jobs : LoseReply(j)
 Spec == Init /\ [][Next]_vars
 
+\* The Broker resource and scoped token already exist; no baseline version is
+\* selected by an administrator before the first protected deployment.
+InitialNormalNext == MarkGood \/ (\E v \in store.goodIds : Restore(v))
+                     \/ (\E j \in Jobs : Advance(j))
+InitialNext == InitialNormalNext \/ \E j \in Jobs : LoseReply(j)
+InitialSpec == Init /\ [][InitialNext]_vars
+NoBootstrapVersion == store.images[BaseVersion] = EmptyArtifact
+NoGoodBeforeFirstActivation == store.ledger = {} => store.goodIds = {}
+FirstActivationDoesNotMarkGood ==
+    [][(store.selected = NoVersion /\ store'.selected # NoVersion) => store'.goodIds = {}]_vars
+NoInitialReport == client.reports = {}
+
 \* A routine release exposes only forward deployment. An accepted remote
 \* command may finish after the caller loses the response.
 ForwardNext == Bootstrap \/ \E j \in Jobs : Advance(j) \/ LoseReply(j)
@@ -64,5 +76,6 @@ OperatorCanRestore == Target!CanRestoreExactly(Restore)
 \* Advance makes durable or local progress for its job in the loss-free run.
 FairSpec == Init /\ [][NormalNext]_vars /\ WF_vars(Bootstrap)
             /\ \A j \in Jobs : WF_vars(Advance(j))
+InitialFairSpec == Init /\ [][InitialNormalNext]_vars /\ \A j \in Jobs : WF_vars(Advance(j))
 EventuallyReported == \A j \in Jobs : Permitted(Requests[j]) => <>(j \in JobsIn(client.reports))
 =============================================================================

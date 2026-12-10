@@ -22,6 +22,8 @@ Observe ==
                  deliveredAlready |-> IF restore THEN audit.deliveredAlready \cup delivered
                                        ELSE audit.deliveredAlready]
 ObservedSpec == Init /\ audit = EmptyAudit /\ [][Next /\ Observe]_observed
+NoInitialDelivery ==
+    store.images[BaseVersion] # EmptyArtifact \/ \A i \in CallIds : lanes[i].phase # "delivered"
 NoLateDelivery ==
     \A i \in audit.handedOffLate : ~(lanes[i].phase = "delivered" /\ edge = BootstrapRelease
                                      /\ Usable(lanes[i].reply, clock, Bucket, "put"))
