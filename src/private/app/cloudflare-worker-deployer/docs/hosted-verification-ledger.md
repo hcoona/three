@@ -19,13 +19,17 @@ unexpectedly reverted or divergent ledger likewise means the balance is unknown.
 Before each bounded effect, check that the charged total plus the complete
 reservation fits the ceiling in every affected category; stop if any balance is
 unknown or insufficient. Add a unique `pending` entry, charge its full
-reservation, commit and push the sanitized entry by fast-forward. Start the
-effect only after the remote acknowledges it. Record the observed outcome in a
-subsequent entry. Failed, partial and ambiguous attempts count. Reconcile a
-pending entry before starting another operator mutation; this does not cancel or
-fence work already submitted to Cloudflare. A missing receipt does not show that
-an operation failed. Record no credentials, private account identifiers or
-paths, or raw sensitive diagnostics.
+reservation, commit and push the sanitized entry by fast-forward. The balance
+check must use the remote head that is the parent of that commit. Start the
+effect only after the remote acknowledges it. If the push is rejected or its
+result is unknown, do not start the effect: fetch and reconcile the ledger,
+including whether the reservation landed. Before retrying, repeat the full
+balance and pending-entry checks against the current remote head. Record the
+observed outcome in a subsequent entry. Failed, partial and ambiguous attempts
+count. Reconcile a pending entry before starting another operator mutation; this
+does not cancel or fence work already submitted to Cloudflare. A missing
+receipt does not show that an operation failed. Record no credentials, private
+account identifiers or paths, or raw sensitive diagnostics.
 
 | Bounded effect                    | Charged | Ceiling |
 | --------------------------------- | ------: | ------: |
