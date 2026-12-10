@@ -38,6 +38,9 @@ internal static class DotNetGraph
         "PotentialEditorConfigFiles",
         "GlobalAnalyzerConfigFiles", "ApplicationDefinition", "Page", "Resource",
         "SplashScreen", "Manifest"];
+    private static readonly string[] CopyModes = ["Always", "PreserveNewest", "IfDifferent"];
+    private static readonly string[] ReleaseInputTypes =
+        [.. EvaluatedInputTypes, "ResolvedFileToPublish"];
     private static readonly string[] UnsupportedControlIndirectInputs = ["CompilerResponseFile",
         "AdditionalLibPaths", "AddModules", "LinkResource", "KeyOriginatorFile"];
     private static readonly string[] EvaluatedFileProperties = ["ApplicationIcon",
@@ -171,13 +174,10 @@ internal static class DotNetGraph
                 "Evaluation", consumer) }
                 .Concat(project.ImportPaths.Select(path => new DotNetGraphInput(Absolute(path),
                     "Import", "Evaluation", consumer)))
-                .Concat(EvaluatedInputTypes.SelectMany(type => project.GetItems(type)
-                    .Select(item => new DotNetGraphInput(
+                .Concat((release ? ReleaseInputTypes : EvaluatedInputTypes)
+                    .SelectMany(type => project.GetItems(type).Select(item => new DotNetGraphInput(
                         Absolute(item.GetMetadataValue("FullPath")), type,
-                        "Evaluation", consumer, Copied: item.GetMetadataValue(
-                            "CopyToPublishDirectory") is "Always" or "PreserveNewest" or
-                            "IfDifferent" || item.GetMetadataValue("CopyToOutputDirectory") is
-                            "Always" or "PreserveNewest" or "IfDifferent"))))
+                        "Evaluation", consumer, Copied: Copied(item, type)))))
                 .Concat(project.GetItems("Reference").Where(item =>
                     item.GetMetadataValue("HintPath").Length != 0).Select(
                         item => new DotNetGraphInput(
@@ -190,6 +190,13 @@ internal static class DotNetGraph
                     .Select(property => new DotNetGraphInput(Path.GetFullPath(property.Value,
                             Path.GetDirectoryName(project.FullPath)!), property.Name,
                         "Evaluation", consumer)));
+
+        static bool Copied(ProjectItemInstance item, string type) =>
+            CopyModes.Contains(item.GetMetadataValue("CopyToPublishDirectory"),
+                StringComparer.OrdinalIgnoreCase) ||
+            type != "ResolvedFileToPublish" &&
+            CopyModes.Contains(item.GetMetadataValue("CopyToOutputDirectory"),
+                StringComparer.OrdinalIgnoreCase);
 
         string VersionBase(ProjectInstance project)
         {

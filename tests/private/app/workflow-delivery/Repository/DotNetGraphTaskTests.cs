@@ -270,6 +270,10 @@ public sealed class DotNetGraphTaskTests(TestContext context)
         const string app = "product/app.csproj";
         const string producer = "outside/producer.csproj";
         const string published = "outside/published.md";
+        const string copiedOutput = "outside/output-only.txt";
+        const string resolved = "outside/resolved.txt";
+        const string never = "product/excluded.md";
+        const string targetOnly = "outside/target-only.txt";
         const string packageInput = "outside/package-input.txt";
         const string releaseLock = "outside/packages.Release.lock.json";
         CancellationToken token = context.CancellationToken;
@@ -322,7 +326,14 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                     Condition="'$(Configuration)|$(RuntimeIdentifier)' == 'Release|win-x64'">
                     <ProjectReference Include="../outside/producer.csproj" />
                     <PackageReference Include="ReleaseFixture" Version="1.0.0" />
-                    <None Include="../outside/published.md" CopyToPublishDirectory="Always" />
+                    <None Include="../outside/published.md" Link="published.md"
+                      CopyToPublishDirectory="aLwAyS" />
+                    <None Include="../outside/output-only.txt" Link="output-only.txt"
+                      CopyToOutputDirectory="pReSeRvEnEwEsT" />
+                    <None Update="excluded.md" CopyToPublishDirectory="nEvEr"
+                      CopyToOutputDirectory="nEvEr" />
+                    <ResolvedFileToPublish Include="../outside/resolved.txt"
+                      RelativePath="resolved.txt" CopyToPublishDirectory="ifdifferent" />
                   </ItemGroup>
                 </Project>
                 """;
@@ -334,12 +345,17 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                 """);
             await source.SetAsync("outside/producer.cs", "internal class Producer {}");
             await source.SetAsync(published, "Published Windows documentation");
+            await source.SetAsync(copiedOutput, "Output file copied through publish defaults");
+            await source.SetAsync(resolved, "Evaluated resolved file");
+            await source.SetAsync(never, "Explicitly excluded documentation");
+            await source.SetAsync(targetOnly, "Input for a subsequent execution-time target");
             await source.SetAsync(packageInput, "Explicit imported package input");
             await source.SetAsync("product/inert.md", "Documentation outside the publish recipe");
             string initial = await source.CommitAsync();
             await source.GitAsync("reset", "--hard", initial);
             await SeedLockAsync("Debug", null);
-            await SeedLockAsync("Release", Path.Combine(scratch, "seed-release"));
+            string releaseSeed = Path.Combine(scratch, "seed-release");
+            await SeedLockAsync("Release", releaseSeed);
             string[] locks =
                 ["product/packages.Debug.lock.json", "product/packages.Release.lock.json",
                     releaseLock];
@@ -376,11 +392,45 @@ public sealed class DotNetGraphTaskTests(TestContext context)
                 Assert.ContainsSingle(configuration));
             Assert.IsTrue(result.Inputs.Any(input =>
                 input.Path == published && input.Native.Copied));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == copiedOutput && input.Native.Copied));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == resolved &&
+                input.Native is { Role: "ResolvedFileToPublish", Copied: true }));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == never && input.Native is { Role: "None", Copied: false }));
+            Assert.IsFalse(result.Inputs.Any(input => input.Path == never && input.Native.Copied));
+
+            string output = await PublishAsync("metadata");
+            Assert.IsTrue(File.Exists(Path.Combine(output, "published.md")));
+            Assert.IsTrue(File.Exists(Path.Combine(output, "output-only.txt")));
+            Assert.IsTrue(File.Exists(Path.Combine(output, "resolved.txt")));
+            Assert.IsFalse(File.Exists(Path.Combine(output, "excluded.md")));
+            Assert.IsFalse(File.Exists(Path.Combine(output, "target-only.txt")));
             Assert.IsTrue(result.Inputs.Any(input => input.Path == "product/inert.md" &&
                 input.Native.Role == "None" && !input.Native.Copied));
             Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
             Assert.IsFalse(File.Exists(Path.Combine(source.Directory,
                 "outside/obj/project.assets.json")));
+
+            await source.SetAsync(app, application.Replace("</Project>", """
+                <Target Name="InjectPublishFile" BeforeTargets="ComputeFilesToPublish">
+                  <ItemGroup>
+                    <ResolvedFileToPublish Include="../outside/target-only.txt"
+                      RelativePath="target-only.txt" />
+                  </ItemGroup>
+                </Target>
+                </Project>
+                """, StringComparison.Ordinal));
+            string targetRevision = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", targetRevision);
+            string dynamicOutput = await PublishAsync("target");
+            Assert.IsTrue(File.Exists(Path.Combine(dynamicOutput, "target-only.txt")));
+            InvalidDataException unsupported =
+                await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                    () => ReadAsync("unsupported-publish-target"));
+            Assert.Contains("Unsupported effective repository producer InjectPublishFile",
+                unsupported.Message);
+            await source.GitAsync("reset", "--hard", revision);
 
             if (!OperatingSystem.IsWindows())
             {
@@ -417,6 +467,17 @@ public sealed class DotNetGraphTaskTests(TestContext context)
         finally
         {
             Directory.Delete(scratch, recursive: true);
+        }
+
+        async Task<string> PublishAsync(string name)
+        {
+            string output = Path.Combine(scratch, "publish-" + name);
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("dotnet",
+                source.Directory, ["publish", app, "-c", "Release", "--no-restore", "-o", output,
+                    DotNetCli.DisableBuildServers], 60, new Dictionary<string, string?>
+                    { ["ArtifactsPath"] = Path.Combine(scratch, "seed-release") }), token);
+            Assert.IsTrue(result.Succeeded, result.Stdout + result.Stderr);
+            return output;
         }
 
         async Task SeedLockAsync(string configuration, string? artifacts)

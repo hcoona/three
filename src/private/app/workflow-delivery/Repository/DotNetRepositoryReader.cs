@@ -26,6 +26,7 @@ internal sealed class DotNetRepositoryReader
     private static readonly HashSet<string> EvaluationRoles = new(StringComparer.Ordinal)
     {
         "Project", "Import", "Compile", "EmbeddedResource", "Content", "None",
+        "ResolvedFileToPublish",
         "AdditionalFiles", "Analyzer", "EditorConfigFiles", "GlobalAnalyzerConfigFiles",
         "PotentialEditorConfigFiles", "ApplicationDefinition", "Page", "Resource",
         "SplashScreen", "Manifest", "ApplicationIcon", "ApplicationManifest",

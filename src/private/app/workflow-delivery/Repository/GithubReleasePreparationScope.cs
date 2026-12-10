@@ -152,7 +152,7 @@ internal static class GithubReleasePreparationScope
 
     private static IEnumerable<string> Consumed(IEnumerable<DotNetBoundInput> inputs) =>
         inputs.Where(input => input.Path is not null &&
-            (input.Native.Role != "None" || input.Native.Copied))
+            (input.Native.Role is not ("None" or "ResolvedFileToPublish") || input.Native.Copied))
             .Select(input => input.Path!);
 
     internal static ScopeCoordinate[] Attach(ScopeCoordinate[] rows,

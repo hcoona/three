@@ -34,6 +34,8 @@ public sealed class GithubReleasePreparationScopeTests
     [DataRow("LICENSES/LGPL-3.0-or-later.txt", null)]
     [DataRow("companion/Producer.cs", NativeRule)]
     [DataRow("eng/only-release/linked.txt", NativeRule)]
+    [DataRow("eng/only-release/resolved.txt", NativeRule)]
+    [DataRow("eng/only-release/excluded.txt", null)]
     [DataRow("eng/only-release/build.props", NativeRule)]
     [DataRow("eng/native-version-input.txt", "retained-release-preparation-version-input")]
     public void ReleaseSelectionUsesCommittedRecipeAndNativeInputs(string path, string? rule)
@@ -222,6 +224,8 @@ public sealed class GithubReleasePreparationScopeTests
                 [
                     Input("companion/Producer.cs", "Compile"),
                     Input("eng/only-release/linked.txt", "None", true),
+                    Input("eng/only-release/resolved.txt", "ResolvedFileToPublish", true),
+                    Input("eng/only-release/excluded.txt", "ResolvedFileToPublish"),
                     Input("eng/only-release/build.props", "Import"),
                     Input(Product + "docs/validation/strategy.md", "None"),
                     Input(StrategyInteraction, "None"),

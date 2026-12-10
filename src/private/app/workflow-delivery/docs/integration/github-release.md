@@ -284,8 +284,17 @@ version query and publish use the same Release configuration. ImageOcclusionEdit
 uses the explicit Windows RID from its publish command and evaluates the
 framework in the requested configuration for both publish and the installer.
 Portable recipes set the recipe's RID, NativeAOT, self-contained and version-base
-properties. The graph requires restore assets from the same variant's external state. NBGV supplies the effective version inputs for each build and the recipe's direct
-version projection. Each recipe contributes its scripts and explicit assets,
+properties. The graph requires restore assets from the same variant's external
+state.
+
+The graph compares native copy metadata case-insensitively and includes files
+copied from evaluated `ResolvedFileToPublish` items. A repository target that
+adds files during publish needs a supported native adapter. The graph rejects
+unsupported effective repository targets before resolving scope. For native
+targets from the SDK and locked packages, the scope reader relies on their
+evaluated inputs and the recipe's explicit committed inputs. NBGV supplies the
+effective version inputs for each build and the recipe's direct version
+projection. Each recipe contributes its scripts and explicit assets,
 including the Entra Windows README, notices, profile and shared licenses,
 ImageOcclusionEditor's installer and editor inputs, and the portable recipes'
 payloads and Linux payloads.
