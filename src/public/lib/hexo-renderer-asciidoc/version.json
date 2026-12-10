@@ -5,14 +5,31 @@
     "tagName": "release/hexo-renderer-asciidoc/v{version}"
   },
   "pathFilters": [
-    ".",
+    "version.json",
+    "workflow-delivery.release-unit.yml",
+    "package.json",
+    "src",
+    "tsconfig.json",
+    "tsdown.config.ts",
+    "scripts/nbgv-version.mjs",
+    "scripts/normalize-dist.mjs",
+    "scripts/npm-readme.cjs",
+    "scripts/sync-licenses.mjs",
+    "README.npm.md",
+    "CHANGELOG.md",
+    ":/package.json",
     ":/pnpm-lock.yaml",
     ":/pnpm-workspace.yaml",
-    ":/version.json",
+    ":/mise.toml",
+    ":/mise.lock",
     ":/LICENSE",
     ":/COPYING",
     ":/COPYING.LESSER",
-    ":/LICENSES/LGPL-3.0-linking-exception.txt"
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/src/private/app/workflow-delivery/Ecosystems/Node/NpmPackRecipe.cs",
+    ":/src/private/app/workflow-delivery/Ecosystems/NpmPackageOperations.cs",
+    ":/src/private/app/workflow-delivery/Release/NpmPreparation.cs",
+    ":/version.json"
   ],
   "inherit": true
 }
