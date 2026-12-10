@@ -86,13 +86,22 @@ internal static partial class CiScope
     internal static async Task<ScopeCoordinate[]> OwnersAsync(GitMaterialization checkout,
         string[] changed, string[] resourceInputs,
         Func<string, CancellationToken, Task<string>> miseTasks,
-        Func<string, CancellationToken, Task<string>> hkImports, CancellationToken token)
+        Func<string, CancellationToken, Task<string>> hkImports, CancellationToken token) =>
+        (await OwnersWithDocumentationAsync(checkout, changed, resourceInputs, miseTasks,
+            hkImports, classify: false, token)).Required;
+
+    internal static async Task<(ScopeCoordinate[] Required, ScopeCoordinate[] Documentation)>
+        OwnersWithDocumentationAsync(GitMaterialization checkout, string[] changed,
+            string[] resourceInputs, Func<string, CancellationToken, Task<string>> miseTasks,
+            Func<string, CancellationToken, Task<string>> hkImports, bool classify,
+            CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var entries = checkout.Revision.Entries.ToDictionary(entry => entry.Path,
             StringComparer.Ordinal);
         if (!changed.Any(entries.ContainsKey))
-            return changed.Order(StringComparer.Ordinal).Select(path =>
-                new ScopeCoordinate(path, false, null, [])).ToArray();
+            return (changed.Order(StringComparer.Ordinal).Select(path =>
+                new ScopeCoordinate(path, false, null, [])).ToArray(), []);
         string? catalog = await checkout.ReadOptionalTextAsync(FamilyCatalog, token);
         RecordTaskOwner[] tasks = RecordTasks(await miseTasks(checkout.Root, token),
             checkout.Root);
@@ -108,8 +117,19 @@ internal static partial class CiScope
             if (InlineScriptMetadata(await checkout.ReadOptionalTextAsync(path, token)))
                 scripts.Add(path);
         Z3Suite[] proofs = await Z3ProofReader.DiscoverAsync(checkout, token);
-        return Owners(checkout.Revision, changed, resourceInputs,
-            catalog is null ? [] : Bindings(catalog), tasks, hk, tooling, [.. scripts], proofs);
+        var bindings = catalog is null ? [] : Bindings(catalog);
+        ScopeCoordinate[] required = Owners(checkout.Revision, changed, resourceInputs,
+            bindings, tasks, hk, tooling, [.. scripts], proofs);
+        ScopeCoordinate[] documentation = classify ? DocumentationRecords.TryClassify(() =>
+        {
+            string[] proposals = checkout.Revision.Entries.Where(DocumentationRecords.Consider)
+                .Select(entry => entry.Path).ToArray();
+            foreach (string proposal in proposals) ImpactPlanner.ValidatePath(proposal);
+            return Owners(checkout.Revision, proposals, resourceInputs, bindings, tasks, hk,
+                tooling, proofs: proofs);
+        }) : [];
+        token.ThrowIfCancellationRequested();
+        return (required, documentation);
     }
 
     // PEP 723 inline script metadata: line 1 opens the block and a later line closes it.

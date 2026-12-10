@@ -5,6 +5,7 @@ using WorkflowDelivery.CI.Callers;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
+using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 
 namespace WorkflowDelivery.Tests.Repository;
 
@@ -12,6 +13,106 @@ namespace WorkflowDelivery.Tests.Repository;
 public sealed class CiScopeTests
 {
     private const string Codeowners = ".github/CODEOWNERS";
+
+    [TestMethod]
+    public async Task DeletionOnlyDocumentationClassificationSkipsCandidateDiscovery()
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync("docs/strategy.md", "A possible documentation proposal.");
+        string basis = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", basis);
+        GitMaterialization before = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+        ScopeCoordinate[] basisOwners = await CiScope.OwnersAsync(before, [Codeowners], [],
+            (_, _) => Task.FromResult("[]"), (_, _) => Task.FromResult("[]"), token);
+        Assert.AreEqual("native-codeowners-routing",
+            Assert.ContainsSingle(Assert.ContainsSingle(basisOwners).Reasons).Rule);
+
+        await repo.GitAsync("rm", Codeowners);
+        string candidate = await repo.CommitAsync(basis);
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitMaterialization after = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+        (ScopeCoordinate[] required, ScopeCoordinate[] documentation) =
+            await CiScope.OwnersWithDocumentationAsync(after, [Codeowners], [],
+                UnexpectedQuery, UnexpectedQuery, classify: true, token);
+
+        ScopeCoordinate removed = Assert.ContainsSingle(required);
+        Assert.AreEqual(Codeowners, removed.Path);
+        Assert.IsFalse(removed.Present);
+        Assert.IsNull(removed.Mode);
+        Assert.IsEmpty(removed.Reasons);
+        Assert.IsEmpty(documentation);
+    }
+
+    [TestMethod]
+    [DataRow("docs/strategy.md", true)]
+    [DataRow("docs/invalid:name.md", false)]
+    public async Task OptionalDocumentationProjectionUsesRequiredDiscoveryWithoutChangingOwners(
+        string proposal, bool valid)
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync(CiScope.HkConfiguration, "// HK fixture");
+        string candidate = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", candidate);
+        var git = new GitReader(repo.Directory);
+        GitRevision revision = await git.ReadAsync(candidate, token);
+        // Supply the native tree coordinate directly so the nonportable Git name can be
+        // checked on Windows without requiring the filesystem to materialize that filename.
+        GitMaterialization checkout = await GitMaterialization.BindAsync(repo.Directory,
+            revision with { Entries = [.. revision.Entries, new(proposal, "100644", "blob")] },
+            token);
+        int miseCalls = 0, hkCalls = 0;
+
+        (ScopeCoordinate[] required, ScopeCoordinate[] documentation) =
+            await CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                (_, _) => { miseCalls++; return Task.FromResult("[]"); },
+                (_, _) =>
+                {
+                    hkCalls++;
+                    return Task.FromResult("""{"imports":{},"resolvedImports":{}}""");
+                },
+                classify: true, token);
+
+        ScopeCoordinate owner = Assert.ContainsSingle(required);
+        Assert.AreEqual(Codeowners, owner.Path);
+        Assert.AreEqual("native-codeowners-routing", Assert.ContainsSingle(owner.Reasons).Rule);
+        CollectionAssert.AreEqual(valid ? new[] { proposal } : [],
+            documentation.Select(row => row.Path).ToArray());
+        Assert.AreEqual(1, miseCalls);
+        Assert.AreEqual(1, hkCalls);
+    }
+
+    [TestMethod]
+    public async Task RequiredCoordinateDiscoveryFailureAndCancellationStillPropagate()
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync("docs/strategy.md", "A possible documentation proposal.");
+        string candidate = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitMaterialization checkout = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+
+        var failure = new InvalidDataException("Native mise query failed.");
+        var observed = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                (_, _) => Task.FromException<string>(failure), UnexpectedQuery,
+                classify: true, token));
+        Assert.AreSame(failure, observed);
+
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var cancellation = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                UnexpectedQuery, UnexpectedQuery, classify: true, cancelled.Token));
+        Assert.AreEqual(cancelled.Token, cancellation.CancellationToken);
+    }
+
+    private static Task<string> UnexpectedQuery(string _, CancellationToken __) =>
+        throw new AssertFailedException("The native query must not run.");
 
     [TestMethod]
     public void DocumentationRequiresPositiveRecordOwnershipAndAllNativeVetoes()

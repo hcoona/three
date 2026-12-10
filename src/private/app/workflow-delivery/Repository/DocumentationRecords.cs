@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WorkflowDelivery.CI;
+using WorkflowDelivery.Platform;
 
 namespace WorkflowDelivery.Repository;
 
@@ -40,13 +41,13 @@ internal static class DocumentationRecords
             .Select(row => row.Path).Order(StringComparer.Ordinal).ToArray();
     }
 
-    internal static string[] TryClassify(Func<string[]> collect)
+    internal static T[] TryClassify<T>(Func<T[]> collect)
     {
         try { return collect(); }
         catch (InvalidDataException error)
         {
-            Console.Error.WriteLine("Optional documentation classification unavailable: " +
-                error.Message);
+            RunnerLog.Write(Console.Error, "Optional documentation classification unavailable: " +
+                error.Message, "  | ");
             return [];
         }
     }

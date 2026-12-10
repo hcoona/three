@@ -94,7 +94,8 @@ internal static class DotNetGroupReader
         {
             DocumentationCandidates = afterPreparation is not null &&
                 documentation is { Length: > 0 }
-                ? DocumentationRecords.RootPaths(documentation, second, afterPreparation) : [],
+                ? DocumentationRecords.TryClassify(() =>
+                    DocumentationRecords.RootPaths(documentation, second, afterPreparation)) : [],
         };
     }
 
