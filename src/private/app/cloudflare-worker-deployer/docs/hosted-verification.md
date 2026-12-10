@@ -106,8 +106,10 @@ configuration; it does not establish hosted behavior.
 3. Create at most one token scoped to **Individual Workers Editor** for that
    existing Broker only. Cloudflare documents that this role cannot create or
    delete Workers and that [per-Worker access requires an existing Worker](https://developers.cloudflare.com/workers/authorization/workers/#grant-access-to-all-or-selected-workers).
-   Determine the policy and resource representation from the provider's
-   current account-token interface; do not infer a resource identifier or use
+   An independently [observed account-token example](https://cfhelp.guide/learn/workers-assets-release/)
+   uses a Worker tag nested under the account resource. Confirm the role ID
+   and Broker tag with the provider's current account-token and Worker
+   interfaces; do not infer a resource identifier, select all Workers, or use
    an account-wide Workers role. Verify the created token's policy and scope
    using the owner's session. If the exact scope cannot be established, stop.
    If token creation has an ambiguous result or its one-time value is lost,
