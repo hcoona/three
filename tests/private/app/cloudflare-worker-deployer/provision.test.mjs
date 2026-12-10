@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   checkOverrides,
   checkProjectConfig,
@@ -230,8 +231,9 @@ test('the pinned cf client sends at most two requests for repeated 421 responses
       '-e',
       script,
       'test-child',
-      new URL('../../../../src/private/app/cloudflare-worker-deployer/scripts/provision-broker.mjs', import.meta.url)
-        .pathname,
+      fileURLToPath(
+        new URL('../../../../src/private/app/cloudflare-worker-deployer/scripts/provision-broker.mjs', import.meta.url),
+      ),
       cfAdapter(),
       target,
     ],

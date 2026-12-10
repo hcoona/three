@@ -125,7 +125,9 @@ configuration; it does not establish hosted behavior.
    expects the default subject for `r2-oidc-broker-deploy`; stop if the
    repository or owner has customized that subject. Confirm that the main
    revision and artifact being prepared are the reviewed source.
-2. Before creating either Worker, confirm the owner's current `cf` session can
+2. Return to the repository root after the dry run. The helper creates its own
+   clean temporary directory for provider requests. Before creating either
+   Worker, confirm the owner's current `cf` session can
    select the Individual Workers Editor permission group. This does not yet
    establish the Broker resource scope. If the group is not
    selectable, stop; do not substitute an account-wide role or create a token
