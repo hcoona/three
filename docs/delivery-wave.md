@@ -85,10 +85,10 @@ for when a grant is needed and how it ends.
   `CLOUDFLARE_BROKER_PROFILE_SHA256` in `hcoona/three`. Permit administrator
   bootstrap with `cf`, configuration of those Workers and GitHub settings, one
   Broker-scoped Individual Workers Editor token held by the Deployer, and up
-  to two protected deployment-workflow attempts, counting each dispatch or
+  to ten protected deployment-workflow attempts, counting each dispatch or
   rerun. Permit operator recovery of those resources without fencing
   independent in-flight requests.
-- **Bounds:** At most 30 Cloudflare mutation attempts and 10 GitHub settings
+- **Bounds:** At most 60 Cloudflare mutation attempts and 20 GitHub settings
   mutation attempts; failed and ambiguous attempts count. Use Workers Free
   without plan upgrades or new separately billed products. Account for existing
   workloads and the new Workers' traffic against the shared request allowance;
