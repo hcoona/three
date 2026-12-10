@@ -57,7 +57,11 @@ record is populated is a separate internal dependency.
 
 The caller needs one positive receipt. Its source revision, Worker version
 ID and deployment ID describe the same confirmed activation. The Deployer
-requests and confirms 100% of control-plane traffic for this one version.
+submits and confirms a control-plane deployment containing exactly one
+entry, the reviewed version at 100%. The same one-entry allocation applies
+at bootstrap or an administrator's restore. Cloudflare permits overrides
+for zero-percent entries in deployments that list multiple versions.
+Retained versions belong in history. [Cloudflare version overrides][overrides].
 Edge propagation can continue after confirmation. An upload
 alone cannot produce that receipt. A later version might already be
 selected by the time the caller receives it. A lost reply leaves the caller
@@ -117,6 +121,14 @@ elapsed time from the start of its own request and discards a late response
 once the TTL has elapsed. Network transit consumes part of that window.
 These conservative deadlines avoid relying on an exact provider expiry.
 The publisher uses the child directly against R2.
+
+The modeled publisher port is the production Broker origin. The
+administrator's fixed configuration must disable Broker Version URLs and
+their aliases, or prevent publisher calls from reaching those routes, before
+exposing the exchange. This applies to uploaded and retained versions.
+Cloudflare documents that Version URLs can run the version with its existing
+production resources independently of activation. The joint model treats
+this isolation as a routing assumption. [Cloudflare Version URLs][version-urls].
 
 A release change permits an exchange already in flight to complete under its
 pinned policy. A client losing the response may have an unseen issued child.
@@ -192,4 +204,6 @@ artifact provenance and boundary traces for provider results and errors.
 [deployer-issue]: https://github.com/hcoona/three/issues/2351
 [update-adr]: ../adr/0001-broker-update.md
 [exchange-adr]: ../../../r2-oidc-broker/docs/adr/0001-publisher-exchange.md
+[overrides]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/version-overrides.mdx
+[version-urls]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/version-urls.mdx
 [model-checks]: ../../../r2-oidc-broker/docs/models/README.md

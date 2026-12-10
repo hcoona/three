@@ -16,7 +16,8 @@ paths:
       description: >-
         The Broker checks the exact requested scope under the policy serving this request.
         It verifies token freshness at provider handoff and returns the matching temporary child.
-        The caller accesses R2 directly.
+        Production publisher exchange is available only through the configured production origin. Version URLs and
+        their aliases must be disabled or inaccessible to publisher calls. The caller accesses R2 directly.
       requestBody:
         required: true
         content:

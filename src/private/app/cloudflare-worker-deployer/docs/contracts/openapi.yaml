@@ -14,8 +14,9 @@ paths:
       operationId: deployBroker
       summary: Activate a reviewed version of the existing Broker
       description: >-
-        A single call uploads the reviewed module and requests 100% of traffic for that version at the fixed
-        Broker target. The Deployer confirms the full allocation for this call at the control plane before reporting success.
+        A single call uploads the reviewed module and requests a deployment containing exactly that version at 100%
+        of traffic for the fixed Broker. Before reporting success the Deployer confirms the exact one-entry
+        version allocation on this call's control-plane deployment.
         A later release can already be serving. The operator handles recovery independently.
       requestBody:
         required: true
@@ -37,7 +38,7 @@ paths:
               invalidBase64: { sourceRevision: '1111111111111111111111111111111111111111', bundle: '!!!!' }
       responses:
         '200':
-          description: The platform confirmed that this call's deployment allocated 100% of traffic to the returned Worker version.
+          description: The platform confirmed that this call's deployment contains only the returned Worker version, at 100% of traffic.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DeploymentReceipt' }

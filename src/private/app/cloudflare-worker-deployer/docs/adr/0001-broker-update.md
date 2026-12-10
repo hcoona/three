@@ -35,9 +35,10 @@ alone therefore cannot identify which call produced a particular deployment.
    version directly, including when the initiating job has stopped.
 
 Cloudflare documents distinct upload and deployment operations, version
-retention and propagation delays. The model chooses a single version with
-full traffic allocation and interprets the selected version at the control
-plane. Restore assumes the version remains eligible and its bindings and
+retention and propagation delays. The model chooses a deployment with a single
+entry at full traffic allocation and interprets that selection at the control
+plane. The [HTTP contract](../contracts/README.md#routine-deployment-and-administrator-recovery)
+requires confirmation of that exact allocation. Restore assumes the version remains eligible and its bindings and
 resources remain compatible. These are conditions on the design, not
 observations of a configured account. [Versions and deployments][cf-versions]
 and [rollbacks][cf-rollback].
