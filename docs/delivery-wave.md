@@ -74,7 +74,7 @@ for when a grant is needed and how it ends.
   Worker and their composition, including Broker updates, recovery, and the
   protected publisher job's exchange of GitHub OIDC identity for short-lived
   S3 credentials scoped to the designated R2 bucket and approved operations.
-  Stop at the models until the owner starts source implementation.
+  Stop at the models until the owner starts source work.
 - When the owner starts source work, design both applications under
   `src/private/app/`, implement the Broker update path, and verify it locally.
   Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
