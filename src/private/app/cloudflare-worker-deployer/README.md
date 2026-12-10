@@ -14,6 +14,9 @@ The [deployment HTTP draft](docs/contracts/openapi.yaml) defines the reviewed
 bundle, activation receipt and ambiguous outcome. Routine releases roll
 forward. The [contract-to-model mapping](docs/contracts/README.md) also
 describes the administrator's independent break-glass recovery path.
+The [deployment component design](docs/adr/0002-protected-deployment-components.md)
+assigns the approval to GitHub and traces the prepared bundle through
+admission, upload, activation and the job's receipt.
 
 ## Refinement tree
 

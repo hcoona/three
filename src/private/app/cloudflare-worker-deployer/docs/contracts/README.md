@@ -52,8 +52,9 @@ prebundled UTF-8 JavaScript module in standard padded base64. The Deployer
 hashes the decoded bytes with SHA-256. It matches the revision, digest
 and server-fixed configuration against independently trusted review data
 before uploading. The HTTP caller cannot provide the review evidence,
-target or Worker configuration in this payload. How the trusted review
-record is populated is a separate internal dependency.
+target or Worker configuration in this payload. GitHub Environment approval
+releases the deployment job. The [deployment component design](../adr/0002-protected-deployment-components.md)
+binds that job to the immutable candidate prepared in its GitHub Actions run.
 
 The caller needs one positive receipt. Its source revision, Worker version
 ID and deployment ID describe the same confirmed activation. The Deployer
