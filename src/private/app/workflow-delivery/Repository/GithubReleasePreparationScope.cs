@@ -26,21 +26,28 @@ internal static class GithubReleasePreparationScope
         {
             string entry = DotNetReleaseUnits.Entry(unit.Source, unit.Build);
             string[] rids = unit.Portable is null ? ["win-x64"] : unit.DeclaredPortableRids;
-            var builds = new List<DotNetEndpointFacts>();
-            foreach (string rid in rids)
+            var builds = new DotNetEndpointFacts[rids.Length];
+            int first = index;
+            index += rids.Length;
+            await Parallel.ForEachAsync(Enumerable.Range(0, rids.Length), new ParallelOptions
             {
-                string suffix = ".release-" + index++;
+                CancellationToken = token,
+                MaxDegreeOfParallelism = 2,
+            }, async (variant, cancellation) =>
+            {
+                string suffix = ".release-" + (first + variant);
                 var reader = new DotNetRepositoryReader(checkout, files with
                 {
                     Wrapper = files.Wrapper + suffix + ".proj",
                     Request = files.Request + suffix,
                     Response = files.Response + suffix,
-                }, entryProject: entry, releaseRuntime: rid, portable: unit.Portable is not null);
-                builds.Add(await reader.ReadEndpointAsync(token));
-            }
+                }, entryProject: entry, release: new(rids[variant], unit.Portable is null ? null :
+                    unit.ProductDirectory));
+                builds[variant] = await reader.ReadEndpointAsync(cancellation);
+            });
             NbgvInputs version = new NbgvInputReader(checkout.Root).Read(inputs.Revision,
                 unit.ProductDirectory.Length == 0 ? "." : unit.ProductDirectory, token);
-            recipes.Add((unit, version, [.. builds]));
+            recipes.Add((unit, version, builds));
         }
         return Project(inputs, resourceInputs, recipes);
     }

@@ -13,7 +13,8 @@ using WorkflowDelivery.Platform;
 namespace WorkflowDelivery.Repository;
 
 internal sealed record DotNetGraphRequest(string Revision, string Root, string Entry,
-    Dictionary<string, string> Globals, string Destination, string[] CommittedPaths);
+    Dictionary<string, string> Globals, string Destination, string[] CommittedPaths,
+    string? ReleaseArtifacts = null);
 internal sealed record DotNetNodeIdentity(string Project, Dictionary<string, string> Globals);
 internal sealed record DotNetGraphNode(DotNetNodeIdentity Identity, bool OuterBuild,
     MsBuildDimension Dimension, string TargetFrameworks, string RuntimeIdentifiers,
@@ -63,10 +64,8 @@ internal static class DotNetGraph
             throw new InvalidDataException(
                 "Native graph discovery does not accept caller variant selectors.");
         if (configuration is not ("Debug" or "Release") ||
-            (release && (!relative.EndsWith(".csproj", StringComparison.Ordinal) ||
-                !request.Globals.TryGetValue("RuntimeIdentifier", out string? rid) ||
-                rid is not ("win-x64" or "linux-x64" or "linux-arm64" or
-                    "osx-x64" or "osx-arm64"))) ||
+            release != (request.ReleaseArtifacts is not null) ||
+            (release && !relative.EndsWith(".csproj", StringComparison.Ordinal)) ||
             !request.Globals.TryGetValue("ContinuousIntegrationBuild", out string? ci) ||
             ci != "true" ||
             !request.Globals.TryGetValue("RestoreLockedMode", out string? locked) ||
@@ -282,7 +281,8 @@ internal static class DotNetGraph
                 throw new InvalidDataException(
                     "Native outer restore contributors are unavailable.");
             return sources.Select(source => DotNetConfigurationInputs.Restore(source,
-                identities[node], root, request.CommittedPaths)).ToArray();
+                identities[node], root, request.CommittedPaths, request.ReleaseArtifacts))
+                .ToArray();
         }
 
         DotNetNodeIdentity Identity(ProjectInstance project)
@@ -291,6 +291,11 @@ internal static class DotNetGraph
             foreach (var property in project.GlobalProperties.OrderBy(property =>
                 property.Key, StringComparer.Ordinal))
             {
+                if (release && property.Key == "GitVersionBaseDirectory")
+                {
+                    // VersionBaseDirectory binds the physical path separately to this endpoint.
+                    continue;
+                }
                 if (property.Value.Replace('\\', '/').Contains(root.Replace('\\', '/'),
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase :
                         StringComparison.Ordinal))

@@ -1,10 +1,13 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
 using NuGet.ProjectModel;
 using WorkflowDelivery.CI;
+using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
+using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 using GraphFixture = WorkflowDelivery.Tests.Repository.DotNetGraphTaskFixture;
 using static WorkflowDelivery.Tests.Repository.DotNetGraphTaskFixture;
 
@@ -261,39 +264,139 @@ public sealed class DotNetGraphTaskTests(TestContext context)
     }
 
     [TestMethod]
-    [Timeout(30000, CooperativeCancellation = true)]
-    public async Task ReleaseRuntimeGraphPreservesConditionalProducerAndPublishedItem()
+    [Timeout(120000, CooperativeCancellation = true)]
+    public async Task ReleaseRuntimeGraphRestoresConditionalInputsWithoutReusingDebugAssets()
     {
-        using var fixture = new GraphFixture();
-        fixture.Globals["Configuration"] = "Release";
-        fixture.Globals["RuntimeIdentifier"] = "win-x64";
-        fixture.SdkProject("product/app.csproj", body: """
-            <ItemGroup Condition="'$(Configuration)|$(RuntimeIdentifier)' == 'Release|win-x64'">
-              <ProjectReference Include="../outside/producer.csproj" />
-              <None Include="../outside/published.md" CopyToPublishDirectory="Always" />
-            </ItemGroup>
-            """);
-        fixture.SdkProject("outside/producer.csproj");
-        fixture.Write("outside/producer.cs", "internal class Producer {}");
-        fixture.Write("outside/published.md", "Published Windows documentation");
-        fixture.Write("product/inert.md", "Documentation outside the publish recipe");
-        fixture.Commit("global.json", "Directory.Build.props", "product/app.csproj",
-            "outside/producer.csproj", "outside/producer.cs", "outside/published.md",
-            "product/inert.md");
+        const string app = "product/app.csproj";
+        const string producer = "outside/producer.csproj";
+        const string published = "outside/published.md";
+        const string packageInput = "outside/package-input.txt";
+        const string releaseLock = "outside/packages.Release.lock.json";
+        CancellationToken token = context.CancellationToken;
+        using var source = await GitFixture.CreateAsync(token);
+        string scratch = Directory.CreateTempSubdirectory("workflow-release-facts-").FullName;
+        try
+        {
+            string feed = Directory.CreateDirectory(Path.Combine(scratch, "feed")).FullName;
+            string archive = Path.Combine(feed, "ReleaseFixture.1.0.0.nupkg");
+            using (ZipArchive package = ZipFile.Open(archive, ZipArchiveMode.Create))
+            {
+                AddEntry("ReleaseFixture.nuspec", """
+                    <package><metadata><id>ReleaseFixture</id><version>1.0.0</version>
+                    <authors>Fixture</authors><description>Release input fixture.</description>
+                    </metadata></package>
+                    """);
+                AddEntry("build/ReleaseFixture.props", """
+                    <Project><ItemGroup>
+                      <AdditionalFiles
+                        Include="$(MSBuildProjectDirectory)/../outside/package-input.txt" />
+                    </ItemGroup></Project>
+                    """);
+                void AddEntry(string name, string content)
+                {
+                    using var writer = new StreamWriter(package.CreateEntry(name).Open());
+                    writer.Write(content);
+                }
+            }
+            await source.SetAsync("global.json", RepositoryToolSelection.GlobalJson());
+            await source.SetAsync("nuget.config", $"""
+                <configuration><packageSources><clear />
+                  <add key="fixture" value="{System.Security.SecurityElement.Escape(feed)}" />
+                </packageSources></configuration>
+                """);
+            await source.SetAsync("version.json", """{"version":"1.0","pathFilters":["."]}""");
+            await source.SetAsync("Directory.Build.props", """
+                <Project><PropertyGroup>
+                  <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+                  <NuGetLockFilePath>packages.$(Configuration).lock.json</NuGetLockFilePath>
+                </PropertyGroup></Project>
+                """);
+            await source.SetAsync(app, """
+                <Project Sdk="Microsoft.NET.Sdk">
+                  <PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+                    <UseAppHost>false</UseAppHost>
+                  </PropertyGroup>
+                  <ItemGroup
+                    Condition="'$(Configuration)|$(RuntimeIdentifier)' == 'Release|win-x64'">
+                    <ProjectReference Include="../outside/producer.csproj" />
+                    <PackageReference Include="ReleaseFixture" Version="1.0.0" />
+                    <None Include="../outside/published.md" CopyToPublishDirectory="Always" />
+                  </ItemGroup>
+                </Project>
+                """);
+            await source.SetAsync(producer, """
+                <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+                    <TargetFramework>net10.0</TargetFramework>
+                </PropertyGroup></Project>
+                """);
+            await source.SetAsync("outside/producer.cs", "internal class Producer {}");
+            await source.SetAsync(published, "Published Windows documentation");
+            await source.SetAsync(packageInput, "Explicit imported package input");
+            await source.SetAsync("product/inert.md", "Documentation outside the publish recipe");
+            string initial = await source.CommitAsync();
+            await source.GitAsync("reset", "--hard", initial);
+            await SeedLockAsync("Debug", null);
+            await SeedLockAsync("Release", Path.Combine(scratch, "seed-release"));
+            string[] locks =
+                ["product/packages.Debug.lock.json", "product/packages.Release.lock.json",
+                    releaseLock];
+            foreach (string file in locks)
+                await source.SetAsync(file, File.ReadAllText(Path.Combine(source.Directory, file)));
+            string revision = await source.CommitAsync(initial);
+            await source.GitAsync("reset", "--hard", revision);
+            string ordinary = Path.Combine(source.Directory, "product/obj/project.assets.json");
+            string debugAssets = File.ReadAllText(ordinary);
+            Assert.DoesNotContain("ReleaseFixture/1.0.0", debugAssets);
 
-        DotNetGraphResponse graph = await fixture.ReadAsync(context.CancellationToken,
-            "product/app.csproj");
+            DotNetEndpointFacts result = await ReadAsync("first");
 
-        Assert.IsTrue(graph.Edges.Any(edge => edge.Dependency.Project ==
-            fixture.PathOf("outside/producer.csproj")));
-        Assert.IsTrue(graph.Inputs.Any(input => input.Path == fixture.PathOf(
-            "outside/producer.cs") && input.Role == "Compile"));
-        Assert.IsTrue(graph.Inputs.Any(input => input.Path == fixture.PathOf(
-            "outside/published.md") && input.Role == "None" && input.Copied));
-        DotNetGraphInput[] inert = graph.Inputs.Where(input =>
-            input.Path == fixture.PathOf("product/inert.md") && input.Role == "None").ToArray();
-        Assert.IsNotEmpty(inert);
-        Assert.IsFalse(inert.Any(input => input.Copied));
+            Assert.Contains(producer, result.Nodes.Select(node => node.Project));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == packageInput &&
+                input.Native.Role == "AdditionalFiles"));
+            Assert.IsTrue(result.Inputs.Any(input =>
+                input.Path == published && input.Native.Copied));
+            Assert.IsTrue(result.Inputs.Any(input => input.Path == "product/inert.md" &&
+                input.Native.Role == "None" && !input.Native.Copied));
+            Assert.AreEqual(debugAssets, File.ReadAllText(ordinary));
+            Assert.IsFalse(File.Exists(Path.Combine(source.Directory,
+                "outside/obj/project.assets.json")));
+
+            await source.GitAsync("rm", releaseLock);
+            string missing = await source.CommitAsync(revision);
+            await source.GitAsync("reset", "--hard", missing);
+            InvalidDataException unresolved = await Assert.ThrowsExactlyAsync<InvalidDataException>(
+                () => ReadAsync("missing-lock"));
+            Assert.Contains("ReleaseRestoreLock", unresolved.Message);
+            Assert.IsFalse(File.Exists(Path.Combine(source.Directory, releaseLock)));
+        }
+        finally
+        {
+            Directory.Delete(scratch, recursive: true);
+        }
+
+        async Task SeedLockAsync(string configuration, string? artifacts)
+        {
+            // Generate only synthetic fixture locks. The selector itself must use existing locks.
+            NativeCommandResult result = await NativeProcess.ExecuteAsync(new("dotnet",
+                source.Directory, ["restore", app, "-property:Configuration=" + configuration,
+                    DotNetCli.DisableBuildServers], 60, artifacts is null ? null :
+                    new Dictionary<string, string?> { ["ArtifactsPath"] = artifacts }), token);
+            Assert.IsTrue(result.Succeeded, result.Stdout + result.Stderr);
+        }
+
+        async Task<DotNetEndpointFacts> ReadAsync(string name)
+        {
+            GitMaterialization checkout = await GitMaterialization.BindHeadAsync(source.Directory,
+                token);
+            var files = new DotNetReadFiles(typeof(DotNetGraphTask).Assembly.Location,
+                Path.Combine(scratch, name + ".proj"),
+                Path.Combine(scratch, name + ".request.json"),
+                Path.Combine(scratch, name + ".response.json"), 60);
+            return await new DotNetRepositoryReader(checkout, files, entryProject: app,
+                release: new("win-x64", null)).ReadEndpointAsync(token);
+        }
     }
 
     [TestMethod]

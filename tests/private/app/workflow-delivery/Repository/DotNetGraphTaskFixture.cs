@@ -184,12 +184,11 @@ internal sealed class DotNetGraphTaskFixture : IDisposable
                 result.Error + "\n" + result.Stdout + result.Stderr);
     }
 
-    internal async Task<DotNetGraphResponse> ReadAsync(CancellationToken token,
-        string entry = "dirs.proj")
+    internal async Task<DotNetGraphResponse> ReadAsync(CancellationToken token)
     {
         await PrepareAsync(token);
         Write("request.json", JsonSerializer.Serialize(new DotNetGraphRequest(Revision,
-            RequestRoot ?? Root, PathOf(entry), Globals, PathOf("response.json"),
+            RequestRoot ?? Root, PathOf("dirs.proj"), Globals, PathOf("response.json"),
             IncludeRootConfiguration ? [.. CommittedPaths, PathOf("nuget.config")]
                 : CommittedPaths),
             DotNetNativeJson.Default.DotNetGraphRequest));
