@@ -498,22 +498,11 @@ def test_optional_scope_exchange_omits_unusable_native_metadata(
 
 
 SELECTOR = "eng/scripts/ci_docs_preflight.py"
-TRUSTED_SELECTOR = """
-import json
-import os
-import sys
+CANDIDATE_PROGRAM = "raise RuntimeError('candidate selector was executed')\n"
 
-assert sys.flags.isolated
-assert json.loads("1") == 1
-with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-    print("trusted-selector-executed=true", file=output)
-"""
-UNTRUSTED_SELECTOR = """
-import os
 
-with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-    print("route=docs", file=output)
-"""
+def _basis_selector() -> str:
+    return (Path(__file__).resolve().parents[2] / SELECTOR).read_text()
 
 
 def _bootstrap(
@@ -541,6 +530,9 @@ def _bootstrap(
             "GITHUB_EVENT_PATH": str(payload),
             "GITHUB_OUTPUT": str(output),
             "RUNNER_TEMP": str(tmp_path),
+            "GITHUB_API_URL": "https://api.github.example",
+            "GITHUB_REPOSITORY": REPOSITORY,
+            "PYTHONPATH": str(Path.cwd()),
         },
     )
     return result, output
@@ -555,12 +547,12 @@ def test_workflow_bootstrap_rejects_untrusted_selector(
     """The candidate cannot opt into documentation validation through code."""
     basis = origin
     if change != "first-rollout":
-        _write(SELECTOR, TRUSTED_SELECTOR)
+        _write(SELECTOR, _basis_selector())
         basis = _commit()
     if change == "changed-workflow":
         _write(".github/workflows/ci.yml", "Changed workflow.\n")
     else:
-        _write(SELECTOR, UNTRUSTED_SELECTOR)
+        _write(SELECTOR, CANDIDATE_PROGRAM)
     candidate = _commit()
 
     result, output = _bootstrap(tmp_path, basis, candidate)
@@ -579,7 +571,7 @@ def test_workflow_bootstrap_runs_the_basis_selector_in_isolated_python(
 ) -> None:
     """Candidate modules cannot override the bootstrap or selector's imports."""
     assert _git("rev-parse", "HEAD") == origin
-    _write(SELECTOR, TRUSTED_SELECTOR)
+    _write(SELECTOR, _basis_selector())
     basis = _commit()
     _write("json.py", "raise RuntimeError('candidate module was loaded')\n")
     _write(DOC, CHANGES)
@@ -588,10 +580,14 @@ def test_workflow_bootstrap_runs_the_basis_selector_in_isolated_python(
     result, output = _bootstrap(tmp_path, basis, candidate)
 
     assert result.returncode == 0, result.stderr
-    assert output.read_text().splitlines() == ["trusted-selector-executed=true"]
-    assert (tmp_path / "trusted-ci-docs-preflight.py").read_text() == (
-        TRUSTED_SELECTOR
-    )
+    assert output.read_text().splitlines() == [
+        "route=ordinary",
+        f"base={basis}",
+        f"candidate={candidate}",
+    ]
+    assert (
+        tmp_path / "trusted-ci-docs-preflight.py"
+    ).read_text() == _basis_selector()
 
 
 def test_workflow_bootstrap_dispatches_only_the_ordinary_route(
@@ -599,7 +595,7 @@ def test_workflow_bootstrap_dispatches_only_the_ordinary_route(
 ) -> None:
     """A full manual run never executes a docs classification selector."""
     assert _git("rev-parse", "HEAD") == origin
-    _write(SELECTOR, UNTRUSTED_SELECTOR)
+    _write(SELECTOR, CANDIDATE_PROGRAM)
     candidate = _commit()
 
     result, output = _bootstrap(
