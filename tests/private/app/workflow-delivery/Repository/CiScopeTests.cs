@@ -69,10 +69,13 @@ public sealed class CiScopeTests
         (ScopeCoordinate[] required, ScopeCoordinate[] documentation) =
             await CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
                 (_, _) => { miseCalls++; return Task.FromResult("[]"); },
-                (_, _) =>
+                (directory, _) =>
                 {
                     hkCalls++;
-                    return Task.FromResult("""{"imports":{},"resolvedImports":{}}""");
+                    string root = FileUri(directory, CiScope.HkConfiguration);
+                    return Task.FromResult($$$"""
+                        {"imports":{"{{{root}}}":[]},"resolvedImports":{"{{{root}}}":"{{{root}}}"}}
+                        """);
                 },
                 classify: true, token);
 
