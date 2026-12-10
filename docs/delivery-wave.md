@@ -70,6 +70,11 @@ for when a grant is needed and how it ends.
 
 - The **work carriers** are [#2350](https://github.com/hcoona/three/issues/2350)
   and [#2351](https://github.com/hcoona/three/issues/2351).
+- The owner has started the TLA+ modeling stage. Specify and locally check each
+  Worker and their composition, including Broker updates, recovery, and the
+  protected publisher job's exchange of GitHub OIDC identity for short-lived
+  S3 credentials scoped to the designated R2 bucket and approved operations.
+  Stop at the models until the owner starts source work.
 - When the owner starts source work, design both applications under
   `src/private/app/`, implement the Broker update path, and verify it locally.
   Cloudflare Worker Deployer authenticates a dedicated, protected GitHub
@@ -80,9 +85,10 @@ for when a grant is needed and how it ends.
   local substitutes for GitHub OIDC and Cloudflare services. Cloudflare
   provisioning, credential changes, hosted deployment, and live verification
   require separate authorization.
-- R2 credential issuance and APT release integration are follow-on work
-  outside this grant. Retire this entry when the owner accepts the locally
-  verified Broker update path or stops this work.
+- Implementing credential exchange, issuing real R2 credentials, and
+  integrating the APT release remain follow-on work outside this grant. Retire
+  this entry when the owner accepts the locally verified Broker update path or
+  stops this work.
 
 ### Design and plan sheet-music recognition
 
