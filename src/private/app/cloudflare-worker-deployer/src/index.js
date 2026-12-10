@@ -249,6 +249,7 @@ async function deploy(fetchImpl, env, metadata, bundle, revision) {
   try {
     uploaded = await readJson(fetchImpl, `${versions}?deploy=false`, {
       method: 'POST',
+      redirect: 'manual',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
         ...metadata,
@@ -267,6 +268,7 @@ async function deploy(fetchImpl, env, metadata, bundle, revision) {
   try {
     result = await readJson(fetchImpl, `${root}/deployments`, {
       method: 'POST',
+      redirect: 'manual',
       headers: { ...headers, 'content-type': 'application/json' },
       body: JSON.stringify({
         strategy: 'percentage',
