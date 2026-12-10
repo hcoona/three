@@ -57,10 +57,12 @@ for how Windows evaluates downloaded and unsigned applications.
 
 ## Use
 
+Open PowerShell in the directory where you extracted the archive.
+
 ```powershell
-azureauth-unofficial.exe --help
-azureauth-unofficial.exe --version
-azureauth-unofficial.exe authenticate --protocol 1 `
+.\azureauth-unofficial.exe --help
+.\azureauth-unofficial.exe --version
+.\azureauth-unofficial.exe authenticate --protocol 1 `
   --profile "$PWD\profiles\visual-studio-legacy-wam.json" `
   --account-email you@example.com `
   --scope 499b84ac-1321-427f-aa17-267ca6975798/.default `
