@@ -1,0 +1,77 @@
+# Bind a publisher exchange to its serving Broker policy
+
+## Inputs
+
+[#2350](https://github.com/hcoona/three/issues/2350) fixes GitHub Actions as the
+first issuer, the protected publisher job as the caller and the Broker as the
+holder of the R2 parent credential. The publisher receives temporary S3
+credentials for the designated bucket and approved operations.
+[#2351](https://github.com/hcoona/three/issues/2351) gives a different protected
+job authority to deploy reviewed versions of this Broker. The
+[Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+authorizes local modeling of their interaction.
+
+GitHub documents signed job identity tokens with an issuer, audience,
+subject, workflow context and validity window. The model represents their
+trusted interpretation as claim classes. The protected publisher class
+stands for the intended repository, workflow and protected environment
+together. Concrete claim encodings and production identifiers are open.
+[GitHub OIDC documentation][github-oidc].
+
+Cloudflare documents a parent-derived temporary key, secret and session token
+bounded by a bucket, permissions and expiry. The Temporary Credentials API
+takes permission presets. Individual S3 action lists are supported through
+local signing in the cited revision. An object-read-write preset grants a
+whole class of operations, including more than one upload action.
+[Temporary credentials][r2-credentials].
+
+## Decisions for the model
+
+- **Authorization instant.** The Worker verifies the publisher and checks token
+  freshness again immediately before handing a scoped order to the provider.
+  That handoff is the last event the Broker can control. The provider may mint
+  the child after the OIDC token expires. The child's own lifetime starts at
+  mint. The Broker can deliver the matching temporary result while it is
+  unexpired, or lose it. An already issued child survives loss of the reply.
+- **Permission representation.** The public contract permits an exact nonempty
+  subset of reviewed operations within the parent scope. For this protocol
+  choose the provider API and require one object permission preset to express
+  exactly the requested scope. Decline an unrepresentable subset such as
+  put alone. The alternative of local signing would need its own trust
+  boundary. Neither the provider preset nor a write-capable parent constitutes
+  owner approval for every action in that preset.
+- **Serving policy.** Each request keeps the policy of the immutable release
+  serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve
+  different versions. The model permits an outstanding selection to reach
+  one representative edge after an operator restore. This conservative
+  scheduling choice makes rollback safety independent of notification order.
+  The provider documentation cited here specifies neither cancellation of a
+  pending selection nor its eventual delivery order after a restore.
+  [Workers deployment documentation][worker-deployments].
+- **State ownership.** The Deployer has deployment authority. The Broker
+  has the publisher verifier, its reviewed policy, per-request state and
+  access to the server-held parent. R2 controls the effective child grant.
+  Only child credential metadata are observable on the publisher port. The
+  model's ledger, clock and call tags are specification observers. A call tag
+  correlates the response and confers no holder binding on an S3 bearer token.
+
+## Recovery decision left to the owner
+
+Suppose a write-capable release serves a request, then both the control plane
+and the edge return to a read-only known-good release. With a policy pinned
+at dispatch, the pending request can still submit a write-capable order and
+return a usable temporary child. This happens even with a valid GitHub
+identity at handoff. The joint model preserves a witness for this execution.
+
+An owner requirement that rollback prevent further delegation by in-flight
+requests would change the submission contract. A requirement to invalidate
+already issued children would also need a mechanism at the credential
+authority. The model assumes an otherwise valid child can remain usable
+until expiry. The project has selected neither stronger recovery guarantee,
+a concrete lifetime, nor the production bucket's approved operation list.
+The [executable cases](../models/README.md) distinguish these decisions from
+the constraints already carried by the two issues.
+
+[github-oidc]: https://github.com/github/docs/blob/ae46c6db260490a6b8d738d65a011d901eb8899b/content/actions/concepts/security/openid-connect.md
+[r2-credentials]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/r2/api/s3/temporary-credentials.mdx
+[worker-deployments]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/index.mdx

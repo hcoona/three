@@ -1,0 +1,77 @@
+# R2 OIDC Broker
+
+The modeled Broker exchanges a protected GitHub Actions publisher identity for
+short-lived S3 credentials for the designated R2 bucket and approved
+operations. A separate protected deployment job updates the Broker through
+the Cloudflare Worker Deployer. The current stage covers executable TLA+
+specifications and local model checking. [Issue #2350](https://github.com/hcoona/three/issues/2350)
+and the [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
+
+## Refinement tree
+
+```text
+FederationContract                           L0   BrokerUpdate + ExchangeContract, current and serving releases
+└── FederationProtocol                       L1   route each call to the serving release
+    ├── UpdateProtocol                            expose upload, activation, confirmation and restore
+    │   ├── DeployerInterface ← DeployerSteps
+    │   │                       └── DeploymentAdmission
+    │   └── BrokerInterface   ← BrokerVersions
+    └── ExchangeContract                          expose provider order, child grant and publisher reply
+        └── BrokerExchangeProtocol                verify, choose scope, submit, mint and deliver
+            └── ExchangePolicy                    identity, permission preset and provider decisions
+
+WorkerFederation                             L2   run WorkerUpdateComposition + BrokerExchangeProtocol
+       └── checked against FederationProtocol and FederationContract
+```
+
+The serving revision connects the two branches. Control-plane selections can
+reach the modeled edge out of order, including an old selection arriving after
+a restore. A publisher request pins the policy
+of the release serving it at dispatch. Dispatch, provider submission,
+issuance and delivery can all be separated by update, restore or time steps.
+The [joint system contract](../cloudflare-worker-deployer/docs/models/FederationContract.tla)
+and [joint protocol](../cloudflare-worker-deployer/docs/models/FederationProtocol.tla)
+have their own configurations. The [concrete composition](../cloudflare-worker-deployer/docs/models/WorkerFederation.tla)
+checks both projections and the independent update and exchange behaviors.
+
+## Credential exchange
+
+| Responsibility      | Owned state or decision                                                       | Interface                                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Publisher admission | Trusted OIDC claim classes and validity window                                | Classifies the protected publisher job and checks the deadline again when the Broker submits the order.      |
+| Scope selection     | Reviewed policy of the serving revision and permissible parent scope          | Converts the requested bucket, operations and lifetime into an exact supported permission group or declines. |
+| Broker exchange     | Per-call serving policy, order, response and server-side access to the parent | Only a temporary grant for this call can reach the publisher.                                                |
+| R2 issuer           | Effective parent permissions and issuance time of the bounded child           | Consumes the exact submitted order, with the parent held server-side. A response can arrive late or be lost. |
+
+The [exchange contract](../cloudflare-worker-deployer/docs/models/ExchangeContract.tla)
+admits exact approved scopes. The [exchange protocol](../cloudflare-worker-deployer/docs/models/BrokerExchangeProtocol.tla)
+chooses the Temporary Credentials API and checks its own behavior against
+that contract. The [exchange ADR](docs/adr/0001-publisher-exchange.md) records
+which choices follow from the issue, which depend on provider capabilities
+and which recovery decision is still open. The [model checks](docs/models/README.md)
+include independent, composed and deliberately weakened configurations.
+
+## Deployment and recovery
+
+The [Broker interface](../cloudflare-worker-deployer/docs/models/BrokerInterface.tla)
+exposes upload, activation, designation of a known-good version, and operator
+restore. Upload makes a version available. Activation selects it in the
+Cloudflare control plane. Marking a selected version good is a separate human
+decision. A successful deploy alone does not make it a recovery target.
+
+The [Broker version model](../cloudflare-worker-deployer/docs/models/BrokerVersions.tla)
+represents an image table keyed by immutable version ID, a selection pointer,
+and a set of operator-designated IDs. Its refinement mapping looks up IDs in
+the table to recover complete versions at the interface. The modeled
+activation history lets TLC check what happened to each call. These are
+platform and operator responsibilities. They do not require a management API
+or database inside the Broker Worker.
+
+The standalone [Broker configuration](../cloudflare-worker-deployer/docs/models/Broker.cfg)
+checks this mapping, retention and the availability of operator restore under
+arbitrary modeled client choices. The [joint model](../cloudflare-worker-deployer/docs/models/WorkerUpdateComposition.tla)
+adds the Deployer's identity, reviewed-input and reply-correlation guarantees.
+The control-plane model covers a single selected version and retains its
+eligible predecessors for the duration of each finite run. The joint model adds one delayed edge. Compatibility of
+resources attached to an old version remains a deployment assumption. See the
+[update results and assumptions](../cloudflare-worker-deployer/docs/models/README.md).
