@@ -168,6 +168,30 @@ Existing .NET execution groups use the official setup action, reading the
 profile's committed lock; Scope and Node retain their locked mise preparation.
 This does not add a compiler variant, change target frameworks or widen feeds.
 
+## Product version inputs
+
+Each product under `src/public/app` or `src/public/lib` owns its version line
+from the move to public, including before its first release. Its components and
+source generators share that line. Keep its native version convention, including
+fixed package versions. Private projects using NBGV share the repository root's
+internal build label. Its height advances when the root `version.json` changes.
+The informational version records the Git commit for each private build.
+
+For an NBGV product, list tracked inputs that it ships or reads to generate its
+artifacts in its `version.json` `pathFilters`. Include linked sources, generator
+projects, scripts, licenses, packaged documentation and applicable shared build
+files. Tests, validation models and development records advance the height only
+when an artifact producer consumes them. If packaging starts reading a new
+file outside these paths, update its filters with the producer change.
+
+For centrally managed NuGet versions, use each contributing project's committed
+`packages.lock.json`. It captures requested ranges, resolved versions and hashes
+per target framework. Native CI still consumes the applicable CPM files for
+restore and build. For other shared files a product actually reads, such as an
+MSBuild props file or a pnpm lockfile, NBGV tracks the whole file. Keep the
+[public library dependency floors](#public-library-minimum-dependency-floors)
+when changing which files advance a version.
+
 ## TLA+
 
 [`mise.toml`](../../mise.toml) and `mise.lock` provision Temurin Java (`java`)

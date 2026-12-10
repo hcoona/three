@@ -8,5 +8,36 @@
   "publicReleaseRefSpec": ["^refs/heads/main$"],
   "nugetPackageVersion": {
     "semVer": 2
-  }
+  },
+  "pathFilters": [
+    "version.json",
+    "workflow-delivery.release-unit.yml",
+    "Authentication.Cli/**/*.cs",
+    "Authentication.Cli/*.csproj",
+    "Authentication.Cli/packages.lock.json",
+    "Authentication.Cli/**/*.resx",
+    "Authentication.Core/**/*.cs",
+    "Authentication.Core/*.csproj",
+    "Authentication.Core/packages.lock.json",
+    "Authentication.Core/**/*.resx",
+    "Authentication.Windows/**/*.cs",
+    "Authentication.Windows/*.csproj",
+    "Authentication.Windows/packages.lock.json",
+    "Authentication.Windows/**/*.resx",
+    "Directory.Build.props",
+    "packaging/windows/package.ps1",
+    "packaging/windows/README.md",
+    "packaging/windows/THIRD-PARTY-NOTICES.header.txt",
+    "packaging/windows/profiles/visual-studio-legacy-wam.json",
+    ":/COPYING",
+    ":/COPYING.LESSER",
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/global.json",
+    ":/Directory.Build.props",
+    ":/src/Directory.Build.props",
+    ":/src/public/Directory.Build.props",
+    ":/.config/dotnet-tools.json",
+    ":/src/private/app/workflow-delivery/Release/GithubReleasePreparation.cs",
+    ":/src/private/app/workflow-delivery/Ecosystems/DotNet/WindowsProductZipRecipe.cs"
+  ]
 }

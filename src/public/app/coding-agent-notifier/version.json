@@ -4,7 +4,27 @@
   "release": {
     "tagName": "release/coding-agent-notifier/v{version}"
   },
-  "pathFilters": ["."],
+  "pathFilters": [
+    "version.json",
+    "workflow-delivery.release-unit.yml",
+    "**/*.cs",
+    "CodingAgentNotifier.csproj",
+    "packages.lock.json",
+    "**/*.resx",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "COPYING",
+    "COPYING.LESSER",
+    "LGPL-3.0-linking-exception.txt",
+    "THIRD-PARTY-NOTICES.TXT",
+    ":/src/private/app/workflow-delivery/Release/PortableArchivePreparation.cs",
+    ":/global.json",
+    ":/Directory.Build.props",
+    ":/src/Directory.Build.props",
+    ":/src/public/Directory.Build.props",
+    ":/.config/dotnet-tools.json"
+  ],
   "gitCommitIdShortFixedLength": 7,
   "gitCommitIdShortAutoMinimum": 7,
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/tags/release/coding-agent-notifier/v.+$"],

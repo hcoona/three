@@ -4,7 +4,21 @@
   "release": {
     "tagName": "release/asciidoctor-latexmath/v{version}"
   },
-  "pathFilters": ["."],
+  "pathFilters": [
+    "version.json",
+    "workflow-delivery.release-unit.yml",
+    "asciidoctor-latexmath.gemspec",
+    "lib",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    ":/.config/dotnet-tools.json",
+    ":/global.json",
+    ":/mise.toml",
+    ":/mise.lock",
+    ":/src/private/app/workflow-delivery/Ecosystems/RubyPackageOperations.cs",
+    ":/src/private/app/workflow-delivery/Release/RubyPreparation.cs"
+  ],
   "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/tags/release/asciidoctor-latexmath/v.+$"],
   "inherit": false
 }
