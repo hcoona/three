@@ -144,8 +144,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         string primary = DotNetNativeFixture.PrimaryFramework;
         string secondary = DotNetNativeFixture.SecondaryFramework;
         await repo.SetAsync("global.json", DotNetNativeFixture.SdkSelection);
-        await repo.SetAsync(".config/dotnet-tools.json",
-            """{"version":1,"isRoot":true,"tools":{}}""");
+        await AddUnrelatedToolAsync(repo);
         await repo.SetAsync("nuget.config", """
             <configuration>
               <packageSources><clear /><add key="fixture" value="feed" /></packageSources>
@@ -238,7 +237,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.IsFalse(Directory.Exists(files.At("rejected/execution/retained")));
         Assert.IsFalse(File.Exists(files.At("rejected/" + receiptFile)));
         string failedEvidence = await File.ReadAllTextAsync(
-            files.At("rejected/execution/restore-1.log"), token);
+            files.At("rejected/execution/restore-0.log"), token);
         Assert.Contains("Diagnostic codes: NU1101", failedEvidence);
         Assert.DoesNotContain("WorkflowFixture.Unavailable", failedEvidence);
         const string foreign = "net8.0";
@@ -250,7 +249,7 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
             () => ExecuteAsync(uncovered, "uncovered"));
         Assert.Contains("selected framework '" + foreign + "'", coverageFailure.Message);
         string coverageEvidence = await File.ReadAllTextAsync(
-            files.At("uncovered/execution/restore-2.log"), token);
+            files.At("uncovered/execution/restore-1.log"), token);
         Assert.Contains("Selected .NET locked assets verification", coverageEvidence);
         Assert.Contains("Diagnostic codes: MSB4018", coverageEvidence);
         Assert.DoesNotContain("selected framework '" + foreign + "'", coverageEvidence);
@@ -298,14 +297,39 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
 
     [TestMethod]
     [Timeout(360000, CooperativeCancellation = true)]
-    public async Task NativeRestoreFeedsSelectedBuildAndTest()
+    public Task NativeRestoreFeedsSelectedBuildAndTest() =>
+        RunSelectedBuildAndTestAsync(linux: false);
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [Timeout(360000, CooperativeCancellation = true)]
+    public Task DirectLinuxRestoreFeedsSelectedBuildAndTestWithoutUnrelatedTools() =>
+        RunSelectedBuildAndTestAsync(linux: true);
+
+    private async Task RunSelectedBuildAndTestAsync(bool linux)
     {
         CancellationToken token = context.CancellationToken;
         using var fixture = await DotNetNativeFixture.CreateAsync("MTP", token);
+        await AddUnrelatedToolAsync(fixture.Repo);
+        string candidate = await fixture.Repo.CommitAsync(fixture.Candidate);
+        await fixture.Repo.GitAsync("reset", "--hard", candidate);
         foreach (string directory in new[] { "tests", "library", "analyzer" })
             Directory.Delete(Path.Combine(fixture.Root, directory, "obj"), recursive: true);
-        CiPlan plan = DotNetExecutionFixture.CreatePlan(fixture.Root, fixture.Candidate, "MTP",
+        CiPlan plan = DotNetExecutionFixture.CreatePlan(fixture.Root, candidate, "MTP",
             DotNetNativeFixture.Globals(), DotNetNativeFixture.Project);
+        if (linux)
+        {
+            DotNetGraphNode node = DotNetChecks.Read(plan.Checks[0].Work, fixture.Root) with
+            { TestOnLinux = true };
+            var checks = DotNetChecks.Expand(DotNetNativeFixture.Project, node)
+                .Where(check => check.Runner == DotNetChecks.LinuxRunner);
+            plan = plan with
+            {
+                Checks = checks.Select(check => plan.Checks.Single(item =>
+                    item.Work.Key.Check == check.Key.Check) with
+                { Work = check }).ToArray(),
+            };
+        }
         DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(plan,
             new(fixture.Root, fixture.RunScratch, 150), token);
         Assert.IsTrue(result.Outcome.Satisfied, string.Join(Environment.NewLine,
@@ -313,6 +337,13 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.HasCount(2, result.Retained.Outputs);
         Assert.AreEqual("Success", Assert.ContainsSingle(result.Retained.Tests).Test);
     }
+
+    private static Task AddUnrelatedToolAsync(GitFixture repo) =>
+        repo.SetAsync(".config/dotnet-tools.json", """
+            {"version":1,"isRoot":true,"tools":{
+              "csharp-ls":{"version":"99999.0.0","commands":["csharp-ls"]}
+            }}
+            """);
 
     [TestMethod]
     public async Task InvalidSelectedContractFailsBeforeEffects()
@@ -379,6 +410,10 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
             context.CancellationToken);
         const string stdoutMarker = "fixture-native-stdout-marker";
         const string stderrMarker = "fixture-native-stderr-marker";
+        string earlyCodes = string.Concat(Enumerable.Range(1200, 30).Select(index =>
+            $"warning NU{index}: fixture{Environment.NewLine}"));
+        string stdout = "warning NU1901: fixture" + Environment.NewLine + earlyCodes +
+            new string('x', NativeDiagnostic.TailLength + 256) + stdoutMarker;
         Task<DotNetGroupRunResult> execution = DotNetGroupExecution.RunAsync(fixture.Plan,
             fixture.Request, null, null, cancellation.Token, (command, _) =>
             {
@@ -386,8 +421,8 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
                 if (cancel) cancellation.Cancel();
                 return Task.FromResult(new NativeCommandResult(
                     cancel ? NativeTermination.Cancelled : NativeTermination.Exited,
-                    cancel ? null : 1, $"warning NU1901: {stdoutMarker}",
-                    $"error NU1101: {stderrMarker}", 0, null));
+                    cancel ? null : 1, stdout,
+                    $"error NU1101: {stderrMarker}\nerror NU9999: overflow", 0, null));
             }, diagnostics);
 
         string stepText;
@@ -409,9 +444,55 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.Contains(fixture.Plan.Candidate, log);
         Assert.Contains(Path.GetFileName(RetainedProject), log);
         Assert.Contains(cancel ? "Cancelled, exit unknown." : "Exited, exit 1.", log);
-        Assert.Contains("Diagnostic codes: NU1901, NU1101", log);
+        Assert.Contains("Diagnostic codes: NU1901, NU1200", log);
+        Assert.Contains("NU1229, NU1101", log);
+        Assert.DoesNotContain("NU9999", log);
         Assert.DoesNotContain(stdoutMarker, log);
         Assert.DoesNotContain(stderrMarker, log);
+        Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Scratch, "retained")));
+    }
+
+    [TestMethod]
+    [DataRow("passed")]
+    [DataRow("failed")]
+    [DataRow("cancelled")]
+    public async Task EvidenceWriteFailurePreservesNativeOutcome(string outcome)
+    {
+        using var fixture = RetainedFixture();
+        using var diagnostics = new StringWriter();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            context.CancellationToken);
+        Task<DotNetGroupRunResult> execution = DotNetGroupExecution.RunAsync(fixture.Plan,
+            fixture.Request, null, null, cancellation.Token, (command, _) =>
+            {
+                Assert.IsTrue(IsProducerRestore(command, fixture.Repo.Directory));
+                Directory.CreateDirectory(Path.Combine(fixture.Scratch, "restore-0.log"));
+                if (outcome == "cancelled") cancellation.Cancel();
+                return Task.FromResult(new NativeCommandResult(
+                    outcome == "cancelled" ? NativeTermination.Cancelled : NativeTermination.Exited,
+                    outcome == "passed" ? 0 : 1, "native restore marker", "", 0, null));
+            }, diagnostics);
+
+        if (outcome == "passed")
+        {
+            var error = await Assert.ThrowsExactlyAsync<IOException>(() => execution);
+            Assert.Contains("Could not retain restore evidence", error.Message);
+        }
+        else
+        {
+            if (outcome == "cancelled")
+            {
+                await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => execution);
+                Assert.Contains("native restore marker", diagnostics.ToString());
+            }
+            else
+            {
+                var error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => execution);
+                Assert.Contains("native restore marker", error.Message);
+                Assert.DoesNotContain("Could not retain restore evidence", error.Message);
+            }
+            Assert.Contains("Could not retain restore evidence", diagnostics.ToString());
+        }
         Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Scratch, "retained")));
     }
 

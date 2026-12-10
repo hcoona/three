@@ -82,11 +82,6 @@ internal static partial class DotNetGroupExecution
                 scoped = DotNetToolEnvironment.Scoped(path, execute);
             }
 
-            const string manifest = ".config/dotnet-tools.json";
-            if (materialization.Revision.Entries.Any(entry => entry.Path == manifest &&
-                    entry.ObjectType == "blob" && entry.Mode is "100644" or "100755"))
-                await RestoreAsync(["tool", "restore", "--tool-manifest", manifest],
-                    "Local .NET tool restore");
             foreach (DotNetNodeIdentity entry in restoreEntries)
             {
                 string project = Path.GetRelativePath(checkout, entry.Project);
@@ -162,16 +157,29 @@ internal static partial class DotNetGroupExecution
             string log = Path.Combine(scratch,
                 "restore-" + (restoreIndex++).ToString(CultureInfo.InvariantCulture) + ".log");
             string[] codes = new[] { result.Stdout, result.Stderr }
-                .SelectMany(stream => RestoreDiagnosticCode().Matches(NativeDiagnostic.Tail(stream))
+                .SelectMany(stream => RestoreDiagnosticCode().Matches(stream)
                     .Select(match => match.Groups[1].Value))
                 .Distinct(StringComparer.Ordinal).Take(32).ToArray();
             string exit = result.ExitCode?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
             string outcome = $"{result.Termination}, exit {exit}.";
             // Artifact evidence must be safe without runner log masking.
-            await File.WriteAllLinesAsync(log,
-                [$"Candidate: {plan.Candidate}", $"Operation: {NativeDiagnostic.Tail(operation)}",
-                    $"Outcome: {outcome}", $"Diagnostic codes: {string.Join(", ", codes)}"],
-                CancellationToken.None);
+            try
+            {
+                await File.WriteAllLinesAsync(log,
+                    [$"Candidate: {plan.Candidate}",
+                        $"Operation: {NativeDiagnostic.Tail(operation)}",
+                        $"Outcome: {outcome}", $"Diagnostic codes: {string.Join(", ", codes)}"],
+                    CancellationToken.None);
+            }
+            catch (Exception exception) when (exception is IOException or
+                UnauthorizedAccessException)
+            {
+                string evidenceError = "Could not retain restore evidence for " + operation + ": " +
+                    NativeDiagnostic.Tail(exception.Message);
+                if (result.Succeeded && !token.IsCancellationRequested)
+                    throw new IOException(evidenceError, exception);
+                RunnerLog.Write(diagnostics ?? Console.Error, evidenceError, "  | ");
+            }
             if (token.IsCancellationRequested)
             {
                 if (diagnostics is not null)

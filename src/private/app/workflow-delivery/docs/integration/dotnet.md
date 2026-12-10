@@ -335,9 +335,10 @@ Successful empty work remains valid; required CI composition still accounts for
 the planning owner and .NET execution/result check.
 
 A Windows group validates the transferred plan, group assignment and committed
-entry points before restoring. It restores the committed local tool manifest
-for nonempty groups and uses the group's validated tool environment for native
-restore and execution. Empty groups emit a receipt without restoring.
+entry points before restoring and uses the group's validated tool environment
+for native restore and execution. Managed builds and packs use the locked
+NBGV MSBuild package. Tests that exercise the NBGV CLI install its committed
+pin in their own fixture. Empty groups emit a receipt without restoring.
 
 The Windows executor restores the selected retained build/test projects and
 package producers in locked mode with their native Debug and CI properties.
@@ -356,7 +357,9 @@ restore. Package consumers still restore in their isolated probe. A restore
 failure stops the group before build or pack and the required join cannot
 qualify the plan. Group artifacts retain the candidate, restore operation,
 native outcome and recognized diagnostic codes. Bounded native failure and
-cancellation details go to the runner step log.
+cancellation details go to the runner step log. If evidence cannot be
+written, the step reports that separately from a native failure or
+cancellation. A successful restore requires its evidence before build.
 The comparison endpoint restores serve discovery separately.
 
 Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project
