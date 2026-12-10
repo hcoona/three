@@ -69,6 +69,7 @@ VERIFICATION_SELECTED = "needs.verification-plan.outputs.run"
 CI_ROUTE = "needs.docs-preflight.outputs.route"
 DOCS_ARTIFACT = "needs.docs-preflight.outputs.artifact_id"
 DOCS_RESULT = "needs.docs-conformance.result"
+DOCS_RECEIPT_RESULT = "steps.verify-docs-scope.outcome"
 PREFLIGHT_RESULT = "needs.docs-preflight.result"
 ORDINARY_JOB_GATE = (
     "!cancelled() && needs.docs-preflight.outputs.route == 'ordinary'"
@@ -402,6 +403,7 @@ def test_required_validate_rejects_missing_or_failed_consumers(
             CI_ROUTE: "ordinary",
             DOCS_ARTIFACT: "",
             DOCS_RESULT: "skipped",
+            DOCS_RECEIPT_RESULT: "skipped",
         }
     )
     assert gate_passes(successful)
@@ -467,7 +469,7 @@ def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
     """Only an affirmative empty selection makes both jobs optional."""
     job = workflow["jobs"]["validation"]
     inputs = {f"needs.{key}.result": "success" for key in dependencies(job)}
-    step = job["steps"][0]
+    step = _step_id(job, "join")
     shell = WorkflowShell(workflow, tmp_path, {})
     skipped = {f"needs.{key}.result": "skipped" for key in VERIFICATION_JOBS}
     empty = (
@@ -478,6 +480,7 @@ def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
             CI_ROUTE: "ordinary",
             DOCS_ARTIFACT: "",
             DOCS_RESULT: "skipped",
+            DOCS_RECEIPT_RESULT: "skipped",
         }
     )
     assert shell.run("validation", step, bindings=empty).returncode == 0
@@ -492,31 +495,44 @@ def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
             )
 
 
-def test_validate_docs_route_rejects_incomplete_or_inconsistent_results(
-    workflow, tmp_path
-):
-    """Require current documentation conformance and explicit native skips."""
-    job = workflow["jobs"]["validation"]
+def _docs_join_inputs(job):
     native = {
         f"needs.{key}.result": "skipped"
         for key in dependencies(job)
         if key not in {"docs-preflight", "docs-conformance"}
     }
-    inputs = native | {
+    return native | {
         PREFLIGHT_RESULT: "success",
         DOCS_RESULT: "success",
+        DOCS_RECEIPT_RESULT: "success",
         CI_ROUTE: "docs",
         DOCS_ARTIFACT: "413",
         VERIFICATION_SELECTED: "",
     }
+
+
+def test_validate_docs_route_rejects_incomplete_or_inconsistent_results(
+    workflow, tmp_path
+):
+    """Require current documentation conformance and explicit native skips."""
+    job = workflow["jobs"]["validation"]
+    inputs = _docs_join_inputs(job)
+    native = inputs.keys() - {
+        PREFLIGHT_RESULT,
+        DOCS_RESULT,
+        DOCS_RECEIPT_RESULT,
+        CI_ROUTE,
+        DOCS_ARTIFACT,
+        VERIFICATION_SELECTED,
+    }
     shell = WorkflowShell(workflow, tmp_path, {})
-    gate = job["steps"][0]
+    gate = _step_id(job, "join")
 
     def evaluate(bindings):
         return shell.run("validation", gate, bindings=bindings)
 
     assert evaluate(inputs).returncode == 0
-    for key in (PREFLIGHT_RESULT, DOCS_RESULT):
+    for key in (PREFLIGHT_RESULT, DOCS_RESULT, DOCS_RECEIPT_RESULT):
         for verdict in ("failure", "cancelled", "skipped", ""):
             assert evaluate(inputs | {key: verdict}).returncode != 0, (
                 key,
@@ -537,6 +553,90 @@ def test_validate_docs_route_rejects_incomplete_or_inconsistent_results(
             assert evaluate(inputs | {key: value}).returncode != 0, (key, value)
 
 
+@pytest.mark.parametrize(
+    ("edits", "download", "expected"),
+    [
+        (None, "failure", False),
+        (None, "success", False),
+        ({"base": "c" * 40}, "success", False),
+        ({"candidate": "c" * 40}, "success", False),
+        ({"route": "ordinary"}, "success", False),
+        ({"full": True}, "success", False),
+        ({}, "success", True),
+    ],
+    ids=[
+        "deleted-or-expired",
+        "empty-download",
+        "foreign-basis",
+        "foreign-candidate",
+        "ordinary-receipt",
+        "full-receipt",
+        "correct-receipt",
+    ],
+)
+def test_validate_downloads_and_binds_current_docs_scope(
+    workflow, tmp_path, edits, download, expected
+):
+    """Run the real receipt check and Verify join on same-run artifact data."""
+    job = workflow["jobs"]["validation"]
+    receive = _step_id(job, "download-docs-scope")
+    verify = _step_id(job, "verify-docs-scope")
+    join = _step_id(job, "join")
+    assert receive["uses"].split("@", 1)[0] == "actions/download-artifact"
+    assert receive["with"] == {
+        "artifact-ids": "${{ needs.docs-preflight.outputs.artifact_id }}",
+        "path": "${{ runner.temp }}/validate-docs-scope",
+        "merge-multiple": True,
+    }
+    assert _normalized_if(receive["if"]) == (
+        "!cancelled() && needs.docs-preflight.result == 'success'"
+        " && needs.docs-preflight.outputs.route == 'docs'"
+    )
+    assert _normalized_if(verify["if"]) == (
+        "!cancelled() && steps.download-docs-scope.outcome == 'success'"
+    )
+    assert job["steps"].index(receive) < job["steps"].index(verify)
+    assert job["steps"].index(verify) < job["steps"].index(join)
+
+    basis, candidate = "a" * 40, "b" * 40
+    output = tmp_path / "validate-docs-scope" / "ci-scope.json"
+    output.parent.mkdir()
+    if edits is not None:
+        output.write_text(
+            json.dumps(
+                {
+                    "route": "docs",
+                    "full": False,
+                    "base": basis,
+                    "candidate": candidate,
+                }
+                | edits
+            )
+        )
+    shell = WorkflowShell(workflow, tmp_path, {})
+    verdict = "skipped"
+    if download == "success":
+        checked = shell.run(
+            "validation",
+            verify,
+            env={"RUNNER_TEMP": str(tmp_path)},
+            bindings={
+                "needs.docs-preflight.outputs.base": basis,
+                "needs.docs-preflight.outputs.candidate": candidate,
+                "github.sha": candidate,
+            },
+        )
+        verdict = "success" if checked.returncode == 0 else "failure"
+    result = shell.run(
+        "validation",
+        join,
+        bindings=_docs_join_inputs(job) | {DOCS_RECEIPT_RESULT: verdict},
+    )
+    assert (result.returncode == 0) is expected, result.stderr
+    if not expected:
+        assert f"docs=success/{verdict}/413" in result.stderr
+
+
 def test_optional_docs_classification_cannot_mask_required_validation(workflow):
     """A failed optional producer leaves prior validation and upload gating."""
     scope = workflow["jobs"]["scope"]
@@ -553,7 +653,10 @@ def test_optional_docs_classification_cannot_mask_required_validation(workflow):
         if step["with"]["name"].startswith("ci-docs-classification-")
     )
     assert job["steps"].index(producer) > 0
-    assert not job["steps"][0].get("continue-on-error", False)
+    assert job["steps"].index(producer) > job["steps"].index(
+        _step_id(job, "join")
+    )
+    assert not _step_id(job, "join").get("continue-on-error", False)
     assert producer["continue-on-error"] is True
     assert _normalized_if(producer["if"]) == (
         "success() && !cancelled()"
@@ -576,7 +679,10 @@ def test_docs_conformance_preserves_current_hk_and_repository_controls(
     docs = jobs["docs-conformance"]
     assert dependencies(docs) == ["docs-preflight"]
     assert artifact_upload(preflight, "artifact_id")["with"] == {
-        "name": "ci-scope",
+        "name": (
+            "${{ github.run_attempt == '1' && 'ci-scope' || "
+            "format('ci-scope-docs-{0}', github.run_attempt) }}"
+        ),
         "path": "artifacts/ci-scope.json",
         "if-no-files-found": "error",
         "retention-days": 7,

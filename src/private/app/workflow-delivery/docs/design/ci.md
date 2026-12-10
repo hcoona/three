@@ -82,7 +82,10 @@ docs edits can reuse a still-valid ordinary artifact within its retention period
 
 `Validate` accepts documentation-only execution only after successful preflight
 and current documentation conformance, with explicit skips for all ordinary
-jobs. Documentation conformance verifies the APM lock, runs the regular HK
+jobs. It downloads the current run's `ci-scope` by the preflight's immutable
+artifact ID and verifies that its route, basis and candidate match the current
+comparison. A partial rerun can reuse preflight only while that artifact is
+readable. A rerun that repeats preflight can create a fresh artifact. Documentation conformance verifies the APM lock, runs the regular HK
 file selection and repository-wide controls, and applies the existing Python
 type-check selector. It starts without the native scope bootstrap. Ordinary
 execution retains its baseline scope producer, all ecosystem and retained-job

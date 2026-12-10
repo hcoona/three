@@ -116,7 +116,7 @@ jobs:
         if: steps.select.outputs.route == 'docs'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-scope
+          name: ${{ github.run_attempt == '1' && 'ci-scope' || format('ci-scope-docs-{0}', github.run_attempt) }}
           path: artifacts/ci-scope.json
           if-no-files-found: error
           retention-days: 7
@@ -284,13 +284,39 @@ jobs:
       ]
     if: always()
     steps:
+      - name: Download the original documentation scope
+        id: download-docs-scope
+        if: ${{ !cancelled() && needs.docs-preflight.result == 'success' && needs.docs-preflight.outputs.route == 'docs' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ needs.docs-preflight.outputs.artifact_id }}
+          path: ${{ runner.temp }}/validate-docs-scope
+          merge-multiple: true
+      - name: Verify the current documentation scope
+        id: verify-docs-scope
+        if: ${{ !cancelled() && steps.download-docs-scope.outcome == 'success' }}
+        env:
+          CI_BASE: ${{ needs.docs-preflight.outputs.base }}
+          CI_CANDIDATE: ${{ needs.docs-preflight.outputs.candidate }}
+          TESTED_CANDIDATE: ${{ github.sha }}
+        run: |
+          [[ "$CI_BASE" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ &&
+             "$CI_CANDIDATE" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ &&
+             "$CI_CANDIDATE" == "$TESTED_CANDIDATE" ]]
+          jq --exit-status --slurp --arg basis "$CI_BASE" --arg candidate "$CI_CANDIDATE" '
+            length == 1 and (.[0] |
+              .route == "docs" and .full == false and
+              .base == $basis and .candidate == $candidate)
+          ' "$RUNNER_TEMP/validate-docs-scope/ci-scope.json"
       - name: Require complete validation results
+        id: join
         if: always()
         env:
           PREFLIGHT_RESULT: ${{ needs.docs-preflight.result }}
           CI_ROUTE: ${{ needs.docs-preflight.outputs.route }}
           DOCS_SCOPE_ARTIFACT: ${{ needs.docs-preflight.outputs.artifact_id }}
           DOCS_RESULT: ${{ needs.docs-conformance.result }}
+          DOCS_RECEIPT_RESULT: ${{ steps.verify-docs-scope.outcome }}
           SCOPE_RESULT: ${{ needs.scope.result }}
           NODE_GROUP_RESULT: ${{ needs.node-group.result }}
           MISE_LOCK_RESULT: ${{ needs.mise-lock.result }}
@@ -321,7 +347,8 @@ jobs:
           [[ "$PREFLIGHT_RESULT" == success ]] || failed+=("preflight=$PREFLIGHT_RESULT")
           case "$CI_ROUTE" in
             ordinary)
-              [[ "$DOCS_RESULT" == skipped && -z "$DOCS_SCOPE_ARTIFACT" ]] || failed+=("docs=$DOCS_RESULT/$DOCS_SCOPE_ARTIFACT")
+              [[ "$DOCS_RESULT" == skipped && "$DOCS_RECEIPT_RESULT" == skipped && -z "$DOCS_SCOPE_ARTIFACT" ]] ||
+                failed+=("docs=$DOCS_RESULT/$DOCS_RECEIPT_RESULT/$DOCS_SCOPE_ARTIFACT")
               required=success
               case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
                 false:skipped:skipped|true:success:success) ;;
@@ -329,7 +356,8 @@ jobs:
               esac
               ;;
             docs)
-              [[ "$DOCS_RESULT" == success && "$DOCS_SCOPE_ARTIFACT" =~ ^[1-9][0-9]*$ ]] || failed+=("docs=$DOCS_RESULT/$DOCS_SCOPE_ARTIFACT")
+              [[ "$DOCS_RESULT" == success && "$DOCS_RECEIPT_RESULT" == success && "$DOCS_SCOPE_ARTIFACT" =~ ^[1-9][0-9]*$ ]] ||
+                failed+=("docs=$DOCS_RESULT/$DOCS_RECEIPT_RESULT/$DOCS_SCOPE_ARTIFACT")
               required=skipped
               case "$VERIFICATION_SELECTED:$VERIFICATION_EXECUTION_RESULT:$VERIFICATION_RESULTS_RESULT" in
                 :skipped:skipped) ;;
