@@ -168,3 +168,14 @@ billed product. Retain the running ledger with the eventual evidence.
   matching the locally built reviewed Broker module. The artifact profile and
   run revision matched the expected values. Approval and deployment remain
   unconfirmed.
+- `broker-first-dispatch-665b5793b62b4522b24e9fa83cf3cdfc`: **confirmed** at 2026-12-11 02:49 UTC. GitHub reports workflow
+  run `48700460887`, attempt 1 and deploy job `149698918834` succeeded, with
+  owner approval for the named Environment. The receipt names revision
+  `ae62ae996a6e602a00b19b489529770ff6cca4b8`, Worker version
+  `ebc8cc42-9c3f-4054-a365-5179f45888f3`, and deployment
+  `a10b40f7-8fd7-47a2-af83-39ff777f48f6`. Cloudflare read-back matched that
+  deployment with exactly that version at 100%; complete returned history
+  contained one deployment, and the downloaded module matched the candidate.
+  The Broker workers.dev route and previews remained disabled. At 02:49 UTC
+  the provider reported three account requests since UTC reset. This records
+  the observed call, not a fence or proof of edge propagation.
