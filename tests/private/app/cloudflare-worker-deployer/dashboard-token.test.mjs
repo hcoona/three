@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough, Writable } from 'node:stream';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   deploySecrets,
   promptForCredentials,
@@ -101,6 +105,7 @@ test('supplies the token through stdin, not the cf command arguments or environm
   });
   assert.equal(command.program, '/bin/sh');
   assert.equal(command.args[1], '/bin/cat | "$@"');
+  assert.equal(command.options.detached, true);
   assert.ok(command.args.includes(process.execPath));
   assert.ok(command.args.includes('--import'));
   assert.equal(command.options.env.CF_DELEGATION, '1');
@@ -121,6 +126,98 @@ test('provides a real system pipe that can be reopened as /dev/stdin', {
   await deploySecrets('synthetic-input', '/synthetic/cf', (program, args, options) =>
     spawn(program, [...args.slice(0, 3), process.execPath, '-e', code], options),
   );
+});
+
+test('does not report success if the deployment process group cannot be signaled', async (t) => {
+  const before = process.listenerCount('SIGINT');
+  t.mock.method(process, 'kill', () => {
+    const error = new Error('synthetic permission failure');
+    error.code = 'EPERM';
+    throw error;
+  });
+  await assert.rejects(
+    deploySecrets(
+      'synthetic-input',
+      '/synthetic/cf',
+      () => {
+        const child = new EventEmitter();
+        child.pid = 12345;
+        child.stdin = new Writable({
+          write(_chunk, _encoding, done) {
+            done();
+          },
+        });
+        return child;
+      },
+      10,
+    ),
+  );
+  assert.equal(process.listenerCount('SIGINT'), before);
+});
+
+test('stops a delayed deployment process after a timeout', { skip: process.platform !== 'linux' }, async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'deployer-timeout-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const started = join(directory, 'started');
+  const completed = join(directory, 'completed');
+  const code = `
+    const { writeFileSync } = require('node:fs');
+    writeFileSync(process.argv[1], 'started');
+    process.stdin.resume();
+    setTimeout(() => writeFileSync(process.argv[2], 'completed'), 1500);
+  `;
+  await assert.rejects(
+    deploySecrets(
+      'synthetic-input',
+      '/synthetic/cf',
+      (program, args, options) =>
+        spawn(program, [...args.slice(0, 3), process.execPath, '-e', code, started, completed], options),
+      1000,
+    ),
+  );
+  assert.equal(existsSync(started), true);
+  await delay(1700);
+  assert.equal(existsSync(completed), false);
+});
+
+test('interrupting the helper also stops its separate deployment process group', {
+  skip: process.platform !== 'linux',
+}, async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'deployer-interrupt-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const started = join(directory, 'started');
+  const completed = join(directory, 'completed');
+  const worker = `
+    const { writeFileSync } = require('node:fs');
+    writeFileSync(process.argv[1], 'started');
+    process.stdin.resume();
+    setTimeout(() => writeFileSync(process.argv[2], 'completed'), 1500);
+  `;
+  const helper = `
+    import { spawn } from 'node:child_process';
+    import { existsSync } from 'node:fs';
+    import { setTimeout as delay } from 'node:timers/promises';
+    import { deploySecrets } from ${JSON.stringify(new URL('../../../../src/private/app/cloudflare-worker-deployer/scripts/deploy-dashboard-token.mjs', import.meta.url).href)};
+    const [started, completed] = process.argv.slice(1);
+    const work = deploySecrets('synthetic-input', '/synthetic/cf', (program, args, options) =>
+      spawn(program, [...args.slice(0, 3), process.execPath, '-e', ${JSON.stringify(worker)}, started, completed], options), 10000);
+    const deadline = Date.now() + 3000;
+    while (!existsSync(started) && Date.now() < deadline) await delay(20);
+    const ready = existsSync(started);
+    process.kill(process.pid, 'SIGINT');
+    try { await work; process.exitCode = 2; } catch { if (!ready) process.exitCode = 3; }
+  `;
+  const exitCode = await new Promise((resolvePromise, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', helper, started, completed], {
+      stdio: 'ignore',
+    });
+    child.on('error', reject);
+    child.on('close', resolvePromise);
+  });
+  assert.equal(exitCode, 0);
+  assert.equal(existsSync(started), true);
+  await delay(1700);
+  assert.equal(existsSync(completed), false);
 });
 
 test('uses hidden terminal input for the verified ID and token', async () => {

@@ -227,8 +227,11 @@ configuration; it does not establish hosted behavior.
     HTTP response of 400 or greater or mutation transport error, and on an
     unexpected request. It does not inspect application-level error envelopes.
     It suppresses deployment diagnostics and reports only
-    command completion; inspect provider state separately. A timeout or missing
-    response is unknown and does not prove in-flight work was cancelled.
+    command completion; inspect provider state separately. On timeout, SIGINT
+    or SIGTERM, the helper signals its local deployment process group to stop.
+    An unconfirmed or abruptly terminated run may leave a local process
+    running; check it before recovery. A timeout or missing response is unknown and does not prove
+    already-submitted provider work was cancelled.
     This procedure does not provide a guarded hosted deployment for the `cf`
     token path; stop before that deployment until its procedure is updated.
     Remove the temporary ID note and clear the clipboard after use;

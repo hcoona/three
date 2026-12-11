@@ -46,7 +46,7 @@ export async function promptForCredentials(input = process.stdin, status = proce
   }
 }
 
-export function deploySecrets(input, bin, spawnImpl = spawn) {
+export function deploySecrets(input, bin, spawnImpl = spawn, timeoutMs = 180_000) {
   return new Promise((resolvePromise, reject) => {
     const child = spawnImpl(
       '/bin/sh',
@@ -67,6 +67,7 @@ export function deploySecrets(input, bin, spawnImpl = spawn) {
         'default',
       ],
       {
+        detached: true,
         stdio: ['pipe', 'ignore', 'ignore'],
         env: {
           ...process.env,
@@ -75,12 +76,38 @@ export function deploySecrets(input, bin, spawnImpl = spawn) {
           MISE_LOCKFILE: '0',
           WRANGLER_SEND_METRICS: 'false',
         },
-        timeout: 180_000,
       },
     );
-    child.on('error', reject);
+    let stopping = false;
+    let finished = false;
+    const finish = (error) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+      if (error) reject(error);
+      else resolvePromise();
+    };
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      if (!Number.isInteger(child.pid) || child.pid <= 1) {
+        finish(new Error('Deployment not confirmed'));
+        return;
+      }
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch (error) {
+        if (error.code !== 'ESRCH') finish(new Error('Deployment not confirmed'));
+      }
+    };
+    const timer = setTimeout(stop, timeoutMs);
+    process.on('SIGINT', stop);
+    process.on('SIGTERM', stop);
+    child.on('error', finish);
     child.stdin.on('error', () => {});
-    child.on('close', (code) => (code === 0 ? resolvePromise() : reject(new Error('Deployment not confirmed'))));
+    child.on('close', (code) => finish(!stopping && code === 0 ? undefined : new Error('Deployment not confirmed')));
     child.stdin.end(input);
   });
 }
