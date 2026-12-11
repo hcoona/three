@@ -113,3 +113,7 @@ billed product. Retain the running ledger with the eventual evidence.
   Dashboard submission for a single Broker-scoped Editor account token. The
   owner reviewed the form; the owner-reported and cf-observed baseline contains
   two existing tokens. No token value or private identifiers are recorded here.
+- `dashboard-token-8e2665dd4cfb4643886a5b19d8678fd3`: **confirmed** at 2026-12-11 02:04 UTC. The owner observed one
+  new token, and cf verified that it is active and grants only the designated
+  Worker Editor role. The existing observed tokens remain visible. This does
+  not rule out a delayed duplicate. The submission remains charged.
