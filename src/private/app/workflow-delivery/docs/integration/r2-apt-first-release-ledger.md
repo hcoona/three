@@ -93,3 +93,4 @@ Third-party public traffic is not covered by this ceiling.
 ## Running entries
 
 - 2026-12-11T04:58:05+00:00 `cf-apt-oauth-profile` `pending` — Request an isolated Cloudflare operator session for R2 and APT zone administration
+- 2026-12-11T05:00:40+00:00 `cf-apt-oauth-profile` `outcome` — Interactive authorization timed out without a usable named profile. Previous Cloudflare session lacks R2, DNS and cache permissions. No cloud resource mutation was issued.
