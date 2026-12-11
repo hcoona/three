@@ -177,10 +177,11 @@ body and response header examples and the rejected shapes in `x-invalid-examples
 the named HTTP examples using a [synthetic review record, activation and
 policy fixture](examples.json), then evaluates the existing model decisions
 and checks the deployment receipt and the returned child against the issuer's
-independent call, bucket, permission and lifetime record in TLC. The eleven fixture cases include a read-only request under a read-write ceiling, changed bytes,
-a crossed audience, an unprotected publisher, allowed and denied presets,
-the wrong bucket and an excessive TTL. One fixture tick stands for 450
-seconds. Production durations need only be integral seconds. The example
+independent call, bucket, permission and lifetime record in TLC. The nine
+fixture cases include changed bytes, crossed audiences, an unprotected
+publisher, the APT scope under allowed and denied policies, the wrong bucket,
+and an excessive TTL. One fixture tick stands for 2100 seconds. Production
+durations need only be integral seconds. The example
 bytes are inert module text accepted by the fixture. The provider identities
 and child values are synthetic.
 
@@ -188,9 +189,9 @@ The one-call roll-forward model explored 24 states. The timeout witness
 shows the platform activating the outstanding command after the caller lost
 its response. The [broader model suite][model-checks] continues to exercise
 overlap, administrator recovery and the joint exchange path. These checks
-establish the documented finite decisions and model histories. A future
-Worker implementation will need real verifier tests, validation of reviewed
-artifact provenance and boundary traces for provider results and errors.
+establish the documented finite decisions and model histories. Worker
+tests exercise the verifier and reviewed artifact provenance with synthetic
+inputs. The first-release protocol owns hosted provider evidence.
 
 [github-oidc]: https://github.com/github/docs/blob/ae46c6db260490a6b8d738d65a011d901eb8899b/content/actions/reference/security/oidc.md
 [jwt-bcp]: https://www.rfc-editor.org/rfc/rfc8725
