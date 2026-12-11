@@ -39,9 +39,9 @@ for when a grant is needed and how it ends.
   specifically owner-instructed `cf-ddns-updater` Official release. Implement
   the deployed R2 OIDC Broker's exchange for the protected publisher job and
   integrate the publisher's direct S3 access with the resulting temporary
-  credentials. Before live effects, accept an independently reviewed
-  first-release protocol and initial consumption ledger for this route on
-  `main`. Preserve all previously charged effects. The owner retains approval
+  credentials. Before effects under the local signing route, accept the independently
+  reviewed protocol and mirrored ledger amendments on `main` and reconcile
+  the running ledger without resetting any charge. The owner retains approval
   of the protected Broker deployment and APT publisher Environments and the
   Official release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
@@ -53,26 +53,21 @@ for when a grant is needed and how it ends.
   revision. Update only the existing Deployer profile and matching GitHub
   fingerprint needed to bind the Broker configuration and secret, preserving
   the Deployer's credential, deployment identity, target and approval policy.
-  Permit one bucket-scoped R2 parent API token for exchange. Keep its secret
-  material in the Broker's secret bindings and use it with Cloudflare's
-  Temporary Credentials API. Permit one exchange request attempt by the
-  publisher per Official dispatch. The temporary credentials must be scoped
-  to the dedicated bucket and exact S3 actions needed for reads and writes,
-  without delete or list rights.
-  The publisher continues to use conditional writes. Verify hosted action
-  scoping with synthetic objects before enabling production exchange. Stop if
-  the API cannot establish that scope. A separate probe session or interactive
-  operator session may operate on only the four synthetic keys and clean them
-  up. Use interactive or short-lived Cloudflare administration access, remove
+  Revoke the previous unbound R2 parent token and issue one replacement
+  limited to the same bucket. Bind only its S3 secret key to the Broker for
+  [local signing](../src/private/app/r2-oidc-broker/docs/adr/0002-local-apt-signing.md).
+  Permit one exchange attempt per Official dispatch with exactly
+  `GetObject` and `PutObject`. Verify those rights, expiry and conditional writes
+  on synthetic keys before activating production exchange. Confine probe
+  and cleanup sessions to the four synthetic keys. Use interactive or short-lived Cloudflare administration access, remove
   temporary administration material, and retain only the approved R2 parent
   and the existing scoped Deployer credential. The workflow receives only
   the temporary child credentials at run time.
-  Charge at most 40 provisioning mutation attempts including vault writes,
+  Charge at most 80 provisioning mutation attempts including vault writes,
   Broker and Deployer setup, deployment upload and activation, credential
   issuance and settings changes; 18 probe object mutation attempts
   (reserving four for cleanup); one probe-only cache purge; and one Official
-  dispatch. Failed,
-  partial and ambiguous starts count. Restrict probe effects to four synthetic
+  dispatch. Failed, partial and ambiguous starts count. Restrict probe effects to four synthetic
   object keys, production writes to one version's three suite packages,
   indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
   Retain up to 250 MiB of qualified originals and sanitized evidence in the
@@ -81,16 +76,15 @@ for when a grant is needed and how it ends.
   publication and verification plus the first month of storage and on-demand
   Worker hosting to USD 5.
   Public third-party requests may incur additional charges outside that ceiling.
-  Record consumed
-  limits and conservative reservations in the protocol's running ledger; stop
+  Record consumption and conservative reservations in the protocol's running ledger; stop
   on unknown balance, trust, target or outcome. The single dispatch may invoke
   the native publisher once per needed suite, sequentially; conditional retry
   and reconciliation remain permitted within each invocation. A failed or
   unresolved invocation prohibits starting any further suite.
 - **Exclusions and closure:** No other Cloudflare account or APT hostname,
-  unrelated access changes, broader credential presets or alternate credential
-  issuers, new Workers, real DDNS tokens or updater-driven DNS changes, host
-  package installation, private-key disclosure beyond the designated vault and
+  unrelated access changes, broader credential presets, hosted signing or
+  other credential issuers, new Workers, real DDNS tokens or updater-driven
+  DNS changes, host package installation, private-key disclosure beyond the designated vault and
   signing contexts, extra release dispatch, or deletion of production objects.
   Verify fresh installs in three disposable amd64 containers through the
   existing host `wslc` runtime. Publish sanitized evidence and retire this entry
