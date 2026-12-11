@@ -106,3 +106,6 @@ billed product. Retain the running ledger with the eventual evidence.
 - `broker-identity-4bb5459d087e40d7990af9bc9c0a51e4`: **pending**. Reserve two Cloudflare mutation attempts
   for one `provision-broker.mjs --create-dashboard` invocation to create the
   Broker identity without a selected version.
+- `broker-identity-4bb5459d087e40d7990af9bc9c0a51e4`: **confirmed** at 2026-12-11 01:03 UTC. The helper observed the newly
+  created Broker resource with no selected version and disabled workers.dev
+  and preview routes. The two reserved attempts remain charged.
