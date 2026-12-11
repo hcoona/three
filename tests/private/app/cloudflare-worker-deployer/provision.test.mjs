@@ -24,12 +24,14 @@ const json = (value, status = 200) => Response.json(value, { status });
 test('refuses authentication and endpoint overrides before using the owner session', () => {
   for (const name of [
     'CF_API_TOKEN',
+    'CF_DELEGATION',
     'CLOUDFLARE_API_TOKEN',
     'CLOUDFLARE_AUTH_PROFILE',
     'CLOUDFLARE_API_BASE_URL',
     'CLOUDFLARE_API_HEADERS',
     'CLOUDFLARE_CLIENT_ID',
     'NODE_OPTIONS',
+    'NODE_TLS_REJECT_UNAUTHORIZED',
     'NODE_USE_ENV_PROXY',
     'HTTPS_PROXY',
     'WRANGLER_API_ENVIRONMENT',
@@ -96,6 +98,21 @@ test('stops without a write when the single Worker editor role is unavailable', 
   assert.equal(await provisionBroker(p.client, account, false), 'role-unavailable');
   await assert.rejects(provisionBroker(p.client, account, true));
   assert.equal(p.calls.filter((call) => call.method === 'POST').length, 0);
+});
+
+test('Dashboard preflight checks only resource readiness, not token issuance', async () => {
+  const p = provider({ roleSelectable: false });
+  assert.equal(await provisionBroker(p.client, account, false, true), 'resource-ready');
+  assert.deepEqual(
+    p.calls.map((call) => call.method),
+    ['GET', 'GET'],
+  );
+  assert.equal(await provisionBroker(p.client, account, true, true), 'created');
+  assert.equal(p.calls.filter((call) => call.method === 'POST').length, 1);
+  assert.equal(
+    p.calls.some((call) => call.url === roleUrl),
+    false,
+  );
 });
 
 test('rejects an ancestor Cloudflare project configuration', (t) => {

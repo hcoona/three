@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import * as nodeModule from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -8,11 +9,19 @@ import { pathToFileURL } from 'node:url';
 const worker = 'three-r2-oidc-broker';
 const apiOrigin = 'https://api.cloudflare.com';
 const pinnedDist = 'e04b59f3a593fc13f56b7229c986970bf1ecfad5ff1f2c5ff89ca91dea0d8ecf';
+const pinnedBin = '0ebae764acd60cf74bdfd84c5950c4902da96cee3a126fcf416e7ace10aa1632';
+const pinnedPackage = '4136587f4e736150bb9edf08fd91b2baedd3470afd32455442d5608eb5d158df';
+const pinnedDependencies = {
+  '@cloudflare/build-output-utils': 'b6202d634b087edf5b95c0808cb21010c2c2443cd3f24897b0f13c2cc623caa5',
+  '@cloudflare/config': '5c430d857ffe9c9cc089d95adb33bd8680c256de7f8ae78a3f443521041dca70',
+  zod: 'db46a4d7204c9de4701f51791c62271afeaa809e1d44902f772b9fb174253987',
+};
 const overrides = [
   'CF_ACCOUNT_ID',
   'CF_API_KEY',
   'CF_API_TOKEN',
   'CF_EMAIL',
+  'CF_DELEGATION',
   'CF_API_BASE_URL',
   'CLOUDFLARE_ACCESS_CLIENT_ID',
   'CLOUDFLARE_ACCESS_CLIENT_SECRET',
@@ -34,6 +43,7 @@ const overrides = [
   'HTTP_PROXY',
   'HTTPS_PROXY',
   'NODE_OPTIONS',
+  'NODE_TLS_REJECT_UNAUTHORIZED',
   'NODE_USE_ENV_PROXY',
   'WRANGLER_API_ENVIRONMENT',
   'WRANGLER_AUTH_DOMAIN',
@@ -121,7 +131,7 @@ async function readAccount(client, accountUrl, accountId) {
   if (body?.success !== true || body.result?.id !== accountId) throw new Error('Unexpected account');
 }
 
-export async function provisionBroker(client, accountId, create) {
+export async function provisionBroker(client, accountId, create, dashboard = false) {
   if (!/^[0-9a-f]{32}$/.test(accountId)) throw new Error('Invalid account');
   const accountUrl = `${apiOrigin}/client/v4/accounts/${accountId}`;
   const createUrl = `${accountUrl}/workers/workers`;
@@ -133,27 +143,29 @@ export async function provisionBroker(client, accountId, create) {
     { timeoutInSeconds: 20 },
   );
   if (existing.status !== 404) throw new Error('Worker absence could not be established');
-  const roleName = 'Individual Workers Editor';
-  const roleUrl = `${accountUrl}/tokens/permission_groups?name=${encodeURIComponent(roleName)}`;
-  const roleResponse = await client.fetch(
-    roleUrl,
-    { method: 'GET', signal: AbortSignal.timeout(20_000) },
-    { timeoutInSeconds: 20 },
-  );
-  if (!roleResponse.ok) throw new Error('Permission group could not be checked');
-  const roleBody = await roleResponse.json();
-  if (roleBody?.success !== true || !Array.isArray(roleBody.result)) {
-    throw new Error('Permission group could not be checked');
+  if (!dashboard) {
+    const roleName = 'Individual Workers Editor';
+    const roleUrl = `${accountUrl}/tokens/permission_groups?name=${encodeURIComponent(roleName)}`;
+    const roleResponse = await client.fetch(
+      roleUrl,
+      { method: 'GET', signal: AbortSignal.timeout(20_000) },
+      { timeoutInSeconds: 20 },
+    );
+    if (!roleResponse.ok) throw new Error('Permission group could not be checked');
+    const roleBody = await roleResponse.json();
+    if (roleBody?.success !== true || !Array.isArray(roleBody.result)) {
+      throw new Error('Permission group could not be checked');
+    }
+    const roles = roleBody.result.filter((item) => item?.name === roleName);
+    if (roles.length !== 1 || typeof roles[0].is_selectable !== 'boolean') {
+      throw new Error('Permission group could not be checked');
+    }
+    if (!roles[0].is_selectable) {
+      if (create) throw new Error('Permission group unavailable');
+      return 'role-unavailable';
+    }
   }
-  const roles = roleBody.result.filter((item) => item?.name === roleName);
-  if (roles.length !== 1 || typeof roles[0].is_selectable !== 'boolean') {
-    throw new Error('Permission group could not be checked');
-  }
-  if (!roles[0].is_selectable) {
-    if (create) throw new Error('Permission group unavailable');
-    return 'role-unavailable';
-  }
-  if (!create) return 'ready';
+  if (!create) return dashboard ? 'resource-ready' : 'ready';
 
   const response = await client.fetch(
     createUrl,
@@ -196,7 +208,7 @@ export async function provisionBroker(client, accountId, create) {
   return 'created';
 }
 
-async function pinnedCf() {
+export function pinnedCfFiles() {
   const root = execFileSync('mise', ['where', 'npm:cf@1.1.0'], {
     encoding: 'utf8',
     env: { ...process.env, MISE_LOCKFILE: '0' },
@@ -206,11 +218,41 @@ async function pinnedCf() {
   const candidates = readdirSync(modules).filter((name) => name === 'cf@1.1.0' || name.startsWith('cf@1.1.0_'));
   if (candidates.length !== 1) throw new Error('Pinned cf installation unavailable');
   const packageRoot = join(modules, candidates[0], 'node_modules', 'cf');
-  if (JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')).version !== '1.1.0') {
+  return verifyPinnedCfRoot(packageRoot);
+}
+
+export function verifyPinnedCfRoot(packageRoot) {
+  const packageContents = readFileSync(join(packageRoot, 'package.json'));
+  if (
+    createHash('sha256').update(packageContents).digest('hex') !== pinnedPackage ||
+    JSON.parse(packageContents.toString('utf8')).version !== '1.1.0'
+  ) {
     throw new Error('Unexpected cf version');
   }
   const dist = join(packageRoot, 'dist');
   if (distHash(dist) !== pinnedDist) throw new Error('Pinned cf adapter mismatch');
+  const bin = join(packageRoot, 'bin', 'cf');
+  if (createHash('sha256').update(readFileSync(bin)).digest('hex') !== pinnedBin) {
+    throw new Error('Pinned cf entrypoint mismatch');
+  }
+  const resolvePackage = (name, from) => {
+    const manifest = nodeModule.findPackageJSON(name, pathToFileURL(from));
+    if (!manifest) throw new Error('Pinned cf dependency unavailable');
+    const root = dirname(realpathSync(manifest));
+    if (distHash(root) !== pinnedDependencies[name]) throw new Error('Pinned cf dependency mismatch');
+    return join(root, 'package.json');
+  };
+  const output = resolvePackage('@cloudflare/build-output-utils', join(dist, 'index.mjs'));
+  const config = resolvePackage('@cloudflare/config', output);
+  if (resolvePackage('@cloudflare/config', join(dist, 'index.mjs')) !== config) {
+    throw new Error('Unexpected cf dependency resolution');
+  }
+  const zod = resolvePackage('zod', config);
+  return { bin, dist, dependencyRoots: [dirname(output), dirname(config), dirname(zod)] };
+}
+
+async function pinnedCf() {
+  const { dist } = pinnedCfFiles();
   const auth = await import(pathToFileURL(join(dist, 'auth-DyniKh7d.mjs')).href);
   const oauth = await import(pathToFileURL(join(dist, 'oauth-C_B_KG1W.mjs')).href);
   oauth.h('default');
@@ -221,7 +263,8 @@ async function pinnedCf() {
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length !== 1 || !['--check', '--create'].includes(args[0])) throw new Error('Invalid mode');
+  if (args.length !== 1 || !['--check', '--create', '--check-dashboard', '--create-dashboard'].includes(args[0]))
+    throw new Error('Invalid mode');
   if (process.versions.node !== '26.15.0' || process.versions.undici !== '8.14.1') throw new Error('Unexpected Node');
   checkOverrides(process.env);
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? '';
@@ -234,7 +277,12 @@ async function main() {
     const auth = await pinnedCf();
     const createUrl = `${apiOrigin}/client/v4/accounts/${accountId}/workers/workers`;
     const client = await guardedClient(auth, createUrl);
-    const outcome = await provisionBroker(client, accountId, args[0] === '--create');
+    const outcome = await provisionBroker(
+      client,
+      accountId,
+      args[0].startsWith('--create'),
+      args[0].endsWith('-dashboard'),
+    );
     process.stdout.write(`${JSON.stringify({ outcome })}\n`);
   } finally {
     process.chdir(cwd);
@@ -245,7 +293,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch(() => {
     process.stderr.write(
-      process.argv[2] === '--check'
+      process.argv[2]?.startsWith('--check')
         ? 'Broker preflight was not confirmed.\n'
         : 'Broker provisioning was not confirmed; stop and reconcile before another attempt.\n',
     );

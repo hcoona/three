@@ -18,6 +18,9 @@ unexpectedly reverted or divergent ledger likewise means the balance is unknown.
 After this protocol update is accepted on `main`, apply its accounting rules
 to the existing running branch by fast-forward, preserving its initialization
 marker, history and all prior charges. Do not create or reset a second ledger.
+Carry the old Cloudflare mutation-attempt total into the new outside-Dashboard
+submission row. Initialize the Dashboard submission row to zero only after
+confirming no such submission has already occurred; otherwise stop and reconcile.
 
 Before each bounded effect, check that the charged total plus the complete
 reservation fits the ceiling in every affected category; stop if any balance is
@@ -34,33 +37,52 @@ does not cancel or fence work already submitted to Cloudflare. A missing
 receipt does not show that an operation failed. Record no credentials, private
 account identifiers or paths, or raw sensitive diagnostics.
 
-| Bounded effect                    | Charged | Ceiling |
-| --------------------------------- | ------: | ------: |
-| Cloudflare mutation attempts      |       0 |      60 |
-| GitHub settings mutation attempts |       0 |      20 |
-| Protected workflow attempts       |       0 |      10 |
+| Bounded effect                                                  | Charged | Ceiling |
+| --------------------------------------------------------------- | ------: | ------: |
+| Cloudflare mutation attempts outside Dashboard token submission |       0 |      60 |
+| Owner Dashboard token submissions                               |       0 |       1 |
+| GitHub settings mutation attempts                               |       0 |      20 |
+| Protected workflow attempts                                     |       0 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
 owns the limits and scope. Stop if its accepted values differ from this table.
-Reserve every Cloudflare mutation that a command may issue, including automatic
-retries, before starting it; if the upper bound is unknown, stop. For a fresh
-Worker with only this protocol's bindings and an existing account subdomain,
-`cf` 1.1.0 performs a script upload and subdomain update. Its pinned deployment
-helper retries each request at most twice. Charge 12 Cloudflare attempts for
-each such `cf deploy`, including retries and a conservative margin. This bound
-assumes direct, non-redirecting provider endpoints and no other triggers or
-provisioned resources; stop if the starting state or behavior differs. Charge
+Reserve every Cloudflare mutation outside the Dashboard submission that a
+command may issue, including automatic retries, before starting it; if that
+upper bound is unknown, stop. Before the owner submits the Dashboard token form,
+record and push a pending entry charging its single submission. The Dashboard's
+background requests and retries are not included in the 60-attempt ceiling, so
+no total Cloudflare attempt ceiling is claimed for that path. Record its outcome
+and stop for the owner on an unknown or duplicate result; never submit the form
+again. For a fresh Worker with only this protocol's bindings and an existing
+account subdomain, use the guarded Deployer bootstrap helper and charge 12
+Cloudflare attempts. Its pinned `cf` transport guard limits both dispatcher
+mutations and mutation request starts to 12, forces HTTP/1, and permits only the
+designated Deployer upload or subdomain endpoints. Internal retries count as
+request starts; the thirteenth is aborted before sending.
+It stops on any redirect, a mutation HTTP response of 400 or greater, a
+mutation transport error, an unexpected request or a budget overrun. It does
+not inspect application-level error envelopes.
+The optional Linux integration test creates an isolated user and network
+namespace and exercises the pinned `cf` binary, guard and system pipe with
+synthetic inputs. It requires `unshare`, `ip` and user namespaces:
+
+```sh
+MISE_LOCKFILE=0 mise exec -- node tests/private/app/cloudflare-worker-deployer/cf-deploy-guard.integration.mjs
+```
+
+It does not establish hosted behavior. Never run an unguarded hosted `cf deploy`
+under this protocol. Charge
 each protected workflow attempt for two Cloudflare attempts whether or not both
 requests are observed. A dispatch and each rerun count separately.
-For each `provision-broker.mjs --create` invocation, charge two Cloudflare
-attempts. The helper uses one application-level POST with redirects disabled;
+For each `provision-broker.mjs --create` or `--create-dashboard` invocation,
+charge two Cloudflare attempts. The helper uses one application-level POST with redirects disabled;
 the pinned Node 26.15.0 / Undici 8.14.1 [Fetch](https://github.com/nodejs/node/blob/v26.15.0/deps/undici/src/lib/web/fetch/index.js#L1795-L1821)
 may repeat a replayable request once after a 421 response. The pinned
 [`cf` client](https://github.com/cloudflare/cf/blob/fc9d819f5bc4abb1f086e50eb39c833dbf7d45b3/packages/cli/src/lib/auth.ts#L255-L274)
 disables SDK retries. If the
 versions, request path or retry bound differ, stop before creating the Worker.
-The helper's `--check` mode is read-only and does not consume this allowance.
-Charge token creation, settings changes, recovery and any other allowed
+The helper's `--check` and `--check-dashboard` modes are read-only and do not
+consume this allowance. Charge `cf` token creation, settings changes, recovery and any other allowed
 mutation separately. Do not release a conservative charge merely because a
 reply is missing. Record a stop or reconciliation without assuming that an
 outstanding request was cancelled.
