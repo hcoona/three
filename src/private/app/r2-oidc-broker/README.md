@@ -25,6 +25,11 @@ The production profile sets `BROKER_PUBLIC_ORIGIN`, `R2_ACCOUNT_ID`,
 `R2_PARENT_API_TOKEN` is inherited from a Broker version with the scoped
 secret binding. The Deployer profile carries the reference only.
 
+The [local signing design](docs/adr/0002-local-apt-signing.md) and its
+[executable model](docs/models/README.md#local-signing-design) describe the
+selected successor. The bindings above and hosted exchange below describe
+the current implementation.
+
 ## Refinement tree
 
 ```text
