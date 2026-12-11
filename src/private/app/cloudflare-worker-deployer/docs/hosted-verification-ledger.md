@@ -221,6 +221,11 @@ billed product. Retain the running ledger with the eventual evidence.
   allocation. This check did not execute or establish an actual recovery;
   compatibility of attached resources remains an operational assumption.
   The account-owned Deployer token and live configuration remain under the
-  owner's administration; the accepted Wave directs retention of the token.
-  The owner's post-acceptance keep-or-disable decision remains to be recorded.
+  owner's administration.
+- At 2026-12-11 03:18 UTC, the owner accepted the hosted deployment evidence and chose
+  to retain the deployed Broker, Deployer, scoped account token and live
+  configuration for future use. The owner administers the token and live
+  configuration. This acceptance covers the deployment path only; Broker
+  credential exchange and APT integration remain unimplemented. No further
+  Cloudflare or GitHub configuration changes are authorized by this decision.
 
