@@ -41,7 +41,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 | --------------------------------------------------------------- | ------: | ------: |
 | Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
-| GitHub settings mutation attempts                               |       3 |      20 |
+| GitHub settings mutation attempts                               |       4 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
@@ -145,3 +145,5 @@ billed product. Retain the running ledger with the eventual evidence.
   to configure the verified Deployer origin in the named Environment.
 - `github-environment-variable-9025de444a27493e9c5cb22ee48422e2`: **confirmed** at 2026-12-11 02:39 UTC. GitHub returned 201;
   the Environment variable read back equal to the verified Deployer origin.
+- `github-profile-variable-5ffff8d4155e4e38b7564d35938089dc`: **pending** at 2026-12-11 02:40 UTC. Reserve one GitHub settings attempt
+  to configure the recomputed Broker profile fingerprint repository variable.
