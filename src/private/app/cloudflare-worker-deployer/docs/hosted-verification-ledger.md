@@ -157,3 +157,7 @@ billed product. Retain the running ledger with the eventual evidence.
   approval. No rerun is assumed or authorized without a new reservation.
 - `broker-first-dispatch-665b5793b62b4522b24e9fa83cf3cdfc`: **pending** at 2026-12-11 02:43 UTC. Reserve one protected workflow
   attempt and two Cloudflare mutation attempts for the first Broker deployment.
+- `broker-first-dispatch-665b5793b62b4522b24e9fa83cf3cdfc`: **submitted** at 2026-12-11 02:44 UTC. GitHub acknowledged
+  [workflow run 48700460887](https://github.com/hcoona/three/actions/runs/48700460887),
+  attempt 1 on main at revision `ae62ae996a6e602a00b19b489529770ff6cca4b8`.
+  The prepare job is running; the protected deployment remains pending.
