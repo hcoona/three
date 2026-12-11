@@ -39,7 +39,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 
 | Bounded effect                                                  | Charged | Ceiling |
 | --------------------------------------------------------------- | ------: | ------: |
-| Cloudflare mutation attempts outside Dashboard token submission |       2 |      60 |
+| Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
 | GitHub settings mutation attempts                               |       0 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
@@ -117,3 +117,11 @@ billed product. Retain the running ledger with the eventual evidence.
   new token, and cf verified that it is active and grants only the designated
   Worker Editor role. The existing observed tokens remain visible. This does
   not rule out a delayed duplicate. The submission remains charged.
+- At 2026-12-11 02:05 UTC, Cloudflare reported 0 requests since UTC reset;
+  the earlier existing-workload and verification estimates remain within the
+  owner-confirmed Free allowance. The Broker remained unactivated, the
+  Deployer name was unused, the subdomain existed, and the verified token was
+  active. Usage estimates are not a bound on later traffic.
+- `deployer-bootstrap-d27cd3d8afeb4e999a4280f57439772c`: **pending** at 2026-12-11 02:08 UTC. Reserve 12 Cloudflare mutation
+  attempts for one guarded local Deployer bootstrap invocation. The owner
+  supplies the verified token through hidden terminal input.
