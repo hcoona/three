@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       26 |      40 |
+| Provisioning/configuration mutation attempts                   |       27 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -127,3 +127,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:54:13+00:00 `github-apt-signing-fingerprint` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-11T06:54:19+00:00 `github-apt-r2-account-id` `pending` — Create the previously absent non-secret APT publication setting APT R2 ACCOUNT ID
 - 2026-12-11T06:54:26+00:00 `github-apt-r2-account-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
+- 2026-12-11T06:54:33+00:00 `github-apt-r2-bucket` `pending` — Create the previously absent non-secret APT publication setting APT R2 BUCKET
