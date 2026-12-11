@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       3 |      40 |
+| Provisioning/configuration mutation attempts                   |       5 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -97,3 +97,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T05:56:58+00:00 `r2-free-plan-stop` — The owner requires a free plan without usage-based billing. The named operator profile verified the account and zone, observed no DNS record for the APT hostname, and received HTTP 403 with Cloudflare error 10042 when listing R2 buckets. Stop the R2 first-release campaign before subscription activation or resource provisioning. No Cloudflare resource, Azure resource, signing secret, or release dispatch was created. [Cloudflare R2 subscription terms](https://developers.cloudflare.com/changelog/post/2026-11-25-activate-pay-as-you-go-cli-mcp/).
 - 2026-12-11T06:03:33+00:00 `cf-r2-dedicated-bucket` `pending` — The owner manually enabled R2 and authorized resumption. Readback confirmed the Free zone, an empty R2 account and the vacant APT hostname. Reserve a Standard Class A and Class B billing unit and two storage units for the existing first-release ceiling.
 - 2026-12-11T06:04:47+00:00 `cf-r2-dedicated-bucket` `outcome` — Cloudflare confirmed creation of the dedicated Standard bucket in the default jurisdiction. No objects were uploaded. The campaign cost reserve and prior charges remain in place.
+- 2026-12-11T06:04:53+00:00 `cf-apt-domain-attachment` `pending` — Attach only the designated public APT hostname to the dedicated bucket using the named operator session
