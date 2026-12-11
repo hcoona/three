@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       39 |      40 |
+| Provisioning/configuration mutation attempts                   |       40 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -143,3 +143,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T23:11:12+00:00 `github-apt-azure-tenant-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-11T23:11:21+00:00 `github-apt-azure-subscription-id` `pending` — Create the previously absent non-secret APT publication setting APT AZURE SUBSCRIPTION ID
 - 2026-12-11T23:11:28+00:00 `github-apt-azure-subscription-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
+- 2026-12-11T23:11:37+00:00 `github-apt-azure-key-vault` `pending` — Create the previously absent non-secret APT publication setting APT AZURE KEY VAULT
