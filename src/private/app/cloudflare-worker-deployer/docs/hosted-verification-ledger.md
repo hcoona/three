@@ -139,3 +139,5 @@ billed product. Retain the running ledger with the eventual evidence.
   existing repository pattern. No branch-name rule or job approval is implied.
 - `github-branch-rule-e3fbbde223da4affa8ad4880132318e4`: **pending** at 2026-12-11 02:37 UTC. Reserve one GitHub settings attempt
   to restrict the named Environment to the main branch.
+- `github-branch-rule-e3fbbde223da4affa8ad4880132318e4`: **confirmed** at 2026-12-11 02:38 UTC. GitHub returned 200;
+  read-back showed exactly one deployment branch rule, matching main.
