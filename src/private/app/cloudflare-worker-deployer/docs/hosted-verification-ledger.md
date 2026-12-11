@@ -1,5 +1,10 @@
 # Hosted Broker deployment verification ledger
 
+**Completed:** The owner accepted the deployment verification on 2026-12-11.
+The [final running ledger](https://github.com/hcoona/three/blob/f4817e453f2fb852791ba59c1746de01d60b92e4/src/private/app/cloudflare-worker-deployer/docs/hosted-verification-ledger.md#hosted-observations-and-reservations)
+retains the consumed totals, observations and owner decisions. This initial
+ledger is historical and does not authorize further effects.
+
 This is the initial, unconsumed ledger for the [hosted verification
 protocol](hosted-verification.md). It grants no effects. Start only after the
 applicable Delivery Wave, protocol and this initial ledger are accepted on
@@ -44,8 +49,8 @@ account identifiers or paths, or raw sensitive diagnostics.
 | GitHub settings mutation attempts                               |       0 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
-The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-owns the limits and scope. Stop if its accepted values differ from this table.
+The [original Delivery Wave](https://github.com/hcoona/three/blob/ae62ae996a6e602a00b19b489529770ff6cca4b8/docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+owned the limits and scope for this completed run.
 Reserve every Cloudflare mutation outside the Dashboard submission that a
 command may issue, including automatic retries, before starting it; if that
 upper bound is unknown, stop. Before the owner submits the Dashboard token form,

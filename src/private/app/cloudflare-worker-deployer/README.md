@@ -5,9 +5,9 @@ and [the R2 OIDC Broker](../r2-oidc-broker/README.md) is an initial reviewed
 deployment and a later update to one provisioned Worker. A protected deployment
 job supplies a source revision and bundle. A successful result identifies that
 revision, the Worker version and the deployment that activated it. The
-administrator can designate and restore a known-good version after one exists.
-The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the current work stage. The [combined refinement tree](../r2-oidc-broker/README.md#refinement-tree)
+administrator can designate a known-good version for emergency recovery. The
+[hosted verification result](docs/hosted-verification.md#result) records the
+completed first and second activations. The [combined refinement tree](../r2-oidc-broker/README.md#refinement-tree)
 also covers which Broker policy serves each credential exchange during an
 update or restore.
 

@@ -4,8 +4,8 @@ The modeled Broker exchanges a protected GitHub Actions publisher identity for
 short-lived S3 credentials for the designated R2 bucket and approved
 operations. A separate protected deployment job updates the Broker through
 the Cloudflare Worker Deployer. [Issue #2350](https://github.com/hcoona/three/issues/2350)
-describes the workstream. The [Delivery Wave](../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the current work stage.
+describes the workstream. The [hosted verification result](../cloudflare-worker-deployer/docs/hosted-verification.md#result)
+records the completed deployment milestone.
 
 The [credential-exchange HTTP draft](docs/contracts/openapi.yaml) defines the
 publisher request, the temporary S3 response and failure outcomes. The

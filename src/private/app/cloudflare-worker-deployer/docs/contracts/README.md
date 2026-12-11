@@ -4,8 +4,8 @@ Two private HTTPS operations serve two different GitHub Actions jobs. The
 [deployment draft](openapi.yaml) belongs to the Deployer. The
 [credential-exchange draft](../../../r2-oidc-broker/docs/contracts/openapi.yaml)
 belongs to the Broker. The example origins use the reserved `.invalid`
-domain. The [Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the work stage.
+domain. The [hosted verification result](../hosted-verification.md#result)
+records the initial deployment milestone.
 
 ## Authentication and authority
 

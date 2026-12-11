@@ -8,8 +8,8 @@ holder of the R2 parent credential. The publisher receives temporary S3
 credentials for the designated bucket and approved operations.
 [#2351](https://github.com/hcoona/three/issues/2351) gives a different protected
 job authority to deploy reviewed versions of this Broker. The
-[Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the current work stage.
+[original Wave](https://github.com/hcoona/three/blob/ae62ae996a6e602a00b19b489529770ff6cca4b8/docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+scoped the initial deployment work.
 
 GitHub documents signed job identity tokens with an issuer, audience,
 subject, workflow context and validity window. The model represents their
