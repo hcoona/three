@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       0 |      40 |
+| Provisioning/configuration mutation attempts                   |       1 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -89,3 +89,7 @@ it without counting the same charge twice. Include one month's storage for
 retained objects. If an operation's maximum cost cannot be bounded or the
 balance is unknown, stop instead of treating a forecast as an actual charge.
 Third-party public traffic is not covered by this ceiling.
+
+## Running entries
+
+- 2026-12-11T04:58:05+00:00 `cf-apt-oauth-profile` `pending` — Request an isolated Cloudflare operator session for R2 and APT zone administration
