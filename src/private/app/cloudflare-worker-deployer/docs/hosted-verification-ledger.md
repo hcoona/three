@@ -41,7 +41,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 | --------------------------------------------------------------- | ------: | ------: |
 | Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
-| GitHub settings mutation attempts                               |       1 |      20 |
+| GitHub settings mutation attempts                               |       2 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
@@ -137,3 +137,5 @@ billed product. Retain the running ledger with the eventual evidence.
   read-back confirmed the named Environment, owner reviewer, allowed self-review,
   custom branch policy mode and administrator bypass enabled, matching the
   existing repository pattern. No branch-name rule or job approval is implied.
+- `github-branch-rule-e3fbbde223da4affa8ad4880132318e4`: **pending** at 2026-12-11 02:37 UTC. Reserve one GitHub settings attempt
+  to restrict the named Environment to the main branch.
