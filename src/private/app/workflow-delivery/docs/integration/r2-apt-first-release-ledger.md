@@ -50,12 +50,12 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       20 |      40 |
+| Provisioning/configuration mutation attempts                   |       23 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
-| Operator-run charges and first-month storage reservations, USD |       4.89 |       5 |
+| Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
 | Retained and reserved bucket bytes                             |       0 | 250 MiB |
 | Retained and reserved local archive bytes                      |       0 | 250 MiB |
 
@@ -119,3 +119,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:29:09+00:00 `github-apt-environment` `outcome` — GitHub created the dedicated APT Environment and returned the owner as its only required reviewer. Custom branch policy is active and the main-only rule is configured separately.
 - 2026-12-11T06:29:14+00:00 `github-apt-main-policy` `pending` — Restrict the new APT Environment to the main branch with no tag policy
 - 2026-12-11T06:30:06+00:00 `github-apt-main-policy` `outcome` — GitHub readback confirmed exactly one deployment branch policy for main and the previously confirmed owner reviewer remains required.
+- 2026-12-11T06:31:50+00:00 `azure-apt-signing-secret-upload` `pending` — Reserve the three one-time owner Azure CLI writes for the dedicated signing key, passphrase and revocation certificate in the designated existing vault. Existing secret names are a stop condition.
