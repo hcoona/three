@@ -197,4 +197,17 @@ billed product. Retain the running ledger with the eventual evidence.
   matching the locally built reviewed Broker module and first candidate. Its
   profile and run revision matched the expected values. Approval and deployment
   remain unconfirmed.
+- `broker-second-dispatch-0bad718628744e2c8f687fc85aef994f`: **confirmed** at 2026-12-11 03:02 UTC. GitHub reports workflow
+  run `48701844981`, attempt 1 and deploy job `149703558753` succeeded, with
+  owner approval for the named Environment. The receipt names revision
+  `ae62ae996a6e602a00b19b489529770ff6cca4b8`, Worker version
+  `cf2221b1-ddfa-4844-bb78-7d4b51a3047c`, and deployment
+  `ced52a11-fffa-45bb-b25c-855b9e94e32e`. Both provider IDs differ from
+  the first receipt. Cloudflare read-back matched that deployment with exactly
+  that version at 100%; the two-entry deployment history placed it after the
+  first deployment. The version was retrievable, and the downloaded module
+  matched the reviewed candidate and first version. Broker workers.dev and
+  previews remained disabled. At 03:02 UTC the provider reported four account
+  requests since UTC reset. This observes a second activation of identical
+  bytes, not changed application behavior or completed edge propagation.
 
