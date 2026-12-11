@@ -138,3 +138,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T18:08:39+00:00 `azure-apt-full-deployment-after-location-fix` `pending` — Reserve the APT share of one full deployment on the merged location fix. ARM validation and What-If run before the protected deployment stage.
 - 2026-12-11T23:10:24+00:00 `azure-apt-full-deployment-after-location-fix` `outcome` — Azure full deployment run 763 succeeded. Azure readback confirmed the root and renamed Sure Lab deployment records, the exact GitHub federation and the two scoped signing secret read grants.
 - 2026-12-11T23:10:45+00:00 `github-apt-azure-client-id` `pending` — Create the previously absent non-secret APT publication setting APT AZURE CLIENT ID
+- 2026-12-11T23:10:52+00:00 `github-apt-azure-client-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
