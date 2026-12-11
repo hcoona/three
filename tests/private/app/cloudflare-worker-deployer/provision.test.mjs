@@ -43,6 +43,12 @@ test('refuses authentication and endpoint overrides before using the owner sessi
   assert.doesNotThrow(() => checkOverrides({}));
 });
 
+test('rejects Node stream diagnostics that can reveal hidden terminal input', () => {
+  for (const value of ['stream', '*']) {
+    assert.throws(() => checkOverrides({ NODE_DEBUG: value }));
+  }
+});
+
 function provider({ existing = false, roleSelectable = true, createReply, observed, onCreate } = {}) {
   const calls = [];
   let created = false;

@@ -44,9 +44,9 @@ resent a secret-bearing request body. Without an effective control, the
   `.env` or mode-specific environment files, explicitly select `--profile
 default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PROFILE`,
   `CLOUDFLARE_API_BASE_URL`, `CF_API_BASE_URL`, `CLOUDFLARE_API_HEADERS` and
-  `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. Leave `DEBUG` and
-  `WRANGLER_LOG_SANITIZE` unset so administrative diagnostics do not expose
-  secret-bearing request bodies.
+  `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. Leave `DEBUG`, `NODE_DEBUG` and
+  `WRANGLER_LOG_SANITIZE` unset: diagnostic output can expose request bodies
+  or hidden terminal input.
   Set the privately verified account ID through `CLOUDFLARE_ACCOUNT_ID`.
   The Worker identity helper below uses the same default OAuth session through
   a pinned `cf` internal client, not an additional credential. It explicitly
