@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, createHmac } from 'node:crypto';
 import test from 'node:test';
 
 import broker, { exchange } from '../../../../src/private/app/r2-oidc-broker/src/index.js';
@@ -22,7 +23,7 @@ const env = {
   R2_ACCOUNT_ID: 'a'.repeat(32),
   R2_BUCKET: 'example-publish',
   R2_PARENT_ACCESS_KEY_ID: 'b'.repeat(32),
-  R2_PARENT_API_TOKEN: 'fake-parent-token',
+  R2_PARENT_SECRET_ACCESS_KEY: 'c'.repeat(64),
   GITHUB_REPOSITORY_ID: '42',
   GITHUB_OWNER_ID: '7',
   GITHUB_SUBJECT: 'repo:hcoona/three:environment:workflow-delivery-v3-r2-apt',
@@ -64,46 +65,54 @@ async function request(overrides = {}, scope = requestScope, endpoint = origin) 
   });
 }
 
-const child = { accessKeyId: 'childId', secretAccessKey: 'child-secret', sessionToken: 'child-session' };
+const capture = 1_800_000_000_000;
 
-function provider({ fail = false } = {}) {
-  const issuance = [];
+function githubKeys() {
+  const calls = [];
   return {
-    issuance,
-    async fetch(url, options) {
-      if (String(url) === 'https://token.actions.githubusercontent.com/.well-known/jwks') {
-        return Response.json({ keys: [publicKey] });
-      }
-      issuance.push({ url, options });
-      if (fail) {
-        return Response.json({ success: false, errors: ['provider diagnostics'] }, { status: 500 });
-      }
-      return Response.json({ success: true, result: { ...child, ignored: 'provider metadata' } });
+    calls,
+    async fetch(url) {
+      calls.push(String(url));
+      assert.equal(String(url), 'https://token.actions.githubusercontent.com/.well-known/jwks');
+      return Response.json({ keys: [publicKey] });
     },
   };
 }
 
-test('an approved APT publisher receives only the matching short-lived child', async () => {
-  const remote = provider();
-  const response = await exchange(await request(), env, remote.fetch);
+test('an approved APT publisher receives the Cloudflare local signing vector', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: capture });
+  const remote = githubKeys();
+  const response = await exchange(await request(), env, remote.fetch, async () => capture);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), child);
-  assert.equal(remote.issuance.length, 1);
-  const [{ url, options }] = remote.issuance;
-  assert.equal(url, `https://api.cloudflare.com/client/v4/accounts/${env.R2_ACCOUNT_ID}/r2/temp-access-credentials`);
-  assert.equal(options.redirect, 'error');
-  assert.equal(options.headers.authorization, `Bearer ${env.R2_PARENT_API_TOKEN}`);
-  assert.deepEqual(JSON.parse(options.body), {
+  const child = await response.json();
+  assert.deepEqual(Object.keys(child).sort(), ['accessKeyId', 'secretAccessKey', 'sessionToken']);
+  assert.equal(child.accessKeyId, env.R2_PARENT_ACCESS_KEY_ID);
+  const session = Buffer.from(child.sessionToken, 'base64').toString();
+  assert.ok(session.startsWith('jwt/'));
+  const jwt = session.slice(4);
+  const [header, payload, signature] = jwt.split('.');
+  assert.deepEqual(JSON.parse(Buffer.from(header, 'base64url')), { alg: 'HS256', typ: 'JWT' });
+  assert.deepEqual(JSON.parse(Buffer.from(payload, 'base64url')), {
     bucket: env.R2_BUCKET,
-    parentAccessKeyId: env.R2_PARENT_ACCESS_KEY_ID,
     actions: ['GetObject', 'PutObject'],
-    ttlSeconds: 4200,
+    sub: env.R2_ACCOUNT_ID,
+    iss: env.R2_PARENT_ACCESS_KEY_ID,
+    aud: `${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    iat: capture / 1000,
+    exp: capture / 1000 + 4200,
   });
+  assert.equal(
+    signature,
+    createHmac('sha256', env.R2_PARENT_SECRET_ACCESS_KEY).update(`${header}.${payload}`).digest('base64url'),
+  );
+  assert.equal(child.secretAccessKey, createHash('sha256').update(jwt).digest('hex'));
+  assert.equal(child.secretAccessKey, '2a2fc273f31871c2bc3fa075d513b975a6d6499a8053d3e5776bc8c803dbb581');
+  assert.equal(remote.calls.length, 1);
 });
 
 test('invalid identity, scope and origin cannot trigger issuance', async () => {
-  const remote = provider();
+  const remote = githubKeys();
   const cases = [
     [await request({ aud: [claims.aud, 'another-audience'] }), 401],
     [await request({ environment: 'r2-oidc-broker-deploy' }), 403],
@@ -118,13 +127,56 @@ test('invalid identity, scope and origin cannot trigger issuance', async () => {
     const response = await exchange(candidate, env, remote.fetch);
     assert.equal(response.status, expected);
   }
-  assert.deepEqual(remote.issuance, []);
+  assert.deepEqual(
+    remote.calls.filter((url) => !url.endsWith('/.well-known/jwks')),
+    [],
+  );
 });
 
-test('a failed issuer response is uncertain and does not disclose provider diagnostics', async () => {
-  const remote = provider({ fail: true });
+test('the local signer rejects a legacy or invalid parent binding before OIDC exchange', async () => {
+  const remote = githubKeys();
+  for (const invalid of [
+    { ...env, R2_PARENT_SECRET_ACCESS_KEY: undefined },
+    { ...env, R2_PARENT_SECRET_ACCESS_KEY: 'invalid' },
+    { ...env, R2_PARENT_API_TOKEN: 'legacy' },
+  ]) {
+    const response = await exchange(await request(), invalid, remote.fetch);
+    assert.equal(response.status, 503);
+  }
+  assert.deepEqual(remote.calls, []);
+});
+
+test('capture and response use their own time observations and the original expiry', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: capture });
+  const remote = githubKeys();
+  const tokenEnd = capture / 1000 + 1;
+  const scope = { ...requestScope, ttlSeconds: 2 };
+  for (const [snapshots, status, code] of [
+    [[Number.NaN], 503, 'dependency_unavailable'],
+    [[capture + 1000], 401, 'invalid_identity'],
+    [[capture, capture + 1000], 200, undefined],
+    [[capture, capture + 2000], 504, 'outcome_unknown'],
+    [[capture, capture - 1], 504, 'outcome_unknown'],
+    [[capture, Number.NaN], 504, 'outcome_unknown'],
+  ]) {
+    const response = await exchange(await request({ exp: tokenEnd }, scope), env, remote.fetch, async () =>
+      snapshots.shift(),
+    );
+    assert.equal(response.status, status);
+    const body = await response.json();
+    if (status === 200) {
+      const [, payload] = Buffer.from(body.sessionToken, 'base64').toString().slice(4).split('.');
+      assert.equal(JSON.parse(Buffer.from(payload, 'base64url')).exp, capture / 1000 + 2);
+    } else {
+      assert.deepEqual(body, { code });
+    }
+    assert.deepEqual(snapshots, []);
+  }
+});
+
+test('the default timer-backed clock completes a local exchange', async () => {
+  const remote = githubKeys();
   const response = await exchange(await request(), env, remote.fetch);
-  assert.equal(response.status, 504);
-  assert.deepEqual(await response.json(), { code: 'outcome_unknown' });
-  assert.equal(remote.issuance.length, 1);
+  assert.equal(response.status, 200);
+  assert.equal(remote.calls.length, 1);
 });
