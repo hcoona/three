@@ -1,4 +1,4 @@
-# First R2 APT release: operation and evidence protocol
+# First Broker-backed R2 APT release: operation and evidence protocol
 
 This protocol covers the first `cf-ddns-updater` release to the dedicated R2
 APT repository in [#1841](https://github.com/hcoona/three/issues/1841) and the
@@ -6,10 +6,12 @@ live R2 assumptions in [#2299](https://github.com/hcoona/three/issues/2299).
 It is a procedure, not an effect or release grant. Before the first covered external,
 credentialed or persistent effect, an applicable
 [Delivery Wave](../../../../../../docs/delivery-wave.md) entry and this
-independently reviewed protocol must both be accepted on `main`. The owner must
-instruct the specific release dispatch and approve its protected Environment;
-an agent must not approve it. The [integration plan](r2-apt-plan.md) owns the
-release and trust contracts.
+independently reviewed protocol must both be accepted on `main`. Confirm and
+record the accepted revision containing the matching Broker implementation,
+protected APT caller and updated integration plan before the first effect. The owner must
+instruct the specific release dispatch and approve both the Broker deployment
+and APT publication Environments before their protected jobs run. The
+[integration plan](r2-apt-plan.md) owns the release and trust contracts.
 
 ## Scope and starting state
 
@@ -44,14 +46,19 @@ private diagnostics. Reserve and reconcile cumulative incremental charges
 against the Wave ceiling, including incurred and committed usage and a
 conservative bound for unbilled or in-flight operations. Stop if the cost or
 balance cannot be bounded. Reconcile an ambiguous administrative or probe
-effect before any new independent mutation. The single release dispatch may
-invoke the native publisher once per needed suite, sequentially. Its internal
+effect before any new independent mutation. Charge provider credential issuance
+against the provisioning ceiling separately from object operations. The single
+release dispatch may invoke the native publisher once per needed suite,
+sequentially. Its internal
 conditional reconciliation remains within each invocation; a failed or
 ambiguous invocation stops subsequent suites.
 
 ## Provision and establish trust
 
-1. Create the dedicated bucket and attach the designated custom domain. Set
+1. Create the dedicated bucket in the default R2 jurisdiction and attach the
+   designated custom domain. Stop if a different jurisdiction is observed.
+   The probe and publisher both use the default account S3 endpoint, and
+   the issuer sends no jurisdiction header. Set
    rules restricted to that hostname and the publisher paths: serve
    `dists/*/InRelease` fresh; permit caching successful immutable By-Hash and
    pool objects; and give their 404 responses zero cache TTL. Do not change
@@ -72,22 +79,32 @@ ambiguous invocation stops subsequent suites.
    identity restricted to the protected GitHub Environment and secret reads;
    configure that Environment for `main` and owner approval. Confirm that its
    secret access does not extend to unrelated vault secrets.
-4. Verify an existing parent R2 credential is scoped to the repository bucket,
-   or create at most one bucket-scoped Object Read & Write parent if needed.
-   Store its private material in separate secrets in the designated vault,
-   outside GitHub Actions and inaccessible to the publisher identity. Locally
-   sign an action-scoped temporary session for the protected job with only
-   required reads and writes and no deletion; its lifetime must cover approval
-   and the 70-minute job. Verify its bucket, expiry, action and path claims:
-   they must include the production paths and the pool probe key but exclude
-   `DeleteObject` and `DeleteObjects`. Locally sign a separate short-lived
-   probe session scoped to the four synthetic keys. During the probe, charge
-   and send one publisher-session delete against the existing pool probe key
-   and require the provider's `AccessDenied` error. Verify authorized GETs of
-   that exact key before and after the denied delete; stop if scope, expiry or
-   the positive controls cannot be established. The
-   [provider's temporary credential documentation](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
-   describes the session boundary.
+4. Identify the designated bucket's jurisdiction and endpoint and the current
+   versions of the existing Broker and Deployer. Verify that the selected
+   Broker version rejects exchanges before provisioning its parent. Create
+   at most one account R2 API token with Object Read & Write for only the
+   designated bucket. Check the exact bucket-scoped policy and expiry before
+   using the token. Keep the issuance value in the isolated operator session
+   during setup. Store it for production only as a Broker secret binding.
+   Record the token identity privately for revocation, without retaining the
+   issuance value locally or passing it to GitHub, the Deployer, or Azure.
+   Stop on ambiguous token creation or an unverified parent scope.
+5. Use the parent in the isolated operator session to call the hosted
+   Temporary Credentials API with `actions: [GetObject, PutObject]`. Use the
+   same bucket and credential scope as the planned production exchange, with
+   no independent path restriction that could mask a failed action restriction.
+   Confirm the dedicated bucket has no published objects and confine every
+   probe request to the four synthetic keys. Omit `permission`. Verify issuance,
+   scope and expiry as far as the response permits, then check effective
+   permissions at the R2 endpoint using the procedure below. Use a separate
+   operator session for cleanup. The [API reference][r2-temp-api] describes
+   `actions`, while the [R2 guide][r2-temp-guide] describes action scoping as
+   local-signing-only. Treat hosted action scoping as unverified until the
+   positive and negative controls pass. A successful issuance response alone
+   is insufficient. Stop on unsupported, ambiguous or broader permissions.
+   An operator-minted probe establishes the provider's effective scope only.
+   The first Official job must obtain its own session through the deployed
+   Broker before making any production write.
 
 ## Live R2 and public cache probe
 
@@ -108,9 +125,10 @@ mutating request is charged before it is sent; stop if that cannot be
 established. Keep a sanitized ledger of each attempted mutation, including
 its cleanup reserve.
 
-1. At the S3 origin, race two different bodies to the absent conditional key
-   using `If-None-Match: *`. Require exactly one success and a read matching the
-   winner; retain its ETag A. Replace the object with different bytes using
+1. With the action-scoped child at the S3 origin, race two different bodies to
+   the absent conditional key using `If-None-Match: *`. Require exactly one
+   success and a read matching the winner; retain its ETag A. Replace the
+   object with different bytes using
    `If-Match: A`, read its ETag B and require B differs from A. Attempt another
    replacement with stale `If-Match: A`: require a precondition failure and
    the B bytes unchanged. Race two further different replacements using
@@ -125,17 +143,25 @@ its cleanup reserve.
    Record statuses, ETags and digests. An absent read alone does not settle an
    in-flight ambiguous write.
 2. For each By-Hash and pool probe path, first GET the absent public URL, put
-   the object at the origin, and GET the identical public URL without a cache
-   buster. Require a 404 followed by 200 and the expected digest. Record
+   the object at the origin with the child, and GET the identical public URL
+   without a cache buster. Require a 404 followed by 200 and the expected digest. Record
    response times, statuses, cache headers and observed edge when available.
-   GET the existing pool probe through the publisher session as a positive
+   GET the existing pool probe through the action-scoped session as a positive
    control and require the expected digest. After waiting at least one second
    from its successful creation, attempt the charged delete on that synthetic
    key and require `AccessDenied`; GET it again through the same
-   session and require the same digest. If deletion unexpectedly succeeds,
-   record that probe key as deleted, do not delete it again, and stop new probes;
+   session and require the same digest. Send a read-only `ListObjectsV2`
+   request with the exact probe key as the prefix and require `AccessDenied`.
+   In case of unexpected success, discard the response body without logging
+   object names and stop the probes.
+   If deletion unexpectedly succeeds, record that probe key as deleted, do not
+   delete it again, and stop new probes;
    clean other known keys as described below. Never test a production key.
-3. GET the absent synthetic release pointer and require 404. Put it at the
+3. With the child, GET the independently known-absent synthetic release pointer
+   at the S3 origin. Require a 404 with an error code the publisher recognizes
+   as absence (`NoSuchKey` or `NotFound`). Stop on 403 or an uncertain result.
+   A missing key is part of the first publication journey. GET the same absent
+   pointer at the public endpoint and require 404. Put it at the
    origin, then GET the identical public URL without a cache buster and require
    200 and the expected digest. Overwrite it at the origin with different bytes
    and immediately GET the same public URL; require the new digest. Repeat
@@ -154,13 +180,59 @@ The [R2 consistency and caching documentation](https://developers.cloudflare.com
 is the provider contract; this bounded run is evidence only for the observed
 account, configuration, endpoints, edge locations and time.
 
+## Activate the Broker exchange
+
+After the probe passes and cleanup is reconciled, attach the R2 parent as a
+secret in a non-serving version of the existing Broker. Keep the existing
+serving deployment selected. Confirm the new version's identifier and secret
+binding without reading or recording its value. Use the existing
+[Deployer profile procedure][deployer-profile] to reference that binding from
+the known source version. Keep the existing target, Deployer token, approved
+deployment workflow identity and required reviewer. Update the profile and
+paired GitHub fingerprint with non-secret configuration and binding
+references only. Reconcile any outstanding deployment before changing the
+profile and stop if the source version or inherited binding is uncertain.
+For secret-bearing version and profile changes, use a reviewed client that
+restricts requests to the expected Cloudflare origin and resource path, refuses
+redirects and bounds physical request starts including transport replays.
+Reserve those starts before submitting. Stop if the selected client cannot
+provide those guarantees. The prior hosted protocol's control for its original
+bootstrap endpoints does not authorize a new endpoint.
+
+Prepare and deploy the reviewed Broker revision on `main` through the existing
+protected Broker workflow. Verify the run revision, artifact digest and profile
+before owner approval. Reserve the maximum upload and activation request starts
+under the 40-attempt ceiling before dispatch, including permitted retries and
+transport replays. Determine the reserve from the actual pinned deployment
+implementation. The prior hosted campaign's limit and budget are historical.
+Record the selected Broker version and deployment receipt. Check that the
+production HTTPS origin rejects an unauthenticated request. Inspect the deployed
+preview settings or the exact-origin admission policy for exchange, and verify
+that the deployed profile matches the reviewed
+publisher identity, bucket, action set and lifetime. Set `APT_R2_BROKER_ORIGIN`
+from the verified production HTTPS Worker origin and retain that origin with
+the activation evidence. Do not publish when the activation or public origin
+is uncertain.
+
+The protected APT job will request credentials once, after Environment approval
+and signing preflight, with no retry on an ambiguous outcome. Use the shortest
+reviewed TTL that covers the remaining bounded publisher work. Reserve the
+possible issuer request starts before dispatch, including any permitted
+transport replay. The session permits only the reviewed S3 actions, while the
+publisher enforces create-only and ETag-guarded writes. It receives the short-lived
+child in the protected job only and keeps it out of artifacts, repository
+settings and logs. Do not use a broad preset or pre-provisioned S3 session if
+the exchange fails.
+
 ## Publish and independently read back
 
 After the above checks pass, dispatch the existing R2 APT release workflow on
 `main` once with `mode=publish`, as specifically instructed by the owner. The
-campaign does not include a separate dry-run dispatch. Do not approve the
-Environment. Inspect the prepared revision, target binding, public-key
-fingerprint, suite versions and artifact hashes before the owner approves it.
+campaign does not include a separate dry-run dispatch. Inspect the prepared
+revision, target binding, public-key fingerprint, suite versions and artifact
+hashes before the owner approves the Environment. Compare the summary's Broker
+origin with the retained activation evidence. Stop on any mismatch before the
+protected job sends the publisher identity token.
 Retain the workflow's preparation, observation, publication and verification
 artifacts and sanitized run identity. The job independently observes signed
 `InRelease`, By-Hash indexes and served DEBs for all three suites. Treat a
@@ -212,8 +284,12 @@ qualified originals before a separately authorized recovery or new repository.
 Do not rely on a key downloaded from the affected repository to authenticate
 itself. Rotation and recovery effects are not authorized by this protocol.
 
-If the R2 parent credential is lost, exposed, or its creation or vault write is
+If the R2 parent credential is lost, exposed, or its creation or binding is
 ambiguous, stop issuing sessions and publishing. Do not create a second parent
 or assume the original secret can be recovered from Cloudflare. Revocation,
 replacement and resumption require separate authorization and accounting;
 revocation invalidates derived sessions but does not undo published objects.
+
+[deployer-profile]: ../../../cloudflare-worker-deployer/README.md#deployment-configuration
+[r2-temp-api]: https://developers.cloudflare.com/api/r2/temporary-credentials/methods/create/
+[r2-temp-guide]: https://developers.cloudflare.com/r2/api/s3/temporary-credentials/

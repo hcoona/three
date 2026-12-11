@@ -8,7 +8,8 @@ NoPolicy == "no-policy"
 Bucket == "publish-bucket"
 ReadOps == {"read", "list"}
 ObjectOps == ReadOps \cup {"put", "other-write"}
-PolicyOps(rev) == IF rev = "r1" THEN ObjectOps ELSE ReadOps
+AptOps == {"read", "put"}
+PolicyOps(rev) == IF rev = "r1" THEN (ReadOps \cup AptOps) ELSE ReadOps
 MaxTTL == 2
 LastTick == 3
 
@@ -17,10 +18,10 @@ Publisher == [valid |-> TRUE, issuer |-> "github", audience |-> "broker",
 PublishRequest(ops) ==
     [identity |-> Publisher, bucket |-> Bucket, ops |-> ops,
      ttl |-> 2, notBefore |-> 0, tokenEnd |-> 2]
-WriteCall == <<PublishRequest(ObjectOps)>>
+WriteCall == <<PublishRequest(AptOps)>>
 ReadCall == <<PublishRequest(ReadOps)>>
 PutCall == <<PublishRequest({"put"})>>
-TwoCalls == <<PublishRequest(ObjectOps), PublishRequest(ReadOps)>>
+TwoCalls == <<PublishRequest(AptOps), PublishRequest(ReadOps)>>
 MixedCalls == <<PublishRequest(ReadOps),
                 [PublishRequest(ReadOps) EXCEPT !.identity.job = "dedicated",
                                                 !.identity.audience = "deployer"]>>

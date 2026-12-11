@@ -6,39 +6,17 @@
     "deploymentId": "00000000-0000-4000-8000-000000000002"
   },
   "designatedBucket": "example-publish",
-  "secondsPerTick": 450,
+  "secondsPerTick": 2100,
   "issuerResults": [
-    {
-      "call": 1,
-      "bucket": "example-publish",
-      "permission": "object-read-only",
-      "ttlSeconds": 900,
-      "child": {
-        "accessKeyId": "EXAMPLE-ID",
-        "secretAccessKey": "EXAMPLE-SECRET",
-        "sessionToken": "EXAMPLE-SESSION"
-      }
-    },
     {
       "call": 2,
       "bucket": "example-publish",
-      "permission": "object-read-write",
-      "ttlSeconds": 900,
+      "permission": "apt-publish",
+      "ttlSeconds": 4200,
       "child": {
-        "accessKeyId": "EXAMPLE-WRITE-ID",
+        "accessKeyId": "EXAMPLEWRITEID",
         "secretAccessKey": "EXAMPLE-WRITE-SECRET",
         "sessionToken": "EXAMPLE-WRITE-SESSION"
-      }
-    },
-    {
-      "call": 8,
-      "bucket": "example-publish",
-      "permission": "object-read-only",
-      "ttlSeconds": 900,
-      "child": {
-        "accessKeyId": "EXAMPLE-READ-8",
-        "secretAccessKey": "EXAMPLE-SECRET-8",
-        "sessionToken": "EXAMPLE-SESSION-8"
       }
     }
   ],
@@ -63,14 +41,6 @@
     }
   ],
   "exchange": [
-    {
-      "call": 1,
-      "request": "read",
-      "principal": "publisher",
-      "policy": "base",
-      "status": 200,
-      "response": "readChild"
-    },
     {
       "call": 2,
       "request": "write",
@@ -105,7 +75,7 @@
     },
     {
       "call": 6,
-      "request": "read",
+      "request": "write",
       "principal": "deployment",
       "policy": "base",
       "status": 401,
@@ -113,19 +83,11 @@
     },
     {
       "call": 7,
-      "request": "read",
+      "request": "write",
       "principal": "unprotected-publisher",
       "policy": "base",
       "status": 403,
       "response": "denied"
-    },
-    {
-      "call": 8,
-      "request": "read",
-      "principal": "publisher",
-      "policy": "r1",
-      "status": 200,
-      "response": "readWithinWriteCeiling"
     }
   ]
 }

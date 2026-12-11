@@ -1,17 +1,23 @@
 # First R2 APT release consumption ledger
 
-This is the initial, unconsumed ledger for the
+This is the initial, unconsumed ledger for the Broker-backed
 [first-release protocol](r2-apt-first-release.md). It grants no effects. Start
 only after the applicable Delivery Wave and reviewed protocol are accepted on
 `main`. The running ledger is the copy on the repository branch
 `operations/r2-apt-first-release-ledger`, not the initial zero values on
 `main`. After both prerequisites are accepted, initialize that branch from
-`main` only if it does not already exist, and record its initial commit and
+`main` only if neither the branch nor its initialization marker exists, and record its initial commit and
 branch link in the description of [#2337](https://github.com/hcoona/three/pull/2337)
 before any effect. Never delete or rewrite the branch. Every session fetches
 and reads its latest remote state and the initialization marker before
 spending; a missing, inaccessible, unexpectedly reverted or divergent running
 branch after initialization means the balance is unknown and work must stop.
+Reconcile a branch without its marker, or without the marked initial commit
+in its ancestry, before spending or migrating its accounting.
+If the branch is already initialized, update it by fast-forward to adopt this
+protocol's accounting while retaining the original marker and every prior
+charge. Adopt the revised provisioning categories without resetting their
+total.
 Do not put private identifiers, credential values, private paths or raw
 sensitive diagnostics in this record.
 
@@ -32,7 +38,12 @@ dispatch is one pending batch with its complete byte and cost reservation; it
 may run the native publisher once per needed suite, sequentially, with internal
 conditional reconciliation governed by the existing release contract rather
 than individual ledger pushes. A failed or ambiguous invocation stops later
-suites. These records do not
+suites. Charge any possible provider issuance attempts for the publisher inside
+that batch as a provisioning reservation. A protected Broker deployment is a
+separate pending batch within the provisioning allowance. Reserve all possible
+upload, activation and transport replay attempts before submitting it. Charge
+the operator's probe issuance before submission under that same allowance.
+These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
 evidence before retiring the Wave.

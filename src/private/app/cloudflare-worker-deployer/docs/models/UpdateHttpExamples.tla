@@ -26,7 +26,7 @@ DeployAgrees(e) ==
 
 ExchangeAgrees(e) ==
     LET identity == Principal(e.role)
-        ops == CASE e.preset = Exchange!ReadPreset -> ReadOps [] e.preset = Exchange!WritePreset -> ObjectOps
+        ops == CASE e.preset = Exchange!ReadPreset -> ReadOps [] e.preset = Exchange!WritePreset -> AptOps
         r == [PublishRequest(ops) EXCEPT !.bucket = e.bucket, !.ttl = e.ticks, !.identity = identity]
         preset == Exchange!ChoosePreset(r, e.policy)
         admitted == Exchange!PublisherAt(r, 0) /\ preset # Exchange!NoPreset
