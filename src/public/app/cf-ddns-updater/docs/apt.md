@@ -1,8 +1,8 @@
 # Install cf-ddns-updater from APT
 
-The new APT source at `https://apt.shuaizhang.cc/` requires a published signing
-key and fingerprint before use. Until those are announced, use the portable
-archives. Packages require `amd64`, systemd and an `x86-64-v2` CPU.
+The APT source is `https://apt.shuaizhang.cc/`. Use the portable archives until
+the first APT release is announced. Packages require `amd64`, systemd and an
+`x86-64-v2` CPU.
 
 | System           | Distribution | Suite      |
 | ---------------- | ------------ | ---------- |
@@ -12,17 +12,17 @@ archives. Packages require `amd64`, systemd and an `x86-64-v2` CPU.
 
 ## Add the source and install
 
-After the project announces the public key URL and its full fingerprint, set
-`APT_KEY_URL` and `APT_KEY_FINGERPRINT` to those independently verified values.
-Do not obtain the expected fingerprint from the same download as the key.
+The [APT repository signing key](apt-signing-key.asc) is published in the source
+repository. Its full fingerprint is `925B55D1DE682E8BAE995354F41ADA30AF9FD046`.
+APT uses that fingerprint to select the trusted signer from the keyring.
 If you already run the updater from an archive, complete the
 [migration steps](#migrate-from-a-manual-systemd-installation) first.
 
 ```bash
 (
     set -eu
-    : "${APT_KEY_URL:?Set the announced public key URL}"
-    : "${APT_KEY_FINGERPRINT:?Set the independently announced fingerprint}"
+    APT_KEY_URL=https://raw.githubusercontent.com/hcoona/three/main/src/public/app/cf-ddns-updater/docs/apt-signing-key.asc
+    APT_KEY_FINGERPRINT=925B55D1DE682E8BAE995354F41ADA30AF9FD046
     . /etc/os-release
     case "$ID/${VERSION_CODENAME:-}/$(dpkg --print-architecture)" in
         debian/trixie/amd64 | ubuntu/noble/amd64 | ubuntu/resolute/amd64) ;;
