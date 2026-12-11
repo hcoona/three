@@ -143,3 +143,5 @@ billed product. Retain the running ledger with the eventual evidence.
   read-back showed exactly one deployment branch rule, matching main.
 - `github-environment-variable-9025de444a27493e9c5cb22ee48422e2`: **pending** at 2026-12-11 02:38 UTC. Reserve one GitHub settings attempt
   to configure the verified Deployer origin in the named Environment.
+- `github-environment-variable-9025de444a27493e9c5cb22ee48422e2`: **confirmed** at 2026-12-11 02:39 UTC. GitHub returned 201;
+  the Environment variable read back equal to the verified Deployer origin.
