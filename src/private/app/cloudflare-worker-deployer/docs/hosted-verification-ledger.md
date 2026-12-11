@@ -186,4 +186,8 @@ billed product. Retain the running ledger with the eventual evidence.
   the reviewed values. The owner will approve the new Environment job.
 - `broker-second-dispatch-0bad718628744e2c8f687fc85aef994f`: **pending** at 2026-12-11 02:54 UTC. Reserve one protected workflow
   attempt and two Cloudflare mutation attempts for the second Broker deployment.
+- `broker-second-dispatch-0bad718628744e2c8f687fc85aef994f`: **submitted** at 2026-12-11 02:55 UTC. GitHub acknowledged
+  [workflow run 48701844981](https://github.com/hcoona/three/actions/runs/48701844981),
+  attempt 1 on main at revision `ae62ae996a6e602a00b19b489529770ff6cca4b8`. The prepare job is running;
+  the protected deployment remains pending.
 
