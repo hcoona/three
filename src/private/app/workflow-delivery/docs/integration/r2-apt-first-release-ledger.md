@@ -110,3 +110,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:16:58+00:00 `cf-apt-parent-auth-control` `pending` — Compare authentication using the same non-issuable empty request to the exact hosted credential endpoint with the verified R2 parent
 - 2026-12-11T06:17:29+00:00 `cf-apt-parent-auth-control` `outcome` — The parent received HTTP 403 and authentication error 10000 for the non-issuable empty request. No credential was issued.
 - 2026-12-11T06:17:34+00:00 `cf-apt-operator-auth-control` `pending` — Send the same non-issuable empty request to the same endpoint using the signed-in Cloudflare operator profile
+- 2026-12-11T06:18:35+00:00 `cf-apt-operator-auth-control` `outcome` — For the same non-issuable request the isolated cf OAuth session passed endpoint authentication and reached request validation, returning HTTP 400 and code 10040. No credential was issued.
