@@ -32,8 +32,9 @@ mise exec -- uv run --script src/private/app/cloudflare-worker-deployer/docs/con
 ```
 
 The build produces `dist/deployer.mjs` and `dist/broker-v1.mjs` inside this
-project. The Broker currently responds with HTTP 503 to credential-exchange
-requests. The repository's [deployment workflow](../../../../.github/workflows/r2-oidc-broker-deploy.yml)
+project. The [Broker production profile](../r2-oidc-broker/README.md)
+requires the independently verified APT exchange bindings. The repository's
+[deployment workflow](../../../../.github/workflows/r2-oidc-broker-deploy.yml)
 builds a candidate before a protected GitHub Environment releases the deploy
 job. It binds the candidate to a Broker configuration fingerprint and shows
 that fingerprint and the candidate digest in the preparation summary. The

@@ -15,7 +15,8 @@ GitHub documents signed job identity tokens with an issuer, audience,
 subject, workflow context and validity window. The model represents their
 trusted interpretation as claim classes. The protected publisher class
 stands for the intended repository, workflow and protected environment
-together. Concrete claim encodings and production identifiers are open.
+together. The APT implementation binds the workflow ref, repository and owner IDs,
+protected Environment subject and first main dispatch attempt.
 [GitHub OIDC documentation][github-oidc].
 
 Cloudflare documents a parent-derived temporary key, secret and session token
@@ -24,8 +25,9 @@ says that individual S3 actions require local signing and hosted support is
 forthcoming. The [hosted API reference][r2-api] and [versioned SDK request
 type][r2-sdk] already describe an explicit action list, including
 `PutObject`. This discrepancy leaves live action-list availability
-unverified here. All three references document permission presets. The broader object-read-write preset grants a whole group
-of operations. The v1 Broker models the two object presets.
+unverified here. The APT exchange uses the hosted action list for
+`GetObject` and `PutObject`, with a live capability gate defined by the
+[first-release protocol](../../../workflow-delivery/docs/integration/r2-apt-first-release.md).
 
 ## Decisions for the model
 
@@ -35,16 +37,12 @@ of operations. The v1 Broker models the two object presets.
   the child after the OIDC token expires. The child's own lifetime starts at
   mint. The Broker can deliver the matching temporary result while it is
   unexpired, or lose it. An already issued child survives loss of the reply.
-- **Permission representation.** The public contract permits an exact nonempty
-  subset of reviewed operations within the parent scope. For this protocol
-  choose the provider API and require one object permission preset to express
-  exactly the requested scope. Decline an unrepresentable subset such as
-  put alone. A future action-list contract would need to verify the
-  documented hosted capability for the intended provider environment. Local signing would introduce a separate
-  trust boundary. Approval is a ceiling on operations. The owner must
-  approve every action in an offered preset. A ceiling that covers the
-  entire write preset also covers the read preset for the same bucket.
-  The parent must independently cover all requested actions.
+- **Permission representation.** APT requests a named scope that maps to
+  exactly two S3 actions. The modeled read-only policy remains an example of
+  a predecessor revision when checking update and recovery behavior. Issuance
+  must preserve the requested and approved operations and bucket in every
+  modeled revision. A broader preset or a different issuer would change the
+  trust boundary.
 - **Serving policy.** Each request keeps the policy of the immutable release
   serving it at dispatch. Cloudflare documents a rollout interval during which locations can serve
   different versions. The model permits an outstanding selection to reach

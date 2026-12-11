@@ -2,7 +2,7 @@ openapi: 3.1.1
 info:
   title: R2 OIDC Broker
   version: 0.1.0
-  description: Engineering contract draft for the protected GitHub Actions caller.
+  description: Credential exchange for the protected APT publishing job.
 servers:
   - url: https://broker.example.invalid
     description: Placeholder for the configured HTTPS Worker origin.
@@ -24,17 +24,15 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ExchangeRequest' }
             examples:
-              read:
-                value: { bucket: example-publish, permission: object-read-only, ttlSeconds: 900 }
               write:
-                value: { bucket: example-publish, permission: object-read-write, ttlSeconds: 900 }
+                value: { bucket: example-publish, permission: apt-publish, ttlSeconds: 4200 }
               otherBucket:
-                value: { bucket: example-other, permission: object-read-only, ttlSeconds: 900 }
+                value: { bucket: example-other, permission: apt-publish, ttlSeconds: 4200 }
               longLifetime:
-                value: { bucket: example-publish, permission: object-read-only, ttlSeconds: 1350 }
+                value: { bucket: example-publish, permission: apt-publish, ttlSeconds: 6300 }
             x-invalid-examples:
-              unsupportedAction: { bucket: example-publish, permission: PutObject, ttlSeconds: 900 }
-              zeroLifetime: { bucket: example-publish, permission: object-read-only, ttlSeconds: 0 }
+              unsupportedAction: { bucket: example-publish, permission: PutObject, ttlSeconds: 4200 }
+              zeroLifetime: { bucket: example-publish, permission: apt-publish, ttlSeconds: 0 }
       responses:
         '200':
           description: The issuer returned the temporary credential for this call. It is unexpired when the Broker commits the response. Network delay can consume the remaining lifetime.
@@ -48,18 +46,13 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TemporaryCredentials' }
               examples:
-                readChild:
-                  value: { accessKeyId: EXAMPLE-ID, secretAccessKey: EXAMPLE-SECRET, sessionToken: EXAMPLE-SESSION }
                 writeChild:
                   value:
                     {
-                      accessKeyId: EXAMPLE-WRITE-ID,
+                      accessKeyId: EXAMPLEWRITEID,
                       secretAccessKey: EXAMPLE-WRITE-SECRET,
                       sessionToken: EXAMPLE-WRITE-SESSION,
                     }
-                readWithinWriteCeiling:
-                  value:
-                    { accessKeyId: EXAMPLE-READ-8, secretAccessKey: EXAMPLE-SECRET-8, sessionToken: EXAMPLE-SESSION-8 }
               x-invalid-examples:
                 incompleteChild: { accessKeyId: EXAMPLE-ID, secretAccessKey: EXAMPLE-SECRET }
                 parentField:
@@ -160,16 +153,15 @@ components:
         bucket: { type: string, minLength: 1, description: Must equal the single bucket permitted by server policy. }
         permission:
           type: string
-          enum: [object-read-only, object-read-write]
+          const: apt-publish
           description: >-
-            The policy and the parent must both cover every operation in the requested preset.
-            A ceiling covering object-read-write also covers object-read-only for the same bucket.
-            The issued child grants only the requested preset.
+            The only admitted permission maps to GetObject and PutObject.
+            The child cannot list or delete objects.
         ttlSeconds:
           type: integer
           minimum: 1
           maximum: 604800
-          description: Requested lifetime from provider issuance in seconds. The Broker enforces its own shorter policy cap and rejects an excessive request.
+          description: Requested lifetime from provider issuance in seconds. The Broker caps APT requests at 4200 seconds and rejects a longer request.
     TemporaryCredentials:
       type: object
       additionalProperties: false

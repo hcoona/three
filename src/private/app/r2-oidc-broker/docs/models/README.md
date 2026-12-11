@@ -41,8 +41,8 @@ observation boundary.
   while either party waits. A late-born child can expire beyond the
   three-tick horizon. Expiration uses an exclusive upper bound. Production lifetimes and provider latency are unspecified.
 - The designated bucket and an alternative bucket are symbols. The operation
-  classes are read, list, put and other writes. They partition whole object
-  presets for the example. An admin class exercises rejection. The example
+  classes are read, list, put and other writes. The APT scope contains read
+  and put only. An admin class exercises rejection. The example
   baseline and r2 allow the read preset, r1 also allows the write preset.
   These are synthetic reviewed policies. The operation classes include all
   rights in each represented preset, including operations a real publisher

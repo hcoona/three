@@ -1,21 +1,29 @@
 # R2 OIDC Broker
 
-The modeled Broker exchanges a protected GitHub Actions publisher identity for
+The Broker exchanges a protected GitHub Actions publisher identity for
 short-lived S3 credentials for the designated R2 bucket and approved
 operations. A separate protected deployment job updates the Broker through
 the Cloudflare Worker Deployer. [Issue #2350](https://github.com/hcoona/three/issues/2350)
 describes the workstream. The [hosted verification result](../cloudflare-worker-deployer/docs/hosted-verification.md#result)
 records the completed deployment milestone.
 
-The [credential-exchange HTTP draft](docs/contracts/openapi.yaml) defines the
+The [credential-exchange HTTP contract](docs/contracts/openapi.yaml) defines the
 publisher request, the temporary S3 response and failure outcomes. The
 [contract-to-model mapping](../cloudflare-worker-deployer/docs/contracts/README.md)
 connects this exchange and the deployment API to their separate authorities
 and to the serving Broker release.
 
-The initial Worker is bundled by the [Deployer workspace](../cloudflare-worker-deployer/README.md#build-and-local-verification).
-It returns HTTP 503 for credential-exchange requests until that follow-on
-functionality is implemented.
+The Worker is bundled by the [Deployer workspace](../cloudflare-worker-deployer/README.md#build-and-local-verification).
+It admits the configured APT publishing identity only at its configured HTTPS
+origin. It returns HTTP 503 when its production bindings are absent. Before
+activating those bindings, establish exact hosted action scoping as required by
+the [first-release protocol](../workflow-delivery/docs/integration/r2-apt-first-release.md).
+
+The production profile sets `BROKER_PUBLIC_ORIGIN`, `R2_ACCOUNT_ID`,
+`R2_BUCKET`, `R2_PARENT_ACCESS_KEY_ID`, `GITHUB_REPOSITORY_ID`,
+`GITHUB_OWNER_ID`, and the exact protected `GITHUB_SUBJECT`.
+`R2_PARENT_API_TOKEN` is inherited from a Broker version with the scoped
+secret binding. The Deployer profile carries the reference only.
 
 ## Refinement tree
 

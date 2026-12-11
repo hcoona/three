@@ -1,9 +1,7 @@
-import { createRemoteJWKSet, customFetch, errors, jwtVerify } from 'jose';
+import { ISSUER, OidcUnavailable, validAudience, verifyGithubOidc } from './github-oidc.js';
 import { BROKER, brokerProfileFingerprint, sha256Hex } from './profile.js';
 
-const ISSUER = 'https://token.actions.githubusercontent.com';
 const AUDIENCE = 'urn:three:cloudflare-worker-deployer';
-const JWKS = new URL('https://token.actions.githubusercontent.com/.well-known/jwks');
 const MODULE = 'broker-v1.mjs';
 const PROVIDER_TIMEOUT_MS = 60_000;
 const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
@@ -30,45 +28,11 @@ function denied() {
   return errorResponse(403, 'denied', 'Bearer realm="three", error="insufficient_scope"');
 }
 
-function validAudience(audience) {
-  return audience === AUDIENCE || (Array.isArray(audience) && audience.length === 1 && audience[0] === AUDIENCE);
-}
-
 export async function verifyGithubToken(token, fetchImpl = globalThis.fetch) {
-  const keys = createRemoteJWKSet(JWKS, {
-    [customFetch]: async (...args) => {
-      try {
-        const response = await fetchImpl(...args);
-        if (!response.ok) {
-          throw new DependencyUnavailable();
-        }
-        const keyset = await response.clone().json();
-        if (!keyset || typeof keyset !== 'object' || !Array.isArray(keyset.keys)) {
-          throw new DependencyUnavailable();
-        }
-        return response;
-      } catch {
-        throw new DependencyUnavailable();
-      }
-    },
-  });
   try {
-    const { payload } = await jwtVerify(token, keys, {
-      issuer: ISSUER,
-      audience: AUDIENCE,
-      algorithms: ['RS256'],
-      requiredClaims: ['exp', 'nbf', 'iss', 'aud'],
-    });
-    if (!validAudience(payload.aud)) {
-      throw new errors.JWTClaimValidationFailed('Unexpected audience');
-    }
-    return payload;
+    return await verifyGithubOidc(token, AUDIENCE, fetchImpl);
   } catch (error) {
-    if (
-      error instanceof DependencyUnavailable ||
-      error instanceof errors.JWKSTimeout ||
-      error instanceof errors.JWKSInvalid
-    ) {
+    if (error instanceof OidcUnavailable) {
       throw new DependencyUnavailable();
     }
     throw error;
@@ -330,7 +294,7 @@ export function createDeployer({ fetch: fetchImpl = globalThis.fetch, verifyToke
         }
         return errorResponse(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
       }
-      if (!claims || claims.iss !== ISSUER || !validAudience(claims.aud)) {
+      if (!claims || claims.iss !== ISSUER || !validAudience(claims.aud, AUDIENCE)) {
         return errorResponse(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
       }
       if (!admittedIdentity(claims, env)) {

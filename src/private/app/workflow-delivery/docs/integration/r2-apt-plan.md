@@ -69,10 +69,12 @@ reads the configured public repository; it must not run until the separate
 external-effects authorization covers that read.
 
 The repository variables `APT_SIGNING_PUBLIC_KEY` (armored public key),
-`APT_SIGNING_FINGERPRINT`, `APT_R2_ACCOUNT_ID` and `APT_R2_BUCKET` are inputs
+`APT_SIGNING_FINGERPRINT`, `APT_R2_ACCOUNT_ID`, `APT_R2_BUCKET` and
+`APT_R2_BROKER_ORIGIN` are inputs
 to preparation. The fingerprint and a digest binding the account and bucket
-appear in the run summary before the Environment gate. The publisher checks
-that binding after the gate, and verifies signed releases against the retained
+appear alongside the Broker origin in the run summary before the Environment
+gate. The publisher checks the target binding and Broker origin after the gate,
+and verifies signed releases against the retained
 public keyring rather than deriving trust from the private key.
 Before any R2 write, the protected job signs a disposable message and verifies
 it with that retained public keyring. A wrong or unusable private key fails
@@ -81,17 +83,16 @@ without creating an immutable package object.
 The `workflow-delivery-v3-r2-apt` Environment must restrict deployment to
 `main` and require owner approval. Its `APT_AZURE_CLIENT_ID`,
 `APT_AZURE_TENANT_ID`, `APT_AZURE_SUBSCRIPTION_ID` and
-`APT_AZURE_KEY_VAULT` variables configure Azure OIDC. Its
-`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_SESSION_TOKEN` secrets
-must contain a short-lived R2 session scoped to read and write only the selected
-repository bucket. The publisher requires the session token and has no fallback
-to a long-lived R2 key. Cloudflare's [temporary credentials](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
-can be issued outside the job and placed in the protected Environment before
-each release; a credential broker is not part of this integration. The trusted
-issuer retains the parent credential outside the workflow, and the session's
-lifetime must cover Environment approval and the 70-minute publisher job.
-Provisioning must verify the actual session lifetime and bucket permissions;
-the presence of a token alone does not establish either. The Azure
+`APT_AZURE_KEY_VAULT` variables configure Azure OIDC. After approval and signing
+preflight, the job requests an identity token for `urn:three:r2-oidc-broker`
+and makes one exchange request at the retained HTTPS Broker origin. The
+[Broker](../../../r2-oidc-broker/README.md) admits the protected publisher's
+identity and uses its server-held R2 parent to request an `apt-publish` child
+for the dedicated bucket. The child grants `GetObject` and `PutObject` for
+direct S3 access. The workflow requests a 70-minute TTL at exchange, after
+approval and setup. The token values remain in the protected publishing shell
+and its child processes. A failed exchange stops publication. Provisioning must
+verify the actual bucket and effective operation scope before activation. The Azure
 identity needs secret-read access only for `apt-repository-signing-key` and
 `apt-repository-signing-passphrase`; its federation must accept the protected
 Environment subject and the Azure token-exchange audience. Provisioning and

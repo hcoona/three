@@ -81,6 +81,7 @@ jobs:
           set -Eeuo pipefail
           mise exec --locked dotnet -- dotnet build src/private/app/workflow-delivery/WorkflowDelivery.csproj -p:RestoreLockedMode=true -o "$RUNNER_TEMP/control"
           install -m 0755 src/private/app/workflow-delivery/Release/r2-apt-signing-preflight.sh "$RUNNER_TEMP/control/r2-apt-signing-preflight.sh"
+          install -m 0755 src/private/app/workflow-delivery/Release/r2-apt-broker-session.sh "$RUNNER_TEMP/control/r2-apt-broker-session.sh"
       - name: Bind the public repository key
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -88,11 +89,15 @@ jobs:
           FINGERPRINT: ${{ vars.APT_SIGNING_FINGERPRINT }}
           R2_ACCOUNT_ID: ${{ vars.APT_R2_ACCOUNT_ID }}
           R2_APT_BUCKET: ${{ vars.APT_R2_BUCKET }}
+          R2_BROKER_ORIGIN: ${{ vars.APT_R2_BROKER_ORIGIN }}
         run: |
           set -Eeuo pipefail
           [[ "$FINGERPRINT" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]
           [[ "$R2_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
           [[ "$R2_APT_BUCKET" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]
+          if [[ "$DRY_RUN" == false || -n "$R2_BROKER_ORIGIN" ]]; then
+            [[ "$R2_BROKER_ORIGIN" =~ ^https://[a-z0-9-]+(\.[a-z0-9-]+)+$ ]]
+          fi
           : "${PUBLIC_KEY:?missing public repository key}"
           key_home=$(mktemp -d "$RUNNER_TEMP/apt-public.XXXXXXXX")
           chmod 0700 "$key_home"
@@ -106,10 +111,15 @@ jobs:
           test -s "$RUNNER_TEMP/control/apt-archive.gpg"
           printf '%s\n' "$actual" > "$RUNNER_TEMP/control/apt-fingerprint"
           printf '%s\n%s\n' "$R2_ACCOUNT_ID" "$R2_APT_BUCKET" | sha256sum | cut -d ' ' -f 1 > "$RUNNER_TEMP/control/r2-target.sha256"
-          # shellcheck disable=SC2016 # Markdown code delimiters are literal.
-          printf 'APT public key fingerprint: `%s`\n' "$actual" >> "$GITHUB_STEP_SUMMARY"
-          # shellcheck disable=SC2016 # Markdown code delimiters are literal.
-          printf 'R2 account and bucket binding: `%s`\n' "$(< "$RUNNER_TEMP/control/r2-target.sha256")" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$R2_BROKER_ORIGIN" > "$RUNNER_TEMP/control/r2-broker-origin"
+          {
+            # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+            printf 'APT public key fingerprint: `%s`\n' "$actual"
+            # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+            printf 'R2 account and bucket binding: `%s`\n' "$(< "$RUNNER_TEMP/control/r2-target.sha256")"
+            # shellcheck disable=SC2016 # Markdown code delimiters are literal.
+            printf 'R2 Broker origin: `%s`\n' "$R2_BROKER_ORIGIN"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Retain control
         id: control
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -263,9 +273,7 @@ jobs:
         env:
           R2_ACCOUNT_ID: ${{ vars.APT_R2_ACCOUNT_ID }}
           R2_APT_BUCKET: ${{ vars.APT_R2_BUCKET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_SESSION_TOKEN: ${{ secrets.R2_SESSION_TOKEN }}
+          R2_BROKER_ORIGIN: ${{ vars.APT_R2_BROKER_ORIGIN }}
           APT_VAULT_NAME: ${{ vars.APT_AZURE_KEY_VAULT }}
         run: |
           set -Eeuo pipefail
@@ -273,6 +281,7 @@ jobs:
           : "${APT_VAULT_NAME:?missing APT signing vault}"
           target=$(printf '%s\n%s\n' "$R2_ACCOUNT_ID" "$R2_APT_BUCKET" | sha256sum | cut -d ' ' -f 1)
           [[ "$target" == "$(< "$RUNNER_TEMP/control/r2-target.sha256")" ]]
+          [[ "$R2_BROKER_ORIGIN" == "$(< "$RUNNER_TEMP/control/r2-broker-origin")" ]]
           GNUPGHOME=$(mktemp -d "$RUNNER_TEMP/apt-signing.XXXXXXXX")
           export GNUPGHOME
           trap 'gpgconf --homedir "$GNUPGHOME" --kill all || true; rm -rf -- "$GNUPGHOME"' EXIT
@@ -289,6 +298,8 @@ jobs:
           bash "$RUNNER_TEMP/control/r2-apt-signing-preflight.sh" "$RUNNER_TEMP/control/apt-archive.gpg"
           control="$RUNNER_TEMP/control/WorkflowDelivery.dll"
           "$DOTNET_EXECUTABLE" "$control" release job-inputs r2-apt receive publication
+          # shellcheck source=/dev/null
+          source "$RUNNER_TEMP/control/r2-apt-broker-session.sh"
           "$DOTNET_EXECUTABLE" "$control" release publish-r2-apt "$RUNNER_TEMP/prepared/preparation.json" "$RUNNER_TEMP/prepared" "$RUNNER_TEMP/observation/observation.json" "$RUNNER_TEMP/control/apt-archive.gpg" "$RUNNER_TEMP/apt-publisher/AptRepositoryPublisher.dll" "$DOTNET_EXECUTABLE" > "$RUNNER_TEMP/publication/publication.json"
       - name: Retain actual publication results
         id: retain

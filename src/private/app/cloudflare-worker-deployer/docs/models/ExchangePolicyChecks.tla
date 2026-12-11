@@ -16,6 +16,6 @@ ScopeInit == sample \in [bucket : {Bucket, "other"}, ops : SUBSET (ObjectOps \cu
 ScopeSpec == ScopeInit /\ [][UNCHANGED sample]_sample
 ScopeAgrees ==
     LET p == ChoosePreset(sample, sample.rev) IN
-    /\ (p # NoPreset) = (AllowedScope(sample, sample.rev) /\ sample.ops \in {ReadOps, ObjectOps})
+    /\ (p # NoPreset) = (AllowedScope(sample, sample.rev) /\ sample.ops \in {ReadOps, AptOps})
     /\ p # NoPreset => PresetOps(p) = sample.ops
 =============================================================================

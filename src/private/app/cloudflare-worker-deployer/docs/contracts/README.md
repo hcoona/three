@@ -90,30 +90,19 @@ The deployment job receives no rollback operation or admin token.
 
 ## Publisher exchange
 
-`POST /v1/credentials` requests one named bucket, one entire object permission
-preset and an integral TTL in seconds. Only a request within the serving
-Broker policy and the R2 parent's permissions qualifies. The bucket must
-match exactly. Compare every operation in the requested preset with the
-reviewed set of operations and the parent permissions. A ceiling covering
-the whole read-write group also permits a read-only request when the parent
-covers the read-only group. Check the TTL cap independently. Decline an
-excessive request without silently widening or narrowing it. An unknown
-preset, such as a request for `PutObject` alone, is an invalid v1 payload.
-A recognized preset which policy excludes yields 403.
+`POST /v1/credentials` requires the configured APT bucket, the
+`apt-publish` permission and an integral TTL capped at 4200 seconds. The
+permission maps exactly to `GetObject` and `PutObject`. The hosted issuer
+must enforce these actions under the Broker-held bucket-scoped parent, and
+the publisher uses conditional PUT requests. The broader R2 object-write
+preset includes additional operations and is outside this contract. An unknown
+permission is an invalid payload, while an excessive TTL or different bucket
+yields 403.
 
-Configure the parent as narrowly as the job permits. Production approval
-must identify the whole permission group actually required. Cloudflare's
-[R2 guide][r2-temp] says explicit S3 actions require local signing and
-hosted support is forthcoming. Its [API reference][r2-api] documents
-action lists for hosted issuance. Both sources document permission presets.
-The v1 Broker uses the two modeled object presets. A job approved only for `PutObject` cannot receive the broader
-object-read-write preset. A read-only parent
-limits even a write-capable serving policy. A missing approval grants no
-access. Set the policy TTL to the shortest duration that covers one intended
-transfer. The fixture uses 900 seconds as an example cap. The documented
-provider limit is seven days. Neither value grants a production lifetime or
-selects a production bucket. [R2 scoping and TTL guidance][r2-temp] and
-[Temporary Credentials API][r2-api].
+Cloudflare's [R2 guide][r2-temp] describes action scoping as local-signing-only
+and its [API reference][r2-api] describes hosted action lists. The
+[first-release protocol](../../../workflow-delivery/docs/integration/r2-apt-first-release.md)
+requires hosted proof before the production exchange is enabled.
 
 The Broker pins policy at request dispatch and rechecks the identity
 deadline immediately before submitting the order. R2 can complete a valid
@@ -188,10 +177,11 @@ body and response header examples and the rejected shapes in `x-invalid-examples
 the named HTTP examples using a [synthetic review record, activation and
 policy fixture](examples.json), then evaluates the existing model decisions
 and checks the deployment receipt and the returned child against the issuer's
-independent call, bucket, permission and lifetime record in TLC. The eleven fixture cases include a read-only request under a read-write ceiling, changed bytes,
-a crossed audience, an unprotected publisher, allowed and denied presets,
-the wrong bucket and an excessive TTL. One fixture tick stands for 450
-seconds. Production durations need only be integral seconds. The example
+independent call, bucket, permission and lifetime record in TLC. The nine
+fixture cases include changed bytes, crossed audiences, an unprotected
+publisher, the APT scope under allowed and denied policies, the wrong bucket,
+and an excessive TTL. One fixture tick stands for 2100 seconds. Production
+durations need only be integral seconds. The example
 bytes are inert module text accepted by the fixture. The provider identities
 and child values are synthetic.
 
@@ -199,9 +189,9 @@ The one-call roll-forward model explored 24 states. The timeout witness
 shows the platform activating the outstanding command after the caller lost
 its response. The [broader model suite][model-checks] continues to exercise
 overlap, administrator recovery and the joint exchange path. These checks
-establish the documented finite decisions and model histories. A future
-Worker implementation will need real verifier tests, validation of reviewed
-artifact provenance and boundary traces for provider results and errors.
+establish the documented finite decisions and model histories. Worker
+tests exercise the verifier and reviewed artifact provenance with synthetic
+inputs. The first-release protocol owns hosted provider evidence.
 
 [github-oidc]: https://github.com/github/docs/blob/ae46c6db260490a6b8d738d65a011d901eb8899b/content/actions/reference/security/oidc.md
 [jwt-bcp]: https://www.rfc-editor.org/rfc/rfc8725
