@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       7 |      40 |
+| Provisioning/configuration mutation attempts                   |       9 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -101,3 +101,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:06:20+00:00 `cf-apt-domain-attachment` `outcome` — Cloudflare accepted the designated hostname attachment. An initial local check stopped before any request because the inventory response omitted a property. Readback from the exact bucket confirmed default jurisdiction and Standard storage. Managed r2.dev access was disabled.
 - 2026-12-11T06:06:26+00:00 `cf-apt-host-cache-rules` `pending` — Create the hostname-scoped rules for fresh signed release pointers and immutable APT objects with no negative caching
 - 2026-12-11T06:07:19+00:00 `cf-apt-host-cache-rules` `outcome` — Cloudflare accepted both rules scoped to the designated APT hostname. Signed release pointers bypass edge cache. Immutable package and By-Hash responses honor origin cache headers and edge 404 responses are not stored.
+- 2026-12-11T06:09:13+00:00 `cf-apt-parent-token` `pending` — Issue one expiring R2 parent token restricted to the dedicated APT bucket after verifying the private Broker baseline
