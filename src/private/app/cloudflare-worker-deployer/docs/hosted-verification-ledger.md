@@ -210,4 +210,17 @@ billed product. Retain the running ledger with the eventual evidence.
   previews remained disabled. At 03:02 UTC the provider reported four account
   requests since UTC reset. This observes a second activation of identical
   bytes, not changed application behavior or completed edge propagation.
+- At 2026-12-11 03:12 UTC, the owner separately designated the first Broker version,
+  `ebc8cc42-9c3f-4054-a365-5179f45888f3`, as the owner-designated recovery
+  baseline. At 03:11 UTC, Cloudflare still listed both versions, including
+  that version among the two most recent; the compared compatibility date,
+  main module and usage model matched. The later version remained selected at
+  100% and Broker public routes remained disabled. After the designation, a
+  local `cf workers deployments create --dry-run` for the selected baseline
+  exited successfully and showed the intended Worker, version and 100%
+  allocation. This check did not execute or establish an actual recovery;
+  compatibility of attached resources remains an operational assumption.
+  The account-owned Deployer token and live configuration remain under the
+  owner's administration; the accepted Wave directs retention of the token.
+  The owner's post-acceptance keep-or-disable decision remains to be recorded.
 
