@@ -40,7 +40,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 | Bounded effect                                                  | Charged | Ceiling |
 | --------------------------------------------------------------- | ------: | ------: |
 | Cloudflare mutation attempts outside Dashboard token submission |       2 |      60 |
-| Owner Dashboard token submissions                               |       0 |       1 |
+| Owner Dashboard token submissions                               |       1 |       1 |
 | GitHub settings mutation attempts                               |       0 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
@@ -109,3 +109,7 @@ billed product. Retain the running ledger with the eventual evidence.
 - `broker-identity-4bb5459d087e40d7990af9bc9c0a51e4`: **confirmed** at 2026-12-11 01:03 UTC. The helper observed the newly
   created Broker resource with no selected version and disabled workers.dev
   and preview routes. The two reserved attempts remain charged.
+- `dashboard-token-8e2665dd4cfb4643886a5b19d8678fd3`: **pending** at 2026-12-11 02:01 UTC. Charge the one authorized owner
+  Dashboard submission for a single Broker-scoped Editor account token. The
+  owner reviewed the form; the owner-reported and cf-observed baseline contains
+  two existing tokens. No token value or private identifiers are recorded here.
