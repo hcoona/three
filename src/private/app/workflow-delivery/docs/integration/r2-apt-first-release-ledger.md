@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       11 |      40 |
+| Provisioning/configuration mutation attempts                   |       12 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -105,3 +105,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:10:58+00:00 `cf-apt-parent-token` `outcome` — Cloudflare rejected the parent request with HTTP 400. The account token inventory independently confirmed zero tokens with the reserved name. The failed attempt remains charged.
 - 2026-12-11T06:11:04+00:00 `cf-apt-parent-token-seconds` `pending` — Repeat only the reconciled parent operation with whole-second UTC expiry in the documented format
 - 2026-12-11T06:12:10+00:00 `cf-apt-parent-token-seconds` `outcome` — Provider issued one parent and independent readback confirmed active status, expiry and one bucket-specific write role. No other bucket, product or zone rights were assigned.
+- 2026-12-11T06:12:16+00:00 `cf-apt-action-probe-session` `pending` — Request a 15-minute operator probe child with the production action shape and no path restriction after TLS activation
