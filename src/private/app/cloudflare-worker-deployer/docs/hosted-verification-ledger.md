@@ -41,7 +41,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 | --------------------------------------------------------------- | ------: | ------: |
 | Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
-| GitHub settings mutation attempts                               |       0 |      20 |
+| GitHub settings mutation attempts                               |       1 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
@@ -131,3 +131,5 @@ billed product. Retain the running ledger with the eventual evidence.
   The retrieved module matched the reviewed local bundle byte-for-byte. The
   Broker remained unactivated. At 02:33 UTC the provider reported one request
   since reset. The 12-attempt conservative reservation remains charged.
+- `github-environment-b774fa9bd9f540e59fc66a4d50d5f0fe`: **pending** at 2026-12-11 02:36 UTC. Reserve one GitHub settings attempt
+  to create the named Environment with owner review and custom branch policy.
