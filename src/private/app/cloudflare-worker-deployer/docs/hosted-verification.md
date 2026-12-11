@@ -3,10 +3,26 @@
 This protocol checks the first hosted deployment and update path for
 [#2351](https://github.com/hcoona/three/issues/2351) and
 [#2350](https://github.com/hcoona/three/issues/2350). The
-[Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
-defines the account, named resources, sessions, effect limits and exclusions.
-This document does not authorize an effect. Merge this protocol and the
-[initial ledger](hosted-verification-ledger.md) before the first live effect.
+[original Delivery Wave](https://github.com/hcoona/three/blob/ae62ae996a6e602a00b19b489529770ff6cca4b8/docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
+defined the account, resources, sessions, effect limits and exclusions for this
+completed run. This document does not authorize an effect. New live work
+requires its own authorization.
+
+## Result
+
+On 2026-12-11 the owner accepted the hosted verification and chose to retain
+the deployed Workers and scoped Deployer token. Two separately approved GitHub
+jobs, [first](https://github.com/hcoona/three/actions/runs/48700460887) and
+[second](https://github.com/hcoona/three/actions/runs/48701844981), activated
+different Worker versions. Both used the same reviewed bytes, so the second
+observes another activation, not changed application behavior. The owner
+selected the first version as an emergency baseline; version availability and
+a recovery command were checked, but recovery was not performed. The
+[final ledger](https://github.com/hcoona/three/blob/f4817e453f2fb852791ba59c1746de01d60b92e4/src/private/app/cloudflare-worker-deployer/docs/hosted-verification-ledger.md#hosted-observations-and-reservations)
+retains the receipts, limits, observations and owner decisions. This result
+does not establish credential exchange or APT integration.
+
+## Protocol
 
 The observations are two reviewed GitHub jobs: the first activates a Broker
 version on a Worker with no selected version, and the second activates a later

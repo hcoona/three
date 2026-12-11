@@ -1,7 +1,7 @@
 # Checking the Broker deployment models
 
 This suite checks the [Broker update tree](../../README.md#refinement-tree)
-and the routine deployment behavior in the [Delivery Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
+and the routine deployment behavior in the [deployment contract](../contracts/README.md).
 The modules sit in one directory so the repository SANY and TLC launchers
 resolve both branches from the same source files. The Broker has its own
 [interface and standalone check](../../../r2-oidc-broker/README.md).

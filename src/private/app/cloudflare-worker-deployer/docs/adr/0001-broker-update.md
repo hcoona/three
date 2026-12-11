@@ -9,7 +9,7 @@ reviewed bundle using approved configuration and records source revision,
 Worker version and deployment ID. The administrator retains a recovery path.
 These constraints come from [#2351](https://github.com/hcoona/three/issues/2351),
 [#2350](https://github.com/hcoona/three/issues/2350) and the
-[accepted Wave](../../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
+[original accepted Wave](https://github.com/hcoona/three/blob/ae62ae996a6e602a00b19b489529770ff6cca4b8/docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker).
 
 The public promise leaves room for several protocols. Two calls can ask for
 the same reviewed bytes. The public contract can accept either version of those
