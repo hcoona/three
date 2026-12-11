@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       34 |      40 |
+| Provisioning/configuration mutation attempts                   |       30 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -134,3 +134,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T08:15:17+00:00 `azure-apt-publisher-deployment-reconciliation` — Azure DevOps run 754 completed as canceled before its deployment stage. Keep the started pipeline submission charged and release five reservations for ARM requests that did not start. The original records are retained.
 - 2026-12-11T08:15:35+00:00 `azure-apt-full-deployment` `pending` — Reserve the APT share of the protected full deployment including the pipeline submission, one nested APT deployment and its four resources.
 - 2026-12-11T18:04:43+00:00 `azure-apt-full-deployment` `outcome` — Full deployment run 760 reached ARM and failed with InvalidDeploymentLocation on a legacy nested deployment name. The subscription deployment record did not advance. Azure readback found neither the APT deployment record nor its managed identity.
+- 2026-12-11T18:05:38+00:00 `azure-apt-full-deployment-reconciliation` — Keep the pipeline submission and rejected ARM request charged. Release four resource reservations because ARM rejected the deployment before its record advanced and Azure confirmed the APT module and identity are absent.
