@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       28 |      40 |
+| Provisioning/configuration mutation attempts                   |       34 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -132,3 +132,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:54:50+00:00 `azure-apt-publisher-deployment` `pending` — Reserve the APT-only OIDC pipeline submission, one resource group deployment and the four narrowly scoped resources. The Personal deployment remains gated by Azure DevOps owner approval.
 - 2026-12-11T08:05:33+00:00 `azure-apt-publisher-deployment` `outcome` — The superseded APT-only run was cancelled at the protected deployment gate after What-If. The deployment stage never started and its original reservations remain charged.
 - 2026-12-11T08:15:17+00:00 `azure-apt-publisher-deployment-reconciliation` — Azure DevOps run 754 completed as canceled before its deployment stage. Keep the started pipeline submission charged and release five reservations for ARM requests that did not start. The original records are retained.
+- 2026-12-11T08:15:35+00:00 `azure-apt-full-deployment` `pending` — Reserve the APT share of the protected full deployment including the pipeline submission, one nested APT deployment and its four resources.
