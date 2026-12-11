@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       16 |      40 |
+| Provisioning/configuration mutation attempts                   |       18 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -111,3 +111,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:17:29+00:00 `cf-apt-parent-auth-control` `outcome` — The parent received HTTP 403 and authentication error 10000 for the non-issuable empty request. No credential was issued.
 - 2026-12-11T06:17:34+00:00 `cf-apt-operator-auth-control` `pending` — Send the same non-issuable empty request to the same endpoint using the signed-in Cloudflare operator profile
 - 2026-12-11T06:18:35+00:00 `cf-apt-operator-auth-control` `outcome` — For the same non-issuable request the isolated cf OAuth session passed endpoint authentication and reached request validation, returning HTTP 400 and code 10040. No credential was issued.
+- 2026-12-11T06:18:39+00:00 `cf-apt-operator-action-control` `pending` — Use the isolated cf OAuth session for one 60-second diagnostic child restricted to one synthetic pointer. Compare only reads inside and outside that path. No upload or delete is permitted in this diagnostic.
