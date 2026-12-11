@@ -133,3 +133,7 @@ billed product. Retain the running ledger with the eventual evidence.
   since reset. The 12-attempt conservative reservation remains charged.
 - `github-environment-b774fa9bd9f540e59fc66a4d50d5f0fe`: **pending** at 2026-12-11 02:36 UTC. Reserve one GitHub settings attempt
   to create the named Environment with owner review and custom branch policy.
+- `github-environment-b774fa9bd9f540e59fc66a4d50d5f0fe`: **confirmed** at 2026-12-11 02:37 UTC. GitHub returned 200 and
+  read-back confirmed the named Environment, owner reviewer, allowed self-review,
+  custom branch policy mode and administrator bypass enabled, matching the
+  existing repository pattern. No branch-name rule or job approval is implied.
