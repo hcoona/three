@@ -39,7 +39,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 
 | Bounded effect                                                  | Charged | Ceiling |
 | --------------------------------------------------------------- | ------: | ------: |
-| Cloudflare mutation attempts outside Dashboard token submission |       0 |      60 |
+| Cloudflare mutation attempts outside Dashboard token submission |       2 |      60 |
 | Owner Dashboard token submissions                               |       0 |       1 |
 | GitHub settings mutation attempts                               |       0 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
@@ -92,3 +92,17 @@ headroom before and during the run. If existing workloads are threatened,
 headroom is unknown or insufficient, or an action is expected to incur
 incremental charges, stop. Do not upgrade the plan or create a separately
 billed product. Retain the running ledger with the eventual evidence.
+
+## Hosted observations and reservations
+
+- At 2026-12-11 01:01 UTC, the owner-confirmed Workers Free account had a
+  provider-reported 0 requests since the UTC reset. At 00:37 UTC, the
+  provider-reported maximum over the preceding seven full days was 309 requests.
+  For this run, estimate up to 2,000 existing-workload requests and 1,000
+  verification requests until the next reset, with remaining capacity as a
+  buffer. These are estimates, not a bound on future traffic; recheck headroom
+  before exposing the Deployer or continuing if usage changes. The existing
+  workers.dev subdomain was available, and both target names were unused.
+- `broker-identity-4bb5459d087e40d7990af9bc9c0a51e4`: **pending**. Reserve two Cloudflare mutation attempts
+  for one `provision-broker.mjs --create-dashboard` invocation to create the
+  Broker identity without a selected version.
