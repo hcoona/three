@@ -357,7 +357,8 @@ restore. Package consumers still restore in their isolated probe. A restore
 failure stops the group before build or pack and the required join cannot
 qualify the plan. After the native invocation returns, the executor records
 the candidate, restore operation, native outcome and recognized diagnostic
-codes. A successful restore requires that record before build. For a failed
+codes. A successful restore requires that record before build. Bounded
+warning details go to the runner log independently of routine progress. For a failed
 restore or a cancellation observed by the executor, bounded details and any
 evidence-write error go to the runner log when its diagnostic stream is
 available. GitHub Actions can terminate the caller before it records the

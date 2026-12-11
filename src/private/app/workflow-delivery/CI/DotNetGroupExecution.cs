@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WorkflowDelivery.Repository;
@@ -16,6 +17,9 @@ internal static partial class DotNetGroupExecution
     [GeneratedRegex(@"\b(?:error|warning) ((?:NU|MSB|NETSDK)[0-9]{4}):",
         RegexOptions.CultureInvariant)]
     private static partial Regex RestoreDiagnosticCode();
+
+    [GeneratedRegex(@"\bwarning (?:NU|MSB|NETSDK)[0-9]{4}:", RegexOptions.CultureInvariant)]
+    private static partial Regex RestoreWarning();
 
     // The product partitions reuse this group's checkout binding.
     internal static Task<DotNetGroupRunResult> RunAsync(CiPlan plan, DotNetRunRequest request,
@@ -190,7 +194,33 @@ internal static partial class DotNetGroupExecution
             if (!result.Succeeded)
                 throw new InvalidDataException(operation + " failed: " +
                     NativeDiagnostic.Describe(result, includeStdout: true));
+            if (diagnostics is not null && RestoreWarnings(result) is { Length: > 0 } warnings)
+                TryReportRestoreDiagnostic(diagnostics, operation + " warnings:" +
+                    Environment.NewLine + warnings);
         }
+    }
+
+    private static string RestoreWarnings(NativeCommandResult result)
+    {
+        var warnings = new StringBuilder();
+        foreach (string stream in new[] { result.Stdout, result.Stderr })
+            foreach (Range range in stream.AsSpan().Split('\n'))
+            {
+                ReadOnlySpan<char> line = stream.AsSpan(range).Trim();
+                if (!RestoreWarning().IsMatch(line)) continue;
+                int remaining = NativeDiagnostic.TailLength - warnings.Length;
+                if (line.Length >= remaining)
+                {
+                    if (remaining > 0)
+                    {
+                        if (char.IsHighSurrogate(line[remaining - 1])) remaining--;
+                        warnings.Append(line[..remaining]);
+                    }
+                    return warnings.Append(" [truncated]").ToString();
+                }
+                warnings.Append(line).Append('\n');
+            }
+        return warnings.ToString().TrimEnd('\n');
     }
 
     private static void TryReportRestoreDiagnostic(TextWriter writer, string message)

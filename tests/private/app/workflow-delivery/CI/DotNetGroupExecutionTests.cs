@@ -165,7 +165,17 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
               </ItemGroup>
             </Project>
             """);
-        await repo.SetAsync(healthy, Project(dependency, rid));
+        const string advisory = "https://example.invalid/advisories/workflow-fixture";
+        const string warningPackage = "WorkflowFixture.Warning";
+        string progress = new('x', NativeDiagnostic.TailLength + 256);
+        await repo.SetAsync(healthy, Project(dependency, rid).Replace("</Project>", $$"""
+            <Target Name="EmitFixtureWarning" AfterTargets="Restore">
+              <Warning Code="NU1901"
+                Text="Package '{{warningPackage}}' has a vulnerability, {{advisory}} ##[fixture]" />
+              <Message Importance="high" Text="{{progress}}" />
+            </Target>
+            </Project>
+            """, StringComparison.Ordinal));
         await repo.SetAsync(broken, Project(unavailable));
         await repo.SetAsync(dependency, Project());
         await repo.SetAsync(unavailable, Project().Replace("</Project>", """
@@ -185,6 +195,8 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
             ["restore", healthy, "--use-lock-file", "-property:Configuration=Debug",
                 "-property:ContinuousIntegrationBuild=true"], 90), token);
         DotNetNativeFixture.RequireSuccess(setup, "Fixture lock preparation");
+        Assert.Contains(advisory, setup.Stdout);
+        Assert.DoesNotContain(advisory, NativeDiagnostic.Tail(setup.Stdout));
         foreach (string directory in new[] { "ok", "dep" })
         {
             string path = Path.Combine(repo.Directory, directory);
@@ -198,8 +210,25 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         string transfer = files.Transfer();
         string receiptFile = DotNetCiCaller.GroupReceiptFile(DotNetTools.None);
         CiPlan selected = Plan(healthy, rid);
-        CiOutcome outcome = await ExecuteAsync(selected, "selected");
+        using var diagnostics = new StringWriter();
+        CiOutcome outcome = await ExecuteAsync(selected, "selected", diagnostics);
         Assert.IsTrue(outcome.Satisfied);
+        string runner = diagnostics.ToString();
+        Assert.Contains(warningPackage, runner);
+        Assert.Contains(advisory, runner);
+        Assert.Contains(@"#\#[fixture]", runner);
+        Assert.DoesNotContain("##[fixture]", runner);
+        Assert.DoesNotContain(progress, runner);
+        string restoreEvidence = await File.ReadAllTextAsync(
+            files.At("selected/execution/restore-0.log"), token);
+        Assert.Contains("Diagnostic codes: NU1901", restoreEvidence);
+        Assert.DoesNotContain(warningPackage, restoreEvidence);
+        Assert.DoesNotContain(advisory, restoreEvidence);
+        using var unavailableDiagnostics = new FailingDiagnostics();
+        CiOutcome repeat = await ExecuteAsync(selected, "warning-log-unavailable",
+            unavailableDiagnostics);
+        Assert.IsTrue(repeat.Satisfied);
+        Assert.IsGreaterThan(0, unavailableDiagnostics.Attempts);
         DotNetGroupRunResult result = files.Read("selected/result.json",
             TransferJson.Default.DotNetGroupRunResult);
         Assert.HasCount(2, result.Retained.Outputs);
@@ -264,11 +293,12 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
         Assert.IsEmpty(files.Read("empty/" + receiptFile,
             TransferJson.Default.CiGroupReceipt).Results);
 
-        Task<CiOutcome> ExecuteAsync(CiPlan plan, string output)
+        Task<CiOutcome> ExecuteAsync(CiPlan plan, string output,
+            TextWriter? restoreDiagnostics = null)
         {
             files.WriteDotNetPlan(plan);
             return DotNetCiCaller.ExecuteAsync(repo.Directory, transfer, files.At(output),
-                candidate, candidate, DotNetTools.None, token);
+                candidate, candidate, DotNetTools.None, token, diagnostics: restoreDiagnostics);
         }
 
         // Set the value after SDK evaluation and only on outer nodes.
