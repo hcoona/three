@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       5 |      40 |
+| Provisioning/configuration mutation attempts                   |       7 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -99,3 +99,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:04:47+00:00 `cf-r2-dedicated-bucket` `outcome` — Cloudflare confirmed creation of the dedicated Standard bucket in the default jurisdiction. No objects were uploaded. The campaign cost reserve and prior charges remain in place.
 - 2026-12-11T06:04:53+00:00 `cf-apt-domain-attachment` `pending` — Attach only the designated public APT hostname to the dedicated bucket using the named operator session
 - 2026-12-11T06:06:20+00:00 `cf-apt-domain-attachment` `outcome` — Cloudflare accepted the designated hostname attachment. An initial local check stopped before any request because the inventory response omitted a property. Readback from the exact bucket confirmed default jurisdiction and Standard storage. Managed r2.dev access was disabled.
+- 2026-12-11T06:06:26+00:00 `cf-apt-host-cache-rules` `pending` — Create the hostname-scoped rules for fresh signed release pointers and immutable APT objects with no negative caching
