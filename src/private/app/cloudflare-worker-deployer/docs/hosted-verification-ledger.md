@@ -39,10 +39,10 @@ account identifiers or paths, or raw sensitive diagnostics.
 
 | Bounded effect                                                  | Charged | Ceiling |
 | --------------------------------------------------------------- | ------: | ------: |
-| Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
+| Cloudflare mutation attempts outside Dashboard token submission |      16 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
 | GitHub settings mutation attempts                               |       4 |      20 |
-| Protected workflow attempts                                     |       0 |      10 |
+| Protected workflow attempts                                     |       1 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
 owns the limits and scope. Stop if its accepted values differ from this table.
@@ -149,3 +149,11 @@ billed product. Retain the running ledger with the eventual evidence.
   to configure the recomputed Broker profile fingerprint repository variable.
 - `github-profile-variable-5ffff8d4155e4e38b7564d35938089dc`: **confirmed** at 2026-12-11 02:41 UTC. GitHub returned 201;
   the repository variable read back equal to the recomputed profile fingerprint.
+- At 2026-12-11 02:43 UTC, the Broker resource had no selected version and
+  its deployment list was empty. A hosted request without authentication was
+  rejected with the expected 401. Cloudflare reported two requests since reset.
+  GitHub Environment settings use the owner reviewer and main-only branch rule;
+  administrator bypass is enabled, and this run will use an explicit owner
+  approval. No rerun is assumed or authorized without a new reservation.
+- `broker-first-dispatch-665b5793b62b4522b24e9fa83cf3cdfc`: **pending** at 2026-12-11 02:43 UTC. Reserve one protected workflow
+  attempt and two Cloudflare mutation attempts for the first Broker deployment.
