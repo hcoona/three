@@ -355,12 +355,14 @@ versions, auditing and project references apply. References and unselected
 frameworks of a selected multi-target project can therefore broaden its
 restore. Package consumers still restore in their isolated probe. A restore
 failure stops the group before build or pack and the required join cannot
-qualify the plan. Group artifacts retain the candidate, restore operation,
-native outcome and recognized diagnostic codes. Bounded native failure and
-cancellation details go to the runner step log. If evidence cannot be
-written, the step reports that separately from a native failure or
-cancellation. A successful restore requires its evidence before build.
-The comparison endpoint restores serve discovery separately.
+qualify the plan. After the native invocation returns, the executor records
+the candidate, restore operation, native outcome and recognized diagnostic
+codes. A successful restore requires that record before build. For a failed
+restore or a cancellation observed by the executor, bounded details and any
+evidence-write error go to the runner log when its diagnostic stream is
+available. GitHub Actions can terminate the caller before it records the
+interrupted operation or uploads any results. A canceled job cannot satisfy
+the required join. The comparison endpoint restores serve discovery separately.
 
 Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project
 with a platform-neutral framework and shared native inputs. The supported
