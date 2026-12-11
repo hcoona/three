@@ -102,3 +102,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:06:26+00:00 `cf-apt-host-cache-rules` `pending` — Create the hostname-scoped rules for fresh signed release pointers and immutable APT objects with no negative caching
 - 2026-12-11T06:07:19+00:00 `cf-apt-host-cache-rules` `outcome` — Cloudflare accepted both rules scoped to the designated APT hostname. Signed release pointers bypass edge cache. Immutable package and By-Hash responses honor origin cache headers and edge 404 responses are not stored.
 - 2026-12-11T06:09:13+00:00 `cf-apt-parent-token` `pending` — Issue one expiring R2 parent token restricted to the dedicated APT bucket after verifying the private Broker baseline
+- 2026-12-11T06:10:58+00:00 `cf-apt-parent-token` `outcome` — Cloudflare rejected the parent request with HTTP 400. The account token inventory independently confirmed zero tokens with the reserved name. The failed attempt remains charged.
