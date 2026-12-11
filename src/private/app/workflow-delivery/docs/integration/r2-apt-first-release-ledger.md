@@ -122,3 +122,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:31:50+00:00 `azure-apt-signing-secret-upload` `pending` — Reserve the three one-time owner Azure CLI writes for the dedicated signing key, passphrase and revocation certificate in the designated existing vault. Existing secret names are a stop condition.
 - 2026-12-11T06:53:00+00:00 `azure-apt-signing-secret-upload` `outcome` — All three designated secret writes succeeded. Readback matched each staged file byte for byte and the stored key and passphrase passed the signing preflight against the independently published public key.
 - 2026-12-11T06:53:54+00:00 `github-apt-signing-public-key` `pending` — Create the previously absent non-secret APT publication setting APT SIGNING PUBLIC KEY
+- 2026-12-11T06:54:01+00:00 `github-apt-signing-public-key` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
