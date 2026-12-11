@@ -6,6 +6,26 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Implement local signing for the R2 APT Broker
+
+- **Work carrier:** [#2350](https://github.com/hcoona/three/issues/2350) and
+  [design PR #2387](https://github.com/hcoona/three/pull/2387).
+- **Accepted inputs and scope:** Implement and verify the selected
+  [local signing design](https://github.com/hcoona/three/blob/13a27298363fb760fbbb8886a6b1850658833af5/src/private/app/r2-oidc-broker/docs/adr/0002-local-apt-signing.md)
+  for the existing Broker. Keep the protected GitHub publisher, exact
+  `GetObject` and `PutObject` scope, one designated bucket and separate
+  Deployer identity. Retain the publisher's temporary S3 credential interface.
+- **Permitted effects:** Local implementation, credential-free verification
+  with synthetic inputs and ordinary PR validation. Prepare the operating
+  procedure for local-signing acceptance. Carry all consumed effects and
+  reservations forward from the first-release ledger.
+- **Exclusions and closure:** No live issuance or R2 probes, credential or
+  configuration mutations, deployment, publication or release dispatch under
+  this entry. The hosted exchange remains stopped at its failed authorization
+  control. A separately accepted operational grant and reviewed procedure are
+  required before resuming live exchange. Retire this entry after merging the
+  locally verified implementation.
+
 ### Provision and verify the first R2 APT release with federated access
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841),
