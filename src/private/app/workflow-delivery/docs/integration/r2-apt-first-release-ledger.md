@@ -50,12 +50,12 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       1 |      40 |
+| Provisioning/configuration mutation attempts                   |       3 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
-| Operator-run charges and first-month storage reservations, USD |       0 |       5 |
+| Operator-run charges and first-month storage reservations, USD |       4.89 |       5 |
 | Retained and reserved bucket bytes                             |       0 | 250 MiB |
 | Retained and reserved local archive bytes                      |       0 | 250 MiB |
 
@@ -95,3 +95,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T04:58:05+00:00 `cf-apt-oauth-profile` `pending` — Request an isolated Cloudflare operator session for R2 and APT zone administration
 - 2026-12-11T05:00:40+00:00 `cf-apt-oauth-profile` `outcome` — Interactive authorization timed out without a usable named profile. Previous Cloudflare session lacks R2, DNS and cache permissions. No cloud resource mutation was issued.
 - 2026-12-11T05:56:58+00:00 `r2-free-plan-stop` — The owner requires a free plan without usage-based billing. The named operator profile verified the account and zone, observed no DNS record for the APT hostname, and received HTTP 403 with Cloudflare error 10042 when listing R2 buckets. Stop the R2 first-release campaign before subscription activation or resource provisioning. No Cloudflare resource, Azure resource, signing secret, or release dispatch was created. [Cloudflare R2 subscription terms](https://developers.cloudflare.com/changelog/post/2026-11-25-activate-pay-as-you-go-cli-mcp/).
+- 2026-12-11T06:03:33+00:00 `cf-r2-dedicated-bucket` `pending` — The owner manually enabled R2 and authorized resumption. Readback confirmed the Free zone, an empty R2 account and the vacant APT hostname. Reserve a Standard Class A and Class B billing unit and two storage units for the existing first-release ceiling.
