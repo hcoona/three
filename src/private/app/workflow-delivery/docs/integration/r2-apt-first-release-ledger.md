@@ -144,3 +144,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T23:11:21+00:00 `github-apt-azure-subscription-id` `pending` — Create the previously absent non-secret APT publication setting APT AZURE SUBSCRIPTION ID
 - 2026-12-11T23:11:28+00:00 `github-apt-azure-subscription-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-11T23:11:37+00:00 `github-apt-azure-key-vault` `pending` — Create the previously absent non-secret APT publication setting APT AZURE KEY VAULT
+- 2026-12-11T23:11:44+00:00 `github-apt-azure-key-vault` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
