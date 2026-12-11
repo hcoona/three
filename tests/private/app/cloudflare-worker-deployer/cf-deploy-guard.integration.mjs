@@ -126,7 +126,8 @@ async function runCase(status) {
           return;
         }
         if (status !== 200) {
-          res.writeHead(status, status === 307 || status === 308 ? { location: req.url } : {});
+          const target = `/client/v4/accounts/${account}/workers/scripts/synthetic-deployer`;
+          res.writeHead(status, status === 307 || status === 308 ? { location: target } : {});
           res.end('{"success":false}');
           return;
         }
@@ -174,7 +175,7 @@ async function runCase(status) {
       '/bin/sh',
       [
         '-c',
-        'cat | "$@"',
+        '/bin/cat | "$@"',
         'sh',
         process.execPath,
         '--import',

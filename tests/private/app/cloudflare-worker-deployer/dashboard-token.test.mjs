@@ -99,8 +99,8 @@ test('supplies the token through stdin, not the cf command arguments or environm
     });
     return child;
   });
-  assert.equal(command.program, 'sh');
-  assert.equal(command.args[1], 'cat | "$@"');
+  assert.equal(command.program, '/bin/sh');
+  assert.equal(command.args[1], '/bin/cat | "$@"');
   assert.ok(command.args.includes(process.execPath));
   assert.ok(command.args.includes('--import'));
   assert.equal(command.options.env.CF_DELEGATION, '1');

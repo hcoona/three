@@ -49,10 +49,10 @@ export async function promptForCredentials(input = process.stdin, status = proce
 export function deploySecrets(input, bin, spawnImpl = spawn) {
   return new Promise((resolvePromise, reject) => {
     const child = spawnImpl(
-      'sh',
+      '/bin/sh',
       [
         '-c',
-        'cat | "$@"',
+        '/bin/cat | "$@"',
         'cf-deploy',
         process.execPath,
         '--import',

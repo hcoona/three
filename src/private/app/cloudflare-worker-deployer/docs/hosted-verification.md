@@ -215,6 +215,7 @@ configuration; it does not establish hosted behavior.
     supply it with the account ID to `cf deploy --prebuilt --no-provision
 --secrets-file /dev/stdin`. An identity failure stops before deployment and
     retains the conservative deployment reservation.
+    The helper requires a Linux terminal and the system `/bin/sh` and `/bin/cat`.
     The script starts the pinned `cf` binary with a transport guard. The guard
     checks the pinned package, binary, bundled files and the dependency trees
     observed on the bootstrap path (`@cloudflare/build-output-utils`,
