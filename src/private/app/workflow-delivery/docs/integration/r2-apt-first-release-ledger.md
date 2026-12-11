@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       12 |      40 |
+| Provisioning/configuration mutation attempts                   |       14 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -107,3 +107,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:12:10+00:00 `cf-apt-parent-token-seconds` `outcome` — Provider issued one parent and independent readback confirmed active status, expiry and one bucket-specific write role. No other bucket, product or zone rights were assigned.
 - 2026-12-11T06:12:16+00:00 `cf-apt-action-probe-session` `pending` — Request a 15-minute operator probe child with the production action shape and no path restriction after TLS activation
 - 2026-12-11T06:13:33+00:00 `cf-apt-action-probe-session` `outcome` — Cloudflare returned HTTP 403 and error 10000 when the bucket-scoped parent authenticated to the hosted issuer. The same parent succeeded against the S3 endpoint and returned NoSuchKey for a known absent synthetic pointer. The public HTTPS pointer also returned 404. No child credentials were issued or objects written. Stop hosted issuance pending the owner decision.
+- 2026-12-11T06:16:58+00:00 `cf-apt-parent-auth-control` `pending` — Compare authentication using the same non-issuable empty request to the exact hosted credential endpoint with the verified R2 parent
