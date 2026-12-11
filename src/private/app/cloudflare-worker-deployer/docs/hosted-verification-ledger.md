@@ -39,10 +39,10 @@ account identifiers or paths, or raw sensitive diagnostics.
 
 | Bounded effect                                                  | Charged | Ceiling |
 | --------------------------------------------------------------- | ------: | ------: |
-| Cloudflare mutation attempts outside Dashboard token submission |      16 |      60 |
+| Cloudflare mutation attempts outside Dashboard token submission |      18 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
 | GitHub settings mutation attempts                               |       4 |      20 |
-| Protected workflow attempts                                     |       1 |      10 |
+| Protected workflow attempts                                     |       2 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
 owns the limits and scope. Stop if its accepted values differ from this table.
@@ -179,3 +179,11 @@ billed product. Retain the running ledger with the eventual evidence.
   The Broker workers.dev route and previews remained disabled. At 02:49 UTC
   the provider reported three account requests since UTC reset. This records
   the observed call, not a fence or proof of edge propagation.
+- At 2026-12-11 02:54 UTC, provider read-back showed the first Broker deployment selected at
+  100%, one history entry, both public Broker routes disabled, and three
+  account requests since the UTC reset. The current main revision, Environment
+  reviewer and main branch rule, Deployer origin and profile fingerprint matched
+  the reviewed values. The owner will approve the new Environment job.
+- `broker-second-dispatch-0bad718628744e2c8f687fc85aef994f`: **pending** at 2026-12-11 02:54 UTC. Reserve one protected workflow
+  attempt and two Cloudflare mutation attempts for the second Broker deployment.
+
