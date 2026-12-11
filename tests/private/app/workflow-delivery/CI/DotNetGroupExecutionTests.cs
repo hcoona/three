@@ -503,6 +503,56 @@ public sealed class DotNetGroupExecutionTests(TestContext context)
     }
 
     [TestMethod]
+    [DataRow(false, true, 1)]
+    [DataRow(true, false, 1)]
+    [DataRow(true, true, 2)]
+    public async Task DiagnosticWriterFailurePreservesNativeOutcome(bool cancelled,
+        bool evidenceFails, int expectedWrites)
+    {
+        using var fixture = RetainedFixture();
+        using var diagnostics = new FailingDiagnostics();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            context.CancellationToken);
+        string sidecar = Path.Combine(fixture.Scratch, "restore-0.log");
+        Task<DotNetGroupRunResult> execution = DotNetGroupExecution.RunAsync(fixture.Plan,
+            fixture.Request, null, null, cancellation.Token, (command, _) =>
+            {
+                Assert.IsTrue(IsProducerRestore(command, fixture.Repo.Directory));
+                if (evidenceFails) Directory.CreateDirectory(sidecar);
+                if (cancelled) cancellation.Cancel();
+                return Task.FromResult(new NativeCommandResult(
+                    cancelled ? NativeTermination.Cancelled : NativeTermination.Exited,
+                    cancelled ? null : 1, "native restore marker", "", 0, null));
+            }, diagnostics);
+
+        if (cancelled)
+        {
+            var error = await Assert.ThrowsExactlyAsync<OperationCanceledException>(
+                () => execution);
+            Assert.AreEqual(cancellation.Token, error.CancellationToken);
+        }
+        else
+        {
+            var error = await Assert.ThrowsExactlyAsync<InvalidDataException>(() => execution);
+            Assert.Contains("native restore marker", error.Message);
+        }
+        Assert.AreEqual(expectedWrites, diagnostics.Attempts);
+        Assert.AreEqual(!evidenceFails, File.Exists(sidecar));
+        Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Scratch, "retained")));
+    }
+
+    private sealed class FailingDiagnostics : StringWriter
+    {
+        internal int Attempts { get; private set; }
+
+        public override void WriteLine(string? value)
+        {
+            Attempts++;
+            throw new IOException("Diagnostic sink unavailable.");
+        }
+    }
+
+    [TestMethod]
     public async Task CancelledTestRetainsCompletedBuildAndSkipsNativePackageWork()
     {
         using var retained = RetainedFixture();

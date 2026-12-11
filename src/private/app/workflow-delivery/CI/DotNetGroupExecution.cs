@@ -178,18 +178,27 @@ internal static partial class DotNetGroupExecution
                     NativeDiagnostic.Tail(exception.Message);
                 if (result.Succeeded && !token.IsCancellationRequested)
                     throw new IOException(evidenceError, exception);
-                RunnerLog.Write(diagnostics ?? Console.Error, evidenceError, "  | ");
+                TryReportRestoreDiagnostic(diagnostics ?? Console.Error, evidenceError);
             }
             if (token.IsCancellationRequested)
             {
                 if (diagnostics is not null)
-                    RunnerLog.Write(diagnostics, operation + ": " +
-                        NativeDiagnostic.Describe(result, includeStdout: true), "  | ");
+                    TryReportRestoreDiagnostic(diagnostics, operation + ": " +
+                        NativeDiagnostic.Describe(result, includeStdout: true));
                 token.ThrowIfCancellationRequested();
             }
             if (!result.Succeeded)
                 throw new InvalidDataException(operation + " failed: " +
                     NativeDiagnostic.Describe(result, includeStdout: true));
+        }
+    }
+
+    private static void TryReportRestoreDiagnostic(TextWriter writer, string message)
+    {
+        try { RunnerLog.Write(writer, message, "  | "); }
+        catch (Exception)
+        {
+            // A diagnostic sink failure must leave the known restore outcome intact.
         }
     }
 
