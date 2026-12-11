@@ -18,7 +18,7 @@ separate recovery route; normal deployment remains roll-forward.
 
 **Deployment stop:** Do not run a hosted `cf deploy` under this protocol until
 an independently reviewed transport control and protocol and ledger updates
-requiring its use are accepted on `main`. Every hosted deployment must use that
+requiring its use are accepted on `main`. Every hosted `cf deploy` must use that
 control. In isolated local tests, `cf` 1.1.0 followed 307/308 responses and
 resent a secret-bearing request body. Without an effective control, the
 12-attempt deployment reservation cannot be enforced for that behavior.
@@ -44,9 +44,9 @@ resent a secret-bearing request body. Without an effective control, the
   `.env` or mode-specific environment files, explicitly select `--profile
 default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PROFILE`,
   `CLOUDFLARE_API_BASE_URL`, `CF_API_BASE_URL`, `CLOUDFLARE_API_HEADERS` and
-  `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. Leave `DEBUG` and
-  `WRANGLER_LOG_SANITIZE` unset so administrative diagnostics do not expose
-  secret-bearing request bodies.
+  `CLOUDFLARE_CI_OVERRIDE_WORKER_NAME`. Leave `DEBUG`, `NODE_DEBUG` and
+  `WRANGLER_LOG_SANITIZE` unset: diagnostic output can expose request bodies
+  or hidden terminal input.
   Set the privately verified account ID through `CLOUDFLARE_ACCOUNT_ID`.
   The Worker identity helper below uses the same default OAuth session through
   a pinned `cf` internal client, not an additional credential. It explicitly
@@ -56,6 +56,9 @@ default`, and unset `CLOUDFLARE_API_TOKEN`, `CF_API_TOKEN`, `CLOUDFLARE_AUTH_PRO
   and [profile selection](https://github.com/cloudflare/cf/blob/fc9d819f5bc4abb1f086e50eb39c833dbf7d45b3/packages/cli/src/lib/oauth/index.ts#L242-L282)
   are implementation dependencies for this one-time operation, not stable
   public interfaces.
+  Both local helpers reject authentication and endpoint overrides, proxy
+  variables and Node startup options listed in `provision-broker.mjs`; unset
+  them before starting either helper.
   The CLI's [credential and account selection](https://developers.cloudflare.com/cf/get-started/#credential-order)
   and [prebuilt deploy](https://developers.cloudflare.com/cf/projects/#deploy)
   are provider contracts, not locally proven behavior. Its [worker-name
@@ -132,48 +135,109 @@ configuration; it does not establish hosted behavior.
    expects the default subject for `r2-oidc-broker-deploy`; stop if the
    repository or owner has customized that subject. Confirm that the main
    revision and artifact being prepared are the reviewed source.
-2. Return to the repository root after the dry run. The helper creates its own
-   clean temporary directory for provider requests. Before creating either
-   Worker, confirm the owner's current `cf` session can
-   select the Individual Workers Editor permission group. This does not yet
-   establish the Broker resource scope. If the group is not
-   selectable, stop; do not substitute an account-wide role or create a token
-   to probe the permission. With the verified account ID in
-   `CLOUDFLARE_ACCOUNT_ID`, capture the helper's output and diagnostics privately
-   and retain only the sanitized outcome. Run
+2. Return to the repository root after the dry run; the helper creates its own
+   clean temporary directory for provider requests. Choose the token-creation
+   path authorized by the accepted Delivery Wave.
+   With the verified account ID in `CLOUDFLARE_ACCOUNT_ID`, capture the helper's
+   output and diagnostics privately and retain only the sanitized outcome.
+   For the `cf` token path, run
    `mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/provision-broker.mjs --check`.
    This read-only check verifies the account, unused name and permission-group
-   selectability. `role-unavailable` is a stop, not evidence that a scoped token
-   can be issued.
-   After a ledger reservation of two Cloudflare attempts, run the same helper
-   with `--create`. It creates the Worker resource without a module, confirms
+   selectability; `role-unavailable` is a stop for that path. It does not yet
+   establish the Broker resource scope. For the owner Dashboard token path,
+   use `--check-dashboard` instead; `resource-ready` verifies only the account
+   and unused name, not that the owner can issue a scoped token. Do not
+   substitute an account-wide role or create a token to probe the permission.
+   After a ledger reservation of two Cloudflare attempts, run the helper with
+   `--create` for the `cf` token path or `--create-dashboard` for the owner
+   Dashboard token path. It creates the Worker resource without a module, confirms
    that it has never been deployed, and verifies its `workers.dev` and preview
    settings are disabled. If creation or verification is uncertain, stop and
    reconcile before another mutation. Cloudflare's [Worker create API](https://developers.cloudflare.com/api/workers/methods/create/)
    and [separate Worker version and deployment resources](https://developers.cloudflare.com/workers/platform/infrastructure-as-code/)
    describe the provider operations, not a completed hosted observation.
 3. Create at most one token scoped to **Individual Workers Editor** for that
-   existing Broker only. Cloudflare documents that this role cannot create or
+   existing Broker only. On the Dashboard path, the owner selects the existing
+   Broker and Editor role in the account-token form, chooses a unique token
+   name, and reviews the scope without submitting it. Before submission, use
+   the owner `cf` session to enumerate every page of account-token metadata,
+   including recently expired tokens, and confirm its visibility is sufficient
+   to detect tokens created by this submission. A `list_self`-only view is not
+   a complete account listing. If `cf` visibility is insufficient or unknown,
+   the owner may instead inspect every page of the same account's Dashboard token
+   list before and after submission, checking filters and visibility; use the
+   owner `cf` session to read the new token's policy. Retain the private baseline
+   only for comparison. Do not close the one-time token display for this check.
+   If the role or resource cannot be selected, stop; the empty
+   Broker may remain for administrator recovery. Once the form is ready to
+   submit, record and push the single permitted pending Dashboard submission in
+   the running ledger, then the owner submits once.
+   Do not submit the form again, including after a failure or unknown outcome.
+   Cloudflare documents that this role cannot create or
    delete Workers and that [per-Worker access requires an existing Worker](https://developers.cloudflare.com/workers/authorization/workers/#grant-access-to-all-or-selected-workers).
    An independently [observed account-token example](https://cfhelp.guide/learn/workers-assets-release/)
    uses a Worker tag nested under the account resource. Confirm the role ID
    and Broker tag with the provider's current account-token and Worker
    interfaces; do not infer a resource identifier, select all Workers, or use
    an account-wide Workers role. Verify the created token's policy and scope
-   using the owner's session. If the exact scope cannot be established, stop.
-   If token creation has an ambiguous result or its one-time value is lost,
-   stop and reconcile with the administrator; do not create another token.
-4. Return to the prepared Deployer output directory created by
-   `prepare-bootstrap.mjs` before running `cf deploy --prebuilt`. Temporarily
-   retain the one-time token response only in process memory, with
-   shell tracing disabled, while verifying its policy. Keep the value out of
-   arguments, logs and files. Provide the Deployer's account ID and token as
-   JSON through standard input to `cf deploy --prebuilt --no-provision
---secrets-file /dev/stdin`. Precharge the token creation and deploy
-   reservations before using a pipeline that can perform both. Clear temporary
-   credential copies after use, but retain the owner's login and the
-   Deployer-held token. Verify the Deployer's `workers.dev` origin and disabled
-   preview URLs. Recheck shared account headroom.
+   using the owner's `cf` session. Check every policy and permission group;
+   reject extra allow permissions or resources. Confirm the Worker tag and role
+   ID from current provider responses, not by guessing. After submission,
+   inspect the same complete token list again, compare all new token records
+   with the baseline, and stop if the submission's Broker token count is not
+   exactly one or cannot be determined. This comparison is an observation, not
+   proof that a delayed duplicate cannot appear. Do not disclose the token or
+   private IDs in evidence. If the exact scope cannot be established, stop.
+   If token creation has an ambiguous result, the submission created
+   duplicate Broker tokens or their number is unknown, or the one-time value is
+   lost, stop for the administrator. Record and push the observed Dashboard
+   outcome, resolving its pending ledger entry before reserving the Deployer
+   deployment. An unknown outcome remains pending and blocks that deployment.
+4. Temporarily retain the one-time token value only in the Dashboard, clipboard
+   or process memory, with shell tracing disabled, while verifying its policy.
+   Keep it out of arguments, logs, files and chat. For the Dashboard path, after
+   the owner `cf` session has verified the exact policy, temporarily put the
+   verified non-secret token ID in the ignored, private root `AGENTS.local.md`
+   for the owner to read locally. Charge the 12-attempt Deployer reservation.
+   In the Deployer output directory created by `prepare-bootstrap.mjs`, with the designated account ID
+   set in `CLOUDFLARE_ACCOUNT_ID`, run the following script from the repository
+   using its absolute path (replace `/path/to/three` with the repository root):
+
+    ```sh
+    MISE_LOCKFILE=0 mise exec node@26.15.0 -- node /path/to/three/src/private/app/cloudflare-worker-deployer/scripts/deploy-dashboard-token.mjs
+    ```
+
+    In that private local terminal, the owner enters the verified token ID and
+    pastes the Dashboard token at the hidden prompts. The script uses the token
+    as bearer only for read-only [token self-verification](https://developers.cloudflare.com/api/accounts/tokens/methods/verify/).
+    This request is not account administration. Only if verification succeeds
+    with active status and the ID matches the checked policy does the script
+    supply it with the account ID to `cf deploy --prebuilt --no-provision
+--secrets-file /dev/stdin`. An identity failure stops before deployment and
+    retains the conservative deployment reservation.
+    The helper requires a Linux terminal and the system `/bin/sh` and `/bin/cat`.
+    The script starts the pinned `cf` binary with a transport guard. The guard
+    checks the pinned package, binary, bundled files and the dependency trees
+    observed on the bootstrap path (`@cloudflare/build-output-utils`,
+    `@cloudflare/config` and `zod`), and rejects dynamically loaded non-built-in
+    Node modules outside those verified roots.
+    It disables local CLI delegation, allows only the designated Deployer mutation endpoints and
+    forces HTTP/1 and stops before a thirteenth mutation dispatch or request
+    start, on any redirect, on a mutation
+    HTTP response of 400 or greater or mutation transport error, and on an
+    unexpected request. It does not inspect application-level error envelopes.
+    It suppresses deployment diagnostics and reports only
+    command completion; inspect provider state separately. On timeout, SIGINT
+    or SIGTERM, the helper signals its local deployment process group to stop.
+    An unconfirmed or abruptly terminated run may leave a local process
+    running; check it before recovery. A timeout or missing response is unknown and does not prove
+    already-submitted provider work was cancelled.
+    This procedure does not provide a guarded hosted deployment for the `cf`
+    token path; stop before that deployment until its procedure is updated.
+    Remove the temporary ID note and clear the clipboard after use;
+    retain the owner's login and the Deployer-held token. Verify the Deployer's
+    `workers.dev` origin and disabled preview URLs. Recheck shared account headroom.
+
 5. Through the existing authorized GitHub session, configure only the named
    `r2-oidc-broker-deploy` Environment and repository fingerprint variable.
    Set `CLOUDFLARE_WORKER_DEPLOYER_URL` in that Environment to the verified
