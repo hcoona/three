@@ -118,3 +118,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:28:47+00:00 `github-apt-environment` `pending` — Create the dedicated protected APT publication Environment with the repository owner as required reviewer and custom deployment branch policies
 - 2026-12-11T06:29:09+00:00 `github-apt-environment` `outcome` — GitHub created the dedicated APT Environment and returned the owner as its only required reviewer. Custom branch policy is active and the main-only rule is configured separately.
 - 2026-12-11T06:29:14+00:00 `github-apt-main-policy` `pending` — Restrict the new APT Environment to the main branch with no tag policy
+- 2026-12-11T06:30:06+00:00 `github-apt-main-policy` `outcome` — GitHub readback confirmed exactly one deployment branch policy for main and the previously confirmed owner reviewer remains required.
