@@ -104,3 +104,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:09:13+00:00 `cf-apt-parent-token` `pending` — Issue one expiring R2 parent token restricted to the dedicated APT bucket after verifying the private Broker baseline
 - 2026-12-11T06:10:58+00:00 `cf-apt-parent-token` `outcome` — Cloudflare rejected the parent request with HTTP 400. The account token inventory independently confirmed zero tokens with the reserved name. The failed attempt remains charged.
 - 2026-12-11T06:11:04+00:00 `cf-apt-parent-token-seconds` `pending` — Repeat only the reconciled parent operation with whole-second UTC expiry in the documented format
+- 2026-12-11T06:12:10+00:00 `cf-apt-parent-token-seconds` `outcome` — Provider issued one parent and independent readback confirmed active status, expiry and one bucket-specific write role. No other bucket, product or zone rights were assigned.
