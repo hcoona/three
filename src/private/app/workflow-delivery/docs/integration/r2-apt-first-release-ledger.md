@@ -130,3 +130,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:54:33+00:00 `github-apt-r2-bucket` `pending` — Create the previously absent non-secret APT publication setting APT R2 BUCKET
 - 2026-12-11T06:54:40+00:00 `github-apt-r2-bucket` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-11T06:54:50+00:00 `azure-apt-publisher-deployment` `pending` — Reserve the APT-only OIDC pipeline submission, one resource group deployment and the four narrowly scoped resources. The Personal deployment remains gated by Azure DevOps owner approval.
+- 2026-12-11T08:05:33+00:00 `azure-apt-publisher-deployment` `outcome` — The superseded APT-only run was cancelled at the protected deployment gate after What-If. The deployment stage never started and its original reservations remain charged.
