@@ -147,3 +147,5 @@ billed product. Retain the running ledger with the eventual evidence.
   the Environment variable read back equal to the verified Deployer origin.
 - `github-profile-variable-5ffff8d4155e4e38b7564d35938089dc`: **pending** at 2026-12-11 02:40 UTC. Reserve one GitHub settings attempt
   to configure the recomputed Broker profile fingerprint repository variable.
+- `github-profile-variable-5ffff8d4155e4e38b7564d35938089dc`: **confirmed** at 2026-12-11 02:41 UTC. GitHub returned 201;
+  the repository variable read back equal to the recomputed profile fingerprint.
