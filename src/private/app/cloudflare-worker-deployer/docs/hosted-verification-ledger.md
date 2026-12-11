@@ -41,7 +41,7 @@ account identifiers or paths, or raw sensitive diagnostics.
 | --------------------------------------------------------------- | ------: | ------: |
 | Cloudflare mutation attempts outside Dashboard token submission |      14 |      60 |
 | Owner Dashboard token submissions                               |       1 |       1 |
-| GitHub settings mutation attempts                               |       2 |      20 |
+| GitHub settings mutation attempts                               |       3 |      20 |
 | Protected workflow attempts                                     |       0 |      10 |
 
 The [Delivery Wave](../../../../../docs/delivery-wave.md#prepare-cloudflare-worker-deployer-and-r2-oidc-broker)
@@ -141,3 +141,5 @@ billed product. Retain the running ledger with the eventual evidence.
   to restrict the named Environment to the main branch.
 - `github-branch-rule-e3fbbde223da4affa8ad4880132318e4`: **confirmed** at 2026-12-11 02:38 UTC. GitHub returned 200;
   read-back showed exactly one deployment branch rule, matching main.
+- `github-environment-variable-9025de444a27493e9c5cb22ee48422e2`: **pending** at 2026-12-11 02:38 UTC. Reserve one GitHub settings attempt
+  to configure the verified Deployer origin in the named Environment.
