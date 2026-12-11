@@ -57,6 +57,7 @@ internal static class RubyCiCaller
             new RubyCiCallerReadback(readback.Basis, readback.Candidate),
             TransferJson.Default.RubyCiCallerReadback);
         CiCallerTransfer.WritePlan(directory, readback.Plan);
+        CiCallerTransfer.OutputArray("documentation_paths", readback.DocumentationPaths);
         CiCallerTransfer.Output("latexmath", readback.Plan.Checks.Any(check =>
             check.Work.Verification is null &&
             check.Work.Key.Target == "src/public/lib/asciidoctor-latexmath")

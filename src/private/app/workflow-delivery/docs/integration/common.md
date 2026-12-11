@@ -103,6 +103,20 @@ Do not build an envelope registry or independent schema version service.
 | `release observe-github-anchor`, `publish-github-anchor` on Official `Python`, `npm`, `Ruby` and `BrowserStore` callers                                              | Prepared request/originals, primary observation/publication and `GITHUB_TOKEN` (`contents: write` only in `publish-github-anchor`)                                 | Anchor tag/release observation and post-destination creation/asset upload at `release/<unit>/v<version>`; no-op when `Anchor` is null              |
 | `release complete-*` in collection                                                                                                                                   | Preparation, initial and final observations and publication result (`-` only when omitted), plus anchor initial/final observations and publication when applicable | Satisfied/unsatisfied/unknown with command abnormality, anchor state and unresolved effects kept distinct                                          |
 
+The root CI workflow invokes `eng/scripts/ci_docs_preflight.py select` before
+native control preparation. The workflow reads it from the exact basis and
+executes it in isolated Python only when the selector and workflow are
+unchanged. The preflight receives the platform-tested commit
+and event payload, reads the proven classification via read-only Actions
+access, and emits the route and exact endpoints. On the documentation route,
+it retains a current `ci-scope.json` before the job completes. On a protected
+ordinary push, the scope caller exports `documentation_candidates` and the
+Python and Ruby callers each export `documentation_paths`. After the normal
+required joins pass, `ci_docs_preflight.py emit` intersects those arrays and
+binds the result to that run and attempt. The workflow retains this optional
+artifact for seven days. See the
+[route and result contract](../design/ci.md#documentation-only-execution).
+
 On Official requests with a repository anchor, the read-only
 [anchor gate](../../../../../../.github/workflows/workflow-delivery-v3-anchor-gate.yml)
 runs `release may-publish-github-anchor` against the primary receipt it

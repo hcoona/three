@@ -66,6 +66,14 @@ HK_CHECK = shlex.split(
 )
 VERIFICATION_JOBS = ("verification-tests", "verification-results")
 VERIFICATION_SELECTED = "needs.verification-plan.outputs.run"
+CI_ROUTE = "needs.docs-preflight.outputs.route"
+DOCS_ARTIFACT = "needs.docs-preflight.outputs.artifact_id"
+DOCS_RESULT = "needs.docs-conformance.result"
+DOCS_RECEIPT_RESULT = "steps.verify-docs-scope.outcome"
+PREFLIGHT_RESULT = "needs.docs-preflight.result"
+ORDINARY_JOB_GATE = (
+    "!cancelled() && needs.docs-preflight.outputs.route == 'ordinary'"
+)
 
 
 @pytest.fixture
@@ -239,15 +247,25 @@ def test_required_general_ci_checks_remain_eligible(workflow):
     assert set(events) == {"push", "pull_request", "workflow_dispatch"}
     for event in ("pull_request", "push"):
         assert events[event] == {"branches": ["main"]}
-    for job in workflow["jobs"].values():
+    for name, job in workflow["jobs"].items():
         permissions = job.get("permissions", workflow["permissions"])
         assert isinstance(permissions, dict)
         assert permissions.get("contents") == "read"
         assert "write" not in permissions.values()
         assert not job.get("continue-on-error", False)
-        assert not any(
-            step.get("continue-on-error", False) for step in job["steps"]
-        )
+        optional = [
+            step["name"]
+            for step in job["steps"]
+            if step.get("continue-on-error", False)
+        ]
+        assert optional == {
+            "scope": ["Export proposed documentation candidates"],
+            "validation": [
+                "Checkout successful ordinary main push",
+                "Bind the native documentation classification to this push",
+                "Retain optional reusable documentation classification",
+            ],
+        }.get(name, [])
 
 
 def _probe_value(expr: str, probe: Path, flag_value: str) -> str:
@@ -379,10 +397,22 @@ def test_required_validate_rejects_missing_or_failed_consumers(
             for step in gates
         )
 
-    successful[VERIFICATION_SELECTED] = "true"
+    successful.update(
+        {
+            VERIFICATION_SELECTED: "true",
+            CI_ROUTE: "ordinary",
+            DOCS_ARTIFACT: "",
+            DOCS_RESULT: "skipped",
+            DOCS_RECEIPT_RESULT: "skipped",
+        }
+    )
     assert gate_passes(successful)
     for dependency in successful:
-        if dependency == VERIFICATION_SELECTED:
+        if not dependency.endswith(".result"):
+            continue
+        if dependency == DOCS_RESULT:
+            for result in ("failure", "cancelled", "success", ""):
+                assert not gate_passes(successful | {dependency: result})
             continue
         for result in ("failure", "cancelled", "skipped", ""):
             assert not gate_passes(successful | {dependency: result}), (
@@ -400,21 +430,32 @@ def test_canceled_ci_work_stops_and_cannot_report_success(workflow, ci_shell):
     assert workflow["concurrency"]["cancel-in-progress"] is True
     for name, job in workflow["jobs"].items():
         if name == "scope":
+            # Scope cancellation propagates through the required join.
+            assert _normalized_if(job["if"]) == ORDINARY_JOB_GATE
             continue
-        expected = "always()" if name == "validation" else "${{ !cancelled() }}"
+        expected = ORDINARY_JOB_GATE
+        if name == "validation":
+            expected = "always()"
+        elif name == "docs-preflight":
+            expected = "!cancelled()"
+        elif name == "docs-conformance":
+            expected = (
+                "!cancelled() && needs.docs-preflight.result == 'success'"
+                " && needs.docs-preflight.outputs.route == 'docs'"
+            )
         bindings = {}
         if name in VERIFICATION_JOBS:
             expected = (
-                "${{ !cancelled()"
-                " && needs.verification-plan.result == 'success'"
-                " && needs.verification-plan.outputs.run == 'true' }}"
+                ORDINARY_JOB_GATE
+                + " && needs.verification-plan.result == 'success'"
+                " && needs.verification-plan.outputs.run == 'true'"
             )
             bindings = {
                 "needs.verification-plan.outputs.original_id": "42",
                 "github.run_attempt": "1",
                 "matrix.group.index": "0",
             }
-        assert job["if"] == expected
+        assert _normalized_if(job["if"]) == expected
         assert any(
             ci_shell.run(name, step, bindings=bindings).returncode != 0
             for step in job["steps"]
@@ -428,10 +469,20 @@ def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
     """Only an affirmative empty selection makes both jobs optional."""
     job = workflow["jobs"]["validation"]
     inputs = {f"needs.{key}.result": "success" for key in dependencies(job)}
-    step = job["steps"][0]
+    step = _step_id(job, "join")
     shell = WorkflowShell(workflow, tmp_path, {})
     skipped = {f"needs.{key}.result": "skipped" for key in VERIFICATION_JOBS}
-    empty = inputs | skipped | {VERIFICATION_SELECTED: "false"}
+    empty = (
+        inputs
+        | skipped
+        | {
+            VERIFICATION_SELECTED: "false",
+            CI_ROUTE: "ordinary",
+            DOCS_ARTIFACT: "",
+            DOCS_RESULT: "skipped",
+            DOCS_RECEIPT_RESULT: "skipped",
+        }
+    )
     assert shell.run("validation", step, bindings=empty).returncode == 0
     for selected in ("true", ""):
         bindings = empty | {VERIFICATION_SELECTED: selected}
@@ -442,6 +493,246 @@ def test_validate_only_accepts_skipped_verification_for_complete_empty_plan(
             assert (
                 shell.run("validation", step, bindings=bindings).returncode != 0
             )
+
+
+def _docs_join_inputs(job):
+    native = {
+        f"needs.{key}.result": "skipped"
+        for key in dependencies(job)
+        if key not in {"docs-preflight", "docs-conformance"}
+    }
+    return native | {
+        PREFLIGHT_RESULT: "success",
+        DOCS_RESULT: "success",
+        DOCS_RECEIPT_RESULT: "success",
+        CI_ROUTE: "docs",
+        DOCS_ARTIFACT: "413",
+        VERIFICATION_SELECTED: "",
+    }
+
+
+def test_validate_docs_route_rejects_incomplete_or_inconsistent_results(
+    workflow, tmp_path
+):
+    """Require current documentation conformance and explicit native skips."""
+    job = workflow["jobs"]["validation"]
+    inputs = _docs_join_inputs(job)
+    native = inputs.keys() - {
+        PREFLIGHT_RESULT,
+        DOCS_RESULT,
+        DOCS_RECEIPT_RESULT,
+        CI_ROUTE,
+        DOCS_ARTIFACT,
+        VERIFICATION_SELECTED,
+    }
+    shell = WorkflowShell(workflow, tmp_path, {})
+    gate = _step_id(job, "join")
+
+    def evaluate(bindings):
+        return shell.run("validation", gate, bindings=bindings)
+
+    assert evaluate(inputs).returncode == 0
+    for key in (PREFLIGHT_RESULT, DOCS_RESULT, DOCS_RECEIPT_RESULT):
+        for verdict in ("failure", "cancelled", "skipped", ""):
+            assert evaluate(inputs | {key: verdict}).returncode != 0, (
+                key,
+                verdict,
+            )
+    for key in native:
+        for verdict in ("failure", "cancelled", "success", ""):
+            assert evaluate(inputs | {key: verdict}).returncode != 0, (
+                key,
+                verdict,
+            )
+    for key, values in (
+        (CI_ROUTE, ("", "other", "ordinary")),
+        (DOCS_ARTIFACT, ("", "0", "unavailable")),
+        (VERIFICATION_SELECTED, ("true", "false")),
+    ):
+        for value in values:
+            assert evaluate(inputs | {key: value}).returncode != 0, (key, value)
+
+
+@pytest.mark.parametrize(
+    ("edits", "download", "expected"),
+    [
+        (None, "failure", False),
+        (None, "success", False),
+        ({"base": "c" * 40}, "success", False),
+        ({"candidate": "c" * 40}, "success", False),
+        ({"route": "ordinary"}, "success", False),
+        ({"full": True}, "success", False),
+        ({}, "success", True),
+    ],
+    ids=[
+        "deleted-or-expired",
+        "empty-download",
+        "foreign-basis",
+        "foreign-candidate",
+        "ordinary-receipt",
+        "full-receipt",
+        "correct-receipt",
+    ],
+)
+def test_validate_downloads_and_binds_current_docs_scope(
+    workflow, tmp_path, edits, download, expected
+):
+    """Run the real receipt check and Verify join on same-run artifact data."""
+    job = workflow["jobs"]["validation"]
+    receive = _step_id(job, "download-docs-scope")
+    verify = _step_id(job, "verify-docs-scope")
+    join = _step_id(job, "join")
+    assert receive["uses"].split("@", 1)[0] == "actions/download-artifact"
+    assert receive["with"] == {
+        "artifact-ids": "${{ needs.docs-preflight.outputs.artifact_id }}",
+        "path": "${{ runner.temp }}/validate-docs-scope",
+        "merge-multiple": True,
+    }
+    assert _normalized_if(receive["if"]) == (
+        "!cancelled() && needs.docs-preflight.result == 'success'"
+        " && needs.docs-preflight.outputs.route == 'docs'"
+    )
+    assert _normalized_if(verify["if"]) == (
+        "!cancelled() && steps.download-docs-scope.outcome == 'success'"
+    )
+    assert job["steps"].index(receive) < job["steps"].index(verify)
+    assert job["steps"].index(verify) < job["steps"].index(join)
+
+    basis, candidate = "a" * 40, "b" * 40
+    output = tmp_path / "validate-docs-scope" / "ci-scope.json"
+    output.parent.mkdir()
+    if edits is not None:
+        output.write_text(
+            json.dumps(
+                {
+                    "route": "docs",
+                    "full": False,
+                    "base": basis,
+                    "candidate": candidate,
+                }
+                | edits
+            )
+        )
+    shell = WorkflowShell(workflow, tmp_path, {})
+    verdict = "skipped"
+    if download == "success":
+        checked = shell.run(
+            "validation",
+            verify,
+            env={"RUNNER_TEMP": str(tmp_path)},
+            bindings={
+                "needs.docs-preflight.outputs.base": basis,
+                "needs.docs-preflight.outputs.candidate": candidate,
+                "github.sha": candidate,
+            },
+        )
+        verdict = "success" if checked.returncode == 0 else "failure"
+    result = shell.run(
+        "validation",
+        join,
+        bindings=_docs_join_inputs(job) | {DOCS_RECEIPT_RESULT: verdict},
+    )
+    assert (result.returncode == 0) is expected, result.stderr
+    if not expected:
+        assert f"docs=success/{verdict}/413" in result.stderr
+
+
+def test_optional_docs_classification_cannot_mask_required_validation(workflow):
+    """A failed optional producer leaves prior validation and upload gating."""
+    scope = workflow["jobs"]["scope"]
+    assert _step_id(scope, "docs")["continue-on-error"] is True
+    assert (
+        "steps.docs.outcome == 'success'"
+        in scope["outputs"]["documentation_candidates"]
+    )
+    job = workflow["jobs"]["validation"]
+    producer = _step_id(job, "classification")
+    upload = next(
+        step
+        for step in action_steps(job, "actions/upload-artifact")
+        if step["with"]["name"].startswith("ci-docs-classification-")
+    )
+    assert job["steps"].index(producer) > 0
+    assert job["steps"].index(producer) > job["steps"].index(
+        _step_id(job, "join")
+    )
+    assert not _step_id(job, "join").get("continue-on-error", False)
+    assert producer["continue-on-error"] is True
+    assert _normalized_if(producer["if"]) == (
+        "success() && !cancelled()"
+        " && steps.classification-checkout.outcome == 'success'"
+    )
+    assert upload["continue-on-error"] is True
+    assert _normalized_if(upload["if"]) == (
+        "success() && !cancelled() && steps.classification.outcome == 'success'"
+        " && steps.classification.outputs.available == 'true'"
+    )
+    assert job["steps"][-1]["if"] == "cancelled()"
+
+
+def test_docs_conformance_preserves_current_hk_and_repository_controls(
+    workflow,
+):
+    """Document-only jobs select normal HK checks without native bootstrap."""
+    jobs = workflow["jobs"]
+    preflight = jobs["docs-preflight"]
+    docs = jobs["docs-conformance"]
+    assert dependencies(docs) == ["docs-preflight"]
+    assert artifact_upload(preflight, "artifact_id")["with"] == {
+        "name": (
+            "${{ github.run_attempt == '1' && 'ci-scope' || "
+            "format('ci-scope-docs-{0}', github.run_attempt) }}"
+        ),
+        "path": "artifacts/ci-scope.json",
+        "if-no-files-found": "error",
+        "retention-days": 7,
+    }
+    assert (
+        _action(docs, "actions/checkout")["with"]["ref"] == "${{ github.sha }}"
+    )
+    assert not action_steps(docs, "actions/setup-dotnet")
+    assert _action(docs, "ruby/setup-ruby")["with"] == {
+        "ruby-version": "${{ steps.tools.outputs.ruby }}",
+        "bundler": "none",
+        "bundler-cache": False,
+    }
+    assert _action(docs, "jdx/mise-action")["with"]["install"] is False
+    assert "mise bootstrap" not in json.dumps(docs)
+    steps = {step["name"]: step for step in docs["steps"]}
+    hk = steps["Validate with HK"]
+    _, *command = hk["run"].splitlines()
+    assert shlex.split(
+        " ".join(line.removesuffix(chr(92)) for line in command)
+    ) == [
+        "python",
+        "eng/scripts/workflow_delivery_v3_hk.py",
+        "--from-ref",
+        "$CI_BASE",
+        "--to-ref",
+        "$CI_CANDIDATE",
+        "--files0",
+        "--",
+        *HK_CHECK,
+        "--check",
+        "--no-stage",
+        "--no-progress",
+        "--no-fail-fast",
+    ]
+    assert hk["env"]["HK_PROFILE"] == "small,medium,large"
+    assert hk["env"]["CI_BASE"] == "${{ needs.docs-preflight.outputs.base }}"
+    assert (
+        hk["env"]["CI_CANDIDATE"]
+        == "${{ needs.docs-preflight.outputs.candidate }}"
+    )
+    assert (
+        steps["Verify APM lockfile"]["run"]
+        == "mise exec -- apm audit --ci --no-policy"
+    )
+    assert steps["Type-check the Python workspace"]["env"] == {
+        "CI_BASE": hk["env"]["CI_BASE"],
+        "CI_CANDIDATE": hk["env"]["CI_CANDIDATE"],
+        "CI_FULL": "false",
+    }
 
 
 def test_verification_selection_requires_each_native_plan(workflow, tmp_path):
@@ -472,7 +763,7 @@ def test_verification_selection_requires_each_native_plan(workflow, tmp_path):
         == 0
     )
     assert output.read_text() == "run=false\n"
-    for key in (*expected, *origins):
+    for key in (*(expected.keys() - {PREFLIGHT_RESULT}), *origins):
         assert (
             shell.run(
                 "verification-plan", step, env=env, bindings=inputs | {key: ""}
@@ -660,7 +951,7 @@ def test_scope_selection_runs_once_in_the_control_application(
     assert not any(
         "python" in step.get("run", "") or "uv " in step.get("run", "")
         for step in job["steps"]
-        if step is not metadata
+        if step not in (metadata, _step_id(job, "docs"))
     )
     env = _commands(tmp_path)
     request = str(tmp_path / "runner temp/ci-control-inputs/request.json")
@@ -706,7 +997,8 @@ def test_ci_scope_guard_rejects_missing_or_failed_selection(
     """Distinguish valid non-applicability from lost required work."""
     dedicated = shlex.split(
         "scope validation node-group ruby-group dotnet-tests dotnet-results "
-        "python-tests native-preparation-tests verification-plan"
+        "python-tests native-preparation-tests verification-plan "
+        "docs-preflight docs-conformance"
     )
     for name, job in ci_shell.workflow["jobs"].items():
         if name in dedicated or name in VERIFICATION_JOBS:
@@ -714,7 +1006,7 @@ def test_ci_scope_guard_rejects_missing_or_failed_selection(
         assert "scope" in dependencies(job)
         if name == "node-tests":
             assert "node-group" in dependencies(job)
-        assert job["if"] == "${{ !cancelled() }}"
+        assert _normalized_if(job["if"]) == ORDINARY_JOB_GATE
         guard = job["steps"][0]
         assert guard["id"] == "scope"
         output = tmp_path / name
@@ -1602,7 +1894,7 @@ def test_native_preparation_provisions_selected_tools_and_retains_failures(
 ):
     """Provision the union of selected tools and keep an auditable outcome."""
     job = workflow["jobs"]["native-preparation-tests"]
-    assert _normalized_if(job["if"]) == "!cancelled()"
+    assert _normalized_if(job["if"]) == ORDINARY_JOB_GATE
     setup = _action(job, "jdx/mise-action")
     assert _normalized_if(setup["if"]) == (
         "steps.plan.outputs.python == 'true' || "

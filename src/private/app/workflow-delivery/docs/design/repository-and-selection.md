@@ -223,9 +223,27 @@ dependencies or unsupported relevant structures block planning; none becomes a
 full-run fallback. Explicit full validation also reports unresolved required
 facts instead of claiming unsupported repository-wide coverage.
 
+An ordinary comparison reads required Release inputs at both revisions. If a
+basis restore fails, a dependency fix in the candidate can still be blocked
+before any execution group starts. Retry the same comparison after a transient
+feed or runner failure. A persistent failure requires the exact basis inputs to
+become readable or a reader that supports their native form. A full dispatch
+uses the candidate as both endpoints.
+
 Version and impact input declarations must include genuine shared build and
 dependency inputs. A selection optimization cannot make a version-affecting
 dependency invisible to the project's native version contract.
+
+On an ordinary protected-main push, the scope reader also examines existing
+regular Markdown files in documentation directories. Admission requires a
+committed record binding and a positive result from each provider. The scope
+reader checks native .NET and Node consumers, release preparation, native
+qualification, adopted checks and retained jobs. The Python and Ruby planners
+evaluate the same proposed coordinates against their native ownership,
+operation and verification facts. The join intersects all three sets and binds
+them to the tree. These additional queries use the candidate's existing facts
+and leave the ordinary changed-path comparison intact. See the [CI route
+contract](ci.md) and [composition model](models/CiDocumentationRoute.tla).
 
 ### Paired Direct-Selection Reasons
 

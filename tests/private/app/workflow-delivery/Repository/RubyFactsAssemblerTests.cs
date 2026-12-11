@@ -30,6 +30,22 @@ public sealed class RubyFactsAssemblerTests
         CiPlanner.Plan(assembly.Request, assembly.PairedReasons);
 
     [TestMethod]
+    public void DocumentationClassificationVetoesNativeRubyPackageInputs()
+    {
+        const string prose = "docs/engineering/guide.md";
+        const string payload = "docs/engineering/package.md";
+        RubyFactsEndpoint endpoint = Endpoint("same", [Producer("src/gem")],
+            [Owner("src/gem")], prose, payload);
+        endpoint = endpoint with
+        {
+            Native = endpoint.Native with { Inputs = [new(payload, ["src/gem"])] },
+        };
+
+        CollectionAssert.AreEqual(new[] { prose },
+            RubyGroupReader.DocumentationPaths(endpoint, [payload, prose]));
+    }
+
+    [TestMethod]
     [DataRow(".")]
     [DataRow("../product")]
     [DataRow("/product")]

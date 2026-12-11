@@ -149,6 +149,18 @@ CheckJoinValid(pEnv, gEnvs) == ValidRequiredCheckJoin(pEnv.work, PlanSubject(pEn
 VerdictFor(plan, envelopes) == ProducerJoinValid(plan, envelopes) /\ CheckJoinValid(plan, envelopes)
 Verdict == VerdictFor(PlanEnvelope, GroupEnvelopes)
 
+\* The host chooses exactly one route before ordinary provider preparation. Only an
+\* existing content edit certified by all ordinary providers can use documentation CI.
+ValidationRoute(full, edits, records, protectedReceipt, unchangedInputs) ==
+    IF ~full /\ edits # {} /\ edits \subseteq records /\ protectedReceipt /\ unchangedInputs
+    THEN "docs" ELSE "ordinary"
+
+ValidationJoin(route, preflight, docsScope, docsResult, ordinaryResult) ==
+    /\ preflight = "success"
+    /\ CASE route = "docs" -> docsScope /\ docsResult = "success" /\ ordinaryResult = "skipped"
+          [] route = "ordinary" -> ~docsScope /\ docsResult = "skipped" /\ ordinaryResult = "success"
+          [] OTHER -> FALSE
+
 Init ==
     /\ ctx = "unpriv"
     /\ mode \in {"selective", "full"}
@@ -196,6 +208,8 @@ MultiProviderSoundness ==
     LET ok == planAnomaly \in {"none", "inert-path"}
     IN  /\ (PlanEnvelope.scope # "unresolved" <=> ok)
         /\ (~ok => PlanEnvelope.projects = {} /\ PlanEnvelope.work = {} /\ PlanEnvelope.groups = {})
+        \* Every successful ordinary plan includes the baseline group. The separately
+        \* admitted documentation route has its own required producer and join.
         /\ (ok => "grp-core" \in PlanEnvelope.groups)
         /\ (planAnomaly = "inert-path" /\ directNodes = {} /\ mode = "selective" =>
               PlanEnvelope.scope = "selective" /\ PlanEnvelope.projects = {} /\ PlanEnvelope.work = {})

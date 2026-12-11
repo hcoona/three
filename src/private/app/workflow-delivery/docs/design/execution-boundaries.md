@@ -134,6 +134,14 @@ The [portable recovery ingress](release.md#recovery) checks an immutable artifac
 ID against its producing run and verifies the original byte set. Subsequent
 transfers use same-run IDs for the bound preparation and current control.
 
+The documentation-only CI preflight reads an optional cross-run input
+classification. It verifies the issuing run, attempt, artifact digest,
+protected-main origin and complete normalized Git trees before using it. The
+current documentation checks and required `Validate` still run on the
+tested candidate. The
+[documentation route](ci.md#documentation-only-execution) owns its fallback
+and result contract.
+
 Retain qualified files and required request/results for approval waits and the
 supported operation window within platform limits. Concrete durations are workflow
 settings, reviewed with their caller. Expired required inputs block that operation.

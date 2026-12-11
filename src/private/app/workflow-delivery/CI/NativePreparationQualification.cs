@@ -78,6 +78,10 @@ internal static class NativePreparationQualification
         return null;
     }
 
+    // The same native scenario inputs veto a reusable documentation classification.
+    internal static bool Consumes(string path) =>
+        Input(path, true) || Input(path, false) || BrowserInput(path);
+
     private static bool Input(string path, bool python)
     {
         if (ControlInputs.InertDocument(path)) return false;

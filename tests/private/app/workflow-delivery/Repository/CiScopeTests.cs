@@ -5,6 +5,7 @@ using WorkflowDelivery.CI.Callers;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
+using GitFixture = WorkflowDelivery.Tests.Repository.GitReaderTests.GitFixture;
 
 namespace WorkflowDelivery.Tests.Repository;
 
@@ -12,6 +13,145 @@ namespace WorkflowDelivery.Tests.Repository;
 public sealed class CiScopeTests
 {
     private const string Codeowners = ".github/CODEOWNERS";
+
+    [TestMethod]
+    public async Task DeletionOnlyDocumentationClassificationSkipsCandidateDiscovery()
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync("docs/strategy.md", "A possible documentation proposal.");
+        string basis = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", basis);
+        GitMaterialization before = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+        ScopeCoordinate[] basisOwners = await CiScope.OwnersAsync(before, [Codeowners], [],
+            (_, _) => Task.FromResult("[]"), (_, _) => Task.FromResult("[]"), token);
+        Assert.AreEqual("native-codeowners-routing",
+            Assert.ContainsSingle(Assert.ContainsSingle(basisOwners).Reasons).Rule);
+
+        await repo.GitAsync("rm", Codeowners);
+        string candidate = await repo.CommitAsync(basis);
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitMaterialization after = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+        (ScopeCoordinate[] required, ScopeCoordinate[] documentation) =
+            await CiScope.OwnersWithDocumentationAsync(after, [Codeowners], [],
+                UnexpectedQuery, UnexpectedQuery, classify: true, token);
+
+        ScopeCoordinate removed = Assert.ContainsSingle(required);
+        Assert.AreEqual(Codeowners, removed.Path);
+        Assert.IsFalse(removed.Present);
+        Assert.IsNull(removed.Mode);
+        Assert.IsEmpty(removed.Reasons);
+        Assert.IsEmpty(documentation);
+    }
+
+    [TestMethod]
+    [DataRow("docs/strategy.md", true)]
+    [DataRow("docs/invalid:name.md", false)]
+    public async Task OptionalDocumentationProjectionUsesRequiredDiscoveryWithoutChangingOwners(
+        string proposal, bool valid)
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync(CiScope.HkConfiguration, "// HK fixture");
+        string candidate = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", candidate);
+        var git = new GitReader(repo.Directory);
+        GitRevision revision = await git.ReadAsync(candidate, token);
+        // Supply the native tree coordinate directly so the nonportable Git name can be
+        // checked on Windows without requiring the filesystem to materialize that filename.
+        GitMaterialization checkout = await GitMaterialization.BindAsync(repo.Directory,
+            revision with { Entries = [.. revision.Entries, new(proposal, "100644", "blob")] },
+            token);
+        int miseCalls = 0, hkCalls = 0;
+
+        (ScopeCoordinate[] required, ScopeCoordinate[] documentation) =
+            await CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                (_, _) => { miseCalls++; return Task.FromResult("[]"); },
+                (directory, _) =>
+                {
+                    hkCalls++;
+                    string root = FileUri(directory, CiScope.HkConfiguration);
+                    return Task.FromResult($$$"""
+                        {"imports":{"{{{root}}}":[]},"resolvedImports":{"{{{root}}}":"{{{root}}}"}}
+                        """);
+                },
+                classify: true, token);
+
+        ScopeCoordinate owner = Assert.ContainsSingle(required);
+        Assert.AreEqual(Codeowners, owner.Path);
+        Assert.AreEqual("native-codeowners-routing", Assert.ContainsSingle(owner.Reasons).Rule);
+        CollectionAssert.AreEqual(valid ? new[] { proposal } : [],
+            documentation.Select(row => row.Path).ToArray());
+        Assert.AreEqual(1, miseCalls);
+        Assert.AreEqual(1, hkCalls);
+    }
+
+    [TestMethod]
+    public async Task RequiredCoordinateDiscoveryFailureAndCancellationStillPropagate()
+    {
+        var token = CancellationToken.None;
+        using var repo = await GitFixture.CreateAsync(token);
+        await repo.SetAsync(Codeowners, "* @owner");
+        await repo.SetAsync("docs/strategy.md", "A possible documentation proposal.");
+        string candidate = await repo.CommitAsync();
+        await repo.GitAsync("reset", "--hard", candidate);
+        GitMaterialization checkout = await GitMaterialization.BindHeadAsync(repo.Directory, token);
+
+        var failure = new InvalidDataException("Native mise query failed.");
+        var observed = await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                (_, _) => Task.FromException<string>(failure), UnexpectedQuery,
+                classify: true, token));
+        Assert.AreSame(failure, observed);
+
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        var cancellation = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() =>
+            CiScope.OwnersWithDocumentationAsync(checkout, [Codeowners], [],
+                UnexpectedQuery, UnexpectedQuery, classify: true, cancelled.Token));
+        Assert.AreEqual(cancelled.Token, cancellation.CancellationToken);
+    }
+
+    private static Task<string> UnexpectedQuery(string _, CancellationToken __) =>
+        throw new AssertFailedException("The native query must not run.");
+
+    [TestMethod]
+    public void DocumentationRequiresPositiveRecordOwnershipAndAllNativeVetoes()
+    {
+        const string guide = "docs/engineering/guide.md";
+        const string dotnet = "docs/engineering/readme.md";
+        const string node = "docs/engineering/template.md";
+        const string release = "docs/engineering/bundle.md";
+        const string proof = "docs/engineering/model.md";
+        const string browser = "src/public/lib/steam-account-history-to-csv/docs/source.md";
+        const string unknown = "docs/unclaimed.md";
+        string[] names = [guide, dotnet, node, release, proof, browser, unknown];
+        var revision = new GitRevision("head",
+            names.Select(path => new GitEntry(path, "100644", "blob")).ToArray());
+        RepositoryFacts Facts(string path) => new("head", "scope", [],
+            [new(path, ["product"])], [], []);
+        RepositoryFacts managed = Facts(dotnet), javascript = Facts(node);
+        var facts = new GroupEndpointFacts(managed, javascript, managed, javascript);
+        var record = new ScopeResponsibility("record-system", "docs", "record-binding:record",
+            [CiScope.FamilyCatalog]);
+        var native = new ScopeResponsibility("python", "formal", "declared-z3-proof-input",
+            ["proof.py"]);
+        ScopeCoordinate[] rows = names.Select(path => new ScopeCoordinate(path, true, "100644",
+            path == unknown ? [] : path == proof ? [record, native] : [record])).ToArray();
+        var recipes = new[] { release }.ToLookup(path => path, _ => native,
+            StringComparer.Ordinal);
+
+        CollectionAssert.AreEqual(new[] { guide }, DocumentationRecords.RootPaths(rows, facts,
+            recipes));
+        using JsonDocument paths = JsonDocument.Parse("[\"docs/engineering/guide.md\"]");
+        CollectionAssert.AreEqual(new[] { guide },
+            DocumentationRecords.ReadCandidates(paths.RootElement, revision));
+        foreach (string mode in new[] { "100755", "120000", "160000" })
+            Assert.IsEmpty(DocumentationRecords.ReadCandidates(paths.RootElement,
+                new("head", [new(guide, mode, "blob")])));
+    }
 
     [TestMethod]
     [DataRow(true, false)]

@@ -51,6 +51,47 @@ supply runner matrices and selected lists; it does not create an arbitrary runti
 graph or queue. Native fact collection may use separate runners where ecosystem
 evaluation requires them. These are real transfers, not proof-only phases.
 
+### Documentation-only execution
+
+Preflight resolves the native event to the exact basis and tested candidate
+before the Windows scope job. For a selective event it materializes the
+selector from the exact basis and executes it in isolated Python. A first
+rollout or a change to the selector or CI workflow uses ordinary planning.
+A documentation route requires a content-only
+change to existing regular, non-executable Markdown records. Each changed path
+must be named in a trusted classification whose normalized tree matches the
+basis, tested candidate and origin. The digest includes every directory and
+file name and mode, and preserves the object ID of each entry other than the
+admitted blob IDs and directory trees represented by their entries.
+
+An ordinary successful push on protected `main` may publish the intersection of
+its native scope, Python and Ruby classifications. Each admitted record has
+complete consumer evidence for ordinary CI. Its contents must be passive
+outside source and record conformance. The preflight checks the successful
+push run on this repository's CI workflow, its exact attempt's immutable
+artifact and archive digest, and the origin commit's ancestry of the current
+basis. Changed input manifests, consumers, workflow revisions, or other
+unadmitted tree entries invalidate the classification. The current run retains
+its basis, tested candidate, route, changed paths and originating artifact in
+`ci-scope`.
+
+Explicit full validation, missing or stale optional evidence, path additions or
+removals, mode changes and mixed changes use ordinary paired planning. An
+invalid event or unavailable required Git endpoint fails preflight. Consecutive
+docs edits can reuse a still-valid ordinary artifact within its retention period.
+
+`Validate` accepts documentation-only execution only after successful preflight
+and current documentation conformance, with explicit skips for all ordinary
+jobs. It downloads the current run's `ci-scope` by the preflight's immutable
+artifact ID and verifies that its route, basis and candidate match the current
+comparison. A partial rerun can reuse preflight only while that artifact is
+readable. A rerun that repeats preflight can create a fresh artifact. Documentation conformance verifies the APM lock, runs the regular HK
+file selection and repository-wide controls, and applies the existing Python
+type-check selector. It starts without the native scope bootstrap. Ordinary
+execution retains its baseline scope producer, all ecosystem and retained-job
+joins, and both outcomes of the adopted-verification selection. A missing,
+failed, canceled or inconsistent required result cannot pass either route.
+
 ### Adopted verification execution
 
 The design for WD-CI-013 consumes the
@@ -154,8 +195,9 @@ The following UML sequence view is at the level of GitHub Actions jobs in the
 root [`ci.yml`](../../../../../../.github/workflows/ci.yml) and the artifacts they
 transfer by same-run immutable artifact ID. It omits steps inside each job and
 the retained jobs that do not exchange Workflow Delivery artifacts. Validate's
-declared `needs` also include the omitted `mise-lock`, `conformance`,
-`scholarly-tests` and `renovate-compat` jobs. Every other job in the workflow is
+declared `needs` also include preflight, documentation conformance, and the
+omitted `mise-lock`, `conformance`, `scholarly-tests` and `renovate-compat` jobs.
+The diagram follows the ordinary route after preflight. Every other job in the workflow is
 a direct or transitive Validate prerequisite, and
 [`test_general_ci_workflow.py`](../../../../../../tests/eng/test_general_ci_workflow.py)
 fails when one is not. The participant mapping uses YAML job IDs, not displayed

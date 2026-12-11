@@ -235,6 +235,8 @@ public sealed class PythonRepositoryInputsTests
         "src/public/lib/nbgv-python/src/nbgv_python/config.py")]
     [DataRow("src/public/lib/nbgv-python/tests", "global.json")]
     [DataRow("tests/eng/test_general_ci_workflow.py", "tests/eng/ci_workflow_shell.py")]
+    [DataRow("tests/eng/test_ci_docs_preflight.py", "eng/scripts/ci_docs_preflight.py")]
+    [DataRow("tests/eng/test_ci_docs_preflight.py", "tests/eng/ci_workflow_shell.py")]
     [DataRow("tests/eng/test_check_python_types.py", "tests/eng/ci_workflow_shell.py")]
     [DataRow("tests/eng/test_check_python_types.py", "eng/scripts/workflow_delivery_v3_hk.py")]
     [DataRow("tests/eng/test_general_ci_workflow.py",
