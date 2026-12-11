@@ -1,5 +1,6 @@
 using Microsoft.Build.Execution;
 using NuGet.Commands;
+using NuGet.Frameworks;
 using NuGet.ProjectModel;
 
 namespace WorkflowDelivery.Repository;
@@ -110,6 +111,26 @@ internal static class DotNetConfigurationInputs
                 .GetMSBuildFilePathForPackageReferenceStyleProject(spec, extension)))
             .ToArray();
         return new([.. inputs], packages, generated);
+    }
+
+    internal static void RequireRestoredTarget(ProjectInstance project)
+    {
+        string framework = project.GetPropertyValue("TargetFramework");
+        string runtime = project.GetPropertyValue("RuntimeIdentifier");
+        string assetsPath = Absolute(project.GetPropertyValue("ProjectAssetsFile"));
+        LockFile? assets = File.Exists(assetsPath)
+            ? new LockFileFormat().Read(assetsPath) : null;
+        if (assets?.PackageSpec is not { } spec)
+            throw new InvalidDataException(
+                $"Locked assets for {project.FullPath} are unavailable at {assetsPath}.");
+        var target = assets.GetTarget(framework, runtime);
+        // Older assets without aliases use the SDK's legacy parsed framework lookup.
+        if (target is null && spec.TargetFrameworks.All(item =>
+                string.IsNullOrEmpty(item.TargetAlias)))
+            target = assets.GetTarget(NuGetFramework.Parse(framework), runtime);
+        if (target is null)
+            throw new InvalidDataException($"Locked assets for {project.FullPath} do not cover " +
+                $"selected framework '{framework}' and RID '{runtime}' at {assetsPath}.");
     }
 
     internal static IEnumerable<DotNetGraphInput> Candidates(ProjectInstance project,

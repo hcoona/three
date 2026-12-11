@@ -26,24 +26,46 @@ public sealed class NbgvCliContractTests(TestContext context)
         "PublicRelease", "NBGV_GitEngine", "DEPENDABOT", "APPVEYOR", "SYSTEM_TEAMPROJECTID",
         "BUILD_VCS_NUMBER", "bamboo.buildKey", "JENKINS_URL", "GITLAB_CI", "TRAVIS",
         "JB_SPACE_GIT_REVISION", "BITBUCKET_PIPELINE_UUID"];
+    private static string toolRoot = "";
+    private static string toolManifest = "";
+    private static string pin = "";
+
     [ClassInitialize]
     public static async Task RestoreAsync(TestContext classContext)
     {
-        // The locked manifest restore CI already performs; it selects exactly the pin.
-        NativeCommandResult restore = await NativeProcess.ExecuteAsync(new("dotnet",
-            RepositoryToolSelection.SourceRoot, ["tool", "restore"], 300),
-            classContext.CancellationToken);
+        CancellationToken token = classContext.CancellationToken;
+        string source = RepositoryToolSelection.SourceRoot;
+        string committed = await NativeProcess.RunAsync("git", source,
+            ["show", "HEAD:.config/dotnet-tools.json"], token);
+        using JsonDocument manifest = JsonDocument.Parse(committed);
+        JsonElement tool = manifest.RootElement.GetProperty("tools").GetProperty("nbgv");
+        pin = tool.GetProperty("version").GetString()!;
+        toolRoot = Directory.CreateTempSubdirectory("workflow-nbgv-cli-").FullName;
+        string configuration = Directory.CreateDirectory(
+            Path.Combine(toolRoot, ".config")).FullName;
+        toolManifest = Path.Combine(configuration, "dotnet-tools.json");
+        await File.WriteAllTextAsync(toolManifest, JsonSerializer.Serialize(new
+        {
+            version = manifest.RootElement.GetProperty("version"),
+            isRoot = true,
+            tools = new { nbgv = tool },
+        }), token);
+        await File.WriteAllTextAsync(Path.Combine(toolRoot, "global.json"),
+            RepositoryToolSelection.GlobalJson(), token);
+        NativeCommandResult restore = await NativeProcess.ExecuteAsync(new("dotnet", source,
+            ["tool", "restore", "--tool-manifest", toolManifest], 300), token);
         Assert.IsTrue(restore.Succeeded, NativeDiagnostic.Describe(restore));
+    }
+
+    [ClassCleanup]
+    public static void Cleanup()
+    {
+        if (toolRoot.Length != 0) ScratchRoots.TryDelete(toolRoot);
     }
 
     [TestMethod]
     public async Task InstalledCliReportsTheManifestPin()
     {
-        using JsonDocument manifest = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(
-            RepositoryToolSelection.SourceRoot, ".config", "dotnet-tools.json"),
-            context.CancellationToken));
-        string pin = manifest.RootElement.GetProperty("tools").GetProperty("nbgv")
-            .GetProperty("version").GetString()!;
         NativeCommandResult version = await RunAsync(["--version"], []);
         Assert.StartsWith(pin + "+", version.Stdout.Trim());
         context.WriteLine("nbgv " + version.Stdout.Trim());
@@ -108,8 +130,7 @@ public sealed class NbgvCliContractTests(TestContext context)
         // sits outside the source checkout, so the tool manifest is copied above it.
         string manifest = Path.Combine(Path.GetDirectoryName(repo.Directory)!, ".config");
         Directory.CreateDirectory(manifest);
-        File.Copy(Path.Combine(RepositoryToolSelection.SourceRoot, ".config",
-            "dotnet-tools.json"), Path.Combine(manifest, "dotnet-tools.json"));
+        File.Copy(toolManifest, Path.Combine(manifest, "dotnet-tools.json"));
         await File.WriteAllTextAsync(Path.Combine(Path.GetDirectoryName(repo.Directory)!,
             "global.json"), RepositoryToolSelection.GlobalJson(), context.CancellationToken);
         NativeCommandResult answer = await RunAsync(["get-version", "--format", "json"],
@@ -150,7 +171,7 @@ public sealed class NbgvCliContractTests(TestContext context)
             StringComparer.Ordinal);
         foreach ((string name, string? value) in environment) values[name] = value;
         NativeCommandResult result = await NativeProcess.ExecuteAsync(new("dotnet",
-            directory ?? RepositoryToolSelection.SourceRoot,
+            directory ?? toolRoot,
             ["tool", "run", "nbgv", "--", .. arguments], 120, values),
             context.CancellationToken);
         // NBGV can exit 0 with no output when it finds no repository, so require an answer.

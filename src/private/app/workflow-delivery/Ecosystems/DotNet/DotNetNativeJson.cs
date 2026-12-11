@@ -12,6 +12,7 @@ namespace WorkflowDelivery;
 [JsonSerializable(typeof(DotNetGraphRequest))]
 [JsonSerializable(typeof(DotNetGraphResponse))]
 [JsonSerializable(typeof(DotNetBuildRequest))]
+[JsonSerializable(typeof(DotNetNodeIdentity[]))]
 [JsonSerializable(typeof(DotNetBuildResponse))]
 [JsonSerializable(typeof(DotNetTestRequest))]
 [JsonSerializable(typeof(DotNetTestEntryResult))]

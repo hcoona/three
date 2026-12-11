@@ -185,8 +185,9 @@ internal static class DotNetCiCaller
             CiCallerTransfer.Fresh(Path.Combine(directory, "execution")), 1200);
         CiCallerTransfer.Write(Path.Combine(directory, "request.json"), request,
             TransferJson.Default.DotNetRunRequest);
-        DotNetGroupRunResult result = await (execute ?? DotNetGroupExecution.RunAsync)(plan,
-            request, token);
+        DotNetGroupRunResult result = execute is null
+            ? await DotNetGroupExecution.RunAsync(plan, request, token, diagnostics)
+            : await execute(plan, request, token);
         CiCallerTransfer.Write(Path.Combine(directory, "result.json"), result,
             TransferJson.Default.DotNetGroupRunResult);
         if (result.Candidate != candidate)

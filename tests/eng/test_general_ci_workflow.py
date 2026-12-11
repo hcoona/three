@@ -1526,8 +1526,7 @@ def test_dotnet_group_requires_received_original_plan(
         assert calls == []
     else:
         assert result.returncode == exit_code, result.stderr
-        assert calls[-1] == command
-        assert not any("caller-artifact" in call for call in calls)
+        assert calls == [command]
 
 
 def _retained_command(tmp_path: Path, version: str) -> list[str]:

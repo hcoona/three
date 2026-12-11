@@ -334,6 +334,37 @@ applicability. Failed/missing/cancelled planning cannot become a successful skip
 Successful empty work remains valid; required CI composition still accounts for
 the planning owner and .NET execution/result check.
 
+A Windows group validates the transferred plan, group assignment and committed
+entry points before restoring and uses the group's validated tool environment
+for native restore and execution. Managed builds and packs use the locked
+NBGV MSBuild package. Tests that exercise the NBGV CLI install its committed
+pin in their own fixture. Empty groups emit a receipt without restoring.
+
+The Windows executor restores the selected retained build/test projects and
+package producers in locked mode with their native Debug and CI properties.
+It leaves framework selection to each outer project so NuGet generates one
+assets file for all declared frameworks, including the project's RID settings.
+Before building or packing, the executor evaluates the selected SDK graph and
+checks the actual assets file used by each managed inner project for its
+framework and RID. A variant outside the native locked restore fails before
+build. A forced inner restore can replace shared assets for other frameworks
+and may require updating the committed lock; execution avoids that mutation.
+Equivalent restore properties share one restore; competing properties for a
+single entry fail the group. Native NuGet configuration, central package
+versions, auditing and project references apply. References and unselected
+frameworks of a selected multi-target project can therefore broaden its
+restore. Package consumers still restore in their isolated probe. A restore
+failure stops the group before build or pack and the required join cannot
+qualify the plan. After the native invocation returns, the executor records
+the candidate, restore operation, native outcome and recognized diagnostic
+codes. A successful restore requires that record before build. Bounded
+warning details go to the runner log independently of routine progress. For a failed
+restore or a cancellation observed by the executor, bounded details and any
+evidence-write error go to the runner log when its diagnostic stream is
+available. GitHub Actions can terminate the caller before it records the
+interrupted operation or uploads any results. A canceled job cannot satisfy
+the required join. The comparison endpoint restores serve discovery separately.
+
 Set the evaluated `WorkflowDeliveryTestOnLinux` property on a test project
 with a platform-neutral framework and shared native inputs. The supported
 Linux test variant has an empty RID and no versioned external tool declarations.

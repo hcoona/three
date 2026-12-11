@@ -39,10 +39,10 @@ public sealed class DotNetPackageNativeTests(TestContext context)
             new Dictionary<string, string?> { ["GIT_LFS_SKIP_SMUDGE"] = "1" }),
             context.CancellationToken);
         DotNetNativeFixture.RequireSuccess(checkout, "Transferred exact candidate checkout");
-        NativeCommandResult restore = await NativeProcess.ExecuteAsync(new("dotnet", receiver,
-            ["restore", ProductFixture.Project, "--locked-mode"], 60),
-            context.CancellationToken);
-        DotNetNativeFixture.RequireSuccess(restore, "Transferred locked package preparation");
+        string execution = Directory.CreateDirectory(
+            Path.Combine(fixture.Scratch, "received-run")).FullName;
+        DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(transferred,
+            new(receiver, execution, 60), context.CancellationToken);
         // The transfer omits checkout paths; NBGV must recompute them in the receiver.
         using (JsonDocument received = await ProductFixture.NbgvReceiptAsync(receiver, globals,
             context.CancellationToken))
@@ -59,10 +59,6 @@ public sealed class DotNetPackageNativeTests(TestContext context)
             Assert.AreEqual(expected, directory, OperatingSystem.IsWindows()
                 ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         }
-        string execution = Directory.CreateDirectory(
-            Path.Combine(fixture.Scratch, "received-run")).FullName;
-        DotNetGroupRunResult result = await DotNetGroupExecution.RunAsync(transferred,
-            new(receiver, execution, 60), context.CancellationToken);
         Retain(fixture, result.Packages, "cross-root");
         context.WriteLine(JsonSerializer.Serialize(result,
             TransferJson.Default.DotNetGroupRunResult));
