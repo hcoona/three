@@ -135,6 +135,67 @@ semantics the owner may choose to strengthen. Implementation conformance,
 provider behavior in a configured account and the actual lifetime of a
 production credential require separate evidence.
 
+## Local signing design
+
+The [local signing decision](../adr/0002-local-apt-signing.md) adds an
+alternative internal refinement. The preceding runs describe the hosted
+baseline. Both use the same abstract exchange, serving policy, clocks and
+routing fixtures. Only the APT action pair can reach the local signer.
+The read policy remains a synthetic predecessor and cannot sign APT grants.
+
+In [ExchangeLocalSigning][local], `Submit` observes the final identity check
+and `Freeze` observes logical issue at that same tick. A tick between these
+observations prevents issue. The split lets the existing abstract contract
+observe each step. No provider call occurs. `Finish` records completion of
+asynchronous signing and stutters at the abstract port. `Commit` needs a
+signed result and enforces the original exclusive deadline. `Lose` allows
+a failure or discarded result after logical issue. The model conservatively
+reserves the grant before bytes exist. It does not infer that signing
+succeeded from this reservation.
+
+`LocalSafety` combines scoped issuance and child-only replies with checks
+on the recorded target, action set, header and validity interval.
+[LocalSigningFederation][joint] substitutes the local exchange transitions
+in the existing deployment and edge composition. The symbolic target is
+fixed. The model assumes verified parent configuration, correct cryptography
+and fresh clock observations. It omits wire encoding, secret handling,
+provider validation and actual revocation. A call index tracks provenance
+even when two encoded sessions could be identical.
+
+Use the same `check` function and pinned toolchain above. The Linux runs
+used TLC 2.19, Temurin 25.0.5.1, one worker and fingerprint polynomial 0.
+SANY checked all modules. For the two progress properties the clock stays
+at zero, r1 serves each call and each enabled call progresses fairly
+without signing or response failure.
+
+| Configuration   | Root module            | Checked result                                                                         | Distinct states |
+| --------------- | ---------------------- | -------------------------------------------------------------------------------------- | --------------: |
+| LocalSigning    | ExchangeLocalSigning   | APT and read requests interleave safely and refine the exchange                        |           1,180 |
+| LocalOverlap    | ExchangeLocalSigning   | Two concurrent APT calls preserve their respective grants and replies                  |           3,708 |
+| LocalCompletion | ExchangeLocalSigning   | Both eligible APT calls eventually deliver                                             |              64 |
+| LocalRestricted | ExchangeLocalSigning   | A read-only parent forces denial                                                       |               4 |
+| LocalFederation | LocalSigningFederation | Local safety, role separation and all four exchange, update and joint projections hold |          29,952 |
+
+Each row below must stop with the indicated violation. The first five
+exercise faults in [ExchangeLocalChecks][faults]. The last four give
+reachable histories of the design without faults. Each configuration runs
+with the named root just like the successful checks above.
+
+| Configuration | Root module            | Expected violation and observation                                                                                    |
+| ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| LocalStale    | ExchangeLocalChecks    | `ScopedIssuance` catches an expired publisher at capture.                                                             |
+| LocalRebase   | ExchangeLocalChecks    | `LocalAuthority` catches a signer moving expiry from 2 to 3 on completion at 1.                                       |
+| LocalBroaden  | ExchangeLocalChecks    | `LocalAuthority` catches a signed action set including list and other writes.                                         |
+| LocalUnsigned | ExchangeLocalChecks    | `LocalAuthority` catches a reply before signing finishes.                                                             |
+| LocalClock    | ExchangeLocalChecks    | `RefinesExchange` fails at the abstract next-step property when a missing time guard allows commit exactly at expiry. |
+| LocalLate     | ExchangeLocalChecks    | `NoLateFinishDelivered` fails. Capture at 1 permits completion and delivery at OIDC expiry 2 while child expiry is 3. |
+| LocalExpired  | ExchangeLocalChecks    | `NoExpiredLoss` fails. Completion at child expiry 2 can lead to loss.                                                 |
+| LocalRestore  | LocalSigningFederation | `NoLateDelivery` fails. A pinned call can authorize and deliver after restore.                                        |
+| LocalHeld     | LocalSigningFederation | `RollbackRevokes` fails. A child held before restore can remain usable.                                               |
+
+[local]: ../../../cloudflare-worker-deployer/docs/models/ExchangeLocalSigning.tla
+[faults]: ../../../cloudflare-worker-deployer/docs/models/ExchangeLocalChecks.tla
+[joint]: ../../../cloudflare-worker-deployer/docs/models/LocalSigningFederation.tla
 [models]: ../../../cloudflare-worker-deployer/docs/models/
 [bindings]: ../../../../../../docs/governance/record-families.yaml
 [update]: ../../../cloudflare-worker-deployer/docs/models/README.md
