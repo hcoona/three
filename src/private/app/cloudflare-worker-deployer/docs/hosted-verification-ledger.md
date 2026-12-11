@@ -125,3 +125,9 @@ billed product. Retain the running ledger with the eventual evidence.
 - `deployer-bootstrap-d27cd3d8afeb4e999a4280f57439772c`: **pending** at 2026-12-11 02:08 UTC. Reserve 12 Cloudflare mutation
   attempts for one guarded local Deployer bootstrap invocation. The owner
   supplies the verified token through hidden terminal input.
+- `deployer-bootstrap-d27cd3d8afeb4e999a4280f57439772c`: **confirmed** at 2026-12-11 02:34 UTC. The owner reported command
+  completion. Provider reads showed a single active Deployer version at 100%,
+  enabled workers.dev route, disabled previews, and expected binding metadata.
+  The retrieved module matched the reviewed local bundle byte-for-byte. The
+  Broker remained unactivated. At 02:33 UTC the provider reported one request
+  since reset. The 12-attempt conservative reservation remains charged.
