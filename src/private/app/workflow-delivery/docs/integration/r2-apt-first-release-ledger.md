@@ -126,3 +126,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:54:06+00:00 `github-apt-signing-fingerprint` `pending` — Create the previously absent non-secret APT publication setting APT SIGNING FINGERPRINT
 - 2026-12-11T06:54:13+00:00 `github-apt-signing-fingerprint` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-11T06:54:19+00:00 `github-apt-r2-account-id` `pending` — Create the previously absent non-secret APT publication setting APT R2 ACCOUNT ID
+- 2026-12-11T06:54:26+00:00 `github-apt-r2-account-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
