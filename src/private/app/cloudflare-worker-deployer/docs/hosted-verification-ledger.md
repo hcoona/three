@@ -161,3 +161,10 @@ billed product. Retain the running ledger with the eventual evidence.
   [workflow run 48700460887](https://github.com/hcoona/three/actions/runs/48700460887),
   attempt 1 on main at revision `ae62ae996a6e602a00b19b489529770ff6cca4b8`.
   The prepare job is running; the protected deployment remains pending.
+- `broker-first-dispatch-665b5793b62b4522b24e9fa83cf3cdfc`: **prepared** at 2026-12-11 02:46 UTC. Attempt 1 prepare job
+  completed; deployment job `149698918834` is awaiting the owner. Artifact
+  `16482010600` has SHA-256
+  `573368043b62c82bd9c9392b24692c8d9421502d6c0947c573c0d2ef192343cf`,
+  matching the locally built reviewed Broker module. The artifact profile and
+  run revision matched the expected values. Approval and deployment remain
+  unconfirmed.
