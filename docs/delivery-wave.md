@@ -8,38 +8,48 @@ for when a grant is needed and how it ends.
 
 ### Provision and verify the first R2 APT release with federated access
 
-- **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841) and
-  [#2299](https://github.com/hcoona/three/issues/2299).
+- **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841),
+  [#2299](https://github.com/hcoona/three/issues/2299) and
+  [#2350](https://github.com/hcoona/three/issues/2350).
 - **Scope:** Provision R2 APT resources in the existing Cloudflare account,
   using the existing Azure session and Key Vault; all three are designated in
   the private, gitignored root `AGENTS.local.md`. Target only the vault's
   owning tenant and subscription.
   Independently distribute the APT public signing identity and verify the first
-  specifically owner-instructed `cf-ddns-updater` Official release. Design,
-  implement and locally verify a Cloudflare Worker that accepts the protected
-  publisher's GitHub OIDC identity and accesses R2 through a bucket binding,
-  without R2 API credentials in the publishing path. Before live effects,
-  accept an independently reviewed first-release protocol updated for this
-  route and its initial consumption ledger on `main`. Preserve any
-  previously charged effects in the running ledger. The owner retains
-  protected-Environment approval and each release-dispatch decision.
+  specifically owner-instructed `cf-ddns-updater` Official release. Implement
+  the deployed R2 OIDC Broker's exchange for the protected publisher job and
+  integrate the publisher's direct S3 access with the resulting temporary
+  credentials. Before live effects, accept an independently reviewed
+  first-release protocol and initial consumption ledger for this route on
+  `main`. Preserve all previously charged effects. The owner retains approval
+  of the protected Broker deployment and APT publisher Environments and the
+  Official release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
   attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
-  GitHub Environment and the required non-secret variables. Create at most one
-  Worker with provider-managed HTTPS and a binding to the dedicated bucket.
-  Authenticate GitHub OIDC requests and authorize the intended protected
-  publisher workflow for reads and conditional writes only, never deletions.
-  A separate probe identity or interactive operator session may operate on
-  only the four synthetic keys, including their cleanup. Use interactive
-  Cloudflare account access or other short-lived administration credentials;
-  isolate and remove temporary Cloudflare administration authentication
-  material created for this work. Do not create or use a durable Cloudflare
-  API token or R2 access key. The Worker and publisher must not store R2 API
-  credentials.
-  Charge at most 40 provisioning mutation attempts including Worker setup,
-  vault writes and those variable changes; 18 probe object mutation attempts
+  publisher GitHub Environment and its required non-secret variables. Use the
+  existing Broker and protected Deployer to activate the reviewed exchange
+  revision. Update only the existing Deployer profile and matching GitHub
+  fingerprint needed to bind the Broker configuration and secret, preserving
+  the Deployer's credential, deployment identity, target and approval policy.
+  Permit one bucket-scoped R2 parent API token for exchange. Keep its secret
+  material in the Broker's secret bindings and use it with Cloudflare's
+  Temporary Credentials API. Permit one exchange request attempt by the
+  publisher per Official dispatch. The temporary credentials must be scoped
+  to the dedicated bucket and exact S3 actions needed for reads and writes,
+  without delete or list rights.
+  The publisher continues to use conditional writes. Verify hosted action
+  scoping with synthetic objects before enabling production exchange. Stop if
+  the API cannot establish that scope. A separate probe session or interactive
+  operator session may operate on only the four synthetic keys and clean them
+  up. Use interactive or short-lived Cloudflare administration access, remove
+  temporary administration material, and retain only the approved R2 parent
+  and the existing scoped Deployer credential. The workflow receives only
+  the temporary child credentials at run time.
+  Charge at most 40 provisioning mutation attempts including vault writes,
+  Broker and Deployer setup, deployment upload and activation, credential
+  issuance and settings changes; 18 probe object mutation attempts
   (reserving four for cleanup); one probe-only cache purge; and one Official
   dispatch. Failed,
   partial and ambiguous starts count. Restrict probe effects to four synthetic
@@ -58,13 +68,13 @@ for when a grant is needed and how it ends.
   and reconciliation remain permitted within each invocation. A failed or
   unresolved invocation prohibits starting any further suite.
 - **Exclusions and closure:** No other Cloudflare account or APT hostname,
-  unrelated access changes, real DDNS token or updater-driven DNS change, host
-  installation, private-key disclosure beyond the designated vault and signing contexts,
-  extra release dispatch, or deletion of the repository or production
-  objects. Use the existing `wslc` runtime for disposable client containers;
-  do not install or replace a host container runtime. Publish
-  sanitized evidence and retire this entry after the bounded first release and
-  cleanup are complete, or stop on the owner's instruction.
+  unrelated access changes, broader credential presets or alternate credential
+  issuers, new Workers, real DDNS tokens or updater-driven DNS changes, host
+  package installation, private-key disclosure beyond the designated vault and
+  signing contexts, extra release dispatch, or deletion of production objects.
+  Verify fresh installs in three disposable amd64 containers through the
+  existing host `wslc` runtime. Publish sanitized evidence and retire this entry
+  after the bounded first release and cleanup, or stop on the owner's instruction.
 
 ### Design and plan sheet-music recognition
 
