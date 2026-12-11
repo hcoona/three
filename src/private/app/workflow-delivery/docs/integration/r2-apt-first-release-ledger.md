@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       37 |      40 |
+| Provisioning/configuration mutation attempts                   |       38 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -139,3 +139,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T23:10:24+00:00 `azure-apt-full-deployment-after-location-fix` `outcome` — Azure full deployment run 763 succeeded. Azure readback confirmed the root and renamed Sure Lab deployment records, the exact GitHub federation and the two scoped signing secret read grants.
 - 2026-12-11T23:10:45+00:00 `github-apt-azure-client-id` `pending` — Create the previously absent non-secret APT publication setting APT AZURE CLIENT ID
 - 2026-12-11T23:10:52+00:00 `github-apt-azure-client-id` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
+- 2026-12-11T23:11:05+00:00 `github-apt-azure-tenant-id` `pending` — Create the previously absent non-secret APT publication setting APT AZURE TENANT ID
