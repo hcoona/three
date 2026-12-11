@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       18 |      40 |
+| Provisioning/configuration mutation attempts                   |       19 |      40 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
@@ -115,3 +115,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T06:19:28+00:00 `cf-apt-operator-action-control` `outcome` — The cf OAuth authenticated request returned HTTP 200 with an action-list child restricted to one synthetic path. Authorized S3 read returned 404 NoSuchKey. The second synthetic path returned 403 AccessDenied. No object was written or deleted. The short-lived child was discarded. The staged parent secret was removed and only its private identity and expiry were retained.
 - 2026-12-11T06:26:00+00:00 `azure-apt-only-whatif` `pending` — Queue one OIDC What-If validation on the reviewed infrastructure topic branch with the Deploy stage explicitly skipped and no Azure resource changes
 - 2026-12-11T06:28:15+00:00 `azure-apt-only-whatif` `outcome` — OIDC validation run 750 succeeded. What-If predicted one publisher identity, one federated credential and two secret-scoped grants. The preexisting vault is ignored. Deploy was skipped and no Azure resources were changed.
+- 2026-12-11T06:28:47+00:00 `github-apt-environment` `pending` — Create the dedicated protected APT publication Environment with the repository owner as required reviewer and custom deployment branch policies
