@@ -1,6 +1,8 @@
 # NBGV-to-Python Domain Semantic Specification
 
-For the selected version projection, [Hatch lifecycle](version-3.md#c-hatch-build-lifecycle)
+For the selected [version projection](version-3.md#a-version-projection-contract),
+[metadata and templates](version-3.md#b-metadata-and-templates),
+[Hatch lifecycle](version-3.md#c-hatch-build-lifecycle)
 and [command execution](version-3.md#d-command-execution), see the
 [3.0 design](version-3.md). Its [model comparison](version-3.md#relationship-to-the-candidate-models)
 identifies the limits of sections 3 and 4 below. This earlier study retains the original

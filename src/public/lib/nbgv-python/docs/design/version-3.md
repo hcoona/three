@@ -6,10 +6,11 @@ describe the implementation. Work package A implements the version projection an
 configuration described below.
 The [candidate models](semantic-model.md) retain alternatives and failure cases.
 This design selects [A's projection](#a-version-projection-contract),
+[B's metadata and templates](#b-metadata-and-templates),
 [C's Hatch lifecycle](#c-hatch-build-lifecycle) and
 [D's command execution](#d-command-execution). It sets the
 [integration boundaries](#integration-boundaries-for-the-remaining-workstreams)
-for B and E.
+for E.
 The [local checks](#local-design-checks-for-c-and-d) distinguish the 2.x
 baseline and the candidate models from the proposed 3.0 behavior.
 
@@ -28,7 +29,8 @@ Keep these journeys separate at the normalization boundary.
 2. Resolve the checked-in Hatch settings and select the raw field. Validate
    the source facts needed by that field. Use one shared projection for
    `SemVer2` (the default), its aliases and `NpmPackageVersion`. B owns
-   admission of other selectors. Never silently switch fields after a rejection.
+   [admission of other selectors](#selecting-a-package-version). Never
+   silently switch fields after a rejection.
 3. Interpret the source vocabulary **before** calling
    `packaging.version.Version`. Construct a PEP 440 candidate from admitted
    components. Delegate validation, canonical spelling, decomposition and
@@ -190,19 +192,169 @@ non-public builds of that recipe. In the implementing change, migrate the
 on their numbered beta recipes. Exercise both public and non-public contexts
 without changing release eligibility.
 
+## B. Metadata and templates
+
+These decisions target 3.0. The [current adapter](../architecture/hatch-integration.md#data-contracts)
+already binds the selected raw value last. Its other selectors and tuple
+formatter still have the earlier behavior. B changes the values available to
+Hatch and templates on the source path. [C](#c-hatch-build-lifecycle) owns
+file generation and the separate archive path. Never require B source facts
+when consuming an unpacked sdist.
+
+### Selecting a package version
+
+[#2396](https://github.com/hcoona/three/issues/2396) is a **major change**.
+A different spelling of a field must never opt out of A's checks. Use the
+original JSON keys for source facts. Resolve the configured name once, after
+trimming surrounding whitespace. Accept ASCII case variants of the names
+below and their snake_case aliases, including hyphens in place of underscores.
+For example, `npm-package-version` selects `NpmPackageVersion` and `version`
+selects the raw .NET `Version`. Reject ambiguous payload keys for a consumed
+name, including a second key that shadows its alias. Keep the raw API usable
+even when a payload cannot identify a package.
+
+Validate the selected nonempty string and require the same payload's
+`SemVer2` as a consistency check. Always apply [A](#a-version-projection-contract)
+to the reference, including channel, height, commit, metadata and epoch.
+A failed check ends the evaluation. Never substitute the reference for a
+missing or conflicting selection. A **clean final** below requires
+`PublicRelease=true`, an empty source prerelease and an empty `BuildMetadata`
+array. Equality of input strings means exact text before normalization.
+
+| Hatch selector and alias                                                     | Admission and result                                                                                                                                                            |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SemVer2` (`semver2`)                                                        | Default. Use A's result.                                                                                                                                                        |
+| `NpmPackageVersion` (`npm_package_version`)                                  | Require equality with `SemVer2`. Use the same projection and profile.                                                                                                           |
+| `NuGetPackageVersion` (`nuget_package_version`)                              | Require NuGet SemVer 2, Build precision and equality with `SemVer2`. Use A with its default vocabulary.                                                                         |
+| `SimpleVersion` (`simple_version`)                                           | Clean final only. Require the exact three-component `SemVer2` core.                                                                                                             |
+| `Version` (`version`)                                                        | Clean final only. Keep all four numeric components for Revision height or a fixed four-part version. Require the same first three components and the reported fourth component. |
+| `SemVer1`, `AssemblyInformationalVersion`, all other fields and custom names | Reject as package selectors on both public and non-public builds. Keep their values available as metadata.                                                                      |
+
+For example, a public `1.2.3` recipe at Revision height 7 gives
+`SimpleVersion=1.2.3` and `Version=1.2.3.7`. Selecting `Version` deliberately
+makes that revision part of the Python release. At Build height the fourth
+component can encode commit bits, so reject that selection. A two-part
+`1.2-beta.{height}` can yield `Version=1.2` and `SimpleVersion=1.2`. Neither
+can represent `1.2.0b1`. Use `SemVer2` for projects that build both public and
+non-public packages. Compare existing index versions before switching,
+especially when leaving a four-part release line.
+
+The [producer](https://github.com/dotnet/Nerdbank.GitVersioning/blob/8ee7630ec8bfe2ac90d411dd5991b1f95ac972f5/src/NerdBank.GitVersioning/VersionOracle.cs#L495-L601)
+exposes NPM as SemVer2 and gives NuGet separate formatting options. Read
+`VersionOptions.NuGetPackageVersion.SemVer` as the JSON number 2 (including
+`2.0`) and `Precision` as the integer 2 or an absent key. Reject null, strings,
+booleans, missing SemVer and other modes even if a final happens to match.
+Major or Minor precision can erase release numbers. Revision can introduce
+a fourth component, including padding or commit bits. SemVer 1 can flatten
+and pad prereleases and omit explicit metadata. The standalone SemVer 1 field
+also omits the non-public commit prefix. The assembly informational version
+can include an unprefixed commit before explicit metadata even on public
+builds. Numeric commit text there loses leading zeroes in a PEP 440 local
+segment. B declines the [candidate](semantic-model.md)
+conversions for those formats. Keep the .NET settings and select `SemVer2`
+in Hatch instead. Only `SemVer2` and NPM accept A's `prerelease` table.
+
+### Required facts and failures
+
+- Require the boolean `VersionFileFound=true`, a boolean `PublicRelease`,
+  a string `PrereleaseVersionNoLeadingHyphen` and the ordered array of
+  nonempty strings `BuildMetadata`. Join entries with dots before comparing
+  with the explicit suffix. Entries may contain internal dots. Keep A's
+  version-commit token first on non-public builds. For these builds only,
+  missing or null `VersionOptions.GitCommitIdPrefix` means `g`. Reject empty,
+  nonalphabetic, non-ASCII or mismatched prefixes.
+- Require `VersionOptions.Version.VersionHeightPosition` explicitly, even
+  when null. Accept only Build (2), Revision (3), Prerelease (4) or null.
+  Require integer `VersionHeight >= 0` and integer `VersionHeightOffset`.
+  For Build and Revision use zero when height is zero, otherwise their sum.
+  For Prerelease check the sum even at zero height. Reject a negative used
+  result, including -1. Ignore the offset for fixed versions. Trust NBGV's
+  evaluated prerelease and A's agreement check without parsing the recipe.
+- Require nonnegative integer `VersionMajor`, `VersionMinor` and `BuildNumber`
+  matching the reference core. For Build require `BuildNumber` to equal the
+  effective height. For the `Version` selector require a nonnegative integer
+  `VersionRevision` matching the fourth component and, for Revision, the
+  effective height. Use canonical decimal components without leading zeroes.
+  Booleans are never integers here. Other metadata is optional until consumed.
+- Omitted or zero numeric epoch gives exactly the same Hatch and template
+  text without `0!`. Apply a positive epoch once to the selected release.
+  Keep the existing [configuration parser](../../src/nbgv_python/config.py)
+  for numeric epoch input. Tuple epoch display is independent.
+- Reject unsupported settings as configuration errors. Report absent,
+  ill-typed or contradictory packaging facts through the typed normalization
+  error and chained Hatch error. Name the selected field, offending fact and
+  remedy. Report missing tuple fields and invalid literal values with field
+  context. Fail before creating or replacing a file. Preserve command and
+  malformed JSON diagnostics. A successful CLI exit alone is insufficient.
+
+### String helpers and template bindings
+
+For `normalize_version_field`, require string input and an explicit grammar.
+Keep A's standalone public grammar for SemVer2 and NPM names and aliases.
+Reserve `field="pep440"` for an explicitly Python input, delegated directly
+to [packaging](https://github.com/pypa/packaging/blob/26.3/src/packaging/version.py).
+This is the only route here where `1.2.3-1` can mean a post-release.
+Reject other dispatch names, including `template` and payload-dependent
+selectors. Migrate the [demo helper](../../../../../sample/nbgv-hatch-demo/pyproject.toml)
+to `pep440` with this change. Callers with NBGV context should use Hatch.
+
+For standalone `build_template_fields`, keep the exact raw `version`. When
+`normalized_version` is supplied, validate and canonicalize it as explicit
+PEP 440 input. When omitted, require a public SemVer2 input with the default
+profile. An empty string is invalid. Hatch always supplies the projected
+version and uses the resolved profile for source prerelease formatting.
+Standalone tuple normalization uses the default profile.
+
+[#2393](https://github.com/hcoona/three/issues/2393) is a **minor correction**
+relative to 2.x. Preserve A's binding order. Build the metadata view with
+aliases and original keys, then bind the three synthetic names in a separate
+template mapping. Keep the full `GitCommitId` and boolean `PublicRelease`
+when present for [Workflow Delivery](../../../../../private/app/workflow-delivery/Native/Python/packages.py).
+The metadata alias `version` still means `Version`, including in a tuple field
+list. Templates use `{Version}` for that value, `{version}` for the exact
+selection, `{normalized_version}` for Hatch's canonical result and
+`{version_tuple}` for a Python literal. Default text and extensionless output
+use the selection. Default Python output uses the canonical version.
+
+### Tuple contracts
+
+[#2397](https://github.com/hcoona/three/issues/2397) is a **major change**.
+Retain both modes, the [existing defaults](../../README.md#template-fields)
+and each option's current mode scope. Changing tuple settings must leave
+the package version and metadata unchanged.
+
+- **NBGV** reads the requested metadata keys or unambiguous aliases in order,
+  preserving duplicates. Missing keys fail. Skip top-level null and empty
+  strings only. Preserve JSON types recursively, including booleans, finite
+  floats, arrays as lists and objects as dictionaries with string keys.
+  Preserve nested null as `None`. Reject nonfinite numbers and unsupported
+  values. The leading-zero string `"0481029"` stays a string. Consumers
+  needing a number must convert explicitly.
+- With `normalized-prerelease=true`, convert only requested occurrences of
+  `PrereleaseVersionNoLeadingHyphen` or its alias. Apply A's source decoder.
+  Emit one string such as `"b1"` for `beta.1`, `"dev2"` for `dev.2` or
+  `"b2"` for a configured `preview.2`. A bare phase follows the same
+  implicit-zero policy. An absent phase adds nothing. Never copy a promotion
+  suffix such as `.dev7` from the package. Reject compound or unsupported
+  inputs when normalizing. A standalone raw tuple can retain
+  `"beta.1.dev.2"`. This does not expand Hatch's grammar.
+- **PEP 440** reads the canonical Python version. Emit the integer epoch
+  when positive by default, always with `epoch=true`, never with
+  `epoch=false`. Append every integer in `Version.release` including trailing
+  zeroes, then the optional phase string, `"post", N`, `"dev", N` and
+  `"+", local` in that order when present. The last element is one canonical
+  string. For example, `2!1.2.0b1.dev0+g0481029.007` yields
+  `(2, 1, 2, 0, "b1", "dev", 0, "+", "g0481029.7")`. Explicit Python inputs
+  can include post-releases. Tuple display can suppress an epoch, so keep
+  the canonical version for comparison.
+- Emit self-contained Python literals. Respect `double-quote` and escape
+  quotes, backslashes and control characters without changing imported
+  values. Use `()` for no elements and a trailing comma for a singleton.
+  This guarantee covers generated tuple expressions. Authors remain
+  responsible for quoting other substitutions in custom templates.
+
 ## Integration boundaries for the remaining workstreams
 
-- **B, metadata and templates.** The selected input, canonical version and
-  metadata remain distinct. A selector that loses a prerelease or cannot
-  establish its provenance must fail for that use. Resolve the supported
-  selector matrix, NuGet precision and padding, and explicit Python input
-  dispatch in [#2396](https://github.com/hcoona/three/issues/2396). Bind
-  synthetic fields after aliases, keeping raw keys available
-  ([#2393](https://github.com/hcoona/three/issues/2393)). Preserve JSON types
-  and derive normalized NBGV prerelease tuples from the source prerelease.
-  Derive PEP 440 tuples from packaging, including epoch display options
-  ([#2397](https://github.com/hcoona/three/issues/2397)). Test the values
-  imported from generated modules.
 - **E, integration.** [#2041](https://github.com/hcoona/three/issues/2041)
   exercises the installed candidate through Hatch and the console entry
   point, including a wheel rebuilt from the sdist. Check import origin,
@@ -212,6 +364,8 @@ without changing release eligibility.
   publication decisions.
 
 ## Model and implementation evidence
+
+### A. Projection checks
 
 [VersionProjectionV3](models/VersionProjectionV3.tla) uses the shared
 [finite ordering and producer primitives](models/NbgvPep440Rules.tla).
@@ -259,6 +413,88 @@ for string parsing, field presence, configuration defaults and file behavior.
 The finite checks do not establish Python conformance, general Git semantics,
 arbitrary text parsing, all possible metadata or successful publication.
 
+### B. Producer examples and validation
+
+In separate, clean, single-commit Git repositories on Linux, the
+[3.11.202-beta CLI](https://github.com/hcoona/three/blob/1933b79a1c747066ea272a4b4fc7bc250ec3db9f/.config/dotnet-tools.json)
+with .NET SDK 11.0.101 produced the following examples. Commit just the
+indicated `version.json` and run from this repository's root, substituting the
+temporary repository path and varying the public flag. The table abbreviates
+the varying version commit as `HASH`.
+
+```sh
+dotnet tool run nbgv get-version --format json --project "$project" --public-release=false --metadata Build.007
+```
+
+| Recipe and options                                                                                                                      | Observed result                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `{"version":"1.2.3-beta.1","gitCommitIdPrefix":"u","nuGetPackageVersion":{"semVer":2,"precision":"build"}}`, non-public                 | SemVer2, NPM and NuGet all emitted `1.2.3-beta.1.uHASH+Build.007`. The options reported `SemVer=2.0` and `Precision=2`.                    |
+| `{"version":"1.2-beta.{height}","semVer1NumericIdentifierPadding":5,"nuGetPackageVersion":{"semVer":1,"precision":"revision"}}`, public | NuGet emitted `1.2.0.0-beta-00001`, SemVer2 emitted `1.2.0-beta.1+Build.007` and both numeric fields emitted `1.2`.                        |
+| `{"version":"1.2.3-beta.1","nuGetPackageVersion":{"semVer":2,"precision":"revision"}}`, non-public                                      | NuGet emitted `1.2.3.1-beta.1.gHASH+Build.007`. Assembly informational text ended in `+HASH.Build.007` on both public and non-public runs. |
+
+Replaying the CLI output for the first recipe through the
+[adapter at 1933b79a](https://github.com/hcoona/three/blob/1933b79a1c747066ea272a4b4fc7bc250ec3db9f/src/public/lib/nbgv-python/src/nbgv_python/hatch_plugin.py)
+on Python 3.14.10 with Hatchling 1.33.0 and packaging 26.4 gave
+`1.2.3b1.dev1+uHASH.build.7` for SemVer2 and `1.2.3b1+build.7.uHASH` for
+NuGet. Only the selector changed. B requires the first result for both.
+These observations cover this producer and the current adapter only.
+
+[MetadataAndTemplatesV3](models/MetadataAndTemplatesV3.tla) instantiates
+A's projection and source decoder. Run the [positive configuration](models/MetadataAndTemplatesV3.cfg)
+from the root after the SANY check above.
+
+```sh
+python eng/scripts/tla.py tlc -workers 2 -config "$models/MetadataAndTemplatesV3.cfg" "$models/MetadataAndTemplatesV3.tla"
+```
+
+TLC 2.19 checked 7,440 distinct states without errors. The selector matrix
+has 6,912 cases across 24 name and NuGet mode combinations, three core
+shapes, four recipes, public and metadata flags, two channels and three
+epoch settings. It uses the default profile, height 2 and offset 0.
+Another 241 cases inject faults and 72 exercise height zero with offset -2.
+The 15 PEP 440 tuple cases include explicit Python input outside the package
+grammar. Of the 200 NBGV tuple cases, 160 use the standalone default profile
+with a separately supplied Python version. The other 40 use Hatch with the
+bare or preview profile and the corresponding phase from A. For replay,
+`flag` represents `PublicRelease`, `short` represents `GitCommitIdShort`
+and `number` represents `VersionMajor`. Supply empty and null metadata for
+`blank` and `null`, and omit `missing`.
+
+Replace the configuration as above. Each control returned exit 12 on the
+indicated invariant.
+
+| Deliberately false alternative                                                                | Expected violation    |
+| --------------------------------------------------------------------------------------------- | --------------------- |
+| [Drop a prerelease by selecting the core](models/CoreAloneCounterexample.cfg)                 | `CoreAloneIsSafe`     |
+| [Apply metadata aliases last](models/AliasesLastCounterexample.cfg)                           | `AliasesLastIsSafe`   |
+| [Coerce a numeric-looking ID to an integer](models/DigitCoercionCounterexample.cfg)           | `DigitCoercionIsSafe` |
+| [Read the tuple phase from the selected Python version](models/SelectedPreCounterexample.cfg) | `SelectedPreIsSafe`   |
+
+The model compares tokenized strings and typed elements. It abstracts
+missing and ambiguous facts as unavailable and samples scalar metadata.
+It cannot establish raw string equality, parser behavior, literal escaping,
+arbitrary JSON round trips, file effects or package conformance.
+
+For B implementation, compare locked TLC `example` and `outcome` pairs with
+Hatch decisions and imported tuple values and types. Treat missing cases as
+incomplete. Include the four deliberate mistakes as negative controls.
+Exercise the following separately at the relevant boundaries.
+
+- Repeat representative CLI cases through the installed adapter. Check
+  wheel metadata, generated Python, default text and extensionless output,
+  template aliases and raw metadata with SemVer2, another selector and
+  `Version` itself. Verify the demo helper and the existing Bridge and
+  smoke configurations.
+- Inject missing, ill-typed and conflicting facts, alias collisions,
+  unrecognized prefix, negative effective height and incompatible NuGet
+  options. Assert useful errors and an absent or unchanged output file.
+  Check that the raw API still exposes diagnostic JSON.
+- Import generated tuples with both quote choices, escapes, Unicode,
+  nested containers, booleans, nulls, digit strings and singleton fields.
+  Compare exact types as well as values. Cover mapped labels, bare zero,
+  dev-only and compound inputs, all epoch displays and trailing zeroes.
+  Exercise explicit Python parsing separately from SemVer2 rejection.
+
 ## C. Hatch build lifecycle
 
 [#2398](https://github.com/hcoona/three/issues/2398) moves file generation
@@ -288,7 +524,8 @@ file = "src/nbgv_hatch_demo/_version.py"
   settings where they are. The global build hook owns `file` (required),
   `template` and `encoding` (UTF-8 by default). Preserve the
   [writer defaults](../../README.md#writing-version-files) and final newline.
-  B supplies the selected raw value, canonical value and tuple.
+  [B](#string-helpers-and-template-bindings) supplies the selected raw
+  value, canonical value and tuple.
 - With no hook, versioning alone is valid. There is no generation, cleanup
   or inclusion guarantee. A pre-existing file can still be selected by the
   user's own build rules. Registration alone cannot activate a hook.
