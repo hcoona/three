@@ -1458,7 +1458,8 @@ public sealed partial class GithubReleaseTests(TestContext context)
                         break;
                 }
             }
-            Assert.ThrowsExactly<InvalidDataException>(() => PortableBundle.Inspect(archive, stage));
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                PortableBundle.Inspect(archive, stage));
         }
         finally
         {
