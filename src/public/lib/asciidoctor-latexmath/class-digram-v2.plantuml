@@ -82,7 +82,7 @@ package "Asciidoctor::Latexmath" {
     +render(req : RenderRequest, cfg : Configuration) : String
     -inner : IRenderer
     -cache : DiskCache
-    -cache_key(req : RenderRequest, cfg : Configuration) : String  ' ext_version+content_hash+format+preamble_hash+ppi+entry_type
+    -cache_key(req : RenderRequest, cfg : Configuration) : String
   }
 
   ' ====== Layer 5: Concrete Renderers ======
@@ -158,10 +158,10 @@ package "Asciidoctor::Latexmath" {
 
   note right of CachingRenderer
     Disk cache wrapper.
-    Key fields (ordered): ext_version, content_hash,
-      format, preamble_hash, ppi, entry_type.
-    Excludes engine/tool names & versions.
-    Engine/tool switch => cache hit.
+    The cache key includes the selected engine family
+    and normalized configured command. It excludes
+    converter identity and installed tool versions.
+    A valid hit restores a missing or stale output.
     Non-applicable preamble/ppi values use '-' sentinel.
   end note
 

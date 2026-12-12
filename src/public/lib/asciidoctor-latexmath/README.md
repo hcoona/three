@@ -75,7 +75,9 @@ Make sure the following tools are available on your system `PATH` before enablin
 
 - **Ruby 3.2+** and **Asciidoctor 2.0+**
 - A LaTeX engine such as **`pdflatex`**, **`xelatex`**, **`lualatex`**, or **`tectonic`** (provided by TeX Live, MiKTeX, MacTeX, etc.)
-- Optional: **`dvisvgm`** for SVG conversion and **ImageMagick** or **ghostscript** for PNG conversion
+- The LaTeX `standalone` class with preview support (on Debian/Ubuntu, install `texlive-latex-extra`)
+- For SVG, install `dvisvgm` with PDF support or `pdf2svg`. With Ghostscript 10.01 or newer, `dvisvgm` needs `mutool` (provided by `mupdf-tools` on Debian/Ubuntu).
+- For PNG, install `pdftoppm`, ImageMagick, or Ghostscript.
 - Computer Modern fonts (usually bundled with the TeX distribution)
 
 You can verify `pdflatex` availability with:
@@ -101,6 +103,9 @@ gem 'asciidoctor-latexmath'
 ```
 
 Run `bundle install` to make the extension available to your project.
+
+With Ruby 4 and Asciidoctor 2.0.26, also add `gem 'logger'` to the Gemfile
+before running `bundle install`.
 
 ### From Source
 
@@ -140,9 +145,9 @@ Sample AsciiDoc snippet:
 The famous mass-energy equivalence equation is shown below.
 
 [latexmath]
-+++
+++++
 E = mc^2
-+++
+++++
 
 Einstein also described spacetime curvature with the inline latexmath:[E_{\mu\nu} = 8 \pi T_{\mu\nu}] variant.
 ```
@@ -182,9 +187,9 @@ The renderer always emits `\documentclass[preview,border=2pt,<size>]{standalone}
 :latexmath-fontsize: 10pt
 
 [latexmath, fontsize=18pt]
-+++
+++++
 \int_a^b f(x)\,dx
-+++
+++++
 ```
 
 ### Element attributes & options

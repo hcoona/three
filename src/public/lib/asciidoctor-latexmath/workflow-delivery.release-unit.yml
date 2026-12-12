@@ -15,6 +15,29 @@ builds:
       rspec: true
       dependencies:
         - asciidoctor@>= 2.0, < 3.0
-      probe: >-
-        Asciidoctor::Latexmath::VERSION == ARGV.fetch(0) &&
-        Asciidoctor::Latexmath.respond_to?(:register)
+      probe: |-
+        begin
+          abort "wrong installed extension version" unless Asciidoctor::Latexmath::VERSION == ARGV.fetch(0)
+          abort "missing extension registration API" unless Asciidoctor::Latexmath.respond_to?(:register)
+
+          File.write("consumer.adoc", <<~ADOC)
+            [latexmath]
+            ++++
+            E = mc^2
+            ++++
+
+            Inline formula latexmath:[a^2 + b^2 = c^2].
+          ADOC
+          Asciidoctor.convert_file("consumer.adoc", safe: :safe, to_file: "consumer.html",
+            attributes: {"latexmath-format" => "svg", "latexmath-on-error" => "abort"})
+          html = File.read("consumer.html")
+          block = html[/<div class="imageblock math"[^>]*>\s*<div class="content">\s*<img src="(lm-[0-9a-f]+\.svg)" alt="E = mc\^2"/, 1]
+          inline = html[/<span class="image math"><img src="(lm-[0-9a-f]+\.svg)" alt="a\^2 \+ b\^2 = c\^2"/, 1]
+          abort "missing rendered block or inline formula" unless block && inline && block != inline
+          abort "unexpected latexmath error placeholder" if html.include?("data-latex-error=")
+          [block, inline].each do |image|
+            abort "missing or invalid SVG: #{image}" unless File.file?(image) &&
+              File.read(image).match?(/<svg[\s>]/)
+          end
+          true
+        end
