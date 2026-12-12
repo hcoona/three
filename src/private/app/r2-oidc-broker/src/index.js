@@ -6,6 +6,7 @@ const RELEASE_WORKFLOW = 'hcoona/three/.github/workflows/workflow-delivery-v3-r2
 const PERMISSION = 'apt-publish';
 const ACTIONS = ['GetObject', 'PutObject'];
 const MAX_TTL_SECONDS = 4200;
+const CLOCK_MARGIN_MS = 250;
 const encoder = new TextEncoder();
 
 function base64url(bytes) {
@@ -19,7 +20,7 @@ function encodeJson(value) {
   return base64url(encoder.encode(JSON.stringify(value)));
 }
 
-async function observeClock() {
+export async function observeClock() {
   // Require the clock to advance after yielding to the Worker timer.
   const before = Date.now();
   await new Promise((resolve) => setTimeout(resolve, 2));
@@ -87,7 +88,7 @@ function requestScope(body) {
   );
 }
 
-async function issue(env, scope, issuedAt) {
+export async function issue(env, scope, issuedAt) {
   const accessKeyId = env.R2_PARENT_ACCESS_KEY_ID;
   const header = encodeJson({ alg: 'HS256', typ: 'JWT' });
   const payload = encodeJson({
@@ -165,7 +166,7 @@ export async function exchange(request, env, fetchImpl = globalThis.fetch, clock
     return reply(503, 'dependency_unavailable');
   }
   const issuedAt = Math.floor(capturedAt / 1000);
-  if (issuedAt < claims.nbf || issuedAt >= claims.exp) {
+  if (capturedAt - CLOCK_MARGIN_MS < claims.nbf * 1000 || capturedAt + CLOCK_MARGIN_MS >= claims.exp * 1000) {
     return reply(401, 'invalid_identity', 'Bearer realm="three", error="invalid_token"');
   }
 
@@ -175,7 +176,7 @@ export async function exchange(request, env, fetchImpl = globalThis.fetch, clock
     if (
       Number.isSafeInteger(committedAt) &&
       committedAt >= capturedAt &&
-      committedAt < (issuedAt + scope.ttlSeconds) * 1000
+      committedAt + CLOCK_MARGIN_MS < (issuedAt + scope.ttlSeconds) * 1000
     ) {
       return Response.json(child, { headers: { 'cache-control': 'no-store' } });
     }

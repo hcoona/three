@@ -153,8 +153,9 @@ test('capture and response use their own time observations and the original expi
   const scope = { ...requestScope, ttlSeconds: 2 };
   for (const [snapshots, status, code] of [
     [[Number.NaN], 503, 'dependency_unavailable'],
-    [[capture + 1000], 401, 'invalid_identity'],
+    [[capture + 900], 401, 'invalid_identity'],
     [[capture, capture + 1000], 200, undefined],
+    [[capture, capture + 1750], 504, 'outcome_unknown'],
     [[capture, capture + 2000], 504, 'outcome_unknown'],
     [[capture, capture - 1], 504, 'outcome_unknown'],
     [[capture, Number.NaN], 504, 'outcome_unknown'],
