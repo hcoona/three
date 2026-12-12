@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -23,7 +24,7 @@ class WriteConfig:
 
 
 def write_version_file(
-    config: WriteConfig, fields: Mapping[str, object]
+    config: WriteConfig, fields: Mapping[str, object], *, atomic: bool = False
 ) -> None:
     """Render *fields* into the configured file using the template."""
     template = config.template or _default_template(config.file, fields)
@@ -34,8 +35,21 @@ def write_version_file(
         msg = f"Template references unknown field: {missing}"
         raise RuntimeError(msg) from exc
     path = config.file
+    encoded = f"{rendered}\n".encode(config.encoding)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{rendered}\n", encoding=config.encoding)
+    if not atomic:
+        path.write_text(f"{rendered}\n", encoding=config.encoding)
+        return
+    from pathlib import Path  # noqa: PLC0415
+
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(encoded)
+            stream.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def _default_template(path: Path, fields: Mapping[str, object]) -> str:

@@ -153,24 +153,32 @@ def test_native_plugin_coordinates_are_retained_without_generation(
 source = "nbgv"
 [tool.hatch.version.nbgv]
 working-directory = "../shared"
-[tool.hatch.version.nbgv.write]
+"""
+        + (
+            """[tool.hatch.build.hooks.nbgv]
 file = "generated/version.py"
 template = "__version__ = '{version}'"
 """
+            if writes_file
+            else ""
+        )
     )
     (project / "pyproject.toml").write_text(manifest)
     generated = project / "generated/version.py"
     working = project / "../shared"
-    config = SimpleNamespace(
-        working_directory=working,
-        write=SimpleNamespace(file=generated) if writes_file else None,
+    config = SimpleNamespace(working_directory=working)
+    hook_parser = Mock(
+        return_value=SimpleNamespace(file=generated) if writes_file else None
     )
     factory = Mock(return_value=config)
     monkeypatch.setitem(sys.modules, "nbgv_python", SimpleNamespace())
     monkeypatch.setitem(
         sys.modules,
         "nbgv_python.config",
-        SimpleNamespace(PluginConfig=SimpleNamespace(from_mapping=factory)),
+        SimpleNamespace(
+            PluginConfig=SimpleNamespace(from_mapping=factory),
+            parse_build_hook=hook_parser,
+        ),
     )
 
     result = passive.inspect_project(project)
@@ -183,13 +191,20 @@ template = "__version__ = '{version}'"
     builder.assert_called_once_with(project.resolve())
     factory.assert_called_once_with(
         project.resolve(),
+        {"working-directory": "../shared"},
+    )
+    hook_parser.assert_called_once_with(
+        project.resolve(),
         {
-            "working-directory": "../shared",
-            "write": {
-                "file": "generated/version.py",
-                "template": "__version__ = '{version}'",
-            },
-        },
+            "hooks": {
+                "nbgv": {
+                    "file": "generated/version.py",
+                    "template": "__version__ = '{version}'",
+                }
+            }
+        }
+        if writes_file
+        else {},
     )
     assert not generated.exists()
     assert (project / "pyproject.toml").read_text() == manifest
@@ -223,7 +238,8 @@ def test_native_failure_is_terminal_and_cli_is_sanitized(
             SimpleNamespace(
                 PluginConfig=SimpleNamespace(
                     from_mapping=Mock(side_effect=failure)
-                )
+                ),
+                parse_build_hook=Mock(),
             ),
         )
     monkeypatch.setattr(sys, "argv", ["passive", str(project)])

@@ -138,12 +138,13 @@ def inspect_project(directory: Path) -> dict[str, object]:
         message = "The Hatch version configuration must be a table."
         raise UnsupportedContextError(message)
     if version.get("source") == "nbgv":
-        from nbgv_python.config import PluginConfig  # noqa: PLC0415
+        from nbgv_python.config import PluginConfig, parse_build_hook  # noqa: PLC0415
 
         config = PluginConfig.from_mapping(root, version.get("nbgv"))
+        generate = parse_build_hook(root, hatch.get("build", {}))
         coordinates = {
             "working_directory": str(config.working_directory),
-            "generated_file": str(config.write.file) if config.write else None,
+            "generated_file": str(generate.file) if generate else None,
         }
     return {
         "directory": str(root),

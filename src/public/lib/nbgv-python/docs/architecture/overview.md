@@ -50,7 +50,7 @@ Work authorization follows the
 | `discover_command`, `parse_command_tokens`    | [command.py](../../src/nbgv_python/command.py) resolves explicit configuration, `NBGV_PYTHON_COMMAND`, `nbgv` on `PATH`, then `dotnet tool run nbgv`, in that order. `CommandLocator` was a design name; there is no class by that name.                |
 | `NbgvRunner`                                  | [runner.py](../../src/nbgv_python/runner.py) constructs subprocess arguments, retrieves JSON, forwards commands, and reports non-zero exits. Delegation avoids a second NBGV version engine; it does not prove parity for every environment or command. |
 | `GitVersion`                                  | [models.py](../../src/nbgv_python/models.py) provides a mapping over original keys and snake_case aliases.                                                                                                                                              |
-| `PluginConfig`, `NbgvVersionSource`           | [config.py](../../src/nbgv_python/config.py) parses configuration; [hatch_plugin.py](../../src/nbgv_python/hatch_plugin.py) selects and normalizes a version, builds template fields, and optionally writes a file.                                     |
+| `PluginConfig`, `NbgvVersionSource`           | [config.py](../../src/nbgv_python/config.py) parses configuration; [hatch_plugin.py](../../src/nbgv_python/hatch_plugin.py) selects and normalizes a version, builds template fields and registers the opt-in generation hook.                          |
 | `normalize_version_field`                     | [versioning.py](../../src/nbgv_python/versioning.py) dispatches SemVer2-family inputs to [projection.py](../../src/nbgv_python/projection.py) and keeps legacy normalization for other fields.                                                          |
 | `build_template_fields`, `write_version_file` | [templating.py](../../src/nbgv_python/templating.py) constructs the template mapping and tuple text; [writer.py](../../src/nbgv_python/writer.py) renders the artifact. `TemplateFieldsBuilder` was a design name, not an implemented class.            |
 | Public helpers and console script             | [**init**.py](../../src/nbgv_python/__init__.py) exports reusable APIs; [cli.py](../../src/nbgv_python/cli.py) forwards arguments and returns exit codes.                                                                                               |
@@ -62,19 +62,13 @@ Work authorization follows the
    runner; the console entry point uses its forwarding path.
 2. `get_version(project_dir)` resolves an absolute project path, invokes
    `nbgv get-version --format json --project <path>`, and parses the response
-   into `GitVersion`. It keeps the caller's working directory. This supersedes
-   the original description of running the subprocess within the project root;
-   `test_get_version_uses_absolute_project_path_without_changing_cwd` in
-   [test_runner.py](../../tests/test_runner.py) preserves the path-duplication
-   regression rationale also recorded in the [2.0.0 changelog](../../CHANGELOG.md#200---2025-12-18).
-3. Hatch selects the configured field, normalizes it for packaging, optionally
-   prefixes the configured epoch, creates template fields, and writes the
-   configured artifact during version resolution. It returns `version`,
-   `metadata`, and `template_fields` and exposes `get_template_fields()`.
-4. Forwarding streams output instead of capturing it. Public `forward()` maps
-   `project_dir` to subprocess `cwd`; version retrieval instead passes
-   `--project`. Neither interface restricts which underlying CLI commands a
-   caller can request.
+   into `GitVersion`. The target is the child working directory. The bound
+   launcher comes from the command's configured base or the caller's search.
+3. Hatch selects and normalizes a version and calculates template fields.
+   The configured build hook consumes those fields, or uses the archived
+   file when Hatchling reads `PKG-INFO`.
+4. Forwarding streams output and retains passthrough arguments. It inherits
+   the caller's directory unless the API receives an explicit directory.
 
 ## Data Contracts
 
@@ -113,11 +107,9 @@ and validation limits. The library's own manifest uses a checked-in static
 version; supplying a dynamic version source to consumers does not change that
 package metadata or establish release support.
 
-The original suggestion of future template propagation and on-build hooks is
-partly realized by `get_template_fields()` and configured file writing. A
-separate build-hook plugin is not registered. No additional hook work or
-compatibility commitment follows from that open-ended suggestion; its history
-remains in the original record.
+The version source and build hook share a Hatch entry point. The
+[3.0 design](../design/version-3.md#c-hatch-build-lifecycle)
+owns their ordering and archive boundaries.
 
 [original-architecture]: https://github.com/hcoona/three/blob/d4c30ceba97190f4771141bc0200e5326ac3fce7/src/public/lib/nbgv-python/.copilot/ARCHITECTURE.md
 [original-design]: https://github.com/hcoona/three/blob/d4c30ceba97190f4771141bc0200e5326ac3fce7/src/public/lib/nbgv-python/.copilot/DESIGN.md
