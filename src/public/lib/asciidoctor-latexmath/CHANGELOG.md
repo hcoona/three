@@ -7,19 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0]
+
+### Upgrade Notes
+
+- Legacy cache entries are left on disk and regenerated on demand. The first
+  build after upgrading can take longer. The cache key now separates different
+  LaTeX engines and effective commands.
+- Automatic image filenames change. Regenerate HTML and its images together.
+  Use an explicit block target when another document needs to link to a
+  caller-chosen filename.
+- Ruby callers constructing `CacheKey` directly must pass `engine_family:`
+  and `engine_arguments:`. The old `FIELDS_ORDER` constant has been removed.
+
 ### Changed
 
-- Cache keys include the selected LaTeX engine and normalized configured command.
-  Old shared entries regenerate on demand.
 - Automatic filenames include the render configuration so multiple variants of
   the same formula can coexist.
 
 ### Fixed
 
 - Restore the selected artifact on a cache hit when its target contains stale
-  bytes.
+  bytes, is missing, or is a symbolic link.
 - Select only installed converters during default detection and respect
   `%nocache` when an element also sets `cache=true`.
+- Within one document, detect conflicting automatic and explicit image targets,
+  including directory aliases, before a render can overwrite a different formula's image.
+- Apply the expression timeout across compilation, conversion, and process
+  output.
+- Regenerate entries with malformed cache metadata and reject converter
+  overrides that do not point to executable files.
 
 ## [2.1.0] - 2026-11-27
 
