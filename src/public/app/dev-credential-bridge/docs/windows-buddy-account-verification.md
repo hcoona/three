@@ -10,24 +10,34 @@ Bind the run to this protocol's accepted revision before starting.
 
 ## Subject and environment
 
-- Build both packages from the clean full clone of
-  [main revision 1fa3d476](https://github.com/hcoona/three/commit/1fa3d476da21d7fc380d3b2b35991790b05712a7)
-  using the committed Windows packagers, a local `main` pinned at that
-  revision, the locked dependencies, .NET SDK 11.0.101, and no version
-  override. MSAL and its broker package are 4.93.0. NativeInterop is 0.20.7.
-  Record actual tool versions, release versions, ZIP SHA-256 values, and
-  extracted entry points. Keep both originals for this campaign.
+- Use the original outputs from
+  [Windows native preparation](https://github.com/hcoona/three/actions/runs/48925121436/job/150475791207)
+  in [CI artifact 16595327837](https://github.com/hcoona/three/actions/runs/48925121436/artifacts/16595327837).
+  The downloaded artifact's SHA-256 is
+  `f44c906dee9f7c4bf1b32e3d6b76019cc9263d20f17503e041e329ff47a73d99`.
+  Use the following two Windows x64 application ZIPs.
+
+    | Product   | Original version                                           | SHA-256                                                            |
+    | --------- | ---------------------------------------------------------- | ------------------------------------------------------------------ |
+    | Entra CLI | `0.1.0-alpha.1072.g9414d0f507`                             | `ca32686530ab43fa474abc4bec19ad4b8a8543f3f0a2707521458597b01014a4` |
+    | Bridge    | `1.0.0-beta.261.g6aa7ae4ac7bc73cdc2e6f972f71e882ed05b3a13` | `e715e508169930c2a3723759464345e089019a70ff7d4736a325ad64a288b36c` |
+
+    The producing revisions are
+    [Entra CLI 9414d0f5](https://github.com/hcoona/three/commit/9414d0f5) and
+    [Bridge 6aa7ae4a](https://github.com/hcoona/three/commit/6aa7ae4ac7bc73cdc2e6f972f71e882ed05b3a13).
+    The Entra CLI candidate uses MSAL and broker package 4.93.0 and
+    NativeInterop 0.20.7. Comparison with
+    [main 1fa3d476](https://github.com/hcoona/three/commit/1fa3d476da21d7fc380d3b2b35991790b05712a7)
+    found no Bridge source differences and only Entra CLI validation
+    documentation changes in the two product trees. Record the actual
+    extracted identities and keep both originals. The Windows host uses these
+    prebuilt bytes offline. No dependency staging, local build, or host C++
+    tooling installation is part of this run.
+
 - Use the designated native Windows 11 x64 desktop session with Git for
   Windows and WAM. WSL may start native PowerShell, Git and the local
   supervisor. Credential transport stays between native Windows processes.
   Neither WSL nor the supervisor reads token-bearing streams or broker state.
-- Use installed tooling and a public-only offline cache. If needed, stage one
-  copy of each missing locked package from NuGet.org and the pinned Windows
-  SDK from Microsoft's public .NET distribution through WSL. Use only the
-  two packagers' locked build inputs. Allow two build attempts per package
-  with a 30-minute limit per attempt. Record any offline audit override.
-  A cached restore establishes the candidate's build provenance within these
-  inputs and makes no claim about Windows package-source reachability.
 - Extract into new user-controlled directories and use an isolated configuration
   and temporary Git settings. The owner supplies the exact email selectors,
   the read-only work checkout, the personal clone URL, and the vacant clone
@@ -51,7 +61,8 @@ Bind the run to this protocol's accepted revision before starting.
 
 ## Execution and evidence
 
-1. Check the original archive digests and both reported source revisions.
+1. Check the original archive digests, preparation receipts, and the version
+   and revision information available from the extracted packages.
    Verify the logged-on host, Git version, exact HTTPS origins, and empty
    personal destination before any account action. Resolve the work target
    from its local checkout without changing its files or configuration.
@@ -109,6 +120,8 @@ observations, role/operation outcomes, timing, interaction and cleanup.
 Keep account and tenant selectors, remote paths, private refs and source,
 raw process output and all credential material out of logs and public records.
 Review the sanitized evidence under the experiment policy before making claims
-about either account path. This protocol covers local candidate evidence.
-It does not authorize release dispatch, destination publication, or an Official
+about either account path. Evidence applies to these exact CI originals.
+The separate release issues still require qualification of the actual
+publication candidates and readback of the public assets. This protocol does
+not authorize release dispatch, destination publication, or an Official
 support claim.
