@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.13"
+# dependencies = []
+# ///
 """Replay the two isolated worker schedules from a local xUnit TRX with TLC."""
 
 import argparse
@@ -9,11 +13,8 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
-MODEL = (
-    ROOT / "src/public/app/coding-agent-notifier/docs/models/SpoolReplay.tla"
-)
-TLC = ROOT / "eng/scripts/tla.py"
+MODEL = Path(__file__).resolve().with_name("SpoolReplay.tla")
+TLC = MODEL.parents[6] / "eng/scripts/tla.py"
 METHOD = "StartupRecoverySettlesTheEventWhileAnotherWorkerIsSending"
 FIELDS = ("Before", "Started", "Scanned", "Contended", "Released", "Finished")
 AGES = ("0", "3600")

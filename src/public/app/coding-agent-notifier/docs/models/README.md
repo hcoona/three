@@ -185,7 +185,7 @@ results=$(mktemp -d)
 dotnet build "$project/Hcoona.CodingAgentNotifier.Tests.csproj" -p:RestoreLockedMode=true
 dotnet vstest "$project/bin/Debug/net11.0/Hcoona.CodingAgentNotifier.Tests.dll" \
   --ResultsDirectory:"$results" --logger:"trx;LogFileName=run.trx"
-python "$project/replay_spool.py" "$results/run.trx"
+python src/public/app/coding-agent-notifier/docs/models/replay_spool.py "$results/run.trx"
 ```
 
 [SpoolReplay](SpoolReplay.tla) takes six snapshots in order. The suffix is
@@ -262,7 +262,7 @@ test evidence. No live editor or Copilot runtime was used.
 [test]: ../../../../../../tests/public/app/coding-agent-notifier/CopilotCliNotificationServiceTests.cs
 [extension]: ../../CopilotCliExtensionManager.cs
 [worker]: ../../Commands/CopilotCliNotificationService.cs
-[reader]: ../../../../../../tests/public/app/coding-agent-notifier/replay_spool.py
+[reader]: replay_spool.py
 [ext-tests]: ../../../../../../tests/public/app/coding-agent-notifier/CopilotCliExtensionManagerTests.cs
 [local-tests]: ../../../../../../tests/public/app/coding-agent-notifier/HookCommandServiceTests.cs
 [install-tests]: ../../../../../../tests/public/app/coding-agent-notifier/UserCommandServiceTests.cs
