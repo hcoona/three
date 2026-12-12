@@ -398,9 +398,10 @@ internal static class CopilotCliExtensionManager
                         ? `${kind}:${requestId}`
                         : `${kind}:event:${eventId}`;
                 const deliveryKey = `attention:${session.sessionId}:${requestKey}`;
-                // A delivered file can disappear while its question is still pending.
-                // A repeated callback must not create another file for that request.
-                if (pendingHumanRequests.has(requestKey) && activeEventFiles.has(deliveryKey)) {
+                const readyPath = activeEventFiles.get(deliveryKey);
+                if (pendingHumanRequests.has(requestKey) && readyPath) {
+                    // Retry a restored file without recreating a claimed or delivered event.
+                    spawnWorker(readyPath);
                     return null;
                 }
 

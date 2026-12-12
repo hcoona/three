@@ -111,6 +111,18 @@ public sealed class CopilotCliExtensionManagerTests
     }
 
     [Fact]
+    public async Task EditorElicitationReplayRetriesTheOriginalFileOnlyWhenReady()
+    {
+        using TemporaryDirectory directory = new();
+        ExtensionHarnessResult result = await RunHarnessAsync(directory.Path, "editor-retry");
+
+        Assert.Equal(2, result.WorkerPaths.Length);
+        Assert.Equal(result.WorkerPaths[0], result.WorkerPaths[1]);
+        JsonElement original = Assert.Single(result.ActiveEvents);
+        Assert.Equal("question-1", original.GetProperty("event_id").GetString());
+    }
+
+    [Fact]
     public async Task EditorWaitsForRootAnswerAndSuppressesChildAndRepeatedIdle()
     {
         using TemporaryDirectory directory = new();
@@ -230,7 +242,7 @@ public sealed class CopilotCliExtensionManagerTests
             }
 
             const workerPaths = [];
-            if (scenario === "recovery" || scenario === "editor-replay") {
+            if (scenario === "recovery" || scenario.startsWith("editor-")) {
               const { default: cp } = await import("node:child_process");
               const { syncBuiltinESMExports } = await import("node:module");
               cp.spawn = (_, args) => {
@@ -259,7 +271,7 @@ public sealed class CopilotCliExtensionManagerTests
                 content: "Final root response",
               });
               emit("session.idle", "idle-1");
-            } else if (scenario === "editor-replay" || scenario === "editor-answer") {
+            } else if (scenario.startsWith("editor-")) {
               emit("user.message", "user-1", { interactionId: "turn-1" });
               const question = { requestId: "r1", message: "Choose fruit" };
               emit("elicitation.requested", "child-question", question, "child");
@@ -268,6 +280,15 @@ public sealed class CopilotCliExtensionManagerTests
                 fs.unlinkSync(workerPaths[0]);
                 emit("elicitation.requested", "replay", question);
                 emit("elicitation.requested", "question-2", { ...question, requestId: "r2" });
+              } else if (scenario === "editor-retry") {
+                const ready = workerPaths[0];
+                const working = ready + ".working";
+                fs.renameSync(ready, working);
+                emit("elicitation.requested", "while-working", question);
+                if (workerPaths.length !== 1) throw new Error("Retried a claimed event");
+                // Simulate the worker restoring the original file after a credential failure.
+                fs.renameSync(working, ready);
+                emit("elicitation.requested", "retry", question);
               } else {
                 emit("elicitation.completed", "child-complete", question, "child");
                 emit("session.idle", "idle-waiting");
