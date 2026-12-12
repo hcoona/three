@@ -257,3 +257,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:01:10+00:00 `rotate-stage-secret` `pending` — Stage only the new S3 secret on a nonserving Broker version with the proven module bytes, verify its binding and remove the local secret.
 - 2026-12-12T22:01:42+00:00 `rotate-stage-secret` `outcome` — Verified new parent secret in a non serving Broker version and removed the local staging file.
 - 2026-12-12T22:01:47+00:00 `rotate-stage-deployer` `pending` — Reserve one staged Deployer version with unchanged code and the rotated Broker profile.
+- 2026-12-12T22:02:07+00:00 `rotate-stage-deployer` `outcome` — Verified unchanged Deployer code and rotated profile in a non serving version.
