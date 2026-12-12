@@ -231,11 +231,13 @@ and the running ledger continue to govern the remaining release work.
 
 ### Protected OIDC control closeout
 
-The [protected OIDC-only control][protected-oidc-control] reached a terminal
-state. The original Deployer observability settings were verified after the
-capture window. The existing Broker remained private. The temporary workflow
-control has been removed. The running ledger retains enable and restoration
-accounting for the [reviewed trace protocol][protected-oidc-protocol].
+Both scheduled controls were cancelled before any protected step because the
+Deployer tracing setting could not be verified as enabled. The
+[replacement run][protected-oidc-control] sent no probe. The original
+Deployer settings were verified after restoration, and the Broker remained
+private. The temporary workflow control has been removed. The running ledger
+retains both enable and restoration batches for the
+[reviewed trace protocol][protected-oidc-protocol].
 
 ### Clock measurements
 
