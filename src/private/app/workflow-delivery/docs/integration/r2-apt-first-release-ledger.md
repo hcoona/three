@@ -42,6 +42,11 @@ suites. Local child signing does not submit a provider mutation. Revoke and
 replace the parent as separate charged operations. A protected Broker deployment is a
 separate pending batch within the provisioning allowance. Reserve all possible
 upload, activation and transport replay attempts before submitting it.
+For each protected deployment using the temporary job-scoped artifact lookup,
+reserve the Deployer version staging and selection in that same batch. They
+are dependent effects performed while the job is held for approval. Record
+distinct start claims and settle or reconcile all dependent effects before
+starting a separate batch.
 These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
@@ -49,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       0 |      80 |
+| Provisioning/configuration mutation attempts                   |       0 |     120 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |

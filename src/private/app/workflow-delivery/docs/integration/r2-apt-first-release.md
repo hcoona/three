@@ -223,6 +223,66 @@ separate decision.
 
 ## Verify hosted clock behavior
 
+### Temporary authentication for two protected Broker runs
+
+For the clock candidate and subsequent exchange candidate only, use the
+existing deployment job's [job-scoped token][github-job-token]
+with its current read permissions for the [artifact listing API][github-artifact-list].
+Keep the OIDC admission policy, artifact digest and profile verification,
+protected Environment, targets and permissions unchanged. The temporary input
+is empty unless it carries the SHA-256 of the read-back Deployer HTTPS origin.
+The runner matches the canonical origin against this immutable dispatch input
+before requesting or sending credentials. No artifact token is sent on rerun.
+
+Before dispatch, plan the two protected runs, both temporary Deployer
+versions, final code removal with the correct profile, the Broker route and
+configuration changes, and recovery within the existing running ledger and
+cost ceiling. Use the reviewed guarded single-start operations for direct
+writes; require sufficient headroom for the entire sequence and recovery.
+For the clock and exchange separately, dispatch from the reviewed `main`
+revision with temporary authentication enabled. Before the dispatch, reserve
+one four-start batch covering one Deployer stage, one Deployer selection,
+and one protected Broker upload and selection. Give each direct write its own
+exclusive ledger-backed claim so an interrupted start cannot be replayed.
+Keep the job held at its protected Environment while staging the temporary
+Deployer with the exact first-attempt run ID. Reproduce the serving module
+byte for byte and build only the reviewed Worker delta from that source.
+Preserve the token-free original module for restoration.
+For exchange, first finish clock verification, stage the Broker secret and
+set the paired fingerprint to the reviewed exchange profile.
+
+Verify the running and staged versions, exact per-run binding, inherited
+Cloudflare secret references, configured HTTPS deployer origin, and existing
+protected gate before selection and approval. Verify that Worker logs,
+tracing, and previews do not capture or expose the temporary use. The request
+carries the short-lived token in a separate header. The Deployer may use it
+only after successful OIDC admission and exact run, attempt and source checks.
+Send it once to the fixed HTTPS GitHub listing API for that run without
+following redirects. Keep it out of Cloudflare provider requests, Broker
+configuration, logs, response, evidence and storage. On failed lookup, stop
+before upload. The GitHub job token expires when the job ends.
+
+After successful exchange deployment, stage and select the original Deployer
+module with the verified exchange profile and existing inherited credentials.
+Remove the temporary run binding, validator path and workflow input.
+Verify the selected code and profile, then reopen the Broker primary route
+under the exchange procedure. On a later route or exchange verification
+failure, close the route and restore the private Broker baseline while
+preserving the verified token-free Deployer and paired fingerprint.
+
+If the sequence stops before verifying the final token-free Deployer and
+fingerprint, including a failed clock check or final Deployer restoration,
+cancel any unapproved dispatched run and confirm all dispatched runs are
+terminal. Reconcile the
+Broker while its route remains closed, restore the captured token-free
+Deployer, and revert the temporary sources. If the GitHub profile
+fingerprint was changed, restore it to the verified token-free Deployer's
+profile before allowing another deployment. Reserve this dependent recovery
+before changing the fingerprint. Retain only sanitized outcome and version
+evidence.
+
+### Clock measurements
+
 Use only the existing Broker's primary `workers.dev` origin. Verify the
 account, Worker and existing account subdomain through the named `cf` login.
 Record the exact origin privately. Leave version previews disabled. Confirm
@@ -230,7 +290,7 @@ the deployment and account-wide Workers Free headroom before changing the route.
 Reserve exact guarded request starts for enabling the origin, both protected
 deployments, the diagnostic route disable, the final route enable and
 recovery if needed. Keep the existing private
-baseline recorded. Keep the $5 cost ceiling and 80-call provisioning ceiling.
+baseline recorded. Keep the $5 cost ceiling and 120-call provisioning ceiling.
 
 Prepare the `clock-diagnostic` candidate from a reviewed `main` revision with
 the existing protected deployment workflow. Bind only the exact
@@ -389,6 +449,8 @@ revocation invalidates derived sessions but does not undo published objects.
 [deployer-profile]: ../../../cloudflare-worker-deployer/README.md#deployment-configuration
 [local-adr]: ../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md
 [github-subject]: https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
+[github-job-token]: https://docs.github.com/en/actions/concepts/security/github_token
+[github-artifact-list]: https://docs.github.com/en/rest/actions/artifacts#list-workflow-run-artifacts
 [clock-artifact-failure]: https://github.com/hcoona/three/actions/runs/48923877482
 [artifact-diagnostic-protocol]: https://github.com/hcoona/three/blob/b46050c030703e892a99b014858b5b198a43cbf0/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-protected-artifact-lookup
 [artifact-diagnostic-run]: https://github.com/hcoona/three/actions/runs/48928876989

@@ -37,6 +37,7 @@ const claims = {
   sub: env.GITHUB_SUBJECT,
   sha: revision,
   run_id: '1001',
+  run_attempt: '1',
   ref: 'refs/heads/main',
   event_name: 'workflow_dispatch',
 };
@@ -77,6 +78,43 @@ function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
+  });
+}
+
+test('the temporary artifact token reaches only the matching run artifact query without redirects', async () => {
+  const h = harness();
+  const credential = 'fixture-artifact-token';
+  const response = await h.worker.fetch(request(undefined, { 'x-three-github-artifact-token': credential }), {
+    ...env,
+    GITHUB_ARTIFACT_TOKEN_RUN_ID: claims.run_id,
+  });
+  assert.equal(response.status, 200);
+  const authorized = h.calls.filter(
+    (call) => new Headers(call.init.headers).get('authorization') === `Bearer ${credential}`,
+  );
+  assert.equal(authorized.length, 1);
+  const [lookup] = authorized;
+  assert.equal(lookup.url.origin, 'https://api.github.com');
+  assert.equal(lookup.url.pathname, '/repos/hcoona/three/actions/runs/1001/artifacts');
+  assert.equal(lookup.init.redirect, 'error');
+});
+
+for (const [name, role, run, token] of [
+  ['a different run', claims, '1002', 'fixture-artifact-token'],
+  ['a workflow rerun', { ...claims, run_attempt: '2' }, '1001', 'fixture-artifact-token'],
+  ['an unbound token', claims, undefined, 'fixture-artifact-token'],
+  ['a missing token', claims, '1001', undefined],
+  ['a malformed token', claims, '1001', 'invalid token'],
+  ['an untrusted workflow', { ...claims, workflow_ref: 'untrusted' }, '1001', 'fixture-artifact-token'],
+]) {
+  test(`refuses temporary artifact lookup for ${name}`, async () => {
+    const h = harness({ claims: role });
+    const response = await h.worker.fetch(request(undefined, token ? { 'x-three-github-artifact-token': token } : {}), {
+      ...env,
+      GITHUB_ARTIFACT_TOKEN_RUN_ID: run,
+    });
+    await expectResult(response, 403, { code: 'denied' }, 'Bearer realm="three", error="insufficient_scope"');
+    assert.equal(h.calls.length, 0);
   });
 }
 

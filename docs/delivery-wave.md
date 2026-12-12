@@ -59,7 +59,7 @@ for when a grant is needed and how it ends.
   exchange revision. Permit restoring the private baseline on failure.
   Before these effects, accept a reviewed method on `main` that binds the
   exact origin, diagnostic revision, clock criteria, requests and cleanup to
-  the existing 80-attempt ledger and cost ceiling. Update only the existing Deployer profile and matching GitHub
+  the existing 120-attempt ledger and cost ceiling. Update only the existing Deployer profile and matching GitHub
   fingerprint needed to bind the Broker configuration and secret, preserving
   the Deployer's credential, deployment identity, target and approval policy.
   Align only the existing Deployer, Broker publisher and Azure APT publisher
@@ -68,6 +68,13 @@ for when a grant is needed and how it ends.
   access grants. Update Azure through the existing OIDC AzureResources
   production pipeline. Do not change repository-wide OIDC settings or add
   parallel legacy credentials. Reserve these attempts in the existing ledger.
+  Temporarily permit GitHub job-scoped, read-only authentication for the
+  artifact lookup in the two protected Broker deployment runs, following the
+  [first-release protocol](../src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#temporary-authentication-for-two-protected-broker-runs).
+  Use only the existing Deployer and workflow, with exact per-run bindings
+  and unchanged access grants. Remove the path from the Deployer and workflow
+  after the two attempts or sooner on abandonment. Verify that sufficient
+  capacity remains for the entire operation, including recovery, before starting.
 
     Revoke the previous unbound R2 parent token and issue one replacement
     limited to the same bucket. Bind only its S3 secret key to the Broker for
@@ -79,7 +86,7 @@ for when a grant is needed and how it ends.
     temporary administration material, and retain only the approved R2 parent
     and the existing scoped Deployer credential. The workflow receives only
     the temporary child credentials at run time.
-    Charge at most 80 provisioning mutation attempts including vault writes,
+    Charge at most 120 provisioning mutation attempts including vault writes,
     Broker and Deployer setup, deployment upload and activation, credential
     issuance and settings changes; 18 probe object mutation attempts
     (reserving four for cleanup); one probe-only cache purge; and one Official
