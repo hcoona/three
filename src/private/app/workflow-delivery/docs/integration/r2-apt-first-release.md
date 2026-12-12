@@ -46,8 +46,9 @@ The original Deployer module was restored with the exchange profile and
 Only the primary Broker origin was enabled. The retired clock path returned
 404 and an unauthenticated exchange returned 401. The temporary credential
 used to read deployment artifacts is absent from the production workflow.
-A future deployment could encounter the same HTTP 403 on anonymous
-artifact lookup as the [earlier attempt](https://github.com/hcoona/three/actions/runs/49010585277).
+A future deployment could again encounter an upstream HTTP 403 on anonymous
+artifact lookup, as recorded for [diagnostic run 48928876989](https://github.com/hcoona/three/actions/runs/48928876989)
+in the [running ledger](https://github.com/hcoona/three/blob/7acbf4eb97eff2a299c61e35927f26be4cca9300/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release-ledger.md#running-entries).
 
 Both selected Broker modules matched their deployment receipts. They used
 [the same source](https://github.com/hcoona/three/commit/ad98b0a856405677f5520579c4548a9098f7d1ae),
