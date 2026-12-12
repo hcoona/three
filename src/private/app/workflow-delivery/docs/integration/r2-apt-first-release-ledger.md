@@ -213,3 +213,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:09:16+00:00 `artifact-diagnostic-restore` `outcome` — Verified original Deployer selection, unchanged version and settings, and closed previews. Deleted the one-use local decryption key.
 - 2026-12-12T05:04:05+00:00 `owner-provisioning-ceiling-increase` — Adopt the owner-approved 120-attempt ceiling and dependent temporary deployment accounting. Retain all 68 existing charges and all other limits.
 - 2026-12-12T05:04:15+00:00 `temp-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
+- 2026-12-12T05:08:26+00:00 `temp-auth-clock-protected` `outcome` — Protected Broker run 48934192648 did not succeed. Readback confirmed the private Broker baseline and no candidate upload. Reserved attempts retained.
