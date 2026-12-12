@@ -72,8 +72,8 @@ audiences, principals and access grants. Read back the Deployer subject
 and fingerprint before the diagnostic. Read back the Broker subject and
 the sole Azure federated credential before the Official exchange. Apply
 the Azure update through the existing OIDC AzureResources production
-pipeline after What-If identifies the intended subject change and
-reconciles any other reported differences. Retain the same signing
+pipeline after What-If identifies the intended subject change. Stop if
+the deployment would apply an unrelated effective change. Retain the same signing
 identity, two secret-scoped grants and issuer. Do not add the previous
 subject as a compatibility binding or change the GitHub repository settings.
 
