@@ -6,6 +6,26 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Prepare the nbgv-python 3.0 migration
+
+- **Work carrier:** [#2400](https://github.com/hcoona/three/issues/2400)
+  under [Release Plan 3](https://github.com/hcoona/three/issues/2344).
+- **Scope:** Design the 3.0 contract and revise the version projection models
+  for ordering, explicit mappings, commit identity, promotion and channels.
+  Reserve implementation for separate owner-directed work after the shared
+  design is accepted on `main`. Those workstreams may refine the models and
+  implement selected changes to projection, metadata and templates, Hatch
+  build lifecycle and command execution. Include migration guidance,
+  affected repository consumers and the corresponding Workflow Delivery
+  Python input and installed-artifact checks. Preserve release authority,
+  destinations and the static version source of nbgv-python itself.
+- **Permitted effects:** Local development, credential-free model, build,
+  package and consumer checks, and ordinary PR validation.
+- **Exclusions and closure:** No release dispatch, publication, protected
+  approvals, access changes or reopening of hosted proving campaigns.
+  Retire this entry in the final integration PR once the selected changes,
+  migration guidance and local candidate qualification are complete.
+
 ### Extend Coding Agent Notifier to the VS Code Copilot harness
 
 - **Work carriers:** [#2185](https://github.com/hcoona/three/issues/2185)
