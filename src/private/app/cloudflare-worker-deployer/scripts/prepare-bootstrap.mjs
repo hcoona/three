@@ -39,7 +39,7 @@ async function prepare() {
           GITHUB_OWNER_ID: text('712433'),
           GITHUB_REPOSITORY_ID: text('1102295886'),
           GITHUB_WORKFLOW_REF: text('hcoona/three/.github/workflows/r2-oidc-broker-deploy.yml@refs/heads/main'),
-          GITHUB_SUBJECT: text('repo:hcoona/three:environment:r2-oidc-broker-deploy'),
+          GITHUB_SUBJECT: text('repo:hcoona@712433/three@1102295886:environment:r2-oidc-broker-deploy'),
           BROKER_PROFILE_REVISION: text(profileRevision),
           BROKER_CONFIG_JSON: text(brokerConfiguration),
         },

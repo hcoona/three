@@ -53,6 +53,30 @@ sequentially. Its internal
 conditional reconciliation remains within each invocation; a failed or
 ambiguous invocation stops subsequent suites.
 
+## Bind the configured GitHub subjects
+
+Read the repository's OIDC subject settings and cross-check the repository
+and owner IDs against GitHub. The default claim is immutable when
+`use_immutable_subject` is true even when `use_default` is also true. Use
+the [configured immutable prefix][github-subject] for the exact protected
+Environment of each existing identity.
+
+| Binding                                     | Exact GitHub subject                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| Existing Worker Deployer caller             | `repo:hcoona@712433/three@1102295886:environment:r2-oidc-broker-deploy`       |
+| Existing Broker publisher caller            | `repo:hcoona@712433/three@1102295886:environment:workflow-delivery-v3-r2-apt` |
+| Existing Azure signing publisher federation | `repo:hcoona@712433/three@1102295886:environment:workflow-delivery-v3-r2-apt` |
+
+Preserve the existing exact workflow, branch, Environment protections,
+audiences, principals and access grants. Read back the Deployer subject
+and fingerprint before the diagnostic. Read back the Broker subject and
+the sole Azure federated credential before the Official exchange. Apply
+the Azure update through the existing OIDC AzureResources production
+pipeline after What-If identifies the intended subject change. Stop if
+the deployment would apply an unrelated effective change. Retain the same signing
+identity, two secret-scoped grants and issuer. Do not add the previous
+subject as a compatibility binding or change the GitHub repository settings.
+
 ## Provision and establish trust
 
 1. Create the dedicated bucket in the default R2 jurisdiction and attach the
@@ -347,3 +371,4 @@ revocation invalidates derived sessions but does not undo published objects.
 
 [deployer-profile]: ../../../cloudflare-worker-deployer/README.md#deployment-configuration
 [local-adr]: ../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md
+[github-subject]: https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
