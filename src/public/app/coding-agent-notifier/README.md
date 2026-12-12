@@ -83,6 +83,19 @@ credentials are not migrated.
 
 ### VS Code Copilot setup
 
+**Use one Telegram destination per installation.** The CLI and Agent Host
+share a delivery queue. Either can retry the other's queued questions and
+summaries. The worker uses the bot token and chat ID available at the time
+of the retry. Changing either value can redirect queued content to another
+chat.
+
+Before enabling the extension, check that both environments use the same
+bot and chat. Each of `TG_BOT_TOKEN` and `TG_CHAT_ID` can override its stored
+value independently. If you change destinations, stop new work and let
+pending deliveries finish with the original settings first. Check
+`<install-root>/copilot-cli-events/` for remaining `.json` and
+`.json.working` files before switching.
+
 1. Run `user diagnose` on the Agent Host and check the reported Copilot CLI
    extension path. VS Code and the CLI use the **same user extension** when
    they resolve the same Copilot home. Check `COPILOT_HOME` in the host's
@@ -95,8 +108,6 @@ credentials are not migrated.
 3. Open a new **Copilot** chat in a trusted workspace. Check the extension
    identity and approve `coding-agent-notifier` if you want notifications.
    Declining launch can leave the extension unavailable for that chat.
-   Existing CLI users should review the Telegram destination before enabling
-   notifications for editor workspaces.
 4. If you want a live check, use a non-sensitive workspace and ask Copilot
    to ask a question with `ask_user`. Leave it unanswered briefly, then
    answer and let the root turn finish. Expect attention while waiting and
