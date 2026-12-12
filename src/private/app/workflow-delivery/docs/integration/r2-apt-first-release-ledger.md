@@ -225,3 +225,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:53:23+00:00 `corrected-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
 - 2026-12-12T18:56:32+00:00 `corrected-auth-clock-protected` `outcome` — Protected Broker run 49012733631 succeeded and the selected Worker bytes and settings matched the reviewed receipt. Run specific authentication ended with the job.
 - 2026-12-12T18:57:10+00:00 `corrected-auth-open-clock` `pending` — Reserve opening only the exact primary Broker clock diagnostic route after independent UTC reference
+- 2026-12-12T18:57:21+00:00 `corrected-auth-open-clock` `outcome` — Verified the exact credential free diagnostic and opened only its primary route.
