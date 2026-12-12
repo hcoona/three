@@ -52,7 +52,7 @@ evidence before retiring the Wave.
 | Provisioning/configuration mutation attempts                   |       43 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
-| Probe-specific cache purge requests                            |       0 |       1 |
+| Probe-specific cache purge requests                            |       1 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
 | Retained and reserved bucket bytes                             |       0.01 | 250 MiB |
@@ -174,3 +174,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:58:59+00:00 `probe-4be250af6401942d-cleanup-pointer` `outcome` — Observed HTTP 204
 - 2026-12-12T00:59:05+00:00 `probe-4be250af6401942d-cleanup-pool` `pending` — Reserve 1 synthetic cleanup DELETE request starts
 - 2026-12-12T00:59:11+00:00 `probe-4be250af6401942d-cleanup-pool` `outcome` — Observed HTTP 204
+- 2026-12-12T00:59:27+00:00 `probe-clean-cache` `pending` — Reserve one single start purge for both cached immutable synthetic objects
