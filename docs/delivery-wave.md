@@ -63,26 +63,6 @@ for when a grant is needed and how it ends.
   Retire the entry when the integration and migration work merges or the
   owner ends the workstream.
 
-### Implement local signing for the R2 APT Broker
-
-- **Work carrier:** [#2350](https://github.com/hcoona/three/issues/2350) and
-  [design PR #2387](https://github.com/hcoona/three/pull/2387).
-- **Accepted inputs and scope:** Implement and verify the selected
-  [local signing design](https://github.com/hcoona/three/blob/13a27298363fb760fbbb8886a6b1850658833af5/src/private/app/r2-oidc-broker/docs/adr/0002-local-apt-signing.md)
-  for the existing Broker. Keep the protected GitHub publisher, exact
-  `GetObject` and `PutObject` scope, one designated bucket and separate
-  Deployer identity. Retain the publisher's temporary S3 credential interface.
-- **Permitted effects:** Local implementation, credential-free verification
-  with synthetic inputs and ordinary PR validation. Prepare the operating
-  procedure for local-signing acceptance. Carry all consumed effects and
-  reservations forward from the first-release ledger.
-- **Exclusions and closure:** No live issuance or R2 probes, credential or
-  configuration mutations, deployment, publication or release dispatch under
-  this entry. The hosted exchange remains stopped at its failed authorization
-  control. A separately accepted operational grant and reviewed procedure are
-  required before resuming live exchange. Retire this entry after merging the
-  locally verified implementation.
-
 ### Provision and verify the first R2 APT release with federated access
 
 - **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841),
@@ -106,8 +86,15 @@ for when a grant is needed and how it ends.
   dedicated signing identity and one Azure federated publisher identity, store
   signing material in the designated Key Vault, and configure one protected
   publisher GitHub Environment and its required non-secret variables. Use the
-  existing Broker and protected Deployer to activate the reviewed exchange
-  revision. Update only the existing Deployer profile and matching GitHub
+  existing Broker and protected Deployer for one credential-free clock
+  diagnostic revision and the reviewed exchange revision. Enable only the
+  existing Broker's primary `workers.dev` address. Keep version previews
+  disabled and require the exact origin in the exchange. The diagnostic uses
+  synthetic inputs and no production credentials or bindings. Permit restoring
+  the private baseline and disabling this route if verification fails.
+  Before these effects, accept a reviewed method on `main` that binds the
+  exact origin, diagnostic revision, clock criteria, requests and cleanup to
+  the existing 80-attempt ledger and cost ceiling. Update only the existing Deployer profile and matching GitHub
   fingerprint needed to bind the Broker configuration and secret, preserving
   the Deployer's credential, deployment identity, target and approval policy.
   Revoke the previous unbound R2 parent token and issue one replacement
