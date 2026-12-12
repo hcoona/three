@@ -217,3 +217,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T05:08:31+00:00 `temp-auth-restore-deployer` `pending` — Reserve selecting the original token free Deployer after the terminal protected attempt
 - 2026-12-12T05:08:41+00:00 `temp-auth-restore-deployer` `outcome` — Verified original token free Deployer selected, Broker routes closed and prior profile fingerprint unchanged.
 - 2026-12-12T06:30:42+00:00 `trace-oidc-protected-control` `pending` — Reserve one guarded Deployer trace enable and one guarded restore in the dependent protected OIDC control batch
+- 2026-12-12T06:31:23+00:00 `trace-oidc-protected-control` `outcome` — Protected read only OIDC control 48941944640 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
