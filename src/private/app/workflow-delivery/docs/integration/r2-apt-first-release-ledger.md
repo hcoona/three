@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       68 |      120 |
+| Provisioning/configuration mutation attempts                   |       72 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -212,3 +212,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:09:04+00:00 `artifact-diagnostic-restore` `pending` — Reserve restoring the previously selected Deployer version after the protected diagnostic
 - 2026-12-12T04:09:16+00:00 `artifact-diagnostic-restore` `outcome` — Verified original Deployer selection, unchanged version and settings, and closed previews. Deleted the one-use local decryption key.
 - 2026-12-12T05:04:05+00:00 `owner-provisioning-ceiling-increase` — Adopt the owner-approved 120-attempt ceiling and dependent temporary deployment accounting. Retain all 68 existing charges and all other limits.
+- 2026-12-12T05:04:15+00:00 `temp-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
