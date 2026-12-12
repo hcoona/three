@@ -141,6 +141,32 @@ public sealed class GithubReleasePreparationScopeTests
     }
 
     [TestMethod]
+    public void BridgeSelectionIncludesAllProjectsAndPackageInputs()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        string[] paths =
+        [
+            "DevCredentialBridge/DevCredentialBridge.csproj",
+            "CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj",
+            "DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj",
+            "DevCredentialBridge.Run/DevCredentialBridge.Run.csproj",
+            "packaging/windows/package.ps1", "python/verify_windows_bundle.py",
+            "docs/windows-bundle.md", "python/dev_credential_bridge_keyring.py",
+        ];
+        string[] changes = [.. paths.Select(path => unit.ProductDirectory + "/" + path),
+            "COPYING", unit.Declaration];
+        (_, ScopeCoordinate[] after, CiScopeApplicability result) = Select(
+            Endpoint(Basis, []), Endpoint(Candidate, [], unit), changes);
+        Assert.IsTrue(result.GithubReleaseNativePreparation);
+        foreach (ScopeCoordinate row in after)
+        {
+            ScopeResponsibility reason = Assert.ContainsSingle(row.Reasons, row.Path);
+            Assert.AreEqual(unit.Declaration, reason.Target, row.Path);
+            Assert.AreEqual(RecipeRule, reason.Rule, row.Path);
+        }
+    }
+
+    [TestMethod]
     public void UnknownApplicableReleaseRecipeFailsScope()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
@@ -188,9 +214,9 @@ public sealed class GithubReleasePreparationScopeTests
         GithubReleaseUnit? unit = null)
     {
         paths = unit is null ? paths :
-            [.. paths, unit.Declaration, .. (unit.Portable is null
-                ? GithubReleasePreparation.InputsFor(unit)
-                : PortableArchivePreparation.InputsFor(unit))];
+            [.. paths, unit.Declaration, .. (unit.IsPortable
+                ? PortableArchivePreparation.InputsFor(unit)
+                : GithubReleasePreparation.InputsFor(unit))];
         var revision = new GitRevision(commit, paths.Distinct(StringComparer.Ordinal)
             .Select(path => new GitEntry(path, "100644", "blob")).ToArray());
         string root = Path.GetFullPath(Path.GetTempPath());

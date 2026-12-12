@@ -11,6 +11,7 @@ internal sealed record ReleaseOutput(string Id, string Role, string Kind);
 [JsonDerivedType(typeof(RubyQualification), "ruby")]
 [JsonDerivedType(typeof(WindowsAssetsQualification), "windows-assets")]
 [JsonDerivedType(typeof(WindowsZipQualification), "windows-zip")]
+[JsonDerivedType(typeof(PortableBundleQualification), "portable-bundle")]
 [JsonDerivedType(typeof(PortableAssetsQualification), "portable-assets")]
 [JsonDerivedType(typeof(BrowserExtensionQualification), "browser-extension")]
 [JsonDerivedType(typeof(InventoryQualification), "unregistered")]
@@ -27,6 +28,8 @@ internal sealed record WindowsAssetsQualification(string AssetPrefix, string Exe
 internal sealed record WindowsZipQualification(string AssetPrefix, string Executable,
     string PackagingScript, string[] Payload, string[] SymbolNotices,
     string[] RepositoryInputs) : BuildQualification;
+internal sealed record PortableBundleQualification(string AssetPrefix, string[] AdditionalProjects,
+    string PackagingScript, string[] RepositoryInputs, string Consumer) : BuildQualification;
 internal sealed record PortableAssetsQualification(string AssetPrefix, string Executable,
     string[] Payload, string[] LinuxPayload, int SmokeExitCode) : BuildQualification;
 internal sealed record BrowserExtensionQualification(string ManifestName) : BuildQualification;
@@ -167,6 +170,20 @@ internal static class ReleaseUnitDeclarationReader
                     throw new InvalidDataException("Invalid Windows portable ZIP qualification.");
                 return new WindowsZipQualification(Identity(map["asset-prefix"]), executable,
                     script, members, notices, inputs);
+            case "dotnet/github-release-portable-bundle-v1":
+                Only("asset-prefix", "additional-projects", "packaging-script", "repository-inputs",
+                    "consumer");
+                string[] projects = Paths("additional-projects");
+                string[] extra = Paths("repository-inputs");
+                string package = RelativePath(Required("packaging-script"),
+                    allowDirectoryRoot: false);
+                if (projects.Length == 0 || projects.Any(project =>
+                        !project.EndsWith(".csproj", StringComparison.Ordinal)) ||
+                    !package.EndsWith(".ps1", StringComparison.Ordinal) || extra.Length == 0 ||
+                    extra.Distinct(StringComparer.OrdinalIgnoreCase).Count() != extra.Length)
+                    throw new InvalidDataException("Invalid portable bundle qualification.");
+                return new PortableBundleQualification(Identity(map["asset-prefix"]), projects,
+                    package, extra, Required("consumer"));
             case "dotnet/github-release-portable-aot-v1":
                 Only("asset-prefix", "executable", "payload", "linux-payload", "smoke-exit-code");
                 string[] payload = Paths("payload");

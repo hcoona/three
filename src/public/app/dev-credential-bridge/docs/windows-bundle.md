@@ -1,10 +1,12 @@
 # Dev Credential Bridge for Windows x64
 
-This internal portable bundle contains the Windows x64 Git helper for Azure
+This portable prerelease bundle contains the Windows x64 Git helper for Azure
 Repos HTTPS, the NuGet plugin, the Python keyring helper and the script
 wrapper for Azure Artifacts.
 
-On Windows 11 x64, Git for Windows 2.56.1 found the extracted helper on PATH.
+## Scope and prior verification
+
+These observations cover the internal layout. On Windows 11 x64, Git for Windows 2.56.1 found the extracted helper on PATH.
 .NET SDK 11.0.100 launched the managed plugin through the explicit
 `NUGET_NETCORE_PLUGIN_PATHS` setting. The plugin advertised authentication and
 declined an unbound loopback source as expected. On the owner's Windows host,
@@ -12,10 +14,13 @@ the read-only campaign completed a Git clone with the Bridge helper, a
 private NuGet restore with SDK 10.0.404, and private pip and npm downloads.
 pip was configured to use the extracted keyring helper, and npm ran through
 the extracted wrapper. [Git receipt](https://github.com/hcoona/three/pull/2309),
-[NuGet restore evidence](nuget-entra-windows.md), and
+[NuGet restore evidence](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/nuget-entra-windows.md), and
 [Python and npm receipts](https://github.com/hcoona/three/pull/2312).
 
-## Build
+Publishing, uv and pnpm have synthetic coverage. Packaging checks use a
+synthetic provider. Check the selected CLI separately before using an account.
+
+## Build from source
 
 Use PowerShell 7.4 or later and the .NET SDK pinned by the checkout's
 `global.json`. Run from the repository root.
@@ -25,10 +30,31 @@ Use PowerShell 7.4 or later and the .NET SDK pinned by the checkout's
 ```
 
 The script publishes the native adapters for `win-x64` with their dependencies locked
-and writes `artifacts/dev-credential-bridge/dev-credential-bridge-win-x64.zip`.
+and writes `artifacts/dev-credential-bridge/dev-credential-bridge-<SemVer2>-win-x64.zip`.
+All four projects must agree on the version and source revision.
 Use `-OutputDirectory` to choose another location. Each build needs a
 destination without that archive name. Extract the zip to a new directory and
 keep the files within each adapter directory together.
+
+## Manual installation
+
+Use Windows 11 x64. Check the ZIP name, source revision and SHA-256 against
+the preparation record for your candidate. Extract the complete archive into
+a fresh user-controlled directory. Keep the provider, its profiles and
+operator configuration outside this directory. See `share/licenses` for
+licenses and notices.
+
+In a fresh PowerShell session, change the example to your extraction directory.
+Only `bin` belongs on your normal PATH.
+
+```powershell
+$bundle = 'C:\Tools\DevCredentialBridge'
+$env:PATH = "$bundle\bin;$env:PATH"
+Get-Command git-credential-devcred-bridge, dev-credential-bridge
+```
+
+Check that both commands resolve inside that installation. Keep
+`libexec/keyring` off the permanent PATH to preserve other keyring clients.
 
 ## Setup
 
@@ -74,13 +100,10 @@ use it. A Git helper's explicit `--config` argument takes precedence.
 
 Use Git for Windows with the `authtype` capability (available since Git 2.46).
 Sign in with the selected account through the Entra CLI before using Git.
-In a fresh PowerShell session, replace the example extraction path and set
-the session's `PATH`. In each intended working copy, register the helper for
+In each intended working copy, register the helper for
 the bound organization and preserve the repository path in credential requests.
 
 ```powershell
-$bundle = 'C:\Tools\DevCredentialBridge'
-$env:PATH = "${bundle}\Git;$env:PATH"
 git config --local credential.https://dev.azure.com/example-team.useHttpPath true
 git config --local --add credential.https://dev.azure.com/example-team.helper devcred-bridge
 ```
@@ -103,7 +126,8 @@ name if applicable.
 
 ```powershell
 $bundle = 'C:\Tools\DevCredentialBridge'
-$env:NUGET_NETCORE_PLUGIN_PATHS = Join-Path $bundle 'NuGet\CredentialProvider.DevCredentialBridge.dll'
+$plugin = Join-Path $bundle 'libexec\nuget\CredentialProvider.DevCredentialBridge.dll'
+$env:NUGET_NETCORE_PLUGIN_PATHS = (@($plugin, $env:NUGET_NETCORE_PLUGIN_PATHS) | Where-Object { $_ }) -join ';'
 dotnet restore
 ```
 
@@ -119,18 +143,30 @@ sources when checking the effective configuration. See the
 
 ### Python
 
-Put the extracted `Keyring` directory on the PATH of the pip or uv process.
-The optional `Python` directory contains the import backend for Twine. Select
+Use the private `libexec/keyring` directory only for a pip or uv invocation
+using the subprocess provider. The `share/python` directory contains the
+import backend for Twine. Select
 the backend explicitly in the Python environment that runs Twine. The
 [Python journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/python-entra-windows.md)
 covers feed bindings and the appropriate client configuration.
 
 ### npm and pnpm
 
-Use the executable in the `Run` directory to launch a trusted script with a
+Use `dev-credential-bridge run` from `bin` to launch a trusted script with a
 named npm binding. The
 [npm and pnpm journey](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/npm-entra-windows.md)
 describes how the launched process and its descendants obtain credentials.
+
+## Upgrade and rollback
+
+Stop dependent commands. Keep the old extraction and configuration until
+the replacement is verified. Extract into a new directory, repeat setup in
+a fresh shell using the new root, and update the NuGet, Python and Twine
+paths together. Do not register the same Git helper twice. When migrating
+from the internal bundle remove the old Git and Keyring PATH entries.
+Check command resolution and the selected provider before removing an old
+copy. To roll back, close the new session and repeat setup with the prior
+root and its compatible configuration.
 
 ## Uninstall
 

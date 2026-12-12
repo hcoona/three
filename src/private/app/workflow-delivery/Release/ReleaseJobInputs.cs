@@ -184,7 +184,7 @@ internal static class ReleaseJobInputs
                 {
                     GithubReleaseUnit githubUnit =
                         ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
-                    bool portable = githubUnit.Portable is not null;
+                    bool portable = githubUnit.IsPortable;
                     string outputs = "portable=false\n";
                     if (portable)
                     {
@@ -199,6 +199,7 @@ internal static class ReleaseJobInputs
                         string rids = JsonSerializer.Serialize(githubUnit.DeclaredPortableRids,
                             compact.StringArray);
                         outputs = $"portable=true\nportable-rids={rids}\n";
+                        if (githubUnit.Bundle is not null) outputs += "bundle=true\n";
                     }
                     File.AppendAllText(Env("GITHUB_OUTPUT"), outputs);
                     break;
@@ -220,7 +221,7 @@ internal static class ReleaseJobInputs
                 {
                     GithubReleaseUnit githubUnit =
                         ReleaseUnitCatalog.AdmitGithubRelease(subject).Unit;
-                    if (githubUnit.Portable is null)
+                    if (!githubUnit.IsPortable)
                         throw new InvalidDataException("Unsupported portable Release Unit.");
                     PortableReleaseDelivery[] deliveries = [.. PortableProducerInputs(
                         githubUnit.DeclaredPortableRids, environment)

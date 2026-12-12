@@ -425,6 +425,62 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
+    [DataRow("qualified")]
+    [DataRow("extra")]
+    [DataRow("changed")]
+    [DataRow("unchecked")]
+    public void BridgeBuddyDryRunJoinsOnlyTheQualifiedWindowsArchive(string delivery)
+    {
+        using var fixture = new Caller("github-release");
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        fixture.Env["UNIT"] = unit.Id;
+        var request = new ReleaseSubject(fixture.Env["GITHUB_SHA"], fixture.Env["GITHUB_REF"],
+            unit.Id, unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
+        PortableReleaseSubject subject = PortableReleaseSubject.From(request,
+            fixture.Env["GITHUB_RUN_ID"], fixture.Env["GITHUB_RUN_ATTEMPT"]);
+        const string version = "1.0.0-beta.1";
+        var plan = new PortableReleasePlan(subject, version, version, false, "fixture-sdk", null);
+        Directory.CreateDirectory(fixture.At("portable-plan"));
+        File.WriteAllText(fixture.At("portable-plan/plan.json"),
+            JsonSerializer.Serialize(plan, TransferJson.Default.PortableReleasePlan));
+
+        const string part = "portable-parts/win-x64";
+        fixture.Env["PART_WIN_X64"] = "11";
+        Directory.CreateDirectory(fixture.At(part + "/originals"));
+        ReleaseFile output = unit.PortableOutput("win-x64", version);
+        string path = fixture.At(part + "/originals/" + output.Name);
+        File.WriteAllText(path, "original");
+        (long size, string digest) = OwnedFile.Measure(path);
+        ReleaseCheck[] checks = [new("publish", ReleaseCheckStatus.Passed),
+            new("contents", ReleaseCheckStatus.Passed)];
+        if (delivery != "unchecked")
+            checks = [.. checks, new("clean-consumer", ReleaseCheckStatus.Passed)];
+        var producer = new PortableReleasePart(subject, "win-x64",
+            output with { Size = size, Sha256 = digest }, checks);
+        File.WriteAllText(fixture.At(part + "/part.json"),
+            JsonSerializer.Serialize(producer, TransferJson.Default.PortableReleasePart));
+        string resultPath = fixture.At("prepared/preparation.json");
+        if (delivery != "qualified")
+        {
+            if (delivery == "extra") fixture.Env["PART_LINUX_X64"] = "12";
+            if (delivery == "changed") File.WriteAllText(path, "modified");
+            Assert.ThrowsExactly<InvalidDataException>(() => fixture.Run("portable-join"));
+            Assert.IsFalse(File.Exists(resultPath));
+            Assert.IsFalse(File.Exists(fixture.At("prepared/" + output.Name)));
+            return;
+        }
+
+        fixture.Run("portable-join");
+        ReleasePreparationResult result = JsonSerializer.Deserialize(File.ReadAllText(resultPath),
+            TransferJson.Default.ReleasePreparationResult)!;
+        Assert.AreEqual(request, result.Prepared.Subject);
+        Assert.AreEqual(producer.File, Assert.ContainsSingle(result.Prepared.Files));
+        Assert.AreEqual("original", File.ReadAllText(fixture.At("prepared/" + output.Name)));
+    }
+
+    [TestMethod]
+    [DataRow("github-release", "refs/heads/main", "dev-credential-bridge")]
+    [DataRow("github-release-prerelease", "refs/heads/feature", "dev-credential-bridge")]
     [DataRow("github-release", "refs/heads/feature", "image-occlusion-editor")]
     [DataRow("github-release", "refs/heads/feature", "cf-ddns-updater")]
     [DataRow("github-release-prerelease", "refs/heads/main", "cf-ddns-updater")]

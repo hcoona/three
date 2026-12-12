@@ -88,7 +88,9 @@ The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
-The [internal Windows x64 bundle](docs/windows-bundle.md) includes the
+The [Windows x64 bundle](docs/windows-bundle.md) is available for local builds
+and Buddy dry-run qualification. The [changelog](CHANGELOG.md) describes the
+transition from the internal layout. The bundle contains the
 native adapters for these Unofficial Entra CLI journeys.
 
 - [Git HTTPS to Azure Repos](docs/git-entra-windows.md)

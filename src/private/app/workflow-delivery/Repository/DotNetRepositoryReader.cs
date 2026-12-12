@@ -9,7 +9,7 @@ namespace WorkflowDelivery.Repository;
 internal sealed record DotNetReadFiles(string Assembly, string Wrapper, string Request,
     string Response, int DeadlineSeconds);
 internal sealed record DotNetReleaseVariant(string Runtime, string? PortableVersionDirectory,
-    bool UseExplicitRuntime = false, string? RestoreConfigFile = null);
+    bool UseExplicitRuntime = false, string? RestoreConfigFile = null, bool SelfContained = false);
 internal sealed record DotNetBoundNode(string Project, DotNetGraphNode Native,
     string[] OwnedPaths);
 internal sealed record DotNetBoundInput(string? Path, DotNetGraphInput Native);
@@ -84,6 +84,7 @@ internal sealed class DotNetRepositoryReader
         if (release is { } variant &&
             (variant.UseExplicitRuntime || variant.PortableVersionDirectory is not null))
             globals["RuntimeIdentifier"] = variant.Runtime;
+        if (release?.SelfContained == true) globals["SelfContained"] = "true";
         if (release?.PortableVersionDirectory is { } directory)
         {
             globals["PublishAot"] = "true";

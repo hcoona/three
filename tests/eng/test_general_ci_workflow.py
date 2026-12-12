@@ -1924,7 +1924,7 @@ def test_native_preparation_provisions_selected_tools_and_retains_failures(
 
 
 def test_github_release_native_preparation_runs_the_real_recipe(workflow):
-    """Qualify ImageOcclusionEditor and the Unofficial Entra CLI on Windows."""
+    """Qualify the editor, Entra CLI and Bridge Windows originals."""
     name = "github-release-native-preparation"
     job = workflow["jobs"][name]
     assert job["runs-on"].startswith("windows-")
@@ -1935,7 +1935,13 @@ def test_github_release_native_preparation_runs_the_real_recipe(workflow):
     assert "permissions" not in job
     run = _native_test(job)["run"]
     assert "--filter 'TestCategory=GithubReleaseNativePreparation'" in run
-    assert "-- --minimum-expected-tests 2" in run
+    assert "-- --minimum-expected-tests 3" in run
+    python = _action(job, "actions/setup-python")
+    uv = _action(job, "astral-sh/setup-uv")
+    assert python["with"]["python-version-file"] == ".python-version"
+    assert uv["with"]["version-file"] == ".config/uv/uv.toml"
+    for setup in (python, uv):
+        assert job["steps"].index(setup) < job["steps"].index(_native_test(job))
     _assert_native_evidence(
         job,
         name,
@@ -1947,6 +1953,7 @@ def test_github_release_native_preparation_runs_the_real_recipe(workflow):
         if "foreach ($recipe in" in step.get("run", "")
     )
     assert "'github-release-native', 'azureauth-release-native'" in retained
+    assert "'bridge-release-native'" in retained
 
 
 def test_ci_dotnet_test_steps_name_skipped_tests(workflow):

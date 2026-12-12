@@ -125,6 +125,7 @@ jobs:
       dotnet-frameworks: ${{ steps.tools.outputs.dotnet-frameworks }}
       preparation-id: ${{ steps.retain.outputs.artifact-id }}
       portable: ${{ steps.plan.outputs.portable }}
+      bundle: ${{ steps.plan.outputs.bundle }}
       portable-rids: ${{ steps.plan.outputs.portable-rids }}
       plan-id: ${{ steps.plan-packet.outputs.artifact-id }}
   portable-linux-x64:
@@ -168,6 +169,7 @@ jobs:
     with:
       runner: windows-latest
       rid: win-x64
+      bundle: ${{ needs.prepare.outputs.bundle == 'true' }}
       destination: ${{ inputs.destination }}
       unit: ${{ inputs.unit }}
       dry-run: ${{ inputs.dry-run }}

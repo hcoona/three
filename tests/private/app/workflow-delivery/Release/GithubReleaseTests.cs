@@ -1357,6 +1357,121 @@ public sealed partial class GithubReleaseTests(TestContext context)
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
 
     [TestMethod]
+    public void BridgeBundleAdmissionIsLimitedToWindowsBuddyDryRun()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        var subject = new ReleaseSubject(Revision, "refs/heads/main", unit.Id, unit.Declaration,
+            "buddy", GithubReleaseUnit.BuddyDestination, true);
+        (GithubReleaseUnit admitted, bool official) =
+            ReleaseUnitCatalog.AdmitGithubRelease(subject);
+        Assert.IsFalse(official);
+        Assert.IsTrue(admitted.IsPortable);
+        Assert.AreEqual("dotnet/github-release-portable-bundle-v1", admitted.Build.Definition);
+        Assert.AreEqual("win-x64", Assert.ContainsSingle(admitted.DeclaredPortableRids));
+        ReleaseFile output = admitted.PortableOutput("win-x64", Version);
+        Assert.AreEqual("portable-zip", output.Kind);
+        Assert.AreEqual($"dev-credential-bridge-{Version}-win-x64.zip", output.Name);
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.AdmitGithubRelease(subject with { DryRun = false }));
+        foreach (bool dryRun in new[] { true, false })
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.AdmitGithubRelease(subject with
+                {
+                    Channel = "official",
+                    Destination = GithubReleaseUnit.OfficialDestination,
+                    DryRun = dryRun,
+                }));
+    }
+
+    [TestMethod]
+    public void BridgeBundleRejectsUnsupportedOutputs()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        ReleaseOutput windows = Assert.ContainsSingle(unit.Build.Outputs);
+        var linux = new ReleaseOutput("linux-x64", "portable-package", "portable-tar-gz");
+        Reject([]);
+        Reject([linux]);
+        Reject([windows, linux]);
+        Reject([windows with { Kind = "portable-tar-gz" }]);
+        Reject([windows with { Role = "debug-symbols" }]);
+
+        void Reject(ReleaseOutput[] outputs) =>
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.ToGithubRelease(unit.Source with
+                {
+                    Builds = [unit.Build with { Outputs = outputs }],
+                }));
+    }
+
+    [TestMethod]
+    public void BridgeBundleRejectsInvalidDeclarations()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        PortableBundleQualification bundle = unit.Bundle!;
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["buddy"] }));
+        Reject(bundle with { Consumer = "unknown" });
+        Reject(bundle with { AdditionalProjects = bundle.AdditionalProjects[..2] });
+        Reject(bundle with
+        {
+            AdditionalProjects = [.. bundle.AdditionalProjects[..2], unit.EntryPoint],
+        });
+        Reject(bundle with
+        {
+            AdditionalProjects = [.. bundle.AdditionalProjects[..2],
+                "DevCredentialBridge.Core/DevCredentialBridge.Core.csproj"],
+        });
+
+        void Reject(PortableBundleQualification recipe) =>
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.ToGithubRelease(unit.Source with
+                {
+                    Builds = [unit.Build with { Qualification = recipe }],
+                }));
+    }
+
+    [TestMethod]
+    [DataRow("duplicate")]
+    [DataRow("unstaged")]
+    [DataRow("omitted")]
+    [DataRow("parent")]
+    [DataRow("length")]
+    [DataRow("reparse")]
+    public void BridgeBundleRejectsUnexpectedZipMembers(string change)
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory("bridge-zip-");
+        try
+        {
+            string stage = root.CreateSubdirectory("stage").FullName;
+            string readme = Path.Combine(stage, "README.md");
+            File.WriteAllText(readme, "Bridge");
+            string archive = Path.Combine(root.FullName, "bridge.zip");
+            ZipFile.CreateFromDirectory(stage, archive);
+            PortableBundle.Inspect(archive, stage);
+            using (ZipArchive zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+            {
+                switch (change)
+                {
+                    case "duplicate": zip.CreateEntryFromFile(readme, "README.md"); break;
+                    case "unstaged": zip.CreateEntryFromFile(readme, "extra.md"); break;
+                    case "omitted": zip.Entries[0].Delete(); break;
+                    case "parent": zip.CreateEntryFromFile(readme, "../README.md"); break;
+                    case "length": File.AppendAllText(readme, "!"); break;
+                    case "reparse":
+                        zip.Entries[0].ExternalAttributes = (int)FileAttributes.ReparsePoint;
+                        break;
+                }
+            }
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                PortableBundle.Inspect(archive, stage));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
