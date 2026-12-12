@@ -221,7 +221,7 @@ plugin discovery also makes it available to unrelated projects in future runs.
 [NuGet plugin discovery](https://learn.microsoft.com/en-us/nuget/reference/extensibility/nuget-cross-platform-plugins#plugin-installation-and-discovery).
 
 ```powershell
-$env:NUGET_NETCORE_PLUGIN_PATHS = 'C:\Tools\DevCredentialBridge\NuGet\CredentialProvider.DevCredentialBridge.dll'
+$env:NUGET_NETCORE_PLUGIN_PATHS = 'C:\Tools\DevCredentialBridge\libexec\nuget\CredentialProvider.DevCredentialBridge.dll'
 $env:DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT = 'developer@example.com'
 $feed = 'https://pkgs.dev.azure.com/example-team/sample-project/_packaging/dev/nuget/v3/index.json'
 dotnet restore --source $feed

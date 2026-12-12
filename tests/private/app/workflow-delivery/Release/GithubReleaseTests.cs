@@ -1362,7 +1362,8 @@ public sealed partial class GithubReleaseTests(TestContext context)
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         var subject = new ReleaseSubject(Revision, "refs/heads/main", unit.Id, unit.Declaration,
             "buddy", GithubReleaseUnit.BuddyDestination, true);
-        (GithubReleaseUnit admitted, bool official) = ReleaseUnitCatalog.AdmitGithubRelease(subject);
+        (GithubReleaseUnit admitted, bool official) =
+            ReleaseUnitCatalog.AdmitGithubRelease(subject);
         Assert.IsFalse(official);
         Assert.IsTrue(admitted.IsPortable);
         Assert.AreEqual("dotnet/github-release-portable-bundle-v1", admitted.Build.Definition);

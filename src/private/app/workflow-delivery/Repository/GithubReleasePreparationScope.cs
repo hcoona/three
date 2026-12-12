@@ -45,8 +45,8 @@ internal static class GithubReleasePreparationScope
                     Response = files.Response + suffix,
                 }, entryProject: variants[variant].entry, release: new(variants[variant].rid,
                     unit.Portable is null ? null : unit.ProductDirectory,
-                    UseExplicitRuntime: unit.Build.Definition == GithubReleaseUnit.BuildDefinition ||
-                        unit.Bundle is not null,
+                    UseExplicitRuntime: unit.Bundle is not null ||
+                        unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
                     RestoreConfigFile: unit.WindowsZip is null && unit.Bundle is null
                         ? null : "nuget.config",
                     SelfContained: unit.Bundle is not null));

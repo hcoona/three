@@ -6,24 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Qualify the first Dev Credential Bridge portable bundle
-
-- **Work carrier:** [#2347](https://github.com/hcoona/three/issues/2347) and
-  the packaging and installation portion of
-  [#2349](https://github.com/hcoona/three/issues/2349).
-- **Scope:** Design and implement a RID-based portable bundle recipe in
-  Workflow Delivery and the Bridge Windows x64 package. Qualify the original
-  archive and its manual installation with one public command directory.
-  Integrate the product declaration for Buddy dry runs only. Preserve
-  existing release permissions, recovery limits and other recipes.
-- **Permitted effects:** Local development, credential-free builds and
-  checks with synthetic providers and isolated consumers, and ordinary
-  PR validation including Windows native preparation.
-- **Exclusions and closure:** No release dispatch, publication, real account
-  access, persistent host configuration, additional platform implementation
-  or configuration management CLI. Retire this entry in the final integration
-  PR when the Windows bundle and its delivery checks are in place.
-
 ### Prepare the nbgv-python 3.0 migration
 
 - **Work carrier:** [#2400](https://github.com/hcoona/three/issues/2400)

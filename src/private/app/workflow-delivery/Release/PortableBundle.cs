@@ -81,9 +81,10 @@ internal static class PortableBundle
         Directory.CreateDirectory(home);
         var isolated = ReleasePreparationContext.CreateHomeEnvironment(
             ["PATH", "SystemRoot", "WINDIR", "PATHEXT", "COMSPEC", "DOTNET_ROOT"],
-            [("USERPROFILE", home), ("DOTNET_BUNDLE_EXTRACT_BASE_DIR", Path.Combine(home, "runtime")),
+            [("DOTNET_BUNDLE_EXTRACT_BASE_DIR", Path.Combine(home, "runtime")),
                 ("DOTNET_SKIP_FIRST_TIME_EXPERIENCE", "1"), ("DOTNET_CLI_TELEMETRY_OPTOUT", "1"),
-                ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_GLOBAL", Path.Combine(home, "gitconfig")),
+                ("GIT_CONFIG_NOSYSTEM", "1"),
+                ("GIT_CONFIG_GLOBAL", Path.Combine(home, "gitconfig")),
                 ("GIT_TERMINAL_PROMPT", "0")], home, Path.Combine(home, "tmp"));
         await qualification.RunAsync(new(Path.Combine(venv, "Scripts", "python.exe"), home,
             ["-I", "-B", Path.Combine(product, Probe), consumer], 120, isolated,

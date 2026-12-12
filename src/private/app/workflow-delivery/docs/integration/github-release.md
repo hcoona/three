@@ -28,6 +28,10 @@ uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
 prerelease. Official remains gated by its product requirements, including
 bring-your-own client registration.
 
+[`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
+uses the [portable bundle recipe](#portable-bundle-preparation) for a
+Windows x64 Buddy dry run only.
+
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:
 
@@ -200,6 +204,38 @@ preparation workflow. Each smoke result applies to its runner and tested
 artifact. This CI workflow exercises only preparation, with no destination
 access or publication capability.
 
+### Portable bundle preparation
+
+`dotnet/github-release-portable-bundle-v1` uses the portable version plan,
+one native producer per declared RID, archive names, digest-bound Release
+body and complete original join described above. The bundle producer owns
+different publish and clean-consumer checks. The first supported combination
+is `dev-credential-bridge-v1` on `win-x64`, with one `portable-zip` output.
+Only `buddy-dry-run` is admitted. Recovery from a prior Release artifact
+remains exclusive to the NativeAOT recipe.
+
+The declaration names the first project, three additional projects relative
+to the product, its packaging script and explicit repository inputs.
+Selection evaluates all four self-contained Release graphs for the RID,
+their locks and references, and includes the consumer probe. The product
+[packager](../../../../../public/app/dev-credential-bridge/packaging/windows/package.ps1)
+requires each locked publish to report the planned version, informational
+version and revision. It retains the staged tree for comparison and writes
+the single original in ordinal order with fixed ZIP timestamps.
+
+Preparation checks the original against the stage, validates the
+[installation layout](../../../../../public/app/dev-credential-bridge/docs/windows-bundle.md#manual-installation)
+and consumes the clean extraction from outside the checkout. A fresh Python
+environment uses locked dependencies without installing workspace packages.
+The [probe](../../../../../public/app/dev-credential-bridge/packaging/windows/verify.py)
+exercises Git helper discovery, NuGet handshake and authentication claims,
+the packaged Python backend with its private keyring helper, and the wrapper's
+child environment and exit status. Only synthetic identities, a disposable
+provider and isolated configuration are used. A missing entry, failed
+consumer, incomplete producer roster or changed archive fails qualification.
+Real accounts, provider compatibility, live publishing and other platforms
+require their own evidence.
+
 ### Observation and Publication
 
 Observation reads `api.github.com` for `hcoona/three` with the job
@@ -252,7 +288,7 @@ overwritten, and the owner decides the next step.
 
 ### Caller
 
-The caller uses the read-only preparation workflow for either recipe. It then
+The caller uses the read-only preparation workflow for each recipe. It then
 runs `observe`, gated `publish` and `verify-result` on Linux. Control,
 preparation and originals move between jobs by same-run artifact ID with the
 native digest check.
@@ -269,7 +305,7 @@ toolchain, observation, publication order, non-overwrite and caller steps.
 The Windows `GitHub Release native preparation (Windows)` CI job runs the
 `GithubReleaseNativePreparation` tests: real preparation of these units on
 `windows-latest`, including the ImageOcclusionEditor build, ISCC, silent install
-and portable extraction, and AzureAuth ZIP qualification. It retains prepared
+and portable extraction, AzureAuth ZIP qualification and Bridge bundle qualification. It retains prepared
 assets and diagnostics as CI evidence.
 The job runs in full validation and when either compared revision supplies a
 changed preparation input. The scope reader takes entry projects and recipe
@@ -278,7 +314,8 @@ supplies source, reference, import and publish-item inputs for the supported
 Release/RID variants. Each query first checks the native restore graph for
 committed locks and distinct, unlinked restore output directories inside the
 variant's external scratch. It then restores its entry project in locked mode
-with the repository's normal NuGet audit. Entra uses its declared Windows
+with the repository's normal NuGet audit. Bridge uses each declared Windows project with the explicit RID and
+repository NuGet configuration. Entra uses its declared Windows
 runtime and the repository NuGet configuration for a Release restore. Its
 version query and publish use the same Release configuration. ImageOcclusionEditor
 uses the explicit Windows RID from its publish command and evaluates the

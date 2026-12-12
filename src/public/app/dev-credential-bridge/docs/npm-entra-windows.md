@@ -56,7 +56,7 @@ using the project's existing settings.
 ```powershell
 $bundle = 'C:\Tools\DevCredentialBridge'
 $pwsh = (Get-Command pwsh.exe -CommandType Application).Source
-& "$bundle\Run\dev-credential-bridge.exe" run --binding team-packages -- $pwsh -NoProfile -File .\build.ps1
+& "$bundle\bin\dev-credential-bridge.exe" run --binding team-packages -- $pwsh -NoProfile -File .\build.ps1
 ```
 
 Use `--interactive` before `--` if the wrapper may ask the Entra CLI to sign

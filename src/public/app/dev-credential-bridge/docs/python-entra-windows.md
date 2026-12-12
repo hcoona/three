@@ -17,8 +17,8 @@ before requesting a credential.
 
 ## Select an index for pip and uv
 
-Extract the Windows bundle and put its `Keyring` directory first on the
-PATH of the PowerShell session running pip or uv. Ensure the selected
+Extract the Windows bundle and put its `libexec/keyring` directory first on the
+PATH only while running the selected pip or uv command. Ensure the selected
 `keyring.exe` belongs to the bundle. Use the Bridge's usual local configuration
 or set `DEV_CREDENTIAL_BRIDGE_CONFIG` to a fully qualified config file path
 for the session. Add a `pythonBindings` array to the Bridge config.
@@ -46,11 +46,16 @@ in the index URL for uv.
 
 ```powershell
 $bundle = 'C:\Tools\DevCredentialBridge'
-$env:PATH = "$bundle\Keyring;$env:PATH"
+$savedPath = $env:PATH
 $index = 'https://pkgs.dev.azure.com/example-team/_packaging/dev/pypi/simple/'
 $uvIndex = 'https://EntraToken@pkgs.dev.azure.com/example-team/_packaging/dev/pypi/simple/'
-python -m pip install --no-input --keyring-provider subprocess --index-url $index Sample.Package
-uv pip install --keyring-provider subprocess --index-url $uvIndex Sample.Package
+try {
+    $env:PATH = "$bundle\libexec\keyring;$savedPath"
+    python -m pip install --no-input --keyring-provider subprocess --index-url $index Sample.Package
+    uv pip install --keyring-provider subprocess --index-url $uvIndex Sample.Package
+} finally {
+    $env:PATH = $savedPath
+}
 ```
 
 pip 26.3 requests a JSON username and password. uv 0.13.10 uses the password
@@ -72,9 +77,9 @@ helper. Twine uses the credential to authenticate its upload. Azure
 Artifacts decides whether the account has publishing permission.
 
 ```powershell
-$env:PYTHONPATH = Join-Path $bundle 'Python'
+$env:PYTHONPATH = Join-Path $bundle 'share/python'
 $env:PYTHON_KEYRING_BACKEND = 'dev_credential_bridge_keyring.BridgeKeyring'
-$env:DEV_CREDENTIAL_BRIDGE_KEYRING_EXE = Join-Path $bundle 'Keyring\keyring.exe'
+$env:DEV_CREDENTIAL_BRIDGE_KEYRING_EXE = Join-Path $bundle 'libexec\keyring\keyring.exe'
 $upload = 'https://pkgs.dev.azure.com/example-team/_packaging/dev/pypi/upload/'
 python -m twine upload --non-interactive --username EntraToken --repository-url $upload .\dist\sample.whl
 ```

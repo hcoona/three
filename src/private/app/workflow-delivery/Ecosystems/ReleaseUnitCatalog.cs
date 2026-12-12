@@ -59,7 +59,8 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
         ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
 
     internal static bool IsDefinition(string definition) =>
-        definition is BuildDefinition or WindowsZipDefinition or PortableDefinition or BundleDefinition;
+        definition is BuildDefinition or WindowsZipDefinition or PortableDefinition or
+            BundleDefinition;
 
     internal static bool HasWindowsAssetsRoster(ReleaseBuild build) =>
         build.Definition == BuildDefinition &&
@@ -389,7 +390,8 @@ internal static class ReleaseUnitCatalog
             if (build.Definition == GithubReleaseUnit.PortableDefinition &&
                 build.Qualification is PortableAssetsQualification portable)
                 return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
-                    build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);
+                    build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl,
+                    portable);
             if (build.Definition != GithubReleaseUnit.BundleDefinition ||
                 build.Qualification is not PortableBundleQualification bundle ||
                 bundle.Consumer != "dev-credential-bridge-v1" ||

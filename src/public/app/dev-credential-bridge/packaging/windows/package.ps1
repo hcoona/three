@@ -24,7 +24,8 @@ $null = New-Item -ItemType Directory -Path $output -Force
 $work = Join-Path $output ('.package-' + [Guid]::NewGuid().ToString('N'))
 $payload = if ($StageDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StageDirectory)
-} else { Join-Path $work 'payload' }
+}
+else { Join-Path $work 'payload' }
 
 function Copy-Text([string] $Source, [string] $Target) {
     $text = [IO.File]::ReadAllText($Source).Replace("`r`n", "`n")
@@ -32,9 +33,9 @@ function Copy-Text([string] $Source, [string] $Target) {
 }
 
 $adapters = [ordered] @{
-    DevCredentialBridge = 'bin/git-credential-devcred-bridge.exe'
-    'DevCredentialBridge.Run' = 'bin/dev-credential-bridge.exe'
-    'DevCredentialBridge.Keyring' = 'libexec/keyring/keyring.exe'
+    DevCredentialBridge                      = 'bin/git-credential-devcred-bridge.exe'
+    'DevCredentialBridge.Run'                = 'bin/dev-credential-bridge.exe'
+    'DevCredentialBridge.Keyring'            = 'libexec/keyring/keyring.exe'
     'CredentialProvider.DevCredentialBridge' = 'libexec/nuget/CredentialProvider.DevCredentialBridge.dll'
 }
 
@@ -52,7 +53,7 @@ try {
                 --artifacts-path (Join-Path $work 'build') --output $published `
                 "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
                 '-getProperty:AssemblyInformationalVersion,GitCommitId,NuGetPackageVersion,NuGetPackageRoot' |
-            ConvertFrom-Json).Properties
+                ConvertFrom-Json).Properties
         # The local entry point uses the product's SemVer2 package projection.
         if (-not $ExpectedVersion) { $ExpectedVersion = $properties.NuGetPackageVersion }
         if (-not $ExpectedInformationalVersion) {
@@ -74,7 +75,8 @@ try {
                 throw "Expected a single-file executable for $name."
             }
             Copy-Item -LiteralPath $files[0].FullName -Destination $entry
-        } else {
+        }
+        else {
             # NuGet launches the managed DLL and needs the adjacent runtime and dependencies.
             Get-ChildItem -LiteralPath $published -Exclude '*.pdb' |
                 Copy-Item -Destination $target -Recurse
@@ -96,10 +98,12 @@ try {
         $id, $version = $library -split '/'
         if ($id -like 'NuGet.*') {
             "$library - Copyright Microsoft Corporation. Apache-2.0 (LICENSE.APACHE.txt)"
-        } elseif ($id -eq 'Newtonsoft.Json') {
+        }
+        elseif ($id -eq 'Newtonsoft.Json') {
             Copy-Text (Join-Path $packages "newtonsoft.json/$version/LICENSE.md") 'share/licenses/Newtonsoft.Json.md'
             "$library - see Newtonsoft.Json.md"
-        } elseif ($id -like 'runtimepack.*' -or $id -like 'System.*') {
+        }
+        elseif ($id -like 'runtimepack.*' -or $id -like 'System.*') {
             $id = $id.Replace('runtimepack.', '')
             $package = Join-Path $packages "$($id.ToLowerInvariant())/$version"
             if ($id -like 'Microsoft.NETCore.App.Runtime.*') {
@@ -107,7 +111,8 @@ try {
             }
             Copy-Text (Join-Path $package 'THIRD-PARTY-NOTICES.TXT') "share/licenses/$id-NOTICES.txt"
             "$id/$version - see DotNet-MIT.txt and $id-NOTICES.txt"
-        } elseif ($deps.libraries[$library].type -ne 'project') {
+        }
+        elseif ($deps.libraries[$library].type -ne 'project') {
             throw "Review notices for $library."
         }
     }
@@ -129,12 +134,15 @@ try {
             try {
                 $stream = $entry.Open()
                 try { $source.CopyTo($stream) } finally { $stream.Dispose() }
-            } finally { $source.Dispose() }
+            }
+            finally { $source.Dispose() }
         }
-    } finally { $zip.Dispose() }
+    }
+    finally { $zip.Dispose() }
     [IO.File]::Move($pending, $archive)
     Write-Output $archive
-} finally {
+}
+finally {
     Pop-Location
     Remove-Item -LiteralPath $work -Recurse -Force
 }

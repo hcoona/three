@@ -43,7 +43,8 @@ internal static class DotNetReleaseUnits
                     }
                     RequireFile(entry);
                     if (membership.TryGetValue(entry, out string? previous) && previous != unit.Id)
-                        throw new InvalidDataException("A native project belongs to multiple units.");
+                        throw new InvalidDataException(
+                            "A native project belongs to multiple units.");
                     membership[entry] = unit.Id;
                 }
             }
