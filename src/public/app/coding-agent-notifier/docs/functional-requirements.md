@@ -49,9 +49,13 @@ Telegram destination when the root agent finishes its current work and waits
 for further user instructions, or when the root agent requests user input
 through `ask_user`. Subagent lifecycle events shall not notify the user.
 
-The managed VS Code installation uses the Local harness. See the
-[current compatibility record](vscode-hook-inputs-research.md#current-vs-code-compatibility)
-for the runtime boundary of its hook discovery.
+The default Copilot harness and standalone Copilot CLI share the
+[user extension](harness-observations.md#agent-host-comparison). The legacy
+[Local harness](vscode-hook-inputs-research.md#current-vs-code-compatibility)
+uses command hooks. Requirements about hook invocations, `Stop` and the
+Notification Assignment apply to Local. The extension uses root lifecycle
+events and the current root reply or task summary. It does not require
+a Local summary file.
 
 ## Functional Requirements
 
@@ -63,7 +67,7 @@ The solution shall provide a user-level installation flow that makes the notific
 
 The installation flow shall install or configure all user-level artifacts and delivery inputs required for:
 
-1. hook execution, and
+1. user extension and Local hook execution, and
 2. Telegram notification delivery.
 
 This includes the Telegram bot token and target chat identifier required for notification authentication and routing.
@@ -260,9 +264,25 @@ attention notification containing the user-facing question. Repeated hook
 delivery for the same tool invocation shall not send another notification after
 any Telegram message for that invocation has already been accepted.
 
+### FR-032 Shared Copilot extension
+
+For a regular Copilot chat whose Agent Host enables and admits the user
+extension, the installation shall use one event source per session for
+both root completion and attention. A shared Copilot home shall require
+one extension installation across editor and CLI. The installer shall
+preserve the user's extension settings and approval choices.
+
+The extension shall wait for a non-aborted root idle after the current
+work, including queued activity and pending questions. It shall use the
+current root response or an explicit missing-summary indication. An
+unresolved root elicitation shall carry the question. A resolution before
+dispatch may cancel it. Repeating a pending request with the same identity
+shall not create a second notification. Distinct requests may have the
+same text. Recovery after an ambiguous send remains best effort.
+
 ## Required Summary Semantics
 
-The Notification Assignment shall provide Copilot an exact assigned per-turn
+For Local, the Notification Assignment shall provide Copilot an exact assigned per-turn
 `summary.json` path for the current tracked result. Copilot shall write only
 that assigned path. A completed summary handoff is valid only when it contains:
 

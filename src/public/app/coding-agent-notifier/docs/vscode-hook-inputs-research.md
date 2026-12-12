@@ -40,9 +40,9 @@ and [VS Code hook locations](https://code.visualstudio.com/docs/agent-customizat
 
 The managed VS Code installer writes a separate hook file and sets
 `chat.hookFilesLocations`. Combining that source behavior with upstream's
-discovery rules places the managed integration in the Local harness. The inputs
+discovery rules places that hook in the Local harness. The inputs
 analyzed below belong to that implementation and its historical observations.
-For the default Copilot harness, see the [event source comparison](harness-observations.md).
+The default Copilot harness uses the [shared user extension](harness-observations.md#agent-host-comparison).
 In particular, the Local `tool_use_id` and prompt handoff assumptions below
 do not carry over to Copilot command hooks.
 

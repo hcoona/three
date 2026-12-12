@@ -190,7 +190,7 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task UninstallAsyncRemovesManagedHookFileAndVsCodeRegistration()
+    public async Task UpgradeSharesOneExtensionAndUninstallPreservesEditorChoices()
     {
         DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
         DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
@@ -212,18 +212,43 @@ public sealed class UserCommandServiceTests
                 processRunner,
                 new FakeInteractiveConsole(canPrompt: false));
 
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
+            foreach (string target in vsCodeSettingsPaths)
+            {
+                await File.WriteAllTextAsync(target, """
+                    {
+                      "chat.canvases.enabled": false,
+                      "chat.hookFilesLocations": { "~/other/hooks.json": true }
+                    }
+                    """);
+            }
+
+            string hookPath = CreateCopilotCliHookFilePath(installRoot);
+            string extensionPath = AppPaths.GetCopilotCliExtensionFilePath(hookPath);
+            InstallCommandOptions options = new()
+            {
+                BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
+                InstallRoot = installRoot,
+                ManagedHookFilePath = new FileInfo(managedHookFilePath),
+                CopilotCliHookFilePath = new FileInfo(hookPath),
+                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
+                SkipSecretPrompt = true,
+            };
+            Assert.Equal(0, await service.InstallAsync(options, CancellationToken.None));
+            await File.AppendAllTextAsync(extensionPath, "// previous version");
+            Assert.Equal(0, await service.InstallAsync(options, CancellationToken.None));
+            string home = Path.Combine(installRoot.FullName, "copilot-home");
+            Assert.Equal(extensionPath, Assert.Single(
+                Directory.GetFiles(home, "extension.mjs", SearchOption.AllDirectories)));
+            Assert.True(CopilotCliExtensionManager.IsInstalled(
+                extensionPath,
+                Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName())));
+            Assert.False(File.Exists(hookPath));
+            foreach (string target in vsCodeSettingsPaths)
+            {
+                Assert.True(VsCodeSettingsManager.IsHookFileRegistered(
+                    target, managedHookFilePath));
+                AssertEditorChoices(target);
+            }
 
             string eventSpoolDirectory = AppPaths.GetCopilotCliEventSpoolDirectory(
                 Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName()));
@@ -248,7 +273,8 @@ public sealed class UserCommandServiceTests
                 },
                 CancellationToken.None);
 
-            Assert.Equal(0, installExitCode);
+            Assert.False(File.Exists(extensionPath));
+            Assert.All(vsCodeSettingsPaths, AssertEditorChoices);
             Assert.Equal(0, uninstallExitCode);
             Assert.False(File.Exists(managedHookFilePath));
             Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
@@ -265,6 +291,14 @@ public sealed class UserCommandServiceTests
         {
             installRoot.Delete(recursive: true);
             publishDirectory.Delete(recursive: true);
+        }
+
+        static void AssertEditorChoices(string target)
+        {
+            using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(target));
+            Assert.False(settings.RootElement.GetProperty("chat.canvases.enabled").GetBoolean());
+            Assert.True(settings.RootElement.GetProperty("chat.hookFilesLocations")
+                .GetProperty("~/other/hooks.json").GetBoolean());
         }
     }
 

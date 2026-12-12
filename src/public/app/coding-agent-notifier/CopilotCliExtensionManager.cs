@@ -398,8 +398,15 @@ internal static class CopilotCliExtensionManager
                         ? `${kind}:${requestId}`
                         : `${kind}:event:${eventId}`;
                 const deliveryKey = `attention:${session.sessionId}:${requestKey}`;
+                const readyPath = activeEventFiles.get(deliveryKey);
+                if (pendingHumanRequests.has(requestKey) && readyPath) {
+                    // Retry a restored file without recreating a claimed or delivered event.
+                    spawnWorker(readyPath);
+                    return null;
+                }
+
                 pendingHumanRequests.set(requestKey, deliveryKey);
-                return { requestKey, deliveryKey };
+                return deliveryKey;
             }
 
             function removePendingRequest(kind, requestId) {
@@ -462,11 +469,14 @@ internal static class CopilotCliExtensionManager
                 }
 
                 cancelCompletion();
-                const { deliveryKey } = addPendingRequest(
+                const deliveryKey = addPendingRequest(
                     kind,
                     event.data.requestId,
                     event.id,
                 );
+                if (deliveryKey === null) {
+                    return;
+                }
                 publishEvent(
                     {
                         session_id: session.sessionId,
