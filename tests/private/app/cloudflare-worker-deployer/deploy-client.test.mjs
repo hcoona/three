@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ const revision = '1'.repeat(40);
 const candidate = 'export default { fetch() { return new Response("example"); } };\n';
 const runnerToken = 'fake-runner-secret';
 const oidcToken = 'fake-oidc-token';
+const artifactToken = 'fake-job-artifact-token';
 
 // This module replaces fetch inside the child before the real client starts.
 // Any URL not recognized here throws without opening a network connection.
@@ -112,7 +114,34 @@ function assertNoSecrets(result) {
   const visible = result.child.stdout + result.child.stderr + result.summary;
   assert.equal(visible.includes(runnerToken), false);
   assert.equal(visible.includes(oidcToken), false);
+  assert.equal(visible.includes(artifactToken), false);
 }
+
+test('deployment client sends the optional artifact token only to the configured HTTPS Deployer', () => {
+  const result = runClient('success', {
+    DEPLOYER_ARTIFACT_TOKEN: artifactToken,
+    DEPLOYER_ORIGIN_SHA256: createHash('sha256').update('https://deployer.example.invalid').digest('hex'),
+  });
+  assert.equal(result.child.status, 0, result.child.stderr);
+  assert.equal(result.calls.length, 2);
+  const [identity, deployment] = result.calls;
+  assert.equal(identity.headers['x-three-github-artifact-token'], undefined);
+  assert.equal(deployment.url, 'https://deployer.example.invalid/v1/deployments');
+  assert.equal(deployment.redirect, 'error');
+  assert.equal(deployment.headers['x-three-github-artifact-token'], artifactToken);
+  assertNoSecrets(result);
+});
+
+test('deployment client stops before network access when the token recipient differs from the reviewed origin', () => {
+  const result = runClient('success', {
+    DEPLOYER_ARTIFACT_TOKEN: artifactToken,
+    DEPLOYER_ORIGIN_SHA256: createHash('sha256').update('https://different.example.invalid').digest('hex'),
+  });
+  assert.equal(result.child.status, 1);
+  assert.match(result.child.stderr, /requires the reviewed Deployer origin/);
+  assert.equal(result.calls.length, 0);
+  assertNoSecrets(result);
+});
 
 test('deployment client sends the exact prepared bytes with the correct OIDC audience and records the receipt', () => {
   const result = runClient('success');
