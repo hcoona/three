@@ -39,6 +39,10 @@ token for the recipient whose principal lacks the required role yields 403.
 For a missing token the 401 carries a Bearer realm challenge and an empty
 JSON object. For an invalid token the challenge also carries
 `error="invalid_token"`. The 403 challenge uses `insufficient_scope`.
+On an application 403 the protected deployment client may send one
+same-bearer control using an empty JSON object. The Deployer checks identity
+before rejecting that body. The control cannot consult the artifact or
+submit a Cloudflare mutation. Its result describes only the control request.
 If a dependency failure prevents verification, fail closed. Keep raw OIDC
 tokens, parent secrets and child credentials out of logs, errors and recovery
 evidence. This contract assumes authenticated TLS all the way to the Worker.

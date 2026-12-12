@@ -201,7 +201,12 @@ for (const status of [400, 401, 403]) {
     assert.equal(result.child.status, 1);
     assert.match(result.child.stderr, new RegExp(`Deployer returned HTTP ${status}`));
     assert.doesNotMatch(result.child.stderr, /outcome unknown/i);
-    assert.equal(result.calls.length, 2);
+    assert.equal(result.calls.length, status === 403 ? 3 : 2);
+    if (status === 403) {
+      assert.equal(result.calls[2].body, '{}');
+      assert.equal(result.calls[2].url, result.calls[1].url);
+      assert.match(result.child.stderr, /subsequent identity control was denied/);
+    }
     assert.equal(result.summary, '');
     assertNoSecrets(result);
   });
