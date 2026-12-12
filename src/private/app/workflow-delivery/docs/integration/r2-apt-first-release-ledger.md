@@ -145,3 +145,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-11T23:11:37+00:00 `github-apt-azure-key-vault` `pending` — Create the previously absent non-secret APT publication setting APT AZURE KEY VAULT
 - 2026-12-11T23:11:44+00:00 `github-apt-azure-key-vault` `outcome` — GitHub readback exactly matched the approved non-secret publication input.
 - 2026-12-12T00:55:02+00:00 `cf-apt-revoke-old-parent` `pending` — Reserve one guarded revocation of the verified old APT bucket parent
+- 2026-12-12T00:55:08+00:00 `cf-apt-revoke-old-parent` `outcome` — The verified old parent was revoked and the isolated operator independently confirmed its removal from the account token inventory
