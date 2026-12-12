@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       94 |      120 |
+| Provisioning/configuration mutation attempts                   |       95 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -240,3 +240,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T19:02:08+00:00 `corrected-auth-clean-select` `outcome` — Verified original token free Deployer module and reviewed exchange profile with existing Cloudflare credentials.
 - 2026-12-12T19:06:45+00:00 `corrected-auth-open-exchange` `pending` — Reserve making only the restored token free verified Broker exchange primary route reachable
 - 2026-12-12T19:06:57+00:00 `corrected-auth-open-exchange` `outcome` — Verified Broker exchange primary is enabled and previews remain disabled after temporary Deployer rollback.
+- 2026-12-12T19:07:03+00:00 `corrected-auth-apt-broker-origin` `pending` — Reserve the non secret APT Broker primary origin configuration after exact hosted verification
