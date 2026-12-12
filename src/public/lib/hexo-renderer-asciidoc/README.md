@@ -41,8 +41,9 @@ The following rules apply to the default Asciidoctor output and the legacy
 | Hexo 8 template placeholders        | Leave the block available for Hexo to restore the original expression. Other source blocks in the same post can still receive syntax colors.                                |
 
 Hexo processes some syntax before the renderer runs. See the
-[post authoring notes](README.npm.md#writing-hexo-posts) for template examples,
-front matter, partials and asset folders.
+[post authoring notes](README.npm.md#writing-hexo-posts) for front matter,
+partials and asset folders. A [literal raw directive](README.npm.md#showing-a-literal-raw-directive)
+can enable template evaluation elsewhere in the same code element.
 
 ## Requirements & installation
 

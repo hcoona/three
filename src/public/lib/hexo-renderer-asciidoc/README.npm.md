@@ -94,6 +94,29 @@ The renderer does not add renderer-specific `_config.yml` sections. Feature togg
   splitting a section's HTML. Prefer summaries on index pages if full posts
   would repeat heading or footnote IDs.
 
+### Showing a literal raw directive
+
+With template processing enabled, Hexo 8 treats `{% raw %}` specially. Its
+presence in a code element can cause expressions and tag plugins **outside
+the raw region in that same element** to run. This also applies to source
+listings. Use `disableNunjucks: true` to display literal directives throughout
+the post.
+
+If tags elsewhere in the post must still run, define an AsciiDoc attribute
+in the document header and use it for the opening braces of the directives.
+The following example displays both directives and both expressions literally.
+Enabling `+attributes` also expands other AsciiDoc attributes in this listing.
+
+```asciidoc
+:open-brace: {
+
+[source,js,subs="+attributes"]
+----
+{open-brace}% raw %}{{ demo }}{open-brace}% endraw %}
+const x = {{ 7 * 7 }};
+----
+```
+
 ### Example site
 
 The example is a source-tree contributor fixture that depends on the local

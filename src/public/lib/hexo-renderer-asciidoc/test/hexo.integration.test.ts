@@ -109,6 +109,30 @@ const n = 42;
     },
   );
 
+  it('shows raw directives via an AsciiDoc attribute while keeping external tags active', async () => {
+    const source = '_posts/raw.adoc';
+    const content = `:open-brace: {
+
+[source,js,subs="+attributes"]
+----
+{open-brace}% raw %}{{ demo }}{open-brace}% endraw %}
+const x = {{ 7 * 7 }};
+{% link Inside https://example.net %}
+----
+
+++++
+{% link Outside https://example.org %}
+++++`;
+    const post = await hexoInstance.post.render(path.join(hexoInstance.base_dir, source), { source, content });
+    const $ = load(post.content);
+
+    expect($('pre code').text()).toBe(
+      '{% raw %}{{ demo }}{% endraw %}\nconst x = {{ 7 * 7 }};\n{% link Inside https://example.net %}',
+    );
+    expect($('pre a')).toHaveLength(0);
+    expect($('a[href="https://example.org/"]').text()).toBe('Outside');
+  });
+
   it('honors per-post Nunjucks opt-out without disabling regular source highlighting', async () => {
     const source = '_posts/literal.adoc';
     const tag = '{% link Hello https://example.org %}';

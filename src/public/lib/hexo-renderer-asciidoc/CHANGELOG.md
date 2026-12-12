@@ -17,9 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Preserve template examples in source blocks during Hexo post rendering.
-  Listings with Hexo placeholders or inline markup keep Asciidoctor formatting
-  instead of receiving a second highlighting pass.
+- Keep Hexo placeholders intact in source blocks so Hexo can restore them
+  during post rendering. Blocks with placeholders or inline markup keep
+  Asciidoctor formatting without a second highlighting pass. Hexo's own
+  template rules still apply, including its handling of `{% raw %}`.
 - Keep common indentation in highlighted source and preserve inline formatting
   from `+quotes` and `+macros`.
 
