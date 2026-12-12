@@ -55,7 +55,9 @@ def _read(trx: Path) -> dict[str, list[str]]:
     return traces
 
 
-def _check(age: str, samples: list[str], config: Path, *, safety: bool) -> str:
+def _check(
+    age: str, samples: list[str], config: Path, *, age_only: bool, safety: bool
+) -> str:
     assignments = "".join(
         f'CONSTANT {key} = "{value}"\n'
         for key, value in zip(FIELDS, samples, strict=True)
@@ -63,6 +65,7 @@ def _check(age: str, samples: list[str], config: Path, *, safety: bool) -> str:
     config.write_text(
         assignments
         + f"CONSTANT Aged = {str(age != '0').upper()}\n"
+        + f"CONSTANT AgeOnly = {str(age_only).upper()}\n"
         + "SPECIFICATION Spec\nPROPERTY RefinesWorker\nINVARIANT Matches\n"
         + ("INVARIANT OneInFlight\n" if safety else ""),
         encoding="utf-8",
@@ -103,8 +106,12 @@ def main() -> int:
     """Distinguish divergent traces, safety violations and missing data."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("trx", type=Path)
+    parser.add_argument(
+        "--age-only", action="store_true", help="Replay a pre-fix TRX"
+    )
+    args = parser.parse_args()
     try:
-        traces = _read(parser.parse_args().trx)
+        traces = _read(args.trx)
     except (ET.ParseError, OSError, ValueError) as error:
         sys.stderr.write(f"Incomplete evidence: {error}\n")
         return 2
@@ -114,9 +121,17 @@ def main() -> int:
             shutil.copyfile(module, Path(tmp) / module.name)
         for age in AGES:
             config = Path(tmp) / "Replay.cfg"
-            outcome = _check(age, traces[age], config, safety=False)
+            outcome = _check(
+                age, traces[age], config, age_only=args.age_only, safety=False
+            )
             if outcome == "matched":
-                outcome = _check(age, traces[age], config, safety=True)
+                outcome = _check(
+                    age,
+                    traces[age],
+                    config,
+                    age_only=args.age_only,
+                    safety=True,
+                )
             sys.stdout.write(f"{age}s {' '.join(traces[age])} -> {outcome}\n")
             failed |= outcome != "matched"
     return int(failed)

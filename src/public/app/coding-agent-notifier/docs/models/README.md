@@ -127,7 +127,7 @@ during a send are outside the bound.
 | Configuration for SpoolDelivery        | Check                                                                                                                                                                                 |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [SpoolDelivery](SpoolDelivery.cfg)     | Under exclusive recovery there is at most one live owner and one in-flight request. Cancellation before dispatch suppresses a send. Duplicate acceptance requires an ambiguous crash. |
-| [Age only](AgeOnlyCounterexample.cfg)  | The current recovery rule violates `OneInFlight`.                                                                                                                                     |
+| [Age only](AgeOnlyCounterexample.cfg)  | The original recovery rule violates `OneInFlight`.                                                                                                                                    |
 | [Lost receipt](LostReceiptWitness.cfg) | `NeverDuplicate` fails even with exclusivity when a worker crashes after acceptance.                                                                                                  |
 | [Recovery](RecoveryWitness.cfg)        | `NoRetrySuccess` fails. A crashed worker's event can be recovered and delivered.                                                                                                      |
 
@@ -168,9 +168,11 @@ to distinguish the expected violations from a tool failure.
 
 The [worker test][test] pauses the first request in a controlled HTTP
 handler. It runs the [generated extension][extension] in a separate Node
-process with a substitute SDK session, an isolated spool and a missing
-notifier executable. The test invokes the second real .NET worker service
-itself to control timing. Both workers run in one test process. Filesystem
+process with a substitute SDK session and an isolated spool. The original
+fixture used a missing notifier executable. The updated fixture captures
+the arguments to `spawn` and invokes the second real .NET worker service
+itself to control timing. It also probes the ready path for a fresh file
+where no recovery was scheduled. Both workers run in one test process. Filesystem
 observations and requests to the handler are external to the worker.
 A separate test checks delivery of a genuinely abandoned working file.
 
@@ -205,8 +207,8 @@ fresh   ready-0 working-1 working-1 working-1 working-1 absent-0
 ```
 
 Both traces match the age-only worker schedule. **The second trace violates
-exclusivity**, so playback returns 1 even when the test suite passes.
-The [worker][worker] renames the ready file without resetting its age.
+exclusivity**, so playback with `--age-only` on the pre-fix TRX returns 1.
+The original [worker][worker] renames the ready file without resetting its age.
 The extension can put a live claim back in the queue after comparing the
 old modification time to two minutes. Both schedules end with no file.
 A terminal state assertion alone misses the overlap. The test uses synthetic
@@ -220,6 +222,36 @@ test failed. Removing a checkpoint produced incomplete evidence and
 changing the initial snapshot produced a mismatch. Raising the timeout
 alone leaves the same ambiguity for older files. A correction needs to
 exclude live owners during recovery and still allow orphan takeover.
+
+### Exclusive recovery
+
+The extension now passes the working path to a candidate worker after the
+age threshold. Ready and working paths identify the same per-user named
+mutex across OS sessions on one host. Only the process that creates the
+object may act, and it keeps the handle open through settlement. No thread
+owns the mutex. The algorithm relies on atomic creation and lifetime of
+named handles, including release on process exit. It assumes a common
+path, OS object namespace and worker version. See [.NET named handle
+options](https://learn.microsoft.com/en-us/dotnet/api/system.threading.namedwaithandleoptions).
+A rejected attempt leaves the files untouched. Orphan takeover processes
+the working file in place, collapsing the model's recovery and immediate
+claim into one step with no visible ready interval.
+
+On the same WSL environment, the updated worker produced the following
+trace for **both** ages. The default replay checked both schedules with
+`Exclusive = TRUE` and returned 0. The original TRX still reproduced the
+failure with `--age-only`.
+
+```text
+ready-0 working-1 working-1 working-1 working-1 absent-0
+```
+
+A separate test launches the CLI against a live working file with a
+cancellation marker. The contender must exit successfully without removing
+either file. The abandoned-file test takes the worker path from the
+generated extension and checks exactly one request. Neither test exercises
+a real remote receipt or a mixed-version upgrade. Restart old sessions
+during upgrades. A crash after acceptance remains ambiguous.
 
 The [extension tests][ext-tests], [Local tests][local-tests] and [installer
 tests][install-tests] exercise queued and continuing turns, pending handoffs,

@@ -5,17 +5,17 @@ EXTENDS Naturals, FiniteSets, Sequences
 
 \* Replay one controlled interleaving against the unchanged worker actions.
 \* The gates in the HTTP substitute keep sends outstanding until released.
-CONSTANT Aged, Before, Started, Scanned, Contended, Released, Finished
+CONSTANT AgeOnly, Aged, Before, Started, Scanned, Contended, Released, Finished
 VARIABLES file, cancelled, phase, recovered, accepted, ambiguous, pc
 
-D == INSTANCE SpoolDelivery WITH Exclusive <- FALSE
+D == INSTANCE SpoolDelivery WITH Exclusive <- ~AgeOnly
 State == <<file, cancelled, phase, recovered, accepted, ambiguous>>
 Vars == <<State, pc>>
 Init == D!Init /\ pc = 0
 Step ==
     CASE pc = 0 -> D!Claim(1)
       [] pc = 1 -> D!Dispatch(1)
-      [] pc = 2 -> IF Aged THEN D!Recover ELSE UNCHANGED State
+      [] pc = 2 -> IF Aged /\ AgeOnly THEN D!Recover ELSE UNCHANGED State
       [] pc = 3 -> IF file = "ready" THEN D!Claim(2) ELSE UNCHANGED State
       [] pc = 4 -> IF phase[2] = "claimed" THEN D!Dispatch(2) ELSE UNCHANGED State
       [] pc = 5 -> IF phase[2] = "sending" THEN D!Accept(2) ELSE UNCHANGED State

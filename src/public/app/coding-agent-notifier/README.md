@@ -120,7 +120,11 @@ and other observable lifecycle notifications continue, but permission-request
 notifications remain unavailable.
 
 Delivery is best-effort at-least-once. A failed event remains in the spool and is
-retried when a later Copilot CLI session loads the extension. A process crash
+retried when a later Copilot CLI session loads the extension. On startup, an
+old working file triggers a recovery attempt. A per-user claim keeps other
+workers on that host from taking over while the sender is alive. Restart
+sessions after upgrading so that the extension and worker use the same
+recovery protocol. A process crash
 after Telegram accepts a message but before local cleanup can produce a
 duplicate; the implementation intentionally does not add a distributed
 idempotency protocol.

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Hcoona.CodingAgentNotifier.Commands;
@@ -18,14 +19,15 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         string path = await CreateSpoolEventAsync(directory.Path, 3600);
         File.Move(path, path + ".working");
 
-        await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
-
-        Assert.True(File.Exists(path));
-        Assert.False(File.Exists(path + ".working"));
+        string workerPath = Assert.Single(
+            await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path));
+        Assert.Equal(path + ".working", workerPath);
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(workerPath));
         RecordingHttpMessageHandler handler = new();
         using HttpClient client = CreateHttpClient(handler);
         int result = await CreateService(client).HandleSessionEventFileAsync(
-            new FileInfo(path), CancellationToken.None);
+            new FileInfo(workerPath), CancellationToken.None);
         Assert.Equal(0, result);
         Assert.Single(handler.Requests);
         Assert.False(File.Exists(path));
@@ -74,10 +76,19 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
             await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Observe();
             Assert.True(File.Exists(path + ".working"));
-            await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
+            string[] attempts = await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
+            if (ageSeconds == 0)
+            {
+                Assert.Empty(attempts);
+            }
+            else
+            {
+                Assert.Equal(path + ".working", Assert.Single(attempts));
+            }
+
             Observe();
             Task<int> contender = CreateService(secondClient).HandleSessionEventFileAsync(
-                new FileInfo(path), CancellationToken.None);
+                new FileInfo(attempts.SingleOrDefault() ?? path), CancellationToken.None);
             try
             {
                 await Task.WhenAny(second.Started.Task, contender)
@@ -103,11 +114,60 @@ public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
         Assert.False(File.Exists(path));
         Assert.False(File.Exists(path + ".working"));
         Assert.False(File.Exists(path + ".cancelled"));
-        // TLC checks exclusivity over the whole trace, including the old-file race.
-        if (ageSeconds == 0)
+        Assert.False(second.Started.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task SeparateRecoveryProcessCannotSettleALiveClaim()
+    {
+        using TemporaryDirectory directory = new();
+        string path = await CreateSpoolEventAsync(directory.Path, 3600);
+        using PausedDelivery first = new();
+        using HttpClient client = CreateHttpClient(first);
+        Task<int> delivery = CreateService(client).HandleSessionEventFileAsync(
+            new FileInfo(path), CancellationToken.None);
+        try
         {
-            Assert.False(second.Started.Task.IsCompleted);
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // Even a broken contender will observe cancellation before looking up credentials.
+            await File.WriteAllTextAsync(path + ".cancelled", string.Empty);
+            string worker = typeof(CopilotCliNotificationService).Assembly.Location;
+            using Process contender = new()
+            {
+                StartInfo = new ProcessStartInfo("dotnet")
+                {
+                    ArgumentList = { worker, "copilot-cli", "session-event", "--event-file",
+                        path + ".working" },
+                    WorkingDirectory = directory.Path,
+                    UseShellExecute = false,
+                },
+            };
+            contender.Start();
+            try
+            {
+                await contender.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            }
+            finally
+            {
+                if (!contender.HasExited)
+                {
+                    contender.Kill(entireProcessTree: true);
+                    await contender.WaitForExitAsync();
+                }
+            }
+
+            Assert.Equal(0, contender.ExitCode);
+            Assert.True(File.Exists(path + ".working"));
+            Assert.True(File.Exists(path + ".cancelled"));
         }
+        finally
+        {
+            first.Resume.TrySetResult();
+            Assert.Equal(0, await delivery);
+        }
+
+        Assert.False(File.Exists(path + ".working"));
+        Assert.False(File.Exists(path + ".cancelled"));
     }
 
     private sealed class PausedDelivery : HttpMessageHandler
