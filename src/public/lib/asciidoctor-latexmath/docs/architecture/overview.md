@@ -4,6 +4,9 @@
 > Source: [original record](https://github.com/hcoona/three/blob/b673ee27aab8553a4ee259bcaca87a197178463c/src/public/lib/asciidoctor-latexmath/DESIGN.md). This is not a new support promise
 > or an instruction to resume an old task. See the [project record portal](../README.md)
 > for requirements, constraints, contracts and current user documentation.
+> For current cache identity, target naming and artifact restoration, see the
+> [rendering models](render-models.md) and the
+> [cache key contract](../../specs/001-asciidoctor-latexmath-asciidoctor/contracts/cache_key.md).
 
 **修订日期:** 2025-10-03
 **作者:** GitHub Copilot (助手)

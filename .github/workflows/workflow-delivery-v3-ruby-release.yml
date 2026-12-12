@@ -95,7 +95,9 @@ jobs:
             texlive-latex-base \
             texlive-latex-recommended \
             texlive-fonts-recommended \
+            texlive-latex-extra \
             dvisvgm \
+            mupdf-tools \
             pdf2svg \
             poppler-utils \
             imagemagick \
