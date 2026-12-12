@@ -56,7 +56,7 @@ evidence before retiring the Wave.
 | Owner-instructed Official release dispatches                   |       0 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
 | Retained and reserved bucket bytes                             |       0.01 | 250 MiB |
-| Retained and reserved local archive bytes                      |       0 | 250 MiB |
+| Retained and reserved local archive bytes                      |       0.020 | 250 MiB |
 
 The accepted Wave owns the effect scope and ceilings; this table mirrors them
 for accounting. Stop if the table and the accepted Wave differ. The
@@ -176,3 +176,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:59:11+00:00 `probe-4be250af6401942d-cleanup-pool` `outcome` — Observed HTTP 204
 - 2026-12-12T00:59:27+00:00 `probe-clean-cache` `pending` — Reserve one single start purge for both cached immutable synthetic objects
 - 2026-12-12T00:59:33+00:00 `probe-clean-cache` `outcome` — Cloudflare confirmed the single purge restricted to the two cached synthetic URLs after all four origin objects were verified absent
+- 2026-12-12T00:59:56+00:00 `probe-live-archive` `pending` — Reserve private archive space for sanitized live R2 probe evidence
