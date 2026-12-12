@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from ast import literal_eval
+from json import loads
 from runpy import run_path
 from typing import TYPE_CHECKING
 
@@ -321,9 +322,8 @@ def test_standalone_binds_aliases_without_overwriting_selection() -> None:
 
 def test_tuple_rejects_json_beyond_python_literal_nesting() -> None:
     """Fail with field context before emitting an unimportable expression."""
-    nested: object = 0
-    for _ in range(250):
-        nested = [nested]
+    depth = 250
+    nested = loads("[" * depth + "0" + "]" * depth)
     with pytest.raises(
         RuntimeError, match="Cannot render version tuple field 'Extra'"
     ):
