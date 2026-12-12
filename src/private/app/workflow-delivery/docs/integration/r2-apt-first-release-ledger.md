@@ -227,3 +227,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:57:10+00:00 `corrected-auth-open-clock` `pending` — Reserve opening only the exact primary Broker clock diagnostic route after independent UTC reference
 - 2026-12-12T18:57:21+00:00 `corrected-auth-open-clock` `outcome` — Verified the exact credential free diagnostic and opened only its primary route.
 - 2026-12-12T18:57:27+00:00 `corrected-auth-close-clock` `pending` — Reserve immediate closure of the credential free Broker clock route
+- 2026-12-12T18:57:37+00:00 `corrected-auth-close-clock` `outcome` — Verified both Broker routes closed after the clock diagnostic window.
