@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       97 |      120 |
+| Provisioning/configuration mutation attempts                   |       98 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -248,3 +248,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T20:51:05+00:00 `cf-apt-oauth-cleanup` `outcome` — One OAuth revocation request returned HTTP 200. The temporary profile is absent and the default credential is unchanged. Both storage balances retain the final ledger and reference allowance. No further release dispatch remains.
 - 2026-12-12T21:58:54+00:00 `rotate-disable` `pending` — Owner approved replacing the expiring parent under PR 2438. Preserve 96 prior provisioning and 15 probe starts. Free plan unchanged, 4.90 USD reserve retained. Verified matching active parent, bucket policy, Workers, candidate bytes, profile, GitHub gate and idle jobs. Disable the old parent reversibly.
 - 2026-12-12T21:59:20+00:00 `rotate-disable` `outcome` — Confirmed the pinned expiring parent is disabled, retains its original expiry and exact policy, and its replacement is absent.
+- 2026-12-12T21:59:25+00:00 `rotate-create` `pending` — Create one new account parent without preset expiration and with the same single role on the same dedicated APT bucket only.
