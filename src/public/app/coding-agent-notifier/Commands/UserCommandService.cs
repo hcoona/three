@@ -12,6 +12,11 @@ internal sealed class UserCommandService(
     TimeProvider timeProvider,
     ILogger<UserCommandService> logger)
 {
+    private const string CopilotHarnessHint =
+        "VS Code Copilot uses the same extension as Copilot CLI on the Agent Host. "
+        + "Check the host's Copilot home, chat.canvases.enabled and extension approval "
+        + "in a new chat. Runtime activation is not checked here.";
+
     public async Task<int> InstallAsync(
         InstallCommandOptions options,
         CancellationToken cancellationToken)
@@ -200,6 +205,7 @@ internal sealed class UserCommandService(
                 return 1;
             }
 
+            await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
             AppLog.CompletedUserInstall(
                 logger,
                 userPaths.InstallRoot,
@@ -408,6 +414,7 @@ internal sealed class UserCommandService(
                     "Copilot CLI extension",
                     copilotCliExtensionInstalled,
                     copilotCliExtensionFilePath)).AsMemory(), CancellationToken.None);
+            await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
             foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
             {
                 await Console.Out.WriteLineAsync(
@@ -512,8 +519,9 @@ internal sealed class UserCommandService(
             await Console.Out.WriteLineAsync(
                 $"Copilot CLI extension path : {copilotCliExtensionFilePath}".AsMemory(),
                 CancellationToken.None);
+            await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                "VS Code settings targets :".AsMemory(),
+                "VS Code Local settings targets :".AsMemory(),
                 CancellationToken.None);
             foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
             {
@@ -958,9 +966,9 @@ internal sealed class UserCommandService(
     {
         string details = $"{status.Target.SettingsPath} ({status.Target.DisplayName})";
         return status.Target.IsApplicable
-            ? FormatCheck("VS Code hook registration", status.IsRegistered, details)
+            ? FormatCheck("VS Code Local hook registration", status.IsRegistered, details)
             : FormatInfo(
-                "VS Code hook registration",
+                "VS Code Local hook registration",
                 $"{details} | not applicable: {status.Target.InapplicableReason}");
     }
 

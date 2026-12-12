@@ -95,6 +95,35 @@ public sealed class CopilotCliExtensionManagerTests
         Assert.Contains("Permission required", serializedEvent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task EditorElicitationReplayAfterDeliveryDoesNotRepublishThePendingRequest()
+    {
+        using TemporaryDirectory directory = new();
+        ExtensionHarnessResult result = await RunHarnessAsync(directory.Path, "editor-replay");
+
+        // The first file was consumed before the duplicate callback.
+        Assert.Equal(2, result.WorkerPaths.Distinct().Count());
+        Assert.Equal(2, result.WorkerPaths.Length);
+        JsonElement other = Assert.Single(result.ActiveEvents);
+        Assert.Equal("question-2", other.GetProperty("event_id").GetString());
+        Assert.Equal("Choose fruit", other.GetProperty("message").GetString());
+        Assert.Equal("elicitation_requested", other.GetProperty("event_type").GetString());
+    }
+
+    [Fact]
+    public async Task EditorWaitsForRootAnswerAndSuppressesChildAndRepeatedIdle()
+    {
+        using TemporaryDirectory directory = new();
+        ExtensionHarnessResult result = await RunHarnessAsync(directory.Path, "editor-answer");
+
+        Assert.Equal(2, result.ReadyCount);
+        Assert.Equal(1, result.CancelledCount);
+        JsonElement completion = Assert.Single(result.ActiveEvents);
+        Assert.Equal("idle-final", completion.GetProperty("event_id").GetString());
+        Assert.Equal("session_idle", completion.GetProperty("event_type").GetString());
+        Assert.Equal("Answer received", completion.GetProperty("summary").GetString());
+    }
+
     internal static async Task<string[]> RecoverAsync(string directory) =>
         (await RunHarnessAsync(directory, "recovery")).WorkerPaths;
 
@@ -201,7 +230,7 @@ public sealed class CopilotCliExtensionManagerTests
             }
 
             const workerPaths = [];
-            if (scenario === "recovery") {
+            if (scenario === "recovery" || scenario === "editor-replay") {
               const { default: cp } = await import("node:child_process");
               const { syncBuiltinESMExports } = await import("node:module");
               cp.spawn = (_, args) => {
@@ -230,6 +259,24 @@ public sealed class CopilotCliExtensionManagerTests
                 content: "Final root response",
               });
               emit("session.idle", "idle-1");
+            } else if (scenario === "editor-replay" || scenario === "editor-answer") {
+              emit("user.message", "user-1", { interactionId: "turn-1" });
+              const question = { requestId: "r1", message: "Choose fruit" };
+              emit("elicitation.requested", "child-question", question, "child");
+              emit("elicitation.requested", "question-1", question);
+              if (scenario === "editor-replay") {
+                fs.unlinkSync(workerPaths[0]);
+                emit("elicitation.requested", "replay", question);
+                emit("elicitation.requested", "question-2", { ...question, requestId: "r2" });
+              } else {
+                emit("elicitation.completed", "child-complete", question, "child");
+                emit("session.idle", "idle-waiting");
+                emit("elicitation.completed", "answered", { requestId: "r1" });
+                emit("assistant.message", "message-1", { content: "Answer received" });
+                emit("session.idle", "idle-child", {}, "child");
+                emit("session.idle", "idle-final");
+                emit("session.idle", "idle-repeat");
+              }
             } else if (scenario === "subagent") {
               emit("assistant.turn_start", "turn-sub", {}, "subagent-1");
               emit("assistant.message", "message-sub", {

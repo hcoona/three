@@ -2,7 +2,8 @@
 
 Receive Telegram messages when a root Copilot session finishes its current work
 or needs your attention. The tool installs a user-level integration for
-standalone GitHub Copilot CLI and for VS Code's legacy Local harness.
+VS Code's default Copilot harness and standalone GitHub Copilot CLI.
+It also registers hooks for VS Code's legacy Local harness.
 
 ## Downloads and compatibility
 
@@ -20,16 +21,17 @@ The x64 archives require an `x86-64-v2` CPU. [Microsoft's .NET 11 hardware requi
 | `osx-arm64.tar.gz`   | Apple Silicon Mac | Build only |
 | `osx-x64.tar.gz`     | Intel Mac         | Build only |
 
-Install inside WSL for sessions whose hooks run there. Each installation
-registers the integrations for the current user on that host.
+Install on the host running the session. A WSL terminal alone does not
+identify the Agent Host. For a Windows Agent Host use the Windows binary.
+For a WSL Agent Host install inside that distribution. A shared Copilot home
+needs only one installation for the editor and CLI.
 
-- **GitHub Copilot CLI:** enable extensions in the CLI and approve the installed
-  notifier extension when prompted. GitHub documents CLI extensions as
-  experimental. [Copilot CLI extension modes][cli-extensions]
-- **VS Code:** this tool registers its hook through `chat.hookFilesLocations`.
-  Select **Local** in the editor's Chat session target picker where that harness
-  remains available. The default Copilot harness uses its own hook discovery.
-  VS Code plans to remove Local in February 2027.
+- **VS Code Copilot:** use a regular chat with native extensions enabled
+  and approve the notifier when prompted. See [editor setup](#vs-code-copilot-setup).
+- **GitHub Copilot CLI:** enable experimental extensions in the CLI and
+  approve the installed extension when prompted.
+  [Copilot CLI extension modes][cli-extensions]
+- **VS Code Local:** the legacy hook uses `chat.hookFilesLocations`.
   [VS Code hook discovery][vscode-hooks] · [VS Code 1.146 release notes][vscode-146]
 
 ## What is sent to Telegram
@@ -79,6 +81,55 @@ The former VS Code Copilot Telegram Hook is a separate installation. Remove it
 and install Coding Agent Notifier as a fresh installation; settings and stored
 credentials are not migrated.
 
+### VS Code Copilot setup
+
+1. Run `user diagnose` on the Agent Host and check the reported Copilot CLI
+   extension path. VS Code and the CLI use the **same user extension** when
+   they resolve the same Copilot home. Check `COPILOT_HOME` in the host's
+   environment if it differs from your shell. Do not copy the Local hook
+   into the Copilot hooks directory or add another notifier to a workspace.
+2. In VS Code 1.150.0, check that `chat.canvases.enabled` is on and your
+   organization permits extensions. The Agent Host uses that setting for
+   native extensions, including this one. Respect administrator restrictions.
+   The installer leaves this choice and all approval decisions to you.
+3. Open a new **Copilot** chat in a trusted workspace. Check the extension
+   identity and approve `coding-agent-notifier` if you want notifications.
+   Declining launch can leave the extension unavailable for that chat.
+   Existing CLI users should review the Telegram destination before enabling
+   notifications for editor workspaces.
+4. If you want a live check, use a non-sensitive workspace and ask Copilot
+   to ask a question with `ask_user`. Leave it unanswered briefly, then
+   answer and let the root turn finish. Expect attention while waiting and
+   a separate completion. This uses your Copilot account and sends messages.
+
+`user health` checks installed artifacts and credential availability. It
+cannot confirm which extension an open chat loaded. If a chat is silent,
+check the host, selected harness, setting and approval first. Look for a
+new session log or queued event on that host. For delivery failures, make
+sure the worker can run `gopass` in the Agent Host environment. A successful
+`user test-notification` verifies the delivery path only.
+
+The [isolated comparison](docs/harness-observations.md#agent-host-comparison)
+used VS Code 1.150.0 Agent Host code and the bundled runtime on WSL.
+Windows coverage here is limited to package inspection. A real
+Windows editor session and live Telegram delivery remain unverified.
+
+### Migrating from Local
+
+Rerun `user install` on the same host with the same path overrides. Keep
+the current settings and credentials, then start a new Copilot chat.
+Upgrading updates the shared extension and retains the managed Local
+registration for existing Local conversations. It leaves unrelated settings
+and other hook registrations in place. Switching harnesses requires no
+second Telegram destination or separate Copilot command hook.
+
+VS Code [scheduled Local removal for February 2027][vscode-146]. Until
+removal is confirmed, Local remains available on compatible builds.
+`user uninstall` removes **both** managed integrations. Do not use it to
+switch harnesses. If a settings write fails during removal, the shared
+extension may already be gone. Resolve the reported settings problem and
+rerun uninstall with the same targets, or reinstall to restore service.
+
 ### Managed configuration
 
 The installer copies the executable into a user-owned data directory. It writes
@@ -93,7 +144,7 @@ sends an attention notification with the question. Root completion can send
 a summary. Subagent lifecycle events and tool-call session identifiers are
 filtered out.
 
-For GitHub Copilot CLI, the installer writes
+For the Copilot harness and CLI, the installer writes
 `extensions/coding-agent-notifier/extension.mjs` under `$COPILOT_HOME`
 when set, otherwise under `~/.copilot` on Linux or
 `%USERPROFILE%\.copilot` on Windows. The extension joins the current session,
@@ -114,18 +165,18 @@ attention requests are cancelled before delivery.
 During installation, the tool removes this project's legacy Copilot CLI hook
 entries to prevent duplicate notifications.
 
-Permission-request observation asks once for elevated extension access. If that
-access is denied, the extension falls back to normal session access: completion
-and other observable lifecycle notifications continue, but permission-request
-notifications remain unavailable.
+Permission-request observation asks for elevated extension access. When
+the SDK specifically denies that access, the extension tries to join with
+ordinary access and skips permission notifications. A host that denies the
+extension launch itself can prevent all notifications.
 
 Delivery is best-effort at-least-once. A failed event remains in the spool and is
 retried when a later Copilot CLI session loads the extension. On startup, an
 old working file triggers a recovery attempt. A per-user claim keeps other
 workers on that host from taking over while the sender is alive. Restart
 sessions after upgrading so that the extension and worker use the same
-recovery protocol. A process crash
-after Telegram accepts a message but before local cleanup can produce a
+recovery protocol. A process crash after Telegram accepts a message but
+before local cleanup can produce a
 duplicate; the implementation intentionally does not add a distributed
 idempotency protocol.
 
@@ -144,7 +195,7 @@ Use `--help` on any subcommand for its options.
 
 ## Logging and troubleshooting
 
-At runtime, the VS Code hook resolves the active workspace from the hook input
+At runtime, the Local hook resolves the active workspace from the hook input
 payload's `cwd`, independently of the installed binary location. This keeps
 `.copilot/notifications/sessions/<safe-session-id>/` protocol files scoped to
 the actual workspace after a user-level installation.

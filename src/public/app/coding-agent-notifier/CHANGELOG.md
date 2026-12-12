@@ -8,9 +8,13 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Prepare build-only Native AOT archives for Linux ARM64, Apple Silicon, and
   Intel Macs.
+- Use the same user extension for VS Code Copilot and standalone Copilot
+  CLI. Installation and diagnostics explain how to verify editor activation.
 
 ### Fixed
 
+- Suppress repeated callbacks for a pending question after its queued file
+  has been consumed, while preserving distinct questions with equal text.
 - Prevent a new Copilot session from sending an old queued notification
   again while its original worker is still delivering it.
 

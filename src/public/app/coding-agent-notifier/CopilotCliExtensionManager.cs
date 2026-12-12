@@ -398,8 +398,14 @@ internal static class CopilotCliExtensionManager
                         ? `${kind}:${requestId}`
                         : `${kind}:event:${eventId}`;
                 const deliveryKey = `attention:${session.sessionId}:${requestKey}`;
+                // A delivered file can disappear while its question is still pending.
+                // A repeated callback must not create another file for that request.
+                if (pendingHumanRequests.has(requestKey) && activeEventFiles.has(deliveryKey)) {
+                    return null;
+                }
+
                 pendingHumanRequests.set(requestKey, deliveryKey);
-                return { requestKey, deliveryKey };
+                return deliveryKey;
             }
 
             function removePendingRequest(kind, requestId) {
@@ -462,11 +468,14 @@ internal static class CopilotCliExtensionManager
                 }
 
                 cancelCompletion();
-                const { deliveryKey } = addPendingRequest(
+                const deliveryKey = addPendingRequest(
                     kind,
                     event.data.requestId,
                     event.id,
                 );
+                if (deliveryKey === null) {
+                    return;
+                }
                 publishEvent(
                     {
                         session_id: session.sessionId,
