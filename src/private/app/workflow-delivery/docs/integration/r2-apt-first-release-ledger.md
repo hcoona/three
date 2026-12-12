@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       55 |      80 |
+| Provisioning/configuration mutation attempts                   |       57 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -194,3 +194,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T03:13:30+00:00 `clock-activate-immutable-subject` `outcome` — Active Deployer readback confirmed the exact immutable subject and unchanged Worker code and inherited credentials
 - 2026-12-12T03:13:36+00:00 `clock-github-immutable-fingerprint` `pending` — Reserve updating the paired GitHub profile fingerprint after the exact subject repair
 - 2026-12-12T03:13:43+00:00 `clock-github-immutable-fingerprint` `outcome` — Verified the GitHub fingerprint matches the active diagnostic profile after the exact subject repair
+- 2026-12-12T03:13:48+00:00 `clock-diagnostic-after-subject-rebind` `pending` — Reserve the protected diagnostic upload and activation after exact subject readback
