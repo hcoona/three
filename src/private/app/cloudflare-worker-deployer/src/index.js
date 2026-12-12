@@ -5,7 +5,6 @@ const AUDIENCE = 'urn:three:cloudflare-worker-deployer';
 const MODULE = 'broker-v1.mjs';
 const PROVIDER_TIMEOUT_MS = 60_000;
 const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
-const ARTIFACT_TOKEN = /^[a-z0-9._~+/-]{1,4096}=*$/i;
 
 class DependencyUnavailable extends Error {}
 
@@ -120,7 +119,7 @@ async function readJson(fetchImpl, url, options) {
   }
 }
 
-async function approvedArtifact(fetchImpl, env, claims, bytes, artifactToken) {
+async function approvedArtifact(fetchImpl, env, claims, bytes) {
   const expected = `sha256:${await sha256Hex(bytes)}`;
   const profile = await brokerProfileFingerprint(
     env.CLOUDFLARE_ACCOUNT_ID,
@@ -130,11 +129,9 @@ async function approvedArtifact(fetchImpl, env, claims, bytes, artifactToken) {
   const artifactName = `broker-v1-${profile}.mjs`;
   const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${artifactName}&per_page=100`;
   const result = await readJson(fetchImpl, endpoint, {
-    redirect: 'error',
     headers: {
       accept: 'application/vnd.github+json',
       'user-agent': 'three-cloudflare-worker-deployer',
-      ...(artifactToken ? { authorization: `Bearer ${artifactToken}` } : {}),
     },
   });
   if (!result || !Array.isArray(result.artifacts) || !Number.isInteger(result.total_count)) {
@@ -320,25 +317,12 @@ export function createDeployer({ fetch: fetchImpl = globalThis.fetch, verifyToke
       if (body.sourceRevision !== claims.sha) {
         return denied();
       }
-      const artifactToken = request.headers.get('x-three-github-artifact-token');
-      const artifactRun = env.GITHUB_ARTIFACT_TOKEN_RUN_ID;
-      if (artifactToken !== null || artifactRun !== undefined) {
-        if (
-          artifactRun !== claims.run_id ||
-          (claims.run_attempt !== '1' && claims.run_attempt !== 1) ||
-          !artifactToken ||
-          artifactToken.length > 4096 ||
-          !ARTIFACT_TOKEN.test(artifactToken)
-        ) {
-          return denied();
-        }
-      }
       const metadata = brokerMetadata(env);
       if (!metadata) {
         return unavailable();
       }
       try {
-        if (!(await approvedArtifact(fetchImpl, env, claims, bytes, artifactToken))) {
+        if (!(await approvedArtifact(fetchImpl, env, claims, bytes))) {
           return denied();
         }
       } catch {
