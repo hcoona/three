@@ -68,6 +68,11 @@ for when a grant is needed and how it ends.
   access grants. Update Azure through the existing OIDC AzureResources
   production pipeline. Do not change repository-wide OIDC settings or add
   parallel legacy credentials. Reserve these attempts in the existing ledger.
+  Allow one protected, first-attempt OIDC-only control and transient
+  Workers Free tracing on the existing Deployer, per the
+  [first-release protocol](../src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-deployer-oidc-dependency).
+  Use the existing approval gate. Keep the Broker private and restore
+  tracing settings immediately. Remove the temporary workflow control.
 
     Revoke the previous unbound R2 parent token and issue one replacement
     limited to the same bucket. Bind only its S3 secret key to the Broker for

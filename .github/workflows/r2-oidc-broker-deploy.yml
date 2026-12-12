@@ -6,11 +6,15 @@ name: Deploy R2 OIDC Broker
         description: Select the reviewed Broker candidate
         type: choice
         default: exchange
-        options: [exchange, clock-diagnostic]
+        options: [exchange, clock-diagnostic, oidc-control]
+      oidc_control_origin_sha256:
+        description: Exact reviewed Deployer origin SHA-256 for the read-only OIDC control
+        type: string
+        default: ''
 permissions: {}
 jobs:
   prepare:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.candidate != 'oidc-control'
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -133,3 +137,69 @@ jobs:
           DEPLOYER_URL: ${{ vars.CLOUDFLARE_WORKER_DEPLOYER_URL }}
           CANDIDATE_NAME: ${{ needs.prepare.outputs.artifact-name }}
         run: mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/deploy.mjs "$RUNNER_TEMP/broker/$CANDIDATE_NAME"
+  oidc-control:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && inputs.candidate == 'oidc-control'
+    runs-on: ubuntu-26.04
+    environment: r2-oidc-broker-deploy
+    timeout-minutes: 2
+    permissions:
+      id-token: write
+    steps:
+      - name: Send one OIDC-only control to the reviewed Deployer
+        env:
+          DEPLOYER_URL: ${{ vars.CLOUDFLARE_WORKER_DEPLOYER_URL }}
+          DEPLOYER_ORIGIN_SHA256: ${{ inputs.oidc_control_origin_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import http.client
+          import json
+          import os
+          import re
+          from contextlib import closing
+          from urllib.parse import parse_qsl, urlencode, urlsplit
+
+          def lookup():
+              endpoint = urlsplit(os.environ['DEPLOYER_URL'])
+              origin = f'{endpoint.scheme}://{endpoint.netloc}'
+              expected = os.environ['DEPLOYER_ORIGIN_SHA256']
+              if (endpoint.scheme != 'https' or not endpoint.hostname or endpoint.username or endpoint.password
+                      or endpoint.path not in ('', '/') or endpoint.query or endpoint.fragment
+                      or hashlib.sha256(origin.encode()).hexdigest() != expected):
+                  raise ValueError('Unreviewed Deployer origin')
+              issuer = urlsplit(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'])
+              if issuer.scheme != 'https' or not issuer.hostname or issuer.username or issuer.password or issuer.fragment:
+                  raise ValueError('Unexpected OIDC transport')
+              query = [(k, v) for k, v in parse_qsl(issuer.query, keep_blank_values=True) if k != 'audience']
+              query.append(('audience', 'urn:three:cloudflare-worker-deployer'))
+              with closing(http.client.HTTPSConnection(issuer.netloc, timeout=15)) as connection:
+                  connection.request('GET', issuer.path + '?' + urlencode(query), headers={
+                      'Authorization': 'Bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN'],
+                  })
+                  response = connection.getresponse()
+                  if response.status != 200:
+                      raise ValueError('OIDC token acquisition failed')
+                  token = json.loads(response.read(16384))['value']
+              if not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_.-]+', token):
+                  raise ValueError('OIDC token acquisition failed')
+              with closing(http.client.HTTPSConnection(endpoint.netloc, timeout=20)) as connection:
+                  connection.request('POST', '/v1/deployments', b'{}', headers={
+                      'Authorization': 'Bearer ' + token,
+                      'Content-Type': 'application/json',
+                      'Connection': 'close',
+                  })
+                  response = connection.getresponse()
+                  ray = response.getheader('CF-Ray') or ''
+                  body = json.loads(response.read(2048))
+                  if not re.fullmatch(r'[0-9a-f]{16}-[A-Z]{3}', ray):
+                      raise ValueError('Missing trace correlation')
+                  allowed = {400: 'invalid_request', 401: 'invalid_identity', 403: 'denied', 503: 'dependency_unavailable'}
+                  if response.status not in allowed or body != {'code': allowed[response.status]}:
+                      raise ValueError('Unexpected control response')
+                  print(f'Deployer OIDC control HTTP {response.status}; Cloudflare Ray {ray}')
+
+          try:
+              lookup()
+          except Exception:
+              raise SystemExit('Deployer OIDC control did not produce a recognizable response')
+          PY
