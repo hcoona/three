@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       77 |      120 |
+| Provisioning/configuration mutation attempts                   |       79 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -220,3 +220,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T06:31:23+00:00 `trace-oidc-protected-control` `outcome` — Protected read only OIDC control 48941944640 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
 - 2026-12-12T06:47:40+00:00 `trace-oidc-recovery-control` `pending` — Reserve one guarded Deployer trace enable and one guarded restore in the dependent protected OIDC control batch
 - 2026-12-12T06:48:16+00:00 `trace-oidc-recovery-control` `outcome` — Protected read only OIDC control 48943472096 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
+- 2026-12-12T18:32:32+00:00 `clock-normal-control-20261212` `pending` — Reserve one reviewed protected clock diagnostic upload and activation under the existing Deployer profile
