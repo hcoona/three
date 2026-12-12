@@ -147,3 +147,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:55:02+00:00 `cf-apt-revoke-old-parent` `pending` — Reserve one guarded revocation of the verified old APT bucket parent
 - 2026-12-12T00:55:08+00:00 `cf-apt-revoke-old-parent` `outcome` — The verified old parent was revoked and the isolated operator independently confirmed its removal from the account token inventory
 - 2026-12-12T00:55:26+00:00 `cf-apt-create-local-parent` `pending` — Reserve one replacement APT bucket parent issuance and its possible transport replay
+- 2026-12-12T00:55:35+00:00 `cf-apt-create-local-parent` `outcome` — Issued the single replacement parent and independently verified the exact bucket only policy and its expiry
