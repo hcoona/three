@@ -210,7 +210,7 @@ operator UTC clock against an independent source with uncertainty at most
 50 milliseconds. Use a monotonic timer for round-trip measurements. Disable
 connection reuse and retries and capture UTC milliseconds just before sending
 and after reading each response. Require HTTP 200, a round trip of at most
-200 milliseconds and `before < capturedAt <= beforeReply < checkedAt`. Every
+150 milliseconds and `before < capturedAt <= beforeReply < checkedAt`. Every
 reported timestamp must fit the operator window with 50 milliseconds of
 padding. Check that the TLS response Date agrees within its one-second
 precision. Verify HTTP 404 on a different GET path and on an exchange-shaped
