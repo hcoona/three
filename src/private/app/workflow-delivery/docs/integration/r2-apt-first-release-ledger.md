@@ -223,3 +223,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:32:32+00:00 `clock-normal-control-20261212` `pending` — Reserve one reviewed protected clock diagnostic upload and activation under the existing Deployer profile
 - 2026-12-12T18:36:02+00:00 `clock-normal-control-20261212` `outcome` — Protected clock run 49010585277 returned Deployer HTTP 503 before upload. Readback confirmed the private Broker baseline and both routes closed.
 - 2026-12-12T18:53:23+00:00 `corrected-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
+- 2026-12-12T18:56:32+00:00 `corrected-auth-clock-protected` `outcome` — Protected Broker run 49012733631 succeeded and the selected Worker bytes and settings matched the reviewed receipt. Run specific authentication ended with the job.
