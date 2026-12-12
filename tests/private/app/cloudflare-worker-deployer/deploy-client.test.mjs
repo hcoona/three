@@ -54,9 +54,6 @@ globalThis.fetch = async (input, options = {}) => {
   if (scenario === 'network_loss') throw new Error('fake-runner-secret fake-oidc-token');
   if (scenario === 'outcome_unknown') return Response.json({ code: 'outcome_unknown' }, { status: 504 });
   if (scenario === 'provider_failure') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
-  if (scenario === 'artifact_failure') {
-    return Response.json({ code: 'dependency_unavailable' }, { status: 503, headers: JSON.parse(process.env.TEST_DIAGNOSTIC_HEADERS) });
-  }
   if (scenario === 'gateway_failure') return new Response('gateway error', { status: 502 });
   if (scenario === 'gateway_unavailable') return new Response('gateway error', { status: 503 });
   if (scenario === 'worker_failure') return new Response('worker error', { status: 500 });
@@ -195,33 +192,6 @@ test('deployment client reports an upstream 503 without logging the response bod
   assert.equal(result.child.status, 1);
   assert.match(result.child.stderr, /Deployer returned HTTP 503/);
   assert.equal(result.summary, '');
-  assertNoSecrets(result);
-});
-
-test('deployment client encrypts artifact lookup diagnostics before writing the public log', () => {
-  const result = runClient('artifact_failure', {
-    TEST_DIAGNOSTIC_HEADERS: JSON.stringify({
-      'x-three-artifact-failure': 'http',
-      'x-three-artifact-status': '403',
-      'x-three-artifact-rate-limited': 'true',
-    }),
-  });
-  assert.equal(result.child.status, 1);
-  assert.match(result.child.stderr, /Deployer returned HTTP 503 \[artifact diagnostic [A-Za-z0-9_-]{512}\]/);
-  assert.doesNotMatch(result.child.stderr, /GitHub artifact lookup|upstream HTTP|rate-limited/);
-  assertNoSecrets(result);
-});
-
-test('deployment client discards an unrecognized diagnostic category', () => {
-  const result = runClient('artifact_failure', {
-    TEST_DIAGNOSTIC_HEADERS: JSON.stringify({
-      'x-three-artifact-failure': oidcToken,
-      'x-three-artifact-status': oidcToken,
-      'x-three-artifact-rate-limited': runnerToken,
-    }),
-  });
-  assert.equal(result.child.status, 1);
-  assert.match(result.child.stderr, /^Deployer returned HTTP 503\n$/);
   assertNoSecrets(result);
 });
 

@@ -8,15 +8,6 @@ const REVISION = /^(?:[0-9a-f]{40}|[0-9a-f]{64})(?![\s\S])/;
 
 class DependencyUnavailable extends Error {}
 
-class ArtifactLookupFailure extends DependencyUnavailable {
-  constructor(kind, status, rateLimited = false) {
-    super('GitHub artifact lookup failed');
-    this.kind = kind;
-    this.status = status;
-    this.rateLimited = rateLimited;
-  }
-}
-
 function errorResponse(status, code, challenge) {
   const headers = { 'content-type': 'application/json' };
   if (challenge) {
@@ -25,19 +16,8 @@ function errorResponse(status, code, challenge) {
   return new Response(JSON.stringify(code ? { code } : {}), { status, headers });
 }
 
-function unavailable(error) {
-  const response = errorResponse(503, 'dependency_unavailable');
-  if (error instanceof ArtifactLookupFailure) {
-    response.headers.set('cache-control', 'no-store');
-    response.headers.set('x-three-artifact-failure', error.kind);
-    if (error.status !== undefined) {
-      response.headers.set('x-three-artifact-status', String(error.status));
-    }
-    if (error.rateLimited) {
-      response.headers.set('x-three-artifact-rate-limited', 'true');
-    }
-  }
-  return response;
+function unavailable() {
+  return errorResponse(503, 'dependency_unavailable');
 }
 
 function unknown() {
@@ -148,34 +128,14 @@ async function approvedArtifact(fetchImpl, env, claims, bytes) {
   );
   const artifactName = `broker-v1-${profile}.mjs`;
   const endpoint = `https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/actions/runs/${claims.run_id}/artifacts?name=${artifactName}&per_page=100`;
-  const signal = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
-  let response;
-  try {
-    response = await fetchImpl(endpoint, {
-      headers: {
-        accept: 'application/vnd.github+json',
-        'user-agent': 'three-cloudflare-worker-deployer',
-      },
-      signal,
-    });
-  } catch {
-    throw new ArtifactLookupFailure('transport');
-  }
-  if (!response.ok) {
-    const rateLimited =
-      response.status === 429 ||
-      (response.status === 403 &&
-        (response.headers.get('x-ratelimit-remaining') === '0' || response.headers.has('retry-after')));
-    throw new ArtifactLookupFailure('http', response.status, rateLimited);
-  }
-  let result;
-  try {
-    result = await response.json();
-  } catch (error) {
-    throw new ArtifactLookupFailure(error instanceof SyntaxError ? 'response-format' : 'transport', response.status);
-  }
+  const result = await readJson(fetchImpl, endpoint, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'three-cloudflare-worker-deployer',
+    },
+  });
   if (!result || !Array.isArray(result.artifacts) || !Number.isInteger(result.total_count)) {
-    throw new ArtifactLookupFailure('response-format', response.status);
+    throw new DependencyUnavailable();
   }
   if (result.total_count !== 1 || result.artifacts.length !== 1) {
     return false;
@@ -365,8 +325,8 @@ export function createDeployer({ fetch: fetchImpl = globalThis.fetch, verifyToke
         if (!(await approvedArtifact(fetchImpl, env, claims, bytes))) {
           return denied();
         }
-      } catch (error) {
-        return unavailable(error);
+      } catch {
+        return unavailable();
       }
       return deploy(fetchImpl, env, metadata, body.bundle, body.sourceRevision);
     },
