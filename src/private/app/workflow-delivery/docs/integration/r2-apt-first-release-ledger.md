@@ -215,3 +215,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T05:04:15+00:00 `temp-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
 - 2026-12-12T05:08:26+00:00 `temp-auth-clock-protected` `outcome` — Protected Broker run 48934192648 did not succeed. Readback confirmed the private Broker baseline and no candidate upload. Reserved attempts retained.
 - 2026-12-12T05:08:31+00:00 `temp-auth-restore-deployer` `pending` — Reserve selecting the original token free Deployer after the terminal protected attempt
+- 2026-12-12T05:08:41+00:00 `temp-auth-restore-deployer` `outcome` — Verified original token free Deployer selected, Broker routes closed and prior profile fingerprint unchanged.
