@@ -1357,6 +1357,52 @@ public sealed partial class GithubReleaseTests(TestContext context)
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
 
     [TestMethod]
+    public void BridgeBundleAdmissionIsLimitedToWindowsBuddyDryRun()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        var subject = new ReleaseSubject(Revision, "refs/heads/main", unit.Id, unit.Declaration,
+            "buddy", GithubReleaseUnit.BuddyDestination, true);
+        (GithubReleaseUnit admitted, bool official) = ReleaseUnitCatalog.AdmitGithubRelease(subject);
+        Assert.IsFalse(official);
+        Assert.IsTrue(admitted.IsPortable);
+        Assert.AreEqual("dotnet/github-release-portable-bundle-v1", admitted.Build.Definition);
+        Assert.AreEqual("win-x64", Assert.ContainsSingle(admitted.DeclaredPortableRids));
+        ReleaseFile output = admitted.PortableOutput("win-x64", Version);
+        Assert.AreEqual("portable-zip", output.Kind);
+        Assert.AreEqual($"dev-credential-bridge-{Version}-win-x64.zip", output.Name);
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.AdmitGithubRelease(subject with { DryRun = false }));
+        foreach (bool dryRun in new[] { true, false })
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.AdmitGithubRelease(subject with
+                {
+                    Channel = "official",
+                    Destination = GithubReleaseUnit.OfficialDestination,
+                    DryRun = dryRun,
+                }));
+    }
+
+    [TestMethod]
+    public void BridgeBundleRejectsUnsupportedOutputs()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        ReleaseOutput windows = Assert.ContainsSingle(unit.Build.Outputs);
+        var linux = new ReleaseOutput("linux-x64", "portable-package", "portable-tar-gz");
+        Reject([]);
+        Reject([linux]);
+        Reject([windows, linux]);
+        Reject([windows with { Kind = "portable-tar-gz" }]);
+        Reject([windows with { Role = "debug-symbols" }]);
+
+        void Reject(ReleaseOutput[] outputs) =>
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.ToGithubRelease(unit.Source with
+                {
+                    Builds = [unit.Build with { Outputs = outputs }],
+                }));
+    }
+
+    [TestMethod]
     public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
