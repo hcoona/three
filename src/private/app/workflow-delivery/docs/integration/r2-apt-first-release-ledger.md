@@ -55,7 +55,7 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       98 |      120 |
-| Probe object mutation attempts, including cleanup              |       16 |      18 |
+| Probe object mutation attempts, including cleanup              |       17 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
 | Owner-instructed Official release dispatches                   |       1 |       1 |
@@ -252,3 +252,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T21:59:43+00:00 `rotate-create` `outcome` — Readback confirmed the unique replacement is active with no expiration and exactly the dedicated bucket item role. Its predecessor remains disabled. Kept only derived S3 material for the isolated verification and binding.
 - 2026-12-12T21:59:48+00:00 `rotate-probe-put` `pending` — One conditional write under a fresh synthetic path outside repository content, under 1 KiB within retained allowance. Verify read, digest, list denial and key absence first. Two remaining attempts held for cleanup.
 - 2026-12-12T22:00:27+00:00 `rotate-probe-put` `outcome` — Verified the signed 4200 second local child and exact two actions. The qualified DEB matched on GET 200 and ListObjectsV2 returned 403 AccessDenied. Probe was absent, one conditional PUT returned 200, GET 200 matched all 40 bytes within 8.563 MiB.
+- 2026-12-12T22:00:33+00:00 `rotate-probe-delete` `pending` — Verify the single synthetic key content and delete only that key using the new parent, then verify absence. One further probe attempt remains reserved for cleanup only.
