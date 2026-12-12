@@ -1,5 +1,11 @@
 # NBGV-to-Python Domain Semantic Specification
 
+For the selected 3.0 version projection and its separate TLC configurations,
+see the [3.0 design](version-3.md). This earlier study retains the original
+single-commit abstraction, channel alternatives and compound-tag experiments.
+Its tool versions describe the study snapshot. The 3.0 design revisits the
+commit identity assumption under path filtering.
+
 This candidate specification models the normative ecosystem standards, pinned
 upstream tool behaviors, and repository consumer contracts governing a
 Nerdbank.GitVersioning (`nbgv`) integration for Python packaging. The package
@@ -21,20 +27,20 @@ commitments.
 - **Pinned upstream tool sources and local CLI observations:**
     - `Nerdbank.GitVersioning` `3.10.94`
       ([`dea9a6c17cd9bd2dab3a87f2d1f9098735c820cb`](https://github.com/dotnet/Nerdbank.GitVersioning/tree/dea9a6c17cd9bd2dab3a87f2d1f9098735c820cb),
-      pinned in [`.config/dotnet-tools.json`](../../../../../../.config/dotnet-tools.json)):
+      pinned in the [study manifest](https://github.com/hcoona/three/blob/6cd0c7baffe8e5dc220ec46b1a4d65fac4f519c4/.config/dotnet-tools.json)):
       [`VersionOracle.cs`](https://github.com/dotnet/Nerdbank.GitVersioning/blob/dea9a6c17cd9bd2dab3a87f2d1f9098735c820cb/src/NerdBank.GitVersioning/VersionOracle.cs)
       and
       [`ManagedGitContext.cs`](https://github.com/dotnet/Nerdbank.GitVersioning/blob/dea9a6c17cd9bd2dab3a87f2d1f9098735c820cb/src/NerdBank.GitVersioning/Managed/ManagedGitContext.cs);
     - `hatchling` `1.33.0`
       ([`hatchling-v1.33.0`](https://github.com/pypa/hatch/tree/hatchling-v1.33.0/backend/src/hatchling),
-      locked in [`uv.lock`](../../../../../../uv.lock)):
+      locked in the [study lockfile](https://github.com/hcoona/three/blob/6cd0c7baffe8e5dc220ec46b1a4d65fac4f519c4/uv.lock)):
       `hatchling/metadata/core.py` (`ProjectMetadata.core_raw_metadata`),
       `hatchling/builders/plugin/interface.py` (`BuilderInterface.get_build_hooks`
       and `recurse_included_files`), and `hatchling/builders/wheel.py`
       (`WheelBuilder.build_editable_detection` and `get_forced_inclusion_map`);
     - `packaging` `26.3`
       ([`26.3`](https://github.com/pypa/packaging/blob/26.3/src/packaging/version.py),
-      locked in [`uv.lock`](../../../../../../uv.lock)):
+      locked in the [study lockfile](https://github.com/hcoona/three/blob/6cd0c7baffe8e5dc220ec46b1a4d65fac4f519c4/uv.lock)):
       `packaging/version.py` (`_cmpkey` and `Version`);
     - Repository-locked `tlaplus` `v1.7.4` (`tla2tools.jar`, `TLC 2.19`, pinned in
       [`mise.toml`](../../../../../../mise.toml)) and internal Workflow Delivery
