@@ -153,3 +153,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:55:58+00:00 `probe-4be250af6401942d-replace` `pending` — Reserve 1 synthetic conditional PUT request starts
 - 2026-12-12T00:56:04+00:00 `probe-4be250af6401942d-replace` `outcome` — Observed HTTP 200
 - 2026-12-12T00:56:10+00:00 `probe-4be250af6401942d-stale` `pending` — Reserve 1 synthetic conditional PUT request starts
+- 2026-12-12T00:56:16+00:00 `probe-4be250af6401942d-stale` `outcome` — Observed HTTP 412
