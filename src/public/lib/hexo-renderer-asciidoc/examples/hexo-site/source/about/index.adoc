@@ -52,7 +52,9 @@ The package does not set `source-highlighter=html-pipeline`. The public
 renderer's controlled `safe=server` options ignore a document-level setting and
 use Asciidoctor's default output. It re-highlights recognized direct
 listing-block structures with fixed `hexo-util.highlight` options
-(`autoDetect: false`, `gutter: false`, `wrap: false`). Its internal highlighter
+(`autoDetect: false`, `gutter: false`, `stripIndent: false`, `wrap: false`).
+Listings with Hexo placeholders or inline formatting keep Asciidoctor markup.
+The internal highlighter
 recognizes the supported marker shapes for compatibility, but this API exposes
 no arbitrary highlighter configuration.
 

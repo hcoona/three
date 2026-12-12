@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
  */
 
+import { load } from 'cheerio';
 import * as entities from 'entities';
 import * as hexoUtil from 'hexo-util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,6 +53,56 @@ get <span class="string">'/hi'</span> <span class="keyword">do</span>
 </div>
 </div>`),
     );
+  });
+
+  it('keeps listing metadata, language and common indentation across highlighting', async () => {
+    const code = '    if x:\n        ok()';
+    const $ = load(
+      await renderAsciiDoc(`.Example
+[source#demo.sample,python,options="nowrap"]
+----
+${code}
+----`),
+    );
+    const listing = $('#demo.listingblock.sample');
+
+    expect(listing.children('.title').text()).toBe('Example');
+    expect(listing.find('pre.nowrap > code.highlight.python').text()).toBe(code);
+    expect(listing.find('.keyword').text()).toContain('if');
+  });
+
+  it.each([
+    ['quotes', '*value*'],
+    ['macros', 'pass:q[*value*]'],
+  ])('keeps +%s formatting and numbered callout text in the same listing', async (subs, value) => {
+    const $ = load(
+      await renderAsciiDoc(`[source,js,subs="+${subs}"]
+----
+    const x = ${value}; // <1>
+----
+<1> Explanation`),
+    );
+
+    expect($('pre > code').text()).toBe('    const x = value; // (1)');
+    expect($('code strong').text()).toBe('value');
+    expect($('code .conum')).toHaveLength(0);
+    expect($('.colist li').text().trim()).toBe('Explanation');
+  });
+
+  it('keeps a font callout as numbered text while highlighting the code', async () => {
+    const $ = load(
+      await renderAsciiDoc(`:icons: font
+
+[source,js]
+----
+const n = 42; // <1>
+----
+<1> The answer`),
+    );
+
+    expect($('code.highlight.js').text()).toBe('const n = 42; (1)');
+    expect($('code .number').first().text()).toBe('42');
+    expect($('code i, code b')).toHaveLength(0);
   });
 
   it('escapes braces after conversion and syntax highlighting', async () => {

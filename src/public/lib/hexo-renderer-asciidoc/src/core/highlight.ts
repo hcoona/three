@@ -23,15 +23,14 @@ const CHEERIO_LOAD_OPTIONS: CheerioOptions = Object.freeze({
 
 const DEFAULT_LANGUAGE = 'plaintext';
 
-interface HighlightBaseOptions {
-  autoDetect: boolean;
-  gutter: boolean;
-  wrap: boolean;
-}
+// Hexo 8 restores these comments after rendering. A lexer can wrap the slot
+// number in a span, making restoration impossible. Leave their payload opaque.
+const HEXO_PLACEHOLDER = /<!--\w+\uFFFC\d+-->/u;
 
-const BASE_HIGHLIGHT_OPTIONS: HighlightBaseOptions = Object.freeze({
+const BASE_HIGHLIGHT_OPTIONS = Object.freeze({
   autoDetect: false,
   gutter: false,
+  stripIndent: false,
   wrap: false,
 });
 
@@ -52,7 +51,8 @@ const getPreferredLanguage = (codeLanguage: string | undefined, preLanguage: str
 };
 
 /**
- * Replace Asciidoctor's placeholder highlight blocks with Hexo's static highlighter output.
+ * Highlight plain source text and numbered callouts. Leave listings with
+ * Hexo placeholders or inline markup in Asciidoctor's original wrappers.
  * Only the canonical `div.listingblock > div.content > pre > code` chain is rewritten so
  * that passthrough or unrelated `pre` elements elsewhere in the document are left untouched.
  *
@@ -76,9 +76,27 @@ export const applyStaticHighlighting = (html: string): string => {
       return;
     }
 
+    const code = $(codeElement);
+    if (codeElement.children.some((child) => child.type === 'tag')) {
+      // Flatten numbered callouts, including the icon and number pair from :icons: font.
+      const iconNumbers = code.children('i.conum[data-value] + b');
+      iconNumbers.prev().remove();
+      iconNumbers.contents().unwrap();
+      code.children('b.conum').contents().unwrap();
+    }
+
+    // Preserve other inline elements and actual comments (e.g. subs="none").
+    if (codeElement.children.some((child) => child.type !== 'text')) {
+      return;
+    }
+
+    const sourceCodeText = decodeXML(code.text());
+    if (HEXO_PLACEHOLDER.test(sourceCodeText)) {
+      return;
+    }
+
     // biome-ignore lint/complexity/useLiteralKeys: noPropertyAccessFromIndexSignature requires bracket notation for index-signature types
     const lang = getPreferredLanguage(codeElement.attribs?.['data-lang'], preElement.attribs?.['lang']);
-    const sourceCodeText = decodeXML($(codeElement).text());
     const highlightOptions = { ...BASE_HIGHLIGHT_OPTIONS, lang };
     let rendered = hexoUtil.highlight(sourceCodeText, highlightOptions);
 

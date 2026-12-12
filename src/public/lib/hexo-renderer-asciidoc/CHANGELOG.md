@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > [!NOTE]
 > Dates use the `YYYY-MM-DD` format and releases are listed from newest to oldest.
 
+## Unreleased
+
+### Fixed
+
+- Keep Hexo placeholders intact in source blocks so Hexo can restore them
+  during post rendering. Blocks with placeholders or inline markup keep
+  Asciidoctor formatting without a second highlighting pass. Hexo's own
+  template rules still apply, including its handling of `{% raw %}`.
+- Keep common indentation in highlighted source and preserve inline formatting
+  from `+quotes` and `+macros`.
+
 ## [4.0.0] - 2026-11-27
 
 > [!WARNING]
