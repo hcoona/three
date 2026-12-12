@@ -90,9 +90,14 @@ The renderer does not add renderer-specific `_config.yml` sections. Feature togg
 - Keep include fragments outside `source/` or use underscore-prefixed names
   such as `_part.adoc` that your site's `include` patterns do not select.
   [`skip_render`](https://hexo.io/docs/configuration) can publish the raw file.
-- Place a passthrough `<!-- more -->` between top-level blocks to avoid
-  splitting a section's HTML. Prefer summaries on index pages if full posts
-  would repeat heading or footnote IDs.
+- For an intentional excerpt break, place a passthrough `<!-- more -->`
+  between top-level blocks. A real marker in the rendered HTML can split
+  the post even inside a code block. To **display** the marker, write
+  `<{empty}!-- more -->` in a `[source,html,subs="+attributes"]` block.
+  This also expands other AsciiDoc attributes in that block. If you already
+  use `subs="none"`, write `&lt;!-- more --&gt;` instead.
+- Prefer summaries on index pages if full posts would repeat heading or
+  footnote IDs.
 
 ### Showing a literal raw directive
 

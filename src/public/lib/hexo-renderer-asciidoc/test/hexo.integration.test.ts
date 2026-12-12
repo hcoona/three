@@ -28,7 +28,7 @@ type HexoTestInstance = HexoContract & {
     render(
       path: string,
       data: { source: string; content: string; disableNunjucks?: boolean },
-    ): Promise<{ content: string }>;
+    ): Promise<{ content: string; excerpt: string; more: string }>;
   };
   init(): Promise<void>;
   exit(err?: unknown): Promise<void>;
@@ -131,6 +131,35 @@ const x = {{ 7 * 7 }};
     );
     expect($('pre a')).toHaveLength(0);
     expect($('a[href="https://example.org/"]').text()).toBe('Outside');
+  });
+
+  it('shows literal excerpt markers and splits only at the top-level break', async () => {
+    const source = '_posts/excerpts.adoc';
+    const content = `[source,html,subs="+attributes"]
+----
+<{empty}!-- more -->
+----
+
+[source,html,subs="none"]
+----
+&lt;!-- more --&gt;
+----
+
+++++
+<!-- more -->
+++++
+
+++++
+{% link Outside https://example.org %}
+++++`;
+    const post = await hexoInstance.post.render(path.join(hexoInstance.base_dir, source), { source, content });
+    const examples = load(post.excerpt)('pre code');
+    const more = load(post.more);
+
+    expect(examples.eq(0).text()).toBe('<!-- more -->');
+    expect(examples.eq(1).text()).toBe('<!-- more -->');
+    expect(more('pre')).toHaveLength(0);
+    expect(more('a[href="https://example.org/"]').text()).toBe('Outside');
   });
 
   it('honors per-post Nunjucks opt-out without disabling regular source highlighting', async () => {
