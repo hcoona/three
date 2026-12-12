@@ -19,14 +19,28 @@ class NbgvError(RuntimeError):
 class NbgvNotFoundError(NbgvError):
     """Raised when the nbgv CLI executable cannot be resolved."""
 
-    def __init__(self, search_paths: Sequence[str] | None = None) -> None:
+    def __init__(
+        self,
+        search_paths: Sequence[str] | None = None,
+        *,
+        context: str | None = None,
+    ) -> None:
         """Initialize the error with the paths searched."""
         self.search_paths = list(search_paths or [])
-        super().__init__(
+        message = (
             "Unable to locate the 'nbgv' CLI. Install it with "
             "'dotnet tool install -g nbgv', add it to PATH, or set "
             "'NBGV_PYTHON_COMMAND'."
         )
+        super().__init__(f"{message} {context}" if context else message)
+
+
+class NbgvDirectoryError(NbgvError):
+    """The requested process directory is unavailable."""
+
+
+class NbgvLaunchError(NbgvError):
+    """The selected executable could not be started."""
 
 
 @dataclass(slots=True)
@@ -37,17 +51,17 @@ class NbgvCommandError(NbgvError):
     returncode: int
     stdout: str | None
     stderr: str | None
+    context: str | None = None
 
     def __str__(self) -> str:  # pragma: no cover - format logic only
         """Return a string representation of the error."""
         pieces: list[str] = [
             "nbgv command failed",
             f"exit code={self.returncode}",
-            f"command={' '.join(self.command)}",
         ]
-        if self.stderr:
-            pieces.append(f"stderr={self.stderr.strip()}")
-        return "; ".join(pieces)
+        if self.context:
+            pieces.append(self.context)
+        return ". ".join(pieces)
 
 
 class NbgvJsonError(NbgvError):

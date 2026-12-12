@@ -73,9 +73,9 @@ def resolve(
     "field", ["SemVer2", "semver2", "NpmPackageVersion", "npm-package-version"]
 )
 def test_projection_reaches_all_aliases_and_template(
-    resolve: Callable[..., dict], tmp_path: Path, field: str
+    resolve: Callable[..., dict], field: str
 ) -> None:
-    """Keep the original and normalized values in the generated file."""
+    """Keep the original and normalized values in the template fields."""
     raw = "1.2.3-preview.2.gbe27895+A.B.C-D"
     data = resolve(
         raw,
@@ -85,17 +85,13 @@ def test_projection_reaches_all_aliases_and_template(
         height=2,
         metadata=["A.B", "C-D"],
         prerelease={"beta": "preview"},
-        write={
-            "file": "version.txt",
-            "template": "{version} {Version} {normalized_version}",
-        },
         **{"version-field": field},
     )
     assert data["version"] == "1.2.3b2.dev0+gbe27895.a.b.c.d"
     assert data["metadata"]["GitCommitIdShort"] == "deadbeef"
-    assert (tmp_path / "version.txt").read_text() == (
-        f"{raw} 1.2.3 {data['version']}\n"
-    )
+    assert data["template_fields"]["version"] == raw
+    assert data["template_fields"]["Version"] == "1.2.3"
+    assert data["template_fields"]["normalized_version"] == data["version"]
 
 
 @pytest.mark.parametrize(
@@ -205,7 +201,7 @@ def test_invalid_configuration_fails_even_for_final_version(
     resolve: Callable[..., dict], settings: dict
 ) -> None:
     """Reject invalid settings before applying the final version."""
-    with pytest.raises((TypeError, ValueError), match=r"prerelease|channel"):
+    with pytest.raises(RuntimeError, match=r"prerelease|channel"):
         resolve(**settings)
 
 
@@ -252,7 +248,7 @@ def test_payload_failure_does_not_write_version_file(
     output = tmp_path / "version.txt"
     output.write_text("prior")
     with pytest.raises(RuntimeError, match=diagnostic) as caught:
-        resolve(version, write={"file": output.name}, **facts)
+        resolve(version, **facts)
     assert isinstance(caught.value.__cause__, NbgvVersionNormalizationError)
     assert output.read_text() == "prior"
 

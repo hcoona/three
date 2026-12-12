@@ -7,6 +7,7 @@ import json
 import sys
 import tomllib
 import warnings
+from importlib import import_module
 from pathlib import Path
 
 
@@ -89,6 +90,27 @@ def _load_manifest(directory: Path) -> tuple[Path, dict, dict]:
     return root, document, _guard_uv_configuration(document)
 
 
+def _nbgv_coordinates(root: Path, hatch: dict, version: dict) -> dict:
+    """Use the configuration parser installed for the queried endpoint."""
+    nbgv_config = import_module("nbgv_python.config")
+    config = nbgv_config.PluginConfig.from_mapping(root, version.get("nbgv"))
+    parse_hook = getattr(nbgv_config, "parse_build_hook", None)
+    build = hatch.get("build", {})
+    if parse_hook is not None:
+        generate = parse_hook(root, build)
+    else:
+        # The base endpoint can still use the 2.x version source writer.
+        scoped_builds = [build, *build.get("targets", {}).values()]
+        if any("nbgv" in target.get("hooks", {}) for target in scoped_builds):
+            message = "The endpoint nbgv plugin cannot parse its build hook."
+            raise UnsupportedContextError(message)
+        generate = config.write
+    return {
+        "working_directory": str(config.working_directory),
+        "generated_file": str(generate.file) if generate else None,
+    }
+
+
 def inspect_configuration(directories: list[Path]) -> dict[str, object]:
     """Preflight supplied contexts without native extraction."""
     inputs = []
@@ -138,13 +160,7 @@ def inspect_project(directory: Path) -> dict[str, object]:
         message = "The Hatch version configuration must be a table."
         raise UnsupportedContextError(message)
     if version.get("source") == "nbgv":
-        from nbgv_python.config import PluginConfig  # noqa: PLC0415
-
-        config = PluginConfig.from_mapping(root, version.get("nbgv"))
-        coordinates = {
-            "working_directory": str(config.working_directory),
-            "generated_file": str(config.write.file) if config.write else None,
-        }
+        coordinates = _nbgv_coordinates(root, hatch, version)
     return {
         "directory": str(root),
         "build_requirements": requirements,

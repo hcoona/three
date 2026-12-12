@@ -69,17 +69,13 @@ class InvalidVersionRunner:
         return GitVersion.from_payload({"SimpleVersion": "not a version"})
 
 
-def test_hatch_plugin_writes_file(
+def test_hatch_plugin_query_leaves_file_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Plugin should normalise the version and write templated files."""
+    """Return the template fields without changing the project."""
     monkeypatch.setattr("nbgv_python.hatch_plugin.NbgvRunner", DummyRunner)
     config = {
         "version-field": "SimpleVersion",
-        "write": {
-            "file": "build/_version.py",
-            "template": "__version__ = '{version}'",
-        },
         "template-fields": {
             "version-tuple": {"mode": "pep440"},
         },
@@ -90,8 +86,7 @@ def test_hatch_plugin_writes_file(
 
     data = plugin.get_version_data()
 
-    written = (tmp_path / "build" / "_version.py").read_text(encoding="utf-8")
-    assert written == "__version__ = '1.2.3-beta.1'\n"
+    assert not list(tmp_path.iterdir())
     assert data["version"] == "1.2.3b1"
     assert "template_fields" in data
     fields = plugin.get_template_fields()
@@ -126,7 +121,7 @@ def test_hatch_plugin_applies_epoch(
 @pytest.mark.parametrize(
     ("runner_type", "expected_message"),
     [
-        (FailingRunner, "missing blob"),
+        (FailingRunner, "exit code=1"),
         (InvalidJsonRunner, "invalid NBGV JSON"),
         (InvalidVersionRunner, "not a valid PEP 440 version"),
     ],

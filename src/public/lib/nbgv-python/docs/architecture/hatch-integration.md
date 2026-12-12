@@ -34,11 +34,9 @@ promising compatibility with that package.
 - [Configuration](../../README.md#hatch-integration) remains under
   `[tool.hatch.version.nbgv]`. The original command override, `SemVer2` default,
   project-root default, optional epoch, and NBGV/PEP 440 tuple modes are retained.
-  [config.py](../../src/nbgv_python/config.py) also parses `write`, rejects
-  unknown keys, resolves relative project and output paths against the Hatch
-  root, and accepts absolute paths. The original `null` defaults mean Python
-  `None`; TOML consumers omit those keys. The top-level numeric epoch and the
-  tuple's optional boolean epoch switch are distinct settings.
+  The explicit file hook has a separate global configuration. See
+  [the build lifecycle contract](../design/version-3.md#c-hatch-build-lifecycle)
+  for activation, migration and path rules.
 - [GitVersion](overview.md#data-contracts) preserves the CLI metadata view.
   The plugin obtains both aliases and original names via
   `as_dict(include_raw=True)`. The selected raw value remains template
@@ -65,54 +63,30 @@ promising compatibility with that package.
   options preserve the existing configuration and tests. Singleton tuples
   keep the trailing comma; booleans render as Python literals, as recorded
   in the 2.0.0 changelog.
-- [File writing](../../README.md#writing-version-files) is already implemented
-  in [writer.py](../../src/nbgv_python/writer.py). It applies `str.format`,
-  creates parent directories, writes with the requested encoding (UTF-8 by
-  default), and appends a newline. Default Python templates prefer
-  `normalized_version`, falling back to `version`; text or extension-less
-  targets use `version`, while other suffixes need an explicit template.
-  Writing occurs inside `get_version_data()`, so version inspection may write
-  the file even without a separate build hook. Distribution inclusion remains
-  the consuming project's responsibility.
+- [File writing](../../README.md#writing-version-files) runs from the build
+  hook using the version source's evaluation. Hatchling owns archive selection
+  and metadata, with explicit inclusion of the generated file for standard
+  builds.
 
 ## Error Handling Strategy
 
-[errors.py](../../src/nbgv_python/errors.py) retains the original plan's typed
-failures: `NbgvNotFoundError` includes tool-installation/override guidance,
-`NbgvCommandError` records the command and exit status, and `NbgvJsonError`
-retains malformed output. Captured version queries retain stdout and stderr;
-forwarding inherits terminal streams, so its error need not carry captured
-stderr. `cli.main()` logs command context, propagates a non-zero CLI status,
-and returns 127 for `NbgvNotFoundError`.
-
-The missing-tool design claim is broader than the current resolver: explicit
-overrides are parsed without checking that the executable exists, and the
-`dotnet` fallback is selected without checking for an installed `nbgv` tool.
-[runner.py](../../src/nbgv_python/runner.py) wraps `CalledProcessError`, not
-every `OSError`. A missing override executable can therefore escape as an OS
-error. Whether all missing-tool paths should share `NbgvNotFoundError` remains
-unresolved; the migration neither changes error behavior nor withdraws the
-original diagnostic intent.
-
-The Hatch adapter wraps `NbgvError` from discovery, retrieval, and normalization
-as plain `RuntimeError` with the original cause. This allows Hatchling to
-reconstruct the error while retaining diagnostics, the rationale behind the
-[2.1.0 changelog entry](../../CHANGELOG.md#210---2026-11-27). Configuration
-parsing, missing selected fields, tuple construction, and writer failures have
-their own error paths; this wrapper does not promise to convert every error.
+The [command execution contract](../design/version-3.md#failure-boundaries)
+defines directory, launcher and child-process failures. The Hatch source
+reports a plain `RuntimeError` with contextual diagnostics and retains the
+original cause for direct callers.
 
 ## Testing Plan and Existing Evidence
 
 The original plan chose temporary Python CLI scripts so wrapper checks need
 not depend on a .NET installation. Existing tests retain that separation:
 
-| Concern                       | Existing evidence and limit                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Command discovery             | [test_command.py](../../tests/test_command.py) exercises string/list token parsing, environment precedence, the .NET fallback, and total lookup failure. It does not establish that every discovered executable can run.                                                                                                                                                                                                                                                                        |
-| JSON and mapping              | [test_runner.py](../../tests/test_runner.py) parses a successful stub response and checks the absolute project argument; [test_models.py](../../tests/test_models.py) checks aliases including `NuGetPackageVersion` and `SemVer2`, missing keys, and mapping iteration. The old plan's malformed-JSON parsing coverage is not present as a direct runner test.                                                                                                                                 |
-| Adapter configuration         | [test_config.py](../../tests/test_config.py) checks defaults, command/directory parsing, unknown keys, template/write settings, and invalid epochs. [test_hatch_plugin.py](../../tests/test_hatch_plugin.py) directly instantiates the plugin with synthetic runners to exercise field selection, normalization, epoch application, writing, and Hatch-compatible errors. Its invalid-JSON runner raises an already constructed `NbgvJsonError`; that is adapter evidence, not parser evidence. |
-| Version and template behavior | [test_versioning.py](../../tests/test_versioning.py), [test_templating.py](../../tests/test_templating.py), and [test_writer.py](../../tests/test_writer.py) exercise prerelease conversion/rejection, tuple modes, quote/epoch options, boolean and singleton rendering, and template defaults.                                                                                                                                                                                                |
-| Console forwarding            | [test_cli.py](../../tests/test_cli.py) calls `cli.main()` with stubs and checks exit codes and diagnostic logging. The plan's proposed `CliRunner`-style or `python -m nbgv_python.cli` invocation is not an existing subprocess-entry-point test.                                                                                                                                                                                                                                              |
+| Concern                       | Existing evidence and limit                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command discovery             | [test_command.py](../../tests/test_command.py) exercises string/list token parsing, environment precedence, the .NET fallback, and total lookup failure. It does not establish that every discovered executable can run.                                                                                                                                                                                                                                                                                  |
+| JSON and mapping              | [test_runner.py](../../tests/test_runner.py) parses a successful stub response and checks the absolute project argument; [test_models.py](../../tests/test_models.py) checks aliases including `NuGetPackageVersion` and `SemVer2`, missing keys, and mapping iteration. The old plan's malformed-JSON parsing coverage is not present as a direct runner test.                                                                                                                                           |
+| Adapter configuration         | [test_config.py](../../tests/test_config.py) checks defaults, command/directory parsing, unknown keys, template/write settings, and invalid epochs. [test_hatch_plugin.py](../../tests/test_hatch_plugin.py) directly instantiates the plugin with synthetic runners to exercise field selection, normalization, epoch application, read-only queries, and Hatch-compatible errors. Its invalid-JSON runner raises an already constructed `NbgvJsonError`; that is adapter evidence, not parser evidence. |
+| Version and template behavior | [test_versioning.py](../../tests/test_versioning.py), [test_templating.py](../../tests/test_templating.py), and [test_writer.py](../../tests/test_writer.py) exercise prerelease conversion/rejection, tuple modes, quote/epoch options, boolean and singleton rendering, and template defaults.                                                                                                                                                                                                          |
+| Console forwarding            | [test_cli.py](../../tests/test_cli.py) calls `cli.main()` with stubs and checks exit codes and diagnostic logging. The plan's proposed `CliRunner`-style or `python -m nbgv_python.cli` invocation is not an existing subprocess-entry-point test.                                                                                                                                                                                                                                                        |
 
 These sources support bounded implementation claims, not an end-to-end NBGV,
 Hatch plugin discovery, operating-system support, or publication claim. The

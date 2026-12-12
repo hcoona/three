@@ -14,7 +14,7 @@ Run these commands from `src/sample/nbgv-hatch-demo` within the repository so Ha
 
 1. Synchronize the workspace environment: `uv sync --package nbgv-hatch-demo`.
 2. Inspect the calculated version: `uv run --package nbgv-hatch-demo hatch version`.
-3. Observe the generated `src/nbgv_hatch_demo/_version.py` after running the command above.
+3. Build the demo or reinstall it in editable mode to generate `src/nbgv_hatch_demo/_version.py`. The version query leaves the file untouched.
 4. Import `nbgv_hatch_demo` to consume the dynamic version at runtime.
 5. Access `nbgv_hatch_demo.VERSION_TUPLE` or call `nbgv_hatch_demo.pep440_version("2.0.0-rc.1")` to inspect the templated helpers.
 
