@@ -6,25 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Replace the expiring R2 APT parent
-
-- **Work carrier:** [#1841](https://github.com/hcoona/three/issues/1841).
-- **Scope:** Replace the existing Broker's dedicated R2 parent once with an
-  equivalent parent without a fixed expiry under the reviewed
-  [rotation procedure](../src/private/app/r2-oidc-broker/docs/parent-rotation.md).
-- **Permitted effects:** Use local Cloudflare CLI OAuth for the existing private
-  account and bucket. Disable and retire the predecessor, issue the replacement,
-  verify scoped S3 access with one synthetic key and update only the existing
-  Broker bindings, Deployer profile and paired GitHub fingerprint. Permit one
-  protected deployment with delegated approval, rollback to the recorded
-  baseline and cleanup. Continue the existing ledger from 96/120 provisioning
-  and 15/18 probe mutations. Preserve all prior charges, USD 5 ceiling and
-  storage limits. Require one active parent at most. Stop on uncertainty.
-- **Exclusions and closure:** No paid upgrade, access expansion, source object
-  change, DNS or Azure change, extra release, bypass or temporary artifact
-  authentication. Retire after verified replacement, old token revocation,
-  cleanup and sanitized accounting, or reconciled rollback and owner stop.
-
 ### Prepare the nbgv-python 3.0 migration
 
 - **Work carrier:** [#2400](https://github.com/hcoona/three/issues/2400)
