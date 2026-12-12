@@ -27,8 +27,9 @@ and a temporary signing key. The origin checked SigV4 and write preconditions.
 The [test project](../../../../tests/private/app/apt-repository-publisher/AptRepositoryPublisher.Tests.csproj)
 also checks the production HTTPS request shape through an in-memory transport,
 interleaves competing publishers and injects ambiguous write outcomes.
-Live R2 conditional writes and the production CDN cache rules still need
-validation against the configured bucket and public hostname.
+The [first R2 release](../workflow-delivery/docs/integration/r2-apt-first-release.md#first-release-results)
+records conditional writes on synthetic objects, cache behavior at the
+sampled edge and public readback of the signed production repository.
 
 On Linux with the tools listed in the [operator guide](docs/operations.md),
 run the suite from the repository root:

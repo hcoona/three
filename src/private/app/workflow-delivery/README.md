@@ -406,7 +406,8 @@ owns the store contracts and the owner setup.
 
 The [R2 APT caller](../../../../.github/workflows/workflow-delivery-v3-r2-apt-release.yml)
 qualifies `cf-ddns-updater` for Debian 13, Ubuntu 24.04 LTS, and Ubuntu 26.04
-LTS on `amd64`. The intended Official destination is `apt.shuaizhang.cc`.
+LTS on `amd64`. The [first Official release](docs/integration/r2-apt-first-release.md#first-release-results)
+was published to `apt.shuaizhang.cc`.
 The protected publisher uses GitHub OIDC for the Azure signing-key vault and
 bucket-scoped R2 credentials. Deployment, signing-key provisioning and hosted
 verification require separate authorization. The [APT integration plan](docs/integration/r2-apt-plan.md)

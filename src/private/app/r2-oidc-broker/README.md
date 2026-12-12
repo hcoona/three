@@ -17,7 +17,9 @@ The Worker is bundled by the [Deployer workspace](../cloudflare-worker-deployer/
 It admits the configured APT publishing identity only at its configured HTTPS
 origin. It returns HTTP 503 when its production bindings are absent. Before
 activating those bindings, apply the local-signing acceptance requirements.
-The [prior first-release protocol](../workflow-delivery/docs/integration/r2-apt-first-release.md) records the hosted path.
+The [first release results](../workflow-delivery/docs/integration/r2-apt-first-release.md#first-release-results)
+record the deployed exchange, its clock checks and the protected publisher's
+first use of locally signed R2 credentials.
 
 The production profile sets `BROKER_PUBLIC_ORIGIN`, `R2_ACCOUNT_ID`,
 `R2_BUCKET`, `R2_PARENT_ACCESS_KEY_ID`, `GITHUB_REPOSITORY_ID`,

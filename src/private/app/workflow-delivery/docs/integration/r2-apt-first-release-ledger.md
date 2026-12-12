@@ -1,5 +1,10 @@
 # First R2 APT release consumption ledger
 
+The first release is complete. See the [results](r2-apt-first-release.md#first-release-results)
+and [final running ledger](https://github.com/hcoona/three/blob/7acbf4eb97eff2a299c61e35927f26be4cca9300/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release-ledger.md).
+The single Official dispatch has been consumed. The zero values below
+describe the initial state only.
+
 This is the initial, unconsumed ledger for the Broker-backed
 [first-release protocol](r2-apt-first-release.md). It grants no effects. Start
 only after the applicable Delivery Wave and reviewed protocol are accepted on
