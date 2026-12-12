@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { appendFile, readFile } from 'node:fs/promises';
 import { deploymentDenial } from './deployment-denial.mjs';
 
@@ -17,6 +18,8 @@ async function deploy() {
   const {
     ACTIONS_ID_TOKEN_REQUEST_URL,
     ACTIONS_ID_TOKEN_REQUEST_TOKEN,
+    DEPLOYER_ARTIFACT_TOKEN,
+    DEPLOYER_ORIGIN_SHA256,
     DEPLOYER_URL,
     GITHUB_SHA,
     GITHUB_STEP_SUMMARY,
@@ -44,6 +47,12 @@ async function deploy() {
   ) {
     throw new Error('Deployer URL must be an HTTPS origin');
   }
+  if (DEPLOYER_ARTIFACT_TOKEN || DEPLOYER_ORIGIN_SHA256) {
+    const digest = createHash('sha256').update(endpoint.origin).digest('hex');
+    if (!DEPLOYER_ARTIFACT_TOKEN || DEPLOYER_ORIGIN_SHA256 !== digest) {
+      throw new Error('Temporary artifact authentication requires the reviewed Deployer origin');
+    }
+  }
   const tokenUrl = new URL(ACTIONS_ID_TOKEN_REQUEST_URL);
   tokenUrl.searchParams.set('audience', audience);
   const tokenResponse = await fetch(tokenUrl, {
@@ -67,6 +76,7 @@ async function deploy() {
       signal: AbortSignal.timeout(deploymentTimeoutMs),
       headers: {
         authorization: `Bearer ${token}`,
+        ...(DEPLOYER_ARTIFACT_TOKEN ? { 'x-three-github-artifact-token': DEPLOYER_ARTIFACT_TOKEN } : {}),
         'content-type': 'application/json',
       },
       body: JSON.stringify({ sourceRevision: GITHUB_SHA, bundle: bytes.toString('base64') }),
