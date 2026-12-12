@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       96 |      120 |
+| Provisioning/configuration mutation attempts                   |       97 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -246,3 +246,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T20:49:43+00:00 `official-r2-apt-first-release-20261212` `outcome` — One official release and three fresh installations verified. Origin inventory has 8968001 bytes. Archive has 9086042 bytes plus 38159 bytes reserved for final ledger. Recovery reference reserve retained. Previous charges and the 4.90 USD cost reserve remain unchanged.
 - 2026-12-12T20:50:01+00:00 `cf-apt-oauth-cleanup` `pending` — Reserve one revocation for the isolated temporary Cloudflare operator session after release and inventory checks. Preserve the default login and all existing reservations.
 - 2026-12-12T20:51:05+00:00 `cf-apt-oauth-cleanup` `outcome` — One OAuth revocation request returned HTTP 200. The temporary profile is absent and the default credential is unchanged. Both storage balances retain the final ledger and reference allowance. No further release dispatch remains.
+- 2026-12-12T21:58:54+00:00 `rotate-disable` `pending` — Owner approved replacing the expiring parent under PR 2438. Preserve 96 prior provisioning and 15 probe starts. Free plan unchanged, 4.90 USD reserve retained. Verified matching active parent, bucket policy, Workers, candidate bytes, profile, GitHub gate and idle jobs. Disable the old parent reversibly.
