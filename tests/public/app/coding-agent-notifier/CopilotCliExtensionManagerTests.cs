@@ -95,6 +95,9 @@ public sealed class CopilotCliExtensionManagerTests
         Assert.Contains("Permission required", serializedEvent, StringComparison.Ordinal);
     }
 
+    internal static async Task RecoverAsync(string directory) =>
+        _ = await RunHarnessAsync(directory, "recovery");
+
     private static async Task<ExtensionHarnessResult> RunHarnessAsync(
         string temporaryDirectory,
         string scenario)
@@ -357,7 +360,7 @@ public sealed class CopilotCliExtensionManagerTests
                   requestId,
                 });
               }
-            } else {
+            } else if (scenario !== "recovery") {
               throw new Error(`Unknown scenario: ${scenario}`);
             }
 

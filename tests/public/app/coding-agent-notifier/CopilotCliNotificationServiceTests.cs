@@ -5,11 +5,129 @@ using Hcoona.CodingAgentNotifier.Logging;
 using Hcoona.CodingAgentNotifier.Notifications;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Hcoona.CodingAgentNotifier.Tests;
 
-public sealed class CopilotCliNotificationServiceTests
+public sealed class CopilotCliNotificationServiceTests(ITestOutputHelper output)
 {
+    [Fact]
+    public async Task StartupRecoveryRestoresAnAbandonedClaimAndDeliversIt()
+    {
+        using TemporaryDirectory directory = new();
+        string path = await CreateSpoolEventAsync(directory.Path, 3600);
+        File.Move(path, path + ".working");
+
+        await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
+
+        Assert.True(File.Exists(path));
+        Assert.False(File.Exists(path + ".working"));
+        RecordingHttpMessageHandler handler = new();
+        using HttpClient client = CreateHttpClient(handler);
+        int result = await CreateService(client).HandleSessionEventFileAsync(
+            new FileInfo(path), CancellationToken.None);
+        Assert.Equal(0, result);
+        Assert.Single(handler.Requests);
+        Assert.False(File.Exists(path));
+        Assert.False(File.Exists(path + ".working"));
+    }
+
+    private static async Task<string> CreateSpoolEventAsync(string root, int ageSeconds)
+    {
+        string spool = Directory.CreateDirectory(Path.Combine(root, "spool")).FullName;
+        string path = Path.Combine(spool, new string('a', 64) + ".json");
+        File.Move(await WriteEventAsync(spool), path);
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(-ageSeconds));
+        return path;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3600)]
+    public async Task StartupRecoverySettlesTheEventWhileAnotherWorkerIsSending(int ageSeconds)
+    {
+        using TemporaryDirectory directory = new();
+        string path = await CreateSpoolEventAsync(directory.Path, ageSeconds);
+        using PausedDelivery first = new();
+        using PausedDelivery second = new();
+        using HttpClient firstClient = CreateHttpClient(first);
+        using HttpClient secondClient = CreateHttpClient(second);
+        List<string> trace = [];
+
+        void Observe()
+        {
+            string file = (File.Exists(path), File.Exists(path + ".working")) switch
+            {
+                (true, false) => "ready",
+                (false, true) => "working",
+                (false, false) => "absent",
+                _ => "both",
+            };
+            trace.Add($"{file}-{first.InFlight + second.InFlight}");
+        }
+
+        Observe();
+        Task<int> delivery = CreateService(firstClient).HandleSessionEventFileAsync(
+            new FileInfo(path), CancellationToken.None);
+        try
+        {
+            await first.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Observe();
+            Assert.True(File.Exists(path + ".working"));
+            await CopilotCliExtensionManagerTests.RecoverAsync(directory.Path);
+            Observe();
+            Task<int> contender = CreateService(secondClient).HandleSessionEventFileAsync(
+                new FileInfo(path), CancellationToken.None);
+            try
+            {
+                await Task.WhenAny(second.Started.Task, contender)
+                    .WaitAsync(TimeSpan.FromSeconds(10));
+                Observe();
+            }
+            finally
+            {
+                second.Resume.TrySetResult();
+                Assert.Equal(0, await contender);
+            }
+
+            Observe();
+        }
+        finally
+        {
+            first.Resume.TrySetResult();
+            Assert.Equal(0, await delivery);
+        }
+
+        Observe();
+        output.WriteLine($"SpoolTrace {ageSeconds} {string.Join(' ', trace)}");
+        Assert.False(File.Exists(path));
+        Assert.False(File.Exists(path + ".working"));
+        Assert.False(File.Exists(path + ".cancelled"));
+        // TLC checks exclusivity over the whole trace, including the old-file race.
+        if (ageSeconds == 0)
+        {
+            Assert.False(second.Started.Task.IsCompleted);
+        }
+    }
+
+    private sealed class PausedDelivery : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int InFlight => Started.Task.IsCompleted && !Resume.Task.IsCompleted ? 1 : 0;
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            await Resume.Task.WaitAsync(cancellationToken);
+            return RecordingHttpMessageHandler.CreateJsonResponse(
+                HttpStatusCode.OK, """{"ok":true}""");
+        }
+    }
+
     [Fact]
     public async Task SuccessfulDeliveryDeletesTheClaimedEvent()
     {

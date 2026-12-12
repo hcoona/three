@@ -42,6 +42,9 @@ The managed VS Code installer writes a separate hook file and sets
 `chat.hookFilesLocations`. Combining that source behavior with upstream's
 discovery rules places the managed integration in the Local harness. The inputs
 analyzed below belong to that implementation and its historical observations.
+For the default Copilot harness, see the [event source comparison](harness-observations.md).
+In particular, the Local `tool_use_id` and prompt handoff assumptions below
+do not carry over to Copilot command hooks.
 
 ## Scope
 
@@ -83,7 +86,7 @@ in [`h-001-original-requirement-brief.md`](./h-001-original-requirement-brief.md
 - [`../Commands/HookCommandService.cs`](../Commands/HookCommandService.cs)
 - [`../State/WorkspaceStateStore.cs`](../State/WorkspaceStateStore.cs)
 
-## Documented Common Hook Input Fields
+## Documented Common Local Hook Input Fields
 
 The VS Code hooks documentation states that **every hook receives a JSON object on standard input** with these common fields:
 
@@ -406,7 +409,7 @@ This is the current default product direction.
 
 ## Bottom Line
 
-Based on the official docs surveyed here:
+For the legacy Local harness only:
 
 1. **Yes**, VS Code hook input already includes enough documented information to identify the current session inside hook scripts.
 2. **Yes**, the official `Stop` output contract provides a documented way to block stopping, but default notification behavior in this project must not use it for missing or invalid summaries.
