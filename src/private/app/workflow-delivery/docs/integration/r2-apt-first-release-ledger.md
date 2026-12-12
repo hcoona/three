@@ -241,3 +241,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T19:06:45+00:00 `corrected-auth-open-exchange` `pending` — Reserve making only the restored token free verified Broker exchange primary route reachable
 - 2026-12-12T19:06:57+00:00 `corrected-auth-open-exchange` `outcome` — Verified Broker exchange primary is enabled and previews remain disabled after temporary Deployer rollback.
 - 2026-12-12T19:07:03+00:00 `corrected-auth-apt-broker-origin` `pending` — Reserve the non secret APT Broker primary origin configuration after exact hosted verification
+- 2026-12-12T19:07:09+00:00 `corrected-auth-apt-broker-origin` `outcome` — Verified the publisher origin matches the approved HTTPS Broker primary after temporary code removal.
