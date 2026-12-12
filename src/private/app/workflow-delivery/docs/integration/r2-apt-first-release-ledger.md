@@ -189,3 +189,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T02:37:02+00:00 `clock-diagnostic-denial-control` `pending` — Reserve a protected diagnostic activation attempt after confirming the earlier denial uploaded no version
 - 2026-12-12T02:41:38+00:00 `clock-diagnostic-denial-control` `outcome` — Same bearer control was rejected at OIDC identity admission. Readback verified no Broker upload or activation and both routes closed. GitHub API confirms the repository uses immutable subject claims
 - 2026-12-12T03:13:02+00:00 `clock-stage-immutable-subject` `pending` — Reserve one single start upload for the exact immutable Deployer subject and preserved bound code and token
+- 2026-12-12T03:13:14+00:00 `clock-stage-immutable-subject` `outcome` — Retained the prior serving version and staged the reviewed immutable subject with pinned existing credential references
