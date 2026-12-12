@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       57 |      80 |
+| Provisioning/configuration mutation attempts                   |       63 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -196,3 +196,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T03:13:43+00:00 `clock-github-immutable-fingerprint` `outcome` — Verified the GitHub fingerprint matches the active diagnostic profile after the exact subject repair
 - 2026-12-12T03:13:48+00:00 `clock-diagnostic-after-subject-rebind` `pending` — Reserve the protected diagnostic upload and activation after exact subject readback
 - 2026-12-12T03:19:35+00:00 `clock-diagnostic-after-subject-rebind` `outcome` — Protected deployment returned HTTP 503 after the immutable subject repair. Independent readback showed no new Broker version or activation and both routes remain closed
+- 2026-12-12T03:23:35+00:00 `azure-immutable-publisher-federation` `pending` — Reserve the APT share of full OIDC Azure deployment after the temporary Sure Lab rule disappeared. The existing production Environment remains protected
