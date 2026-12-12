@@ -269,6 +269,16 @@ to the sampled invocation.
    establishes current reachability only. It cannot explain an earlier
    503 whose upstream response was never captured.
 
+The [first control dispatch][oidc-control-cancelled] was cancelled before
+the protected control job ran. Original observability settings were read
+back after restoration. Permit one replacement dispatch and one additional
+two-start accounting batch to recover from that setup failure. Require
+positive readback of trace sampling and persistence, query-string redaction,
+and no logs, Issues, Logpush, exported spans or route changes. Compare
+required behavior while allowing the API to normalize inactive settings.
+Retain the failed batch's charges. If an OIDC control step starts, no
+further dispatch is permitted under this procedure.
+
 ### Clock measurements
 
 Use only the existing Broker's primary `workers.dev` origin. Verify the
@@ -440,6 +450,7 @@ revocation invalidates derived sessions but does not undo published objects.
 [protected-oidc-failure]: https://github.com/hcoona/three/actions/runs/48934192648
 [workers-observability-pricing]: https://developers.cloudflare.com/observability/pricing/
 [workers-trace-spans]: https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/
+[oidc-control-cancelled]: https://github.com/hcoona/three/actions/runs/48941944640
 [clock-artifact-failure]: https://github.com/hcoona/three/actions/runs/48923877482
 [artifact-diagnostic-protocol]: https://github.com/hcoona/three/blob/b46050c030703e892a99b014858b5b198a43cbf0/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-protected-artifact-lookup
 [artifact-diagnostic-run]: https://github.com/hcoona/three/actions/runs/48928876989
