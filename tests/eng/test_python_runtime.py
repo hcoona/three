@@ -381,6 +381,43 @@ def _portable_runtime_jobs(workflows_dir, preparation_call, bindings):
     return prepare, jobs
 
 
+def test_portable_bundle_producer_loads_tools_only_for_declared_bundles():
+    """Only the Windows bundle consumer needs the Python and uv setup."""
+    workflows = ROOT / ".github/workflows"
+    preparation = (
+        workflows / "workflow-delivery-v3-github-release-preparation.yml"
+    )
+    jobs = yaml.safe_load(preparation.read_text())["jobs"]
+    assert (
+        jobs["prepare"]["outputs"]["bundle"]
+        == "${{ steps.plan.outputs.bundle }}"
+    )
+    windows = jobs["portable-win-x64"]
+    assert (
+        windows["with"]["bundle"]
+        == "${{ needs.prepare.outputs.bundle == 'true' }}"
+    )
+    producer = yaml.safe_load((ROOT / windows["uses"]).read_text())
+    flag = producer["on"]["workflow_call"]["inputs"]["bundle"]
+    assert flag["type"] == "boolean"
+    assert flag["default"] is False
+    job = producer["jobs"]["produce"]
+    steps = job["steps"]
+    build = next(
+        index
+        for index, step in enumerate(steps)
+        if "github-release portable-produce" in step.get("run", "")
+    )
+    for action, key, source in (
+        ("actions/setup-python", "python-version-file", ".python-version"),
+        ("astral-sh/setup-uv", "version-file", ".config/uv/uv.toml"),
+    ):
+        (setup,) = action_steps(job, action)
+        assert setup["if"] == "inputs.bundle"
+        assert setup["with"][key] == source
+        assert steps.index(setup) < build
+
+
 def _bind_portable_recovery_runtime(workflow, bindings):
     """Bind relay outputs to the runtime shared by both preparation paths."""
     recovery = workflow["jobs"]["recover"]

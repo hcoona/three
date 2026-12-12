@@ -1404,6 +1404,69 @@ public sealed partial class GithubReleaseTests(TestContext context)
     }
 
     [TestMethod]
+    public void BridgeBundleRejectsInvalidDeclarations()
+    {
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        PortableBundleQualification bundle = unit.Bundle!;
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["buddy"] }));
+        Reject(bundle with { Consumer = "unknown" });
+        Reject(bundle with { AdditionalProjects = bundle.AdditionalProjects[..2] });
+        Reject(bundle with
+        {
+            AdditionalProjects = [.. bundle.AdditionalProjects[..2], unit.EntryPoint],
+        });
+        Reject(bundle with
+        {
+            AdditionalProjects = [.. bundle.AdditionalProjects[..2],
+                "DevCredentialBridge.Core/DevCredentialBridge.Core.csproj"],
+        });
+
+        void Reject(PortableBundleQualification recipe) =>
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseUnitCatalog.ToGithubRelease(unit.Source with
+                {
+                    Builds = [unit.Build with { Qualification = recipe }],
+                }));
+    }
+
+    [TestMethod]
+    [DataRow("duplicate")]
+    [DataRow("unstaged")]
+    [DataRow("length")]
+    [DataRow("reparse")]
+    public void BridgeBundleRejectsUnexpectedZipMembers(string change)
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory("bridge-zip-");
+        try
+        {
+            string stage = root.CreateSubdirectory("stage").FullName;
+            string readme = Path.Combine(stage, "README.md");
+            File.WriteAllText(readme, "Bridge");
+            string archive = Path.Combine(root.FullName, "bridge.zip");
+            ZipFile.CreateFromDirectory(stage, archive);
+            PortableBundle.Inspect(archive, stage);
+            using (ZipArchive zip = ZipFile.Open(archive, ZipArchiveMode.Update))
+            {
+                switch (change)
+                {
+                    case "duplicate": zip.CreateEntryFromFile(readme, "README.md"); break;
+                    case "unstaged": zip.CreateEntryFromFile(readme, "extra.md"); break;
+                    case "length": File.AppendAllText(readme, "!"); break;
+                    case "reparse":
+                        zip.Entries[0].ExternalAttributes = (int)FileAttributes.ReparsePoint;
+                        break;
+                }
+            }
+            Assert.ThrowsExactly<InvalidDataException>(() => PortableBundle.Inspect(archive, stage));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
