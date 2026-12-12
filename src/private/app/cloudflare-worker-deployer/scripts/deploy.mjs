@@ -1,4 +1,5 @@
 import { appendFile, readFile } from 'node:fs/promises';
+import { deploymentDenial } from './deployment-denial.mjs';
 
 const audience = 'urn:three:cloudflare-worker-deployer';
 const deploymentTimeoutMs = 300_000;
@@ -84,7 +85,10 @@ async function deploy() {
       throw new Error('Deployer returned HTTP 503');
     }
   }
-  if ([400, 401, 403].includes(response.status)) {
+  if (response.status === 403) {
+    throw new Error(await deploymentDenial(response, url, token));
+  }
+  if ([400, 401].includes(response.status)) {
     throw new Error(`Deployer returned HTTP ${response.status}`);
   }
   if (response.status !== 200) {
