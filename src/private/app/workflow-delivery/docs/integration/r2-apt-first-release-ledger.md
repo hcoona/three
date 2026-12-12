@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       65 |      80 |
+| Provisioning/configuration mutation attempts                   |       67 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -202,3 +202,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:06:15+00:00 `artifact-diagnostic-stage` `outcome` — Verified candidate bytes and original bindings, prior version still selected
 - 2026-12-12T04:06:20+00:00 `artifact-diagnostic-select` `pending` — Reserve one guarded selection of the reviewed temporary diagnostic version
 - 2026-12-12T04:06:31+00:00 `artifact-diagnostic-select` `outcome` — Verified temporary diagnostic version selected with unchanged settings and previews closed
+- 2026-12-12T04:06:36+00:00 `artifact-diagnostic-protected` `pending` — Reserve one protected clock diagnostic attempt including the Broker upload and activation
