@@ -74,7 +74,7 @@ test('Deployer bootstrap binds the protected GitHub identity and hides account a
   assert.deepEqual(worker.env.GITHUB_REPOSITORY_ID, { type: 'text', value: '1102295886' });
   assert.deepEqual(worker.env.GITHUB_SUBJECT, {
     type: 'text',
-    value: 'repo:hcoona/three:environment:r2-oidc-broker-deploy',
+    value: 'repo:hcoona@712433/three@1102295886:environment:r2-oidc-broker-deploy',
   });
   assert.deepEqual(worker.env.GITHUB_WORKFLOW_REF, {
     type: 'text',
