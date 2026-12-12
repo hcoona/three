@@ -233,3 +233,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:58:09+00:00 `corrected-auth-exchange-fingerprint` `pending` — Reserve setting the non secret paired fingerprint for the reviewed exchange profile
 - 2026-12-12T18:58:16+00:00 `corrected-auth-exchange-fingerprint` `outcome` — Verified the paired GitHub exchange profile fingerprint while the Broker route remained closed.
 - 2026-12-12T18:58:29+00:00 `corrected-auth-exchange-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
+- 2026-12-12T19:01:28+00:00 `corrected-auth-exchange-protected` `outcome` — Protected Broker run 49013238124 succeeded and the selected Worker bytes and settings matched the reviewed receipt. Run specific authentication ended with the job.
