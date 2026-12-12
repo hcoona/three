@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       52 |      80 |
+| Provisioning/configuration mutation attempts                   |       53 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -188,3 +188,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T02:21:03+00:00 `clock-protected-diagnostic-deploy` `outcome` — The protected request returned HTTP 403. Independent readback found no recent Broker upload and the original private version stayed selected. Both route flags remain disabled
 - 2026-12-12T02:37:02+00:00 `clock-diagnostic-denial-control` `pending` — Reserve a protected diagnostic activation attempt after confirming the earlier denial uploaded no version
 - 2026-12-12T02:41:38+00:00 `clock-diagnostic-denial-control` `outcome` — Same bearer control was rejected at OIDC identity admission. Readback verified no Broker upload or activation and both routes closed. GitHub API confirms the repository uses immutable subject claims
+- 2026-12-12T03:13:02+00:00 `clock-stage-immutable-subject` `pending` — Reserve one single start upload for the exact immutable Deployer subject and preserved bound code and token
