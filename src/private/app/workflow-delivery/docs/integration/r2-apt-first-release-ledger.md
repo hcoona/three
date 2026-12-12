@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       98 |      120 |
+| Provisioning/configuration mutation attempts                   |       99 |      120 |
 | Probe object mutation attempts, including cleanup              |       17 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -254,3 +254,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:00:27+00:00 `rotate-probe-put` `outcome` — Verified the signed 4200 second local child and exact two actions. The qualified DEB matched on GET 200 and ListObjectsV2 returned 403 AccessDenied. Probe was absent, one conditional PUT returned 200, GET 200 matched all 40 bytes within 8.563 MiB.
 - 2026-12-12T22:00:33+00:00 `rotate-probe-delete` `pending` — Verify the single synthetic key content and delete only that key using the new parent, then verify absence. One further probe attempt remains reserved for cleanup only.
 - 2026-12-12T22:01:04+00:00 `rotate-probe-delete` `outcome` — Parent GET 200 matched the 40 byte probe and the only DELETE returned 204. Independent GET returned 404 NoSuchKey. Child state removed. Prior 8.563 MiB bucket and 8.722 MiB archive reservations retained.
+- 2026-12-12T22:01:10+00:00 `rotate-stage-secret` `pending` — Stage only the new S3 secret on a nonserving Broker version with the proven module bytes, verify its binding and remove the local secret.
