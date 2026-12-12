@@ -21,7 +21,7 @@ Run these commands from `src/sample/nbgv-hatch-demo` within the repository so Ha
 ## Project Layout
 
 - `pyproject.toml`: Declares Hatch build metadata and the `nbgv` version source configuration.
-- `version.json`: Defines the current Nerdbank.GitVersioning recipe (`1.2.3-dev.{height}` with inheritance).
+- `version.json`: Defines the Nerdbank.GitVersioning recipe (`1.2.3-alpha.{height}` with inheritance). Non-public builds project to `1.2.3aN.dev0+g<version-commit>` so they sort below the corresponding public `1.2.3aN`.
 - `src/nbgv_hatch_demo/_version.py`: Generated at build time using the custom template in `pyproject.toml`.
 - `src/nbgv_hatch_demo/__init__.py`: Re-exports the generated constants and provides a convenience `pep440_version()` function. Without the generated module, it falls back to installed metadata or `0.0.0`, and `pep440_version()` returns its input unchanged.
 

@@ -45,19 +45,17 @@ promising compatibility with that package.
   `version`; `normalized_version` is the packaging projection, including a
   configured epoch. Hatch's returned `version` is the normalized value.
   This distinction preserves the documented [2.0.0 compatibility change](../../CHANGELOG.md#200---2025-12-18).
-  There is an unresolved implementation qualification: `build_template_fields()`
-  merges metadata after creating these fields, so a colliding metadata key can
-  replace a generated value. Existing fixtures do not settle that collision
-  behavior. The documented raw/normalized contract is retained; no precedence
-  change is approved by this migration.
-- [versioning.py](../../src/nbgv_python/versioning.py) first tries
-  `packaging.version.Version`, then its SemVer fallback. Known prerelease
-  labels map to PEP 440 forms such as `beta.1` to `b1`. Unrecognized labels use
-  `.dev` and local metadata to retain prerelease ordering; for example the
-  existing test expects `1.2.3-gabcdef` to become `1.2.3.dev0+gabcdef`.
-  Complex unrecognized tags can raise `NbgvVersionNormalizationError` rather
-  than silently become a release. This follows the changelog's ordering
-  rationale, not a guarantee that every SemVer string is representable.
+  Generated fields take precedence over metadata aliases. The original NBGV
+  `Version` key remains available for templates that need the .NET value.
+- [projection.py](../../src/nbgv_python/projection.py) validates SemVer2-family
+  fields against the [3.0 version contract](../design/version-3.md#a-version-projection-contract).
+  It interprets configured phases, verifies the NBGV source facts and assembles
+  a PEP 440 candidate for packaging. Non-public package versions retain the
+  emitted version commit and sort below the corresponding public version.
+  [versioning.py](../../src/nbgv_python/versioning.py) exposes the strict default
+  grammar for standalone SemVer2-family string inputs. Other selectors retain
+  the existing PEP 440-first normalization pending the field compatibility
+  decision.
 - [Template fields](../../README.md#template-fields) include raw CLI metadata
   plus `version`, `normalized_version`, and a Python tuple expression.
   The default tuple uses `VersionMajor`, `VersionMinor`, `BuildNumber`, and

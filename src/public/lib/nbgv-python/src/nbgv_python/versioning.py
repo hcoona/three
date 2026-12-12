@@ -10,6 +10,7 @@ import re
 from packaging.version import InvalidVersion, Version
 
 from .errors import NbgvVersionNormalizationError
+from .projection import is_semver2_field, project_semver2
 
 _LABEL_MAP = {
     "a": "a",
@@ -35,7 +36,13 @@ _NON_ALNUM_PATTERN = re.compile(r"[^0-9a-zA-Z]")
 
 
 def normalize_version_field(value: object, *, field: str) -> str:
-    """Return a PEP 440 compliant version string for *value*."""
+    """Normalize SemVer2-family input strictly, or parse a PEP 440 value."""
+    if is_semver2_field(field):
+        return project_semver2(value, field=field)
+    return _normalize_legacy_field(value, field=field)
+
+
+def _normalize_legacy_field(value: object, *, field: str) -> str:
     candidate = str(value)
     try:
         return str(Version(candidate))

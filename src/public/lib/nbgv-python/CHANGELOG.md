@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** Use a strict SemVer2 prerelease vocabulary in Hatch and in the string helper for SemVer2-family fields. Configure replacement labels explicitly. Make bare phases opt-in and reserve zero for them when enabled.
+- **Breaking:** Derive non-public versions from NBGV's reported height and emitted version commit. They sort below their public counterpart. Migrate non-public `dev.N` recipes to a numbered prerelease phase.
+- Preserve the selected raw value in the `version` template field and expose the .NET version separately as `Version`.
+
+### Added
+
+- Opt in to `public-index` to reject non-public builds and builds carrying metadata before writing generated files.
+
 ## [2.1.0] - 2026-11-27
 
 ### Added

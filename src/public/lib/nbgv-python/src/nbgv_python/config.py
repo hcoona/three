@@ -6,17 +6,23 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .command import parse_command_tokens
+from .projection import PrereleaseProfile, is_semver2_field
 from .templating import TemplateFieldsConfig, VersionTupleConfig
 from .writer import WriteConfig
 
+if TYPE_CHECKING:
+    from .projection import Channel
+
 _ALLOWED_KEYS = {
+    "channel",
     "command",
     "epoch",
+    "prerelease",
     "template-fields",
     "version-field",
     "working-directory",
@@ -34,6 +40,8 @@ class PluginConfig:
     template_fields: TemplateFieldsConfig
     write: WriteConfig | None
     epoch: int | None
+    channel: Channel = "local"
+    prerelease: PrereleaseProfile = field(default_factory=PrereleaseProfile)
 
     @classmethod
     def from_mapping(
@@ -68,6 +76,21 @@ class PluginConfig:
             msg = "'version-field' must be a non-empty string"
             raise ValueError(msg)
         version_field = raw_field.strip()
+        channel = data.get("channel", "local")
+        if not isinstance(channel, str) or channel not in {
+            "local",
+            "public-index",
+        }:
+            msg = "'channel' must be either 'local' or 'public-index'"
+            raise ValueError(msg)
+        if "prerelease" in data and not is_semver2_field(version_field):
+            msg = "'prerelease' requires a SemVer2-family version-field"
+            raise ValueError(msg)
+        prerelease = (
+            _parse_prerelease(data["prerelease"])
+            if "prerelease" in data
+            else PrereleaseProfile()
+        )
 
         raw_directory = data.get("working-directory")
         project_root = Path(root)
@@ -93,7 +116,24 @@ class PluginConfig:
             template_fields,
             write_config,
             epoch,
+            "local" if channel == "local" else "public-index",
+            prerelease,
         )
+
+
+def _parse_prerelease(value: object) -> PrereleaseProfile:
+    if not isinstance(value, Mapping):
+        msg = "'prerelease' must be a table"
+        raise TypeError(msg)
+    if extra := value.keys() - {"alpha", "beta", "rc", "allow-implicit-zero"}:
+        msg = f"Unsupported prerelease keys: {', '.join(sorted(extra))}"
+        raise ValueError(msg)
+    return PrereleaseProfile(
+        alpha=value.get("alpha", "alpha"),
+        beta=value.get("beta", "beta"),
+        rc=value.get("rc", "rc"),
+        implicit_zero=value.get("allow-implicit-zero", False),
+    )
 
 
 def _parse_epoch(value: Any) -> int:  # noqa: ANN401

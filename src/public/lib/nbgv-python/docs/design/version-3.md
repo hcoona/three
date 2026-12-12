@@ -2,7 +2,8 @@
 
 This is the target for the [3.0 migration](https://github.com/hcoona/three/issues/2400).
 The [package README](../../README.md) and [Hatch integration](../architecture/hatch-integration.md)
-describe the shipping interface. The configuration below requires future implementation.
+describe the implementation. Work package A implements the version projection and
+configuration described below.
 The [candidate models](semantic-model.md) retain alternatives and failure cases.
 This design selects the version projection contract for A and sets integration
 boundaries for B through E. Each workstream owns the detailed compatibility

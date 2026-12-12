@@ -60,11 +60,11 @@ def build_template_fields(
         tmpl_config.version_tuple,
     )
     fields: dict[str, Any] = {
+        **version_info,
         "version": final_version,
         "normalized_version": normalized,
         "version_tuple": tuple_text,
     }
-    fields.update(version_info)
     return fields
 
 
