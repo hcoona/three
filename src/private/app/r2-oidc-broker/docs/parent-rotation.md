@@ -8,6 +8,39 @@ Keep the secret in the Broker. No renewal service or new publishing authority
 is part of this change. Require the matching [Wave](../../../../../docs/delivery-wave.md)
 on `main` before operating. The first release remains closed.
 
+## Verified replacement
+
+On 2026-12-12, [protected deployment 49031964206](https://github.com/hcoona/three/actions/runs/49031964206)
+succeeded on its first attempt from [the approved revision](https://github.com/hcoona/three/commit/3ac4651437acd6059bdd16fd9efc26bddc5f54c0).
+The selected Broker module matched the prior deployment and the local build
+at SHA-256 `78d5ed48a7362e47468450ae33336fe9254526a270211c38209bd4ddfb3fb470`.
+Only the parent access key ID and pinned secret version changed in the
+Broker profile. The existing Deployer selected the updated profile with
+the matching GitHub fingerprint. Both Workers retained their primary
+routes with version previews disabled.
+
+The operator disabled the expiring parent before creating the replacement.
+Readback confirmed the same single bucket and object role with no preset
+expiration. Before binding, a locally signed child with the two approved
+actions and a 4,200-second lifetime read the qualified trixie package with
+the expected digest. Listing returned 403. One conditional write to an
+absent synthetic key and its readback both returned 200. The parent removed
+the 40-byte object. An independent read returned 404.
+
+After deployment, the operator revoked the disabled parent. Its ID returned
+404 and the replacement remained active. An unauthenticated exchange still
+returned 401. The public trixie package still matched the qualified bytes.
+The operator removed temporary key material and retained a private metadata
+receipt. No APT release ran. The S3 checks used the replacement locally and
+did not exercise another authenticated hosted exchange or wait for expiry.
+
+The [maintenance ledger](https://github.com/hcoona/three/blob/68c47954d572f89891664a7bb04a018a36ee3be0/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release-ledger.md#running-entries)
+includes all prior charges. Cumulative reservations reached 109 of 120
+provisioning starts and 17 of 18 probe mutations. The USD 4.90 cost reserve
+remained unchanged. Actual billing was unavailable. This completes the
+[one-time maintenance authorization](https://github.com/hcoona/three/blob/3ac4651437acd6059bdd16fd9efc26bddc5f54c0/docs/delivery-wave.md#replace-the-expiring-r2-apt-parent).
+The procedure below records that operation and grants no further effects.
+
 ## Preconditions and accounting
 
 - Start with the [settled release ledger][baseline]. Continue its running branch

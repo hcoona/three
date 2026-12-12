@@ -32,8 +32,9 @@ The [local signing design](docs/adr/0002-local-apt-signing.md) governs the
 APT exchange. Its [executable refinement](docs/models/README.md#local-signing-design)
 uses the same abstract exchange and deployment boundaries as the hosted baseline.
 
-The [parent rotation procedure](docs/parent-rotation.md) covers replacement
-of the expiring APT parent within a separate maintenance authorization.
+The [parent rotation results](docs/parent-rotation.md#verified-replacement)
+record the dedicated parent without a preset expiration. It remains subject
+to revocation. The publisher still receives at most 4,200 seconds of access.
 
 ## Refinement tree
 
