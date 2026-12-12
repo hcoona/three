@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       108 |      120 |
+| Provisioning/configuration mutation attempts                   |       109 |      120 |
 | Probe object mutation attempts, including cleanup              |       17 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -264,3 +264,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:02:57+00:00 `rotate-set-fingerprint` `outcome` — Verified the repository fingerprint matches the rotated Deployer profile.
 - 2026-12-12T22:03:03+00:00 `rotate-protected` `pending` — Reserve one protected Broker dispatch and approval with the permitted provider upload and activation starts.
 - 2026-12-12T22:06:02+00:00 `rotate-protected` `outcome` — Verified protected Broker deployment receipt and selected Broker and Deployer code and bindings. Both primary routes remain enabled and previews remain disabled.
+- 2026-12-12T22:06:17+00:00 `rotate-retire` `pending` — Deployment run 49031964206 passed on attempt one. Profile, binding, no expiry policy and unchanged module verified. Anonymous exchange returned 401 and public DEB SHA256 matched. Revoke only the disabled expiring parent.
