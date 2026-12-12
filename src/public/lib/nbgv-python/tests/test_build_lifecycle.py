@@ -117,3 +117,18 @@ def test_editable_rejects_forced_copy(checkout: Path) -> None:
     with pytest.raises(RuntimeError, match="conflicting force-include"):
         next(WheelBuilder(str(checkout)).build(versions=["editable"]))
     assert not (checkout / SOURCE_FILE).exists()
+
+
+def test_wheel_rejects_forced_child_of_generated_file(checkout: Path) -> None:
+    """A wheel cannot contain a generated file and a child at the same path."""
+    (checkout / "other.txt").write_text("other file")
+    (checkout / "pyproject.toml").write_text(
+        MANIFEST
+        + """
+[tool.hatch.build.targets.wheel.force-include]
+"other.txt" = "src/demo/_version.py/child"
+"""
+    )
+    with pytest.raises(RuntimeError, match="conflicting force-include"):
+        next(WheelBuilder(str(checkout)).build())
+    assert not (checkout / SOURCE_FILE).exists()

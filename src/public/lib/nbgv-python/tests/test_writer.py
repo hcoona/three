@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from stat import S_IMODE
+from sys import platform
 from typing import TYPE_CHECKING
 
 import pytest
@@ -57,3 +59,21 @@ def test_write_version_file_unknown_suffix(tmp_path: Path) -> None:
     config = WriteConfig(file=target)
     with pytest.raises(RuntimeError, match="No default template is defined"):
         write_version_file(config, {"version": "1.2.3"})
+
+
+@pytest.mark.skipif(platform == "win32", reason="POSIX file permission bits")
+def test_atomic_refresh_preserves_file_permissions(tmp_path: Path) -> None:
+    """Preserve the mode on refresh and honor ordinary creation permissions."""
+    target = tmp_path / "VERSION.txt"
+    config = WriteConfig(file=target)
+    ordinary = tmp_path / "ordinary.txt"
+    ordinary.touch()
+    fields = {"version": "1.2.3"}
+    write_version_file(config, fields, atomic=True)
+    assert S_IMODE(target.stat().st_mode) == S_IMODE(ordinary.stat().st_mode)
+
+    target.chmod(0o640)
+    write_version_file(config, {"version": "1.2.4"}, atomic=True)
+
+    assert S_IMODE(target.stat().st_mode) == 0o640  # noqa: PLR2004
+    assert target.read_text() == "1.2.4\n"

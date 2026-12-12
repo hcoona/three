@@ -206,6 +206,7 @@ class NbgvBuildHook(BuildHookInterface):
         build_data: dict[str, Any],
     ) -> None:
         destination = Path(distribution_path)
+        generated = file.resolve()
         for mapping in (
             self.build_config.force_include,
             normalize_inclusion_map(build_data["force_include"], self.root),
@@ -218,9 +219,11 @@ class NbgvBuildHook(BuildHookInterface):
                 target = Path(
                     self.build_config.get_distribution_path(raw_destination)
                 )
-                if file.resolve().is_relative_to(
-                    source
-                ) or destination.is_relative_to(target):
+                if (
+                    generated.is_relative_to(source)
+                    or destination.is_relative_to(target)
+                    or target.is_relative_to(destination)
+                ):
                     message = "Remove the conflicting force-include."
                     raise RuntimeError(message)
 
