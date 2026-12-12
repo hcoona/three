@@ -159,3 +159,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:56:35+00:00 `probe-4be250af6401942d-write-by-hash` `pending` — Reserve 1 synthetic conditional PUT request starts
 - 2026-12-12T00:56:41+00:00 `probe-4be250af6401942d-write-by-hash` `outcome` — Observed HTTP 200
 - 2026-12-12T00:56:48+00:00 `probe-4be250af6401942d-write-pool` `pending` — Reserve 1 synthetic conditional PUT request starts
+- 2026-12-12T00:56:53+00:00 `probe-4be250af6401942d-write-pool` `outcome` — Observed HTTP 200
