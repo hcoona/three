@@ -6,6 +6,26 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Verify the Windows Entra CLI and Dev Credential Bridge account journeys
+
+- **Work carrier:** [#2349](https://github.com/hcoona/three/issues/2349) under
+  [#2344](https://github.com/hcoona/three/issues/2344), with
+  [#2346](https://github.com/hcoona/three/issues/2346) and
+  [#2348](https://github.com/hcoona/three/issues/2348).
+- **Accepted inputs and scope:** Verify the pinned Windows x64 candidate pair
+  with the bundled opt-in profile and the owner's two designated Azure Repos
+  targets. Follow the [account verification protocol](../src/public/app/dev-credential-bridge/docs/windows-buddy-account-verification.md).
+- **Permitted effects:** On the designated Windows 11 x64 host from its WSL
+  operator tooling, use only the selected work and personal identities through
+  native WAM, ordinary selected-account session updates, read-only Git requests
+  to the designated targets, and one retained shallow clone to the designated
+  vacant personal destination, including necessary parent directories.
+  Keep private inputs local and retain sanitized evidence. Interactive account
+  operations require the owner's attendance.
+- **Exclusions and closure:** No remote writes, private feeds, broad account or
+  host-state changes, modifications to the work checkout, release dispatch, or
+  live Buddy admission. Retire after the protocol disposition is recorded.
+
 ### Prepare the nbgv-python 3.0 migration
 
 - **Work carrier:** [#2400](https://github.com/hcoona/three/issues/2400)
