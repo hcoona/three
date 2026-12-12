@@ -47,6 +47,11 @@ internal static class PortableBundle
 
     internal static void Inspect(string archive, string stage)
     {
+        // Only the staged tree supplies file paths. ZIP names are lookup keys.
+        var expected = Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories)
+            .ToDictionary(path => OwnedPath.RelativeWithin(stage, path,
+                "Bundle payload escapes its root."), path => new FileInfo(path).Length,
+                StringComparer.Ordinal);
         using ZipArchive zip = ZipFile.OpenRead(archive);
         OwnedPath.RequireArchiveNames(zip.Entries.Select(entry => entry.FullName));
         foreach (ZipArchiveEntry entry in zip.Entries)
@@ -56,10 +61,11 @@ internal static class PortableBundle
                 (entry.ExternalAttributes >> 16 & 0xF000) is not (0 or 0x8000) ||
                 (entry.ExternalAttributes & (int)(FileAttributes.Directory |
                     FileAttributes.ReparsePoint)) != 0 ||
-                !File.Exists(Path.Combine(stage, name)) ||
-                new FileInfo(Path.Combine(stage, name)).Length != entry.Length)
+                !expected.Remove(name, out long size) || size != entry.Length)
                 throw new InvalidDataException("Unexpected portable bundle member: " + name);
         }
+        if (expected.Count != 0)
+            throw new InvalidDataException("Portable bundle omits staged files.");
     }
 
     internal static void RequireLayout(string root)

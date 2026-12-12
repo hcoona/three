@@ -1433,6 +1433,8 @@ public sealed partial class GithubReleaseTests(TestContext context)
     [TestMethod]
     [DataRow("duplicate")]
     [DataRow("unstaged")]
+    [DataRow("omitted")]
+    [DataRow("parent")]
     [DataRow("length")]
     [DataRow("reparse")]
     public void BridgeBundleRejectsUnexpectedZipMembers(string change)
@@ -1452,6 +1454,8 @@ public sealed partial class GithubReleaseTests(TestContext context)
                 {
                     case "duplicate": zip.CreateEntryFromFile(readme, "README.md"); break;
                     case "unstaged": zip.CreateEntryFromFile(readme, "extra.md"); break;
+                    case "omitted": zip.Entries[0].Delete(); break;
+                    case "parent": zip.CreateEntryFromFile(readme, "../README.md"); break;
                     case "length": File.AppendAllText(readme, "!"); break;
                     case "reparse":
                         zip.Entries[0].ExternalAttributes = (int)FileAttributes.ReparsePoint;
