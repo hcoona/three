@@ -91,10 +91,8 @@ chat.
 
 Before enabling the extension, check that both environments use the same
 bot and chat. Each of `TG_BOT_TOKEN` and `TG_CHAT_ID` can override its stored
-value independently. If you change destinations, stop new work and let
-pending deliveries finish with the original settings first. Check
-`<install-root>/copilot-cli-events/` for remaining `.json` and
-`.json.working` files before switching.
+value independently. See [changing destinations](#changing-telegram-destinations)
+before switching either value.
 
 1. Run `user diagnose` on the Agent Host and check the reported Copilot CLI
    extension path. VS Code and the CLI use the **same user extension** when
@@ -124,6 +122,23 @@ The [isolated comparison](docs/harness-observations.md#agent-host-comparison)
 used VS Code 1.150.0 Agent Host code and the bundled runtime on WSL.
 Windows coverage here is limited to package inspection. A real
 Windows editor session and live Telegram delivery remain unverified.
+
+### Changing Telegram destinations
+
+1. Stop starting new work. Let all active editor and CLI sessions finish
+   with the original settings. A root completion can still enter the queue
+   when a session goes idle. Closing a session early can lose its summary.
+2. Close the sessions and let delivery workers finish. Check
+   `<install-root>/copilot-cli-events/` for `.json` and `.json.working` files.
+   If any remain, keep the old destination, resolve delivery failures and
+   load the extension in a fresh session to retry. Repeat until the queue
+   stays empty with all sessions closed.
+3. Update the stored credentials as needed. Update or unset overrides in
+   the environments that launch the CLI and VS Code Agent Host. Restart
+   both from those environments so workers inherit the new values. Check
+   the effective bot and chat in both environments before resuming work.
+   Keep tokens private. Changing gopass alone leaves existing environment
+   overrides in effect.
 
 ### Migrating from Local
 
