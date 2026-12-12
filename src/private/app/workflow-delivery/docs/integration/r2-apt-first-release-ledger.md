@@ -58,10 +58,10 @@ evidence before retiring the Wave.
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
-| Owner-instructed Official release dispatches                   |       0 |       1 |
+| Owner-instructed Official release dispatches                   |       1 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
-| Retained and reserved bucket bytes                             |       0.01 | 250 MiB |
-| Retained and reserved local archive bytes                      |       0.020 | 250 MiB |
+| Retained and reserved bucket bytes                             |       128.01 | 250 MiB |
+| Retained and reserved local archive bytes                      |       128.020 | 250 MiB |
 
 The accepted Wave owns the effect scope and ceilings; this table mirrors them
 for accounting. Stop if the table and the accepted Wave differ. The
@@ -242,3 +242,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T19:06:57+00:00 `corrected-auth-open-exchange` `outcome` — Verified Broker exchange primary is enabled and previews remain disabled after temporary Deployer rollback.
 - 2026-12-12T19:07:03+00:00 `corrected-auth-apt-broker-origin` `pending` — Reserve the non secret APT Broker primary origin configuration after exact hosted verification
 - 2026-12-12T19:07:09+00:00 `corrected-auth-apt-broker-origin` `outcome` — Verified the publisher origin matches the approved HTTPS Broker primary after temporary code removal.
+- 2026-12-12T19:08:12+00:00 `official-r2-apt-first-release-20261212` `pending` — Reserve one official publish dispatch and 128 MiB each for bucket and private archive. Existing 4.90 USD reserve covers one standard Class A unit one Class B unit and two monthly storage units. Retain all prior charges.
