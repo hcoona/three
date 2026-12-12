@@ -221,3 +221,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T06:47:40+00:00 `trace-oidc-recovery-control` `pending` — Reserve one guarded Deployer trace enable and one guarded restore in the dependent protected OIDC control batch
 - 2026-12-12T06:48:16+00:00 `trace-oidc-recovery-control` `outcome` — Protected read only OIDC control 48943472096 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
 - 2026-12-12T18:32:32+00:00 `clock-normal-control-20261212` `pending` — Reserve one reviewed protected clock diagnostic upload and activation under the existing Deployer profile
+- 2026-12-12T18:36:02+00:00 `clock-normal-control-20261212` `outcome` — Protected clock run 49010585277 returned Deployer HTTP 503 before upload. Readback confirmed the private Broker baseline and both routes closed.
