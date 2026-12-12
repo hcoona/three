@@ -38,11 +38,10 @@ dispatch is one pending batch with its complete byte and cost reservation; it
 may run the native publisher once per needed suite, sequentially, with internal
 conditional reconciliation governed by the existing release contract rather
 than individual ledger pushes. A failed or ambiguous invocation stops later
-suites. Charge any possible provider issuance attempts for the publisher inside
-that batch as a provisioning reservation. A protected Broker deployment is a
+suites. Local child signing does not submit a provider mutation. Revoke and
+replace the parent as separate charged operations. A protected Broker deployment is a
 separate pending batch within the provisioning allowance. Reserve all possible
-upload, activation and transport replay attempts before submitting it. Charge
-the operator's probe issuance before submission under that same allowance.
+upload, activation and transport replay attempts before submitting it.
 These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
@@ -50,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       0 |      40 |
+| Provisioning/configuration mutation attempts                   |       0 |      80 |
 | Probe object mutation attempts, including cleanup              |       0 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
