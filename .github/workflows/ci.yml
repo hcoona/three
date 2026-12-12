@@ -1527,6 +1527,17 @@ jobs:
         with:
           global-json-file: global.json
           dotnet-version: ${{ needs.scope.outputs.dotnet_frameworks }}
+      - name: Set up Python for the bundle consumer
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Set up uv for the bundle consumer
+        if: success() && !cancelled() && steps.scope.outputs.run == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: .config/uv/uv.toml
+          enable-cache: false
       - name: Verify Windows product recipes and clean consumers
         id: tests
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
@@ -1536,13 +1547,13 @@ jobs:
             -p:RestoreLockedMode=true --filter 'TestCategory=GithubReleaseNativePreparation' `
             --report-trx --results-directory "$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE" `
             "-bl:$env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE/native-preparation.binlog" `
-            -- --minimum-expected-tests 2
+            -- --minimum-expected-tests 3
           exit $LASTEXITCODE
       - name: Check retained originals against preparation records
         if: success() && steps.scope.outputs.run == 'true'
         shell: pwsh
         run: |
-          foreach ($recipe in 'github-release-native', 'azureauth-release-native') {
+          foreach ($recipe in 'github-release-native', 'azureauth-release-native', 'bridge-release-native') {
             $dir = Join-Path $env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE $recipe
             $record = Get-Content -Raw -LiteralPath (Join-Path $dir 'preparation.json') | ConvertFrom-Json
             if (-not $record.prepared.files) { throw "No prepared originals for $recipe." }

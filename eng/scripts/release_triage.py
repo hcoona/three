@@ -38,9 +38,6 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[2]
 DESCRIPTOR = "workflow-delivery.release-unit.yml"
 NON_RELEASE_PUBLIC_DIRS = {
-    "src/public/app/dev-credential-bridge": (
-        "Public release onboarding pending; Windows bundle built locally"
-    ),
     "src/public/app/vscode-copilot-telegram-hook": (
         "Retired requirement identifiers pointing to Coding Agent Notifier"
     ),
@@ -54,6 +51,7 @@ NON_RELEASE_PUBLIC_DIRS = {
 KINDS = {
     "dotnet/github-release-assets-v1": "github-release",
     "dotnet/github-release-windows-zip-v1": "github-release",
+    "dotnet/github-release-portable-bundle-v1": "github-release",
     "dotnet/github-release-portable-aot-v1": "github-release",
     "node/browser-extension-v1": "browser-store",
     "node/npm-package-v1": "npm",

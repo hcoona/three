@@ -11,6 +11,14 @@ internal static class DotNetReleaseUnits
         return entry;
     }
 
+    internal static IEnumerable<string> Entries(ReleaseUnitDeclaration unit, ReleaseBuild build)
+    {
+        yield return Entry(unit, build);
+        if (build.Qualification is PortableBundleQualification bundle)
+            foreach (string project in bundle.AdditionalProjects)
+                yield return Entry(unit, build with { EntryPoint = project });
+    }
+
     internal static Dictionary<string, string> Associate(DotNetRevisionInputs inputs)
     {
         var projects = inputs.Nodes.Where(node => node.Project != "dirs.proj")
@@ -24,18 +32,20 @@ internal static class DotNetReleaseUnits
             RequireFile(unit.SourcePath);
             foreach (ReleaseBuild build in unit.Builds)
             {
-                string entry = Entry(unit, build);
-                if (!projects.Contains(entry))
+                foreach (string entry in Entries(unit, build))
                 {
-                    if (build.Definition.StartsWith("dotnet/", StringComparison.Ordinal))
-                        throw new InvalidDataException("Unresolved .NET release-unit entry: " +
-                            entry);
-                    continue;
+                    if (!projects.Contains(entry))
+                    {
+                        if (build.Definition.StartsWith("dotnet/", StringComparison.Ordinal))
+                            throw new InvalidDataException("Unresolved .NET release-unit entry: " +
+                                entry);
+                        continue;
+                    }
+                    RequireFile(entry);
+                    if (membership.TryGetValue(entry, out string? previous) && previous != unit.Id)
+                        throw new InvalidDataException("A native project belongs to multiple units.");
+                    membership[entry] = unit.Id;
                 }
-                RequireFile(entry);
-                if (membership.TryGetValue(entry, out string? previous) && previous != unit.Id)
-                    throw new InvalidDataException("A native project belongs to multiple units.");
-                membership[entry] = unit.Id;
             }
         }
         return membership;

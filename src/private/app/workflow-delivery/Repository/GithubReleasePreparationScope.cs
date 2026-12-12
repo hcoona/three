@@ -24,12 +24,14 @@ internal static class GithubReleasePreparationScope
         int index = 0;
         foreach (GithubReleaseUnit unit in units)
         {
-            string entry = DotNetReleaseUnits.Entry(unit.Source, unit.Build);
-            string[] rids = unit.Portable is null ? ["win-x64"] : unit.DeclaredPortableRids;
-            var builds = new DotNetEndpointFacts[rids.Length];
+            string[] rids = unit.IsPortable ? unit.DeclaredPortableRids : ["win-x64"];
+            var variants = (from entry in DotNetReleaseUnits.Entries(unit.Source, unit.Build)
+                            from rid in rids
+                            select (entry, rid)).ToArray();
+            var builds = new DotNetEndpointFacts[variants.Length];
             int first = index;
-            index += rids.Length;
-            await Parallel.ForEachAsync(Enumerable.Range(0, rids.Length), new ParallelOptions
+            index += variants.Length;
+            await Parallel.ForEachAsync(Enumerable.Range(0, variants.Length), new ParallelOptions
             {
                 CancellationToken = token,
                 MaxDegreeOfParallelism = 2,
@@ -41,10 +43,13 @@ internal static class GithubReleasePreparationScope
                     Wrapper = files.Wrapper + suffix + ".proj",
                     Request = files.Request + suffix,
                     Response = files.Response + suffix,
-                }, entryProject: entry, release: new(rids[variant], unit.Portable is null ? null :
-                    unit.ProductDirectory,
-                    UseExplicitRuntime: unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
-                    RestoreConfigFile: unit.WindowsZip is null ? null : "nuget.config"));
+                }, entryProject: variants[variant].entry, release: new(variants[variant].rid,
+                    unit.Portable is null ? null : unit.ProductDirectory,
+                    UseExplicitRuntime: unit.Build.Definition == GithubReleaseUnit.BuildDefinition ||
+                        unit.Bundle is not null,
+                    RestoreConfigFile: unit.WindowsZip is null && unit.Bundle is null
+                        ? null : "nuget.config",
+                    SelfContained: unit.Bundle is not null));
                 builds[variant] = await reader.ReadEndpointAsync(cancellation);
             });
             NbgvInputs version = new NbgvInputReader(checkout.Root).Read(inputs.Revision,
@@ -122,13 +127,13 @@ internal static class GithubReleasePreparationScope
                  in recipes)
         {
             Require(unit.Declaration, unit);
-            foreach (string path in (unit.Portable is not null
+            foreach (string path in (unit.IsPortable
                          ? PortableArchivePreparation.InputsFor(unit)
                          : GithubReleasePreparation.InputsFor(unit))
                      .Distinct(StringComparer.Ordinal))
                 Require(path, unit);
 
-            if (unit.WindowsZip is not null)
+            if (unit.WindowsZip is not null || unit.Bundle is not null)
                 Add(unit.ProductDirectory + "/CHANGELOG.md", unit.Declaration,
                     "retained-release-preparation-input", unit.Declaration);
             if (unit.Build.Definition == GithubReleaseUnit.BuildDefinition)

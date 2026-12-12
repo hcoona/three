@@ -375,7 +375,7 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
         PublicationBinding.Files(this, preparation, createRelease: true);
 
     public DestinationProfile Profile(ReleaseSubject subject) =>
-        ReleaseUnitCatalog.GithubRelease(subject.Unit) is { Portable: null, WindowsZip: null }
+        ReleaseUnitCatalog.GithubRelease(subject.Unit) is { IsPortable: false, WindowsZip: null }
             ? DefaultProfile : PortableProfile;
 
     public void ValidatePreparation(ReleasePreparationResult preparation)
@@ -385,7 +385,7 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
         ReleaseSubject subject = prepared.Subject;
         (GithubReleaseUnit unit, bool official) = ReleaseUnitCatalog.AdmitGithubRelease(subject);
         string version = prepared.Files.Length == 0 ? "" : prepared.Files[0].Version;
-        bool portable = unit.Portable is not null;
+        bool portable = unit.IsPortable;
         bool validFiles = unit.WindowsZip is { } zip
             ? ValidWindowsZipFiles(unit, zip, prepared, version)
             : portable ? ValidPortableFiles(unit, prepared, version)
@@ -394,7 +394,7 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
         string[] checks = portable ? PortableArchivePreparation.Required :
             unit.WindowsZip is null ? GithubReleasePreparation.Required :
                 GithubReleasePreparation.ZipChecks;
-        if (preparation.RecoverySource is not null && (!portable || subject.DryRun) ||
+        if (preparation.RecoverySource is not null && (unit.Portable is null || subject.DryRun) ||
             prepared.Anchor is not null || !validFiles ||
             prepared.Files.Any(file => file.Version != version) ||
             !prepared.RequiredChecks.SequenceEqual(checks) ||

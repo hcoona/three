@@ -32,9 +32,6 @@ enforces two deterministic invariants:
    `src/public/app/` and `src/public/lib/` either commits
    `workflow-delivery.release-unit.yml` or is explicitly listed in the
    non-release allowlist:
-    - `src/public/app/dev-credential-bridge` — public release onboarding pending.
-      Its Windows bundle uses the [project-local packaging script](../../src/public/app/dev-credential-bridge/docs/windows-bundle.md#build).
-      Remove this entry when a Workflow Delivery release unit is admitted.
     - `src/public/lib/Memoization.Generators` — Roslyn source-generator build
       component packed inside `Memoization`.
     - `src/public/lib/Nanopass.Generators` — Roslyn source-generator and

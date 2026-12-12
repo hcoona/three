@@ -59,8 +59,6 @@ internal static class PortableArchivePreparation
         GithubReleaseUnit unit, string rid, string checkout, string scratch, string originals,
         CancellationToken token)
     {
-        PortableAssetsQualification recipe = unit.Portable ??
-            throw new InvalidDataException("Missing portable archive recipe.");
         ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         RequireRunner(rid);
         PortableReleasePlan actual = await PlanAsync(plan.Subject, unit, checkout, scratch, token);
@@ -70,12 +68,21 @@ internal static class PortableArchivePreparation
         var qualification = new ReleaseQualification(NativeProcess.ExecuteAsync, token);
         string product = Path.Combine(checkout, unit.ProductDirectory);
         string published = Directory.CreateDirectory(Path.Combine(scratch, "publish")).FullName;
-        string stage = Directory.CreateDirectory(Path.Combine(scratch, "stage")).FullName;
+        string stage = Path.Combine(scratch, "stage");
         string archive = Path.Combine(originals, output.Name);
-        string executable = recipe.Executable + (rid == "win-x64" ? ".exe" : "");
+        string executable = unit.Executable + (rid == "win-x64" ? ".exe" : "");
         Dictionary<string, string?> environment = NativeEnvironment(plan.Subject, scratch);
         await qualification.CheckAsync("publish", async () =>
         {
+            if (unit.Bundle is { } bundle)
+            {
+                await PortableBundle.PublishAsync(bundle, plan, product, stage, originals,
+                    environment, qualification);
+                return;
+            }
+            PortableAssetsQualification recipe = unit.Portable ??
+                throw new InvalidDataException("Missing portable archive recipe.");
+            Directory.CreateDirectory(stage);
             NativeCommandResult result = await qualification.RunAsync(PublishCommand(product,
                 unit.EntryPoint, rid, published, environment));
             RequirePublishedVersion(result.Stdout, plan.InformationalVersion,
@@ -96,6 +103,8 @@ internal static class PortableArchivePreparation
         string consumer = Path.Combine(scratch, "consumer");
         await qualification.CheckAsync("contents", async () =>
         {
+            if (unit.Bundle is not null)
+                PortableBundle.Inspect(archive, stage);
             Directory.CreateDirectory(consumer);
             if (output.Kind == "portable-zip")
                 ZipFile.ExtractToDirectory(archive, consumer);
@@ -115,6 +124,14 @@ internal static class PortableArchivePreparation
         });
         await qualification.CheckAsync("clean-consumer", async () =>
         {
+            if (unit.Bundle is not null)
+            {
+                await PortableBundle.ConsumeAsync(checkout, product, scratch, consumer,
+                    environment, qualification);
+                await OwnedFile.VerifyAsync(archive, facts.Size, facts.Sha256,
+                    "Portable original changed after clean consumption.", token);
+                return;
+            }
             string program = Path.Combine(consumer, executable);
             if (!OperatingSystem.IsWindows() &&
                 !File.GetUnixFileMode(program).HasFlag(UnixFileMode.UserExecute))
@@ -125,7 +142,7 @@ internal static class PortableArchivePreparation
             NativeCommandResult result = await NativeProcess.ExecuteAsync(new(program, consumer,
                 [], 30, permitted, InheritEnvironment: false, CloseStandardInput: true), token);
             if (result.Termination != NativeTermination.Exited ||
-                result.ExitCode != recipe.SmokeExitCode || result.Error is not null)
+                result.ExitCode != unit.Portable!.SmokeExitCode || result.Error is not null)
                 throw new InvalidDataException(
                     "Extracted portable program did not pass its smoke run.");
             await OwnedFile.VerifyAsync(archive, facts.Size, facts.Sha256,
@@ -165,6 +182,11 @@ internal static class PortableArchivePreparation
 
     internal static string[] InputsFor(GithubReleaseUnit unit)
     {
+        if (unit.Bundle is { } bundle)
+            return ["global.json", ".config/dotnet-tools.json", unit.Declaration,
+                unit.ProductDirectory + "/version.json", unit.ProductDirectory + "/" +
+                bundle.PackagingScript, unit.ProductDirectory + "/" + PortableBundle.Probe,
+                .. DotNetReleaseUnits.Entries(unit.Source, unit.Build), .. bundle.RepositoryInputs];
         PortableAssetsQualification recipe = unit.Portable ??
             throw new InvalidDataException("Missing portable archive recipe.");
         return ["global.json", ".config/dotnet-tools.json", unit.Declaration,

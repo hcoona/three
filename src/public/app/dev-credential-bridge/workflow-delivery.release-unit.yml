@@ -1,0 +1,29 @@
+schema: workflow-delivery/v3/release-unit
+release-unit: dev-credential-bridge
+channels: [buddy-dry-run]
+builds:
+  - id: bundle
+    definition: dotnet/github-release-portable-bundle-v1
+    entry-point: DevCredentialBridge/DevCredentialBridge.csproj
+    outputs:
+      - { id: win-x64, role: portable-package, kind: portable-zip }
+    qualification:
+      asset-prefix: dev-credential-bridge
+      additional-projects:
+        - CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj
+        - DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj
+        - DevCredentialBridge.Run/DevCredentialBridge.Run.csproj
+      packaging-script: packaging/windows/package.ps1
+      consumer: dev-credential-bridge-v1
+      repository-inputs:
+        - COPYING
+        - COPYING.LESSER
+        - LICENSES/LGPL-3.0-linking-exception.txt
+        - src/public/app/dev-credential-bridge/packaging/windows/LICENSE.APACHE.txt
+        - src/public/app/dev-credential-bridge/docs/windows-bundle.md
+        - src/public/app/dev-credential-bridge/python/dev_credential_bridge_keyring.py
+        - src/public/app/dev-credential-bridge/python/pyproject.toml
+        - pyproject.toml
+        - uv.lock
+        - .python-version
+        - .config/uv/uv.toml

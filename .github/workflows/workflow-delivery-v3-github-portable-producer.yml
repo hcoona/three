@@ -2,6 +2,9 @@ name: Workflow Delivery v3 GitHub Portable Producer
 'on':
   workflow_call:
     inputs:
+      bundle:
+        type: boolean
+        default: false
       runner:
         type: string
         required: true
@@ -90,6 +93,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "DOTNET_EXECUTABLE=$dotnet" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
           Split-Path -Parent $dotnet | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
+      - name: Set up Python for the bundle consumer
+        if: inputs.bundle
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Set up uv for the bundle consumer
+        if: inputs.bundle
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: .config/uv/uv.toml
+          enable-cache: false
       - name: Build and qualify the native archive
         env:
           DESTINATION: ${{ inputs.destination }}

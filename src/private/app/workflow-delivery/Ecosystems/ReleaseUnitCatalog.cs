@@ -45,19 +45,21 @@ internal sealed record RubyReleaseUnit(string Id, string Declaration, string Pre
 internal sealed record GithubReleaseUnit(string Id, string Declaration, string ProductDirectory,
     string EntryPoint, string AssetPrefix, string Executable, string Editor,
     ReleaseUnitDeclaration Source, PortableAssetsQualification? Portable = null,
-    WindowsProductZipRecipe? WindowsZip = null)
+    WindowsProductZipRecipe? WindowsZip = null, PortableBundleQualification? Bundle = null)
 {
     internal const string BuddyDestination = "github-release-prerelease";
     internal const string OfficialDestination = "github-release";
     internal const string BuildDefinition = "dotnet/github-release-assets-v1";
     internal const string WindowsZipDefinition = "dotnet/github-release-windows-zip-v1";
+    internal const string BundleDefinition = "dotnet/github-release-portable-bundle-v1";
+    internal bool IsPortable => Portable is not null || Bundle is not null;
     internal const string PortableDefinition = "dotnet/github-release-portable-aot-v1";
 
     internal static readonly string[] PortableRids =
         ["linux-x64", "linux-arm64", "win-x64", "osx-x64", "osx-arm64"];
 
     internal static bool IsDefinition(string definition) =>
-        definition is BuildDefinition or WindowsZipDefinition or PortableDefinition;
+        definition is BuildDefinition or WindowsZipDefinition or PortableDefinition or BundleDefinition;
 
     internal static bool HasWindowsAssetsRoster(ReleaseBuild build) =>
         build.Definition == BuildDefinition &&
@@ -72,7 +74,7 @@ internal sealed record GithubReleaseUnit(string Id, string Declaration, string P
 
     internal string[] RepositoryInputs =>
         Build.Qualification is WindowsZipQualification zip ?
-            zip.RepositoryInputs : [];
+            zip.RepositoryInputs : Bundle?.RepositoryInputs ?? [];
 
     internal WindowsAssetsRecipe Native => new(AssetPrefix, Executable, Editor);
     internal string Asset(string kind, string version) => Native.Asset(kind, version);
@@ -374,11 +376,8 @@ internal static class ReleaseUnitCatalog
                 !decl.Builds.Any(candidate =>
                     candidate.Definition == R2AptPreparation.Definition)))
             throw new InvalidDataException("Unsupported GitHub Release build set.");
-        if (build is
-            {
-                Definition: GithubReleaseUnit.PortableDefinition,
-                Qualification: PortableAssetsQualification portable
-            })
+        if (build.Definition is GithubReleaseUnit.PortableDefinition or
+            GithubReleaseUnit.BundleDefinition)
         {
             if (!build.EntryPoint.EndsWith(".csproj", StringComparison.Ordinal) ||
                 build.Outputs.Length == 0 ||
@@ -387,8 +386,21 @@ internal static class ReleaseUnitCatalog
                     output.Role != "portable-package" ||
                     output.Kind != GithubReleaseUnit.PortableKind(output.Id)))
                 throw new InvalidDataException("Unsupported portable GitHub Release roster.");
+            if (build.Definition == GithubReleaseUnit.PortableDefinition &&
+                build.Qualification is PortableAssetsQualification portable)
+                return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
+                    build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);
+            if (build.Definition != GithubReleaseUnit.BundleDefinition ||
+                build.Qualification is not PortableBundleQualification bundle ||
+                bundle.Consumer != "dev-credential-bridge-v1" ||
+                decl.EffectiveChannels is not ["buddy-dry-run"] ||
+                build.Outputs is not [{ Id: "win-x64" }] ||
+                bundle.AdditionalProjects.Length != 3 ||
+                bundle.AdditionalProjects.Append(build.EntryPoint)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4)
+                throw new InvalidDataException("Unsupported portable bundle.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
-                build.EntryPoint, portable.AssetPrefix, portable.Executable, "", decl, portable);
+                build.EntryPoint, bundle.AssetPrefix, "", "", decl, Bundle: bundle);
         }
         if (build.Qualification is WindowsZipQualification zip &&
             build.Definition == GithubReleaseUnit.WindowsZipDefinition)

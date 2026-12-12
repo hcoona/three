@@ -36,6 +36,7 @@ CALLER_DEFINITIONS = {
         "dotnet/github-release-assets-v1",
         "dotnet/github-release-portable-aot-v1",
         "dotnet/github-release-windows-zip-v1",
+        "dotnet/github-release-portable-bundle-v1",
     ),
     "npm": ("node/npm-package-v1",),
     "nuget": ("dotnet/nuget-package-v1",),
