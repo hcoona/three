@@ -203,3 +203,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:06:20+00:00 `artifact-diagnostic-select` `pending` — Reserve one guarded selection of the reviewed temporary diagnostic version
 - 2026-12-12T04:06:31+00:00 `artifact-diagnostic-select` `outcome` — Verified temporary diagnostic version selected with unchanged settings and previews closed
 - 2026-12-12T04:06:36+00:00 `artifact-diagnostic-protected` `pending` — Reserve one protected clock diagnostic attempt including the Broker upload and activation
+- 2026-12-12T04:08:59+00:00 `artifact-diagnostic-protected` `outcome` — Protected run 48928876989 reached GitHub artifact lookup and reported upstream HTTP 403 with a rate-limit signal. Readback confirmed no Broker upload or activation and both Broker routes remained closed.
