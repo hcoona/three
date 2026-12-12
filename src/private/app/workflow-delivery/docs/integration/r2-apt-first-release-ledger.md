@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       64 |      80 |
+| Provisioning/configuration mutation attempts                   |       65 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -200,3 +200,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T03:36:08+00:00 `azure-immutable-publisher-federation` `outcome` — Production pipeline 773 succeeded after owner-delegated approval. Azure readback confirmed the exact immutable GitHub environment subject, unchanged issuer and audience, and two secret-scoped read grants.
 - 2026-12-12T04:06:04+00:00 `artifact-diagnostic-stage` `pending` — Reserve one guarded staging upload with verified original bytes and inherited secret references
 - 2026-12-12T04:06:15+00:00 `artifact-diagnostic-stage` `outcome` — Verified candidate bytes and original bindings, prior version still selected
+- 2026-12-12T04:06:20+00:00 `artifact-diagnostic-select` `pending` — Reserve one guarded selection of the reviewed temporary diagnostic version
