@@ -68,12 +68,6 @@ for when a grant is needed and how it ends.
   access grants. Update Azure through the existing OIDC AzureResources
   production pipeline. Do not change repository-wide OIDC settings or add
   parallel legacy credentials. Reserve these attempts in the existing ledger.
-  Permit a temporary existing Deployer code revision and one protected clock
-  deployment attempt to diagnose GitHub artifact lookup failures under the
-  [first-release protocol](../src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-protected-artifact-lookup).
-  Preserve the lookup and trust policy. Restore the prior Deployer revision
-  after collecting the outcome. Account for staging, selection, Broker
-  deployment attempts and restoration within the existing ceilings.
 
     Revoke the previous unbound R2 parent token and issue one replacement
     limited to the same bucket. Bind only its S3 secret key to the Broker for
