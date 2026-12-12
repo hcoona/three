@@ -42,6 +42,11 @@ suites. Local child signing does not submit a provider mutation. Revoke and
 replace the parent as separate charged operations. A protected Broker deployment is a
 separate pending batch within the provisioning allowance. Reserve all possible
 upload, activation and transport replay attempts before submitting it.
+For each protected deployment using the temporary job-scoped artifact lookup,
+reserve the Deployer version staging and selection in that same batch. They
+are dependent effects performed while the job is held for approval. Record
+distinct start claims and settle or reconcile all dependent effects before
+starting a separate batch.
 These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
@@ -49,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       68 |      80 |
+| Provisioning/configuration mutation attempts                   |       68 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -206,3 +211,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:08:59+00:00 `artifact-diagnostic-protected` `outcome` — Protected run 48928876989 reached GitHub artifact lookup and reported upstream HTTP 403 with a rate-limit signal. Readback confirmed no Broker upload or activation and both Broker routes remained closed.
 - 2026-12-12T04:09:04+00:00 `artifact-diagnostic-restore` `pending` — Reserve restoring the previously selected Deployer version after the protected diagnostic
 - 2026-12-12T04:09:16+00:00 `artifact-diagnostic-restore` `outcome` — Verified original Deployer selection, unchanged version and settings, and closed previews. Deleted the one-use local decryption key.
+- 2026-12-12T05:04:05+00:00 `owner-provisioning-ceiling-increase` — Adopt the owner-approved 120-attempt ceiling and dependent temporary deployment accounting. Retain all 68 existing charges and all other limits.
