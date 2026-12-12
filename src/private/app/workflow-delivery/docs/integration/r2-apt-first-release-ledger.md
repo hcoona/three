@@ -55,7 +55,7 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       98 |      120 |
-| Probe object mutation attempts, including cleanup              |       15 |      18 |
+| Probe object mutation attempts, including cleanup              |       16 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
 | Owner-instructed Official release dispatches                   |       1 |       1 |
@@ -250,3 +250,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T21:59:20+00:00 `rotate-disable` `outcome` — Confirmed the pinned expiring parent is disabled, retains its original expiry and exact policy, and its replacement is absent.
 - 2026-12-12T21:59:25+00:00 `rotate-create` `pending` — Create one new account parent without preset expiration and with the same single role on the same dedicated APT bucket only.
 - 2026-12-12T21:59:43+00:00 `rotate-create` `outcome` — Readback confirmed the unique replacement is active with no expiration and exactly the dedicated bucket item role. Its predecessor remains disabled. Kept only derived S3 material for the isolated verification and binding.
+- 2026-12-12T21:59:48+00:00 `rotate-probe-put` `pending` — One conditional write under a fresh synthetic path outside repository content, under 1 KiB within retained allowance. Verify read, digest, list denial and key absence first. Two remaining attempts held for cleanup.
