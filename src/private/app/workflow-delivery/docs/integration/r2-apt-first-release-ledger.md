@@ -149,3 +149,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:55:26+00:00 `cf-apt-create-local-parent` `pending` — Reserve one replacement APT bucket parent issuance and its possible transport replay
 - 2026-12-12T00:55:35+00:00 `cf-apt-create-local-parent` `outcome` — Issued the single replacement parent and independently verified the exact bucket only policy and its expiry
 - 2026-12-12T00:55:46+00:00 `probe-4be250af6401942d-create-race` `pending` — Reserve 2 synthetic conditional PUT request starts
+- 2026-12-12T00:55:52+00:00 `probe-4be250af6401942d-create-race` `outcome` — Observed HTTP 412 and 200
