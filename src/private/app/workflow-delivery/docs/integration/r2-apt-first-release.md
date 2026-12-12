@@ -229,6 +229,46 @@ The [temporary protected-run procedure](https://github.com/hcoona/three/blob/9f4
 has ended. The original token-free Deployer and its matching profile were restored. The workflow no longer sends the job token to the Deployer. The existing 120-attempt ceiling
 and the running ledger continue to govern the remaining release work.
 
+### Diagnose the Deployer OIDC dependency
+
+The [most recent protected deployment][protected-oidc-failure] returned
+Deployer HTTP 503 while its Worker invocation had one external subrequest
+and no Broker version upload was observed. Use one protected control to
+observe GitHub OIDC signing-key retrieval directly. Its result applies
+to the sampled invocation.
+
+1. Confirm the original token-free Deployer is selected, the Broker primary
+   route and both Workers' previews are closed, and the existing Deployer
+   has no trace or log exports. Record the settings and selection. Verify
+   [Workers Free observability pricing][workers-observability-pricing]
+   and reserve enable and restore together as one dependent two-start
+   batch, with distinct atomic claims. The restore stays available if the
+   enable result is ambiguous. Retain both reservations on failure.
+2. Dispatch the reviewed `oidc-control` candidate from `main`, pinned to
+   the SHA-256 of the existing Deployer HTTPS origin. Require ordinary
+   protected approval after confirming the run identity, first attempt,
+   source and that preparation and deployment cannot execute. Enable
+   [Worker traces][workers-trace-spans] on that Deployer only with query
+   string redaction and logs, Issues, and external destinations disabled.
+   Leave Logpush off. Keep the capture window under five
+   minutes. If the control cannot finish in time, cancel it and restore
+   the prior settings.
+3. The job obtains its usual OIDC issuer token and submits one empty JSON
+   object to the fixed deployment endpoint without following redirects.
+   It does not receive or send an artifact GitHub token. An admitted request
+   is rejected as malformed before artifact lookup or provider mutation.
+   Record only the application status and Cloudflare Ray identifier from
+   the job. Match the operator-only trace by Ray, Worker and time. Cloudflare
+   retains sampled spans according to its Free retention period. Archive
+   only the matching signing-key fetch status and coarse timing or failure
+   evidence.
+4. Restore the original tracing settings immediately after the request or
+   on abandonment, verify the exact Worker selections and closed Broker
+   routes, remove the temporary workflow control from `main` and retire
+   the spent Wave authority. A successful control
+   establishes current reachability only. It cannot explain an earlier
+   503 whose upstream response was never captured.
+
 ### Clock measurements
 
 Use only the existing Broker's primary `workers.dev` origin. Verify the
@@ -397,6 +437,9 @@ revocation invalidates derived sessions but does not undo published objects.
 [deployer-profile]: ../../../cloudflare-worker-deployer/README.md#deployment-configuration
 [local-adr]: ../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md
 [github-subject]: https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
+[protected-oidc-failure]: https://github.com/hcoona/three/actions/runs/48934192648
+[workers-observability-pricing]: https://developers.cloudflare.com/observability/pricing/
+[workers-trace-spans]: https://developers.cloudflare.com/workers/observability/traces/spans-and-attributes/
 [clock-artifact-failure]: https://github.com/hcoona/three/actions/runs/48923877482
 [artifact-diagnostic-protocol]: https://github.com/hcoona/three/blob/b46050c030703e892a99b014858b5b198a43cbf0/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-protected-artifact-lookup
 [artifact-diagnostic-run]: https://github.com/hcoona/three/actions/runs/48928876989
