@@ -216,7 +216,7 @@ Preserve its URL, credential-free request, deadline, digest checks, and all
 OIDC and target constraints.
 
 1. Confirm the Broker still serves the recorded private baseline with its
-   primary route and previews closed. Capture the selected Deployer version
+   primary route and both Workers' previews closed. Capture the selected Deployer version
    and bytes, binding inventory, profile fingerprint, compatibility settings
    and account and Worker identity. Confirm the running ledger has capacity
    for staging, selection, one protected attempt and restoring the Deployer.
@@ -239,8 +239,9 @@ OIDC and target constraints.
    response headers. Keep the existing JSON error and omit provider bodies,
    credentials and raw headers. The deploy client seals the allowlisted
    diagnostic with a temporary public key before writing to the public job
-   log. Hold the matching private key locally and delete it after decrypting
-   the result. Retain only the bounded observations and deployment outcome.
+   log. Hold the matching private key locally and delete it on every terminal
+   outcome, after decrypting any result. Retain only the bounded observations
+   and deployment outcome.
    Treat 429, or 403 with a zero remaining quota or a
    retry hint, as a rate-limit signal for this request. A bare 403 does not
    exclude [secondary limits][github-rest-rate-limits]. A successful
