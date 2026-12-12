@@ -5,10 +5,13 @@ The [package README](../../README.md) and [Hatch integration](../architecture/ha
 describe the implementation. Work package A implements the version projection and
 configuration described below.
 The [candidate models](semantic-model.md) retain alternatives and failure cases.
-This design selects the version projection contract for A and sets integration
-boundaries for B through E. Each workstream owns the detailed compatibility
-decisions within its boundary. Record declined changes and their consequences
-on the corresponding issue.
+This design selects [A's projection](#a-version-projection-contract),
+[C's Hatch lifecycle](#c-hatch-build-lifecycle) and
+[D's command execution](#d-command-execution). It sets the
+[integration boundaries](#integration-boundaries-for-the-remaining-workstreams)
+for B and E.
+The [local checks](#local-design-checks-for-c-and-d) distinguish the 2.x
+baseline and the candidate models from the proposed 3.0 behavior.
 
 ## One path to the package version
 
@@ -16,8 +19,10 @@ A package author needs the wheel, sdist and generated Python version to agree.
 An API caller investigating a build also needs the original NBGV payload.
 Keep these journeys separate at the normalization boundary.
 
-1. The runner executes NBGV once per evaluation. NBGV owns Git history,
-   path filtering, height and field values. Keep raw JSON, aliases, the full
+1. The runner executes NBGV once per source evaluation. A trusted
+   [unpacked sdist](#where-the-version-and-file-come-from) bypasses this
+   source path entirely. NBGV owns Git history, path filtering, height
+   and field values. Keep raw JSON, aliases, the full
    checkout `GitCommitId` and `PublicRelease` available through the existing
    mapping. Forwarding and raw retrieval do not apply Python package policy.
 2. Resolve the checked-in Hatch settings and select the raw field. Validate
@@ -198,23 +203,6 @@ without changing release eligibility.
   Derive PEP 440 tuples from packaging, including epoch display options
   ([#2397](https://github.com/hcoona/three/issues/2397)). Test the values
   imported from generated modules.
-- **C, Hatch lifecycle.** Keep metadata evaluation independent of artifact
-  generation. Target read-only queries and an explicit build hook for file
-  generation. Direct and Git-free sdist builds must agree on version and
-  included files. Respect Hatchling's root `PKG-INFO` boundary even inside an
-  unrelated repository. Avoid shadowing editable source with a site copy.
-  [#2398](https://github.com/hcoona/three/issues/2398) owns legacy `write`
-  migration, artifact inclusion and reinstall guidance. Coordinate configuration
-  and the [passive reader](../../../../../private/app/workflow-delivery/Native/Python/passive.py)
-  in the same change. Preserve current file generation until that migration.
-- **D, command execution.** Resolve explicit configuration, environment and
-  automatic discovery in that order. Separate the executable's resolution
-  base, subprocess directory and absolute project argument. An external
-  target may supply a different SDK or tool manifest. Keep caller-relative
-  behavior until [#2399](https://github.com/hcoona/three/issues/2399) settles
-  the trust boundary and migration for target-relative execution. Verify
-  tool identity as well as successful output. Retain explicit forwarding
-  directory semantics and distinguish missing, unusable and failed tools.
 - **E, integration.** [#2041](https://github.com/hcoona/three/issues/2041)
   exercises the installed candidate through Hatch and the console entry
   point, including a wheel rebuilt from the sdist. Check import origin,
@@ -270,3 +258,435 @@ shortcut above. Exercise the actual CLI and installed Hatch plugin separately
 for string parsing, field presence, configuration defaults and file behavior.
 The finite checks do not establish Python conformance, general Git semantics,
 arbitrary text parsing, all possible metadata or successful publication.
+
+## C. Hatch build lifecycle
+
+[#2398](https://github.com/hcoona/three/issues/2398) moves file generation
+to an explicit [build hook](https://hatch.pypa.io/latest/plugins/build-hook/reference/).
+Keep the `nbgv` version source and register the `nbgv` build hook through
+`hatch_register_build_hook` on the same Hatch entry point. Keep Hatchling a
+build dependency of consumers. The standalone Python API and console script
+must still work without Hatchling. Use Hatchling 1.33.0 as the initial
+compatibility baseline for the hook. Check the cached source and archive
+behavior below before claiming support for other backend versions.
+
+### Opting into one file
+
+This is the destination for the demo's `write` table. Retain its custom
+`template` alongside `file` when migrating. Omitting the template here
+selects the default Python module.
+
+```toml
+[tool.hatch.version]
+source = "nbgv"
+
+[tool.hatch.build.hooks.nbgv]
+file = "src/nbgv_hatch_demo/_version.py"
+```
+
+- Keep `dynamic = ["version"]`, command, projection and `template-fields`
+  settings where they are. The global build hook owns `file` (required),
+  `template` and `encoding` (UTF-8 by default). Preserve the
+  [writer defaults](../../README.md#writing-version-files) and final newline.
+  B supplies the selected raw value, canonical value and tuple.
+- With no hook, versioning alone is valid. There is no generation, cleanup
+  or inclusion guarantee. A pre-existing file can still be selected by the
+  user's own build rules. Registration alone cannot activate a hook.
+  Disabling hooks bypasses generation even when configured. A disabled hook
+  cannot report its own absence.
+- Reject the presence of `[tool.hatch.version.nbgv.write]` on source
+  evaluation, including an empty table or both spellings together. Point to
+  the new table before launching NBGV. An automatic alias would leave projects
+  with no registered hook silently shipping an old or missing module.
+- Require the global declaration for both wheel and sdist. At hook
+  initialization reject missing or blank `file`, invalid options, a static or
+  different version source, legacy `write` or any target-specific `nbgv`
+  override. This keeps both archives on one file declaration. Use the
+  original project declaration to check dynamic versioning, since Hatchling
+  can already have filled the field. Plain queries need no hook settings.
+  A target on which Hatchling never calls the plugin cannot enforce these
+  checks.
+- Reserve a literal project-relative output under the Hatch root, independent
+  of `working-directory`. Reject absolute paths, parent traversal, symlink
+  escapes, non-file destinations and collisions with root `PKG-INFO`,
+  `pyproject.toml` or `hatch.toml`. Keep other build inputs separate from
+  this dedicated, untracked output. Move external outputs into
+  the package tree or use the existing explicit Python writer separately.
+  Project configuration and templates are trusted build inputs.
+
+### Where the version and file come from
+
+Select the tree by the regular file `<Hatch root>/PKG-INFO`. This matches
+[Hatchling's dynamic metadata resolution][hatch-core]. Neither a local
+`.git` check nor a search for an ancestor repository distinguishes a
+monorepo member from an sdist unpacked under someone else's checkout.
+
+| Operation                              | Source tree without root `PKG-INFO`                                           | Unpacked sdist with root `PKG-INFO`                       |
+| -------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Plain version or metadata query        | Evaluate A/B through D. Leave absent and existing files untouched.            | Use the archived version without discovery or generation. |
+| Wheel or editable metadata preparation | Same read-only evaluation. The backend writes its requested metadata.         | Use archived metadata even if the file is missing.        |
+| Standard wheel                         | Refresh the file and include it at its wheel path.                            | Require and include the archived file unchanged.          |
+| Standard sdist                         | Refresh the file, preserve its source path and let Hatchling emit `PKG-INFO`. | Repacking is unsupported. The enabled hook rejects it.    |
+| Editable wheel                         | Refresh the working-tree file and expose it through the source path.          | Require the existing file and expose the unpacked source. |
+
+File actions in the table require the enabled hook. For a source build,
+[Hatchling validates metadata before initializing hooks][hatch-builder].
+Keep the evaluation that supplied `metadata.version` on that builder's
+[version source instance][hatch-source]. In `initialize`, use its template
+fields only if the canonical version matches the builder's version. Fail on
+missing or inconsistent state. Scope that result to the builder and start
+a fresh evaluation for a new build request. A second invocation during
+generation could change the checkout ID without changing the projected
+version. Never recover from disk, a global cache or a second CLI call.
+The hook's `version` argument is the build mode
+(`standard` or `editable`).
+
+Validate the path, inclusion rules and rendering before replacing the output.
+Create missing parents on a source build only. Replace the complete encoded
+file atomically, clean up any owned temporary file on error and propagate a
+build failure. No fallback to previous bytes. Leave a successful write in
+place even if packaging subsequently fails. Initialization also runs in
+hooks-only mode. Clean and finalize do not refresh or delete the file.
+Use separate trees for concurrent builds with different inputs. Atomic
+replacement alone cannot keep a second build from changing what gets packed.
+
+On the archive path, Hatchling can bypass the version source entirely.
+[Direct version queries][hatch-query] can still call it. In that case use
+[Hatchling's core metadata reader][hatch-spec] and packaging to return the
+canonical version alone. Do not reapply an epoch or invent template fields,
+commit or public-release facts. Reject malformed metadata without falling
+back to Git. The active wheel hook must fail if the configured file is
+absent or unreadable even when the version source never ran. Build a new
+sdist from source. [Hatchling writes its own metadata][hatch-sdist] and
+can also include the existing `PKG-INFO` when repacking. A legacy sdist with no
+hook can bypass both plugins. Rebuild it from migrated sources to obtain
+these checks.
+
+`PKG-INFO` supplies a version. It cannot authenticate the archive or verify
+the rendered bytes of a custom template. A stray valid copy in a checkout
+masks Git, and a substituted file can disagree with it. Use clean source
+roots and trusted, intact archives.
+Without that marker a leftover module in a Git-free snapshot cannot rescue
+failed NBGV evaluation. Without the marker under an unrelated repository,
+the plugin cannot tell which checkout was intended.
+
+### Inclusion and editable installs
+
+For standard builds add the file to the hook's `force_include` map with
+its project-relative path as destination. This reaches ignored files even
+when selection skips their directory. Let [Hatchling apply its source
+mapping once][hatch-paths]. The demo ships
+`src/nbgv_hatch_demo/_version.py` beneath the sdist root and
+`nbgv_hatch_demo/_version.py` in each standard wheel. Reject an sdist rewrite that
+would break lookup after extraction. Require one member per destination.
+
+For editable builds add only an exact, escaped `artifacts` pattern. The
+project must expose the package through its editable source mapping. Never
+force a site copy. [Hatchling's editable builder][hatch-editable] uses
+`force_include_editable` when nonempty and otherwise falls back to ordinary
+forced inclusions. An empty override cannot suppress them.
+
+Keep the generated path under one owner. Check static and earlier hook maps
+for a forced source covering the file or a destination covering its mapped
+path, including directory entries. Reject conflicts before writing, including
+explicit editable copies. Leave unrelated entries alone. Run `nbgv` last
+among hooks contributing file mappings. Later changes to the output or maps
+are unsupported. Remove redundant forces when migrating. A site copy can
+shadow a top-level or namespace module or leave an orphan under a regular
+package.
+
+An editable install at revision 1 records version 1. Moving to revision 2
+alone updates neither the file nor the installed metadata. A new source
+build can then write version 2 while the installed metadata remains at 1.
+Reinstall editable and start a fresh interpreter to realign them. A stale
+site copy after installation is a separate inclusion defect.
+
+### Coordinated migration and acceptance
+
+For external consumers, constrain the build requirement to 2.x while
+using legacy `write`. Switch to `nbgv-python>=3,<4` and the new hook in
+the same migration. Ensure the build environment has the supported
+Hatchling version. A 2.x plugin cannot provide the new hook.
+
+Keep 2.x generation until the implementing change updates the plugin,
+[demo configuration](../../../../../sample/nbgv-hatch-demo/pyproject.toml),
+[quickstart](../../../../../sample/nbgv-hatch-demo/README.md), package
+guidance and [passive reader](../../../../../private/app/workflow-delivery/Native/Python/passive.py)
+together. Remove the demo's redundant static artifact entry. Teach users
+to build or install editable to generate the module. Preserve A's recipe
+migration. The [Bridge](../../../../app/dev-credential-bridge/python/pyproject.toml)
+and [smoke fixture](../../../../../../tests/private/app/workflow-delivery/fixtures/products/hcoona-release-smoke-python/pyproject.toml)
+need versioning alone.
+
+Share configuration parsing with passive extraction. Keep its existing
+`working_directory` from the version settings and `generated_file` from the
+global hook, including an absent output, or null without a hook. Reject
+ambiguous settings. Never load a backend, discover a command, inspect Git
+or write a file to compute these coordinates. Preserve
+[project-scoped input ownership](../../../../../private/app/workflow-delivery/docs/integration/python.md#native-python-ci-group)
+and sanitized errors. The [active reader](../../../../../private/app/workflow-delivery/Native/Python/packages.py)
+still requires actual checkout and public-release facts for dynamic source
+qualification. An archived version alone cannot satisfy it.
+
+For the installed 3.0 plugin, exercise every row above from a root and a
+monorepo member. Compare prepared and built metadata for the same inputs
+under [PEP 517](https://peps.python.org/pep-0517/#build-wheel) and
+[PEP 660](https://peps.python.org/pep-0660/#build-editable). The
+[backend][hatch-pep] can omit preparation under pip and ignores the supplied
+metadata directory during a build. Distinguish a frontend's fallback full
+build from a metadata-only call. Keep source, ref, tools and settings stable
+between calls. Restart preparation after changes.
+
+Compare the package version and generated file's count and bytes across
+the direct wheel, sdist and wheels rebuilt with NBGV unavailable, both
+outside Git and under unrelated Git. Inspect
+the installed module's origin, version and B fields so the demo's fallback
+cannot hide omissions. Check ignored and untraversed paths, missing and
+stale files, legacy and disabled hooks, failed rendering and a conflicting
+force. Inspect editable wheel contents and fresh imports for regular,
+top-level and namespace layouts before and after refresh and reinstall.
+
+## D. Command execution
+
+[#2399](https://github.com/hcoona/three/issues/2399) changes `get_version`
+to launch in the target directory. This makes a local tool selected from a
+monorepo member independent of where the caller started, given the same
+launcher and environment. Keep the [2.x regression test's](../../tests/test_runner.py)
+absolute project argument. Replace its inherited-directory expectation in
+the implementing change.
+
+### Bind the launcher before selecting the child directory
+
+1. Use an explicit Hatch or API `command`, then `NBGV_PYTHON_COMMAND`,
+   then a runnable `nbgv` on the caller's search path, finally a runnable
+   `dotnet` with `tool run nbgv`. An empty environment value is absent.
+   Reject an invalid selected override. Never retry with a lower-priority
+   command after selection, even if the selected tool fails to start.
+2. Preserve token parsing and the public `discover_command` helper's role
+   in selection. Parsed overrides alone do not establish executability.
+   Bind the runner's executable (first token) at construction. Keep the
+   resulting absolute launcher and fixed arguments in `runner.command`.
+   A later caller directory or environment change cannot reselect that
+   launcher path. Use a new runner to repeat discovery. This fixes the
+   path only. The child inherits the invocation environment and a shim can
+   still dispatch to another program.
+3. Keep absolute paths. Anchor path-bearing relative executables, including
+   `./nbgv`, as shown below. Resolve bare names against the caller's
+   [platform search path](https://docs.python.org/3.14/library/shutil.html#shutil.which)
+   before launching, including relative search results. Never add the
+   target to the search. Preserve the named launcher path, including shims.
+   Reject ambiguous drive-relative paths on Windows. Pass an argument vector
+   with an [absolute executable](https://docs.python.org/3.14/library/subprocess.html#subprocess.Popen)
+   and no shell. Leave later tokens unchanged. In `python ./wrapper.py`
+   the script is an argument interpreted by Python in the child directory.
+
+| Command origin                              | Base for a path-bearing relative executable                   |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| Hatch `command`                             | Hatch project root, even with a different `working-directory` |
+| Direct API `command`                        | Caller directory at runner construction                       |
+| Environment override, including under Hatch | Caller directory at runner construction                       |
+| Automatic discovery                         | Caller search context at runner construction                  |
+
+Resolve relative operation paths at the time of the call. Use only the
+child's `cwd`. Never change the parent process directory.
+
+| Operation                                                               | Child directory                                                                    | Arguments added by the wrapper                                   |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Hatch source evaluation                                                 | Absolute `working-directory` resolved from the Hatch root, defaulting to that root | `get-version --format json --project <absolute child directory>` |
+| API or runner `get_version`                                             | Absolute `project_dir` resolved from the caller, defaulting to the caller          | Same single absolute project argument and JSON request           |
+| Public `forward(project_dir=...)`, runner `forward` or `run` with `cwd` | Specified directory resolved from the caller                                       | None                                                             |
+| Forward or run without a directory, including the console script        | Inherit the caller                                                                 | None                                                             |
+
+Forwarding passes through even a user-supplied `get-version --project ...`.
+It never interprets the arguments to infer a target, require Git or apply
+A/B. Retain streaming for forwarding and capture for typed retrieval.
+
+### Tool identity and migration
+
+A standalone launcher needs no local tool manifest. For
+[`dotnet tool run`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-run)
+the child directory determines the in-scope manifest and starts the CLI's
+[SDK search](https://learn.microsoft.com/en-us/dotnet/core/tools/global-json).
+The same rule applies to an absolute `dotnet` executable, configured tokens,
+the environment and automatic fallback. Delegate selection to .NET. Do not
+parse manifests, restore tools, install SDKs or retry in the caller's
+directory. A manifest can come from an ancestor outside the intended
+repository.
+
+Treat the target and its ancestors as trusted execution inputs before
+requesting a version. A different repository may select a different
+[full-trust tool](https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools).
+Pinning the host alone leaves that choice open. Check the effective SDK and
+tool version in the target. For a trusted external checkout with no local
+tool, use an absolute standalone `nbgv` or provision the intended local tool
+there. Use absolute paths for previously caller-relative Hatch launchers
+and for script arguments that must stay fixed. A standalone tool still runs
+in the target. This API provides no sandbox for untrusted checkouts.
+
+To deliberately use a caller's local tool across repositories, forward the
+complete command from that caller with an absolute `--project` and handle
+the result there. This preserves the caller's choice for passthrough use.
+There is no implicit compatibility fallback for Hatch or typed retrieval.
+
+### Failure boundaries
+
+Select the command first, then validate the operation directory before
+launch. An unresolved bare name fails during search. Automatic search
+skips non-runnable candidates and can reach the `dotnet` fallback. A
+selected explicit path is anchored without requiring it to exist. For a path
+with a missing target directory, report the directory problem before
+attempting to execute it. Preserve OS causes and distinguish failure to
+start a process from an error reported by a running child.
+
+| Condition                                                                  | Python result                                                      | Console result when applicable                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------- |
+| Malformed command                                                          | Configuration `ValueError` or `TypeError`                          | Diagnostic and 2 for malformed environment syntax   |
+| No candidate or missing launcher, including an override                    | `NbgvNotFoundError`                                                | Installation or override guidance and 127           |
+| Missing, inaccessible or non-directory project or explicit cwd             | `NbgvDirectoryError` under `NbgvError`                             | Console has no directory option                     |
+| Selected launcher denied execution, invalid format or other spawn failure  | `NbgvLaunchError` under `NbgvError`                                | Start failure and 126                               |
+| Child exits unsuccessfully, including SDK, manifest, restore or Git errors | `NbgvCommandError` with status and captured streams when requested | Preserve child exit status and streamed diagnostics |
+| Successful retrieval emits malformed JSON or a non-object                  | `NbgvJsonError` retaining the output                               | Passthrough does no JSON parsing                    |
+
+Name the failing operation, selected origin, launcher and effective directory
+when known. For local tool failures suggest checking the target SDK, manifest
+and restore state. Do not classify by matching localized stderr. Keep raw
+output and argv available to the requesting API where applicable. Avoid
+echoing arbitrary arguments, payloads or environment values in wrapper
+diagnostics. The child owns its forwarded streams. At the Hatch adapter
+raise a plain `RuntimeError` chained from the command or configuration error.
+[Hatchling can reconstruct that exception][hatch-source], so the message
+must stand on its own.
+
+### Execution checks
+
+Observe the actual executable, child directory, arguments, tool version
+and returned project identity. Exercise caller and target at the repo root,
+in a member and outside, including two conflicting manifests, no target
+manifest and an incompatible SDK. Repeat local-tool selection from all
+three origins. Include a decoy relative launcher in the target, different
+Hatch root and target, a reused runner after a directory change, both
+forwarding modes, an uninstalled tool, absent directory, missing and denied
+executables, bad JSON and child failure. Check API errors, Hatch diagnostics
+and installed CLI status. Verify the actual Windows search behavior before
+claiming parity with POSIX.
+
+## Local design checks for C and D
+
+These observations use an unmodified **2.2.0.dev1** wheel built from
+[9744d5e3](https://github.com/hcoona/three/commit/9744d5e36464bee75994d630b22560c1d19aadeb)
+and that revision's demo in a temporary detached sparse clone with full
+history. The host ran Ubuntu 26.04 x86-64, CPython 3.14.10, Hatchling
+1.33.0, packaging 26.4, pyproject-hooks 1.3.3, editables 0.6 and .NET SDK
+11.0.101. The library's `src` tree matches the
+[2.1.0 release tag](https://github.com/hcoona/three/tree/2cba0705de6388c962a1160161aeb9e03d492c0c/src/public/lib/nbgv-python/src).
+These checks explain the migration. They do not qualify 3.0 or establish
+the behavior of the published 2.1.0 wheel.
+
+### Hatchling observations
+
+From the demo root, start with the ignored file absent for each operation.
+Use `hatchling version` and separate calls to `hatchling.build` through
+pyproject-hooks with no pip tracker, no preparation fallback and distinct
+output directories. Inspect the archives directly.
+
+| Probe                                                                                                                                    | Observed on 2.x                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Query, wheel and editable metadata preparation, direct wheel, sdist, editable build                                                      | Each wrote the file. Both prepared `METADATA` files matched the two wheel metadata files byte for byte.                                                                                                                             |
+| Direct wheel and sdist                                                                                                                   | Each contained one generated file at the expected path. Both carried version `1.2.3.dev177+gbe2789558d6c15030d17857a22cf7b4b8f85b4db`. This old non-public dev recipe is rejected by A.                                             |
+| Extract separately outside Git and under a different Git history. Limit PATH to the venv and point the override at an absent executable. | Both rebuilt wheels retained that version and the direct wheel's module bytes. Wheel metadata preparation under outer Git also succeeded. A direct `hatchling version` outside Git tried the missing executable despite `PKG-INFO`. |
+| Remove only the module from a fresh extraction                                                                                           | Wheel build succeeded with the module missing.                                                                                                                                                                                      |
+| Keep the module but remove `PKG-INFO` outside Git                                                                                        | Wheel build failed both with a missing launcher and with standalone NBGV reporting no repository.                                                                                                                                   |
+| Compare editable wheels before and after adding a wheel `force-include` from the generated source path to itself in the scratch manifest | The first used a source `.pth` with no module copy. The second also carried `nbgv_hatch_demo/_version.py`. This establishes copy presence only. Actual shadowing depends on import layout.                                          |
+
+Rebuilding an sdist from the intact Git-free extraction produced two
+members at the same root `PKG-INFO` path. The supported archive journey
+ends in a wheel.
+
+To separate editable metadata drift from shadowing, install the ordinary
+editable wheel and two scratch variants in separate environments. For both
+variants set wheel `dev-mode-dirs` to `["src/nbgv_hatch_demo"]` to expose
+the generated file as top-level `_version`. In one variant also force the
+file to `_version.py`. Restore the demo manifest, commit a blank line to
+the demo README in the clone and build a new sdist. Inspect the installed
+version with `uv pip list` and the imported module's version and path with
+`python -m pydoc` from outside the source tree.
+
+| Editable install                  | Installed metadata | Fresh import after the build |
+| --------------------------------- | ------------------ | ---------------------------- |
+| Ordinary demo                     | dev177             | dev178 from source           |
+| Top-level module                  | dev177             | dev178 from source           |
+| Top-level module with forced copy | dev177             | dev177 from site-packages    |
+
+Rebuilding and reinstalling the ordinary editable wheel brought both
+readings to dev178. This probe did not cover namespace packages.
+
+### Command observations
+
+Use the same absolute demo `--project` with
+`dotnet tool run nbgv -- get-version --format json`. Check
+`dotnet tool run nbgv -- --version` in each working directory. The two
+restored manifests returned the same checkout `GitCommitId` but different
+version identifiers.
+
+| Working directory                                                                                                                                                 | Tool identity              | SemVer2 suffix prefix |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------- |
+| [Current manifest](https://github.com/hcoona/three/blob/9744d5e36464bee75994d630b22560c1d19aadeb/.config/dotnet-tools.json) at repo root                          | `3.11.202-beta+8ee7630ec8` | `gbe27895…`           |
+| Child of a separate repository with the [study manifest](https://github.com/hcoona/three/blob/6cd0c7baffe8e5dc220ec46b1a4d65fac4f519c4/.config/dotnet-tools.json) | `3.10.94+dea9a6c17c`       | `g9744d5e…`           |
+
+The demo subdirectory also selected 3.11.202-beta. Forwarding through the
+installed console script with the same absolute `dotnet` launcher and
+`tool run nbgv` override reproduced both identities. Forwarding `pwd`
+reported the caller directory. A relative standalone path valid in the
+repo root failed from the demo, where its absolute spelling worked.
+Missing and non-executable path overrides surfaced `FileNotFoundError`
+and `PermissionError` respectively.
+
+With a separate Git repository lacking a manifest as the absolute project,
+the repo-root local tool returned the external checkout ID. The same command from
+the external directory exited 1. An absolute standalone 3.11.202-beta
+there returned that ID with `VersionFileFound=false`, useful for diagnosis
+and insufficient for packaging. A scratch manifest selecting unrestored
+3.0.0 and a separate `global.json` requiring unavailable SDK 99.0.100 with
+roll-forward disabled produced child exits 1 and 155 respectively. Those
+numbers describe this host only.
+
+### Relationship to the candidate models
+
+Replayed the [existing configurations](semantic-model.md#reproducing-the-bounded-model-checks)
+with the locked TLC 2.19 command above, two workers and each matching
+module. The positive runs completed and each negative run exited 12 for
+the stated conjecture.
+
+- [BuildLifecycle](models/BuildLifecycle.tla) visited 60,800 states.
+  Adopt read-only evaluation, same-input prepared and archive agreement,
+  stale snapshot rejection, explicit activation and editable isolation.
+  The model assumes valid archive metadata and abstracts rendered bytes
+  as a revision. C rejects empty hook declarations and competing forces
+  that the model allows or excludes from its isolation guarantee. The
+  model has no sdist repackaging transition.
+  [EditableMetadataTracksCommitWithoutReinstall](models/Pep660EditableDriftCounterexample.cfg)
+  failed after editable install, commit advance and sdist build with
+  `siteCopyVer = 0`. The model's revisions represent version-changing inputs.
+- [CommandExecution](models/CommandExecution.tla) visited 7,560 states.
+  Adopt mechanism uniformity, anchored launch and target-directory lookup.
+  Use the caller as `configRoot` for an explicit API command. Monorepo
+  success assumes a runnable tool, usable SDK and restored manifest where
+  needed. [CrossRepoWithoutTargetManifestSucceeds](models/CrossRepoLocalToolBoundaryCounterexample.cfg)
+  failed even with an explicit local-tool command and compatible SDK.
+  Its Git predicate describes version retrieval. Arbitrary forwarding can
+  succeed outside Git. The model abstracts search, distinct manifest
+  versions, platform errors and child diagnostics.
+
+During implementation compare the observed decisions and artifact contents
+with the applicable laws. Keep the two counterexamples as limits. Exercise
+concrete paths, cache sharing, imports and OS diagnostics separately.
+
+[hatch-core]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/metadata/core.py#L83-L111
+[hatch-builder]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/builders/plugin/interface.py#L90-L174
+[hatch-source]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/metadata/core.py#L1544-L1601
+[hatch-query]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/cli/version/__init__.py#L42-L55
+[hatch-spec]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/metadata/spec.py#L72-L92
+[hatch-sdist]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/builders/sdist.py#L169-L196
+[hatch-paths]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/builders/plugin/interface.py#L217-L248
+[hatch-editable]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/builders/wheel.py#L875-L889
+[hatch-pep]: https://github.com/pypa/hatch/blob/c93b5427189f68a1f113b7f282b5ad11cecf00f0/backend/src/hatchling/build.py#L50-L143
