@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       87 |      120 |
+| Provisioning/configuration mutation attempts                   |       91 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -232,3 +232,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:57:58+00:00 `corrected-auth-exchange-secret` `outcome` — Verified the non serving secret binding and preserved the selected credential free Broker.
 - 2026-12-12T18:58:09+00:00 `corrected-auth-exchange-fingerprint` `pending` — Reserve setting the non secret paired fingerprint for the reviewed exchange profile
 - 2026-12-12T18:58:16+00:00 `corrected-auth-exchange-fingerprint` `outcome` — Verified the paired GitHub exchange profile fingerprint while the Broker route remained closed.
+- 2026-12-12T18:58:29+00:00 `corrected-auth-exchange-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
