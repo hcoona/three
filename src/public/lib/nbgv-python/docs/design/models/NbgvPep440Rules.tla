@@ -27,20 +27,15 @@ SkipV    == [kind |-> "skip", n |-> 0,                  s |-> ""]
 AsciiOrder == <<
     "-1", "-2", "0000", "0001", "0002", "0003", "0481029",
     "a", "alpha", "b", "beta", "c", "ccf1759", "ci", "dev",
-    "g0481029", "gccf1759", "meta", "post", "pre", "preview", "rc",
+    "g0481029", "gbe27895", "gccf1759", "gfc6527dd99", "gfcdd652799",
+    "meta", "post", "pre", "preview", "r", "rc", "rev",
     "u0481029", "uccf1759"
 >>
 ValidStrings           == {AsciiOrder[i] : i \in 1..Len(AsciiOrder)}
 PaddedDigitStrings     == {"0000", "0001", "0002", "0003"}
 DigitStrings           == PaddedDigitStrings \cup {"0481029"}
 NonNumericLocalStrings == ValidStrings \ (DigitStrings \cup {"-1", "-2"})
-StrRank(s) ==
-    CASE s = "-1" -> 1        [] s = "-2" -> 2        [] s = "0000" -> 3      [] s = "0001" -> 4
-      [] s = "0002" -> 5      [] s = "0003" -> 6      [] s = "0481029" -> 7   [] s = "a" -> 8
-      [] s = "alpha" -> 9     [] s = "b" -> 10        [] s = "beta" -> 11     [] s = "c" -> 12
-      [] s = "ccf1759" -> 13  [] s = "ci" -> 14       [] s = "dev" -> 15      [] s = "g0481029" -> 16
-      [] s = "gccf1759" -> 17 [] s = "meta" -> 18     [] s = "post" -> 19     [] s = "pre" -> 20
-      [] s = "preview" -> 21  [] s = "rc" -> 22       [] s = "u0481029" -> 23 [] s = "uccf1759" -> 24
+StrRank(s) == CHOOSE i \in 1..Len(AsciiOrder) : AsciiOrder[i] = s
 
 CommitRawHex(c) == IF c = "digit-sha" THEN "0481029" ELSE "ccf1759"
 CommitRev(c)    == IF c = "digit-sha" THEN 1153 ELSE 52465

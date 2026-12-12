@@ -1,5 +1,8 @@
 # nbgv-python Architecture Overview
 
+For the planned 3.0 migration, see the [target design](../design/version-3.md).
+This overview describes the current implementation.
+
 This record owns the library's component boundaries and CLI-delegation rationale.
 Library contributors produce and maintain it when those boundaries change;
 implementers and reviewers consume it before changing the wrapper or Hatch
