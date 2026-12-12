@@ -205,3 +205,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:06:36+00:00 `artifact-diagnostic-protected` `pending` — Reserve one protected clock diagnostic attempt including the Broker upload and activation
 - 2026-12-12T04:08:59+00:00 `artifact-diagnostic-protected` `outcome` — Protected run 48928876989 reached GitHub artifact lookup and reported upstream HTTP 403 with a rate-limit signal. Readback confirmed no Broker upload or activation and both Broker routes remained closed.
 - 2026-12-12T04:09:04+00:00 `artifact-diagnostic-restore` `pending` — Reserve restoring the previously selected Deployer version after the protected diagnostic
+- 2026-12-12T04:09:16+00:00 `artifact-diagnostic-restore` `outcome` — Verified original Deployer selection, unchanged version and settings, and closed previews. Deleted the one-use local decryption key.
