@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       72 |      120 |
+| Provisioning/configuration mutation attempts                   |       73 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -214,3 +214,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T05:04:05+00:00 `owner-provisioning-ceiling-increase` — Adopt the owner-approved 120-attempt ceiling and dependent temporary deployment accounting. Retain all 68 existing charges and all other limits.
 - 2026-12-12T05:04:15+00:00 `temp-auth-clock-protected` `pending` — Reserve the reviewed run specific Deployer staging and selection plus protected Broker upload and activation
 - 2026-12-12T05:08:26+00:00 `temp-auth-clock-protected` `outcome` — Protected Broker run 48934192648 did not succeed. Readback confirmed the private Broker baseline and no candidate upload. Reserved attempts retained.
+- 2026-12-12T05:08:31+00:00 `temp-auth-restore-deployer` `pending` — Reserve selecting the original token free Deployer after the terminal protected attempt
