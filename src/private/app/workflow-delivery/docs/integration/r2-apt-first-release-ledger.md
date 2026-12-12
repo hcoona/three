@@ -263,3 +263,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:02:41+00:00 `rotate-set-fingerprint` `pending` — Reserve updating the existing repository profile fingerprint after Deployer selection.
 - 2026-12-12T22:02:57+00:00 `rotate-set-fingerprint` `outcome` — Verified the repository fingerprint matches the rotated Deployer profile.
 - 2026-12-12T22:03:03+00:00 `rotate-protected` `pending` — Reserve one protected Broker dispatch and approval with the permitted provider upload and activation starts.
+- 2026-12-12T22:06:02+00:00 `rotate-protected` `outcome` — Verified protected Broker deployment receipt and selected Broker and Deployer code and bindings. Both primary routes remain enabled and previews remain disabled.
