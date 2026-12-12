@@ -1,7 +1,9 @@
 # NBGV-to-Python Domain Semantic Specification
 
-For the selected 3.0 version projection and its separate TLC configurations,
-see the [3.0 design](version-3.md). This earlier study retains the original
+For the selected version projection, [Hatch lifecycle](version-3.md#c-hatch-build-lifecycle)
+and [command execution](version-3.md#d-command-execution), see the
+[3.0 design](version-3.md). Its [model comparison](version-3.md#relationship-to-the-candidate-models)
+identifies the limits of sections 3 and 4 below. This earlier study retains the original
 single-commit abstraction, channel alternatives and compound-tag experiments.
 Its tool versions describe the study snapshot. The 3.0 design revisits the
 commit identity assumption under path filtering.
