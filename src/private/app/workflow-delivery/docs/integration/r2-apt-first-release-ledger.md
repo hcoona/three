@@ -219,3 +219,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T06:30:42+00:00 `trace-oidc-protected-control` `pending` — Reserve one guarded Deployer trace enable and one guarded restore in the dependent protected OIDC control batch
 - 2026-12-12T06:31:23+00:00 `trace-oidc-protected-control` `outcome` — Protected read only OIDC control 48941944640 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
 - 2026-12-12T06:47:40+00:00 `trace-oidc-recovery-control` `pending` — Reserve one guarded Deployer trace enable and one guarded restore in the dependent protected OIDC control batch
+- 2026-12-12T06:48:16+00:00 `trace-oidc-recovery-control` `outcome` — Protected read only OIDC control 48943472096 reached terminal state. Verified original Deployer trace settings and closed Broker routes.
