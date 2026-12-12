@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       92 |      120 |
+| Provisioning/configuration mutation attempts                   |       93 |      120 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -236,3 +236,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T19:01:28+00:00 `corrected-auth-exchange-protected` `outcome` — Protected Broker run 49013238124 succeeded and the selected Worker bytes and settings matched the reviewed receipt. Run specific authentication ended with the job.
 - 2026-12-12T19:01:38+00:00 `corrected-auth-clean-stage` `pending` — Reserve the original Deployer module with the verified exchange profile and no temporary run binding
 - 2026-12-12T19:01:50+00:00 `corrected-auth-clean-stage` `outcome` — Verified original token free Deployer module and reviewed exchange profile with existing Cloudflare credentials.
+- 2026-12-12T19:01:55+00:00 `corrected-auth-clean-select` `pending` — Reserve the original Deployer module with the verified exchange profile and no temporary run binding
