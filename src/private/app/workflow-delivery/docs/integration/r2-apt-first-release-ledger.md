@@ -169,3 +169,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:58:28+00:00 `probe-4be250af6401942d-cleanup-by-hash` `pending` — Reserve 1 synthetic cleanup DELETE request starts
 - 2026-12-12T00:58:34+00:00 `probe-4be250af6401942d-cleanup-by-hash` `outcome` — Observed HTTP 204
 - 2026-12-12T00:58:41+00:00 `probe-4be250af6401942d-cleanup-cas` `pending` — Reserve 1 synthetic cleanup DELETE request starts
+- 2026-12-12T00:58:47+00:00 `probe-4be250af6401942d-cleanup-cas` `outcome` — Observed HTTP 204
