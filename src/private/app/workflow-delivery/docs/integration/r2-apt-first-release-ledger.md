@@ -54,7 +54,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       101 |      120 |
+| Provisioning/configuration mutation attempts                   |       102 |      120 |
 | Probe object mutation attempts, including cleanup              |       17 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -260,3 +260,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:02:07+00:00 `rotate-stage-deployer` `outcome` — Verified unchanged Deployer code and rotated profile in a non serving version.
 - 2026-12-12T22:02:13+00:00 `rotate-select-deployer` `pending` — Reserve selection of the verified Deployer version with the rotated profile.
 - 2026-12-12T22:02:36+00:00 `rotate-select-deployer` `outcome` — Verified selection of the reviewed Deployer code and replacement Broker profile.
+- 2026-12-12T22:02:41+00:00 `rotate-set-fingerprint` `pending` — Reserve updating the existing repository profile fingerprint after Deployer selection.
