@@ -7,10 +7,6 @@ name: Deploy R2 OIDC Broker
         type: choice
         default: exchange
         options: [exchange, clock-diagnostic]
-      artifact_deployer_origin_sha256:
-        description: Reviewed Deployer origin SHA-256 for temporary artifact authentication
-        type: string
-        default: ''
 permissions: {}
 jobs:
   prepare:
@@ -97,7 +93,6 @@ jobs:
           ARTIFACT_ID: ${{ steps.candidate.outputs.artifact-id || steps.existing.outputs.artifact-id }}
           ARTIFACT_NAME: ${{ steps.profile.outputs.artifact-name || steps.existing.outputs.artifact-name }}
           ARTIFACT_DIGEST: ${{ steps.candidate.outputs.artifact-digest || steps.existing.outputs.digest }}
-          DEPLOYER_ORIGIN_SHA256: ${{ inputs.artifact_deployer_origin_sha256 }}
         run: |
           set -Eeuo pipefail
           [[ "$ARTIFACT_NAME" =~ ^broker-v1-([0-9a-f]{64})\.mjs$ ]]
@@ -105,11 +100,6 @@ jobs:
           # shellcheck disable=SC2016 # Markdown code delimiters are literal.
           printf 'Broker revision: `%s`\n\nCandidate: `%s`\n\nProfile SHA-256: `%s`\n\nArtifact ID: `%s`\n\nArtifact digest: `%s`\n' \
             "$SOURCE_SHA" "$CANDIDATE" "$profile" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" >> "$GITHUB_STEP_SUMMARY"
-          if [[ -n "$DEPLOYER_ORIGIN_SHA256" ]]; then
-            [[ "$DEPLOYER_ORIGIN_SHA256" =~ ^[0-9a-f]{64}$ ]]
-            # shellcheck disable=SC2016 # Markdown code delimiters are literal.
-            printf '\nReviewed Deployer origin SHA-256: `%s`\n' "$DEPLOYER_ORIGIN_SHA256" >> "$GITHUB_STEP_SUMMARY"
-          fi
   deploy:
     needs: prepare
     runs-on: ubuntu-26.04
@@ -142,6 +132,4 @@ jobs:
         env:
           DEPLOYER_URL: ${{ vars.CLOUDFLARE_WORKER_DEPLOYER_URL }}
           CANDIDATE_NAME: ${{ needs.prepare.outputs.artifact-name }}
-          DEPLOYER_ORIGIN_SHA256: ${{ github.run_attempt == '1' && inputs.artifact_deployer_origin_sha256 || '' }}
-          DEPLOYER_ARTIFACT_TOKEN: ${{ inputs.artifact_deployer_origin_sha256 != '' && github.run_attempt == '1' && github.token || '' }}
         run: mise exec -- node src/private/app/cloudflare-worker-deployer/scripts/deploy.mjs "$RUNNER_TEMP/broker/$CANDIDATE_NAME"

@@ -68,13 +68,6 @@ for when a grant is needed and how it ends.
   access grants. Update Azure through the existing OIDC AzureResources
   production pipeline. Do not change repository-wide OIDC settings or add
   parallel legacy credentials. Reserve these attempts in the existing ledger.
-  Temporarily permit GitHub job-scoped, read-only authentication for the
-  artifact lookup in the two protected Broker deployment runs, following the
-  [first-release protocol](../src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#temporary-authentication-for-two-protected-broker-runs).
-  Use only the existing Deployer and workflow, with exact per-run bindings
-  and unchanged access grants. Remove the path from the Deployer and workflow
-  after the two attempts or sooner on abandonment. Verify that sufficient
-  capacity remains for the entire operation, including recovery, before starting.
 
     Revoke the previous unbound R2 parent token and issue one replacement
     limited to the same bucket. Bind only its S3 secret key to the Broker for
