@@ -187,3 +187,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T01:55:23+00:00 `clock-protected-diagnostic-deploy` `pending` — Reserve the upload and activation for the single credential free Broker diagnostic through the protected Deployer
 - 2026-12-12T02:21:03+00:00 `clock-protected-diagnostic-deploy` `outcome` — The protected request returned HTTP 403. Independent readback found no recent Broker upload and the original private version stayed selected. Both route flags remain disabled
 - 2026-12-12T02:37:02+00:00 `clock-diagnostic-denial-control` `pending` — Reserve a protected diagnostic activation attempt after confirming the earlier denial uploaded no version
+- 2026-12-12T02:41:38+00:00 `clock-diagnostic-denial-control` `outcome` — Same bearer control was rejected at OIDC identity admission. Readback verified no Broker upload or activation and both routes closed. GitHub API confirms the repository uses immutable subject claims
