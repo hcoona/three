@@ -191,3 +191,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T03:13:02+00:00 `clock-stage-immutable-subject` `pending` — Reserve one single start upload for the exact immutable Deployer subject and preserved bound code and token
 - 2026-12-12T03:13:14+00:00 `clock-stage-immutable-subject` `outcome` — Retained the prior serving version and staged the reviewed immutable subject with pinned existing credential references
 - 2026-12-12T03:13:19+00:00 `clock-activate-immutable-subject` `pending` — Reserve one single start activation after exact immutable subject and code version readback
+- 2026-12-12T03:13:30+00:00 `clock-activate-immutable-subject` `outcome` — Active Deployer readback confirmed the exact immutable subject and unchanged Worker code and inherited credentials
