@@ -50,7 +50,7 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       43 |      80 |
-| Probe object mutation attempts, including cleanup              |       3 |      18 |
+| Probe object mutation attempts, including cleanup              |       4 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
@@ -152,3 +152,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:55:52+00:00 `probe-4be250af6401942d-create-race` `outcome` — Observed HTTP 412 and 200
 - 2026-12-12T00:55:58+00:00 `probe-4be250af6401942d-replace` `pending` — Reserve 1 synthetic conditional PUT request starts
 - 2026-12-12T00:56:04+00:00 `probe-4be250af6401942d-replace` `outcome` — Observed HTTP 200
+- 2026-12-12T00:56:10+00:00 `probe-4be250af6401942d-stale` `pending` — Reserve 1 synthetic conditional PUT request starts
