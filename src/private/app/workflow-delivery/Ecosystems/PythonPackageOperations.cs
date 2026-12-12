@@ -191,6 +191,19 @@ internal sealed class PythonPackageOperations(PythonPackageRecipe unit, PythonPa
             "--no-cache", "--offline", install]), token);
         await execute(Helper(Python(venv), consumer,
             ["consume", name, version, Preset, ProjectPath, ApiJson]), token);
+        if (unit.Id == "nbgv-python")
+        {
+            // Keep the runtime-only identity check, then add the locked Hatchling host
+            // without reinstalling the project from the workspace.
+            var hostEnvironment = new Dictionary<string, string?>(environment,
+                StringComparer.Ordinal) { ["UV_PROJECT_ENVIRONMENT"] = venv };
+            await execute(new(tools.Uv, tools.Checkout, ["sync", "--frozen", "--package",
+                unit.Id, "--only-group", "dev", "--no-install-project", "--inexact",
+                "--python", tools.Interpreter], tools.DeadlineSeconds, hostEnvironment,
+                tools.InheritEnvironment), token);
+            await execute(Helper(Python(venv), consumer,
+                ["nbgv-consumer", tools.Checkout, version]), token);
+        }
         RequireOriginal(original);
     }
 

@@ -579,6 +579,10 @@ runtime dependencies. `nbgv-python` declares exactly `packaging>=24.0`; each
 clean consumer installs that closure from the committed root `uv.lock`
 (`uv export --frozen` then a hash-checked `uv pip install --no-deps`) before
 installing the original alone, and checks its import origin and exported API.
+Each consumer then adds the locked Hatchling host without reinstalling the
+package from the workspace. In a separate Git repository, Hatchling must
+resolve `source = "nbgv"` to the expected Python version, and the installed
+`nbgv-python` script must return the expected SemVer2 from the restored tool.
 Its preparation also runs the adopted pytest suite
 (`src/public/lib/nbgv-python/tests`) as the required `tests` check, so CI
 results are not substituted for Release qualification. Another dependency

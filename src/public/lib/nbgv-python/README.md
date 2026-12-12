@@ -8,6 +8,9 @@
 
 ## Installation
 
+Moving from 2.x? See the
+[3.0 migration guide](https://github.com/hcoona/three/blob/main/src/public/lib/nbgv-python/docs/migration-3.md).
+
 - Install from PyPI for programmatic use or CLI forwarding:
 
     ```bash
