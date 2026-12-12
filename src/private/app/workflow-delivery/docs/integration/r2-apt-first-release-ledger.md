@@ -177,3 +177,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:59:27+00:00 `probe-clean-cache` `pending` — Reserve one single start purge for both cached immutable synthetic objects
 - 2026-12-12T00:59:33+00:00 `probe-clean-cache` `outcome` — Cloudflare confirmed the single purge restricted to the two cached synthetic URLs after all four origin objects were verified absent
 - 2026-12-12T00:59:56+00:00 `probe-live-archive` `pending` — Reserve private archive space for sanitized live R2 probe evidence
+- 2026-12-12T01:00:02+00:00 `probe-live-archive` `outcome` — Archived sanitized R2 controls and verified both synthetic immutable URLs returned 404 after the single purge
