@@ -14,6 +14,103 @@ publication Environment. The owner or their explicitly delegated reviewer
 must approve each intermediate protected Broker deployment. The
 [integration plan](r2-apt-plan.md) owns the release and trust contracts.
 
+## First release results
+
+On 2026-12-12, [Official run 49014256104, attempt 1](https://github.com/hcoona/three/actions/runs/49014256104)
+published `cf-ddns-updater` 1.1.1 from
+[the reviewed revision](https://github.com/hcoona/three/commit/a4fd21e003ed8c323816973c963052bea22495fd).
+The [recovery manifest](r2-apt-first-release-manifest.json) identifies the
+three qualified amd64 originals by suite, filename, version, size and SHA-256.
+For retrieval, use the signed index's `Filename`. The [publisher](../../../apt-repository-publisher/DebianControl.cs)
+normalizes the pool key, so the original `+trixie` version appears as
+`+trixie0` in that key. The installed version remains `1.1.1-1+trixie`.
+
+The initial observation found all three releases absent. After owner approval,
+the publisher used Azure OIDC to load the signing material and a separate
+GitHub OIDC exchange to obtain the Broker's locally signed R2 session.
+All three publication receipts were acknowledged. The
+[independent verifier](https://github.com/hcoona/three/actions/runs/49014256104/job/150790843635)
+received HTTP 200 for each signed `InRelease`, both By-Hash indexes and the DEB
+in each suite. All three served packages matched their qualified bytes.
+The final state was `Satisfied`.
+
+### Deployment and storage checks
+
+The [clock deployment](https://github.com/hcoona/three/actions/runs/49012733631)
+served four positive samples with round trips of 33.350–36.345 ms. Independent
+UTC uncertainty was 41.91 ms before sampling and 37.14 ms afterward. Both
+negative controls returned 404. The diagnostic route was closed before the
+[exchange deployment](https://github.com/hcoona/three/actions/runs/49013238124).
+The original Deployer module was restored with the exchange profile and
+[the temporary artifact authentication code was removed](https://github.com/hcoona/three/pull/2436).
+Only the primary Broker origin was enabled. The retired clock path returned
+404 and an unauthenticated exchange returned 401. The temporary credential
+used to read deployment artifacts is absent from the production workflow.
+A future deployment could again encounter an upstream HTTP 403 on anonymous
+artifact lookup, as recorded for [diagnostic run 48928876989](https://github.com/hcoona/three/actions/runs/48928876989)
+in the [running ledger](https://github.com/hcoona/three/blob/7acbf4eb97eff2a299c61e35927f26be4cca9300/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release-ledger.md#running-entries).
+
+Both selected Broker modules matched their deployment receipts. They used
+[the same source](https://github.com/hcoona/three/commit/ad98b0a856405677f5520579c4548a9098f7d1ae),
+compatibility date `2026-12-09` and no compatibility flags.
+
+- Clock module SHA-256 `8458f8a0e039234e05ef5e3e7a725f733a7b103ecfe2d0b04c500812b1bb63c8`
+- Exchange module SHA-256 `78d5ed48a7362e47468450ae33336fe9254526a270211c38209bd4ddfb3fb470`
+
+On the dedicated R2 bucket, competing conditional creates and replacements
+each produced one success and one 412. A stale validator also returned 412.
+The scoped session could read and write objects. Listing and deletion
+returned 403. A read after expiry returned 403 while a valid session could
+still read the object. At the sampled edge, both synthetic immutable paths
+changed from 404 to 200 after creation and from a cache miss to a hit.
+The release pointer immediately served its replacement. All four probe
+objects were removed and the two cached URLs were purged.
+
+### First installs
+
+The host ran `wslc 3.0.5.0` with three disposable Linux amd64 images pinned
+by local image ID. The table gives the corresponding registry digests.
+
+| Suite      | APT   | Installed version  | Image                                                                            |
+| ---------- | ----- | ------------------ | -------------------------------------------------------------------------------- |
+| `trixie`   | 3.0.4 | `1.1.1-1+trixie`   | `debian@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2` |
+| `noble`    | 2.8.4 | `1.1.1-1+noble`    | `ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391` |
+| `resolute` | 3.2.1 | `1.1.1-1+resolute` | `ubuntu@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd` |
+
+An initial Debian setup stopped before adding the source because the test
+script tried to import the key without `gpg-agent`. The fresh runs followed
+the [public setup](../../../../../public/app/cf-ddns-updater/docs/apt.md)
+using `gpg --dearmor`, the pinned fingerprint in `Signed-By` and forced By-Hash
+lookups. Each guest started without the package, accepted the signed source
+and selected the expected candidate from `apt.shuaizhang.cc`. Each separate
+download matched the qualified SHA-256. APT performed those downloads as
+root inside the containers because the scratch directory was private.
+
+Each guest installed its exact version. Checks passed for the executable,
+service account and group, absent configuration, disabled timer, and
+`systemd-analyze verify` on both units. Running with an empty environment
+exited with status 1 and reported a missing API token. PID 1 was `bash`
+in every guest. This establishes first installation only. Live systemd,
+configured DNS updates and [upgrade acceptance](https://github.com/hcoona/three/issues/2220)
+remain outside these results.
+
+### Retention and closure
+
+All disposable guests were removed. The dedicated bucket held exactly 12
+objects totaling 8,968,001 bytes. The private local archive holds the three
+originals, verified again after copying, and sanitized evidence including
+the final ledger. It is a single-machine copy. The manifest in Git provides
+an independent digest reference if an original must be recovered.
+
+The temporary operator session was removed. The default login was preserved.
+The [final running ledger](https://github.com/hcoona/three/blob/7acbf4eb97eff2a299c61e35927f26be4cca9300/src/private/app/workflow-delivery/docs/integration/r2-apt-first-release-ledger.md)
+records 96 of 120 provisioning starts, 15 of 18 probe mutations including
+cleanup, the one permitted probe purge and the one permitted Official
+dispatch. The USD 4.90 reservation against the USD 5 ceiling is a conservative
+estimate. Actual billing was unavailable, and third-party public requests
+are outside that ceiling. This closes the [first-release authorization](https://github.com/hcoona/three/blob/a4fd21e003ed8c323816973c963052bea22495fd/docs/delivery-wave.md#provision-and-verify-the-first-r2-apt-release-with-federated-access).
+No further dispatch is authorized by this record.
+
 ## Scope and starting state
 
 Use only the Cloudflare account and Azure session and Key Vault identified in

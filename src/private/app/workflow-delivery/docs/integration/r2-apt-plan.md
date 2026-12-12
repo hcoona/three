@@ -87,7 +87,8 @@ The `workflow-delivery-v3-r2-apt` Environment must restrict deployment to
 preflight, the job requests an identity token for `urn:three:r2-oidc-broker`
 and makes one exchange request at the retained HTTPS Broker origin. The
 [Broker](../../../r2-oidc-broker/README.md) admits the protected publisher's
-identity and uses its server-held R2 parent to request an `apt-publish` child
+identity and uses its server-held R2 parent secret to
+[sign an `apt-publish` child locally](../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md)
 for the dedicated bucket. The child grants `GetObject` and `PutObject` for
 direct S3 access. The workflow requests a 70-minute TTL at exchange, after
 approval and setup. The token values remain in the protected publishing shell

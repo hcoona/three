@@ -1,7 +1,7 @@
 # Install cf-ddns-updater from APT
 
-The APT source is `https://apt.shuaizhang.cc/`. Use the portable archives until
-the first APT release is announced. Packages require `amd64`, systemd and an
+Install `cf-ddns-updater` from the signed repository at
+`https://apt.shuaizhang.cc/`. Packages require `amd64`, systemd and an
 `x86-64-v2` CPU.
 
 | System           | Distribution | Suite      |

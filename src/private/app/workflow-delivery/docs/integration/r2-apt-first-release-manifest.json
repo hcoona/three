@@ -1,0 +1,34 @@
+{
+  "repository": "hcoona/three",
+  "workflow": ".github/workflows/workflow-delivery-v3-r2-apt-release.yml",
+  "revision": "a4fd21e003ed8c323816973c963052bea22495fd",
+  "run": 49014256104,
+  "attempt": 1,
+  "preparationArtifactId": 16634040993,
+  "preparationArtifactDigest": "sha256:2361dbbc3f59f60a79f62c4bbd8246e86388fe150ad1042ea8c4f8784d080e89",
+  "unit": "cf-ddns-updater",
+  "architecture": "amd64",
+  "originals": [
+    {
+      "suite": "trixie",
+      "name": "cf-ddns-updater_1.1.1-1+trixie_amd64.deb",
+      "version": "1.1.1-1+trixie",
+      "size": 2987200,
+      "sha256": "83aa7c6c3f85a21004b24a6c026f3ac483806a48443cf7dcb3dc0c84d2035c90"
+    },
+    {
+      "suite": "noble",
+      "name": "cf-ddns-updater_1.1.1-1+noble_amd64.deb",
+      "version": "1.1.1-1+noble",
+      "size": 2987196,
+      "sha256": "e0493e6bfb58136906172fb25064d3c80c6f844fb163cb5ada063a49dfccfde2"
+    },
+    {
+      "suite": "resolute",
+      "name": "cf-ddns-updater_1.1.1-1+resolute_amd64.deb",
+      "version": "1.1.1-1+resolute",
+      "size": 2987200,
+      "sha256": "28bc222a3b31616b1677182b3e7e2e708398c712bd162f3075c2ca99bc083a16"
+    }
+  ]
+}
