@@ -10,9 +10,11 @@ from typing import Any
 
 from hatchling.plugin import hookimpl
 from hatchling.version.source.plugin.interface import VersionSourceInterface
+from packaging.version import Version
 
 from .config import PluginConfig
-from .errors import NbgvError
+from .errors import NbgvError, NbgvVersionNormalizationError
+from .projection import is_semver2_field, project_semver2
 from .runner import NbgvRunner
 from .templating import build_template_fields
 from .versioning import normalize_version_field
@@ -52,13 +54,38 @@ class NbgvVersionSource(VersionSourceInterface):
                     "'nbgv get-version'"
                 )
                 raise RuntimeError(message)
-            normalized = normalize_version_field(
-                selected, field=config.version_field
-            )
+            if is_semver2_field(config.version_field):
+                normalized = project_semver2(
+                    selected,
+                    field=config.version_field,
+                    profile=config.prerelease,
+                    channel=config.channel,
+                    epoch=config.epoch or 0,
+                    payload=version,
+                )
+            else:
+                normalized = normalize_version_field(
+                    selected, field=config.version_field
+                )
+                if config.channel == "public-index" and (
+                    version.get("VersionFileFound") is not True
+                    or version.get("PublicRelease") is not True
+                    or version.get("BuildMetadata") != []
+                    or Version(normalized).local is not None
+                ):
+                    message = (
+                        "'public-index' requires a valid version file, "
+                        "PublicRelease=true and no build or local metadata"
+                    )
+                    raise NbgvVersionNormalizationError(
+                        field=config.version_field,
+                        value=selected,
+                        message=message,
+                    )
+                if config.epoch:
+                    normalized = f"{config.epoch}!{normalized}"
         except NbgvError as exc:
             raise RuntimeError(str(exc)) from exc
-        if config.epoch is not None:
-            normalized = f"{config.epoch}!{normalized}"
         metadata = version.as_dict(include_raw=True)
         fields = build_template_fields(
             version=selected,

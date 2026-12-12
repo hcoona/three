@@ -52,7 +52,20 @@ Additional configuration keys include:
 - `working-directory` (project path passed to `--project`; relative paths resolve against the Hatch project root, and absolute paths are accepted)
 - `epoch` _(default: unset)_ – when provided, this non-negative integer is prepended to the normalized version to emit a PEP 440 epoch (for example `2!1.2.3`). Omit the key in TOML to skip the epoch; the Python configuration parser also accepts `None`. TOML has no `null` value.
 
-The plugin normalizes the chosen value to a PEP 440 compliant version, so SemVer pre-release tags such as `-beta.1` are mapped to `b1` automatically.
+For `SemVer2`, `NpmPackageVersion` and their aliases, the plugin accepts a final version, a single numbered phase (`alpha.N`, `beta.N`, `rc.N`) or `dev.N`. For example, `1.2.3-beta.1` becomes `1.2.3b1`. The strict mapping rejects ambiguous labels, numeric-only prereleases and extra prerelease components.
+
+If an existing project uses `preview.N`, configure it as the sole label for the beta stage.
+
+```toml
+[tool.hatch.version.nbgv.prerelease]
+beta = "preview"
+```
+
+The resolved `alpha`, `beta` and `rc` source labels must use lowercase ASCII letters in ascending order. Each setting replaces its previous label. With `allow-implicit-zero = true`, a bare configured label takes number zero and its explicit `.0` form is rejected. If a previously published `preview.N` mapped to `rcN`, compare the new version with the index before publishing. A higher release core or release candidate number may be necessary.
+
+The default `channel = "local"` preserves the version commit and explicit metadata in a local segment. Non-public builds sort below their public counterpart, for example `1.2.3b1.dev0+g012abcd` below `1.2.3b1`. A non-public `dev.N` recipe must migrate to a numbered phase such as `alpha.{height}`. Choose `channel = "public-index"` under `[tool.hatch.version.nbgv]` to require a public NBGV build without explicit or local metadata. Both settings operate on the same checked-in version recipe.
+
+For programmatic use, `normalize_version_field(value, field="SemVer2")` applies the default strict vocabulary without build context. Use the Hatch source to project a full non-public payload. Other field names retain legacy normalization, including explicit Python versions such as `normalize_version_field("1.2.3rc1", field="pep440")`.
 
 ### Template Fields
 
