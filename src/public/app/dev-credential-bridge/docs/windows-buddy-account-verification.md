@@ -22,14 +22,14 @@ Bind the run to this protocol's accepted revision before starting.
     | Entra CLI | `0.1.0-alpha.1072.g9414d0f507`                             | `ca32686530ab43fa474abc4bec19ad4b8a8543f3f0a2707521458597b01014a4` |
     | Bridge    | `1.0.0-beta.261.g6aa7ae4ac7bc73cdc2e6f972f71e882ed05b3a13` | `e715e508169930c2a3723759464345e089019a70ff7d4736a325ad64a288b36c` |
 
-    The producing revisions are
-    [Entra CLI 9414d0f5](https://github.com/hcoona/three/commit/9414d0f5) and
-    [Bridge 6aa7ae4a](https://github.com/hcoona/three/commit/6aa7ae4ac7bc73cdc2e6f972f71e882ed05b3a13).
+    Both preparation receipts identify
+    [6aa7ae4a](https://github.com/hcoona/three/commit/6aa7ae4ac7bc73cdc2e6f972f71e882ed05b3a13)
+    as the producing revision. The Entra CLI version's `g9414d0f507`
+    segment differs from its reported build revision, `+6aa7ae4ac7`.
     The Entra CLI candidate uses MSAL and broker package 4.93.0 and
     NativeInterop 0.20.7. Comparison with
     [main 1fa3d476](https://github.com/hcoona/three/commit/1fa3d476da21d7fc380d3b2b35991790b05712a7)
-    found no Bridge source differences and only Entra CLI validation
-    documentation changes in the two product trees. Record the actual
+    found no source differences in either product tree. Record the actual
     extracted identities and keep both originals. The Windows host uses these
     prebuilt bytes offline. No dependency staging, local build, or host C++
     tooling installation is part of this run.
