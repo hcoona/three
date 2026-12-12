@@ -82,12 +82,12 @@ ambiguous invocation stops subsequent suites.
    deployments. Verify the serving Broker fails closed and confirm the exact
    identifier and current state of the previously charged unbound parent.
    If it is active, reserve and submit its revocation. Confirm revocation,
-   expiry or other definitive inactivity before creating the replacement. At most one live parent
-   may exist. Issue one account R2 API token with Object Read & Write for
+   expiry or other definitive inactivity before creating the replacement.
+   At most one live parent may exist. Issue one account R2 API token with Object Read & Write for
    the designated bucket only. Verify the scope and expiry before use.
    Derive the S3 secret in the isolated operator session. After setup retain
-   the secret only in the Broker binding and retain the token identifier privately. Keep
-   raw issuance material out of GitHub, the Deployer, Azure and logs. Stop
+   the secret only in the Broker binding and retain the token identifier privately.
+   Keep raw issuance material out of GitHub, the Deployer, Azure and logs. Stop
    on an uncertain write or an unverified parent scope.
 5. Use the reviewed Broker signing format in the isolated operator session.
    Use the local path from the [signing ADR][local-adr] with exactly
@@ -161,8 +161,9 @@ its cleanup reserve.
    claiming coverage of every edge location.
 4. Before cleanup, obtain a successful R2 read of an existing synthetic key
    with the probe child while it is valid. Repeat the signed read after its
-   original expiration and the allowed clock margin. Require an R2 credential
-   rejection. A contemporaneous successful read using an unexpired exact-scope
+   original expiration plus five seconds. Confirm the R2 HTTPS response Date
+   is at or after that threshold and require an R2 credential rejection.
+   A contemporaneous successful read using an unexpired exact-scope
    child must show the object still exists.
    If necessary, mint a separate short-lived child in the isolated session
    with the same exact claims apart from its time window. This check needs no
@@ -202,9 +203,10 @@ serving deployment selected. Confirm the new version's identifier and secret
 binding without reading or recording its value. Use the existing
 [Deployer profile procedure][deployer-profile] to reference that binding from
 the known source version. Keep the existing target, Deployer token, approved
-deployment workflow identity and required reviewer. Update the profile and
-paired GitHub fingerprint with non-secret configuration and binding
-references only. Reconcile any outstanding deployment before changing the
+deployment workflow identity and required reviewer. Set the profile
+`R2_PARENT_ACCESS_KEY_ID` to the replacement parent identifier and verify
+that it matches the newly staged secret binding. Update the paired GitHub
+fingerprint with non-secret configuration and binding references only. Reconcile any outstanding deployment before changing the
 profile and stop if the source version or inherited binding is uncertain.
 For secret-bearing version and profile changes, use a reviewed client that
 restricts requests to the expected Cloudflare origin and resource path, refuses
