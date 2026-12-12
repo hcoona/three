@@ -165,3 +165,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:57:12+00:00 `probe-4be250af6401942d-pointer-create` `pending` — Reserve 1 synthetic conditional PUT request starts
 - 2026-12-12T00:57:18+00:00 `probe-4be250af6401942d-pointer-create` `outcome` — Observed HTTP 200
 - 2026-12-12T00:57:24+00:00 `probe-4be250af6401942d-pointer-replace` `pending` — Reserve 1 synthetic conditional PUT request starts
+- 2026-12-12T00:57:30+00:00 `probe-4be250af6401942d-pointer-replace` `outcome` — Observed HTTP 200
