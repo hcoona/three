@@ -261,3 +261,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:02:13+00:00 `rotate-select-deployer` `pending` — Reserve selection of the verified Deployer version with the rotated profile.
 - 2026-12-12T22:02:36+00:00 `rotate-select-deployer` `outcome` — Verified selection of the reviewed Deployer code and replacement Broker profile.
 - 2026-12-12T22:02:41+00:00 `rotate-set-fingerprint` `pending` — Reserve updating the existing repository profile fingerprint after Deployer selection.
+- 2026-12-12T22:02:57+00:00 `rotate-set-fingerprint` `outcome` — Verified the repository fingerprint matches the rotated Deployer profile.
