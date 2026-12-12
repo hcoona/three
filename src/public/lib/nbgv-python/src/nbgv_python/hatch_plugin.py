@@ -13,6 +13,7 @@ from hatchling.version.source.plugin.interface import VersionSourceInterface
 
 from .config import PluginConfig
 from .errors import NbgvError
+from .models import package_metadata
 from .projection import project_package
 from .runner import NbgvRunner
 from .templating import bind_template_fields
@@ -48,7 +49,7 @@ class NbgvVersionSource(VersionSourceInterface):
             selected, normalized = project_package(version, config)
         except NbgvError as exc:
             raise RuntimeError(str(exc)) from exc
-        metadata = version.as_dict(include_raw=True)
+        metadata = package_metadata(version)
         fields = bind_template_fields(
             version=selected,
             normalized=normalized,

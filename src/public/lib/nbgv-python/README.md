@@ -122,6 +122,10 @@ For full NBGV payloads use the Hatch source. Other helper dispatch names raise
     - `normalized_version` contains the canonical PEP 440 result returned to Hatch so `1.2.3-beta.1` becomes `1.2.3b1`. Use this for Python `__version__` strings.
     - `version_tuple` expands into a Python tuple using either the selected NBGV variables (`mode = "nbgv"`, respecting `normalized-prerelease` when enabled) or the parsed PEP 440 segments (`mode = "pep440"`).
 
+For the standalone `build_template_fields()` API, pass original producer keys
+as `version_info`, for example `get_version().raw`. The helper derives aliases
+and checks for conflicting spellings before binding the synthetic template fields.
+
 ### Writing Version Files
 
 - Emit a templated artifact (for example `src/pkg/_version.py`) when Hatch resolves the version, including during builds. The `write` table accepts the following keys:

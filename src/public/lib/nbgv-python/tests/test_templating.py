@@ -302,3 +302,33 @@ def test_tuple_rejects_nonfinite_nested_number() -> None:
             version_info={"Extra": [float("nan")]},
             config=TemplateFieldsConfig(VersionTupleConfig(fields=("Extra",))),
         )
+
+
+def test_standalone_binds_aliases_without_overwriting_selection() -> None:
+    """Give both field forms to standalone consumers of the raw API."""
+    info = {"Version": "1.2.3.4", "GitCommitId": "0481029"}
+    fields = build_template_fields(
+        version="1.2.3-beta.1",
+        version_info=info,
+        config=TemplateFieldsConfig(VersionTupleConfig(fields=("version",))),
+    )
+    assert fields["GitCommitId"] == fields["git_commit_id"] == "0481029"
+    assert fields["Version"] == "1.2.3.4"
+    assert fields["version"] == "1.2.3-beta.1"
+    assert fields["version_tuple"] == '("1.2.3.4",)'
+    assert info == {"Version": "1.2.3.4", "GitCommitId": "0481029"}
+
+
+def test_tuple_rejects_json_beyond_python_literal_nesting() -> None:
+    """Fail with field context before emitting an unimportable expression."""
+    nested: object = 0
+    for _ in range(250):
+        nested = [nested]
+    with pytest.raises(
+        RuntimeError, match="Cannot render version tuple field 'Extra'"
+    ):
+        build_template_fields(
+            version="1.2.3",
+            version_info={"Extra": nested},
+            config=TemplateFieldsConfig(VersionTupleConfig(fields=("Extra",))),
+        )

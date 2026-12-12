@@ -6,12 +6,13 @@
 from __future__ import annotations
 
 import math
+from ast import parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from packaging.version import Version
 
-from .models import metadata_key
+from .models import GitVersion, metadata_key, package_metadata
 from .projection import PrereleaseProfile
 from .versioning import normalize_version_field
 
@@ -51,7 +52,7 @@ def build_template_fields(
     normalized_version: str | None = None,
     config: TemplateFieldsConfig | None = None,
 ) -> dict[str, Any]:
-    """Produce the mapping used to render templates."""
+    """Produce template fields from the original producer keys."""
     normalized = (
         normalize_version_field(version, field="SemVer2")
         if normalized_version is None
@@ -60,7 +61,7 @@ def build_template_fields(
     return bind_template_fields(
         version=version,
         normalized=normalized,
-        metadata=version_info,
+        metadata=package_metadata(GitVersion.from_payload(version_info)),
         raw_info=version_info,
         config=config or TemplateFieldsConfig(),
         profile=PrereleaseProfile(),
@@ -109,16 +110,20 @@ def _render_nbgv_tuple(
                 "prerelease_version_no_leading_hyphen",
             }:
                 value = _normalized_source_prerelease(value, profile)
-            components.append(
-                _format_component(value, double_quote=config.double_quote)
+            component = _format_component(
+                value, double_quote=config.double_quote
             )
+            if isinstance(value, (list, dict)):
+                # Include the enclosing tuple in Python's syntax check.
+                parse(f"({component},)", mode="eval")
+            components.append(component)
         except KeyError as exc:
             msg = (
                 f"Version tuple field {field!r} was not emitted "
                 "by 'nbgv get-version'."
             )
             raise RuntimeError(msg) from exc
-        except (TypeError, ValueError, RecursionError) as exc:
+        except (TypeError, ValueError, RecursionError, SyntaxError) as exc:
             msg = f"Cannot render version tuple field {field!r}: {exc}"
             raise RuntimeError(msg) from exc
     return _format_tuple(components)

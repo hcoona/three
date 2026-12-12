@@ -29,16 +29,14 @@ def _to_snake_case(name: str) -> str:
     return snake
 
 
+def _metadata_spellings(name: str) -> set[str]:
+    return {name.lower().replace("-", "_"), _to_snake_case(name)}
+
+
 def metadata_key(payload: Mapping[str, object], name: str) -> str:
     """Resolve a name against original keys, rejecting ambiguous aliases."""
-    normalized = name.lower().replace("-", "_")
-    matches = [
-        key
-        for key in payload
-        if key.lower().replace("-", "_") == normalized
-        or _to_snake_case(key) == normalized
-        or _to_snake_case(key) == _to_snake_case(name)
-    ]
+    spellings = _metadata_spellings(name)
+    matches = [key for key in payload if spellings & _metadata_spellings(key)]
     if not matches:
         raise KeyError(name)
     if len(matches) > 1:
@@ -152,6 +150,21 @@ class GitVersion(Mapping[str, Any]):
             merged.update(self.raw)
             return merged
         return dict(self._aliases)
+
+
+def package_metadata(version: GitVersion) -> dict[str, Any]:
+    """Build an unambiguous alias and original-key view for Hatch templates."""
+    names: dict[str, str] = {}
+    for key in version.raw:
+        for spelling in sorted(_metadata_spellings(key)):
+            owner = names.setdefault(spelling, key)
+            if owner != key:
+                msg = (
+                    f"Ambiguous NBGV metadata alias {spelling!r}: "
+                    f"{owner!r}, {key!r}"
+                )
+                raise RuntimeError(msg)
+    return version.as_dict(include_raw=True)
 
 
 __all__ = [

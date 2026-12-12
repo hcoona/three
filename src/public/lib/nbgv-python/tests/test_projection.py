@@ -441,3 +441,29 @@ def test_mapped_hatch_tuple_uses_source_phase_and_preserves_commit(
     )
     assert result["version"] == "1.2.3b2.dev7+gaaaa"
     assert result["template_fields"]["version_tuple"] == '("b2", "0481029")'
+
+
+@pytest.mark.parametrize(
+    ("raw", "alias", "template"),
+    [
+        ("Version", "version", "{version}|{Version}"),
+        ("GitCommitId", "git_commit_id", "{git_commit_id}|{GitCommitId}"),
+        ("CustomValue", "custom-value", "{custom_value}|{CustomValue}"),
+    ],
+)
+def test_template_alias_collision_fails_without_overwriting(
+    resolve: Callable[..., dict],
+    tmp_path: Path,
+    raw: str,
+    alias: str,
+    template: str,
+) -> None:
+    """Reject conflicting producer names even when SemVer2 is selected."""
+    output = tmp_path / "version.txt"
+    output.write_text("old\n")
+    with pytest.raises(RuntimeError, match="Ambiguous NBGV metadata alias"):
+        resolve(
+            overrides={raw: "original", alias: "colliding"},
+            write={"file": "version.txt", "template": template},
+        )
+    assert output.read_text() == "old\n"
