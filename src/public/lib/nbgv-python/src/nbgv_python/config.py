@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from .command import parse_command_tokens
-from .projection import PrereleaseProfile, is_semver2_field
+from .projection import PrereleaseProfile, is_semver2_field, selector_name
 from .templating import TemplateFieldsConfig, VersionTupleConfig
 from .writer import WriteConfig
 
@@ -75,7 +75,13 @@ class PluginConfig:
         if not isinstance(raw_field, str) or not raw_field.strip():
             msg = "'version-field' must be a non-empty string"
             raise ValueError(msg)
-        version_field = raw_field.strip()
+        version_field = selector_name(raw_field)
+        if version_field is None:
+            msg = (
+                f"Unsupported version-field {raw_field!r}. "
+                "Use SemVer2 for package versions."
+            )
+            raise ValueError(msg)
         channel = data.get("channel", "local")
         if not isinstance(channel, str) or channel not in {
             "local",

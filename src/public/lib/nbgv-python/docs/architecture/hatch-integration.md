@@ -52,19 +52,17 @@ promising compatibility with that package.
   It interprets configured phases, verifies the NBGV source facts and assembles
   a PEP 440 candidate for packaging. Non-public package versions retain the
   emitted version commit and sort below the corresponding public version.
-  [versioning.py](../../src/nbgv_python/versioning.py) exposes the strict default
-  grammar for standalone SemVer2-family string inputs. Other selectors retain
-  the existing PEP 440-first normalization pending the field compatibility
-  decision.
+  The [B selector contract](../design/version-3.md#selecting-a-package-version)
+  defines the consistency checks for other supported fields.
+  [versioning.py](../../src/nbgv_python/versioning.py) accepts standalone
+  SemVer2-family strings and explicit PEP 440 strings.
 - [Template fields](../../README.md#template-fields) include raw CLI metadata
   plus `version`, `normalized_version`, and a Python tuple expression.
   The default tuple uses `VersionMajor`, `VersionMinor`, `BuildNumber`, and
   `PrereleaseVersionNoLeadingHyphen`; empty and null values are skipped, but a
   missing field raises an error. PEP 440 mode derives components from the
-  normalized version instead. Quoting, normalized prerelease, and epoch
-  options preserve the existing configuration and tests. Singleton tuples
-  keep the trailing comma; booleans render as Python literals, as recorded
-  in the 2.0.0 changelog.
+  normalized version instead. The [B tuple contract](../design/version-3.md#tuple-contracts)
+  defines JSON type fidelity, source prerelease decoding and literal rendering.
 - [File writing](../../README.md#writing-version-files) is already implemented
   in [writer.py](../../src/nbgv_python/writer.py). It applies `str.format`,
   creates parent directories, writes with the requested encoding (UTF-8 by

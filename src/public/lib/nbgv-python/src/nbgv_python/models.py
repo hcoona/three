@@ -29,6 +29,43 @@ def _to_snake_case(name: str) -> str:
     return snake
 
 
+def metadata_key(payload: Mapping[str, object], name: str) -> str:
+    """Resolve a name against original keys, rejecting ambiguous aliases."""
+    normalized = name.lower().replace("-", "_")
+    matches = [
+        key
+        for key in payload
+        if key.lower().replace("-", "_") == normalized
+        or _to_snake_case(key) == normalized
+        or _to_snake_case(key) == _to_snake_case(name)
+    ]
+    if not matches:
+        raise KeyError(name)
+    if len(matches) > 1:
+        msg = f"Ambiguous NBGV metadata field {name!r}: {', '.join(matches)}"
+        raise ValueError(msg)
+    return matches[0]
+
+
+_REQUIRED = object()
+
+
+def source_value(
+    payload: Mapping[str, object], name: str, *, default: object = _REQUIRED
+) -> object:
+    """Read a producer fact by its original name."""
+    try:
+        key = metadata_key(payload, name)
+    except KeyError:
+        key = None
+    if key == name:
+        return payload[name]
+    if key is None and default is not _REQUIRED:
+        return default
+    msg = f"Expected original {name} field from NBGV"
+    raise ValueError(msg)
+
+
 @dataclass(frozen=True, slots=True)
 class GitVersion(Mapping[str, Any]):
     """Immutable mapping over version fields reported by `nbgv`."""

@@ -61,8 +61,8 @@ __all__ = [
 
 
 def pep440_version(value: str) -> str:
-    """Normalize arbitrary version strings to a PEP 440 representation."""
-    return _nbgv_normalize(value, field="template")
+    """Canonicalize a Python version string."""
+    return _nbgv_normalize(value, field="pep440")
 
 
 __version__ = PEP440_VERSION

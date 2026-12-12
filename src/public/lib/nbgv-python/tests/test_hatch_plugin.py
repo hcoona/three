@@ -29,8 +29,19 @@ class DummyRunner:
     def get_version(self, _cwd: Path) -> GitVersion:
         """Return a fixed version payload."""
         payload = {
-            "SimpleVersion": "1.2.3-beta.1",
-            "SemVer2": "1.2.3-beta.1+gabcdef",
+            "SimpleVersion": "1.2.3",
+            "Version": "1.2.3.7",
+            "SemVer2": "1.2.3",
+            "VersionFileFound": True,
+            "PublicRelease": True,
+            "VersionMajor": 1,
+            "VersionMinor": 2,
+            "BuildNumber": 3,
+            "PrereleaseVersionNoLeadingHyphen": "",
+            "BuildMetadata": [],
+            "VersionHeight": 7,
+            "VersionHeightOffset": 0,
+            "VersionOptions": {"Version": {"VersionHeightPosition": 3}},
         }
         return GitVersion.from_payload(payload)
 
@@ -66,7 +77,9 @@ class InvalidVersionRunner:
 
     def get_version(self, _cwd: Path) -> GitVersion:
         """Return an invalid version payload."""
-        return GitVersion.from_payload({"SimpleVersion": "not a version"})
+        return GitVersion.from_payload(
+            {"SimpleVersion": "not a version", "SemVer2": "not a version"}
+        )
 
 
 def test_hatch_plugin_writes_file(
@@ -91,8 +104,8 @@ def test_hatch_plugin_writes_file(
     data = plugin.get_version_data()
 
     written = (tmp_path / "build" / "_version.py").read_text(encoding="utf-8")
-    assert written == "__version__ = '1.2.3-beta.1'\n"
-    assert data["version"] == "1.2.3b1"
+    assert written == "__version__ = '1.2.3'\n"
+    assert data["version"] == "1.2.3"
     assert "template_fields" in data
     fields = plugin.get_template_fields()
     assert fields is not None
@@ -117,7 +130,7 @@ def test_hatch_plugin_applies_epoch(
 
     data = plugin.get_version_data()
 
-    assert data["version"] == "2!1.2.3b1"
+    assert data["version"] == "2!1.2.3"
     fields = plugin.get_template_fields()
     assert fields is not None
     assert fields["version_tuple"].startswith("(2, 1, 2, 3")
@@ -128,7 +141,7 @@ def test_hatch_plugin_applies_epoch(
     [
         (FailingRunner, "missing blob"),
         (InvalidJsonRunner, "invalid NBGV JSON"),
-        (InvalidVersionRunner, "not a valid PEP 440 version"),
+        (InvalidVersionRunner, "three-component SemVer2 string"),
     ],
 )
 def test_hatch_plugin_raises_hatchling_compatible_runtime_error(

@@ -65,14 +65,28 @@ The resolved `alpha`, `beta` and `rc` source labels must use lowercase ASCII let
 
 For SemVer2-family fields, the default `channel = "local"` preserves the version commit and explicit metadata in a local segment. Non-public builds of those fields sort below their public counterpart, for example `1.2.3b1.dev0+g012abcd` below `1.2.3b1`. A non-public `dev.N` recipe must migrate to a numbered phase such as `alpha.{height}`. Choose `channel = "public-index"` under `[tool.hatch.version.nbgv]` to require a public NBGV build without explicit or local metadata. Both settings operate on the same checked-in version recipe.
 
-For programmatic use, `normalize_version_field(value, field="SemVer2")` applies the default strict vocabulary without build context. Use the Hatch source to project a full non-public payload. Other field names retain legacy normalization, including explicit Python versions such as `normalize_version_field("1.2.3rc1", field="pep440")`.
+The package selector defaults to `SemVer2`. `NpmPackageVersion` must match
+`SemVer2` exactly. `NuGetPackageVersion` must also match exactly and use
+NuGet SemVer 2 with Build precision. For public final releases without build
+metadata, `SimpleVersion` can select the same three-component core and
+`Version` can select a four-part fixed or Revision-height version. The
+supported names accept case variants and snake_case or hyphenated aliases.
+Use `SemVer2` for projects that need prerelease mapping or both public and
+non-public builds. Other producer fields remain available through the raw API
+and templates. See the [selector and migration table](https://github.com/hcoona/three/blob/main/src/public/lib/nbgv-python/docs/design/version-3.md#selecting-a-package-version).
+
+For programmatic use, `normalize_version_field(value, field="SemVer2")` applies
+the default strict vocabulary without build context. Use
+`normalize_version_field(value, field="pep440")` for a Python version string.
+For full NBGV payloads use the Hatch source. Other helper dispatch names raise
+`NbgvVersionNormalizationError`.
 
 ### Template Fields
 
 - Extend the available template variables via the optional `template-fields` table. Supported options and defaults are:
     - `version-tuple.mode` _(default: `"nbgv"`)_ – choose how to build the tuple. Use `"nbgv"` (default) to assemble components from the Nerdbank.GitVersioning JSON payload, or `"pep440"` to parse the normalized version string.
-    - `version-tuple.fields` _(default: `["VersionMajor", "VersionMinor", "BuildNumber", "PrereleaseVersionNoLeadingHyphen"]`)_ – when `mode = "nbgv"`, this ordered list determines which NBGV variables populate the tuple. Empty strings and `null` values are skipped.
-    - `version-tuple.normalized-prerelease` _(default: `false`)_ – when `mode = "nbgv"`, convert the `PrereleaseVersionNoLeadingHyphen` entry to its PEP 440 shorthand (for example `beta.1` → `b1`).
+    - `version-tuple.fields` _(default: `["VersionMajor", "VersionMinor", "BuildNumber", "PrereleaseVersionNoLeadingHyphen"]`)_ – when `mode = "nbgv"`, this ordered list determines which NBGV variables populate the tuple. Empty strings and `null` values are skipped at the top level. JSON values keep their types, so a commit string such as `"0481029"` remains a string.
+    - `version-tuple.normalized-prerelease` _(default: `false`)_ – when `mode = "nbgv"`, convert the `PrereleaseVersionNoLeadingHyphen` entry from the source using the configured prerelease vocabulary (for example `beta.1` → `b1` or `dev.2` → `dev2`). Unsupported or compound forms fail when normalization is enabled.
     - `version-tuple.epoch` _(default: unset)_ – only applies when `mode = "pep440"`. Omit it to emit the epoch only when the source string already includes a non-zero epoch (e.g., `2!1.0.0`), set `true` to force inclusion, or `false` to suppress it. The parser represents the unset value as `None`.
     - `version-tuple.double-quote` _(default: `true`)_ – controls whether string parts in the tuple use double quotes (`""`) or single quotes (`''`).
 
@@ -104,8 +118,8 @@ For programmatic use, `normalize_version_field(value, field="SemVer2")` applies 
     ```
 
 - The generated mapping includes `version`, `normalized_version`, `version_tuple`, and every key exposed by `nbgv get-version`.
-    - `version` relays the raw value selected by `version-field` (defaults to `SemVer2`). Use this if you need the exact string returned by NBGV (e.g. `1.2.3-beta.1`).
-    - `normalized_version` applies PEP 440 normalization to that value using `packaging.version.Version` so `1.2.3-beta.1` becomes `1.2.3b1`. Use this for Python `__version__` strings.
+    - `version` relays the raw value selected by `version-field` (defaults to `SemVer2`). Use this if you need the exact string returned by NBGV (e.g. `1.2.3-beta.1`). Use `{Version}` for the original .NET value.
+    - `normalized_version` contains the canonical PEP 440 result returned to Hatch so `1.2.3-beta.1` becomes `1.2.3b1`. Use this for Python `__version__` strings.
     - `version_tuple` expands into a Python tuple using either the selected NBGV variables (`mode = "nbgv"`, respecting `normalized-prerelease` when enabled) or the parsed PEP 440 segments (`mode = "pep440"`).
 
 ### Writing Version Files

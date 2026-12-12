@@ -19,6 +19,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+_BUILD_POSITION = 2
+
+
 @pytest.fixture
 def resolve(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -42,7 +45,9 @@ def resolve(
             "Version": "1.2.3",
             "VersionMajor": 1,
             "VersionMinor": 2,
-            "BuildNumber": 3,
+            "BuildNumber": int(value.split(".")[2].split("-")[0].split("+")[0])
+            if position == _BUILD_POSITION
+            else 3,
             "SemVer2": value,
             "NpmPackageVersion": value,
             "VersionFileFound": True,
@@ -280,3 +285,159 @@ def test_string_helper_does_not_guess_semver2_suffixes(suffix: str) -> None:
     with pytest.raises(NbgvVersionNormalizationError, match="SemVer2"):
         normalize_version_field(f"1.2.3-{suffix}", field="SemVer2")
     assert normalize_version_field("1.2.3-1", field="pep440") == "1.2.3.post1"
+
+
+def test_nuget_uses_same_pipeline_and_raw_selection(
+    resolve: Callable[..., dict], tmp_path: Path
+) -> None:
+    """Verify identical semantics and provided metadata on the NuGet path."""
+    raw = "1.2.3-beta.1.u0481029+Build.007"
+    facts = {
+        "pre": "beta.1",
+        "public": False,
+        "metadata": ["Build.007"],
+        "overrides": {
+            "NuGetPackageVersion": raw,
+            "VersionOptions": {
+                "Version": {"VersionHeightPosition": 3},
+                "GitCommitIdPrefix": "u",
+                "NuGetPackageVersion": {"SemVer": 2.0},
+            },
+        },
+    }
+    normal = resolve(raw, **facts)
+    nuget = resolve(
+        raw,
+        **facts,
+        **{
+            "version-field": " NuGet-Package-Version ",
+            "write": {"file": "version"},
+        },
+    )
+    assert nuget == normal
+    assert nuget["version"] == "1.2.3b1.dev7+u0481029.build.7"
+    assert (tmp_path / "version").read_text() == raw + "\n"
+
+
+@pytest.mark.parametrize("name", ["SimpleVersion", "version"])
+def test_numeric_selection_and_exact_template_binding(
+    resolve: Callable[..., dict], tmp_path: Path, name: str
+) -> None:
+    """Use public numeric values and keep the .NET alias in the metadata."""
+    result = resolve(
+        overrides={
+            "SimpleVersion": "1.2.3",
+            "Version": "1.2.3.7",
+            "VersionRevision": 7,
+        },
+        **{
+            "version-field": name,
+            "epoch": 0,
+            "write": {
+                "file": "version.txt",
+                "template": "{version}|{Version}|{normalized_version}",
+            },
+            "template-fields": {"version-tuple": {"fields": ["version"]}},
+        },
+    )
+    expected = {"SimpleVersion": "1.2.3", "version": "1.2.3.7"}[name]
+    assert result["version"] == expected
+    assert result["metadata"]["version"] == "1.2.3.7"
+    assert result["template_fields"]["version_tuple"] == '("1.2.3.7",)'
+    assert (tmp_path / "version.txt").read_text() == (
+        f"{expected}|1.2.3.7|{expected}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "pre", "field", "extra", "diagnostic"),
+    [
+        (
+            "1.2.3",
+            "",
+            "NpmPackageVersion",
+            {"NpmPackageVersion": "1.2.4"},
+            "exactly",
+        ),
+        ("1.2.3", "", "SemVer2", {"semver2": "1.2.3"}, "Ambiguous"),
+        ("1.2.3", "", "SemVer2", {"BuildNumber": True}, "BuildNumber"),
+        ("1.2.3", "", "SemVer2", {"VersionMinor": 9}, "VersionMinor"),
+        (
+            "1.2.3-beta.1",
+            "beta.1",
+            "SimpleVersion",
+            {"SimpleVersion": "1.2.3"},
+            "public final",
+        ),
+        (
+            "1.2.3",
+            "",
+            "Version",
+            {"Version": "1.2.3.4", "VersionRevision": 4},
+            "VersionRevision",
+        ),
+        (
+            "1.2.3",
+            "",
+            "NuGetPackageVersion",
+            {
+                "NuGetPackageVersion": "1.2.3",
+                "VersionOptions": {
+                    "Version": {"VersionHeightPosition": 3},
+                    "NuGetPackageVersion": {"SemVer": 2, "Precision": 3},
+                },
+            },
+            "Build precision",
+        ),
+    ],
+)
+def test_b_rejects_inconsistent_metadata_before_writing(  # noqa: PLR0913, PLR0917
+    resolve: Callable[..., dict],
+    tmp_path: Path,
+    raw: str,
+    pre: str,
+    field: str,
+    extra: dict,
+    diagnostic: str,
+) -> None:
+    """Reject inconsistent facts and keep an existing file intact."""
+    existing = tmp_path / "version.txt"
+    existing.write_text("old\n")
+    with pytest.raises(RuntimeError, match=diagnostic) as error:
+        resolve(
+            raw,
+            pre=pre,
+            overrides=extra,
+            **{
+                "version-field": field,
+                "write": {"file": "version.txt"},
+            },
+        )
+    assert isinstance(error.value.__cause__, NbgvVersionNormalizationError)
+    assert existing.read_text() == "old\n"
+
+
+def test_mapped_hatch_tuple_uses_source_phase_and_preserves_commit(
+    resolve: Callable[..., dict],
+) -> None:
+    """Render a mapped source phase independently of promotion."""
+    result = resolve(
+        "1.2.3-preview.2.gaaaa",
+        pre="preview.2",
+        public=False,
+        prerelease={"beta": "preview"},
+        overrides={"GitCommitIdShort": "0481029"},
+        **{
+            "template-fields": {
+                "version-tuple": {
+                    "fields": [
+                        "prerelease-version-no-leading-hyphen",
+                        "git_commit_id_short",
+                    ],
+                    "normalized-prerelease": True,
+                }
+            }
+        },
+    )
+    assert result["version"] == "1.2.3b2.dev7+gaaaa"
+    assert result["template_fields"]["version_tuple"] == '("b2", "0481029")'

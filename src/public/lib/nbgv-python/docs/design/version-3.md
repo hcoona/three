@@ -194,10 +194,8 @@ without changing release eligibility.
 
 ## B. Metadata and templates
 
-These decisions target 3.0. The [current adapter](../architecture/hatch-integration.md#data-contracts)
-already binds the selected raw value last. Its other selectors and tuple
-formatter still have the earlier behavior. B changes the values available to
-Hatch and templates on the source path. [C](#c-hatch-build-lifecycle) owns
+B defines the values available to Hatch and templates on the source path.
+[C](#c-hatch-build-lifecycle) owns
 file generation and the separate archive path. Never require B source facts
 when consuming an unpacked sdist.
 
@@ -437,7 +435,7 @@ Replaying the CLI output for the first recipe through the
 on Python 3.14.10 with Hatchling 1.33.0 and packaging 26.4 gave
 `1.2.3b1.dev1+uHASH.build.7` for SemVer2 and `1.2.3b1+build.7.uHASH` for
 NuGet. Only the selector changed. B requires the first result for both.
-These observations cover this producer and the current adapter only.
+These observations cover this producer and the pre-B adapter only.
 
 [MetadataAndTemplatesV3](models/MetadataAndTemplatesV3.tla) instantiates
 A's projection and source decoder. Run the [positive configuration](models/MetadataAndTemplatesV3.cfg)
