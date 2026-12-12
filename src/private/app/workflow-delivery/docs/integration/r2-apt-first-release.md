@@ -227,9 +227,8 @@ profile or waiting for exchange approval. Restore the private baseline if
 verification failed. Following success, remove the diagnostic path binding
 and verify the exchange uses the same clock and signing source and Worker
 compatibility date and flags as the diagnostic. Record both candidate hashes
-and the matched settings. Re-enable the route only after checking the
-selected exchange revision and its settings. Drop the private path and
-confirm it returns 404 on the exchange.
+and the matched settings. Keep the route closed throughout exchange staging
+and deployment.
 
 ## Activate the Broker exchange
 
@@ -258,8 +257,10 @@ before owner approval. Reserve the maximum upload and activation request starts
 under the Wave ceiling before dispatch, including permitted retries and
 transport replays. Determine the reserve from the actual pinned deployment
 implementation. Retain all charges from the earlier hosted attempt.
-Record the selected Broker version and deployment receipt. Check that the
-production HTTPS origin rejects an unauthenticated request. Inspect the deployed
+Record the selected Broker version and deployment receipt. Read back the
+exchange settings and re-enable the primary route. Confirm the diagnostic
+path returns 404 and discard the private path. Check that the production
+HTTPS origin rejects an unauthenticated request. Inspect the deployed
 preview settings or the exact-origin admission policy for exchange, and verify
 that the deployed profile matches the reviewed
 publisher identity, bucket, action set and lifetime. Set `APT_R2_BROKER_ORIGIN`
