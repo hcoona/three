@@ -9,6 +9,8 @@ using WorkflowDelivery.Release;
 namespace WorkflowDelivery.Tests.Release;
 
 [TestClass]
+// Separate scratch directories still share the runner's NuGet package cache.
+[DoNotParallelize]
 public sealed class GithubReleasePreparationNativeTests(TestContext context)
 {
     private static readonly string[] AzureAuthPayload =
@@ -224,7 +226,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             !Directory.Exists(Path.Combine(source, unit.ProductDirectory)))
             source = Path.GetDirectoryName(source) ??
                 throw new InvalidDataException("Missing source root.");
-        DirectoryInfo root = Directory.CreateTempSubdirectory("bridge-native-");
+        DirectoryInfo root = Directory.CreateTempSubdirectory("dcb-");
         string evidence = EvidenceDirectory("bridge-release-native");
         try
         {
@@ -241,7 +243,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             string originals = root.CreateSubdirectory("originals").FullName;
             PortableReleasePart part = await PortableArchivePreparation.PrepareAsync(plan,
                 unit, "win-x64", checkout, root.CreateSubdirectory("build").FullName, originals,
-                token);
+                token, failure => context.WriteLine(
+                    $"{failure.Check} ({failure.Result.ExitCode}): {failure.Result.Stderr}"));
             await File.WriteAllTextAsync(Path.Combine(evidence, "part.json"),
                 JsonSerializer.Serialize(part, TransferJson.Default.PortableReleasePart), token);
             string joined = root.CreateSubdirectory("joined").FullName;

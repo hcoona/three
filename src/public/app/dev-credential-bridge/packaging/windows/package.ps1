@@ -21,7 +21,7 @@ if (-not $OutputDirectory) {
 }
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $null = New-Item -ItemType Directory -Path $output -Force
-$work = Join-Path $output ('.package-' + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path $output ([IO.Path]::GetRandomFileName())
 $payload = if ($StageDirectory) {
     $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($StageDirectory)
 }
@@ -39,9 +39,9 @@ $adapters = [ordered] @{
     'CredentialProvider.DevCredentialBridge' = 'libexec/nuget/CredentialProvider.DevCredentialBridge.dll'
 }
 
+$null = New-Item -ItemType Directory -Path $work
 Push-Location $projectRoot
 try {
-    $null = New-Item -ItemType Directory -Path $work
     $null = New-Item -ItemType Directory -Path $payload
     $revision = git rev-parse HEAD
     if ($ExpectedRevision -and $revision -cne $ExpectedRevision) { throw 'Unexpected checkout.' }
@@ -49,11 +49,23 @@ try {
         $name = $adapter.Key
         $published = Join-Path $work $name
         $project = Join-Path $projectRoot "$name/$name.csproj"
-        $properties = (dotnet publish $project -c Release -r win-x64 --self-contained true `
-                --artifacts-path (Join-Path $work 'build') --output $published `
-                "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
-                '-getProperty:AssemblyInformationalVersion,GitCommitId,NuGetPackageVersion,NuGetPackageRoot' |
-                ConvertFrom-Json).Properties
+        $errors = Join-Path $work "$name.errors"
+        try {
+            $properties = (dotnet publish $project -c Release -r win-x64 --self-contained true `
+                    --artifacts-path (Join-Path $work 'build') --output $published `
+                    "-p:RestoreConfigFile=$restoreConfig" -p:RestoreLockedMode=true `
+                    "-flp:LogFile=$errors;ErrorsOnly" `
+                    '-getProperty:AssemblyInformationalVersion,GitCommitId,NuGetPackageVersion,NuGetPackageRoot' |
+                    ConvertFrom-Json).Properties
+        }
+        catch {
+            if (Test-Path -LiteralPath $errors) {
+                foreach ($line in Get-Content -LiteralPath $errors -TotalCount 5) {
+                    [Console]::Error.WriteLine($line)
+                }
+            }
+            throw
+        }
         # The local entry point uses the product's SemVer2 package projection.
         if (-not $ExpectedVersion) { $ExpectedVersion = $properties.NuGetPackageVersion }
         if (-not $ExpectedInformationalVersion) {

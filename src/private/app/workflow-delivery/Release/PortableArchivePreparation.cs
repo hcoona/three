@@ -57,7 +57,7 @@ internal static class PortableArchivePreparation
 
     internal static async Task<PortableReleasePart> PrepareAsync(PortableReleasePlan plan,
         GithubReleaseUnit unit, string rid, string checkout, string scratch, string originals,
-        CancellationToken token)
+        CancellationToken token, Action<ReleaseCommand>? reportFailure = null)
     {
         ReleaseFile output = unit.PortableOutput(rid, plan.Version);
         RequireRunner(rid);
@@ -149,7 +149,12 @@ internal static class PortableArchivePreparation
                 "Portable original changed after clean consumption.", token);
         });
         if (qualification.Errors.Length != 0)
+        {
+            foreach (ReleaseCommand command in qualification.Commands)
+                if (!command.Result.Succeeded)
+                    reportFailure?.Invoke(command);
             throw new InvalidDataException(string.Join(Environment.NewLine, qualification.Errors));
+        }
         return new(plan.Subject, rid, output with { Size = facts.Size, Sha256 = facts.Sha256 },
             qualification.Checks);
     }
