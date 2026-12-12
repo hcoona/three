@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       50 |      80 |
+| Provisioning/configuration mutation attempts                   |       52 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -186,3 +186,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T01:55:18+00:00 `clock-github-profile-fingerprint` `outcome` — Independently verified the GitHub fingerprint matches the active diagnostic profile
 - 2026-12-12T01:55:23+00:00 `clock-protected-diagnostic-deploy` `pending` — Reserve the upload and activation for the single credential free Broker diagnostic through the protected Deployer
 - 2026-12-12T02:21:03+00:00 `clock-protected-diagnostic-deploy` `outcome` — The protected request returned HTTP 403. Independent readback found no recent Broker upload and the original private version stayed selected. Both route flags remain disabled
+- 2026-12-12T02:37:02+00:00 `clock-diagnostic-denial-control` `pending` — Reserve a protected diagnostic activation attempt after confirming the earlier denial uploaded no version
