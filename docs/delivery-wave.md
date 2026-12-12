@@ -90,8 +90,9 @@ for when a grant is needed and how it ends.
   diagnostic revision and the reviewed exchange revision. Enable only the
   existing Broker's primary `workers.dev` address. Keep version previews
   disabled and require the exact origin in the exchange. The diagnostic uses
-  synthetic inputs and no production credentials or bindings. Permit restoring
-  the private baseline and disabling this route if verification fails.
+  synthetic inputs and no production credentials or bindings. Disable the
+  primary route after the diagnostic and enable it again only for the verified
+  exchange revision. Permit restoring the private baseline on failure.
   Before these effects, accept a reviewed method on `main` that binds the
   exact origin, diagnostic revision, clock criteria, requests and cleanup to
   the existing 80-attempt ledger and cost ceiling. Update only the existing Deployer profile and matching GitHub
