@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nbgv-python"
-version = "2.2.0.dev1"
+version = "3.0.0rc1"
 description = "Python wrapper around the Nerdbank.GitVersioning CLI"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -40,4 +40,4 @@ nbgv-python = "nbgv_python.cli:main"
 nbgv = "nbgv_python.hatch_plugin"
 
 [dependency-groups]
-dev = ["hatchling>=1.25.0", "pytest>=8.3.3"]
+dev = ["hatchling>=1.33.0", "pytest>=8.3.3"]

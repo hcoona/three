@@ -1535,7 +1535,7 @@ dev = [{ name = "hatch", specifier = ">=1.9.1" }]
 
 [[package]]
 name = "nbgv-python"
-version = "2.2.0.dev1"
+version = "3.0.0rc1"
 source = { editable = "src/public/lib/nbgv-python" }
 dependencies = [
     { name = "packaging" },
@@ -1552,7 +1552,7 @@ requires-dist = [{ name = "packaging", specifier = ">=24.0" }]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "hatchling", specifier = ">=1.25.0" },
+    { name = "hatchling", specifier = ">=1.33.0" },
     { name = "pytest", specifier = ">=8.3.3" },
 ]
 

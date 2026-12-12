@@ -11,7 +11,10 @@ import hashlib
 import importlib
 import importlib.metadata
 import json
+import os
+import shutil
 import stat
+import subprocess
 import sys
 import tarfile
 import tomllib
@@ -489,6 +492,105 @@ def _installed_path(
     return Path(cast("Path", distribution.locate_file(file))).resolve()
 
 
+def nbgv_consumer(checkout: Path, version: str) -> dict:
+    """Exercise Hatchling and the installed script in a separate checkout."""
+    project = Path.cwd() / "project"
+    config = project / ".config"
+    config.mkdir(parents=True)
+    shutil.copyfile(
+        checkout / ".config/dotnet-tools.json", config / "dotnet-tools.json"
+    )
+    shutil.copyfile(checkout / "global.json", project / "global.json")
+    (project / "pyproject.toml").write_text(
+        """[build-system]
+requires = ["hatchling", "nbgv-python"]
+build-backend = "hatchling.build"
+
+[project]
+name = "installed-nbgv-consumer"
+dynamic = ["version"]
+
+[tool.hatch.version]
+source = "nbgv"
+
+[tool.hatch.version.nbgv]
+version-field = "SemVer2"
+channel = "public-index"
+""",
+        encoding="utf-8",
+    )
+    (project / "version.json").write_text(
+        '{"version":"1.2.3-beta.{height}",'
+        '"publicReleaseRefSpec":["^refs/heads/consumer$"]}',
+        encoding="utf-8",
+    )
+    # CI and Release can supply a GitHub Actions projection for the outer
+    # checkout. This fixture must derive its ref and commit from its own Git.
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith(("GIT_", "GITHUB_", "NBGV_"))
+    }
+    git = shutil.which("git")
+    if git is None:
+        message = "Git is required for the installed plugin consumer"
+        raise FileNotFoundError(message)
+    for args in (
+        ["init", "--template=", "--initial-branch=consumer"],
+        ["add", "."],
+        [
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "-c",
+            "commit.gpgSign=false",
+            "-c",
+            "core.hooksPath=.git/hooks",
+            "commit",
+            "-m",
+            "Set up consumer",
+        ],
+    ):
+        subprocess.run(  # noqa: S603 -- All Git arguments are fixed above.
+            [git, *args],
+            cwd=project,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+
+    dist = importlib.metadata.distribution("nbgv-python")
+    basename = "nbgv-python.exe" if os.name == "nt" else "nbgv-python"
+    script = Path(sys.executable).with_name(basename).resolve()
+    if dist.version != version or script not in {
+        _installed_path(dist, file) for file in dist.files or ()
+    }:
+        message = "Installed nbgv-python script is not part of the candidate"
+        raise ValueError(message)
+    env["NBGV_PYTHON_COMMAND"] = "dotnet tool run nbgv"
+    metadata = subprocess.run(
+        [sys.executable, "-I", "-m", "hatchling", "metadata"],
+        cwd=project,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    cli = subprocess.run(  # noqa: S603 -- The installed inventory binds the launcher.
+        [str(script), "get-version", "--format", "json"],
+        cwd=project,
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    hatch_version = json.loads(metadata.stdout)["version"]
+    semver = json.loads(cli.stdout)["SemVer2"]
+    if hatch_version != "1.2.3b1" or semver != "1.2.3-beta.1":
+        message = "Installed Hatch version or CLI SemVer2 differs"
+        raise ValueError(message)
+    return {"hatch-version": hatch_version, "semver2": semver}
+
+
 def _installed_requirements(requires: list, root: Path) -> bool:
     """Declared runtime requirements resolve from this venv, not the base."""
     for value in requires:
@@ -583,6 +685,8 @@ def _dispatch() -> dict | list:
             return consume(
                 name, version, quality, project_dir=proj, api_override=apis
             )
+        case ["nbgv-consumer", checkout, version]:
+            return nbgv_consumer(Path(checkout), version)
         case ["index-facts", path, name, version]:
             return index_facts(Path(path), name, version)
         case _:
