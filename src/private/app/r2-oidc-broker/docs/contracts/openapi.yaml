@@ -15,7 +15,7 @@ paths:
       summary: Exchange a protected publisher identity for temporary S3 credentials
       description: >-
         The Broker checks the exact requested scope under the policy serving this request.
-        It verifies token freshness at provider handoff and returns the matching temporary child.
+        It verifies token freshness at signing input capture and returns the matching temporary child.
         Production publisher exchange is available only through the configured production origin. Version URLs and
         their aliases must be disabled or inaccessible to publisher calls. The caller accesses R2 directly.
       requestBody:
@@ -35,7 +35,7 @@ paths:
               zeroLifetime: { bucket: example-publish, permission: apt-publish, ttlSeconds: 0 }
       responses:
         '200':
-          description: The issuer returned the temporary credential for this call. It is unexpired when the Broker commits the response. Network delay can consume the remaining lifetime.
+          description: The Broker signed the temporary credential for this call. It is unexpired when the Broker commits the response. Network delay can consume the remaining lifetime.
           headers:
             Cache-Control:
               required: true
@@ -161,7 +161,7 @@ components:
           type: integer
           minimum: 1
           maximum: 604800
-          description: Requested lifetime from provider issuance in seconds. The Broker caps APT requests at 4200 seconds and rejects a longer request.
+          description: Requested lifetime from signing input capture in seconds. The Broker caps APT requests at 4200 seconds and rejects a longer request.
     TemporaryCredentials:
       type: object
       additionalProperties: false

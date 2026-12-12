@@ -92,31 +92,21 @@ The deployment job receives no rollback operation or admin token.
 
 `POST /v1/credentials` requires the configured APT bucket, the
 `apt-publish` permission and an integral TTL capped at 4200 seconds. The
-permission maps exactly to `GetObject` and `PutObject`. The hosted issuer
-must enforce these actions under the Broker-held bucket-scoped parent, and
+permission maps exactly to `GetObject` and `PutObject`. R2 enforces these actions against the Broker-held bucket-scoped parent, and
 the publisher uses conditional PUT requests. The broader R2 object-write
 preset includes additional operations and is outside this contract. An unknown
 permission is an invalid payload, while an excessive TTL or different bucket
 yields 403.
 
-Cloudflare's [R2 guide][r2-temp] describes action scoping as local-signing-only
-and its [API reference][r2-api] describes hosted action lists. The
-[first-release protocol](../../../workflow-delivery/docs/integration/r2-apt-first-release.md)
-requires hosted proof before the production exchange is enabled.
-
 The Broker pins policy at request dispatch and rechecks the identity
-deadline immediately before submitting the order. R2 can complete a valid
-order after the OIDC token expires. The child has its own TTL beginning at
-provider issuance. A successful response contains only the child's access
-key ID, secret access key and session token, with `Cache-Control: no-store`.
-The child must be unexpired when the Broker commits the HTTP 200. With only
-the triple available, the Broker commits success only while the elapsed
-time since provider submission is below the requested TTL. Otherwise it
-discards the child and reports an uncertain outcome. The caller counts
-elapsed time from the start of its own request and discards a late response
-once the TTL has elapsed. Network transit consumes part of that window.
-These conservative deadlines avoid relying on an exact provider expiry.
-The publisher uses the child directly against R2.
+window when capturing signing inputs. The signed child's TTL starts at that
+instant. Signing may complete after the verified OIDC token expires. The
+Broker commits HTTP 200 only while the child is unexpired. It returns the
+temporary access key ID, secret access key and session token with
+`Cache-Control: no-store`. The caller discards a response if the requested TTL could have elapsed
+since the exchange started. The caller uses
+the child directly against R2. The [local signing design][local-adr] specifies
+the format and the hosted clock evidence required before activation.
 
 The modeled publisher port is the production Broker origin. The
 administrator's fixed configuration must disable Broker Version URLs and
@@ -133,6 +123,10 @@ does not promise revocation of previously issued children. Any exceptional
 credential incident requiring privileged action belongs to the administrator.
 
 ## Correspondence with TLA+
+
+The [local refinement][model-checks] maps capture and the signing lifetime
+to the same observations. The hosted baseline below records the original
+provider handoff and loss witnesses.
 
 | Engineering observation                          | Model projection                                                                                 | What can be checked                                                                                                                                                                   |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -196,10 +190,9 @@ inputs. The first-release protocol owns hosted provider evidence.
 [github-oidc]: https://github.com/github/docs/blob/ae46c6db260490a6b8d738d65a011d901eb8899b/content/actions/reference/security/oidc.md
 [jwt-bcp]: https://www.rfc-editor.org/rfc/rfc8725
 [bearer]: https://www.rfc-editor.org/rfc/rfc6750
-[r2-temp]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/r2/api/s3/temporary-credentials.mdx
-[r2-api]: https://developers.cloudflare.com/api/r2/temporary-credentials/methods/create/
 [deployer-issue]: https://github.com/hcoona/three/issues/2351
 [update-adr]: ../adr/0001-broker-update.md
+[local-adr]: ../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md
 [exchange-adr]: ../../../r2-oidc-broker/docs/adr/0001-publisher-exchange.md
 [overrides]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/version-overrides.mdx
 [version-urls]: https://github.com/cloudflare/cloudflare-docs/blob/9849621b82009740ec8458ee720b6e94f949b787/src/content/docs/workers/versions-and-deployments/version-urls.mdx

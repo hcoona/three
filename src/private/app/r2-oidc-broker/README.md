@@ -16,21 +16,23 @@ and to the serving Broker release.
 The Worker is bundled by the [Deployer workspace](../cloudflare-worker-deployer/README.md#build-and-local-verification).
 It admits the configured APT publishing identity only at its configured HTTPS
 origin. It returns HTTP 503 when its production bindings are absent. Before
-activating those bindings, establish exact hosted action scoping as required by
-the [first-release protocol](../workflow-delivery/docs/integration/r2-apt-first-release.md).
+activating those bindings, apply the local-signing acceptance requirements.
+The [prior first-release protocol](../workflow-delivery/docs/integration/r2-apt-first-release.md) records the hosted path.
 
 The production profile sets `BROKER_PUBLIC_ORIGIN`, `R2_ACCOUNT_ID`,
 `R2_BUCKET`, `R2_PARENT_ACCESS_KEY_ID`, `GITHUB_REPOSITORY_ID`,
 `GITHUB_OWNER_ID`, and the exact protected `GITHUB_SUBJECT`.
-`R2_PARENT_API_TOKEN` is inherited from a Broker version with the scoped
-secret binding. The Deployer profile carries the reference only.
+`R2_PARENT_SECRET_ACCESS_KEY` is inherited from a Broker version with the
+bucket-scoped S3 secret binding. The Deployer profile carries the reference
+only. Activation requires the local-signing procedure and operational authority.
 
-The [local signing design](docs/adr/0002-local-apt-signing.md) and its
-[executable model](docs/models/README.md#local-signing-design) describe the
-selected successor. The bindings above and hosted exchange below describe
-the current implementation.
+The [local signing design](docs/adr/0002-local-apt-signing.md) governs the
+APT exchange. Its [executable refinement](docs/models/README.md#local-signing-design)
+uses the same abstract exchange and deployment boundaries as the hosted baseline.
 
 ## Refinement tree
+
+The tree shows the hosted baseline.
 
 ```text
 FederationContract                           L0   BrokerUpdate + ExchangeContract, current and serving releases
@@ -57,7 +59,7 @@ and [joint protocol](../cloudflare-worker-deployer/docs/models/FederationProtoco
 have their own configurations. The [concrete composition](../cloudflare-worker-deployer/docs/models/WorkerFederation.tla)
 checks both projections and the independent update and exchange behaviors.
 
-## Credential exchange
+## Hosted baseline exchange model
 
 | Responsibility      | Owned state or decision                                                       | Interface                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

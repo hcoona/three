@@ -1,10 +1,10 @@
 # Sign temporary APT credentials inside the Broker
 
 The owner selected local signing for the design of
-[#2350](https://github.com/hcoona/three/issues/2350) and reserved implementation
-and operations. The [hosted exchange](0001-publisher-exchange.md) remains the
-implementation baseline. This design leaves the [HTTP contract][http],
-[release protocol][protocol], [Wave][wave] and consumption ledger unchanged.
+[#2350](https://github.com/hcoona/three/issues/2350) before authorizing local implementation. The [hosted exchange](0001-publisher-exchange.md)
+records the predecessor. The local implementation preserves the publisher
+request and response fields in the [HTTP contract][http]. Operational authority
+remains in the [release protocol][protocol], [Wave][wave] and consumption ledger.
 The local model reuses the exchange observations to test a candidate internal
 refinement. It grants no authority to provision, deploy or publish.
 
@@ -90,7 +90,9 @@ timing information. A signed session provides no evidence of R2 acceptance.
   after that deadline. The child deadline gates HTTP 200 independently.
   Commit only while the child is unexpired. Never extend its lifetime to
   compensate for scheduling, truncation to seconds or network latency.
-  The publisher retains its elapsed-time discard rule. R2 checks actual use.
+  The publisher bounds curl separately and checks elapsed time from request
+  start through response parsing before exporting the temporary credentials.
+  R2 checks actual use.
 - The model assumes a trustworthy clock at both decisions. Deployed
   [Worker clocks][clock] advance on I/O. Two local clock reads around Web
   Crypto do not establish elapsed wall time. Implementation must establish
@@ -116,11 +118,12 @@ timing information. A signed session provides no evidence of R2 acceptance.
 ## Evidence still required for implementation
 
 The [finite checks][checks] cover authorization and timing at the model
-boundary. A later implementation needs independent byte-level vectors for
-the exact JWT, signature, child secret and session encoding, adversarial
-claims and response redaction tests, expiry-boundary tests with delayed
-crypto, and Worker runtime evidence for the clock assumption. Reconcile
-the hosted contract wording, profile and operational protocol before use.
+boundary. The Broker tests check the signing vector against an independent
+HMAC, exact claims and the original expiry using a controlled clock. The
+local runtime timer test covers the default adapter. Hosted evidence must
+establish that the timer yields fresh clock observations around signing and
+that their error bounds fit the supported deadlines. Reconcile the profile
+and operational protocol before use.
 
 The previous staged secret was discarded. Replacing the parent, revising
 the exhausted provisioning allowance and any live verification need separate
