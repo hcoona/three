@@ -196,7 +196,8 @@ internal sealed class PythonPackageOperations(PythonPackageRecipe unit, PythonPa
             // Keep the runtime-only identity check, then add the locked Hatchling host
             // without reinstalling the project from the workspace.
             var hostEnvironment = new Dictionary<string, string?>(environment,
-                StringComparer.Ordinal) { ["UV_PROJECT_ENVIRONMENT"] = venv };
+                StringComparer.Ordinal)
+            { ["UV_PROJECT_ENVIRONMENT"] = venv };
             await execute(new(tools.Uv, tools.Checkout, ["sync", "--frozen", "--package",
                 unit.Id, "--only-group", "dev", "--no-install-project", "--inexact",
                 "--python", tools.Interpreter], tools.DeadlineSeconds, hostEnvironment,
