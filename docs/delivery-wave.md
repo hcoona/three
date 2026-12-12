@@ -61,34 +61,42 @@ for when a grant is needed and how it ends.
   the existing 80-attempt ledger and cost ceiling. Update only the existing Deployer profile and matching GitHub
   fingerprint needed to bind the Broker configuration and secret, preserving
   the Deployer's credential, deployment identity, target and approval policy.
-  Revoke the previous unbound R2 parent token and issue one replacement
-  limited to the same bucket. Bind only its S3 secret key to the Broker for
-  [local signing](../src/private/app/r2-oidc-broker/docs/adr/0002-local-apt-signing.md).
-  Permit one exchange attempt per Official dispatch with exactly
-  `GetObject` and `PutObject`. Verify those rights, expiry and conditional writes
-  on synthetic keys before activating production exchange. Confine probe
-  and cleanup sessions to the four synthetic keys. Use interactive or short-lived Cloudflare administration access, remove
-  temporary administration material, and retain only the approved R2 parent
-  and the existing scoped Deployer credential. The workflow receives only
-  the temporary child credentials at run time.
-  Charge at most 80 provisioning mutation attempts including vault writes,
-  Broker and Deployer setup, deployment upload and activation, credential
-  issuance and settings changes; 18 probe object mutation attempts
-  (reserving four for cleanup); one probe-only cache purge; and one Official
-  dispatch. Failed, partial and ambiguous starts count. Restrict probe effects to four synthetic
-  object keys, production writes to one version's three suite packages,
-  indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
-  Retain up to 250 MiB of qualified originals and sanitized evidence in the
-  owner's private local archive directory designated in `AGENTS.local.md`.
-  Limit incremental provider charges for operator-run provisioning, probes,
-  publication and verification plus the first month of storage and on-demand
-  Worker hosting to USD 5.
-  Public third-party requests may incur additional charges outside that ceiling.
-  Record consumption and conservative reservations in the protocol's running ledger; stop
-  on unknown balance, trust, target or outcome. The single dispatch may invoke
-  the native publisher once per needed suite, sequentially; conditional retry
-  and reconciliation remain permitted within each invocation. A failed or
-  unresolved invocation prohibits starting any further suite.
+  Align only the existing Deployer, Broker publisher and Azure APT publisher
+  subject bindings with GitHub's immutable repository subject. Preserve their
+  exact workflow, environments, repository and owner IDs, audiences and
+  access grants. Update Azure through the existing OIDC AzureResources
+  production pipeline. Do not change repository-wide OIDC settings or add
+  parallel legacy credentials. Reserve these attempts in the existing ledger.
+
+    Revoke the previous unbound R2 parent token and issue one replacement
+    limited to the same bucket. Bind only its S3 secret key to the Broker for
+    [local signing](../src/private/app/r2-oidc-broker/docs/adr/0002-local-apt-signing.md).
+    Permit one exchange attempt per Official dispatch with exactly
+    `GetObject` and `PutObject`. Verify those rights, expiry and conditional writes
+    on synthetic keys before activating production exchange. Confine probe
+    and cleanup sessions to the four synthetic keys. Use interactive or short-lived Cloudflare administration access, remove
+    temporary administration material, and retain only the approved R2 parent
+    and the existing scoped Deployer credential. The workflow receives only
+    the temporary child credentials at run time.
+    Charge at most 80 provisioning mutation attempts including vault writes,
+    Broker and Deployer setup, deployment upload and activation, credential
+    issuance and settings changes; 18 probe object mutation attempts
+    (reserving four for cleanup); one probe-only cache purge; and one Official
+    dispatch. Failed, partial and ambiguous starts count. Restrict probe effects to four synthetic
+    object keys, production writes to one version's three suite packages,
+    indexes and signed `InRelease` pointers, and retained bucket data to 250 MiB.
+    Retain up to 250 MiB of qualified originals and sanitized evidence in the
+    owner's private local archive directory designated in `AGENTS.local.md`.
+    Limit incremental provider charges for operator-run provisioning, probes,
+    publication and verification plus the first month of storage and on-demand
+    Worker hosting to USD 5.
+    Public third-party requests may incur additional charges outside that ceiling.
+    Record consumption and conservative reservations in the protocol's running ledger; stop
+    on unknown balance, trust, target or outcome. The single dispatch may invoke
+    the native publisher once per needed suite, sequentially; conditional retry
+    and reconciliation remain permitted within each invocation. A failed or
+    unresolved invocation prohibits starting any further suite.
+
 - **Exclusions and closure:** No other Cloudflare account or APT hostname,
   unrelated access changes, broader credential presets, hosted signing or
   other credential issuers, new Workers, real DDNS tokens or updater-driven
