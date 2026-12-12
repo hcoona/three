@@ -50,12 +50,12 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       43 |      80 |
-| Probe object mutation attempts, including cleanup              |       0 |      18 |
+| Probe object mutation attempts, including cleanup              |       2 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       0 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
-| Retained and reserved bucket bytes                             |       0 | 250 MiB |
+| Retained and reserved bucket bytes                             |       0.01 | 250 MiB |
 | Retained and reserved local archive bytes                      |       0 | 250 MiB |
 
 The accepted Wave owns the effect scope and ceilings; this table mirrors them
@@ -148,3 +148,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:55:08+00:00 `cf-apt-revoke-old-parent` `outcome` — The verified old parent was revoked and the isolated operator independently confirmed its removal from the account token inventory
 - 2026-12-12T00:55:26+00:00 `cf-apt-create-local-parent` `pending` — Reserve one replacement APT bucket parent issuance and its possible transport replay
 - 2026-12-12T00:55:35+00:00 `cf-apt-create-local-parent` `outcome` — Issued the single replacement parent and independently verified the exact bucket only policy and its expiry
+- 2026-12-12T00:55:46+00:00 `probe-4be250af6401942d-create-race` `pending` — Reserve 2 synthetic conditional PUT request starts
