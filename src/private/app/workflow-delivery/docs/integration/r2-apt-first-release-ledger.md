@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       47 |      80 |
+| Provisioning/configuration mutation attempts                   |       48 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -182,3 +182,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T01:54:07+00:00 `clock-stage-deployer-profile` `outcome` — Staged one non serving Deployer version with the exact original module and inherited account and token bindings
 - 2026-12-12T01:54:11+00:00 `clock-activate-deployer-profile` `pending` — Reserve activation of the independently verified diagnostic Deployer profile and possible replay
 - 2026-12-12T01:55:07+00:00 `clock-activate-deployer-profile` `outcome` — Activated verified diagnostic profile with the exact Deployer module and existing inherited secrets
+- 2026-12-12T01:55:12+00:00 `clock-github-profile-fingerprint` `pending` — Reserve updating the paired GitHub fingerprint for the diagnostic profile
