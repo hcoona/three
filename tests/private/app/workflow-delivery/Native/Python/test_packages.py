@@ -344,6 +344,7 @@ NBGV_MODULES = [
     "errors.py",
     "hatch_plugin.py",
     "models.py",
+    "projection.py",
     "py.typed",
     "runner.py",
     "templating.py",
@@ -416,6 +417,7 @@ def test_nbgv_originals_require_their_payload_and_declared_dependency(
 @pytest.mark.parametrize(
     ("kind", "omitted"),
     [
+        ("wheel", "projection.py"),
         ("wheel", "py.typed"),
         ("sdist", "src/nbgv_python/py.typed"),
         ("sdist", "LICENSE"),
