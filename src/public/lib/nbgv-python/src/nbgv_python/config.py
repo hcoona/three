@@ -5,9 +5,10 @@
 
 from __future__ import annotations
 
+from codecs import lookup
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 
 from .command import parse_command_tokens
@@ -26,7 +27,6 @@ _ALLOWED_KEYS = {
     "template-fields",
     "version-field",
     "working-directory",
-    "write",
 }
 
 
@@ -38,7 +38,6 @@ class PluginConfig:
     version_field: str
     working_directory: Path
     template_fields: TemplateFieldsConfig
-    write: WriteConfig | None
     epoch: int | None
     channel: Channel = "local"
     prerelease: PrereleaseProfile = field(default_factory=PrereleaseProfile)
@@ -52,7 +51,12 @@ class PluginConfig:
         """Parse user configuration under `[tool.hatch.version.nbgv]`."""
         data = dict(config or {})
         template_fields_mapping = data.pop("template-fields", None)
-        write_mapping = data.pop("write", None)
+        if "write" in data:
+            msg = (
+                "Move [tool.hatch.version.nbgv.write] "
+                "to [tool.hatch.build.hooks.nbgv]."
+            )
+            raise ValueError(msg)
         extra = set(data) - _ALLOWED_KEYS
         if extra:
             keys = ", ".join(sorted(extra))
@@ -113,14 +117,12 @@ class PluginConfig:
         epoch = _parse_epoch(epoch_value) if epoch_value is not None else None
 
         template_fields = _parse_template_fields(template_fields_mapping)
-        write_config = _parse_write_config(project_root, write_mapping)
 
         return cls(
             command_tokens,
             version_field,
             working_directory,
             template_fields,
-            write_config,
             epoch,
             "local" if channel == "local" else "public-index",
             prerelease,
@@ -252,36 +254,70 @@ def _parse_version_tuple(  # noqa: C901, PLR0912, PLR0915
     )
 
 
-def _parse_write_config(
-    root: Path,
-    mapping: Any,  # noqa: ANN401
-) -> WriteConfig | None:
-    if mapping is None:
-        return None
+def _table(mapping: object, name: str) -> Mapping[str, Any]:
     if not isinstance(mapping, Mapping):
-        msg = "'write' must be a mapping"
+        msg = f"{name} must be a table."
         raise TypeError(msg)
-    data = dict(mapping)
+    return mapping
+
+
+def parse_build_hook(root: Path, build: object) -> WriteConfig | None:
+    """Read the global file declaration without initializing a backend."""
+    settings = _table(build, "Hatch build configuration")
+    targets = _table(settings.get("targets", {}), "Hatch build targets")
+    for name, target in targets.items():
+        target_settings = _table(target, f"Hatch target {name}")
+        if "nbgv" in _table(target_settings.get("hooks", {}), "Target hooks"):
+            msg = "Declare the nbgv hook globally without target overrides."
+            raise ValueError(msg)
+    hooks = _table(settings.get("hooks", {}), "Hatch build hooks")
+    if "nbgv" not in hooks:
+        return None
+    data = dict(_table(hooks["nbgv"], "The nbgv build hook"))
+    enable = data.pop("enable-by-default", True)
+    if not isinstance(enable, bool):
+        msg = "'enable-by-default' must be a boolean"
+        raise TypeError(msg)
+    return _parse_hook_output(root, data)
+
+
+def _parse_hook_output(root: Path, data: dict[str, Any]) -> WriteConfig:
     file_value = data.pop("file", None)
     if not isinstance(file_value, str) or not file_value.strip():
-        msg = "'write.file' must be a non-empty string"
+        msg = "The nbgv build hook 'file' must be a non-empty string."
         raise ValueError(msg)
-    file_path = Path(file_value)
-    if not file_path.is_absolute():
-        file_path = root / file_path
+    relative = Path(file_value)
+    windows = PureWindowsPath(file_value)
+    if relative.anchor or windows.anchor or ".." in windows.parts:
+        msg = "The nbgv build hook 'file' must stay inside the project."
+        raise ValueError(msg)
+    root = root.resolve()
+    file_path = root / relative
+    resolved = file_path.resolve()
+    reserved = {"pkg-info", "pyproject.toml", "hatch.toml"}
+    if (
+        not resolved.is_relative_to(root)
+        or resolved == root
+        or (resolved.parent == root and resolved.name.casefold() in reserved)
+        or (file_path.exists() and not file_path.is_file())
+        or file_path.is_symlink()
+    ):
+        msg = "The nbgv build hook requires a dedicated, regular project file."
+        raise ValueError(msg)
     template = data.pop("template", None)
     if template is not None and not isinstance(template, str):
-        msg = "'write.template' must be a string when provided"
+        msg = "The nbgv build hook 'template' must be a string."
         raise ValueError(msg)
     encoding = data.pop("encoding", "utf-8")
     if not isinstance(encoding, str) or not encoding:
-        msg = "'write.encoding' must be a non-empty string"
+        msg = "The nbgv build hook 'encoding' must be a non-empty string."
         raise ValueError(msg)
+    lookup(encoding)
     if data:
         keys = ", ".join(sorted(data))
-        msg = f"Unsupported write keys: {keys}"
+        msg = f"Unsupported nbgv build hook keys: {keys}"
         raise ValueError(msg)
     return WriteConfig(file=file_path, template=template, encoding=encoding)
 
 
-__all__ = ["PluginConfig"]
+__all__ = ["PluginConfig", "parse_build_hook"]

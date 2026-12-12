@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** Move generated version files to the explicit Hatch build hook. Version queries are read-only and sdists retain the generated file for Git-free wheel builds.
+- **Breaking:** Run typed version retrieval in the target directory and bind relative launchers before changing the child directory. Forwarding keeps its current directory semantics.
 - **Breaking:** Use a strict SemVer2 prerelease vocabulary in Hatch and in the string helper for SemVer2-family fields. Configure replacement labels explicitly. Make bare phases opt-in and reserve zero for them when enabled.
 - **Breaking:** Derive non-public versions from NBGV's reported height and emitted version commit. They sort below their public counterpart. Migrate non-public `dev.N` recipes to a numbered prerelease phase.
 - **Breaking:** Validate package selectors against the original NBGV facts and their SemVer2 reference. Migrate unsupported selectors to `SemVer2`. For standalone Python strings use `field="pep440"` instead of a generic dispatch name.

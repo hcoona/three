@@ -83,11 +83,11 @@ def test_cli_logs_command_error_when_forward_fails(
 
 
 @pytest.mark.usefixtures("stub_env")
-def test_cli_logs_stderr_when_available(
+def test_cli_omits_captured_stderr_from_error_logs(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """CLI should include stderr details when available on NbgvCommandError."""
+    """CLI error logs should exclude captured child output."""
 
     def _raise_command_error(
         _self: object, _args: object, *, _cwd: object = None
@@ -106,7 +106,7 @@ def test_cli_logs_stderr_when_available(
 
     exit_code = cli.main(["fail"])
     assert exit_code == MOCK_EXIT_CODE_COMMAND_ERROR
-    assert "boom" in caplog.text
+    assert "boom" not in caplog.text
 
 
 def test_cli_handles_missing_command(monkeypatch: pytest.MonkeyPatch) -> None:

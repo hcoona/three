@@ -8,10 +8,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from hatchling.builders.hooks.plugin.interface import BuildHookInterface
+from hatchling.builders.utils import normalize_inclusion_map
+from hatchling.metadata.spec import project_metadata_from_core_metadata
 from hatchling.plugin import hookimpl
 from hatchling.version.source.plugin.interface import VersionSourceInterface
+from packaging.version import Version
 
-from .config import PluginConfig
+from .config import PluginConfig, parse_build_hook
 from .errors import NbgvError
 from .models import package_metadata
 from .projection import project_package
@@ -32,23 +36,30 @@ class NbgvVersionSource(VersionSourceInterface):
     ) -> None:  # pragma: no cover
         """Initialize the plugin."""
         super().__init__(*args, **kwargs)
-        self._config: PluginConfig | None = None
         self._version_data: dict[str, Any] | None = None
         self._template_fields: dict[str, Any] | None = None
 
     def get_version_data(self) -> dict[str, Any]:
         """Return the version mapping consumed by hatchling."""
-        mapping = {}
-        if self.config is not None:
-            mapping = dict(self.config.get("nbgv", {}))
-        config = PluginConfig.from_mapping(Path(self.root), mapping)
-        self._config = config
+        self._version_data = None
+        self._template_fields = None
         try:
-            runner = NbgvRunner(command=config.command)
-            version = runner.get_version(config.working_directory)
-            selected, normalized = project_package(version, config)
-        except NbgvError as exc:
+            root = Path(self.root)
+            pkg_info = root / "PKG-INFO"
+            if pkg_info.is_file():
+                metadata = project_metadata_from_core_metadata(
+                    pkg_info.read_text(encoding="utf-8")
+                )
+                return {"version": str(Version(metadata["version"]))}
+            return self._evaluate_source(root)
+        except (NbgvError, ValueError, TypeError, OSError) as exc:
             raise RuntimeError(str(exc)) from exc
+
+    def _evaluate_source(self, root: Path) -> dict[str, Any]:
+        config = PluginConfig.from_mapping(root, self.config.get("nbgv"))
+        runner = NbgvRunner(command=config.command, command_base=root)
+        version = runner.get_version(config.working_directory)
+        selected, normalized = project_package(version, config)
         metadata = package_metadata(version)
         fields = bind_template_fields(
             version=selected,
@@ -58,8 +69,6 @@ class NbgvVersionSource(VersionSourceInterface):
             config=config.template_fields,
             profile=config.prerelease,
         )
-        if config.write is not None:
-            write_version_file(config.write, fields)
         data = {
             "version": normalized,
             "metadata": metadata,
@@ -83,6 +92,107 @@ class NbgvVersionSource(VersionSourceInterface):
         """Expose template fields for potential build hooks."""
         return self._template_fields
 
+    def fields_for_build(self, version: str) -> dict[str, Any]:
+        """Return the fields used to establish builder metadata."""
+        if (
+            self._version_data is None
+            or self._version_data["version"] != version
+            or self._template_fields is None
+        ):
+            message = (
+                "The version source did not supply matching build metadata."
+            )
+            raise RuntimeError(message)
+        return self._template_fields
+
+
+class NbgvBuildHook(BuildHookInterface):
+    """Generate or include the file configured for the nbgv version source."""
+
+    PLUGIN_NAME = "nbgv"
+
+    def initialize(self, version: str, build_data: dict[str, Any]) -> None:
+        """Validate and materialize the file before traversal."""
+        root = Path(self.root).resolve()
+        metadata = self.metadata
+        config = parse_build_hook(root, metadata.hatch.build_config)
+        project = metadata.config["project"]
+        if (
+            config is None
+            or "version" not in project.get("dynamic", ())
+            or metadata.hatch.version.source_name != "nbgv"
+        ):
+            message = "The nbgv build hook requires a dynamic nbgv version."
+            raise RuntimeError(message)
+        if "write" in metadata.hatch.version.config.get("nbgv", {}):
+            message = (
+                "Move [tool.hatch.version.nbgv.write] "
+                "to [tool.hatch.build.hooks.nbgv]."
+            )
+            raise RuntimeError(message)
+
+        path = config.file.relative_to(root)
+        distribution_path = self.build_config.get_distribution_path(str(path))
+        if self.target_name == "sdist" and Path(distribution_path) != path:
+            message = "Keep the generated file at its source path in the sdist."
+            raise RuntimeError(message)
+        self._check_inclusions(root, config.file, distribution_path, build_data)
+
+        if (root / "PKG-INFO").is_file():
+            if self.target_name == "sdist":
+                message = "Build new sdists from the source checkout."
+                raise RuntimeError(message)
+            with config.file.open("rb") as stream:
+                stream.read(1)
+        else:
+            source = metadata.hatch.version.source
+            if not isinstance(source, NbgvVersionSource):
+                message = (
+                    "The nbgv hook requires the nbgv version source instance."
+                )
+                raise RuntimeError(message)
+            write_version_file(
+                config, source.fields_for_build(metadata.version), atomic=True
+            )
+
+        if version == "editable":
+            pattern = "/" + "".join(
+                f"\\{char}" if char in "\\[]!*#? " else char
+                for char in path.as_posix()
+            )
+            build_data["artifacts"].append(pattern)
+        else:
+            build_data["force_include"][str(config.file)] = str(path)
+
+    def _check_inclusions(
+        self,
+        root: Path,
+        file: Path,
+        distribution_path: str,
+        build_data: dict[str, Any],
+    ) -> None:
+        destination = Path(distribution_path)
+        generated = file.resolve()
+        for mapping in (
+            self.build_config.force_include,
+            normalize_inclusion_map(build_data["force_include"], self.root),
+            normalize_inclusion_map(
+                build_data.get("force_include_editable", {}), self.root
+            ),
+        ):
+            for raw_source, raw_destination in mapping.items():
+                source = (root / raw_source).resolve()
+                target = Path(
+                    self.build_config.get_distribution_path(raw_destination)
+                )
+                if (
+                    generated.is_relative_to(source)
+                    or destination.is_relative_to(target)
+                    or target.is_relative_to(destination)
+                ):
+                    message = "Remove the conflicting force-include."
+                    raise RuntimeError(message)
+
 
 @hookimpl
 def hatch_register_version_source() -> type[VersionSourceInterface]:
@@ -90,7 +200,14 @@ def hatch_register_version_source() -> type[VersionSourceInterface]:
     return NbgvVersionSource
 
 
+@hookimpl
+def hatch_register_build_hook() -> type[BuildHookInterface]:
+    """Register file generation as an explicit Hatch build hook."""
+    return NbgvBuildHook
+
+
 __all__ = [
     "NbgvVersionSource",
+    "hatch_register_build_hook",
     "hatch_register_version_source",
 ]

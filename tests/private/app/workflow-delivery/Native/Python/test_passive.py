@@ -153,24 +153,32 @@ def test_native_plugin_coordinates_are_retained_without_generation(
 source = "nbgv"
 [tool.hatch.version.nbgv]
 working-directory = "../shared"
-[tool.hatch.version.nbgv.write]
+"""
+        + (
+            """[tool.hatch.build.hooks.nbgv]
 file = "generated/version.py"
 template = "__version__ = '{version}'"
 """
+            if writes_file
+            else ""
+        )
     )
     (project / "pyproject.toml").write_text(manifest)
     generated = project / "generated/version.py"
     working = project / "../shared"
-    config = SimpleNamespace(
-        working_directory=working,
-        write=SimpleNamespace(file=generated) if writes_file else None,
+    config = SimpleNamespace(working_directory=working)
+    hook_parser = Mock(
+        return_value=SimpleNamespace(file=generated) if writes_file else None
     )
     factory = Mock(return_value=config)
     monkeypatch.setitem(sys.modules, "nbgv_python", SimpleNamespace())
     monkeypatch.setitem(
         sys.modules,
         "nbgv_python.config",
-        SimpleNamespace(PluginConfig=SimpleNamespace(from_mapping=factory)),
+        SimpleNamespace(
+            PluginConfig=SimpleNamespace(from_mapping=factory),
+            parse_build_hook=hook_parser,
+        ),
     )
 
     result = passive.inspect_project(project)
@@ -183,16 +191,62 @@ template = "__version__ = '{version}'"
     builder.assert_called_once_with(project.resolve())
     factory.assert_called_once_with(
         project.resolve(),
+        {"working-directory": "../shared"},
+    )
+    hook_parser.assert_called_once_with(
+        project.resolve(),
         {
-            "working-directory": "../shared",
-            "write": {
-                "file": "generated/version.py",
-                "template": "__version__ = '{version}'",
-            },
-        },
+            "hooks": {
+                "nbgv": {
+                    "file": "generated/version.py",
+                    "template": "__version__ = '{version}'",
+                }
+            }
+        }
+        if writes_file
+        else {},
     )
     assert not generated.exists()
     assert (project / "pyproject.toml").read_text() == manifest
+
+
+def test_previous_endpoint_uses_its_legacy_writer(
+    project, builder, monkeypatch
+):
+    """The candidate reader also queries the previous endpoint's plugin."""
+    manifest = (
+        MANIFEST
+        + """[tool.hatch.version]
+source = "nbgv"
+[tool.hatch.version.nbgv.write]
+file = "generated/version.py"
+"""
+    )
+    (project / "pyproject.toml").write_text(manifest)
+    generated = project / "generated/version.py"
+    factory = Mock(
+        return_value=SimpleNamespace(
+            working_directory=project, write=SimpleNamespace(file=generated)
+        )
+    )
+    monkeypatch.setitem(sys.modules, "nbgv_python", SimpleNamespace())
+    monkeypatch.setitem(
+        sys.modules,
+        "nbgv_python.config",
+        SimpleNamespace(PluginConfig=SimpleNamespace(from_mapping=factory)),
+    )
+
+    result = passive.inspect_project(project)
+
+    assert result["nbgv"] == {
+        "working_directory": str(project),
+        "generated_file": str(generated),
+    }
+    factory.assert_called_once_with(
+        project.resolve(), {"write": {"file": "generated/version.py"}}
+    )
+    builder.assert_called_once_with(project.resolve())
+    assert not generated.exists()
 
 
 @pytest.mark.parametrize("failure_phase", ["constructor", "property", "plugin"])
@@ -223,7 +277,8 @@ def test_native_failure_is_terminal_and_cli_is_sanitized(
             SimpleNamespace(
                 PluginConfig=SimpleNamespace(
                     from_mapping=Mock(side_effect=failure)
-                )
+                ),
+                parse_build_hook=Mock(),
             ),
         )
     monkeypatch.setattr(sys, "argv", ["passive", str(project)])

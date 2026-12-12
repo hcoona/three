@@ -14,8 +14,10 @@ from .command import (
 )
 from .errors import (
     NbgvCommandError,
+    NbgvDirectoryError,
     NbgvError,
     NbgvJsonError,
+    NbgvLaunchError,
     NbgvNotFoundError,
     NbgvVersionNormalizationError,
 )
@@ -37,8 +39,10 @@ __all__ = [
     "ENV_COMMAND_OVERRIDE",
     "GitVersion",
     "NbgvCommandError",
+    "NbgvDirectoryError",
     "NbgvError",
     "NbgvJsonError",
+    "NbgvLaunchError",
     "NbgvNotFoundError",
     "NbgvRunner",
     "NbgvVersionNormalizationError",

@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from stat import S_IMODE
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -23,7 +25,7 @@ class WriteConfig:
 
 
 def write_version_file(
-    config: WriteConfig, fields: Mapping[str, object]
+    config: WriteConfig, fields: Mapping[str, object], *, atomic: bool = False
 ) -> None:
     """Render *fields* into the configured file using the template."""
     template = config.template or _default_template(config.file, fields)
@@ -35,7 +37,19 @@ def write_version_file(
         raise RuntimeError(msg) from exc
     path = config.file
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"{rendered}\n", encoding=config.encoding)
+    if not atomic:
+        path.write_text(f"{rendered}\n", encoding=config.encoding)
+        return
+    from pathlib import Path  # noqa: PLC0415
+
+    with TemporaryDirectory(dir=path.parent) as scratch:
+        temporary = Path(scratch, path.name)
+        temporary.write_text(
+            f"{rendered}\n", encoding=config.encoding, newline="\n"
+        )
+        if path.exists():
+            temporary.chmod(S_IMODE(path.stat().st_mode))
+        temporary.replace(path)
 
 
 def _default_template(path: Path, fields: Mapping[str, object]) -> str:

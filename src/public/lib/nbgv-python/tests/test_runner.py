@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import json
 import sys
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 import pytest
-from nbgv_python.errors import NbgvCommandError
+from nbgv_python.errors import (
+    NbgvCommandError,
+    NbgvDirectoryError,
+    NbgvNotFoundError,
+)
 from nbgv_python.runner import NbgvRunner
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 def _write_stub(tmp_path: Path) -> Path:
@@ -71,20 +72,21 @@ def test_get_version_returns_git_version_instance(runner: NbgvRunner) -> None:
     assert version["git_commit_id"].startswith("abcdef")
 
 
-def test_get_version_uses_absolute_project_path_without_changing_cwd(
+def test_get_version_uses_absolute_project_path_and_child_cwd(
     runner: NbgvRunner,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """`get_version()` should send an absolute --project and preserve cwd."""
+    """Use the project directory for the child and preserve the caller."""
     caller_cwd = tmp_path / "caller"
     caller_cwd.mkdir()
     (caller_cwd / "src").mkdir()
     monkeypatch.chdir(caller_cwd)
 
     version = runner.get_version(project_dir="src")
-    assert version["cwd"] == str(caller_cwd)
+    assert version["cwd"] == str((caller_cwd / "src").resolve())
     assert version["project_arg"] == str((caller_cwd / "src").resolve())
+    assert Path.cwd() == caller_cwd.resolve()
 
 
 def test_forward_propagates_passthrough_commands(
@@ -102,3 +104,30 @@ def test_forward_raises_when_cli_fails(runner: NbgvRunner) -> None:
     with pytest.raises(NbgvCommandError) as exc:
         runner.forward(["fail"])
     assert exc.value.returncode == 5  # noqa: PLR2004
+
+
+def test_explicit_launcher_is_bound_before_directory_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An explicit relative launcher keeps its base when the child moves."""
+    launcher = Path(sys.executable)
+    monkeypatch.chdir(launcher.parent)
+    stub = _write_stub(tmp_path)
+    runner = NbgvRunner([f"./{launcher.name}", str(stub)])
+    monkeypatch.chdir(tmp_path)
+
+    result = runner.get_version()
+
+    assert Path(runner.command[0]) == launcher
+    assert result["cwd"] == str(tmp_path.resolve())
+
+
+def test_directory_error_precedes_launching_missing_executable(
+    tmp_path: Path,
+) -> None:
+    """Distinguish target errors from a missing explicit launcher."""
+    runner = NbgvRunner([str(tmp_path / "missing-launcher")])
+    with pytest.raises(NbgvDirectoryError):
+        runner.get_version(tmp_path / "missing-directory")
+    with pytest.raises(NbgvNotFoundError):
+        runner.get_version(tmp_path)

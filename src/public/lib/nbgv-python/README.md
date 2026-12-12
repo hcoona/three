@@ -45,7 +45,7 @@ source = "nbgv"
 version-field = "SemVer2"
 ```
 
-During version resolution Hatch invokes `nbgv get-version --format json --project <absolute-project-path>` and uses the selected field for the package version. The subprocess retains the caller's working directory.
+During version resolution Hatch invokes `nbgv get-version --format json --project <absolute-project-path>` and uses the selected field for the package version. The subprocess runs in the target project directory. Relative Hatch commands resolve from the Hatch project root.
 Additional configuration keys include:
 
 - `command` (override CLI invocation)
@@ -128,19 +128,29 @@ and checks for conflicting spellings before binding the synthetic template field
 
 ### Writing Version Files
 
-- Emit a templated artifact (for example `src/pkg/_version.py`) when Hatch resolves the version, including during builds. The `write` table accepts the following keys:
-    - `file` _(required)_ – relative or absolute path of the generated file.
-    - `template` _(optional)_ – custom format string. When omitted, `.py` files default to `__version__ = "{normalized_version}"` when that field is available (otherwise `version` is used), while `.txt` or extension-less files default to `{version}`; other suffixes require an explicit template.
-    - `encoding` _(optional, default: `"utf-8"`)_ – text encoding used when writing the file.
+Use Hatchling 1.33.0 or later and add a global build hook alongside the
+dynamic version source.
 
-    ```toml
-    [tool.hatch.version.nbgv.write]
-    file = "src/pkg/_version.py"
-    template = "__version__ = '{normalized_version}'"
-    ```
+```toml
+[tool.hatch.build.hooks.nbgv]
+file = "src/pkg/_version.py"
+template = "__version__ = '{normalized_version}'"
+```
 
-- When `template` is omitted the plugin mirrors `versioningit`: `.py` files render `__version__ = "{normalized_version}"` (falling back to `version` if normalization was not provided), while `.txt` or extension-less files render `{version}`.
-- The target path is resolved relative to the project root and created on demand; remember to include it in your source distribution configuration if needed.
+Use a dedicated project-relative path. `template` and `encoding` are optional.
+The default encoding is UTF-8. Python files default to the canonical version,
+and text or extension-less files use the selected raw value. Other suffixes
+require a template.
+
+Version and metadata queries leave the project files untouched. Builds refresh
+and include the file. Wheels rebuilt from a trusted sdist use its existing
+file and `PKG-INFO` without NBGV. For editable installs expose the source file
+through the package layout and remove any force-include entries that copy it.
+Reinstall after a version change to refresh installed metadata.
+
+When upgrading from 2.x, move the old `[tool.hatch.version.nbgv.write]` settings
+to the new table and remove duplicate inclusion rules. Run a build or an
+editable installation to generate the file.
 
 ## Python API
 
@@ -161,7 +171,18 @@ from nbgv_python import forward
 forward(["cloud", "--ci"])
 ```
 
-Command discovery raises `NbgvNotFoundError` when it finds neither an override, `nbgv`, nor `dotnet`; subprocess failures with non-zero exit codes raise `NbgvCommandError`. An override is not checked for executability during discovery, and finding `dotnet` does not establish that the local `nbgv` tool is installed. `get_version()` raises `NbgvJsonError` for malformed JSON. The Hatch adapter wraps `NbgvError` failures from command discovery, version retrieval, and normalization in `RuntimeError`, retaining the original exception as its cause.
+The runner binds the executable before setting the child directory. Explicit API
+and environment paths resolve from the caller. `get_version(project_dir)` runs
+in the target directory and sends its absolute path as `--project`. That
+directory determines the .NET SDK and tool manifest when using `dotnet tool run`.
+Use a trusted target with the intended SDK and restored tool or specify an
+absolute standalone executable. Use `forward` with an explicit `--project`
+argument to keep the caller's local tool when querying an external repository.
+
+Missing launchers raise `NbgvNotFoundError`, invalid directories raise
+`NbgvDirectoryError` and launch failures raise `NbgvLaunchError`. A child
+exit failure raises `NbgvCommandError` with captured streams for version
+queries. Invalid JSON and non-object payloads raise `NbgvJsonError`.
 
 ## Command-Line Usage
 
@@ -171,7 +192,7 @@ The console script `nbgv-python` proxies all arguments to the real CLI:
 nbgv-python get-version --format json
 ```
 
-The wrapper surfaces the same exit codes as the underlying tool and prints diagnostic guidance with exit code 127 when discovery raises `NbgvNotFoundError`.
+The console script inherits the caller directory and forwards the child exit status. It reports invalid overrides with status 2, missing launchers with 127, and other launch failures with 126.
 
 ## Project Records
 

@@ -9,7 +9,7 @@ import logging
 import sys
 from typing import TYPE_CHECKING
 
-from .errors import NbgvCommandError, NbgvNotFoundError
+from .errors import NbgvCommandError, NbgvLaunchError, NbgvNotFoundError
 from .runner import NbgvRunner
 
 if TYPE_CHECKING:
@@ -25,12 +25,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = list(argv if argv is not None else sys.argv[1:])
     try:
         runner = NbgvRunner()
-        return runner.forward(arguments)
+    except ValueError:
+        logging.error("Check NBGV_PYTHON_COMMAND path and quoting.")  # noqa: TRY400
+        return 2
     except NbgvNotFoundError as exc:
         logging.error(str(exc))  # noqa: TRY400
         if exc.search_paths:
             logging.debug("Searched PATH entries: %s", exc.search_paths)
         return EXIT_CODE_NBGV_NOT_FOUND
+    try:
+        return runner.forward(arguments)
+    except NbgvNotFoundError as exc:
+        logging.error(str(exc))  # noqa: TRY400
+        return EXIT_CODE_NBGV_NOT_FOUND
+    except NbgvLaunchError as exc:
+        logging.error(str(exc))  # noqa: TRY400
+        return 126
     except NbgvCommandError as exc:
         # Always log the exception so users get the command + exit code context.
         logging.error(str(exc))  # noqa: TRY400

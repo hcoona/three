@@ -78,9 +78,9 @@ def resolve(
     "field", ["SemVer2", "semver2", "NpmPackageVersion", "npm-package-version"]
 )
 def test_projection_reaches_all_aliases_and_template(
-    resolve: Callable[..., dict], tmp_path: Path, field: str
+    resolve: Callable[..., dict], field: str
 ) -> None:
-    """Keep the original and normalized values in the generated file."""
+    """Keep the original and normalized values in the template fields."""
     raw = "1.2.3-preview.2.gbe27895+A.B.C-D"
     data = resolve(
         raw,
@@ -90,17 +90,13 @@ def test_projection_reaches_all_aliases_and_template(
         height=2,
         metadata=["A.B", "C-D"],
         prerelease={"beta": "preview"},
-        write={
-            "file": "version.txt",
-            "template": "{version} {Version} {normalized_version}",
-        },
         **{"version-field": field},
     )
     assert data["version"] == "1.2.3b2.dev0+gbe27895.a.b.c.d"
     assert data["metadata"]["GitCommitIdShort"] == "deadbeef"
-    assert (tmp_path / "version.txt").read_text() == (
-        f"{raw} 1.2.3 {data['version']}\n"
-    )
+    assert data["template_fields"]["version"] == raw
+    assert data["template_fields"]["Version"] == "1.2.3"
+    assert data["template_fields"]["normalized_version"] == data["version"]
 
 
 @pytest.mark.parametrize(
@@ -210,7 +206,7 @@ def test_invalid_configuration_fails_even_for_final_version(
     resolve: Callable[..., dict], settings: dict
 ) -> None:
     """Reject invalid settings before applying the final version."""
-    with pytest.raises((TypeError, ValueError), match=r"prerelease|channel"):
+    with pytest.raises(RuntimeError, match=r"prerelease|channel"):
         resolve(**settings)
 
 
@@ -257,7 +253,7 @@ def test_payload_failure_does_not_write_version_file(
     output = tmp_path / "version.txt"
     output.write_text("prior")
     with pytest.raises(RuntimeError, match=diagnostic) as caught:
-        resolve(version, write={"file": output.name}, **facts)
+        resolve(version, **facts)
     assert isinstance(caught.value.__cause__, NbgvVersionNormalizationError)
     assert output.read_text() == "prior"
 
@@ -288,7 +284,7 @@ def test_string_helper_does_not_guess_semver2_suffixes(suffix: str) -> None:
 
 
 def test_nuget_uses_same_pipeline_and_raw_selection(
-    resolve: Callable[..., dict], tmp_path: Path
+    resolve: Callable[..., dict],
 ) -> None:
     """Verify identical semantics and provided metadata on the NuGet path."""
     raw = "1.2.3-beta.1.u0481029+Build.007"
@@ -311,17 +307,16 @@ def test_nuget_uses_same_pipeline_and_raw_selection(
         **facts,
         **{
             "version-field": " NuGet-Package-Version ",
-            "write": {"file": "version"},
         },
     )
     assert nuget == normal
     assert nuget["version"] == "1.2.3b1.dev7+u0481029.build.7"
-    assert (tmp_path / "version").read_text() == raw + "\n"
+    assert nuget["template_fields"]["version"] == raw
 
 
 @pytest.mark.parametrize("name", ["SimpleVersion", "version"])
 def test_numeric_selection_and_exact_template_binding(
-    resolve: Callable[..., dict], tmp_path: Path, name: str
+    resolve: Callable[..., dict], name: str
 ) -> None:
     """Use public numeric values and keep the .NET alias in the metadata."""
     result = resolve(
@@ -333,10 +328,6 @@ def test_numeric_selection_and_exact_template_binding(
         **{
             "version-field": name,
             "epoch": 0,
-            "write": {
-                "file": "version.txt",
-                "template": "{version}|{Version}|{normalized_version}",
-            },
             "template-fields": {"version-tuple": {"fields": ["version"]}},
         },
     )
@@ -344,9 +335,9 @@ def test_numeric_selection_and_exact_template_binding(
     assert result["version"] == expected
     assert result["metadata"]["version"] == "1.2.3.7"
     assert result["template_fields"]["version_tuple"] == '("1.2.3.7",)'
-    assert (tmp_path / "version.txt").read_text() == (
-        f"{expected}|1.2.3.7|{expected}\n"
-    )
+    assert result["template_fields"]["version"] == expected
+    assert result["template_fields"]["Version"] == "1.2.3.7"
+    assert result["template_fields"]["normalized_version"] == expected
 
 
 @pytest.mark.parametrize(
@@ -410,7 +401,6 @@ def test_b_rejects_inconsistent_metadata_before_writing(  # noqa: PLR0913, PLR09
             overrides=extra,
             **{
                 "version-field": field,
-                "write": {"file": "version.txt"},
             },
         )
     assert isinstance(error.value.__cause__, NbgvVersionNormalizationError)
@@ -444,11 +434,11 @@ def test_mapped_hatch_tuple_uses_source_phase_and_preserves_commit(
 
 
 @pytest.mark.parametrize(
-    ("raw", "alias", "template"),
+    ("raw", "alias"),
     [
-        ("Version", "version", "{version}|{Version}"),
-        ("GitCommitId", "git_commit_id", "{git_commit_id}|{GitCommitId}"),
-        ("CustomValue", "custom-value", "{custom_value}|{CustomValue}"),
+        ("Version", "version"),
+        ("GitCommitId", "git_commit_id"),
+        ("CustomValue", "custom-value"),
     ],
 )
 def test_template_alias_collision_fails_without_overwriting(
@@ -456,7 +446,6 @@ def test_template_alias_collision_fails_without_overwriting(
     tmp_path: Path,
     raw: str,
     alias: str,
-    template: str,
 ) -> None:
     """Reject conflicting producer names even when SemVer2 is selected."""
     output = tmp_path / "version.txt"
@@ -464,6 +453,5 @@ def test_template_alias_collision_fails_without_overwriting(
     with pytest.raises(RuntimeError, match="Ambiguous NBGV metadata alias"):
         resolve(
             overrides={raw: "original", alias: "colliding"},
-            write={"file": "version.txt", "template": template},
         )
     assert output.read_text() == "old\n"
