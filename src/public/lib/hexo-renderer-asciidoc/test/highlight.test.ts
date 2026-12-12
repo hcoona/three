@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
  */
 
+import { load } from 'cheerio';
 import * as hexoUtil from 'hexo-util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyStaticHighlighting } from '../src/core/highlight';
@@ -10,6 +11,7 @@ import { applyStaticHighlighting } from '../src/core/highlight';
 const FIXED_HIGHLIGHT_OPTIONS = {
   autoDetect: false,
   gutter: false,
+  stripIndent: false,
   wrap: false,
 };
 
@@ -24,6 +26,17 @@ afterEach(() => {
 });
 
 describe('applyStaticHighlighting', () => {
+  it('translates legacy language and nowrap markers without copying unrelated metadata', () => {
+    const html = wrapCanonicalListingBlock(
+      '<pre class="nowrap custom" lang="js"><code data-extra="custom">    const n = 42;</code></pre>',
+    );
+    const $ = load(applyStaticHighlighting(html));
+
+    expect($('pre.nowrap > code.highlight.js').text()).toBe('    const n = 42;');
+    expect($('code .number').text()).toBe('42');
+    expect($('.custom, [data-extra], pre[lang]')).toHaveLength(0);
+  });
+
   it.each([
     {
       name: 'pre.highlight > code[data-lang]',

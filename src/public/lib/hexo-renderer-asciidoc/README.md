@@ -23,7 +23,26 @@ Add first-class [AsciiDoc](https://asciidoc.org/) support to Hexo. The 4.x relea
 - After highlighting, the renderer globally encodes every literal `{` / `}` in the generated HTML as `&#123;` / `&#125;`. This prevents downstream Hexo tag or template interpretation where applicable. Browsers decode numeric character references in ordinary HTML text and attribute values for display or use, but HTML raw-text elements such as `<script>` and `<style>` do not decode them: the references remain literal source text and can alter or break embedded JavaScript or CSS. Raw HTML remains unsanitized, so this package is not suitable for untrusted input. An HTML sanitizer cannot prevent an AsciiDoc include from disclosing file contents.
 - Static highlighting is limited to the direct `div.listingblock > div.content > pre > code` chain. The renderer does **not** rewrite arbitrary passthrough `<pre><code>` content.
 - The package does not set `source-highlighter=html-pipeline`. With the public renderer's controlled `safe: 'server'` options, a source-defined document setting is ignored, so public rendering uses Asciidoctor's default output. The internal highlighter recognizes the supported default and html-pipeline marker shapes for compatibility, but this API exposes no way to configure arbitrary highlighter options.
-- The highlighting bridge always uses fixed `hexo-util.highlight` options: `autoDetect: false`, `gutter: false`, and `wrap: false`.
+- The renderer calls `hexo-util.highlight` with `autoDetect: false`, `gutter: false`, `stripIndent: false`, and `wrap: false` for plain source text. The [listing rules](#source-listing-semantics) explain when it keeps Asciidoctor markup.
+
+### Source listing semantics
+
+The following rules apply to the default Asciidoctor output and the legacy
+`html-pipeline` shape. See the [changelog](CHANGELOG.md) for differences from 4.0.0.
+
+| Input                               | Result                                                                                                                                                                      |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listing ID, roles and title         | Stay on the outer block.                                                                                                                                                    |
+| Plain source text                   | Decode XML entities once before highlighting. Keep the common indentation supplied by Asciidoctor.                                                                          |
+| Language                            | Use the first nonblank value from `code[data-lang]` and legacy `pre[lang]`, then `plaintext`. Hexo generates the output classes. A `language-*` class alone is unsupported. |
+| `pre.nowrap`                        | Keep `nowrap` on the output `pre`. Other custom attributes and classes on replaced `pre` and `code` elements are unsupported.                                               |
+| Numbered callouts                   | Retain the number as plain text for `b.conum` and the font icon plus number pair. Keep the separate callout list.                                                           |
+| Remaining inline markup or comments | Keep the Asciidoctor block without a second highlighting pass. This preserves formatting from `+quotes` and `+macros`. Raw HTML remains unsanitized.                        |
+| Hexo 8 template placeholders        | Leave the block available for Hexo to restore the original expression. Other source blocks in the same post can still receive syntax colors.                                |
+
+Hexo processes some syntax before the renderer runs. See the
+[post authoring notes](README.npm.md#writing-hexo-posts) for template examples,
+front matter, partials and asset folders.
 
 ## Requirements & installation
 
@@ -69,7 +88,7 @@ highlight:
   wrap: false
 ```
 
-For AsciiDoc content, this package still uses its own static highlighting pass after conversion. It does not forward arbitrary Hexo highlight configuration; it always uses `autoDetect: false`, `gutter: false`, and `wrap: false` for recognized AsciiDoc listing blocks.
+For AsciiDoc content, this package uses its own static highlighting pass after conversion. The renderer does not forward arbitrary Hexo highlight configuration.
 
 ## Example Hexo site
 
@@ -91,7 +110,7 @@ Browse `examples/hexo-site/source/` for the maintained posts and page that exerc
 
 - **AsciiDoc parity.** Snapshot-style doctests (`test/doctest/*.test.ts`) mirror sections from the Asciidoctor user manual so features such as admonitions, description lists, colists, inline UI macros, and complex tables stay stable between releases.
 - **Async Hexo integration.** `src/hexo/register.ts` wires the renderer for `.ad`, `.adoc`, and `.asciidoc` extensions with asynchronous semantics (`sync: false`) so Hexo awaits conversion.
-- **Static highlighting bridge.** `src/core/highlight.ts` rewrites only recognized Asciidoctor listing blocks and re-renders them with `hexo-util.highlight`, preserving the package’s fixed `autoDetect: false`, `gutter: false`, and `wrap: false` options.
+- **Static highlighting bridge.** `src/core/highlight.ts` applies the [source listing rules](#source-listing-semantics) to each block independently.
 - **Brace encoding.** After highlighting, `src/core/sanitize.ts` globally encodes every literal `{` / `}` in the generated HTML as `&#123;` / `&#125;`. Browsers decode numeric character references in ordinary HTML text and attribute values, but HTML raw-text elements such as `<script>` and `<style>` do not; the literal references can alter or break embedded JavaScript or CSS. Raw HTML remains unsanitized, so this package is not suitable for untrusted input.
 - **Tested in Hexo.** `test/hexo.integration.test.ts` spins up a real Hexo instance to guarantee the renderer continues to work with Hexo’s official API.
 
@@ -174,7 +193,7 @@ mise exec -- pnpm --dir src/public/lib/hexo-renderer-asciidoc pack
 
 - Doctests live under `test/doctest/` and load fixture snippets from `test/doctest/examples/asciidoc/*.adoc` before snapshotting the rendered HTML.
 - `test/highlight.test.ts` ensures the static highlighter decodes entities before passing code to Hexo.
-- `test/hexo.integration.test.ts` boots Hexo and exercises the renderer via `hexo.render.render`.
+- `test/hexo.integration.test.ts` boots Hexo and exercises both direct rendering and `hexo.post.render` with template processing enabled and disabled.
 
 Run all doctests while iterating on Asciidoctor upgrades:
 

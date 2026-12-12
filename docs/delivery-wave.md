@@ -6,23 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Preserve source listings in hexo-renderer-asciidoc 4.x
-
-- **Work carrier:** [#2404](https://github.com/hcoona/three/issues/2404) and
-  [#549](https://github.com/hcoona/three/issues/549), following the
-  [#2343 assessment](https://github.com/hcoona/three/issues/2343).
-- **Scope:** Implement and verify focused fixes in `hexo-renderer-asciidoc`
-  for template literals in highlighted post listings and lost indentation.
-  Define and test the supported mapping of listing metadata and inline
-  formatting, retaining numbered callout text. Document authoring limits
-  and preserve the existing async interface and Hexo tag defaults.
-- **Permitted effects:** Local builds, credential-free tests with synthetic
-  inputs, local package validation and ordinary PR validation.
-- **Exclusions and closure:** No changes to include resolution, trust,
-  global brace encoding or post ingestion. No new hooks, AST highlighter,
-  release dispatch or publication. Retire this entry in the final delivery
-  PR for both issues.
-
 ### Prepare the nbgv-python 3.0 migration
 
 - **Work carrier:** [#2400](https://github.com/hcoona/three/issues/2400)

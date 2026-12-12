@@ -29,7 +29,7 @@ highlight:
   enable: true
   # Hexo's built-in highlighter powers non-AsciiDoc assets. This renderer applies
   # its own fixed static-highlighting pass only to recognized AsciiDoc listing
-  # blocks, using autoDetect: false, gutter: false, and wrap: false.
+  # blocks, using autoDetect: false, gutter: false, stripIndent: false, and wrap: false.
 
 server:
   host: 0.0.0.0

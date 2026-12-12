@@ -17,7 +17,7 @@ Want to see what happens between your `.adoc` file and the HTML that lands in
 
 == Step 1 – Asciidoctor conversion
 
-Each render awaits the named `convert()` API from `@asciidoctor/core` 4.0.5.
+Each render awaits the named `convert()` API from `@asciidoctor/core` 4.x.
 Every call uses:
 
 * `doctype=article`
@@ -44,7 +44,11 @@ The highlighter path uses fixed options:
 
 * `autoDetect=false`
 * `gutter=false`
+* `stripIndent=false`
 * `wrap=false`
+
+Listings containing Hexo placeholders or inline formatting keep Asciidoctor
+markup without a second highlighting pass.
 
 The package does not set `source-highlighter=html-pipeline`. The public
 renderer's controlled `safe=server` options ignore a document-level setting and
