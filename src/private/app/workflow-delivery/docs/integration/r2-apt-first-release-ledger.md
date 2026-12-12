@@ -50,8 +50,8 @@ evidence before retiring the Wave.
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
 | Provisioning/configuration mutation attempts                   |       43 |      80 |
-| Probe object mutation attempts, including cleanup              |       12 |      18 |
-| Of those, attempts reserved for deleting the four probe keys   |       1 |       4 |
+| Probe object mutation attempts, including cleanup              |       13 |      18 |
+| Of those, attempts reserved for deleting the four probe keys   |       2 |       4 |
 | Probe-specific cache purge requests                            |       0 |       1 |
 | Owner-instructed Official release dispatches                   |       0 |       1 |
 | Operator-run charges and first-month storage reservations, USD |       4.90 |       5 |
@@ -168,3 +168,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:57:30+00:00 `probe-4be250af6401942d-pointer-replace` `outcome` — Observed HTTP 200
 - 2026-12-12T00:58:28+00:00 `probe-4be250af6401942d-cleanup-by-hash` `pending` — Reserve 1 synthetic cleanup DELETE request starts
 - 2026-12-12T00:58:34+00:00 `probe-4be250af6401942d-cleanup-by-hash` `outcome` — Observed HTTP 204
+- 2026-12-12T00:58:41+00:00 `probe-4be250af6401942d-cleanup-cas` `pending` — Reserve 1 synthetic cleanup DELETE request starts
