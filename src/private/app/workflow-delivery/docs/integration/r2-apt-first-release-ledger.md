@@ -255,3 +255,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:00:33+00:00 `rotate-probe-delete` `pending` — Verify the single synthetic key content and delete only that key using the new parent, then verify absence. One further probe attempt remains reserved for cleanup only.
 - 2026-12-12T22:01:04+00:00 `rotate-probe-delete` `outcome` — Parent GET 200 matched the 40 byte probe and the only DELETE returned 204. Independent GET returned 404 NoSuchKey. Child state removed. Prior 8.563 MiB bucket and 8.722 MiB archive reservations retained.
 - 2026-12-12T22:01:10+00:00 `rotate-stage-secret` `pending` — Stage only the new S3 secret on a nonserving Broker version with the proven module bytes, verify its binding and remove the local secret.
+- 2026-12-12T22:01:42+00:00 `rotate-stage-secret` `outcome` — Verified new parent secret in a non serving Broker version and removed the local staging file.
