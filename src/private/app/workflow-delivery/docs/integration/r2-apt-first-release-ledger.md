@@ -167,3 +167,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T00:57:24+00:00 `probe-4be250af6401942d-pointer-replace` `pending` — Reserve 1 synthetic conditional PUT request starts
 - 2026-12-12T00:57:30+00:00 `probe-4be250af6401942d-pointer-replace` `outcome` — Observed HTTP 200
 - 2026-12-12T00:58:28+00:00 `probe-4be250af6401942d-cleanup-by-hash` `pending` — Reserve 1 synthetic cleanup DELETE request starts
+- 2026-12-12T00:58:34+00:00 `probe-4be250af6401942d-cleanup-by-hash` `outcome` — Observed HTTP 204
