@@ -394,12 +394,9 @@ internal static class ReleaseUnitCatalog
                     portable);
             if (build.Definition != GithubReleaseUnit.BundleDefinition ||
                 build.Qualification is not PortableBundleQualification bundle ||
-                bundle.Consumer != "dev-credential-bridge-v1" ||
+                !PortableBundle.Supports(build.EntryPoint, bundle) ||
                 decl.EffectiveChannels is not ["buddy-dry-run"] ||
-                build.Outputs is not [{ Id: "win-x64" }] ||
-                bundle.AdditionalProjects.Length != 3 ||
-                bundle.AdditionalProjects.Append(build.EntryPoint)
-                    .Distinct(StringComparer.OrdinalIgnoreCase).Count() != 4)
+                build.Outputs is not [{ Id: "win-x64" }])
                 throw new InvalidDataException("Unsupported portable bundle.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
                 build.EntryPoint, bundle.AssetPrefix, "", "", decl, Bundle: bundle);

@@ -1,4 +1,4 @@
-"""Exercise an extracted Bridge in an disposable Windows environment."""
+"""Exercise an extracted Bridge in a disposable Windows environment."""
 
 import importlib
 import json

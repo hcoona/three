@@ -8,6 +8,12 @@ namespace WorkflowDelivery.Release;
 internal static class PortableBundle
 {
     internal const string Probe = "packaging/windows/verify.py";
+    private static readonly string[] AdditionalProjects =
+    [
+        "CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj",
+        "DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj",
+        "DevCredentialBridge.Run/DevCredentialBridge.Run.csproj",
+    ];
     private static readonly string[] Commands =
         ["bin/git-credential-devcred-bridge.exe", "bin/dev-credential-bridge.exe"];
     private static readonly string[] Required =
@@ -19,6 +25,12 @@ internal static class PortableBundle
         "share/licenses/Newtonsoft.Json.md", "share/licenses/DotNet-MIT.txt",
         "share/licenses/THIRD-PARTY-NOTICES.txt",
     ];
+
+    internal static bool Supports(string entryPoint, PortableBundleQualification recipe) =>
+        recipe.Consumer == "dev-credential-bridge-v1" &&
+        entryPoint == "DevCredentialBridge/DevCredentialBridge.csproj" &&
+        recipe.AdditionalProjects.Length == AdditionalProjects.Length &&
+        recipe.AdditionalProjects.ToHashSet(StringComparer.Ordinal).SetEquals(AdditionalProjects);
 
     internal static async Task PublishAsync(PortableBundleQualification recipe,
         PortableReleasePlan plan, string product, string stage, string originals,
