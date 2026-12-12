@@ -1,8 +1,31 @@
+import { publicEncrypt } from 'node:crypto';
 import { appendFile, readFile } from 'node:fs/promises';
 import { deploymentDenial } from './deployment-denial.mjs';
 
 const audience = 'urn:three:cloudflare-worker-deployer';
 const deploymentTimeoutMs = 300_000;
+
+async function dependencyFailure(headers) {
+  const message = 'Deployer returned HTTP 503';
+  const failure = headers.get('x-three-artifact-failure');
+  if (!['http', 'response-format', 'transport'].includes(failure)) {
+    return message;
+  }
+  const status = headers.get('x-three-artifact-status');
+  const upstream = /^[1-5][0-9]{2}$/.test(status) ? `, upstream HTTP ${status}` : '';
+  const rateLimited =
+    failure === 'http' && ['403', '429'].includes(status) && headers.get('x-three-artifact-rate-limited') === 'true'
+      ? ', rate-limited'
+      : '';
+  const diagnostic = `GitHub artifact lookup: ${failure}${upstream}${rateLimited}`;
+  try {
+    const key = await readFile(new URL('artifact-diagnostic-key.pem', import.meta.url));
+    const capsule = publicEncrypt({ key, oaepHash: 'sha256' }, Buffer.from(diagnostic)).toString('base64url');
+    return `${message} [artifact diagnostic ${capsule}]`;
+  } catch {
+    return message;
+  }
+}
 
 function receiptField(value) {
   return JSON.stringify(value)
@@ -82,7 +105,7 @@ async function deploy() {
       body = null;
     }
     if (body?.code === 'dependency_unavailable' && Object.keys(body).length === 1) {
-      throw new Error('Deployer returned HTTP 503');
+      throw new Error(await dependencyFailure(response.headers));
     }
   }
   if (response.status === 403) {

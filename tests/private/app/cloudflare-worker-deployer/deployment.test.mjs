@@ -336,6 +336,7 @@ test('an unavailable JWKS produces 503 and no deployment', async () => {
   const h = harness({ jwksFailure: true, verifyToken: verifyGithubToken });
   const response = await h.worker.fetch(request(undefined, { authorization: `Bearer ${token}` }), env);
   await expectResult(response, 503, { code: 'dependency_unavailable' });
+  assert.equal(response.headers.get('x-three-artifact-failure'), null);
   assert.equal(h.cloudflareCalls().length, 0);
 });
 
@@ -499,9 +500,36 @@ for (const [name, records, total] of [
 
 test('returns 503 when GitHub metadata is unavailable before upload', async () => {
   const h = harness({ githubFailure: true });
-  await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
+  const response = await h.worker.fetch(request(), env);
+  await expectResult(response, 503, { code: 'dependency_unavailable' });
+  assert.equal(response.headers.get('x-three-artifact-failure'), 'transport');
+  assert.equal(response.headers.get('x-three-artifact-status'), null);
   assert.equal(h.cloudflareCalls().length, 0);
 });
+
+for (const [status, remaining, rateLimited] of [
+  [403, '0', 'true'],
+  [403, '12', null],
+  [429, null, 'true'],
+  [502, '0', null],
+]) {
+  test(`reports only bounded artifact lookup diagnostics for upstream HTTP ${status} with remaining ${remaining}`, async () => {
+    const headers = { 'x-example-provider-private': 'private response data' };
+    if (remaining !== null) {
+      headers['x-ratelimit-remaining'] = remaining;
+    }
+    const h = harness({ githubResponse: new Response('private response body', { status, headers }) });
+    const response = await h.worker.fetch(request(), env);
+    await expectResult(response, 503, { code: 'dependency_unavailable' });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('x-three-artifact-failure'), 'http');
+    assert.equal(response.headers.get('x-three-artifact-status'), String(status));
+    assert.equal(response.headers.get('x-three-artifact-rate-limited'), rateLimited);
+    assert.equal(response.headers.get('x-example-provider-private'), null);
+    assert.equal(response.headers.get('x-ratelimit-remaining'), null);
+    assert.equal(h.cloudflareCalls().length, 0);
+  });
+}
 
 test('a stalled GitHub response body reaches its deadline before upload', async () => {
   await withSyntheticDeadlines(async (deadlines) => {
@@ -525,7 +553,10 @@ test('rejects a validly encoded but substituted bundle for the same signed sourc
 
 test('returns 503 for a malformed GitHub metadata response', async () => {
   const h = harness({ githubResponse: json({ total_count: 1 }) });
-  await expectResult(await h.worker.fetch(request(), env), 503, { code: 'dependency_unavailable' });
+  const response = await h.worker.fetch(request(), env);
+  await expectResult(response, 503, { code: 'dependency_unavailable' });
+  assert.equal(response.headers.get('x-three-artifact-failure'), 'response-format');
+  assert.equal(response.headers.get('x-three-artifact-status'), '200');
   assert.equal(h.cloudflareCalls().length, 0);
 });
 
