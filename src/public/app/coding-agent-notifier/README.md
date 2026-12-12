@@ -170,15 +170,20 @@ the SDK specifically denies that access, the extension tries to join with
 ordinary access and skips permission notifications. A host that denies the
 extension launch itself can prevent all notifications.
 
-Delivery is best-effort at-least-once. A failed event remains in the spool and is
-retried when a later Copilot CLI session loads the extension. On startup, an
-old working file triggers a recovery attempt. A per-user claim keeps other
-workers on that host from taking over while the sender is alive. Restart
-sessions after upgrading so that the extension and worker use the same
-recovery protocol. A process crash after Telegram accepts a message but
-before local cleanup can produce a
-duplicate; the implementation intentionally does not add a distributed
-idempotency protocol.
+Delivery is best effort. If delivery fails before the worker confirms any
+message, the worker returns the uncancelled event to the queue. A later
+session that loads the extension can retry it. For a pending question, a
+repeated callback can also retry the original file while it is ready.
+
+A long notification can span several Telegram messages. If Telegram accepts
+one part and a later part fails, the worker removes the event to avoid
+resending the accepted part. The remaining text can be lost. A crash after
+Telegram accepts a message but before local cleanup can cause a duplicate.
+
+On startup, an old working file triggers a recovery attempt. A per-user
+claim keeps other workers on that host from taking over while the sender
+is alive. Restart sessions after upgrading so that the extension and
+worker use the same recovery protocol.
 
 If you need to override the default VS Code settings targets, repeat
 `--vscode-settings-path` once per target file you want the installer to manage.
@@ -229,8 +234,8 @@ Copilot CLI event files are stored under
 `<install-root>/copilot-cli-events/`. Ready files end in `.json`, a worker-owned
 claim ends in `.json.working`, and a cancelled delivery has a
 `.json.cancelled` marker. Successful, cancelled, partially delivered, and
-invalid events are removed. A delivery failure restores the ready `.json` file
-for startup recovery. Startup recovery and uninstall cleanup only touch
+invalid events are removed. A retryable failure restores the ready `.json`
+file for recovery. Startup recovery and uninstall cleanup only touch
 protocol-owned hash-named event files and extension temporary files; they do not
 recursively delete the spool.
 
