@@ -309,11 +309,8 @@ internal static class CopilotCliExtensionManager
                             continue;
                         }
 
-                        const readyPath = path.slice(0, -".working".length);
-                        if (!existsSync(readyPath)) {
-                            renameSync(path, readyPath);
-                            spawnWorker(readyPath);
-                        }
+                        // File age only schedules an attempt. The worker owns recovery.
+                        spawnWorker(path);
                     } catch (error) {
                         console.error(
                             `[coding-agent-notifier] failed to recover ${path}: ${error}`,

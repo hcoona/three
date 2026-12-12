@@ -95,6 +95,9 @@ public sealed class CopilotCliExtensionManagerTests
         Assert.Contains("Permission required", serializedEvent, StringComparison.Ordinal);
     }
 
+    internal static async Task<string[]> RecoverAsync(string directory) =>
+        (await RunHarnessAsync(directory, "recovery")).WorkerPaths;
+
     private static async Task<ExtensionHarnessResult> RunHarnessAsync(
         string temporaryDirectory,
         string scenario)
@@ -197,6 +200,19 @@ public sealed class CopilotCliExtensionManagerTests
               }
             }
 
+            const workerPaths = [];
+            if (scenario === "recovery") {
+              const { default: cp } = await import("node:child_process");
+              const { syncBuiltinESMExports } = await import("node:module");
+              cp.spawn = (_, args) => {
+                if (args.slice(0, 3).join(" ") !== "copilot-cli session-event --event-file") {
+                  throw new Error("Unexpected worker command");
+                }
+                workerPaths.push(args[3]);
+                return { on() {}, unref() {} };
+              };
+              syncBuiltinESMExports();
+            }
             await import("./extension.mjs");
 
             if (
@@ -357,7 +373,7 @@ public sealed class CopilotCliExtensionManagerTests
                   requestId,
                 });
               }
-            } else {
+            } else if (scenario !== "recovery") {
               throw new Error(`Unknown scenario: ${scenario}`);
             }
 
@@ -373,6 +389,7 @@ public sealed class CopilotCliExtensionManagerTests
                 JSON.parse(fs.readFileSync(path.join(spoolDirectory, entry), "utf8")));
 
             console.log(JSON.stringify({
+              workerPaths,
               readyCount: readyFiles.length,
               cancelledCount: entries.filter(
                 (entry) => entry.endsWith(".json.cancelled")).length,
@@ -425,6 +442,8 @@ public sealed class CopilotCliExtensionManagerTests
 
     private sealed class ExtensionHarnessResult
     {
+        public string[] WorkerPaths { get; init; } = [];
+
         public int ReadyCount { get; init; }
 
         public int CancelledCount { get; init; }

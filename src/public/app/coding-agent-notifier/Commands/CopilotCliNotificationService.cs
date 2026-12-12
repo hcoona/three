@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Hcoona.CodingAgentNotifier.Logging;
 using Hcoona.CodingAgentNotifier.Notifications;
@@ -21,23 +23,73 @@ internal sealed class CopilotCliNotificationService(
         FileInfo eventFile,
         CancellationToken cancellationToken)
     {
-        string readyPath = eventFile.FullName;
+        const string WorkingSuffix = ".working";
+        bool recovering = eventFile.Name.EndsWith(".json.working", StringComparison.Ordinal);
+        string readyPath = recovering
+            ? eventFile.FullName[..^WorkingSuffix.Length]
+            : eventFile.FullName;
+
+        // Use the lifetime of the named handle, without thread-affine WaitOne/ReleaseMutex.
+        // Detached workers can run in separate OS sessions. Only the creator may touch files.
+        string key = OperatingSystem.IsWindows() ? readyPath.ToUpperInvariant() : readyPath;
+        string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        Mutex claim;
+        bool acquired;
+        try
+        {
+            claim = new Mutex(
+                false,
+                $"coding-agent-notifier-{hash}",
+                new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false },
+                out acquired);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or WaitHandleCannotBeOpenedException)
+        {
+            // A failed claim must leave even the cancellation marker untouched.
+            AppLog.CopilotCliNotificationFailed(logger, ex);
+            return 1;
+        }
+
+        using (claim)
+        {
+            return acquired
+                ? await DeliverClaimedEventAsync(readyPath, recovering, cancellationToken)
+                : 0;
+        }
+    }
+
+    private async Task<int> DeliverClaimedEventAsync(
+        string readyPath,
+        bool recovering,
+        CancellationToken cancellationToken)
+    {
         string workingPath = readyPath + ".working";
         string cancellationPath = readyPath + ".cancelled";
 
         try
         {
-            try
+            if (recovering)
             {
-                File.Move(readyPath, workingPath);
+                if (!File.Exists(workingPath) || File.Exists(readyPath))
+                {
+                    return 0;
+                }
             }
-            catch (FileNotFoundException)
+            else
             {
-                return 0;
-            }
-            catch (IOException) when (File.Exists(workingPath))
-            {
-                return 0;
+                try
+                {
+                    File.Move(readyPath, workingPath);
+                }
+                catch (FileNotFoundException)
+                {
+                    return 0;
+                }
+                catch (IOException) when (File.Exists(workingPath))
+                {
+                    return 0;
+                }
             }
 
             CopilotCliSessionEventInput input = await ReadInputAsync(

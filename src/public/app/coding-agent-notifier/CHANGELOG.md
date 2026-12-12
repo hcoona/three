@@ -9,6 +9,11 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Prepare build-only Native AOT archives for Linux ARM64, Apple Silicon, and
   Intel Macs.
 
+### Fixed
+
+- Prevent a new Copilot session from sending an old queued notification
+  again while its original worker is still delivering it.
+
 ## [1.0.0]
 
 ### Added

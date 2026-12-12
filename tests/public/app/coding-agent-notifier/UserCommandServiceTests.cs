@@ -1561,7 +1561,7 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task UninstallAsyncDoesNotDeleteManagedArtifactsWhenSettingsRemovalWriteFails()
+    public async Task UninstallAsyncPreservesLocalFilesOnSettingsFailureAndCanBeRetried()
     {
         DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
         DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
@@ -1580,6 +1580,11 @@ public sealed class UserCommandServiceTests
                 processRunner,
                 new FakeInteractiveConsole(canPrompt: false));
 
+            foreach (string target in vsCodeSettingsPaths)
+            {
+                await File.WriteAllTextAsync(target, """{"editor.tabSize":7}""");
+            }
+
             int installExitCode = await service.InstallAsync(
                 new InstallCommandOptions
                 {
@@ -1597,22 +1602,20 @@ public sealed class UserCommandServiceTests
 
             Assert.Equal(0, installExitCode);
 
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2));
+            UninstallCommandOptions uninstall = new()
+            {
+                InstallRoot = installRoot,
+                ManagedHookFilePath = new FileInfo(managedHookFilePath),
+                CopilotCliHookFilePath = new FileInfo(CreateCopilotCliHookFilePath(installRoot)),
+                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
+                RemoveSecrets = true,
+            };
+            using (AtomicTextFileWriter.UseWriterForTesting(
+                new FailOnWriteNumbersTextFileWriter(2)))
+            {
+                Assert.Equal(1, await service.UninstallAsync(uninstall, CancellationToken.None));
+            }
 
-            int uninstallExitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    RemoveSecrets = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, uninstallExitCode);
             Assert.True(
                 File.Exists(
                     Path.Combine(
@@ -1634,6 +1637,22 @@ public sealed class UserCommandServiceTests
             Assert.Equal(
                 "chat-id",
                 processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
+
+            Assert.Equal(0, await service.UninstallAsync(uninstall, CancellationToken.None));
+            Assert.False(File.Exists(managedHookFilePath));
+            Assert.False(File.Exists(Path.Combine(
+                installRoot.FullName,
+                AppPaths.GetManagedExecutableName())));
+            Assert.False(File.Exists(AppPaths.GetCopilotCliExtensionFilePath(
+                CreateCopilotCliHookFilePath(installRoot))));
+            foreach (string target in vsCodeSettingsPaths)
+            {
+                Assert.False(VsCodeSettingsManager.IsHookFileRegistered(
+                    target, managedHookFilePath));
+                using JsonDocument settings = JsonDocument.Parse(
+                    await File.ReadAllTextAsync(target));
+                Assert.Equal(7, settings.RootElement.GetProperty("editor.tabSize").GetInt32());
+            }
         }
         finally
         {
