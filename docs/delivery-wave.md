@@ -6,6 +6,26 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Extend Coding Agent Notifier to the VS Code Copilot harness
+
+- **Work carriers:** [#2185](https://github.com/hcoona/three/issues/2185)
+  and [#2186](https://github.com/hcoona/three/issues/2186).
+- **Accepted inputs and scope:** Use the [notifier requirements](../src/public/app/coding-agent-notifier/docs/functional-requirements.md)
+  and root notification intent to design, implement and verify user-level
+  integration with the default VS Code Copilot harness on Windows and WSL.
+  Preserve standalone CLI behavior and avoid duplicate delivery. Plan Local
+  retirement and support migration of project-owned registrations while
+  preserving unrelated settings and a usable path for existing users.
+- **Permitted effects:** Public source inspection, local development and
+  credential-free verification using isolated temporary homes, synthetic
+  sessions, local substitutes for external services and ordinary PR checks.
+- **Exclusions and closure:** No real accounts, private transcripts, external
+  notifications, paid inference, persistent host changes, releases or new
+  harnesses beyond the editor transition. Keep unsupported paths unavailable
+  and retain Local while the replacement or removal milestone is unverified.
+  Retire the entry when the integration and migration work merges or the
+  owner ends the workstream.
+
 ### Implement local signing for the R2 APT Broker
 
 - **Work carrier:** [#2350](https://github.com/hcoona/three/issues/2350) and
