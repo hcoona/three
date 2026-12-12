@@ -8,9 +8,10 @@ credentialed or persistent effect, an applicable
 [Delivery Wave](../../../../../../docs/delivery-wave.md) entry and this
 independently reviewed protocol must both be accepted on `main`. Confirm and
 record the accepted revision containing the matching Broker implementation,
-protected APT caller and updated integration plan before the first effect. The owner must
-instruct the specific release dispatch and approve both the Broker deployment
-and APT publication Environments before their protected jobs run. The
+protected APT caller and updated integration plan before the first effect. The
+owner must instruct the specific release dispatch and approve the APT
+publication Environment. The owner or their explicitly delegated reviewer
+must approve each intermediate protected Broker deployment. The
 [integration plan](r2-apt-plan.md) owns the release and trust contracts.
 
 ## Scope and starting state
@@ -205,6 +206,56 @@ The [R2 consistency and caching documentation](https://developers.cloudflare.com
 is the provider contract; this bounded run is evidence only for the observed
 account, configuration, endpoints, edge locations and time.
 
+## Diagnose the protected artifact lookup
+
+The [protected clock deployment][clock-artifact-failure] returned 503 before
+a Broker upload was observed. The Deployer's GitHub artifact lookup maps
+upstream HTTP failures, transport failures and malformed responses to that
+status. Establish the observed failure category before changing the lookup.
+Preserve its URL, credential-free request, deadline, digest checks, and all
+OIDC and target constraints.
+
+1. Confirm the Broker still serves the recorded private baseline with its
+   primary route and previews closed. Capture the selected Deployer version
+   and bytes, binding inventory, profile fingerprint, compatibility settings
+   and account and Worker identity. Confirm the running ledger has capacity
+   for staging, selection, one protected attempt and restoring the Deployer.
+2. Reproduce the selected Deployer bytes before building the narrow
+   diagnostic delta on that source. Record both digests, the guarded
+   operator implementation digest and the rollback target before staging
+   one non-serving version of the existing Deployer. Preserve all profile
+   and other settings and inherit
+   exactly the existing two secret bindings from the captured version.
+   Use the reviewed guarded version and deployment calls with one physical
+   start per direct mutation. Verify the staged bytes and configuration
+   before selection. Keep the Broker routes closed throughout.
+3. Use the existing protected clock workflow once from the reviewed
+   `main` revision. Match the source, profile, workflow, job and retained
+   candidate digest before protected approval by the owner or their
+   explicitly delegated reviewer. Reserve the bounded Broker upload and
+   activation calls before dispatch. Only a caller admitted by the existing
+   OIDC policy and reaching artifact lookup can receive the temporary
+   failure category, upstream status when available and rate-limit marker in
+   response headers. Keep the existing JSON error and omit provider bodies,
+   credentials and raw headers. The deploy client seals the allowlisted
+   diagnostic with a temporary public key before writing to the public job
+   log. Hold the matching private key locally and delete it after decrypting
+   the result. Retain only the bounded observations and deployment outcome.
+   Treat 429, or 403 with a zero remaining quota or a
+   retry hint, as a rate-limit signal for this request. A bare 403 does not
+   exclude [secondary limits][github-rest-rate-limits]. A successful
+   deployment only shows the lookup succeeded on this attempt. Treat missing
+   diagnostics or an uncertain outcome as inconclusive and reconcile the
+   Broker version and selected deployment.
+4. Restore the captured Deployer version after the protected attempt,
+   including failed dispatch or cancellation once its outcome is reconciled.
+   Verify its selection, unchanged bindings and disabled version previews.
+   Remove the temporary source instrumentation and public key after retaining
+   evidence. Do not replay an ambiguous
+   effect. Resume the clock verification only with a verified successful
+   clock deployment. A change to credential handling or trust requires a
+   separate decision.
+
 ## Verify hosted clock behavior
 
 Use only the existing Broker's primary `workers.dev` origin. Verify the
@@ -277,7 +328,8 @@ bootstrap endpoints does not authorize a new endpoint.
 
 Prepare and deploy the reviewed `exchange` candidate on `main` through the existing
 protected Broker workflow. Verify the run revision, artifact digest and profile
-before owner approval. Reserve the maximum upload and activation request starts
+before protected approval by the owner or their explicitly delegated reviewer.
+Reserve the maximum upload and activation request starts
 under the Wave ceiling before dispatch, including permitted retries and
 transport replays. Determine the reserve from the actual pinned deployment
 implementation. Retain all charges from the earlier hosted attempt.
@@ -372,3 +424,5 @@ revocation invalidates derived sessions but does not undo published objects.
 [deployer-profile]: ../../../cloudflare-worker-deployer/README.md#deployment-configuration
 [local-adr]: ../../../r2-oidc-broker/docs/adr/0002-local-apt-signing.md
 [github-subject]: https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims
+[clock-artifact-failure]: https://github.com/hcoona/three/actions/runs/48923877482
+[github-rest-rate-limits]: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#exceeding-the-rate-limit

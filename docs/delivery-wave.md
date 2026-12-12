@@ -59,9 +59,10 @@ for when a grant is needed and how it ends.
   integrate the publisher's direct S3 access with the resulting temporary
   credentials. Before effects under the local signing route, accept the independently
   reviewed protocol and mirrored ledger amendments on `main` and reconcile
-  the running ledger without resetting any charge. The owner retains approval
-  of the protected Broker deployment and APT publisher Environments and the
-  Official release-dispatch decision.
+  the running ledger without resetting any charge. The owner may explicitly
+  delegate approval of an intermediate reviewed Broker deployment in its
+  existing protected Environment. Preserve the gates and the owner's
+  APT publisher approval and separate Official release-dispatch decision.
 - **Permitted effects and ceilings:** Create at most one dedicated bucket,
   attach `apt.shuaizhang.cc`, add hostname-scoped cache rules, create one
   dedicated signing identity and one Azure federated publisher identity, store
@@ -85,6 +86,12 @@ for when a grant is needed and how it ends.
   access grants. Update Azure through the existing OIDC AzureResources
   production pipeline. Do not change repository-wide OIDC settings or add
   parallel legacy credentials. Reserve these attempts in the existing ledger.
+  Permit a temporary existing Deployer code revision and one protected clock
+  deployment attempt to diagnose GitHub artifact lookup failures under the
+  [first-release protocol](../src/private/app/workflow-delivery/docs/integration/r2-apt-first-release.md#diagnose-the-protected-artifact-lookup).
+  Preserve the lookup and trust policy. Restore the prior Deployer revision
+  after collecting the outcome. Account for staging, selection, Broker
+  deployment attempts and restoration within the existing ceilings.
 
     Revoke the previous unbound R2 parent token and issue one replacement
     limited to the same bucket. Bind only its S3 secret key to the Broker for
