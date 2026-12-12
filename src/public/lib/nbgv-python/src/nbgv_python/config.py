@@ -12,7 +12,7 @@ from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING, Any
 
 from .command import parse_command_tokens
-from .projection import PrereleaseProfile, is_semver2_field
+from .projection import PrereleaseProfile, selector_name
 from .templating import TemplateFieldsConfig, VersionTupleConfig
 from .writer import WriteConfig
 
@@ -75,11 +75,9 @@ class PluginConfig:
             else:
                 command_tokens = tuple(parse_command_tokens(str(command_value)))
 
-        raw_field = data.get("version-field", "SemVer2")
-        if not isinstance(raw_field, str) or not raw_field.strip():
-            msg = "'version-field' must be a non-empty string"
-            raise ValueError(msg)
-        version_field = raw_field.strip()
+        version_field = _parse_version_field(
+            data.get("version-field", "SemVer2")
+        )
         channel = data.get("channel", "local")
         if not isinstance(channel, str) or channel not in {
             "local",
@@ -87,7 +85,10 @@ class PluginConfig:
         }:
             msg = "'channel' must be either 'local' or 'public-index'"
             raise ValueError(msg)
-        if "prerelease" in data and not is_semver2_field(version_field):
+        if "prerelease" in data and version_field not in {
+            "SemVer2",
+            "NpmPackageVersion",
+        }:
             msg = "'prerelease' requires a SemVer2-family version-field"
             raise ValueError(msg)
         prerelease = (
@@ -121,6 +122,20 @@ class PluginConfig:
             "local" if channel == "local" else "public-index",
             prerelease,
         )
+
+
+def _parse_version_field(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        msg = "'version-field' must be a non-empty string"
+        raise ValueError(msg)
+    name = selector_name(value)
+    if name is None:
+        msg = (
+            f"Unsupported version-field {value!r}. "
+            "Use SemVer2 for package versions."
+        )
+        raise ValueError(msg)
+    return name
 
 
 def _parse_prerelease(value: object) -> PrereleaseProfile:

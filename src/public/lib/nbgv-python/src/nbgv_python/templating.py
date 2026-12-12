@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 
+import math
+from ast import parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-from packaging.version import InvalidVersion, Version
+from packaging.version import Version
 
+from .models import GitVersion, metadata_key, package_metadata
+from .projection import PrereleaseProfile
 from .versioning import normalize_version_field
 
 if TYPE_CHECKING:
@@ -48,80 +52,94 @@ def build_template_fields(
     normalized_version: str | None = None,
     config: TemplateFieldsConfig | None = None,
 ) -> dict[str, Any]:
-    """Produce the mapping used to render templates."""
-    tmpl_config = config or TemplateFieldsConfig()
-    final_version = version
-    normalized = normalized_version or normalize_version_field(
-        version, field="version"
+    """Produce template fields from the original producer keys."""
+    normalized = (
+        normalize_version_field(version, field="SemVer2")
+        if normalized_version is None
+        else normalize_version_field(normalized_version, field="pep440")
     )
-    tuple_text = _render_version_tuple(
-        normalized,
-        version_info,
-        tmpl_config.version_tuple,
+    return bind_template_fields(
+        version=version,
+        normalized=normalized,
+        metadata=package_metadata(GitVersion.from_payload(version_info)),
+        raw_info=version_info,
+        config=config or TemplateFieldsConfig(),
+        profile=PrereleaseProfile(),
     )
-    fields: dict[str, Any] = {
-        **version_info,
-        "version": final_version,
+
+
+def bind_template_fields(  # noqa: PLR0913
+    *,
+    version: str,
+    normalized: str,
+    metadata: Mapping[str, Any],
+    raw_info: Mapping[str, object],
+    config: TemplateFieldsConfig,
+    profile: PrereleaseProfile,
+) -> dict[str, Any]:
+    """Bind synthetic fields after metadata and render the selected tuple."""
+    tuple_config = config.version_tuple
+    if tuple_config.mode.lower() == "pep440":
+        tuple_text = _render_pep440_tuple(normalized, tuple_config)
+    else:
+        tuple_text = _render_nbgv_tuple(raw_info, tuple_config, profile)
+    return {
+        **metadata,
+        "version": version,
         "normalized_version": normalized,
         "version_tuple": tuple_text,
     }
-    return fields
-
-
-def _render_version_tuple(
-    normalized_value: str,
-    version_info: Mapping[str, Any],
-    config: VersionTupleConfig,
-) -> str:
-    if config.mode.lower() == "pep440":
-        return _render_pep440_tuple(normalized_value, config)
-    return _render_nbgv_tuple(version_info, normalized_value, config)
 
 
 def _render_nbgv_tuple(
-    version_info: Mapping[str, Any],
-    normalized_value: str,
+    info: Mapping[str, object],
     config: VersionTupleConfig,
+    profile: PrereleaseProfile,
 ) -> str:
     components: list[str] = []
-    normalized_pre: str | None = None
-    if config.normalized_prerelease:
-        normalized_pre = _extract_normalized_prerelease(normalized_value)
     for field in config.fields:
-        value = None
-        if (
-            normalized_pre is not None
-            and field.lower() == "prereleaseversionnoleadinghyphen"
-        ):
-            value = normalized_pre
-        else:
-            try:
-                value = _lookup_metadata_field(version_info, field)
-            except KeyError as exc:  # pragma: no cover - configuration error
-                message = (
-                    f"Version tuple field '{field}' was not emitted by "
-                    "'nbgv get-version'."
-                )
-                raise RuntimeError(message) from exc
-        if value is None:
-            continue
-        if isinstance(value, str) and value == "":
-            continue
-        components.append(
-            _format_component(value, double_quote=config.double_quote)
-        )
+        try:
+            key = metadata_key(info, field)
+            value = info[key]
+            if value is None or (isinstance(value, str) and not value):
+                continue
+            if config.normalized_prerelease and key.lower().replace(
+                "-", "_"
+            ) in {
+                "prereleaseversionnoleadinghyphen",
+                "prerelease_version_no_leading_hyphen",
+            }:
+                value = _normalized_source_prerelease(value, profile)
+            component = _format_component(
+                value, double_quote=config.double_quote
+            )
+            if isinstance(value, (list, dict)):
+                # Include the enclosing tuple in Python's syntax check.
+                parse(f"({component},)", mode="eval")
+            components.append(component)
+        except KeyError as exc:
+            msg = (
+                f"Version tuple field {field!r} was not emitted "
+                "by 'nbgv get-version'."
+            )
+            raise RuntimeError(msg) from exc
+        except (TypeError, ValueError, RecursionError, SyntaxError) as exc:
+            msg = f"Cannot render version tuple field {field!r}: {exc}"
+            raise RuntimeError(msg) from exc
     return _format_tuple(components)
 
 
+def _normalized_source_prerelease(
+    value: object, profile: PrereleaseProfile
+) -> str:
+    if not isinstance(value, str):
+        msg = "Expected a source prerelease string"
+        raise TypeError(msg)
+    return profile.suffix(value).removeprefix(".")
+
+
 def _render_pep440_tuple(value: str, config: VersionTupleConfig) -> str:
-    try:
-        parsed = Version(value)
-    except InvalidVersion:
-        msg = (
-            "PEP 440 normalization is enabled but the version is invalid: "
-            f"{value}"
-        )
-        raise RuntimeError(msg) from None
+    parsed = Version(value)
     components: list[str] = []
     include_epoch = False
     if config.epoch is True:
@@ -163,50 +181,37 @@ def _format_tuple(parts: list[str]) -> str:
     return f"({inner})"
 
 
-def _format_component(
-    value: Any,  # noqa: ANN401
-    *,
-    double_quote: bool,
-) -> str:
-    if isinstance(value, bool):
-        return "True" if value else "False"
-    if isinstance(value, int):
-        return str(value)
-    if isinstance(value, float):
-        return str(value)
-    text = str(value)
-    if text.isdigit():
-        return str(int(text))
-    return _quote(text, double_quote=double_quote)
+def _format_component(value: object, *, double_quote: bool) -> str:
+    if value is None or type(value) in {bool, int}:
+        return repr(value)
+    if type(value) is float and math.isfinite(value):
+        return repr(value)
+    if isinstance(value, str):
+        return _quote(value, double_quote=double_quote)
+    if isinstance(value, list):
+        items = (
+            _format_component(item, double_quote=double_quote) for item in value
+        )
+        return "[" + ", ".join(items) + "]"
+    if isinstance(value, dict) and all(isinstance(key, str) for key in value):
+        members = (
+            _quote(key, double_quote=double_quote)
+            + ": "
+            + _format_component(item, double_quote=double_quote)
+            for key, item in value.items()
+        )
+        return "{" + ", ".join(members) + "}"
+    msg = "Expected JSON values with finite numbers and string object keys"
+    raise ValueError(msg)
 
 
 def _quote(text: str, *, double_quote: bool) -> str:
     quote = '"' if double_quote else "'"
-    return f"{quote}{text}{quote}"
-
-
-def _lookup_metadata_field(
-    info: Mapping[str, Any],
-    name: str,
-) -> Any:  # noqa: ANN401
-    if name in info:
-        return info[name]
-    lowered = name.lower()
-    for key, value in info.items():
-        if key.lower() == lowered:
-            return value
-    raise KeyError(name)
-
-
-def _extract_normalized_prerelease(value: str) -> str | None:
-    try:
-        version = Version(value)
-    except InvalidVersion:  # pragma: no cover - normalized inputs expected
-        return None
-    if version.pre is None:
-        return None
-    label, number = version.pre
-    return f"{label}{number}"
+    literal = repr(text)
+    if literal[0] == quote:
+        return literal
+    escaped = literal[1:-1].replace(quote, "\\" + quote)
+    return quote + escaped + quote
 
 
 __all__ = [

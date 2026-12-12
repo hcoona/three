@@ -13,8 +13,10 @@ from typing import TYPE_CHECKING, Literal
 from packaging.version import Version
 
 from .errors import NbgvVersionNormalizationError
+from .models import source_value
 
 if TYPE_CHECKING:
+    from .config import PluginConfig
     from .models import GitVersion
 
 type Channel = Literal["local", "public-index"]
@@ -27,6 +29,7 @@ _SEMVER = re.compile(
 )
 _RESERVED_LABELS = {"dev", "post", "r", "rev"}
 _BUILD, _REVISION, _PRERELEASE = 2, 3, 4
+_NUGET_SEMVER2 = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,32 +86,50 @@ class PrereleaseProfile:
         raise ValueError(msg)
 
 
+_SELECTORS = {
+    "semver2": "SemVer2",
+    "npmpackageversion": "NpmPackageVersion",
+    "npm_package_version": "NpmPackageVersion",
+    "nugetpackageversion": "NuGetPackageVersion",
+    "nuget_package_version": "NuGetPackageVersion",
+    "simpleversion": "SimpleVersion",
+    "simple_version": "SimpleVersion",
+    "version": "Version",
+}
+
+
+def selector_name(field: str) -> str | None:
+    """Resolve a supported selector spelling once."""
+    name = field.strip()
+    if not name.isascii():
+        return None
+    return _SELECTORS.get(name.lower().replace("-", "_"))
+
+
 def is_semver2_field(field: str) -> bool:
-    """Recognize the supported names and aliases for the SemVer2 projection."""
-    return field.lower().replace("-", "_") in {
-        "semver2",
-        "npm_package_version",
-        "npmpackageversion",
-    }
+    """Recognize the field family that supports a custom prerelease profile."""
+    return selector_name(field) in {"SemVer2", "NpmPackageVersion"}
 
 
-def _source_height(payload: GitVersion, options: Mapping[str, object]) -> int:
-    version = options.get("Version")
+def _source_height(
+    payload: Mapping[str, object], options: Mapping[str, object]
+) -> tuple[int | None, int]:
+    version = source_value(options, "Version", default=None)
     if (
         not isinstance(version, Mapping)
         or "VersionHeightPosition" not in version
     ):
         msg = "Expected VersionOptions.Version.VersionHeightPosition from NBGV"
         raise ValueError(msg)
-    position = version["VersionHeightPosition"]
+    position = source_value(version, "VersionHeightPosition")
     if position is not None and (
         type(position) is not int
         or position not in {_BUILD, _REVISION, _PRERELEASE}
     ):
         msg = "Unsupported VersionHeightPosition from NBGV"
         raise ValueError(msg)
-    height = payload.get("VersionHeight")
-    offset = payload.get("VersionHeightOffset")
+    height = source_value(payload, "VersionHeight")
+    offset = source_value(payload, "VersionHeightOffset")
     if type(height) is not int or height < 0 or type(offset) is not int:
         msg = (
             "Expected a non-negative VersionHeight "
@@ -123,7 +144,7 @@ def _source_height(payload: GitVersion, options: Mapping[str, object]) -> int:
     if effective < 0:
         msg = "NBGV produced a negative effective version height"
         raise ValueError(msg)
-    return effective if position == _REVISION else 0
+    return position, effective
 
 
 def _version_commit(
@@ -146,13 +167,36 @@ def _version_commit(
     return prefix + commit
 
 
+def _source_options(payload: Mapping[str, object]) -> Mapping[str, object]:
+    options = source_value(payload, "VersionOptions")
+    if not isinstance(options, Mapping):
+        msg = "Expected VersionOptions object from NBGV"
+        raise TypeError(msg)
+    return options
+
+
+def _verify_core(
+    payload: Mapping[str, object], core: str, position: int | None, height: int
+) -> None:
+    major, minor, build = (
+        _nonnegative_integer(payload, key)
+        for key in ("VersionMajor", "VersionMinor", "BuildNumber")
+    )
+    if core != f"{major}.{minor}.{build}":
+        msg = "VersionMajor, VersionMinor and BuildNumber must match SemVer2"
+        raise ValueError(msg)
+    if position == _BUILD and build != height:
+        msg = "BuildNumber must match the effective Build height"
+        raise ValueError(msg)
+
+
 def _project(
     value: object,
     profile: PrereleaseProfile,
     channel: Channel,
     epoch: int,
-    payload: GitVersion | None,
-) -> str:
+    payload: Mapping[str, object] | None,
+) -> Version:
     match = _SEMVER.fullmatch(value) if isinstance(value, str) else None
     if match is None:
         msg = "Expected a three-component SemVer2 string"
@@ -162,24 +206,21 @@ def _project(
     suffix = ""
     commit = None
     if payload is not None:
-        options = payload.get("VersionOptions")
-        public = payload.get("PublicRelease")
-        source_pre = payload.get("PrereleaseVersionNoLeadingHyphen")
-        if payload.get("VersionFileFound") is not True:
+        if source_value(payload, "VersionFileFound", default=False) is not True:
             msg = "NBGV must find a valid version.json"
             raise ValueError(msg)
-        if (
-            not isinstance(options, Mapping)
-            or not isinstance(source_pre, str)
-            or type(public) is not bool
-        ):
+        options = _source_options(payload)
+        public = source_value(payload, "PublicRelease")
+        source_pre = source_value(payload, "PrereleaseVersionNoLeadingHyphen")
+        if not isinstance(source_pre, str) or type(public) is not bool:
             msg = (
-                "Expected VersionOptions, PublicRelease "
+                "Expected PublicRelease "
                 "and PrereleaseVersionNoLeadingHyphen from NBGV"
             )
             raise ValueError(msg)
         _check_metadata(payload, metadata)
-        height = _source_height(payload, options)
+        position, height = _source_height(payload, options)
+        _verify_core(payload, match["core"], position, height)
         if public:
             if prerelease != source_pre:
                 msg = (
@@ -189,9 +230,11 @@ def _project(
                 raise ValueError(msg)
         else:
             commit = _version_commit(
-                prerelease, source_pre, options.get("GitCommitIdPrefix")
+                prerelease,
+                source_pre,
+                source_value(options, "GitCommitIdPrefix", default=None),
             )
-            suffix = f".dev{height}"
+            suffix = f".dev{height if position == _REVISION else 0}"
         prerelease = source_pre
     phase = profile.suffix(prerelease)
     if channel == "public-index" and (
@@ -207,16 +250,16 @@ def _project(
         raise ValueError(msg)
     local = ".".join(piece for piece in (commit, metadata) if piece is not None)
     epoch_prefix = f"{epoch}!" if epoch else ""
-    return str(
-        Version(
-            f"{epoch_prefix}{match['core']}{phase}{suffix}"
-            + (f"+{local}" if local else "")
-        )
+    return Version(
+        f"{epoch_prefix}{match['core']}{phase}{suffix}"
+        + (f"+{local}" if local else "")
     )
 
 
-def _check_metadata(payload: GitVersion, metadata: str | None) -> None:
-    parts = payload.get("BuildMetadata")
+def _check_metadata(
+    payload: Mapping[str, object], metadata: str | None
+) -> None:
+    parts = source_value(payload, "BuildMetadata")
     if (
         not isinstance(parts, list)
         or not all(isinstance(part, str) and part for part in parts)
@@ -226,21 +269,121 @@ def _check_metadata(payload: GitVersion, metadata: str | None) -> None:
         raise ValueError(msg)
 
 
-def project_semver2(  # noqa: PLR0913
-    value: object,
-    *,
-    field: str,
-    profile: PrereleaseProfile = PrereleaseProfile(),
-    channel: Channel = "local",
-    epoch: int = 0,
-    payload: GitVersion | None = None,
-) -> str:
-    """Normalize a selected SemVer2-family value with optional source facts."""
+def project_semver2(value: object, *, field: str) -> str:
+    """Normalize a standalone SemVer2-family string."""
     try:
-        return _project(value, profile, channel, epoch, payload)
-    except ValueError as exc:
+        return str(_project(value, PrereleaseProfile(), "local", 0, None))
+    except (TypeError, ValueError) as exc:
         raise NbgvVersionNormalizationError(
             field=field,
             value=value,
             message=f"Field {field!r} produced {value!r}. {exc}",
         ) from exc
+
+
+def project_package(
+    version: GitVersion, config: PluginConfig
+) -> tuple[str, str]:
+    """Return the exact selection and its canonical Python package version."""
+    payload = version.raw
+    name = config.version_field
+    selected: object = None
+    try:
+        selected = source_value(payload, name)
+        return _project_selection(name, selected, payload, config)
+    except (TypeError, ValueError) as exc:
+        raise NbgvVersionNormalizationError(
+            field=name,
+            value=selected,
+            message=(
+                f"Cannot use version-field {name!r}: {exc}. "
+                "Check the selected NBGV project and JSON output. "
+                "Use SemVer2 for builds requiring prerelease or commit data."
+            ),
+        ) from exc
+
+
+def _project_selection(
+    name: str,
+    selected: object,
+    payload: Mapping[str, object],
+    config: PluginConfig,
+) -> tuple[str, str]:
+    if not isinstance(selected, str) or not selected:
+        msg = f"Expected a nonempty {name} string"
+        raise ValueError(msg)
+    reference = source_value(payload, "SemVer2")
+    base = _project(
+        reference,
+        config.prerelease,
+        config.channel,
+        config.epoch or 0,
+        payload,
+    )
+    if name == "NuGetPackageVersion":
+        _check_nuget_options(payload)
+    if name in {"SemVer2", "NpmPackageVersion", "NuGetPackageVersion"}:
+        if selected != reference:
+            msg = f"{name} must match SemVer2 exactly"
+            raise ValueError(msg)
+        return selected, str(base)
+    return selected, _project_numeric(name, selected, base, payload)
+
+
+def _nonnegative_integer(payload: Mapping[str, object], key: str) -> int:
+    value = source_value(payload, key)
+    if type(value) is not int or value < 0:
+        msg = f"Expected a non-negative integer {key} from NBGV"
+        raise ValueError(msg)
+    return value
+
+
+def _check_nuget_options(payload: Mapping[str, object]) -> None:
+    options = _source_options(payload)
+    nuget = source_value(options, "NuGetPackageVersion", default=None)
+    if isinstance(nuget, Mapping):
+        semver = source_value(nuget, "SemVer", default=None)
+        precision = source_value(nuget, "Precision", default=_BUILD)
+        if (
+            type(semver) in {int, float}
+            and semver == _NUGET_SEMVER2
+            and type(precision) is int
+            and precision == _BUILD
+        ):
+            return
+    msg = "NuGetPackageVersion requires SemVer 2 and Build precision"
+    raise ValueError(msg)
+
+
+def _project_numeric(
+    name: str, selected: str, base: Version, payload: Mapping[str, object]
+) -> str:
+    if (
+        payload["PublicRelease"] is not True
+        or base.is_prerelease
+        or base.local is not None
+    ):
+        msg = f"{name} requires a public final release without build metadata"
+        raise ValueError(msg)
+    core = ".".join(map(str, base.release))
+    if name == "SimpleVersion":
+        if selected == core:
+            return str(base)
+        msg = "SimpleVersion must match the three-component SemVer2 core"
+        raise ValueError(msg)
+
+    options = _source_options(payload)
+    position, height = _source_height(payload, options)
+    if position not in {None, _REVISION}:
+        msg = (
+            "Version requires Revision height or a fixed four-component version"
+        )
+        raise ValueError(msg)
+    revision = _nonnegative_integer(payload, "VersionRevision")
+    if selected != f"{core}.{revision}" or (
+        position == _REVISION and revision != height
+    ):
+        msg = "Version must match the SemVer2 core and reported VersionRevision"
+        raise ValueError(msg)
+    epoch = f"{base.epoch}!" if base.epoch else ""
+    return str(Version(epoch + selected))

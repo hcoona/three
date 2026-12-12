@@ -16,11 +16,11 @@ from hatchling.version.source.plugin.interface import VersionSourceInterface
 from packaging.version import Version
 
 from .config import PluginConfig, parse_build_hook
-from .errors import NbgvError, NbgvVersionNormalizationError
-from .projection import is_semver2_field, project_semver2
+from .errors import NbgvError
+from .models import package_metadata
+from .projection import project_package
 from .runner import NbgvRunner
-from .templating import build_template_fields
-from .versioning import normalize_version_field
+from .templating import bind_template_fields
 from .writer import write_version_file
 
 
@@ -59,49 +59,15 @@ class NbgvVersionSource(VersionSourceInterface):
         config = PluginConfig.from_mapping(root, self.config.get("nbgv"))
         runner = NbgvRunner(command=config.command, command_base=root)
         version = runner.get_version(config.working_directory)
-        selected = version.get(config.version_field)
-        if selected is None:
-            message = (
-                f"Field '{config.version_field}' was not produced by "
-                "'nbgv get-version'"
-            )
-            raise RuntimeError(message)
-        if is_semver2_field(config.version_field):
-            normalized = project_semver2(
-                selected,
-                field=config.version_field,
-                profile=config.prerelease,
-                channel=config.channel,
-                epoch=config.epoch or 0,
-                payload=version,
-            )
-        else:
-            normalized = normalize_version_field(
-                selected, field=config.version_field
-            )
-            if config.channel == "public-index" and (
-                version.get("VersionFileFound") is not True
-                or version.get("PublicRelease") is not True
-                or version.get("BuildMetadata") != []
-                or Version(normalized).local is not None
-            ):
-                message = (
-                    "'public-index' requires a valid version file, "
-                    "PublicRelease=true and no build or local metadata"
-                )
-                raise NbgvVersionNormalizationError(
-                    field=config.version_field,
-                    value=selected,
-                    message=message,
-                )
-            if config.epoch:
-                normalized = f"{config.epoch}!{normalized}"
-        metadata = version.as_dict(include_raw=True)
-        fields = build_template_fields(
+        selected, normalized = project_package(version, config)
+        metadata = package_metadata(version)
+        fields = bind_template_fields(
             version=selected,
-            normalized_version=normalized,
-            version_info=metadata,
+            normalized=normalized,
+            metadata=metadata,
+            raw_info=version.raw,
             config=config.template_fields,
+            profile=config.prerelease,
         )
         data = {
             "version": normalized,

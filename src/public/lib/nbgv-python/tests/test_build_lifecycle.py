@@ -13,6 +13,7 @@ import pytest
 from hatchling.builders.sdist import SdistBuilder
 from hatchling.builders.wheel import WheelBuilder
 from nbgv_python.models import GitVersion
+from nbgv_python.runner import NbgvRunner
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,6 +53,13 @@ def checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (checkout / ".gitignore").write_text(SOURCE_FILE + "\n")
     response = {
         "SimpleVersion": "1.2.3",
+        "SemVer2": "1.2.3",
+        "VersionFileFound": True,
+        "PublicRelease": True,
+        "BuildMetadata": [],
+        "VersionHeight": 1,
+        "VersionHeightOffset": 0,
+        "VersionOptions": {"Version": {"VersionHeightPosition": 3}},
         "VersionMajor": 1,
         "VersionMinor": 2,
         "BuildNumber": 3,
@@ -132,3 +140,23 @@ def test_wheel_rejects_forced_child_of_generated_file(checkout: Path) -> None:
     with pytest.raises(RuntimeError, match="conflicting force-include"):
         next(WheelBuilder(str(checkout)).build())
     assert not (checkout / SOURCE_FILE).exists()
+
+
+def test_build_rejects_ambiguous_template_metadata_before_replacing_file(
+    checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A source error must prevent the hook from replacing the file."""
+    get_version = NbgvRunner.get_version
+
+    def conflicting(runner: NbgvRunner, project: Path) -> GitVersion:
+        original = get_version(runner, project)
+        return GitVersion.from_payload(
+            original.raw | {"Version": "1.2.3.1", "version": "wrong"}
+        )
+
+    monkeypatch.setattr(NbgvRunner, "get_version", conflicting)
+    generated = checkout / SOURCE_FILE
+    generated.write_bytes(b"previous\n")
+    with pytest.raises(RuntimeError, match="Ambiguous NBGV metadata alias"):
+        next(WheelBuilder(str(checkout)).build())
+    assert generated.read_bytes() == b"previous\n"
