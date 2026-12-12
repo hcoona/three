@@ -7,7 +7,7 @@ namespace WorkflowDelivery.Release;
 // The first bundle consumer has four Windows entry points and a Python import backend.
 internal static class PortableBundle
 {
-    internal const string Probe = "packaging/windows/verify.py";
+    internal const string Probe = "python/verify_windows_bundle.py";
     private static readonly string[] AdditionalProjects =
     [
         "CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj",

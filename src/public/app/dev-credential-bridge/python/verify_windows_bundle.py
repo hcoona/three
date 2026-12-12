@@ -163,7 +163,8 @@ def check_python(root: Path) -> None:
     sys.path.insert(0, str(modules))
     backend = importlib.import_module("dev_credential_bridge_keyring")
     require(
-        Path(backend.__file__).parent == modules
+        backend.__file__ is not None
+        and Path(backend.__file__).parent == modules
         and backend.BridgeKeyring().get_password(INDEX, "EntraToken") == SAMPLE,
         "Extracted Python backend failed",
     )

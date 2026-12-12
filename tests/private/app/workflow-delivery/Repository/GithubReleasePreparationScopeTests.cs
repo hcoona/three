@@ -150,7 +150,7 @@ public sealed class GithubReleasePreparationScopeTests
             "CredentialProvider.DevCredentialBridge/CredentialProvider.DevCredentialBridge.csproj",
             "DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj",
             "DevCredentialBridge.Run/DevCredentialBridge.Run.csproj",
-            "packaging/windows/package.ps1", "packaging/windows/verify.py",
+            "packaging/windows/package.ps1", "python/verify_windows_bundle.py",
             "docs/windows-bundle.md", "python/dev_credential_bridge_keyring.py",
         ];
         string[] changes = [.. paths.Select(path => unit.ProductDirectory + "/" + path),

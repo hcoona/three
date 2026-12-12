@@ -227,7 +227,7 @@ Preparation checks the original against the stage, validates the
 [installation layout](../../../../../public/app/dev-credential-bridge/docs/windows-bundle.md#manual-installation)
 and consumes the clean extraction from outside the checkout. A fresh Python
 environment uses locked dependencies without installing workspace packages.
-The [probe](../../../../../public/app/dev-credential-bridge/packaging/windows/verify.py)
+The [probe](../../../../../public/app/dev-credential-bridge/python/verify_windows_bundle.py)
 exercises Git helper discovery, NuGet handshake and authentication claims,
 the packaged Python backend with its private keyring helper, and the wrapper's
 child environment and exit status. Only synthetic identities, a disposable
