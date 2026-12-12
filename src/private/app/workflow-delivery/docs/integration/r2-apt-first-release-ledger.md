@@ -49,7 +49,7 @@ evidence before retiring the Wave.
 
 | Bounded effect                                                 | Charged | Ceiling |
 | -------------------------------------------------------------- | ------: | ------: |
-| Provisioning/configuration mutation attempts                   |       63 |      80 |
+| Provisioning/configuration mutation attempts                   |       64 |      80 |
 | Probe object mutation attempts, including cleanup              |       15 |      18 |
 | Of those, attempts reserved for deleting the four probe keys   |       4 |       4 |
 | Probe-specific cache purge requests                            |       1 |       1 |
@@ -198,3 +198,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T03:19:35+00:00 `clock-diagnostic-after-subject-rebind` `outcome` — Protected deployment returned HTTP 503 after the immutable subject repair. Independent readback showed no new Broker version or activation and both routes remain closed
 - 2026-12-12T03:23:35+00:00 `azure-immutable-publisher-federation` `pending` — Reserve the APT share of full OIDC Azure deployment after the temporary Sure Lab rule disappeared. The existing production Environment remains protected
 - 2026-12-12T03:36:08+00:00 `azure-immutable-publisher-federation` `outcome` — Production pipeline 773 succeeded after owner-delegated approval. Azure readback confirmed the exact immutable GitHub environment subject, unchanged issuer and audience, and two secret-scoped read grants.
+- 2026-12-12T04:06:04+00:00 `artifact-diagnostic-stage` `pending` — Reserve one guarded staging upload with verified original bytes and inherited secret references
