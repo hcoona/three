@@ -183,16 +183,53 @@ account, configuration, endpoints, edge locations and time.
 
 ## Verify hosted clock behavior
 
-The Worker's timer must advance the observed clock around signing. Check a
-controlled hosted execution of the candidate timer path with synthetic input,
-including delayed completion, expiry and failure to obtain a fresh sample.
-Measure against an independent time observation and retain only non-secret
-timing evidence. This procedure sets a stop condition. Before starting a
-hosted clock trial, accept a reviewed protocol amendment with the exact
-existing Worker route, candidate, clock error bound, request count and
-cleanup. Keep publisher routes isolated and never load a production parent
-into the trial. Stop before production activation without accepted evidence. Local Node timing tests and
-a successful control-plane upload do not establish hosted clock behavior.
+Use only the existing Broker's primary `workers.dev` origin. Verify the
+account, Worker and existing account subdomain through the named `cf` login.
+Record the exact origin privately. Leave version previews disabled. Confirm
+the deployment and account-wide Workers Free headroom before changing the route.
+Reserve exact guarded request starts for enabling the origin, both protected
+deployments, the diagnostic route disable, the final route enable and
+recovery if needed. Keep the existing private
+baseline recorded. Keep the $5 cost ceiling and 80-call provisioning ceiling.
+
+Prepare the `clock-diagnostic` candidate from a reviewed `main` revision with
+the existing protected deployment workflow. Bind only the exact
+`BROKER_PUBLIC_ORIGIN` and a fresh high-entropy
+`BROKER_CLOCK_DIAGNOSTIC_PATH` of the form `/clock-diagnostic/<32 hex digits>`.
+Do not bind an R2 parent identifier, secret, REST bearer or any resource
+binding. Verify the profile fingerprint and bundle digest in the protected
+deployment summary. Verify the selected diagnostic revision and read back
+its exact bindings and disabled preview settings before enabling the primary
+route. The diagnostic invokes the same clock and signing
+functions as the exchange with synthetic inputs. It returns only time
+observations. The production exchange and all other paths return 404 in the
+diagnostic revision.
+
+Use four positive HTTPS GET samples and two negative controls. Verify the
+operator UTC clock against an independent source with uncertainty at most
+50 milliseconds. Use a monotonic timer for round-trip measurements. Disable
+connection reuse and retries and capture UTC milliseconds just before sending
+and after reading each response. Require HTTP 200, a round trip of at most
+200 milliseconds and `before < capturedAt <= beforeReply < checkedAt`. Every
+reported timestamp must fit the operator window with 50 milliseconds of
+padding. Check that the TLS response Date agrees within its one-second
+precision. Verify HTTP 404 on a different GET path and on an exchange-shaped
+POST to `/v1/credentials`. Retain the observed offsets and redacted evidence.
+These observations characterize the sampled deployment and do not establish
+a platform-wide guarantee. The exchange allows a 250-millisecond margin at
+both OIDC bounds and the child deadline. Stop if the time source or observed
+interval cannot justify this margin. Check missing or stale observations and
+delayed signing separately with local fault injection.
+
+Disable the primary route immediately after the sample window on success,
+failure or interruption. Verify the route is closed before changing the
+profile or waiting for exchange approval. Restore the private baseline if
+verification failed. Following success, remove the diagnostic path binding
+and verify the exchange uses the same clock and signing source and Worker
+compatibility date and flags as the diagnostic. Record both candidate hashes
+and the matched settings. Re-enable the route only after checking the
+selected exchange revision and its settings. Drop the private path and
+confirm it returns 404 on the exchange.
 
 ## Activate the Broker exchange
 
@@ -215,7 +252,7 @@ Reserve those starts before submitting. Stop if the selected client cannot
 provide those guarantees. The prior hosted protocol's control for its original
 bootstrap endpoints does not authorize a new endpoint.
 
-Prepare and deploy the reviewed Broker revision on `main` through the existing
+Prepare and deploy the reviewed `exchange` candidate on `main` through the existing
 protected Broker workflow. Verify the run revision, artifact digest and profile
 before owner approval. Reserve the maximum upload and activation request starts
 under the Wave ceiling before dispatch, including permitted retries and
