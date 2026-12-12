@@ -201,3 +201,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T04:06:04+00:00 `artifact-diagnostic-stage` `pending` — Reserve one guarded staging upload with verified original bytes and inherited secret references
 - 2026-12-12T04:06:15+00:00 `artifact-diagnostic-stage` `outcome` — Verified candidate bytes and original bindings, prior version still selected
 - 2026-12-12T04:06:20+00:00 `artifact-diagnostic-select` `pending` — Reserve one guarded selection of the reviewed temporary diagnostic version
+- 2026-12-12T04:06:31+00:00 `artifact-diagnostic-select` `outcome` — Verified temporary diagnostic version selected with unchanged settings and previews closed
