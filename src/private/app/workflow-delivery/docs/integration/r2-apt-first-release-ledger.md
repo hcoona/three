@@ -259,3 +259,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T22:01:47+00:00 `rotate-stage-deployer` `pending` — Reserve one staged Deployer version with unchanged code and the rotated Broker profile.
 - 2026-12-12T22:02:07+00:00 `rotate-stage-deployer` `outcome` — Verified unchanged Deployer code and rotated profile in a non serving version.
 - 2026-12-12T22:02:13+00:00 `rotate-select-deployer` `pending` — Reserve selection of the verified Deployer version with the rotated profile.
+- 2026-12-12T22:02:36+00:00 `rotate-select-deployer` `outcome` — Verified selection of the reviewed Deployer code and replacement Broker profile.
