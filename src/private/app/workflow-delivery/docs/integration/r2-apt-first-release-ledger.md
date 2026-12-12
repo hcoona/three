@@ -229,3 +229,4 @@ Third-party public traffic is not covered by this ceiling.
 - 2026-12-12T18:57:27+00:00 `corrected-auth-close-clock` `pending` — Reserve immediate closure of the credential free Broker clock route
 - 2026-12-12T18:57:37+00:00 `corrected-auth-close-clock` `outcome` — Verified both Broker routes closed after the clock diagnostic window.
 - 2026-12-12T18:57:47+00:00 `corrected-auth-exchange-secret` `pending` — Reserve staging the R2 parent secret in one non serving Broker version
+- 2026-12-12T18:57:58+00:00 `corrected-auth-exchange-secret` `outcome` — Verified the non serving secret binding and preserved the selected credential free Broker.
