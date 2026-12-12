@@ -110,8 +110,8 @@ public sealed class PythonNativeContractTests(TestContext context)
             [tool.hatch.version]
             source = "nbgv"
 
-            [tool.hatch.version.nbgv]
-            write = { file = "src/a/_version.py" }
+            [tool.hatch.build.hooks.nbgv]
+            file = "src/a/_version.py"
 
             [tool.uv.sources]
             B = { workspace = true }
