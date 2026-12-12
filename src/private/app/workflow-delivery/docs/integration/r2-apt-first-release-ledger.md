@@ -42,10 +42,6 @@ suites. Local child signing does not submit a provider mutation. Revoke and
 replace the parent as separate charged operations. A protected Broker deployment is a
 separate pending batch within the provisioning allowance. Reserve all possible
 upload, activation and transport replay attempts before submitting it.
-Record the temporary Deployer trace enable and restoration as one dependent
-two-start batch with one exclusive claim per operation. Do not replay an
-ambiguous enable. Restore the captured settings even if enable is uncertain,
-and record verified closure before settling the batch.
 These records do not
 make Git and an external effect atomic or guarantee exactly-once execution.
 Retain the finished branch and incorporate its sanitized ledger with the
