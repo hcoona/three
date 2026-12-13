@@ -7,6 +7,11 @@ WAM sign-in, renewal, the client profile and reusable state. The WSL
 process and its selected clients receive short-lived access tokens.
 Use this only when you trust both environments and the selected tools.
 
+In the [WSL verification run](https://github.com/hcoona/three/pull/2446),
+the work and personal Git reads and the work account's NuGet, pip, uv,
+npm and pnpm reads succeeded with existing WAM sessions. The upload
+and publish checks used synthetic credentials with loopback receivers.
+
 ## Build and configure
 
 From the repository root in WSL, use the SDK pinned in `global.json`.

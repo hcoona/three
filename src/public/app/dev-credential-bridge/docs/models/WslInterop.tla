@@ -5,34 +5,40 @@
 \* Compose the adapters' selected binding with one Windows provider request.
 \* The executable changes spelling across the mount. The profile stays native
 \* to Windows. Pipe closure can race both frame receipt and provider exit.
-VARIABLES adapter, profile, available, call, reply, status
-Vars == <<adapter, profile, available, call, reply, status>>
+VARIABLES adapter, profile, available, call, reply, exited, status
+Vars == <<adapter, profile, available, call, reply, exited, status>>
 Profiles == {"work", "personal"}
 Clients == {"git", "nuget", "python", "npm"}
 Invocation == [host |-> "windows", profile |-> profile, interactive |-> FALSE]
 Init ==
     /\ adapter \in Clients /\ profile \in Profiles /\ available \in BOOLEAN
-    /\ call = {} /\ reply = "none" /\ status = "ready"
+    /\ call = {} /\ reply = "none" /\ exited = "pending" /\ status = "ready"
 Start ==
     /\ status = "ready" /\ available
     /\ call' = {Invocation} /\ status' = "running"
-    /\ UNCHANGED reply
+    /\ UNCHANGED <<reply, exited>>
 Receive ==
-    /\ status = "running"
-    /\ reply' \in {"valid", "invalid"} /\ status' = "received"
-    /\ UNCHANGED call
+    /\ status = "running" /\ reply = "none"
+    /\ reply' \in {"valid", "invalid"}
+    /\ UNCHANGED <<call, exited, status>>
+ObserveExit ==
+    /\ status = "running" /\ exited = "pending"
+    /\ exited' \in {"success", "failure"}
+    /\ UNCHANGED <<call, reply, status>>
 End(outcome) ==
     /\ status' = outcome /\ reply' = "none"
-    /\ UNCHANGED call
+    /\ UNCHANGED <<call, exited>>
 Advance ==
-    \/ Start \/ Receive
-    \/ status = "received" /\ reply = "valid" /\ End("delivered")
-    \/ status \in {"ready", "running", "received"} /\ End("failed")
-Next == (Advance /\ UNCHANGED <<adapter, profile, available>>) \/ UNCHANGED Vars
+    \/ Start \/ Receive \/ ObserveExit
+    \/ status = "running" /\ reply = "valid" /\ exited = "success" /\ End("delivered")
+    \/ status \in {"ready", "running"} /\ End("failed")
+Fixed == UNCHANGED <<adapter, profile, available>>
+Next == (Advance /\ Fixed) \/ UNCHANGED Vars
+EarlyDelivery == Next \/ (Fixed /\ status = "running" /\ reply = "valid" /\ End("delivered"))
 Spec == Init /\ [][Next]_Vars
 BoundCall == call = {} \/ (available /\ call = {Invocation})
-Released == status # "received" => reply = "none"
+Released == status # "running" => reply = "none"
 Confirmed == [][(status # "delivered" /\ status' = "delivered") =>
-                (call = {Invocation} /\ reply = "valid")]_Vars
+                (call = {Invocation} /\ reply = "valid" /\ exited = "success")]_Vars
 Terminal == [][(status \in {"failed", "delivered"} => (UNCHANGED Vars))]_Vars
 =============================================================================
