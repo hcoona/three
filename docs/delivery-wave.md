@@ -6,6 +6,24 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Verify named Entra authorities with native WSL Bridge adapters
+
+- **Work carrier:** [#2443](https://github.com/hcoona/three/issues/2443) and
+  [#2320](https://github.com/hcoona/three/issues/2320).
+- **Accepted inputs and scope:** Apply the [named-authority verification protocol](../src/public/app/dev-credential-bridge/docs/wsl-verification.md#named-authority-verification)
+  to the implementation from [#2448](https://github.com/hcoona/three/pull/2448)
+  and the bundled Visual Studio legacy WAM Profile.
+- **Owner-approved effects:** Use the designated Windows 11 x64 host and native
+  WSL 2 adapters. The two designated existing account sessions may silently issue
+  short-lived credentials via Windows interop, with ordinary selected-account
+  WAM updates. Allow read-only requests to the two designated Azure Repos origins
+  and, for the work account, downloads of the designated work checkout's locked
+  artifacts from its Azure Artifacts sources.
+- **Exclusions and closure:** Keep selectors and targets local. Stop on unexpected
+  account, UI, destination, disclosure or effects. No clone, checkout changes,
+  remote writes, interactive sign-in, cache reset or publication. Retire after
+  recording the independently reviewed disposition.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
