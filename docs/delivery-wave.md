@@ -6,6 +6,23 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
+### Support tenant-neutral Entra authorities in Dev Credential Bridge
+
+- **Work carrier:** [#2443](https://github.com/hcoona/three/issues/2443) and its
+  linked delivery PRs.
+- **Accepted inputs and scope:** Use the accepted
+  [Bridge](../src/public/app/dev-credential-bridge/README.md) and
+  [Entra CLI](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md)
+  records to design, model, implement, document and test explicit `common` and
+  `organizations` bindings across the existing Azure DevOps adapters and
+  Windows provider, including native WSL callers. Preserve fixed-tenant behavior,
+  explicit account and target selection, profile restrictions and interaction policy.
+- **Permitted effects:** Public documentation inspection, credential-free
+  development and synthetic process checks, ordinary PR and CI validation.
+- **Exclusions and closure:** No real sign-in or account access, live service
+  testing, persistent host or registration changes, paid operations or release.
+  Remove this entry in the final implementation and contract-test PR.
+
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
