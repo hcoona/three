@@ -6,25 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Diagnose named-authority reads from native WSL
-
-- **Work carrier:** [#2443](https://github.com/hcoona/three/issues/2443) and
-  [#2320](https://github.com/hcoona/three/issues/2320).
-- **Scope:** Resolve the open observations in [#2451](https://github.com/hcoona/three/pull/2451)
-  under the [authority diagnostics protocol](../src/public/app/dev-credential-bridge/docs/wsl-verification.md#authority-diagnostics).
-- **Owner-approved effects:** On the same Windows 11 x64 host and WSL 2,
-  use the existing designated sessions silently with the bundled Visual
-  Studio legacy WAM Profile. Permit normal selected-account WAM updates,
-  short-lived credentials across interop and local comparison of validated
-  tenant metadata. Allow only read-only personal Git discovery on the
-  designated Azure Repos origin and work NuGet, npm and pnpm reads of
-  locked artifacts from the designated checkout's Azure Artifacts feeds.
-- **Exclusions and closure:** Keep private inputs local. Stop on unexpected
-  account, UI, destination, disclosure or effects. No credential inspection,
-  remote writes, checkout changes, cache reset, interactive sign-in,
-  product change or publication. Retire with the independently reviewed
-  results or stop disposition.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
