@@ -57,7 +57,7 @@ Before any experiment covered by this policy runs:
 - the target branch's accepted Delivery Wave entry must authorize the
   decision-relevant question, environment, maximum external effects, and bounded
   outcome;
-- a Git-tracked protocol defining the exact subject, source and dependency versions,
+- a Git-tracked protocol defining the [subject and version bounds](#binding-an-experiment-to-a-build),
   environment and account-state boundaries, expected observations and interaction,
   evidence limits, finite attempt/time/cumulative-effect bounds, stop conditions, and
   cleanup or intentional retention must be independently reviewed and accepted on
@@ -88,6 +88,31 @@ An Issue, Milestone, branch, pull request, comment, protocol, or unmerged Delive
 change cannot grant experiment authority. Non-executing planning and review must not
 invoke the binary or tool under study, resolve dependencies, access a credential or
 account store, or create another planned side effect.
+
+### Binding an Experiment to a Build
+
+The reviewed protocol on `main` may pin exact inputs directly or define a
+bounded selection rule for iterating on a candidate. For each variable
+input, name the component, eligible source and changes, permitted versions
+or lockfiles, and checks that establish eligibility. Identify the fixed
+inputs and the behavior, trust boundaries and effects that must stay
+unchanged. A branch name or “latest build” alone is insufficient.
+
+Before credentialed or other effectful preflight, resolve the rule to one
+exact subject. Retain a sanitized, content-addressed run manifest with the
+accepted protocol revision, source commits, dependency and tool versions
+or immutable lockfile references, and artifact digests. Verify the inputs
+against it before use and record its digest with the results. Apply any
+candidate review required by the protocol. A mismatch stops execution.
+
+A new eligible build needs a new binding before use. It does not by itself
+require a protocol PR. For example, a protocol can permit changes to one
+consumer adapter while fixing the provider binary, profile, SDK, dependency
+locks, accounts, destinations and permitted operations. Changing that
+provider or a locked dependency would require an amended protocol first.
+An expanded effect or stage also requires corresponding accepted Wave
+authority. Existing fixed pins, review gates, attempt histories and limits
+remain in force. A manifest cannot widen authorization or reset consumption.
 
 ## Environment and Effects
 
@@ -215,7 +240,8 @@ existing account state as incidental cleanup.
 Every committed authentication-experiment result must state the applicable fields below
 and explicitly mark nonapplicable context when omission could change interpretation:
 
-- accepted protocol revision and actual subject/source or artifact identity;
+- accepted protocol revision, actual subject/source or artifact identity and
+  applicable run manifest digest;
 - v2 commit, if applicable;
 - MSAL and native-broker versions;
 - operating system, architecture, WSL version, and initiating/interaction host types;
@@ -252,7 +278,7 @@ Stop the experiment if:
 - remaining authorized attempts or cumulative capacity cannot be established;
 - experiment-controlled work cannot be stopped within the declared bounds, or safe
   ownership cannot be established for cleanup;
-- the subject's source or artifact identity no longer matches the accepted protocol; or
+- the subject no longer matches its accepted protocol or applicable run manifest; or
 - continuing would mutate an unrelated account, installation, or remote resource.
 
 A deviation is execution outside the accepted Wave entry or protocol, including
