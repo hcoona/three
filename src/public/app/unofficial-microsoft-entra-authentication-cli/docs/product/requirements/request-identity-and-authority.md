@@ -66,18 +66,19 @@ by this requirement.
 
 ## V2-REQ-019: Tenant Selection
 
-For a single-tenant Client Profile, V2 must use its fixed tenant. For an eligible
-multitenant Client Profile, an omitted tenant selector must resolve to `common`. A caller
-may instead require an exact tenant ID where compatible with the profile. An explicit
-tenant ID must constrain the token/resource tenant, not the account's home tenant, and
-must never fall back to `common`. Caller-supplied tenant selectors are limited to
-`common` and tenant IDs in GUID form.
+For a single-tenant Client Profile, V2 must use its fixed tenant and reject any
+conflicting selector, including either named audience. For an eligible multitenant
+Client Profile, omission resolves to `common`. An explicit tenant GUID must constrain
+the token/resource tenant independently of the account's home tenant.
 
-Eligibility includes MSA-capable profiles whose application policy permits `common`;
-it is not a promise that any profile is available. `common` does not promise a particular
-token tenant. V2 must not infer the tenant from an email domain or accept tenant domains,
-`organizations`, `consumers`, or unknown aliases as selectors. A selector conflicting
-with a fixed tenant or profile constraint is invalid.
+The only named selectors are lowercase `common` and `organizations`. Neither pins a
+specific resource tenant. Both are limited by the selected Profile, registration
+audience and resource. `common` permits work, school and eligible personal accounts.
+`organizations` requires the organizational authority with personal-account
+passthrough disabled and must reject a consumer-tenant result. Neither changes the
+email constraint or adds an account-kind selector. Require a concrete nonzero
+result tenant in every case. Never infer a tenant from an email domain, accept
+tenant domains or other aliases, or fall back to another selector.
 
 ## V2-REQ-027: Scope Satisfaction
 

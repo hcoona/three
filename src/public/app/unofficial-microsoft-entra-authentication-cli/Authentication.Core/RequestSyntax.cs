@@ -90,7 +90,7 @@ public static class RequestSyntax
         }
 
         values.TryGetValue("--tenant", out var tenant);
-        if (tenant is not null && tenant != "common" && !TryGuid(tenant, out _))
+        if (tenant is not (null or "common" or "organizations") && !TryGuid(tenant, out _))
         {
             return null;
         }

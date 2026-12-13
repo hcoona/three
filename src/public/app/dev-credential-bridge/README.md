@@ -84,6 +84,9 @@ package formats are later candidates. CI authentication is outside current
 product scope and merits reconsideration only after an explicit owner decision
 on a concrete use case. Credential-free repository CI can validate the project.
 
+All four Entra adapters accept a [tenant selector](docs/windows-bundle.md#tenant-selection)
+in each binding. Keep the exact resource GUID when a particular tenant is required.
+
 The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.

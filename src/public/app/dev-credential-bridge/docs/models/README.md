@@ -95,3 +95,13 @@ Substitute [WslEarlyDeliveryCounterexample.cfg](WslEarlyDeliveryCounterexample.c
 to see delivery before a successful exit violate `Confirmed`.
 The model abstracts the executable mapping, pipe implementation, Windows
 process cleanup and client-specific validation. Those need runtime checks.
+
+[EntraAuthority](EntraAuthority.tla) checks the shared step after unique
+binding selection. The Git and NuGet examples above retain their exact
+tenant fixtures. The shared model varies the Profile policy, selector,
+returned tenant and authority independently. Run [the configuration](EntraAuthority.cfg)
+with `EntraAuthority.tla` to check `Bound` and `Confirmed`. The
+[counterexample](EntraAuthorityCounterexample.cfg) admits a mismatched
+authority for `common` and violates `Confirmed`. A trusted authority is
+represented by its tenant. The model abstracts GUID parsing, account
+matching, registration eligibility, MSAL transport and service permissions.

@@ -9,7 +9,7 @@ public sealed class EntraProcessPolicyScenarios
 {
     private static readonly EntraIdentity Identity = new(
         "dev@example.test",
-        new("11111111-2222-3333-4444-555555555555"),
+        "11111111-2222-3333-4444-555555555555",
         @"C:\Example Profiles\client.json"
     );
 
@@ -43,7 +43,7 @@ public sealed class EntraProcessPolicyScenarios
         CollectionAssert.AreEqual(new[]
         {
             "authenticate", "--protocol", "1", "--profile", Identity.ProfilePath,
-            "--account-email", Identity.AccountEmail, "--tenant", Identity.TenantId.ToString("D"),
+            "--account-email", Identity.AccountEmail, "--tenant", Identity.TenantSelector,
             "--scope", EntraProtocol.AzureDevOpsScope, "--interaction", mode,
             "--timeout-seconds", timeoutSeconds, "--cancel-on-stdin-close", "--telemetry", "off",
         }, arguments);
@@ -59,27 +59,82 @@ public sealed class EntraProcessPolicyScenarios
         bool allowInteraction, string interaction, string outcome
     )
     {
-        const string token = "synthetic-A+B_token";
+        EntraResult result = Read(
+            Identity, allowInteraction, interaction, Identity.AccountEmail, Identity.TenantSelector,
+            Authority + Identity.TenantSelector
+        );
+
+        Assert.AreEqual(outcome, result.Outcome);
+        Assert.AreEqual(outcome == "success" ? Token : null, result.AccessToken);
+    }
+
+    private const string Token = "synthetic-A+B_token";
+    private const string Authority = "https://login.microsoftonline.com/";
+    private const string Work = "aaaa1111-2222-3333-4444-555555555555";
+    private const string Personal = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+    [TestMethod]
+    [DataRow("common", Work, Authority + Work, true)]
+    [DataRow("common", Personal, Authority + Personal, true)]
+    [DataRow("organizations", Work, Authority + Work, true)]
+    [DataRow("organizations", Personal, Authority + Personal, false)]
+    [DataRow("organizations", Work, Authority + "organizations", false)]
+    [DataRow("common", "common", Authority + "common", false)]
+    [DataRow("common", Work, Authority + Personal, false)]
+    [DataRow("common", Work, "https://other.test/" + Work, false)]
+    [DataRow("common", Work, Authority + Work + "/", false)]
+    [DataRow("common", null, Authority + Work, false)]
+    [DataRow("common", "00000000-0000-0000-0000-000000000000",
+        Authority + "00000000-0000-0000-0000-000000000000", false)]
+    [DataRow("common", " " + Work, Authority + " " + Work, false)]
+    public void ResultMustNameAnAllowedTenantAndItsCanonicalAuthority(
+        string selector, string? tenant, string authority, bool allowed
+    )
+    {
+        var identity = Identity with { TenantSelector = selector };
+        EntraResult result = Read(
+            identity, false, "silent", Identity.AccountEmail, tenant, authority
+        );
+        Assert.AreEqual(allowed ? "success" : "invalid_result", result.Outcome);
+        Assert.AreEqual(allowed ? Token : null, result.AccessToken);
+    }
+
+    [TestMethod]
+    [DataRow("common", "someone@example.test", "silent")]
+    [DataRow("organizations", null, "silent")]
+    [DataRow("common", "dev@example.test", "interactive")]
+    public void TenantNeutralCallsRetainTheAccountAndSilentOnlyPolicy(
+        string selector, string? account, string interaction
+    )
+    {
+        var identity = Identity with { TenantSelector = selector };
+        EntraResult result = Read(identity, false, interaction, account, Work, Authority + Work);
+        Assert.AreEqual("invalid_result", result.Outcome);
+        Assert.IsNull(result.AccessToken);
+    }
+
+    private static EntraResult Read(
+        EntraIdentity identity, bool allowInteraction, string interaction, string? accountEmail,
+        string? tenantId, string authority
+    )
+    {
         var now = new DateTimeOffset(2026, 12, 5, 1, 0, 0, TimeSpan.Zero);
         byte[] frame = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
             protocol = 1,
             outcome = "success",
-            accessToken = token,
+            accessToken = Token,
             tokenType = "Bearer",
             expiresOn = now.AddMinutes(10),
-            accountEmail = Identity.AccountEmail,
-            tenantId = Identity.TenantId,
-            authority = $"https://login.microsoftonline.com/{Identity.TenantId:D}",
+            accountEmail,
+            tenantId,
+            authority,
             scopes = new[] { EntraProtocol.AzureDevOpsScope },
             mechanism = "wam",
             interaction,
             warnings = Array.Empty<string>(),
         }) + "\n");
 
-        EntraResult result = EntraProtocol.ReadResult(0, frame, Identity, allowInteraction, now);
-
-        Assert.AreEqual(outcome, result.Outcome);
-        Assert.AreEqual(outcome == "success" ? token : null, result.AccessToken);
+        return EntraProtocol.ReadResult(0, frame, identity, allowInteraction, now);
     }
 }

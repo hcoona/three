@@ -295,7 +295,7 @@ the resulting argument vector without invoking another shell.
 | `--account-email <full-email>`                                                 | Required strict account constraint.                                                                                                                                                                                                         |
 | `--scope <qualified-scope>`                                                    | Required, repeatable for permissions on exactly one resource.                                                                                                                                                                               |
 | `--interaction non-interactive-only\|interactive-if-needed\|force-interactive` | Required interaction intent for the entire request. The first two modes retain silent-first behavior; the third requests interactive account selection without engine silent token acquisition.                                             |
-| `--tenant common\|<tenant-GUID>`                                               | Optional; normalize under the selected Profile's tenant policy.                                                                                                                                                                             |
+| `--tenant common\|organizations\|<tenant-GUID>`                                | Optional; normalize under the selected Profile's tenant policy.                                                                                                                                                                             |
 | `--timeout-seconds <integer>`                                                  | Optional, 1 through 600 inclusive; default 120. The value is an unsigned ASCII decimal without sign, leading zeros, whitespace or separators. One monotonic deadline measured from managed entry, including Profile reading and validation. |
 | `--cancel-on-stdin-close`                                                      | Optional valueless lifetime flag. Use a dedicated caller-owned pipe whose writer remains open until completion or cancellation. EOF or pipe failure cancels the request. Stdin is never an authentication request or credential channel.    |
 | `--telemetry off\|stderr`                                                      | Optional, default `off`. Enables only the bounded local event stream described below; it does not configure network export.                                                                                                                 |
@@ -450,8 +450,11 @@ validation; the number of conceptual architecture boxes is not a class count.
    discovery or authentication. Honor cancellation during admission.
 2. Normalize tenant policy once. A fixed Profile uses its fixed GUID and rejects a
    conflicting selector with `invalid_request` and the distinct safe reason
-   `tenant_conflict`. Multitenant omission becomes `common`; an explicit GUID remains
-   an exact resource-tenant constraint throughout.
+   `tenant_conflict`. Multitenant omission becomes `common`. Preserve an explicit
+   GUID as an exact resource-tenant constraint. Preserve explicit `organizations` on
+   either multitenant integration through acquisition and validation. Use the
+   organizational authority with MSA passthrough disabled on this path. No silent
+   transfer or interaction may widen this selection.
 3. Keep the provider factory and constructor inert. At the start of its first
    `GetAccountsAsync(originalToken)`, complete the local host admission below on request
    work, then construct a fresh `PublicClientApplication` using the chosen Profile and
@@ -973,8 +976,12 @@ to fill the gap.
 
 Missing account email and invalid or missing tenant metadata, including an all-zero
 tenant GUID, remain missing in the adapter projection; requested values must not fill
-them. Validation independently rejects an all-zero actual tenant. Keep the request-local
-operation identifier separately from the observed correlation ID. The pinned
+them. Validation independently rejects an all-zero actual tenant. For explicit
+`organizations`, also reject the [personal Microsoft account tenant](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)
+`9188040d-6c67-4c5b-b112-36a304b66dad` with `identity_validation_failed`.
+Check MSAL's observed tenant without decoding the token. This does not establish a
+guest's home identity or the target service's authorization decision. Keep the
+request-local operation identifier separately from the observed correlation ID. The pinned
 [public result shape](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/d5d7de6b103f0d9dd7bca9bf13cbb9f3da37bc9f/src/client/Microsoft.Identity.Client/AuthenticationResult.cs)
 provides the observed fields; projection does not establish persistence.
 

@@ -112,10 +112,10 @@ settings. The probe changed authority and passthrough together; its result neith
 that `common` is unsupported nor verifies a `common` configuration with passthrough.
 
 Product normalization remains governed by `V2-REQ-019`: an eligible multitenant Profile
-with no caller tenant resolves to `common`, and caller tenant selectors are `common` or
-an exact tenant GUID. An exact selector constrains the token/resource tenant, not the
-account's home tenant. `common` imposes no particular result tenant; it does not require
-every provider operation to address a literal `/common` endpoint. The
+with no caller tenant resolves to `common`. A caller may supply `common`,
+`organizations` or an exact tenant GUID. An exact selector constrains the token/resource
+tenant independently of the account's home tenant. `common` imposes no particular result
+tenant and allows the integration-specific routing below. The
 [public source assessment](../research/experiments/windows-msal-account-metadata.md#client-profile-and-tenant-mapping-assessment)
 shows that MSAL itself resolves tenantless authorities during acquisition.
 
@@ -135,6 +135,7 @@ supported platform, or freeze its configuration representation.
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `common`, ordinary multitenant integration                                        | Start with the cloud's `common` authority and use documented provider tenant resolution. Do not enable MSA passthrough for an arbitrary registration.                                                                                  | Retain the provider's actual tenant and authority; enforce all request and Profile constraints.                                                                  |
 | `common`, Public Cloud Visual Studio legacy passthrough compatibility integration | Use `organizations` with MSA passthrough for the initial authority. For silent acquisition of a uniquely resolved MSA home account, use the public MSA transfer tenant. For other accounts, use documented provider tenant resolution. | Preserve `common` as the caller's unconstrained tenant policy. The observed result tenant is authoritative; the routing tenant is not a fabricated result value. |
+| Explicit `organizations`, either multitenant integration                          | Use the organizational authority for both silent and interactive acquisition. Disable MSA passthrough and transfer routing.                                                                                                            | Require a concrete tenant other than the personal Microsoft account tenant.                                                                                      |
 | Explicit compatible tenant GUID, including with the legacy integration            | Use that exact resource tenant for silent and interactive acquisition. Do not replace it with the MSA home or transfer tenant.                                                                                                         | Require the provider-reported token/resource tenant to equal the requested GUID. A mismatch is terminal validation failure.                                      |
 | Fixed single-tenant Profile                                                       | Use the Profile's fixed tenant and reject conflicting caller input before acquisition.                                                                                                                                                 | Require the fixed tenant; no MSA-based tenant substitution.                                                                                                      |
 

@@ -25,6 +25,31 @@ public sealed class MsalCompositionScenarios
         VerifyRouteAsync(false, "common", false, "common", "common");
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public Task ExplicitOrganizationsNeverEnablesPersonalPassthrough(bool legacy) =>
+        VerifyRouteAsync(legacy, "organizations", false, "organizations", "organizations");
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task OrganizationsRejectsPersonalResultsEvenOnTheLegacyProfile(bool interactive)
+    {
+        using var scene = new Scene(true, "organizations", true)
+        {
+            IncludeSelectedAccount = !interactive,
+            ReturnedTenant = MsaTenant,
+        };
+        Failure(AuthenticationFailure.IdentityValidationFailed, await scene.RunAsync());
+        Assert.IsFalse(scene.Settings!.MsaPassthrough);
+        Assert.AreEqual(
+            "organizations",
+            interactive ? scene.Interactive.Single().Tenant : scene.Silent.Single().Tenant
+        );
+        Assert.AreEqual(interactive ? 1 : 0, scene.Opened);
+    }
+
+    [TestMethod]
     public Task FixedWorkProfileUsesItsTenant() =>
         VerifyRouteAsync(false, "fixed", false, Tenant, Tenant);
 
@@ -66,7 +91,7 @@ public sealed class MsalCompositionScenarios
             scene.Settings.RedirectUri
         );
         Assert.IsTrue(scene.Settings.ListOperatingSystemAccounts);
-        Assert.AreEqual(legacy, scene.Settings.MsaPassthrough);
+        Assert.AreEqual(legacy && tenantPolicy != "organizations", scene.Settings.MsaPassthrough);
         Assert.AreSame(scene, scene.HttpFactory);
         // Discovery and the silent call use the session created for this request.
         foreach (var name in new[] { "session", "discover", "silent" })
@@ -486,9 +511,21 @@ public sealed class MsalCompositionScenarios
                 legacy ? "Microsoft" : "Synthetic fixture owner",
                 "Synthetic fixture"
             );
-            var selector = tenantPolicy == "explicit" ? Tenant : null;
+            var selector = tenantPolicy switch
+            {
+                "explicit" => Tenant,
+                "fixed" => null,
+                _ => tenantPolicy,
+            };
             Assert.IsTrue(ProfileSyntax.TryResolveTenant(Profile, selector, out var exactTenant));
-            Request = new(Email, [Scope], true, exactTenant, forceInteractive);
+            Request = new(
+                Email,
+                [Scope],
+                true,
+                exactTenant,
+                forceInteractive,
+                OrganizationsOnly: selector == "organizations"
+            );
             Selected = new("PERSONAL@example.test", personalAccount ? MsaTenant : Tenant);
         }
 
@@ -501,6 +538,7 @@ public sealed class MsalCompositionScenarios
         internal bool IncludeSelectedAccount { get; init; } = true;
 
         // Null echoes the operation's correlation ID as pinned MSAL does.
+        internal string ReturnedTenant { get; init; } = Tenant;
         internal Guid? ReturnedCorrelation { get; init; }
         internal Exception? InitializationFailure,
             DiscoveryFailure,
@@ -637,7 +675,7 @@ public sealed class MsalCompositionScenarios
                 PrivateMarker,
                 Now.AddHours(1),
                 Now.AddHours(1),
-                Tenant,
+                ReturnedTenant,
                 new SyntheticAccount(Email, Tenant),
                 PrivateMarker,
                 [Scope],

@@ -183,7 +183,9 @@ evidence that a mechanism or platform passes the corresponding tests.
   other returned account.
 - Fixed single-tenant policy, eligible multitenant/MSA `common` default, compatible exact
   token/resource-tenant GUID, B2B home/resource-tenant distinction, and no exact-to-common
-  fallback or email-domain inference.
+  fallback or email-domain inference. Check explicit `organizations` with both
+  multitenant integrations, no MSA passthrough or transfer, rejection of consumer
+  results on both interaction paths, and fixed Profile conflicts before discovery.
 - The [provider mapping](../architecture/client-application-identity.md#provider-mapping)
   preserving normalized intent: ordinary `common` requests do not gain legacy passthrough;
   the eligible legacy compatibility path can use its documented routing while preserving

@@ -96,6 +96,38 @@ use it. A Git helper's explicit `--config` argument takes precedence.
 }
 ```
 
+### Tenant selection
+
+Set `tenantId` in each Git, NuGet, Python or npm binding. Version 1 keeps this
+field mandatory, including for native WSL callers. Choose one value per binding.
+
+| Example value                            | Eligible Client Profile               | Result constraint                                                              |
+| ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
+| `"11111111-2222-3333-4444-555555555555"` | Matching single-tenant or multitenant | Exactly that resource tenant. Existing bindings need no change.                |
+| `"organizations"`                        | Multitenant, work or school access    | Organizational authority, no personal passthrough. Reject the consumer tenant. |
+| `"common"`                               | Multitenant                           | Work, school or personal access as permitted by the registration and resource. |
+
+Use lowercase aliases exactly as shown. Select an Entra CLI build that accepts
+the chosen `--tenant` value. Older builds reject explicit `organizations`.
+A single-tenant Profile rejects both aliases. Unsupported combinations end the
+request without retrying another authority, account or Profile.
+
+With the bundled `visual-studio-legacy-wam.json`, choose `common` to allow the
+legacy personal-account route. Its internal use of the organizational endpoint
+with passthrough differs from explicit `organizations`, which disables passthrough.
+See the [provider mapping](https://github.com/hcoona/three/blob/main/src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/client-application-identity.md#provider-mapping)
+for registration limits. A generic multitenant registration alone cannot
+guarantee personal Azure DevOps access.
+
+Both aliases leave the resource tenant unpinned. The Bridge still requires one
+matching binding for the target and full account email. A successful CLI reply
+must report that email, a concrete nonzero tenant GUID and exactly
+`https://login.microsoftonline.com/<returned-tenant-guid>`. The Bridge never
+derives a tenant from an organization name or email. Azure DevOps checks access
+to the repository or feed. For guest access or a required directory boundary,
+use the exact resource tenant GUID. Existing real-account Bridge checks used
+fixed GUIDs. The new alias checks use synthetic accounts.
+
 ### Git
 
 Use Git for Windows with the `authtype` capability (available since Git 2.46).

@@ -42,7 +42,7 @@
     "tenant": {
       "oneOf": [
         {
-          "const": "common"
+          "enum": ["common", "organizations"]
         },
         {
           "type": "string",

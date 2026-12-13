@@ -19,8 +19,8 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
     private const string BobProfile = @"C:\Bridge\bob.json";
     private const string Executable = @"C:\Bridge\entra.exe";
     private const string Token = "synthetic.+/token==";
-    private static readonly Guid TenantA = new("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid TenantB = new("22222222-2222-2222-2222-222222222222");
+    private const string TenantA = "11111111-1111-1111-1111-111111111111";
+    private const string TenantB = "22222222-2222-2222-2222-222222222222";
 
     [TestMethod]
     [DataRow(false, DisplayName = "Without a transport username")]
@@ -325,7 +325,7 @@ public sealed class PythonKeyringScenarios(TestContext testContext)
     private sealed record TestBinding(
         string Source,
         string AccountEmail,
-        Guid TenantId,
+        string TenantId,
         string Profile
     );
 }

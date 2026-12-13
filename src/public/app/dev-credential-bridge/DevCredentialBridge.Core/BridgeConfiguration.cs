@@ -3,7 +3,23 @@ using System.Text.Json;
 
 namespace DevCredentialBridge;
 
-internal sealed record EntraIdentity(string AccountEmail, Guid TenantId, string ProfilePath);
+internal sealed record EntraIdentity(string AccountEmail, string TenantSelector, string ProfilePath)
+{
+    private const string PersonalTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
+
+    internal bool AcceptsTenant(string actual) =>
+        IsTenantId(actual) && TenantSelector switch
+        {
+            "common" => true,
+            "organizations" => !actual.Equals(PersonalTenant, StringComparison.OrdinalIgnoreCase),
+            _ => actual.Equals(TenantSelector, StringComparison.OrdinalIgnoreCase),
+        };
+
+    internal static bool IsTenantId(string value) =>
+        Guid.TryParseExact(value, "D", out Guid tenant)
+        && tenant != Guid.Empty
+        && value.Equals(tenant.ToString("D"), StringComparison.OrdinalIgnoreCase);
+}
 
 internal sealed record EntraBinding(string Organization, EntraIdentity Identity);
 
@@ -270,15 +286,15 @@ internal sealed record BridgeConfiguration(
     {
         if (ReadString(entry, "accountEmail") is not { } account
             || !IsEmail(account)
-            || !Guid.TryParseExact(ReadString(entry, "tenantId"), "D", out Guid tenant)
-            || tenant == Guid.Empty
+            || ReadString(entry, "tenantId") is not { } tenant
+            || (tenant is not ("common" or "organizations") && !EntraIdentity.IsTenantId(tenant))
             || ReadString(entry, "profile") is not { } profile
             || !IsWindowsPath(profile))
         {
             throw new InvalidDataException();
         }
 
-        return new(account, tenant, profile);
+        return new(account, tenant.ToLowerInvariant(), profile);
     }
 
     internal static bool IsOrganization(string value) =>

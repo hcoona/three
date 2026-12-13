@@ -111,6 +111,7 @@ public sealed class ApplicationScenarios
 
     [TestMethod]
     [DataRow("common")]
+    [DataRow("organizations")]
     [DataRow("99999999-8888-7777-6666-555555555555")]
     public async Task TenantConflictWithAFixedProfileHasItsOwnSafeReason(string selector)
     {
@@ -127,13 +128,17 @@ public sealed class ApplicationScenarios
 
     [TestMethod]
     [DataRow("personal")]
+    [DataRow("common")]
+    [DataRow("organizations")]
     [DataRow("fixed-work")]
     [DataRow("explicit-work")]
     public async Task SelectedProfileAndIntentReachTheSelectedAccountRequest(string kind)
     {
         var scene = new Scene();
-        var email = kind == "personal" ? PersonalEmail : WorkEmail;
+        var email = kind is "personal" or "common" ? PersonalEmail : WorkEmail;
         var arguments = Arguments(email);
+        if (kind is "common" or "organizations")
+            arguments.AddRange(["--tenant", kind]);
         if (kind == "fixed-work")
             scene.ProfileBytes = FixedProfile();
         if (kind == "explicit-work")
@@ -161,15 +166,17 @@ public sealed class ApplicationScenarios
         CollectionAssert.AreEquivalent(new[] { Scope }, scene.ProviderRequest.Scopes.ToArray());
         Assert.IsFalse(scene.ProviderRequest.InteractionAllowed);
         Assert.AreEqual(
-            kind == "personal" ? (Guid?)null : new Guid(Tenant),
+            kind is "fixed-work" or "explicit-work" ? new Guid(Tenant) : (Guid?)null,
             scene.ProviderRequest.ExactTenant
         );
         Assert.IsNotNull(initializationRequest);
         Assert.AreEqual(email, initializationRequest.AccountEmail);
         CollectionAssert.AreEquivalent(new[] { Scope }, initializationRequest.Scopes.ToArray());
         Assert.IsFalse(initializationRequest.InteractionAllowed);
+        Assert.AreEqual(kind == "organizations", initializationRequest.OrganizationsOnly);
+        Assert.AreEqual(kind == "organizations", scene.ProviderRequest.OrganizationsOnly);
         Assert.AreEqual(
-            kind == "personal" ? (Guid?)null : new Guid(Tenant),
+            kind is "fixed-work" or "explicit-work" ? new Guid(Tenant) : (Guid?)null,
             initializationRequest.ExactTenant
         );
         CollectionAssert.AreEqual(new[] { ProfilePath }, scene.Reads);

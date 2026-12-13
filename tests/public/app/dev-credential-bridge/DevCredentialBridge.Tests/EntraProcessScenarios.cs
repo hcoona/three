@@ -14,6 +14,14 @@ public sealed class EntraProcessScenarios(TestContext testContext)
         RunAsync(EntraProcessChild.Mode.Success, "success");
 
     [TestMethod]
+    [DataRow("common", (byte)EntraProcessChild.Mode.CommonWork)]
+    [DataRow("common", (byte)EntraProcessChild.Mode.CommonPersonal)]
+    [DataRow("organizations", (byte)EntraProcessChild.Mode.OrganizationsWork)]
+    public Task TenantNeutralCallRetainsTheSelectorAndAcceptsAConcreteResult(
+        string selector, byte mode
+    ) => RunAsync((EntraProcessChild.Mode)mode, "success", selector: selector);
+
+    [TestMethod]
     public Task CompleteSuccessWithExitTwoIsDiscarded() =>
         RunAsync(EntraProcessChild.Mode.UnconfirmedSuccess, "transport_failure");
 
@@ -94,7 +102,8 @@ public sealed class EntraProcessScenarios(TestContext testContext)
     private async Task RunAsync(
         EntraProcessChild.Mode mode,
         string expectedOutcome,
-        bool cancelAfterWrite = false
+        bool cancelAfterWrite = false,
+        string selector = EntraProcessChild.Tenant
     )
     {
         string hostName = OperatingSystem.IsWindows()
@@ -109,7 +118,7 @@ public sealed class EntraProcessScenarios(TestContext testContext)
             "example-team",
             new(
                 EntraProcessChild.Account,
-                EntraProcessChild.Tenant,
+                selector,
                 Path.Combine(Path.GetTempPath(), "Synthetic Entra profiles", pipeName + ".json")
             )
         );

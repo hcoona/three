@@ -14,6 +14,10 @@ public sealed class MsalConstructionScenarios
     public void OrdinaryProfileConstructsCommonApplication() => VerifyConstruction("common", false);
 
     [TestMethod]
+    public void ExplicitOrganizationsConstructsWithoutPersonalPassthrough() =>
+        VerifyConstruction("organizations", false);
+
+    [TestMethod]
     public void LegacyProfileConstructsOrganizationsApplication() =>
         VerifyConstruction("organizations", true);
 

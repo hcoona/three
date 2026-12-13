@@ -8,19 +8,19 @@ internal sealed class MsalAuthenticationProvider : IAuthenticationProvider
     private const string PersonalHomeTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
     private const string TransferTenant = "f8cdef31-a31e-4b4a-93e4-5f571e91255a";
     private readonly IMsalSession session;
-    private readonly bool legacy;
+    private readonly bool passthrough;
     private readonly string initialTenant;
     private readonly WindowsMechanismTrace? trace;
 
     private MsalAuthenticationProvider(
         IMsalSession session,
-        bool legacy,
+        bool passthrough,
         string initialTenant,
         WindowsMechanismTrace? trace
     )
     {
         this.session = session;
-        this.legacy = legacy;
+        this.passthrough = passthrough;
         this.initialTenant = initialTenant;
         this.trace = trace;
     }
@@ -41,19 +41,22 @@ internal sealed class MsalAuthenticationProvider : IAuthenticationProvider
             restrictDllSearch(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var legacy = profile.Integration == "visual-studio-legacy-wam";
+            // An explicit organizations audience must never activate the legacy
+            // personal-account passthrough or its silent transfer-tenant override.
+            var passthrough =
+                profile.Integration == "visual-studio-legacy-wam" && !request.OrganizationsOnly;
             var tenant = request.ExactTenant?.ToString("D")
-                ?? (legacy ? "organizations" : "common");
+                ?? (request.OrganizationsOnly || passthrough ? "organizations" : "common");
             var settings = new MsalClientSettings(
                 profile.ClientId,
                 "https://login.microsoftonline.com/" + tenant,
                 "ms-appx-web://microsoft.aad.brokerplugin/" + profile.ClientId,
                 ListOperatingSystemAccounts: true,
-                MsaPassthrough: legacy
+                MsaPassthrough: passthrough
             );
             var session = sessions.Create(settings, http, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            return new MsalAuthenticationProvider(session, legacy, tenant, trace);
+            return new MsalAuthenticationProvider(session, passthrough, tenant, trace);
         }
         catch (Exception exception)
         {
@@ -94,7 +97,7 @@ internal sealed class MsalAuthenticationProvider : IAuthenticationProvider
             // Only legacy silent routing without an exact resource tenant uses the
             // selected account's home tenant. Preserve the actual account handle.
             var tenant =
-                legacy
+                passthrough
                 && request.ExactTenant is null
                 && string.Equals(
                     selected.HomeAccountId?.TenantId,

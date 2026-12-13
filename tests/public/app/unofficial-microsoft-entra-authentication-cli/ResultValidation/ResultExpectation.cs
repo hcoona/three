@@ -42,6 +42,7 @@ public sealed class ResultExpectation
     public required string Email { get; init; }
     public required string[] Scopes { get; init; }
     public Guid? ExactResultTenant { get; init; }
+    public bool OrganizationsOnly { get; init; }
     public bool InteractionAllowed { get; init; }
     public Outcome ExpectedOutcome { get; init; }
     public Route ExpectedRoute { get; init; }
@@ -75,7 +76,7 @@ public sealed class ResultExpectation
                 )
                 && Scopes.Distinct(StringComparer.Ordinal).Count() == Scopes.Length
         );
-        Need(ExactResultTenant is null || ExactResultTenant != Guid.Empty);
+        Need(ExactResultTenant is null || (!OrganizationsOnly && ExactResultTenant != Guid.Empty));
         Need(ExpectedRoute != Route.Interactive || InteractionAllowed);
     }
 

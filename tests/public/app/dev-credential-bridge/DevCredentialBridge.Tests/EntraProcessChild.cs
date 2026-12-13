@@ -14,11 +14,14 @@ internal static class EntraProcessChild
     internal const string Account = "synthetic@example.test";
     internal const string Token = "synthetic-transport-token";
     internal const byte FrameWritten = 1;
-    internal static readonly Guid Tenant = new("11111111-2222-3333-4444-555555555555");
+    internal const string Tenant = "11111111-2222-3333-4444-555555555555";
 
     internal enum Mode : byte
     {
         Success,
+        CommonWork,
+        CommonPersonal,
+        OrganizationsWork,
         UnconfirmedSuccess,
         StdoutOverflow,
         StderrOverflow,
@@ -74,6 +77,27 @@ internal static class EntraProcessChild
             }
         }
 
+        string tenant = Tenant;
+        if (mode is Mode.CommonWork or Mode.CommonPersonal or Mode.OrganizationsWork)
+        {
+            string selector = mode == Mode.OrganizationsWork ? "organizations" : "common";
+            if (args is not [
+                    "authenticate", "--protocol", "1", "--profile", _,
+                    "--account-email", Account, "--tenant", var requested,
+                    "--scope", EntraProtocol.AzureDevOpsScope,
+                    "--interaction", "non-interactive-only",
+                    "--timeout-seconds", "30", "--cancel-on-stdin-close", "--telemetry", "off"
+                ] || requested != selector)
+            {
+                return 94;
+            }
+
+            if (mode == Mode.CommonPersonal)
+            {
+                tenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
+            }
+        }
+
         if (mode != Mode.StdoutOverflow)
         {
             string frame = JsonSerializer.Serialize(new
@@ -84,8 +108,8 @@ internal static class EntraProcessChild
                 tokenType = "Bearer",
                 expiresOn = DateTimeOffset.UtcNow.AddMinutes(10),
                 accountEmail = Account,
-                tenantId = Tenant,
-                authority = $"https://login.microsoftonline.com/{Tenant:D}",
+                tenantId = tenant,
+                authority = $"https://login.microsoftonline.com/{tenant}",
                 scopes = new[] { EntraProtocol.AzureDevOpsScope },
                 mechanism = "wam",
                 interaction = "silent",
@@ -99,6 +123,9 @@ internal static class EntraProcessChild
 
         switch (mode)
         {
+            case Mode.CommonWork:
+            case Mode.CommonPersonal:
+            case Mode.OrganizationsWork:
             case Mode.Success:
                 return 0;
             case Mode.UnconfirmedSuccess:
