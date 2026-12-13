@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json;
 
@@ -46,7 +45,7 @@ internal sealed class NpmRunCommand(
             {
                 return Fail(
                     errors,
-                    "A fully qualified local Windows executable and valid arguments are required."
+                    "A fully qualified local executable and valid arguments are required."
                 );
             }
 
@@ -113,28 +112,30 @@ internal sealed class NpmRunCommand(
 
     private static bool IsExecutable(string executable)
     {
-        if (!BridgeConfiguration.IsWindowsPath(executable)
-            || !Path.IsPathFullyQualified(executable)
-            || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        if (!Path.IsPathFullyQualified(executable))
         {
             return false;
         }
 
-        try
+        if (OperatingSystem.IsLinux())
         {
+            // Keep the credential recipient native. For scripts, select the
+            // trusted interpreter explicitly and pass the script as an argument.
+            const UnixFileMode execute =
+                UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+            if (!File.Exists(executable) || (File.GetUnixFileMode(executable) & execute) == 0)
+            {
+                return false;
+            }
+
             using FileStream file = File.OpenRead(executable);
-            using var image = new PEReader(file);
-            const Characteristics mask = Characteristics.ExecutableImage | Characteristics.Dll;
-            return image.PEHeaders.PEHeader is not null
-                && (image.PEHeaders.CoffHeader.Characteristics & mask)
-                    == Characteristics.ExecutableImage;
+            Span<byte> magic = stackalloc byte[4];
+            return file.Read(magic) == magic.Length && magic.SequenceEqual("\u007fELF"u8);
         }
-        catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or BadImageFormatException
-        )
-        {
-            return false;
-        }
+
+        return BridgeConfiguration.IsWindowsPath(executable)
+            && executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+            && BridgeRuntime.IsWindowsExecutable(executable);
     }
 
     private static Process StartWithToken(
@@ -153,11 +154,18 @@ internal sealed class NpmRunCommand(
         IDictionary<string, string?> environment = start.Environment;
         try
         {
+            // On Linux the same setting may exist in several casings.
+            // Remove those copies from the child before writing canonical keys.
+            foreach (string existing in environment.Keys.ToArray())
+            {
+                if (authKeys.Contains(existing, StringComparer.OrdinalIgnoreCase))
+                {
+                    environment.Remove(existing);
+                }
+            }
+
             foreach (string key in authKeys)
             {
-                // The Windows environment dictionary ignores case. Remove first
-                // so the child receives the spelling that each client expects.
-                environment.Remove(key);
                 environment.Add(key, accessToken);
             }
 

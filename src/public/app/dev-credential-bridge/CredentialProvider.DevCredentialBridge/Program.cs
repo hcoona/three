@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using DevCredentialBridge;
 using DevCredentialBridge.NuGet;
 
@@ -8,9 +7,9 @@ if (args is not [var mode] || !mode.Equals("-Plugin", StringComparison.OrdinalIg
     return 2;
 }
 
-if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+if (!BridgeRuntime.IsSupported)
 {
-    Console.Error.WriteLine("Dev Credential Bridge requires a Windows x64 process.");
+    Console.Error.WriteLine(BridgeRuntime.Requirement);
     return 2;
 }
 
@@ -23,8 +22,12 @@ try
         () => Environment.GetEnvironmentVariable("DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT"),
         EntraProcess.AcquireAsync
     );
+    using var stdout = Console.OpenStandardOutputHandle();
+    using Stream output = OperatingSystem.IsLinux()
+        ? BridgeRuntime.OpenCredentialPipe(stdout)
+        : Console.OpenStandardOutput();
     return await plugin.RunAsync(
-        Console.OpenStandardInput(), Console.OpenStandardOutput(), cancellation.Token
+        Console.OpenStandardInput(), output, cancellation.Token
     ).ConfigureAwait(false);
 }
 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

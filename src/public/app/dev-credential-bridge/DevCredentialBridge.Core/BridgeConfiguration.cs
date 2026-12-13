@@ -29,15 +29,18 @@ internal sealed record BridgeConfiguration(
     {
         get
         {
-            string localAppData = Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData
+            string settings = Environment.GetFolderPath(
+                OperatingSystem.IsWindows()
+                    ? Environment.SpecialFolder.LocalApplicationData
+                    : Environment.SpecialFolder.ApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify
             );
-            if (!Path.IsPathFullyQualified(localAppData))
+            if (!Path.IsPathFullyQualified(settings))
             {
                 throw new InvalidDataException();
             }
 
-            return Path.Combine(localAppData, "DevCredentialBridge", "config.json");
+            return Path.Combine(settings, "DevCredentialBridge", "config.json");
         }
     }
 

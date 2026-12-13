@@ -84,3 +84,11 @@ environment. [The wrong-registry mutation](NpmWrongRegistryCounterexample.cfg)
 violates refinement by installing the credential under the same feed's other
 authority. [The alias witness](NpmAliasWitness.cfg) reaches a launch for that
 authority with its own binding.
+
+[WslInterop](WslInterop.tla) adds the shared Windows interop boundary to the
+four existing adapter scenarios. It starts after binding selection. Available
+interop permits one silent Windows call with the original profile. A valid
+frame can be delivered on successful completion. Failure or cancellation
+discards it and ends the request. Use `WslInterop.cfg` with `WslInterop.tla`.
+The model abstracts the executable mapping, pipe implementation, Windows
+process cleanup and client-specific validation. Those need runtime checks.

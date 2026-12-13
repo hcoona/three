@@ -1,0 +1,99 @@
+# Run native Bridge adapters in WSL 2 with Windows Entra CLI
+
+Use a trusted WSL 2 x64 distribution on Windows 11 x64 with the standard
+WSL 2 kernel, enabled Windows interop and default drive mounts under
+`/mnt`. Use a Windows Entra CLI installation you control. Windows owns
+WAM sign-in, renewal, the client profile and reusable state. The WSL
+process and its selected clients receive short-lived access tokens.
+Use this only when you trust both environments and the selected tools.
+
+## Build and configure
+
+From the repository root in WSL, use the SDK pinned in `global.json`.
+This builds framework-dependent Linux apphosts. Keep the output directories
+intact and use the matching .NET runtime.
+
+```bash
+bridge="$PWD/src/public/app/dev-credential-bridge"
+out="$PWD/artifacts/wsl-bridge"
+for project in DevCredentialBridge CredentialProvider.DevCredentialBridge DevCredentialBridge.Keyring DevCredentialBridge.Run
+do
+    dotnet build "$bridge/$project/$project.csproj" -c Release \
+        -p:RestoreLockedMode=true --artifacts-path "$out" || exit 1
+done
+bin="$out/bin"
+export DEV_CREDENTIAL_BRIDGE_CONFIG="$HOME/.config/DevCredentialBridge/config.json"
+```
+
+Create the parent directory and file privately, with modes 700 and 600
+respectively. The default uses the user application configuration directory
+(`$XDG_CONFIG_HOME` or `~/.config`). Use an absolute Linux path for
+`DEV_CREDENTIAL_BRIDGE_CONFIG` or Git's `--config`. Keep **both** the CLI and
+profile in the existing version 1 Windows drive-path syntax. For example,
+`C:\Tools\Entra\azureauth-unofficial.exe` is launched directly as
+`/mnt/c/Tools/Entra/azureauth-unofficial.exe`. Use a simple path without
+relative segments. The profile argument passes unchanged to Windows.
+
+Start with the [example configuration](windows-bundle.md#setup). Replace the
+example paths, accounts, tenant UUIDs and sources with your own. Keep each
+operation bound to exactly one identity. A missing Windows session requires
+separate sign-in on the host. Even when a client permits a prompt, the WSL
+route requests silent acquisition only. It never switches providers.
+
+## Select a client
+
+Run each example in a fresh trusted session with only the intended sources.
+Keep other credential helpers, tracing and fallback sources disabled.
+
+- **Git** uses the [Azure Repos binding](git-entra-windows.md). Git must
+  support the authtype capability and include the repository path.
+
+    ```bash
+    PATH="$bin/DevCredentialBridge/release:$PATH" GIT_TERMINAL_PROMPT=0 \
+        git -c credential.helper= -c credential.helper=devcred-bridge \
+        -c credential.useHttpPath=true ls-remote "$origin" HEAD
+    ```
+
+- **NuGet** uses the [exact v3 index](nuget-entra-windows.md). Select the
+  plugin assembly for the Linux SDK. Run different accounts on the same host
+  in separate restores. The source-authentication protocol also applies to
+  push requests.
+
+    ```bash
+    plugin=CredentialProvider.DevCredentialBridge
+    NUGET_NETCORE_PLUGIN_PATHS="$bin/$plugin/release/$plugin.dll" \
+        dotnet restore --configfile "$config"
+    ```
+
+- **pip and uv** use the [Python index binding](python-entra-windows.md).
+  Set `index` to the exact URL and `uv_index` to the same URL with the
+  nonsecret username `EntraToken@`. Only add the helper to PATH for that
+  command. For Twine use a separate upload binding and the Python backend
+  in an environment with keyring installed.
+
+    ```bash
+    helper="$bin/DevCredentialBridge.Keyring/release"
+    PATH="$helper:$PATH" python -m pip install --no-input --keyring-provider subprocess --index-url "$index" "$package"
+    PATH="$helper:$PATH" uv pip install --keyring-provider subprocess --index-url "$uv_index" "$package"
+    export DEV_CREDENTIAL_BRIDGE_KEYRING_EXE="$helper/keyring"
+    export PYTHONPATH="$bridge/python"
+    export PYTHON_KEYRING_BACKEND=dev_credential_bridge_keyring.BridgeKeyring
+    ```
+
+- **npm and pnpm** use a [named registry](npm-entra-windows.md). Select
+  an absolute executable Linux ELF path, for example Node with npm's CLI
+  script or the standalone pnpm binary. The trusted child and its
+  descendants can read the scoped token variables. Avoid shell wrappers
+  that discard environment keys containing URL punctuation.
+
+    ```bash
+    runner="$bin/DevCredentialBridge.Run/release/dev-credential-bridge"
+    "$runner" run --binding team-packages -- "$node" "$npm_cli_js" ci --ignore-scripts
+    "$runner" run --binding team-packages -- "$pnpm_binary" install --ignore-scripts
+    ```
+
+Cross-host cancellation closes the lifetime pipe and bounds the local wait.
+Linux process termination alone cannot prove Windows exit. Do not terminate
+a shared broker. This source setup covers neither native Linux authentication
+nor a published Linux bundle. See the [interop model](models/README.md)
+and the [scoped verification protocol](wsl-verification.md).

@@ -1,10 +1,9 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using DevCredentialBridge;
 
 if (args is ["--help"])
 {
-    Console.WriteLine("Dev Credential Bridge for Git HTTPS and Azure Repos on Windows x64.");
+    Console.WriteLine("Git HTTPS and Azure Repos on Windows x64 or WSL 2 x64.");
     Console.WriteLine(
         "Usage: git-credential-devcred-bridge [--config <path>] <get|store|erase|capability>"
     );
@@ -22,9 +21,9 @@ if (operation is null)
     return 2;
 }
 
-if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+if (!BridgeRuntime.IsSupported)
 {
-    Console.Error.WriteLine("Dev Credential Bridge requires a Windows x64 process.");
+    Console.Error.WriteLine(BridgeRuntime.Requirement);
     return 2;
 }
 
@@ -70,9 +69,13 @@ try
         )
         : null;
     // Console's redirected output stream suppresses broken-pipe write errors.
-    using StreamWriter? output = Console.IsOutputRedirected
+    bool requirePipe = OperatingSystem.IsLinux() && operation == "get";
+    using var stdout = Console.OpenStandardOutputHandle();
+    using StreamWriter? output = requirePipe || Console.IsOutputRedirected
         ? new StreamWriter(
-            new FileStream(Console.OpenStandardOutputHandle(), FileAccess.Write, bufferSize: 1),
+            requirePipe
+                ? BridgeRuntime.OpenCredentialPipe(stdout)
+                : new FileStream(stdout, FileAccess.Write, bufferSize: 1),
             utf8
         )
         { AutoFlush = true }

@@ -153,7 +153,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     [DataRow(false, Source, Scope, DisplayName = "RunAsyncSuppliesSharedHostCredentialsSilently")]
     [DataRow(
         true, Source, Scope, DisplayName = "RunAsyncSuppliesSharedHostCredentialsInteractively"
@@ -224,6 +224,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
             Assert.AreEqual(3, observed.ArgumentCount);
             CollectionAssert.AreEquivalent(expectedCredentialKeys, observed.CredentialKeys);
             Assert.IsTrue(observed.CallerSettingsMatch);
+            Assert.IsTrue(observed.ReplacedAlternateKey);
             Assert.AreEqual(
                 "synthetic-overwritten", Environment.GetEnvironmentVariable(alternateKey)
             );
@@ -242,7 +243,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task RunAsyncMalformedExeStopsBeforeAcquisition()
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
@@ -272,7 +273,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task RunAsyncUnknownBindingStopsBeforeAcquisition()
     {
         var command = new NpmRunCommand(
@@ -292,7 +293,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task RunAsyncLoneSurrogateInRegistryRefusesBeforeAcquisition()
     {
         const string json = """
@@ -327,7 +328,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task RunAsyncProviderDeclineDoesNotRunChild()
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
@@ -354,7 +355,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task RunAsyncCancellationAfterLaunchStopsTheChild()
     {
         DirectoryInfo scratch = Directory.CreateTempSubdirectory();
@@ -409,7 +410,9 @@ public sealed class NpmRunScenarios(TestContext testContext)
         File.WriteAllText(
             args[1],
             JsonSerializer.Serialize(new Receipt(
-                Environment.ProcessId, args[2], args.Length, credentialKeys, settingsMatch
+                Environment.ProcessId, args[2], args.Length, credentialKeys, settingsMatch,
+                !Environment.GetEnvironmentVariables().Values.Cast<object>()
+                    .Contains("synthetic-overwritten")
             ))
         );
         if (args[2] == "wait")
@@ -422,7 +425,12 @@ public sealed class NpmRunScenarios(TestContext testContext)
     }
 
     private static string TestAppHost =>
-        Path.Combine(AppContext.BaseDirectory, "DevCredentialBridge.Tests.exe");
+        Path.Combine(
+            AppContext.BaseDirectory,
+            OperatingSystem.IsWindows()
+                ? "DevCredentialBridge.Tests.exe"
+                : "DevCredentialBridge.Tests"
+        );
 
     private static BridgeConfiguration Configuration(
         string registry = Source,
@@ -474,6 +482,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
         string Argument,
         int ArgumentCount,
         string[] CredentialKeys,
-        bool CallerSettingsMatch
+        bool CallerSettingsMatch,
+        bool ReplacedAlternateKey
     );
 }
