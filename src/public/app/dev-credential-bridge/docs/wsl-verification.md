@@ -301,3 +301,72 @@ End a denied or interaction-required account case without retries, allowing
 the separate GUID control. Remove owned temporary data after verified exit.
 Retain sanitized evidence for independent review. Retire unused capacity
 with the reviewed results or stop disposition. No release qualification.
+
+### Diagnostic results
+
+Under [the accepted protocol](https://github.com/hcoona/three/commit/ce86545cfa2f32540ed1fbc2b76a3e67cef68df9),
+the same x64 Windows 11 desktop (26300.10251) and native WSL 2
+(3.1.0.0, Ubuntu 26.04.1 LTS, kernel `6.18.64.2-microsoft-standard-WSL2`)
+used the existing work and personal WAM sessions. All acquisitions used
+the bundled Visual Studio legacy WAM Profile, Azure DevOps default scope,
+public cloud, silent mode and telemetry off. Each client used fresh
+temporary settings and caches. No interactive step or prompt was observed.
+Normal selected-account WAM updates may persist.
+
+The reviewed manifest has SHA-256
+`a691bea59b80caf19f9f4a1c161384235379ff2917815ca04122247dcf609e9e`.
+It binds the [original Bridge and provider](#named-authority-subjects),
+the same provider ZIP digest and versions as the [prior run](#named-authority-results)
+(MSAL and Broker 4.93.0, NativeInterop 0.20.7), and local diagnostic
+commit `afe066edf799cb895d197c0097acd71352c4c9eb` on `a19cadcf`. The
+retained patch has SHA-256
+`ba8b664461d1b76ee571b50296e8a6b7cd45b692f704aa97bf9c6146f519fdf7`.
+Only the diagnostic Git runs used this change. After complete success
+validation the helper wrote a best-effort equality marker to a separate
+private file. It compared the result tenant with the local resource GUID
+without inspecting the token. Neither identifier was recorded.
+
+**Personal Git 2.53.0.** The anonymous control could not obtain a
+credential. With `common`, the diagnostic helper validated a silent result
+for the selected account. The result tenant differed from the target
+tenant. Git requested `get` then `erase` and reported authentication
+failure. With only the tenant selector changed to the resource GUID, the
+comparison matched, Git requested `get` then `store` and read HEAD. The
+original helper also read HEAD with that GUID. These operations identify
+the failing boundary and a working binding. The comparison does not trace
+broker routing or the service's internal authorization decision.
+
+**Work package reads.** Each configured source denied its anonymous
+control with 401. All successful reads used the original Bridge and the
+exact organization-specific source from the checkout, with a single
+locked dependency-free package per ecosystem.
+
+- .NET SDK 11.0.101 restored the package in locked mode with both
+  `organizations` and `common`. Each process opened the plugin's Bridge
+  core. The source and cache metadata matched. The first `organizations`
+  restore exited zero but its integrity check was inconclusive because
+  the verifier compared the entire signed archive with the lock content
+  hash. On fresh restores for both selectors, the SDK's
+  [PackageArchiveReader.GetContentHash](https://github.com/dotnet/dotnet/blob/d203efbcc95e6e682202de9bfe890a1bfd20a3f9/src/nuget-client/src/NuGet.Core/NuGet.Packaging/PackageArchiveReader.cs#L458-L482)
+  recomputed the matching content hash from the downloaded file. The raw
+  archive SHA-512 matched the archive sidecar, a separate check.
+- On Node 26.15.0, the wrapper launched npm 11.21.3 through Node and
+  pnpm 12.26.0 as a native executable with `organizations`. With scripts
+  disabled, npm packed the exact version and the tarball matched the
+  lock SHA-512. A frozen pnpm install enforced the same integrity and
+  matched the installed name and version.
+
+The original failures in [#2451](https://github.com/hcoona/three/pull/2451)
+lack enough diagnostic evidence to attribute their client exits to a
+specific cause. The successful reads cover these configurations on one
+workstation. They do not establish cold sign-in, publication or release
+readiness.
+
+The ledger (SHA-256
+`bc5c0f11dd931190e8bd1880d7dea8526349bc5aba122cbeaec98907276343d9`)
+records 12 sequential starts and 37.893 seconds. Personal Git used four
+starts, NuGet four, npm two and pnpm two. The remaining one, six, eight
+and eight respectively retire with this grant. Previous budgets stayed
+closed. All Windows exit checks passed. No interruption, remote write or
+cache reset occurred. Temporary selections, downloaded packages, caches
+and the Windows extraction were removed. Only sanitized evidence is retained.

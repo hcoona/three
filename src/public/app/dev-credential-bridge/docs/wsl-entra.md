@@ -103,3 +103,25 @@ Linux process termination alone cannot prove Windows exit. Do not terminate
 a shared broker. This source setup covers neither native Linux authentication
 nor a published Linux bundle. See the [interop model](models/README.md)
 and the [scoped verification protocol](wsl-verification.md).
+
+## Troubleshoot a failed read
+
+If a personal account signs in but Git rejects access, check which
+[Microsoft Entra directory the Azure DevOps organization uses](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/connect-organization-to-azure-ad?view=azure-devops).
+For that organization's existing Git binding, set `tenantId` to the
+confirmed **resource directory GUID** and keep the same full email and
+Profile. Replace the selector in that binding. Adding a second binding
+for the same organization and email would leave the choice ambiguous.
+`common` permits a different result tenant, even after successful silent
+sign-in. The Bridge does not read a tenant from other Git helpers or
+retry under another identity.
+
+To verify a package read, use the same source spelling in the binding
+and client, a fresh cache, and one exact version from the lockfile.
+For NuGet use `dotnet restore --locked-mode` and compare the package
+content hash with the lockfile. A signed archive's whole-file SHA-512
+can differ. For npm, compare the tarball produced by
+`npm pack --ignore-scripts` with the locked integrity value. For pnpm,
+use `install --frozen-lockfile --ignore-scripts` and check the installed
+package and version. See the [diagnostic results](wsl-verification.md#diagnostic-results)
+for the tested selectors and controls.
