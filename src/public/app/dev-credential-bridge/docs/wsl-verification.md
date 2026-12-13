@@ -197,3 +197,39 @@ Remove owned temporary data. Have the sanitized results independently
 reviewed and retire the corresponding Wave entry when the result or
 stop disposition is accepted. Existing-state observations do not qualify
 cold sign-in, first-run consent or publication.
+
+### Named-authority results
+
+The [protocol revision](https://github.com/hcoona/three/commit/04a0f089e0ed6d623d419f0e53e0270e281f07f5)
+covered a Windows 11 x64 build 26300 host and native x64 WSL 2.
+The reviewed run manifest has SHA-256
+`f64c3531ad33533bf7fd27958116ff55b91684cf3138f6928f8c4135a2272e55`.
+It binds Bridge `a19cadcf`, provider `0.1.0-alpha.1075.gb39c4de116`
+at producing revision `b39c4de1`, and the provider ZIP digest
+`a009add89dd137a401a93c4649663dcd650cdc4021b36a3b57649015cc7f790f`.
+The provider used the bundled Visual Studio legacy WAM Profile and the
+existing account sessions. Each acquisition was silent-only. No operator
+interaction was used.
+
+| Role and client   | Selector                  | Observed result                                                                                                                       |
+| ----------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Work Git          | `organizations`, `common` | Both returned the requested HEAD record through the native helper. The anonymous control was denied.                                  |
+| Personal Git      | `common`                  | The helper ran. Initial Git failure was inconclusive. Git reported an access denial on retry. The anonymous control was denied.       |
+| Personal Git      | Exact GUID                | Same origin, account, package and Profile. The helper returned a credential and Git read HEAD.                                        |
+| Work pip and uv   | `organizations`           | Both used the keyring and passed the selected wheel's lock integrity check. Anonymous uv was denied. Anonymous pip was inconclusive.  |
+| Work NuGet        | `organizations`, `common` | Neither completed the locked read. The anonymous control and the additional `common` attempt also failed without an identified cause. |
+| Work npm and pnpm | `organizations`           | Both locked reads remained inconclusive after retry. Neither completed its artifact integrity check.                                  |
+
+Treat the personal result as a limitation of the observed `common`
+journey. The same-target GUID control established a working route.
+The Git report and the helper invocation do not identify WAM's internal
+routing, returned resource tenant, or a root cause. Keep the exact GUID
+for that target. The inconclusive package checks establish neither a
+Bridge regression nor live package support under the alias on those clients.
+
+The sequential ledger recorded 21 starts and 35.58 seconds including
+process checks. Starts by scope were work Git 3, personal Git 4, NuGet 4,
+pip 2, uv 2, npm 3 and pnpm 3. Each start has a Windows exit check.
+The sanitized manifest and ledger were retained locally. The temporary
+provider, test settings, package downloads and caches were removed.
+No release or publication was exercised.
