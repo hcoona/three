@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Authentication.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -28,6 +29,34 @@ public sealed class RequestSyntaxTests
         Assert.AreEqual(120, request.TimeoutSeconds);
         Assert.IsFalse(request.CancelOnStdinClose);
         Assert.IsFalse(request.TelemetryStderr);
+    }
+
+    [TestMethod]
+    public void EveryNamedTenantInTheProtocolSchemaSurvivesArgumentParsing()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Contracts", "request.schema.json");
+        using var schema = JsonDocument.Parse(File.ReadAllBytes(path));
+        var alternatives = schema.RootElement.GetProperty("properties")
+            .GetProperty("tenant").GetProperty("oneOf");
+        var selectors = new List<string>();
+        foreach (var alternative in alternatives.EnumerateArray())
+        {
+            if (alternative.TryGetProperty("const", out var name))
+                selectors.Add(name.GetString()!);
+            if (alternative.TryGetProperty("enum", out var names))
+                selectors.AddRange(names.EnumerateArray().Select(value => value.GetString()!));
+        }
+
+        CollectionAssert.Contains(selectors, "common");
+        foreach (string selector in selectors)
+        {
+            var arguments = Arguments();
+            arguments.AddRange(["--tenant", selector]);
+            var request = RequestSyntax.Parse(arguments);
+
+            Assert.IsNotNull(request);
+            Assert.AreEqual(selector, request.Tenant);
+        }
     }
 
     [TestMethod]

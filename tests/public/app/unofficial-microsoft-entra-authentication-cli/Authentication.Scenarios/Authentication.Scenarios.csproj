@@ -14,6 +14,11 @@
       Link="BundledProfile/client-profile.schema.json"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <None
+      Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/contracts/v1/request.schema.json"
+      Link="Contracts/request.schema.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
     <ProjectReference Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Core/Authentication.Core.csproj" />
   </ItemGroup>
 </Project>
