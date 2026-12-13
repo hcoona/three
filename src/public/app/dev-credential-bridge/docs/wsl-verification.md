@@ -25,13 +25,23 @@ ends the request without another mechanism.
 - Use the designated x64 WSL 2 distribution and its Windows 11 x64 host.
   Record kernel, host, client and runtime versions. Use a clean detached
   checkout of the exact Bridge candidate commit under [#2320](https://github.com/hcoona/three/issues/2320).
-  Before any credentialed preflight or execution, an independently reviewed
-  amendment to this protocol accepted on `main` must pin the full candidate
-  commit, lockfiles, tool versions and executable hashes. Prepare Release
-  binaries offline from the existing public package cache with locked
-  dependencies and repository SDK. Keep ordinary credential-free builds
-  and tests separate from live use.
-  Require credential-free tests of the selected adapters first.
+  Only the four native Bridge adapters and their shared core from the WSL
+  implementation PR may vary. Keep production project dependencies,
+  SDK 11.0.101, package locks and shared build inputs identical to
+  [41439f95](https://github.com/hcoona/three/commit/41439f95cbf574651bd2c041295abf8faefee944).
+  Prepare Release binaries offline from the existing public package cache
+  in locked mode. Require credential-free adapter tests. Use Git 2.53.0,
+  that SDK, Python 3.14.10 with pip 26.3, uv 0.13.13, Node 26.15.0 with
+  npm 11.21.3 and pnpm 12.26.0 for the applicable live checks.
+- Before credentialed preflight, bind each candidate to a retained SHA-256
+  manifest identifying the accepted protocol commit, full candidate commit,
+  SDK, dependency locks, actual clients, provider and built application
+  hashes (including managed assemblies). Record its digest and independent
+  review in the implementation PR. Verify the exact files against it before
+  use. A changed candidate needs a new reviewed manifest within these bounds.
+  A moving branch or editable PR description cannot identify the subject.
+  The manifest grants no permission, changes no limit and cannot replace a
+  protocol amendment for an out-of-scope change.
 - Verify the original Windows Entra CLI ZIP, revision, broker versions and
   bundled Visual Studio legacy WAM profile against the
   [Windows subject](windows-buddy-account-verification.md#subject-and-environment).
