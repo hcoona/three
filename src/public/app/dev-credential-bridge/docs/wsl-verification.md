@@ -240,3 +240,64 @@ campaign's budget was reused. Each start has a Windows exit check.
 The sanitized manifest and ledger were retained locally. The temporary
 provider, test settings, package downloads and caches were removed.
 No release or publication was exercised.
+
+## Authority diagnostics
+
+Follow up the [named-authority results](#named-authority-results) on the
+same workstation. Distinguish a provider result from repository access,
+and a package client failure from a failed credential request. The
+[interop source check](#interop-source-check) was reconfirmed on 2026-12-13.
+Issue #460 remained open, #462 merged at `1129bef7`, upstream HEAD was
+`00eead2e` and the Microsoft guidance remained at `5311d7ae`. Windows
+still owns the broker. No Linux broker or fallback is in scope.
+
+### Diagnostic subjects and observations
+
+Apply [named-authority subjects](#named-authority-subjects), including
+the clean build, exact Windows package, client versions, and independent
+manifest review before credentialed preflight. Keep the named-authority
+identity, Profile, endpoint, silent-only, isolation, approved target,
+integrity, disclosure, termination and cleanup rules. Limit clients to
+Git, NuGet, npm and pnpm. Keep the original build for package acceptance.
+
+For diagnosis only, also permit a local detached commit directly on the
+pinned Bridge merge. Change only `EntraProtocol.ReadResult` to emit a
+private fixed marker on validated success. For personal Git, compare the
+already validated result tenant metadata in memory with the designated
+resource GUID, retaining only match or mismatch. Keep acquisition,
+validation, credential handling and delivery unchanged. Record and review
+the exact delta, commit and binaries in the manifest. Never inspect token
+contents, log protocol data or retain identifiers. Never ship this build.
+Use only allowlisted client error categories, helper operations, positive
+markers, exits, timing and integrity checks. Discard client output in
+memory. Do not infer internal broker routing or server policy.
+
+1. For personal Git, compare anonymous, `common` and exact resource GUID
+   reads of the same HEAD using the same account, helper and Profile.
+   Record helper get, successful acquisition marker when available, Git
+   accept or erase request if present, and Git outcome separately. A
+   different tenant under `common` is an expected diagnostic possibility.
+   Do not try `organizations` with the personal account.
+2. For work NuGet compare `organizations` and `common`, and for work npm
+   and pnpm use `organizations`. Apply the [read checks](#read-checks)
+   to one locked dependency-free package per ecosystem. Use the configured
+   source or its exact same-feed organization equivalent with matching
+   bindings. Compare anonymous and authorized cases separately for each
+   source. Permit exact GUID controls. Correct isolated client invocation,
+   temporary configuration and local diagnostics within those bounds as
+   needed. Verify actual NuGet and npm file digests or pnpm frozen integrity
+   enforcement and installed identity. Never execute package code.
+
+### Diagnostic limits
+
+All earlier budgets remain closed, including the 21 starts above. This
+separate diagnostic allocation adds at most five personal Git starts and
+ten starts each for work NuGet, npm and pnpm including controls. Use a
+fresh sequential ledger. Check remaining capacity and record each start
+before invocation, including failed and interrupted attempts. Limit each
+to three minutes, including the separate Windows exit check within 45
+seconds, and the total to 60 minutes. Keep all [stop conditions](#termination-and-evidence).
+End a denied or interaction-required account case without retries, allowing
+the separate GUID control. Remove owned temporary data after verified exit.
+Retain sanitized evidence for independent review. Retire unused capacity
+with the reviewed results or stop disposition. No release qualification.
