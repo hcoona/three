@@ -137,7 +137,8 @@ registration is selected.
   [the reviewed Windows preparation job](https://github.com/hcoona/three/actions/runs/49057841004/job/150904048362)
   at PR head `dfcb0cedc8f79b01e2556098e42acfab13130723`, whose source tree
   equals the implementation merge. Use its matching receipt and digest,
-  bundled broker and Visual Studio legacy WAM Profile. Extract to a fresh
+  bundled broker and Visual Studio legacy WAM Profile. Record the producer
+  revision from the receipt and verify its tree against that pin. Extract to a fresh
   local temporary directory. Record package, provider, Profile and broker
   digests and actual dependency versions. Do not use an ambient install.
 - Before any credentialed preflight, retain and independently review a
@@ -152,8 +153,14 @@ registration is selected.
 
 Use the previously designated targets, isolated processes and explicit
 full-email bindings. Call only the four native adapters with Windows WAM
-in silent-only mode. Use the Azure DevOps default scope and permitted
-Public Cloud and personal account authorities from the prior protocol.
+in silent-only mode. Use the Azure DevOps default scope. Admit Public Cloud
+authority and discovery at `login.microsoftonline.com`, including the
+`organizations` route for both named selectors and the legacy silent personal
+transfer route for `common` under the
+[accepted provider mapping](../../unofficial-microsoft-entra-authentication-cli/docs/architecture/client-application-identity.md#provider-mapping).
+The transfer tenant is an internal routing value. Allow ordinary selected-account
+WAM processing, including `login.live.com` for the personal account. Apply the
+prior exact resource tenant restriction only to the fixed-GUID control.
 Keep tokens inside the application paths. No separate raw token probe.
 
 1. For each designated Git origin run an anonymous control followed by
@@ -172,9 +179,9 @@ Keep tokens inside the application paths. No separate raw token probe.
    downloads with the recorded lock integrity.
 3. Use existing credential-free evidence for the consumer-tenant
    rejection under `organizations`. Do not try the personal session
-   with that selector. Record actual routing results per case, including
-   unavailable silent sessions, without inferring a tenant from Git
-   or package success.
+   with that selector. Record the configured selector and sanitized
+   outcome per case, including unavailable silent sessions. Treat internal WAM
+   routing and actual resource tenant as unobserved.
 
 ### Named-authority limits and disposition
 
