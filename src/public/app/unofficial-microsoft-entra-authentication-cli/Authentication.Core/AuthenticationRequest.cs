@@ -7,7 +7,8 @@ public sealed record AuthenticationRequest(
     IReadOnlyList<string> Scopes,
     bool InteractionAllowed,
     Guid? ExactTenant,
-    bool ForceInteractive = false
+    bool ForceInteractive = false,
+    bool OrganizationsOnly = false
 )
 {
     public override string ToString() => nameof(AuthenticationRequest);

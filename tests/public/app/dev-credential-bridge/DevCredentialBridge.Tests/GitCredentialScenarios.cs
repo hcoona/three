@@ -16,8 +16,8 @@ public sealed class GitCredentialScenarios
     private const string BobEmail = "bob@example.test";
     private const string SyntheticToken = "synthetic-A+B/_~.token==";
     private static readonly DateTimeOffset Now = new(2026, 12, 5, 1, 0, 0, TimeSpan.Zero);
-    private static readonly Guid AliceTenant = new("11111111-2222-3333-4444-555555555555");
-    private static readonly Guid BobTenant = new("66666666-7777-8888-9999-aaaaaaaaaaaa");
+    private const string AliceTenant = "11111111-2222-3333-4444-555555555555";
+    private const string BobTenant = "66666666-7777-8888-9999-aaaaaaaaaaaa";
     private static readonly string[] ReportedScopes =
         ["499b84ac-1321-427f-aa17-267ca6975798/user_impersonation"];
     private static readonly string[] PersistenceWarnings = ["persistence_unconfirmed"];
@@ -56,12 +56,12 @@ public sealed class GitCredentialScenarios
         {
             Assert.AreEqual(Executable, executable);
             Assert.AreEqual(BobEmail, binding.AccountEmail);
-            Assert.AreEqual(BobTenant, binding.TenantId);
+            Assert.AreEqual(BobTenant, binding.TenantSelector);
             CollectionAssert.AreEqual(
                 new[]
                 {
                     "authenticate", "--protocol", "1", "--profile", @"C:\Profiles\Bob work.json",
-                    "--account-email", BobEmail, "--tenant", BobTenant.ToString("D"),
+                    "--account-email", BobEmail, "--tenant", BobTenant,
                     "--scope", "499b84ac-1321-427f-aa17-267ca6975798/.default",
                     "--interaction", "non-interactive-only", "--timeout-seconds", "30",
                     "--cancel-on-stdin-close", "--telemetry", "off",
@@ -98,7 +98,7 @@ public sealed class GitCredentialScenarios
         var result = await RunAsync("get", input, (_, binding, _) =>
         {
             Assert.AreEqual(AliceEmail, binding.AccountEmail);
-            Assert.AreEqual(AliceTenant, binding.TenantId);
+            Assert.AreEqual(AliceTenant, binding.TenantSelector);
             return Task.FromResult(
                 EntraProtocol.ReadResult(
                     0,
@@ -303,7 +303,7 @@ public sealed class GitCredentialScenarios
     private static byte[] Success(
         EntraIdentity binding,
         string? account = null,
-        Guid? tenant = null,
+        string? tenant = null,
         string? expires = null,
         string interaction = "silent",
         string token = SyntheticToken,
@@ -318,8 +318,8 @@ public sealed class GitCredentialScenarios
             tokenType,
             expiresOn = expires ?? Now.AddMinutes(15).ToString("O", CultureInfo.InvariantCulture),
             accountEmail = account ?? binding.AccountEmail,
-            tenantId = tenant ?? binding.TenantId,
-            authority = $"https://login.microsoftonline.com/{tenant ?? binding.TenantId:D}",
+            tenantId = tenant ?? binding.TenantSelector,
+            authority = $"https://login.microsoftonline.com/{tenant ?? binding.TenantSelector}",
             scopes = ReportedScopes,
             mechanism = "wam",
             interaction,

@@ -183,8 +183,8 @@ public sealed class NpmRunScenarios(TestContext testContext)
                 Assert.AreEqual(@"C:\Entra\azureauth-unofficial.exe", executable);
                 Assert.AreEqual(SecondAccount, identity.AccountEmail);
                 Assert.AreEqual(
-                    Guid.Parse("33333333-4444-5555-6666-777777777777"),
-                    identity.TenantId
+                    "33333333-4444-5555-6666-777777777777",
+                    identity.TenantSelector
                 );
                 Assert.AreEqual(@"C:\Profiles\second.json", identity.ProfilePath);
                 Assert.AreEqual(allowInteraction, interaction);

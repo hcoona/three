@@ -15,7 +15,10 @@ try
     var request = new ResultExpectation
     {
         Email = args[2],
-        ExactResultTenant = args[3] == "common" ? null : Guid.ParseExact(args[3], "D"),
+        ExactResultTenant = args[3] is "common" or "organizations"
+            ? null
+            : Guid.ParseExact(args[3], "D"),
+        OrganizationsOnly = args[3] == "organizations",
         InteractionAllowed = args[4] switch
         {
             "non-interactive-only" => false,

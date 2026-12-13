@@ -15,7 +15,8 @@ public sealed class ResultValidationScenarios
     private static ResultExpectation Expected(
         Outcome outcome = Outcome.Success,
         string[]? scopes = null,
-        bool association = false
+        bool association = false,
+        bool organizationsOnly = false
     ) =>
         new()
         {
@@ -24,6 +25,7 @@ public sealed class ResultValidationScenarios
             ExpectedOutcome = outcome,
             ExpectedRoute = outcome == Outcome.Success ? Route.Silent : Route.None,
             DefaultAssociationIndependentlyAccepted = association,
+            OrganizationsOnly = organizationsOnly,
         };
 
     private static byte[] Success(
@@ -62,6 +64,23 @@ public sealed class ResultValidationScenarios
         string safe = JsonSerializer.Serialize(result);
         Assert.IsFalse(safe.Contains(Email, StringComparison.Ordinal));
         Assert.IsFalse(safe.Contains("SYNTHETIC_TOKEN", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public void OrganizationsRequiresAnOrganizationalResultTenant()
+    {
+        var request = Expected(organizationsOnly: true);
+        Assert.IsTrue(ProtocolResult.Validate(Success(), 0, request, Received).Passed);
+        var personal = Encoding.UTF8.GetBytes(
+            Encoding.UTF8.GetString(Success()).Replace(
+                "11111111-2222-4333-8444-555555555555",
+                "9188040d-6c67-4c5b-b112-36a304b66dad"
+            )
+        );
+        Assert.IsTrue(ProtocolResult.Validate(personal, 0, Expected(), Received).Passed);
+        Assert.ThrowsExactly<InvalidResultException>(() =>
+            ProtocolResult.Validate(personal, 0, request, Received)
+        );
     }
 
     [TestMethod]

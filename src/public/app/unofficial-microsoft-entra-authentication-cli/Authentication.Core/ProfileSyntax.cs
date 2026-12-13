@@ -150,7 +150,7 @@ public static class ProfileSyntax
             return true;
         }
 
-        if (selector == "common")
+        if (selector is "common" or "organizations")
         {
             return profile.FixedTenant is null;
         }

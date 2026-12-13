@@ -403,7 +403,9 @@ public sealed class RequestSyntaxTests
 
     [TestMethod]
     [DataRow("COMMON")]
-    [DataRow("organizations")]
+    [DataRow("Organizations")]
+    [DataRow("organizations/")]
+    [DataRow("consumers")]
     [DataRow("not-a-guid")]
     [DataRow("{11111111-2222-3333-4444-555555555555}")]
     public void InvalidTenantSelectorCannotEnterTheRequest(string tenant)

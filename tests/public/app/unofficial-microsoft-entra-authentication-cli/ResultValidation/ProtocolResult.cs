@@ -113,6 +113,10 @@ public static class ProtocolResult
                 );
                 Need(request.ExactResultTenant is null || tenant == request.ExactResultTenant);
                 Need(
+                    !request.OrganizationsOnly
+                        || tenant != new Guid("9188040d-6c67-4c5b-b112-36a304b66dad")
+                );
+                Need(
                     Text(root, "authority")
                         == "https://login.microsoftonline.com/" + tenant.ToString("D")
                 );

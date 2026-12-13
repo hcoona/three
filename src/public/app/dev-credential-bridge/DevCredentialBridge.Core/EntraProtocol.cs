@@ -101,12 +101,11 @@ internal static class EntraProtocol
     private static bool MatchesIdentity(JsonElement result, EntraIdentity identity)
     {
         const string authorityPrefix = "https://login.microsoftonline.com/";
-        string tenant = identity.TenantId.ToString("D");
         string? authority = BridgeConfiguration.ReadString(result, "authority");
         return StringComparer.OrdinalIgnoreCase.Equals(
                 BridgeConfiguration.ReadString(result, "accountEmail"), identity.AccountEmail)
-            && StringComparer.OrdinalIgnoreCase.Equals(
-                BridgeConfiguration.ReadString(result, "tenantId"), tenant)
+            && BridgeConfiguration.ReadString(result, "tenantId") is { } tenant
+            && identity.AcceptsTenant(tenant)
             && authority is not null
             && authority.StartsWith(authorityPrefix, StringComparison.Ordinal)
             && authority.AsSpan(authorityPrefix.Length)

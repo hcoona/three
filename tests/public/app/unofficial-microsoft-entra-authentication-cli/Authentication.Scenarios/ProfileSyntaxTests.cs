@@ -251,8 +251,9 @@ public sealed class ProfileSyntaxTests
     [TestMethod]
     [DataRow(null, null)]
     [DataRow("common", null)]
+    [DataRow("organizations", null)]
     [DataRow(Tenant, Tenant)]
-    public void MultitenantProfilePreservesAnExplicitTenantOtherwiseUsesCommon(
+    public void MultitenantProfilePinsOnlyAnExplicitTenantId(
         string? selector,
         string? expected
     )
@@ -281,6 +282,7 @@ public sealed class ProfileSyntaxTests
 
     [TestMethod]
     [DataRow("common")]
+    [DataRow("organizations")]
     [DataRow("99999999-8888-7777-6666-555555555555")]
     public void ConflictingTenantCannotOverrideAFixedProfile(string selector)
     {
@@ -403,7 +405,7 @@ public sealed class ProfileSyntaxTests
 
     [TestMethod]
     [DataRow("")]
-    [DataRow("organizations")]
+    [DataRow("Organizations")]
     [DataRow("COMMON")]
     [DataRow("{11111111-2222-3333-4444-555555555555}")]
     public void InvalidMultitenantSelectorDoesNotBecomeCommon(string selector)

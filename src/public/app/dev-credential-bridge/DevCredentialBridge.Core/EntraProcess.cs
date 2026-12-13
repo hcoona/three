@@ -104,7 +104,7 @@ internal static class EntraProcess
         foreach (string argument in new string[]
         {
             "authenticate", "--protocol", "1", "--profile", identity.ProfilePath,
-            "--account-email", identity.AccountEmail, "--tenant", identity.TenantId.ToString("D"),
+            "--account-email", identity.AccountEmail, "--tenant", identity.TenantSelector,
             "--scope", EntraProtocol.AzureDevOpsScope, "--interaction",
             allowInteraction ? "interactive-if-needed" : "non-interactive-only",
             "--timeout-seconds",

@@ -6,6 +6,7 @@ public sealed class RequestCoordinator(
     AuthenticationTrace? trace = null
 )
 {
+    private static readonly Guid PersonalTenant = new("9188040d-6c67-4c5b-b112-36a304b66dad");
     private readonly IAuthenticationProvider provider = provider;
     private readonly IRequestHost host = host;
 
@@ -187,6 +188,7 @@ public sealed class RequestCoordinator(
             )
             || candidate.Tenant is null
             || candidate.Tenant == Guid.Empty
+            || (request.OrganizationsOnly && candidate.Tenant == PersonalTenant)
             || (request.ExactTenant is not null && candidate.Tenant != request.ExactTenant)
             || string.IsNullOrEmpty(candidate.TokenType)
             || candidate.ExpiresOn <= host.Clock.GetUtcNow()

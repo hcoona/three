@@ -22,6 +22,58 @@ public sealed class BridgeConfigurationScenarios
     private const string BobTenant = "22222222-3333-4444-5555-666666666666";
 
     [TestMethod]
+    public void FixedTenantRetainsVersionOneGuidNormalization()
+    {
+        const string padded = "  9188040D-6C67-4C5B-B112-36A304B66DAD  ";
+        var config = Config(new Feed(Source, Alice, padded, AliceProfile));
+        var selected = config.SelectNuGetBinding(new Uri(Source), Alice);
+
+        Assert.IsNotNull(selected);
+        Assert.AreEqual("9188040d-6c67-4c5b-b112-36a304b66dad", selected.TenantSelector);
+    }
+
+    [TestMethod]
+    public void AliasBindingsStillRequireOneExactTargetAndAccount()
+    {
+        BridgeConfiguration config = Config(
+            new(Source, Alice, "organizations", AliceProfile),
+            new(Source, Bob, "common", BobProfile)
+        );
+
+        Assert.IsNull(config.SelectNuGetBinding(new Uri(Source), null));
+        Assert.IsNull(config.SelectNuGetBinding(new Uri(ProjectSource), Alice));
+        Assert.IsNull(config.SelectNuGetBinding(new Uri(Source), "other@example.test"));
+        Assert.AreEqual(
+            new EntraIdentity(Alice, "organizations", AliceProfile),
+            config.SelectNuGetBinding(new Uri(Source), Alice)
+        );
+        Assert.AreEqual(
+            new EntraIdentity(Bob, "common", BobProfile),
+            config.SelectNuGetBinding(new Uri(Source), Bob)
+        );
+        Assert.ThrowsExactly<InvalidDataException>(() => Config(
+            new(Source, Bob, "common", BobProfile),
+            new(Source, Bob, "organizations", BobProfile)
+        ));
+    }
+
+    [TestMethod]
+    [DataRow("")]
+    [DataRow("organization")]
+    [DataRow("Organizations")]
+    [DataRow("common ")]
+    [DataRow("consumers")]
+    [DataRow("example.test")]
+    [DataRow("https://login.microsoftonline.com/common")]
+    [DataRow("00000000-0000-0000-0000-000000000000")]
+    public void UnsupportedSelectorsNeverBecomeTenantNeutral(string selector)
+    {
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            Config(new Feed(Source, Alice, selector, AliceProfile))
+        );
+    }
+
+    [TestMethod]
     public void SameFeedNameInAnotherProjectUsesItsOwnBinding()
     {
         BridgeConfiguration configuration = Config(
@@ -31,10 +83,10 @@ public sealed class BridgeConfigurationScenarios
 
         Assert.IsEmpty(configuration.Bindings);
         Assert.AreEqual(
-            new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
+            new EntraIdentity(Alice, AliceTenant, AliceProfile),
             configuration.SelectNuGetBinding(new Uri(Source), null));
         Assert.AreEqual(
-            new EntraIdentity(Bob, Guid.Parse(BobTenant), BobProfile),
+            new EntraIdentity(Bob, BobTenant, BobProfile),
             configuration.SelectNuGetBinding(new Uri(ProjectSource), null));
     }
 
@@ -49,7 +101,7 @@ public sealed class BridgeConfigurationScenarios
 
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(Source), null));
         Assert.AreEqual(
-            new EntraIdentity(Bob, Guid.Parse(BobTenant), BobProfile),
+            new EntraIdentity(Bob, BobTenant, BobProfile),
             configuration.SelectNuGetBinding(new Uri(Source), "BoB@example.test"));
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(Source), "unlisted@example.test"));
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(ProjectSource), Alice));
@@ -71,10 +123,10 @@ public sealed class BridgeConfigurationScenarios
         );
 
         Assert.AreEqual(
-            new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
+            new EntraIdentity(Alice, AliceTenant, AliceProfile),
             configuration.SelectNuGetBinding(new Uri(feed), null));
         Assert.AreEqual(
-            new EntraIdentity(Bob, Guid.Parse(BobTenant), BobProfile),
+            new EntraIdentity(Bob, BobTenant, BobProfile),
             configuration.SelectNuGetBinding(new Uri(release), Bob));
         Assert.IsNull(configuration.SelectNuGetBinding(new Uri(release), Alice));
         Assert.IsNull(configuration.SelectNuGetBinding(
@@ -111,7 +163,7 @@ public sealed class BridgeConfigurationScenarios
         );
 
         Assert.AreEqual(
-            new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
+            new EntraIdentity(Alice, AliceTenant, AliceProfile),
             configuration.SelectNuGetBinding(new Uri(escapedSource), null));
     }
 
@@ -130,10 +182,10 @@ public sealed class BridgeConfigurationScenarios
         );
 
         Assert.AreEqual(
-            new EntraIdentity(Alice, Guid.Parse(AliceTenant), AliceProfile),
+            new EntraIdentity(Alice, AliceTenant, AliceProfile),
             configuration.SelectNuGetBinding(new Uri(literal), null));
         Assert.AreEqual(
-            new EntraIdentity(Bob, Guid.Parse(BobTenant), BobProfile),
+            new EntraIdentity(Bob, BobTenant, BobProfile),
             configuration.SelectNuGetBinding(new Uri(escaped), null));
     }
 

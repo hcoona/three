@@ -4,6 +4,8 @@
 
 ### Added
 
+- Azure DevOps bindings accept explicit `common` and `organizations` tenant
+  selectors with an eligible multitenant Entra CLI Profile.
 - Native WSL 2 x64 adapters built from source can call a Windows Entra CLI
   through interop for silent Git, NuGet, Python and npm/pnpm authentication.
 - A versioned Windows x64 ZIP with one public command directory, a private

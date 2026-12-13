@@ -55,7 +55,8 @@ dotnet publish $project -c Release -r win-x64 --self-contained -p:RestoreLockedM
 
 Put the publish directory containing `git-credential-devcred-bridge.exe` on your PATH.
 Create `%LOCALAPPDATA%\DevCredentialBridge\config.json` with your own installation
-paths, organization, account email, and exact resource tenant ID. A separate
+paths, organization, account email, and [tenant selector](windows-bundle.md#tenant-selection).
+A separate
 file can be selected with `--config <absolute-path>` when configuring the helper.
 
 ```json

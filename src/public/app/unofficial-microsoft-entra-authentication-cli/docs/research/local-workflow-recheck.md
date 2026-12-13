@@ -91,3 +91,27 @@ additional Linux broker route with different dependencies and state ownership.
 The [request-lifetime models](../architecture/models/README.md) cover that
 existing Windows slice at the process boundary. New mechanism, profile, cache,
 interaction, and release decisions remain subject to their recheck triggers.
+
+## Tenant selectors for existing Windows and WSL callers
+
+On 2026-12-13, [#2443](https://github.com/hcoona/three/issues/2443) prompted a
+source review of account validation and existing WSL callers. For RECHECK-002,
+003 and 005, upstream [#465](https://github.com/AzureAD/microsoft-authentication-cli/issues/465)
+and [#460](https://github.com/AzureAD/microsoft-authentication-cli/issues/460)
+remain open. [#462](https://github.com/AzureAD/microsoft-authentication-cli/pull/462)
+remains merged. Upstream main still resolves to the revision inspected above
+(`00eead2e08afa3df445542ece098fcc7af4373df`). The strict selection and broker
+ownership conclusions stand. [MSAL.NET on WSL](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/desktop-mobile/linux-dotnet-sdk-wsl)
+still describes Linux broker and unlocked keyring prerequisites. The Bridge
+continues to delegate to the Windows process and stops on failure.
+
+[MSAL audiences](https://learn.microsoft.com/en-us/entra/identity-platform/msal-client-application-configuration)
+distinguish organizational access from the broader `common` audience. The effective
+audience also depends on the registration. The [tenant reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference)
+distinguishes the personal tenant from organizational tenants, including guest
+contexts. For RECHECK-007, [Azure DevOps guidance](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/entra-oauth)
+still warns that generic Entra applications lack native MSA support for this
+resource. Keep the existing externally owned Profile gate and the limited
+[legacy routing evidence](../architecture/client-application-identity.md#provider-mapping).
+No registration or Profile distribution decision changes. Synthetic routing
+checks supply no new evidence of live sign-in, consent or service access.

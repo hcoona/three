@@ -40,7 +40,8 @@ profile in the existing version 1 Windows drive-path syntax. For example,
 relative segments. The profile argument passes unchanged to Windows.
 
 Start with the [example configuration](windows-bundle.md#setup). Replace the
-example paths, accounts, tenant UUIDs and sources with your own. Keep each
+example paths, accounts, [tenant selectors](windows-bundle.md#tenant-selection)
+and sources with your own. The verification above used exact UUIDs. Keep each
 operation bound to exactly one identity. A missing Windows session requires
 separate sign-in on the host. Even when a client permits a prompt, the WSL
 route requests silent acquisition only. It never switches providers.

@@ -114,7 +114,8 @@ public sealed class RequestInvocation : IDisposable
                 Request.Scopes,
                 Request.InteractionAllowed,
                 tenant,
-                Request.ForceInteractive
+                Request.ForceInteractive,
+                OrganizationsOnly: Request.Tenant == "organizations"
             );
             token.ThrowIfCancellationRequested();
             IAuthenticationProvider provider;
