@@ -26,26 +26,6 @@ for when a grant is needed and how it ends.
   host-state changes, modifications to the work checkout, release dispatch, or
   live Buddy admission. Retire after the protocol disposition is recorded.
 
-### Run native WSL Dev Credential Bridge with the Windows Entra CLI
-
-- **Work carrier:** [#2320](https://github.com/hcoona/three/issues/2320).
-- **Scope:** Model, implement and validate the native WSL 2 x64 Bridge
-  adapters for Git, NuGet, Python keyring and npm/pnpm with the existing
-  Windows x64 Entra CLI protocol. Include local setup and synthetic tests.
-- **Owner-approved effects:** Under the [WSL verification protocol](../src/public/app/dev-credential-bridge/docs/wsl-verification.md),
-  allow the designated Windows 11 WAM session to issue short-lived credentials
-  silently to those local WSL processes via interop pipes, with ordinary
-  selected-account session updates. Permit read-only access to the two
-  designated Azure Repos origins and, for the work role only, the designated
-  checkout's Azure Artifacts sources and locked package downloads. Trust
-  only the selected local tools and their required child processes.
-- **Exclusions and closure:** Stop on unexpected identity, interaction,
-  destination, exposure or effects. Keep private inputs local, use temporary
-  configuration and caches, and retain sanitized outcomes only. No remote
-  writes, live publishing, persistent setup changes, native Linux provider
-  or release scope change. Retire with implementation and reviewed outcomes
-  or a recorded decision to stop.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),

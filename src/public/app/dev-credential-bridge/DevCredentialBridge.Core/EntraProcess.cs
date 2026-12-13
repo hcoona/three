@@ -20,6 +20,18 @@ internal static class EntraProcess
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsLinux() && BridgeConfiguration.IsWindowsPath(executable))
+        {
+            string? mounted = BridgeRuntime.WslExecutable(executable);
+            if (mounted is null || !BridgeRuntime.IsWindowsExecutable(mounted))
+            {
+                return new("provider_unavailable");
+            }
+
+            executable = mounted;
+            allowInteraction = false;
+        }
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(
             TimeSpan.FromSeconds(RequestTimeoutSeconds(allowInteraction) + OuterMarginSeconds)

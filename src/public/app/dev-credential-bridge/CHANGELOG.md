@@ -4,6 +4,8 @@
 
 ### Added
 
+- Native WSL 2 x64 adapters built from source can call a Windows Entra CLI
+  through interop for silent Git, NuGet, Python and npm/pnpm authentication.
 - A versioned Windows x64 ZIP with one public command directory, a private
   NuGet plugin and keyring helper, and a Python import backend for Twine.
 - Manual installation, upgrade, rollback and removal instructions in the ZIP.

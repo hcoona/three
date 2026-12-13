@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 from unittest.mock import patch
 
@@ -30,7 +31,9 @@ def test_configured_backend_uses_the_native_get_protocol(
     exit_code: int,
 ) -> None:
     """Load the bundled class and accept only a successful helper result."""
-    helper = tmp_path / "keyring.exe"
+    helper = tmp_path / (
+        "keyring" if sys.platform == "linux" else "keyring.exe"
+    )
     monkeypatch.setenv("DEV_CREDENTIAL_BRIDGE_KEYRING_EXE", str(helper))
     backend = load_keyring("dev_credential_bridge_keyring.BridgeKeyring")
     args = [str(helper), "--mode=creds", "--output=json", "get", _SERVICE]

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using DevCredentialBridge;
 
 const string Usage =
@@ -15,9 +14,9 @@ if (NpmRunRequest.Parse(args) is not { } request)
     return 2;
 }
 
-if (!OperatingSystem.IsWindows() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
+if (!BridgeRuntime.IsSupported)
 {
-    Console.Error.WriteLine("Dev Credential Bridge requires a Windows x64 process.");
+    Console.Error.WriteLine(BridgeRuntime.Requirement);
     return 2;
 }
 

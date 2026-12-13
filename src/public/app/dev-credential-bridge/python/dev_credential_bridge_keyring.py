@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 from keyring.backend import KeyringBackend
@@ -32,7 +33,12 @@ class BridgeKeyring(KeyringBackend):
         executable = Path(os.environ.get(_HELPER, ""))
         if (
             not executable.is_absolute()
-            or executable.suffix.lower() != ".exe"
+            or (
+                executable.suffix.lower() != ".exe"
+                and not (
+                    sys.platform == "linux" and executable.name == "keyring"
+                )
+            )
             or username not in (None, _USERNAME)
         ):
             return None
