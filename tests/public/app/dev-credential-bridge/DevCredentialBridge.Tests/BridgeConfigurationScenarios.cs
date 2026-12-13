@@ -22,6 +22,17 @@ public sealed class BridgeConfigurationScenarios
     private const string BobTenant = "22222222-3333-4444-5555-666666666666";
 
     [TestMethod]
+    public void FixedTenantRetainsVersionOneGuidNormalization()
+    {
+        const string padded = "  9188040D-6C67-4C5B-B112-36A304B66DAD  ";
+        var config = Config(new Feed(Source, Alice, padded, AliceProfile));
+        var selected = config.SelectNuGetBinding(new Uri(Source), Alice);
+
+        Assert.IsNotNull(selected);
+        Assert.AreEqual("9188040d-6c67-4c5b-b112-36a304b66dad", selected.TenantSelector);
+    }
+
+    [TestMethod]
     public void AliasBindingsStillRequireOneExactTargetAndAccount()
     {
         BridgeConfiguration config = Config(

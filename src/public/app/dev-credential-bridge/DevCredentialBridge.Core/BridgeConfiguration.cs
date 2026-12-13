@@ -8,14 +8,14 @@ internal sealed record EntraIdentity(string AccountEmail, string TenantSelector,
     private const string PersonalTenant = "9188040d-6c67-4c5b-b112-36a304b66dad";
 
     internal bool AcceptsTenant(string actual) =>
-        IsTenantId(actual) && TenantSelector switch
+        IsCanonicalTenant(actual) && TenantSelector switch
         {
             "common" => true,
             "organizations" => !actual.Equals(PersonalTenant, StringComparison.OrdinalIgnoreCase),
             _ => actual.Equals(TenantSelector, StringComparison.OrdinalIgnoreCase),
         };
 
-    internal static bool IsTenantId(string value) =>
+    private static bool IsCanonicalTenant(string value) =>
         Guid.TryParseExact(value, "D", out Guid tenant)
         && tenant != Guid.Empty
         && value.Equals(tenant.ToString("D"), StringComparison.OrdinalIgnoreCase);
@@ -287,14 +287,24 @@ internal sealed record BridgeConfiguration(
         if (ReadString(entry, "accountEmail") is not { } account
             || !IsEmail(account)
             || ReadString(entry, "tenantId") is not { } tenant
-            || (tenant is not ("common" or "organizations") && !EntraIdentity.IsTenantId(tenant))
             || ReadString(entry, "profile") is not { } profile
             || !IsWindowsPath(profile))
         {
             throw new InvalidDataException();
         }
 
-        return new(account, tenant.ToLowerInvariant(), profile);
+        if (tenant is "common" or "organizations")
+        {
+            return new(account, tenant, profile);
+        }
+
+        // Preserve the original version 1 GUID reader and its canonical argv spelling.
+        if (!Guid.TryParseExact(tenant, "D", out Guid exact) || exact == Guid.Empty)
+        {
+            throw new InvalidDataException();
+        }
+
+        return new(account, exact.ToString("D"), profile);
     }
 
     internal static bool IsOrganization(string value) =>

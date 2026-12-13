@@ -76,6 +76,7 @@ public sealed class EntraProcessPolicyScenarios
     [TestMethod]
     [DataRow("common", Work, Authority + Work, true)]
     [DataRow("common", Personal, Authority + Personal, true)]
+    [DataRow(Personal, Personal, Authority + Personal, true)]
     [DataRow("organizations", Work, Authority + Work, true)]
     [DataRow("organizations", Personal, Authority + Personal, false)]
     [DataRow("organizations", Work, Authority + "organizations", false)]

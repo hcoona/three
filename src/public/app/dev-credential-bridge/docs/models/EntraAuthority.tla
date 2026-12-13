@@ -8,7 +8,7 @@ VARIABLES selector, profile, route, actual, authority, delivered
 vars == <<selector, profile, route, actual, authority, delivered>>
 Tenants == {"fixed", "other", "msa"}
 Init ==
-    /\ selector \in {"fixed", "other", "common", "organizations"}
+    /\ selector \in (Tenants \cup {"common", "organizations"})
     /\ profile \in {"single", "multi", "legacy"}
     /\ route = "none" /\ actual = "none" /\ authority = "none"
     /\ delivered = FALSE
@@ -42,5 +42,5 @@ Bound ==
 Confirmed ==
     delivered => /\ actual \in Tenants /\ authority = actual
                  /\ (selector \in Tenants => selector = actual)
-                 /\ (actual = "msa" => selector = "common")
+                 /\ (selector = "organizations" => actual # "msa")
 =============================================================================
