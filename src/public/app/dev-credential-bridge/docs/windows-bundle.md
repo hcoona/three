@@ -125,8 +125,9 @@ must report that email, a concrete nonzero tenant GUID and exactly
 `https://login.microsoftonline.com/<returned-tenant-guid>`. The Bridge never
 derives a tenant from an organization name or email. Azure DevOps checks access
 to the repository or feed. For guest access or a required directory boundary,
-use the exact resource tenant GUID. Existing real-account Bridge checks used
-fixed GUIDs. The new alias checks use synthetic accounts.
+use the exact resource tenant GUID. In the [native WSL verification](https://github.com/hcoona/three/blob/main/src/public/app/dev-credential-bridge/docs/wsl-verification.md#named-authority-results),
+the selected personal Azure Repos target succeeded with its exact GUID and
+denied the `common` request. Keep the exact GUID for that target.
 
 ### Git
 
