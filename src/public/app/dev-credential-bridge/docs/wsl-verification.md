@@ -1,0 +1,82 @@
+# Native WSL Bridge verification
+
+Use the corresponding [Delivery Wave](../../../../../docs/delivery-wave.md) and
+[experiment policy](../../unofficial-microsoft-entra-authentication-cli/docs/research/experiment-safety.md).
+Bind preflight and execution to the accepted protocol commit. This measures
+existing-state interoperability on one workstation.
+
+## Subjects and trust boundary
+
+- Use the designated x64 WSL 2 distribution and its Windows 11 x64 host.
+  Record kernel, host, client and runtime versions. Use a clean detached
+  checkout of the exact Bridge candidate commit under [#2320](https://github.com/hcoona/three/issues/2320).
+  Pin that revision and record the executable hashes before live use.
+  Build Release with the repository SDK and locked dependencies, using
+  the existing local package cache and repository public sources only.
+  Require credential-free tests of the selected adapters first.
+- Verify the original Windows Entra CLI ZIP, revision, broker versions and
+  bundled Visual Studio legacy WAM profile against the
+  [Windows subject](windows-buddy-account-verification.md#subject-and-environment).
+  Extract the verified ZIP into a fresh user-controlled host directory.
+  Use only the existing work and personal selectors, their confirmed
+  resource tenant UUIDs, public login.microsoftonline.com tenant authorities,
+  native WAM (including login.live.com for the personal account), and
+  Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`.
+  Keep existing signed-in accounts and broker state. Allow normal silent
+  session updates. No UI, sign-in assistance, cache inspection or reset.
+- Only the native WSL adapters consume Windows Protocol 1 over redirected
+  interop pipes. Require silent mode, telemetry off, a complete validated
+  response and successful exit. Deliver credentials only through the
+  selected tool protocol, or scoped environment keys for trusted npm/pnpm
+  children. Trust the local user and both operating systems. Suppress
+  tracing, dumps, diagnostic logs and other authentication mechanisms.
+  Never record protocol traffic, credentials or raw client output.
+
+## Read checks
+
+Use fresh, isolated processes outside the checkouts, with private temporary
+settings, home and caches. Disable prompts and inherited sources, helpers,
+auth headers, proxies with credentials, rewrites, fallback and auditing.
+Check exact HTTPS destinations before use. Read only the designated origins,
+feed settings, package and lock metadata and local account inputs. Never
+run checkout scripts. Record sanitized invocation markers without reading
+credential streams. Keep client output in memory for fixed outcome checks.
+
+1. For each owner-designated checkout use the confirmed origin, first with
+   no helper (expect denied access), then with only the native Bridge
+   helper (expect successful `git ls-remote` and a helper get). Use both
+   explicit bindings and check reselection in fresh processes.
+2. Use only the work checkout's Azure Artifacts feeds, including their
+   equivalent organization-specific addresses and trusted service-advertised
+   package resources. Select one exact locked artifact per ecosystem,
+   with its recorded digest. Use one source per fresh client. Exercise an
+   isolated NuGet restore of a dependency-free package, pip and uv wheel
+   reads without dependencies, and npm and pnpm tarball reads with scripts
+   disabled. Disable unrelated lookups, shared caches and public fallback.
+   Allow only required read requests to those feeds and their HTTPS package
+   delivery endpoints. Require a successful authenticated adapter call,
+   successful client completion and matching artifact integrity. Report
+   missing inputs or inconclusive checks separately. Use only synthetic
+   credentials and loopback receivers for upload or publish tests.
+
+## Termination and evidence
+
+Use a separate sequential local ledger for this new WSL consumer experiment.
+The earlier Windows-only campaign stays closed with all eight Git starts
+consumed. Record each start including negative controls, failures and
+interruptions before launch. Allow up to six starts per role for Git and
+six per package client under the Entra experiment policy. Bound each to
+three minutes and cumulative live execution to 60 minutes. Check prior
+consumption before retrying. Stop an attempt on timeout or cancellation,
+close owned pipes and terminate the owned process group. Check owned
+Windows CLI exit separately within 45 seconds. Never terminate WAM.
+Stop all work on unexpected identity, prompt, destination, exposure,
+effects, unknown capacity or uncertain process or file ownership.
+
+Remove only owned transient files, settings, downloaded artifacts and
+caches after exit. Retain normal WAM updates. Keep local and public evidence
+to subject and protocol identities, sanitized environment, role, operation,
+interaction, exit and integrity observations, timing, consumption, cleanup
+and limitations. Exclude account, tenant, host, path, package, feed and
+repository identifiers and private content. Review results independently
+before claiming success. This does not qualify a release or cold sign-in.
