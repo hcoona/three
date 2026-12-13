@@ -114,3 +114,79 @@ interaction, exit and integrity observations, timing, consumption, cleanup
 and limitations. Exclude account, tenant, host, path, package, feed and
 repository identifiers and private content. Review results independently
 before claiming success. This does not qualify a release or cold sign-in.
+
+## Named-authority verification
+
+This follow-up checks the two named selectors implemented in
+[#2448](https://github.com/hcoona/three/pull/2448). The earlier sections pin
+a different subject and describe a closed campaign. For this follow-up,
+apply their isolation, approved destinations, package integrity, disclosure,
+cancellation and cleanup rules with the subject and limits below.
+The [December 13 source recheck](../../unofficial-microsoft-entra-authentication-cli/docs/research/local-workflow-recheck.md#tenant-selectors-for-existing-windows-and-wsl-callers)
+covers the same host delegation and Profile. No Linux broker or new
+registration is selected.
+
+### Named-authority subjects
+
+- Build the four native WSL adapters in Release from the clean detached
+  [implementation merge](https://github.com/hcoona/three/commit/a19cadcf2b0dff558f6e4e48c36dd79357c6f91e)
+  with SDK 11.0.101 and committed locks against the existing public package
+  cache. Use the previously declared client versions for each applicable
+  check. A missing tool or dependency stops the affected check.
+- Use the Windows Entra CLI package from
+  [the reviewed Windows preparation job](https://github.com/hcoona/three/actions/runs/49057841004/job/150904048362)
+  at PR head `dfcb0cedc8f79b01e2556098e42acfab13130723`, whose source tree
+  equals the implementation merge. Use its matching receipt and digest,
+  bundled broker and Visual Studio legacy WAM Profile. Extract to a fresh
+  local temporary directory. Record package, provider, Profile and broker
+  digests and actual dependency versions. Do not use an ambient install.
+- Before any credentialed preflight, retain and independently review a
+  sanitized SHA-256 manifest with the accepted protocol commit, both exact
+  source revisions, package provenance, SDK, lock identities, client
+  versions and executable and managed application hashes. Verify the
+  inputs against it before execution and record its digest with the
+  results. Use the same designated WSL distribution and Windows desktop
+  as the fixed-GUID campaign. Retain no broker contents.
+
+### Named-authority checks
+
+Use the previously designated targets, isolated processes and explicit
+full-email bindings. Call only the four native adapters with Windows WAM
+in silent-only mode. Use the Azure DevOps default scope and permitted
+Public Cloud and personal account authorities from the prior protocol.
+Keep tokens inside the application paths. No separate raw token probe.
+
+1. For each designated Git origin run an anonymous control followed by
+   the work role's `organizations` and `common` reads or the personal
+   role's `common` read. Use `git ls-remote` for the same ref of each
+   origin. Require a helper invocation, the expected sanitized outcome
+   and no prompt, then repeat from a fresh process if needed to resolve
+   an inconclusive observation. A fixed-GUID read may diagnose an alias
+   failure within the same role and scope if the owner-provided tenant
+   is already available. Report it separately.
+2. For each package adapter, use the work role and `organizations`
+   against one previously authorized locked artifact per ecosystem.
+   Apply the prior read checks, including separate pip and uv and npm
+   and pnpm fresh processes. Check `common` with the same NuGet artifact
+   as a second representative package read. Compare all successful
+   downloads with the recorded lock integrity.
+3. Use existing credential-free evidence for the consumer-tenant
+   rejection under `organizations`. Do not try the personal session
+   with that selector. Record actual routing results per case, including
+   unavailable silent sessions, without inferring a tenant from Git
+   or package success.
+
+### Named-authority limits and disposition
+
+Use a new sequential local ledger for this campaign. Do not reopen or
+reset either prior fixed-GUID campaign. Allow six Git starts per role,
+four NuGet starts, and three for each of pip, uv, npm and pnpm, including
+any controls, failed starts and retries. Allow three minutes per start
+and 60 cumulative minutes. Check capacity and append the start before
+invocation. Keep the prior 45-second Windows child verification and
+stop conditions. A denied or interaction-required selected-account
+result ends that case, except for the allowed fixed-GUID control.
+Remove owned temporary data. Have the sanitized results independently
+reviewed and retire the corresponding Wave entry when the result or
+stop disposition is accepted. Existing-state observations do not qualify
+cold sign-in, first-run consent or publication.
