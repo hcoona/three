@@ -5,14 +5,32 @@ Use the corresponding [Delivery Wave](../../../../../docs/delivery-wave.md) and
 Bind preflight and execution to the accepted protocol commit. This measures
 existing-state interoperability on one workstation.
 
+## Interop source check
+
+On 2026-12-13 both WSL triggers in the [recheck registry](../../unofficial-microsoft-entra-authentication-cli/docs/research/rechecks.yaml)
+fired. The [previous WSL review](../../unofficial-microsoft-entra-authentication-cli/docs/research/local-workflow-recheck.md#wsl-broker-ownership)
+still applies. For RECHECK-003, [AzureAuth #460](https://github.com/AzureAD/microsoft-authentication-cli/issues/460)
+remained open, last updated 2026-05-13. Windows delegation and its proposed
+fallback are not an upstream guarantee. For RECHECK-005, [#462](https://github.com/AzureAD/microsoft-authentication-cli/pull/462)
+was merged at `1129bef7`. Upstream HEAD still matched the reviewed
+`00eead2e` Linux broker detection and fallback. [Microsoft guidance](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/desktop-mobile/linux-dotnet-sdk-wsl)
+still identified revision `5311d7ae`, with a separate Linux broker, unlocked
+libsecret keyring and Linux dependencies. The WAM dialog guidance specifies
+WSL 2.4.13 or later. Here WSL interop launches the Windows CLI directly.
+Windows owns WAM and storage. Unavailable interop or failed acquisition
+ends the request without another mechanism.
+
 ## Subjects and trust boundary
 
 - Use the designated x64 WSL 2 distribution and its Windows 11 x64 host.
   Record kernel, host, client and runtime versions. Use a clean detached
   checkout of the exact Bridge candidate commit under [#2320](https://github.com/hcoona/three/issues/2320).
-  Pin that revision and record the executable hashes before live use.
-  Build Release with the repository SDK and locked dependencies, using
-  the existing local package cache and repository public sources only.
+  Before any credentialed preflight or execution, an independently reviewed
+  amendment to this protocol accepted on `main` must pin the full candidate
+  commit, lockfiles, tool versions and executable hashes. Prepare Release
+  binaries offline from the existing public package cache with locked
+  dependencies and repository SDK. Keep ordinary credential-free builds
+  and tests separate from live use.
   Require credential-free tests of the selected adapters first.
 - Verify the original Windows Entra CLI ZIP, revision, broker versions and
   bundled Visual Studio legacy WAM profile against the
@@ -54,7 +72,13 @@ credential streams. Keep client output in memory for fixed outcome checks.
    reads without dependencies, and npm and pnpm tarball reads with scripts
    disabled. Disable unrelated lookups, shared caches and public fallback.
    Allow only required read requests to those feeds and their HTTPS package
-   delivery endpoints. Require a successful authenticated adapter call,
+   delivery endpoints. Check the configured and service-index origins against
+   the selected Azure Artifacts feed and organization. Restrict authenticated
+   requests to those approved HTTPS origins. Allow cross-origin package
+   redirects only through clients that strip credentials and use anonymous
+   or service-signed URLs. Stop if this cannot be established. Require
+   a denied anonymous control for the same source and artifact or a sanitized
+   positive adapter result marker, a matching adapter invocation,
    successful client completion and matching artifact integrity. Report
    missing inputs or inconclusive checks separately. Use only synthetic
    credentials and loopback receivers for upload or publish tests.
@@ -62,8 +86,8 @@ credential streams. Keep client output in memory for fixed outcome checks.
 ## Termination and evidence
 
 Use a separate sequential local ledger for this new WSL consumer experiment.
-The earlier Windows-only campaign stays closed with all eight Git starts
-consumed. Record each start including negative controls, failures and
+The earlier Windows-only campaign consumed all eight Git starts and
+receives no further attempts here. Record each start including negative controls, failures and
 interruptions before launch. Allow up to six starts per role for Git and
 six per package client under the Entra experiment policy. Bound each to
 three minutes and cumulative live execution to 60 minutes. Check prior
