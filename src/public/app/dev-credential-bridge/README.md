@@ -66,12 +66,12 @@ services have candidate routes through either Entra provider.
 [ACR authentication](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-disable-authentication-as-arm)
 and [Azure Artifacts Cargo authentication](https://learn.microsoft.com/en-us/azure/devops/artifacts/troubleshooting#troubleshoot-cargo).
 
-| Platform            | Runtime environments                 | Delivery status                                                                              |
-| ------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
-| Windows 11 x64      | Native desktop                       | Phase 1 complete. Selected private Git, NuGet, pip and npm reads passed on the Windows host. |
-| Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                   |
-| WSL 2 x64           | Desktop and headless Linux workflows | [Native adapters with Windows Entra CLI](docs/wsl-entra.md) from source, silent only.        |
-| macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                   |
+| Platform            | Runtime environments                 | Delivery status                                                                                         |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Windows 11 x64      | Native desktop                       | Phase 1 complete. Selected private Git, NuGet, pip and npm reads passed on the Windows host.            |
+| Linux x64 and arm64 | Native desktop and headless          | Candidate native payloads.                                                                              |
+| WSL 2 x64           | Desktop and headless Linux workflows | [Buddy bundle installation](docs/wsl-bundle.md) or [build from source](docs/wsl-entra.md), silent only. |
+| macOS x64 and arm64 | Native desktop                       | Candidate native payloads.                                                                              |
 
 The publishing paths, uv and pnpm were exercised with synthetic Windows
 receivers. The journey guides record the operations and credentials observed

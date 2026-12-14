@@ -396,7 +396,10 @@ internal static class ReleaseUnitCatalog
                 build.Qualification is not PortableBundleQualification bundle ||
                 !PortableBundle.Supports(build.EntryPoint, bundle) ||
                 decl.EffectiveChannels is not ["buddy-dry-run"] ||
-                build.Outputs is not [{ Id: "win-x64" }])
+                !(bundle.WslPackagingScript is null
+                    ? build.Outputs is [{ Id: "win-x64" }]
+                    : build.Outputs.Length == 2 && build.Outputs.Select(output => output.Id)
+                        .ToHashSet(StringComparer.Ordinal).SetEquals(["win-x64", "linux-x64"])))
                 throw new InvalidDataException("Unsupported portable bundle.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
                 build.EntryPoint, bundle.AssetPrefix, "", "", decl, Bundle: bundle);

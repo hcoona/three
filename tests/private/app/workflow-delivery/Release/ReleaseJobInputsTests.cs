@@ -426,10 +426,11 @@ public sealed class ReleaseJobInputsTests
 
     [TestMethod]
     [DataRow("qualified")]
+    [DataRow("missing-linux")]
     [DataRow("extra")]
     [DataRow("changed")]
     [DataRow("unchecked")]
-    public void BridgeBuddyDryRunJoinsOnlyTheQualifiedWindowsArchive(string delivery)
+    public void BridgeBuddyDryRunJoinsOnlyTheQualifiedPair(string delivery)
     {
         using var fixture = new Caller("github-release");
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
@@ -444,29 +445,16 @@ public sealed class ReleaseJobInputsTests
         File.WriteAllText(fixture.At("portable-plan/plan.json"),
             JsonSerializer.Serialize(plan, TransferJson.Default.PortableReleasePlan));
 
-        const string part = "portable-parts/win-x64";
-        fixture.Env["PART_WIN_X64"] = "11";
-        Directory.CreateDirectory(fixture.At(part + "/originals"));
-        ReleaseFile output = unit.PortableOutput("win-x64", version);
-        string path = fixture.At(part + "/originals/" + output.Name);
-        File.WriteAllText(path, "original");
-        (long size, string digest) = OwnedFile.Measure(path);
-        ReleaseCheck[] checks = [new("publish", ReleaseCheckStatus.Passed),
-            new("contents", ReleaseCheckStatus.Passed)];
-        if (delivery != "unchecked")
-            checks = [.. checks, new("clean-consumer", ReleaseCheckStatus.Passed)];
-        var producer = new PortableReleasePart(subject, "win-x64",
-            output with { Size = size, Sha256 = digest }, checks);
-        File.WriteAllText(fixture.At(part + "/part.json"),
-            JsonSerializer.Serialize(producer, TransferJson.Default.PortableReleasePart));
+        ReleaseFile windows = StagePart("win-x64", "PART_WIN_X64", "11");
+        ReleaseFile? linux = delivery == "missing-linux"
+            ? null : StagePart("linux-x64", "PART_LINUX_X64", "12");
         string resultPath = fixture.At("prepared/preparation.json");
         if (delivery != "qualified")
         {
-            if (delivery == "extra") fixture.Env["PART_LINUX_X64"] = "12";
-            if (delivery == "changed") File.WriteAllText(path, "modified");
+            if (delivery == "extra") fixture.Env["PART_LINUX_ARM64"] = "13";
             Assert.ThrowsExactly<InvalidDataException>(() => fixture.Run("portable-join"));
             Assert.IsFalse(File.Exists(resultPath));
-            Assert.IsFalse(File.Exists(fixture.At("prepared/" + output.Name)));
+            Assert.IsFalse(File.Exists(fixture.At("prepared/" + windows.Name)));
             return;
         }
 
@@ -474,8 +462,30 @@ public sealed class ReleaseJobInputsTests
         ReleasePreparationResult result = JsonSerializer.Deserialize(File.ReadAllText(resultPath),
             TransferJson.Default.ReleasePreparationResult)!;
         Assert.AreEqual(request, result.Prepared.Subject);
-        Assert.AreEqual(producer.File, Assert.ContainsSingle(result.Prepared.Files));
-        Assert.AreEqual("original", File.ReadAllText(fixture.At("prepared/" + output.Name)));
+        CollectionAssert.AreEquivalent(new[] { windows, linux! }, result.Prepared.Files);
+        foreach (ReleaseFile output in result.Prepared.Files)
+            Assert.AreEqual(output.Output, File.ReadAllText(fixture.At("prepared/" + output.Name)));
+
+        ReleaseFile StagePart(string rid, string variable, string artifact)
+        {
+            string part = "portable-parts/" + rid;
+            fixture.Env[variable] = artifact;
+            Directory.CreateDirectory(fixture.At(part + "/originals"));
+            ReleaseFile output = unit.PortableOutput(rid, version);
+            string path = fixture.At(part + "/originals/" + output.Name);
+            File.WriteAllText(path, rid);
+            (long size, string digest) = OwnedFile.Measure(path);
+            ReleaseCheck[] checks = [.. PortableReleaseJoin.RequiredChecks
+                .Where(check => delivery != "unchecked" || rid == "win-x64" ||
+                    check != "clean-consumer").Select(check => new ReleaseCheck(check,
+                        ReleaseCheckStatus.Passed))];
+            var producer = new PortableReleasePart(subject, rid,
+                output with { Size = size, Sha256 = digest }, checks);
+            File.WriteAllText(fixture.At(part + "/part.json"),
+                JsonSerializer.Serialize(producer, TransferJson.Default.PortableReleasePart));
+            if (delivery == "changed" && rid == "linux-x64") File.WriteAllText(path, "modified!");
+            return producer.File;
+        }
     }
 
     [TestMethod]

@@ -76,8 +76,17 @@ internal static class PortableArchivePreparation
         {
             if (unit.Bundle is { } bundle)
             {
-                await PortableBundle.PublishAsync(bundle, plan, product, stage, originals,
-                    environment, qualification);
+                if (rid == "win-x64")
+                    await PortableBundle.PublishAsync(bundle, plan, product, stage, originals,
+                        environment, qualification);
+                else
+                {
+                    await WslPortableBundle.StageAsync(bundle, plan, product, stage,
+                        environment, qualification);
+                    foreach (string entry in WslPortableBundle.Executables)
+                        RequireExecutable(Path.Combine(stage, entry), rid);
+                    CreateArchive(stage, archive, output.Kind, WslPortableBundle.Executables);
+                }
                 return;
             }
             PortableAssetsQualification recipe = unit.Portable ??
@@ -97,13 +106,13 @@ internal static class PortableArchivePreparation
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 File.Copy(Path.Combine(product, relative), target, overwrite: false);
             }
-            CreateArchive(stage, archive, output.Kind, executable);
+            CreateArchive(stage, archive, output.Kind, [executable]);
         });
         var facts = (Size: 0L, Sha256: "");
         string consumer = Path.Combine(scratch, "consumer");
         await qualification.CheckAsync("contents", async () =>
         {
-            if (unit.Bundle is not null)
+            if (unit.Bundle is not null && rid == "win-x64")
                 PortableBundle.Inspect(archive, stage);
             Directory.CreateDirectory(consumer);
             if (output.Kind == "portable-zip")
@@ -126,8 +135,11 @@ internal static class PortableArchivePreparation
         {
             if (unit.Bundle is not null)
             {
-                await PortableBundle.ConsumeAsync(checkout, product, scratch, consumer,
-                    environment, qualification);
+                if (rid == "win-x64")
+                    await PortableBundle.ConsumeAsync(checkout, product, scratch, consumer,
+                        environment, qualification);
+                else
+                    await WslPortableBundle.ConsumeAsync(scratch, consumer, qualification, token);
                 await OwnedFile.VerifyAsync(archive, facts.Size, facts.Sha256,
                     "Portable original changed after clean consumption.", token);
                 return;
@@ -191,6 +203,8 @@ internal static class PortableArchivePreparation
             return ["global.json", ".config/dotnet-tools.json", unit.Declaration,
                 unit.ProductDirectory + "/version.json", unit.ProductDirectory + "/" +
                 bundle.PackagingScript, unit.ProductDirectory + "/" + PortableBundle.Probe,
+                .. (bundle.WslPackagingScript is { } script
+                    ? new[] { unit.ProductDirectory + "/" + script } : []),
                 .. DotNetReleaseUnits.Entries(unit.Source, unit.Build), .. bundle.RepositoryInputs];
         PortableAssetsQualification recipe = unit.Portable ??
             throw new InvalidDataException("Missing portable archive recipe.");
@@ -238,7 +252,8 @@ internal static class PortableArchivePreparation
         SearchOption.AllDirectories).Select(file => OwnedPath.RelativeWithin(root, file,
             "Portable payload escapes its root.")).Order(StringComparer.Ordinal)];
 
-    private static void CreateArchive(string root, string archive, string kind, string executable)
+    private static void CreateArchive(string root, string archive, string kind,
+        IReadOnlyCollection<string> executables)
     {
         string[] names = RelativeFiles(root);
         OwnedPath.RequireArchiveNames(names);
@@ -269,7 +284,7 @@ internal static class PortableArchivePreparation
                 Mode = UnixFileMode.UserRead | UnixFileMode.UserWrite |
                     UnixFileMode.GroupRead | UnixFileMode.OtherRead,
             };
-            if (name == executable)
+            if (executables.Contains(name, StringComparer.Ordinal))
                 entry.Mode |= UnixFileMode.UserExecute | UnixFileMode.GroupExecute |
                     UnixFileMode.OtherExecute;
             tar.WriteEntry(entry);

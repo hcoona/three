@@ -1555,9 +1555,14 @@ jobs:
         run: |
           foreach ($recipe in 'github-release-native', 'azureauth-release-native', 'bridge-release-native') {
             $dir = Join-Path $env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE $recipe
-            $record = Get-Content -Raw -LiteralPath (Join-Path $dir 'preparation.json') | ConvertFrom-Json
-            if (-not $record.prepared.files) { throw "No prepared originals for $recipe." }
-            foreach ($file in $record.prepared.files) {
+            $files = if ($recipe -eq 'bridge-release-native') {
+              (Get-Content -Raw -LiteralPath (Join-Path $dir 'part.json') | ConvertFrom-Json).file
+            }
+            else {
+              (Get-Content -Raw -LiteralPath (Join-Path $dir 'preparation.json') | ConvertFrom-Json).prepared.files
+            }
+            if (-not $files) { throw "No prepared originals for $recipe." }
+            foreach ($file in $files) {
               $path = Join-Path $dir $file.name
               $item = Get-Item -LiteralPath $path -ErrorAction Stop
               $digest = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
@@ -1796,6 +1801,15 @@ jobs:
             --filter 'TestCategory=BrowserStoreNativePreparation' \
             --report-trx --report-trx-filename preparation.trx \
             --results-directory "$RUNNER_TEMP/native-preparation/browser-store" -- --minimum-expected-tests 1
+      - name: Execute Bridge WSL bundle preparation on Linux
+        if: ${{ !cancelled() && needs.scope.outputs.github_release_native_preparation == 'true' }}
+        env:
+          WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE: ${{ runner.temp }}/native-preparation/bridge-wsl
+        run: |
+          dotnet test --project tests/private/app/workflow-delivery/WorkflowDelivery.Tests.csproj \
+            -property:RestoreLockedMode=true --filter 'TestCategory=BridgeWslNativePreparation' \
+            --report-trx --report-trx-filename preparation.trx \
+            --results-directory "$WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE" -- --minimum-expected-tests 1
       - name: Name skipped tests
         if: always() && steps.plan.outcome == 'success'
         shell: pwsh
