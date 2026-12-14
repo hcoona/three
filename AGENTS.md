@@ -32,7 +32,8 @@ to the workstream before relying on standing authority. Find owning records via
 [namespaces](docs/governance/record-system.md#project-namespaces).
 
 Invoke [engineering guidance](.github/skills/engineering-guidance/SKILL.md)
-before architecture, abstraction, dependency, security/recovery or test/evidence
+before [behavior changes](docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes)
+or architecture, abstraction, dependency, security/recovery or test/evidence
 strategy decisions. For governance, grant, contract or evidence changes, use
 [review applicability](docs/governance/record-system.md#independent-review-applicability)
 to route independent [record-system](.github/skills/record-system-review/SKILL.md)

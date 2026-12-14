@@ -11,6 +11,7 @@ as accepted on `main` and check the [Wave](docs/delivery-wave.md) for bounds
 applicable to your workstream. Use the ordinary route when standing authority
 covers the action. Apply [shared engineering principles](docs/engineering/engineering-principles.md)
 with the owning project's records for design, security, and test decisions.
+For behavior changes, start with the [default workflow](docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes).
 
 ## Local Checks
 

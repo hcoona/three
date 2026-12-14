@@ -8,7 +8,9 @@
 
 <!-- Identify the applicable standing authority or Delivery Wave entry,
 governing records/Issues, and any external/risk effects or copied-source
-provenance when present. Omit inapplicable items rather than filling None. -->
+provenance when present. Show any proposed change to accepted commitments
+or verification obligations separately from candidate results, with the
+baseline and owner disposition. Omit inapplicable items rather than filling None. -->
 
 ## Validation and Review
 
