@@ -425,18 +425,22 @@ public sealed class ReleaseJobInputsTests
     }
 
     [TestMethod]
-    [DataRow("qualified")]
-    [DataRow("missing-linux")]
-    [DataRow("extra")]
-    [DataRow("changed")]
-    [DataRow("unchecked")]
-    public void BridgeBuddyDryRunJoinsOnlyTheQualifiedPair(string delivery)
+    [DataRow("qualified", true)]
+    [DataRow("qualified", false)]
+    [DataRow("missing-linux", true)]
+    [DataRow("missing-linux", false)]
+    [DataRow("extra", true)]
+    [DataRow("changed", true)]
+    [DataRow("unchecked", true)]
+    public void BridgeBuddyJoinsOnlyTheQualifiedPair(string delivery, bool dryRun)
     {
         using var fixture = new Caller("github-release");
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         fixture.Env["UNIT"] = unit.Id;
+        fixture.Env["DRY_RUN"] = dryRun ? "true" : "false";
+        if (!dryRun) fixture.Env["GITHUB_REF"] = "refs/heads/main";
         var request = new ReleaseSubject(fixture.Env["GITHUB_SHA"], fixture.Env["GITHUB_REF"],
-            unit.Id, unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
+            unit.Id, unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, dryRun);
         PortableReleaseSubject subject = PortableReleaseSubject.From(request,
             fixture.Env["GITHUB_RUN_ID"], fixture.Env["GITHUB_RUN_ATTEMPT"]);
         const string version = "1.0.0-beta.1";

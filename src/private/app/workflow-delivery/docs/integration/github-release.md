@@ -29,8 +29,9 @@ prerelease. Official remains gated by its product requirements, including
 bring-your-own client registration.
 
 [`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
-uses the [portable bundle recipe](#portable-bundle-preparation) for a
-Windows x64 Buddy dry run only.
+uses the [portable bundle recipe](#portable-bundle-preparation) for paired
+Windows x64 and WSL 2 x64 Buddy archives. Live requests for this bundle select
+`refs/heads/main`.
 
 The caller `workflow-delivery-v3-github-release.yml` takes the unit,
 destination and dry-run mode as dispatch inputs. Its destinations are:
@@ -211,9 +212,13 @@ one native producer per declared RID, archive names, digest-bound Release
 body and complete original join described above. The bundle producer owns
 different publish and clean-consumer checks. The current `dev-credential-bridge-v1`
 declaration requires a Windows `win-x64` ZIP and a WSL 2 `linux-x64` tarball
-with the same version and revision. Only `buddy-dry-run` is admitted.
-Recovery from a prior Release artifact
-remains exclusive to the NativeAOT recipe.
+with the same version and revision. The pair uses the Buddy channel and its
+existing protected publish Environment. Earlier Windows-only bundle
+declarations retain dry-run admission. Recovery from a prior Release artifact
+remains exclusive to the NativeAOT recipe. The
+[Windows Git qualification protocol](../../../../../public/app/dev-credential-bridge/docs/buddy-release-account-verification.md)
+binds acceptance to the retained originals while the first live Buddy run
+waits for Environment approval.
 
 The declaration names the first project, three additional projects relative
 to the product, its Windows and WSL packaging scripts and explicit

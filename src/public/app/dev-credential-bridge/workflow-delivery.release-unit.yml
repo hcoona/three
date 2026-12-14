@@ -1,6 +1,6 @@
 schema: workflow-delivery/v3/release-unit
 release-unit: dev-credential-bridge
-channels: [buddy-dry-run]
+channels: [buddy]
 builds:
   - id: bundle
     definition: dotnet/github-release-portable-bundle-v1
