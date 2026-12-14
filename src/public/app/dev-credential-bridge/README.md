@@ -91,10 +91,11 @@ The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
-The [Windows x64 bundle](docs/windows-bundle.md) is available for local builds
-and Buddy dry-run qualification. The [changelog](CHANGELOG.md) describes the
-transition from the internal layout. The bundle contains the
-native adapters for these Unofficial Entra CLI journeys.
+The [first Buddy release](https://github.com/hcoona/three/releases/tag/buddy/dev-credential-bridge/v1.0.0-beta.265)
+provides a [Windows x64 ZIP](docs/windows-bundle.md) and a
+[WSL 2 x64 tarball](docs/wsl-bundle.md). The [changelog](CHANGELOG.md)
+describes the transition from the internal layout. The Windows bundle
+contains the native adapters for these Unofficial Entra CLI journeys.
 
 - [Git HTTPS to Azure Repos](docs/git-entra-windows.md)
 - [NuGet source authentication](docs/nuget-entra-windows.md)
