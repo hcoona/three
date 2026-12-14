@@ -1,0 +1,11 @@
+<Project Sdk="MSTest.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\private\app\engineering-harness\EngineeringHarness.csproj" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <WorkflowDeliveryTestOnLinux>true</WorkflowDeliveryTestOnLinux>
+  </PropertyGroup>
+</Project>

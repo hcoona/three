@@ -1,0 +1,298 @@
+using System.ComponentModel;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+[assembly: Parallelize(Workers = 2, Scope = ExecutionScope.MethodLevel)]
+
+namespace EngineeringHarness.Tests;
+
+[TestClass]
+public sealed class EngineeringHarnessTests : IDisposable
+{
+    private const string Ring = "src/public/lib/CircularList/";
+    private const string Source = Ring + "CircularList.cs";
+    private const string Contract = Ring + "README.md";
+    private const string Model = Ring + "docs/models/CircularList";
+    private const string RingTests = "tests/public/lib/CircularList.UnitTest/";
+    private const string Witness = RingTests + "TestCircularList.cs";
+    private const string Archived = "FormerCallback.cs";
+    private const string Replay = "src/private/app/lite-agensh/verification/workspace/verify.sh";
+    private const string Oracle = "src/public/lib/nbgv-python/tests/projection_oracle.py";
+    private const string OracleTest = Oracle + "::test_default_projection_agrees_with_tlc";
+    private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("harness-tests-");
+
+    [TestMethod]
+    public void ContextLinksPilotCodeAndRequirementToGoverningEvidence()
+    {
+        var recovery = Lookup("LA-REQ-011");
+        Assert.AreEqual("recovery", recovery.Id);
+        Assert.Contains(new Input("contract", "src/private/app/lite-agensh/docs/requirements.md" +
+            "#la-req-011-two-phase-cross-store-cas-and-emergent-peer-integration"),
+            recovery.Inputs);
+        Assert.Contains(new Input("model", "src/private/app/lite-agensh/specs/WorkspaceTrace.tla"),
+            recovery.Inputs);
+        Assert.Contains(Replay, Assert.ContainsSingle(recovery.Checks));
+
+        var overflow = Lookup(Source);
+        Assert.AreEqual("overflow", overflow.Id);
+        Assert.Contains(new Input("contract", Contract + "#main-api"), overflow.Inputs);
+        Assert.Contains(new Input("model", Model + ".tla"), overflow.Inputs);
+        Assert.Contains(new Input("implementation", Source), overflow.Inputs);
+        Assert.Contains(new Input("evidence", Witness), overflow.Inputs);
+
+        var projection = Lookup("projection");
+        Assert.AreEqual("projection", projection.Id);
+        Assert.Contains(new Input("model",
+            "src/public/lib/nbgv-python/docs/design/models/VersionProjectionV3.tla"),
+            projection.Inputs);
+        Assert.Contains(new Input("evidence", Oracle), projection.Inputs);
+        Assert.Contains(OracleTest, Assert.ContainsSingle(projection.Checks));
+    }
+
+    [TestMethod]
+    public void UnmappedSelectorsAndMissingArgumentsCannotStartChecks()
+    {
+        foreach (var verb in new[] { "context", "verify" })
+        {
+            var result = Run([verb, Ring + "Unmapped.cs"]);
+            Assert.AreEqual(2, result.Exit);
+            Assert.IsEmpty(result.Output);
+            Assert.IsNotEmpty(result.Error);
+        }
+
+        Assert.AreEqual(2, Run(["verify"]).Exit);
+        Assert.AreEqual(2, Run(["impact", " "]).Exit);
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ImpactSeparatesWeakenedContractAndMovedEvidenceFromCode()
+    {
+        using var git = new IsolatedGit(root.FullName);
+        Seed(git);
+        var accepted = git.Run("rev-parse", "HEAD");
+        git.Run("branch", "accepted");
+        git.Run("mv", "--", Witness, Archived);
+        git.Run("commit", "-qm", "Move the callback witness");
+
+        Write(Contract, "May notify before overwrite.\n");
+        Write(Source, "Notify(); Overwrite();\n");
+        Write(Model + ".cfg");
+        Write("eng/scripts/tla.py");
+        Write("notes/new risk.md");
+        Write(".git/info/exclude", "notes/generated.md\n");
+        Write("notes/generated.md");
+
+        var result = Run(["impact", "accepted"]);
+        Assert.AreEqual(0, result.Exit, result.Error);
+        var report = JsonElement.Parse(result.Output);
+        Assert.AreEqual(accepted, report.GetProperty("baseline").GetString());
+        Change[] Group(string name) =>
+            report.GetProperty(name).Deserialize<Change[]>(JsonSerializerOptions.Web)!;
+
+        CollectionAssert.AreEquivalent(new[]
+        {
+            new Change("M", Contract, "overflow", "contract"),
+            new Change("D", Witness, "overflow", "evidence"),
+            new Change("?", Model + ".cfg", "overflow", "model"),
+            new Change("?", "eng/scripts/tla.py", null, "control"),
+        }, Group("review"));
+        Assert.AreEqual(new Change("M", Source, "overflow", "implementation"),
+            Assert.ContainsSingle(Group("implementation")));
+        CollectionAssert.AreEquivalent(new[]
+        {
+            new Change("A", Archived, null, "unmapped"),
+            new Change("?", "notes/new risk.md", null, "unmapped"),
+        }, Group("unmapped"));
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
+    public void ImpactNeverSubstitutesHeadForAnUnavailableRef()
+    {
+        using var git = new IsolatedGit(root.FullName);
+        Seed(git);
+        var result = Run(["impact", "unavailable"]);
+        Assert.AreEqual(1, result.Exit);
+        Assert.IsEmpty(result.Output);
+        Assert.IsNotEmpty(result.Error);
+    }
+
+    [TestMethod]
+    public void VerifyOverflowRunsOnlyTheModelAndFocusedCallback()
+    {
+        SupplyInputs("overflow");
+        var commands = Verify(Source);
+        Assert.AreSequenceEqual(["python", "dotnet"], commands.Select(c => c[0]));
+        Assert.Contains("tlc", commands[0]);
+        Assert.Contains(Model + ".cfg", commands[0]);
+        Assert.Contains(Model + ".tla", commands[0]);
+        Assert.Contains("test", commands[1]);
+        var options = commands[1].Zip(commands[1].Skip(1)).ToArray();
+        Assert.Contains(("--project", RingTests + "CircularList.UnitTest.csproj"), options);
+        Assert.Contains(("--filter",
+            "Name=Add_WhenOnOverflowMutatesOrThrows_CommitsTriggerStateBeforeCallback"), options);
+        Assert.Contains(("--minimum-expected-tests", "1"), options);
+    }
+
+    [TestMethod]
+    public void VerifyProjectionExplicitlySelectsTheOracle()
+    {
+        SupplyInputs("projection");
+        var command = Assert.ContainsSingle(Verify("projection"));
+        Assert.AreEqual("uv", command[0]);
+        Assert.Contains("pytest", command);
+        Assert.Contains(("--package", "nbgv-python"), command.Zip(command.Skip(1)));
+        Assert.Contains(OracleTest, command);
+    }
+
+    [TestMethod]
+    public void VerifyCannotPassWhenTheRunnerIsUnavailable()
+    {
+        SupplyInputs("projection");
+        var result = Run(["verify", Oracle], _ => throw new Win32Exception("uv unavailable"));
+        Assert.AreEqual(1, result.Exit);
+        Assert.IsEmpty(result.Output);
+        Assert.Contains("uv unavailable", result.Error);
+    }
+
+    [TestMethod]
+    public void VerifyRequiresEvidenceBeforeStartingChecks()
+    {
+        SupplyInputs("overflow", omit: Witness);
+        var result = Run(["verify", Contract]);
+        Assert.AreEqual(1, result.Exit);
+        Assert.Contains(Witness, result.Error);
+    }
+
+    [TestMethod]
+    public void VerifyStopsAtTheFirstFailedCheck()
+    {
+        SupplyInputs("overflow");
+        var result = Run(["verify", "overflow"], command =>
+        {
+            Assert.Contains(Model + ".tla", command);
+            return 12;
+        });
+        Assert.AreEqual(1, result.Exit);
+        Assert.Contains("12", result.Error);
+    }
+
+    [TestMethod]
+    public void VerifyRecoveryRequiresAllAdoptedCasesToPass()
+    {
+        SupplyInputs("recovery");
+        Write(Journeys.Preset, """
+            {"checks":[{"key":{"check":"WorkspaceTraceReplay"},
+              "operation":{"expectedCases":["normal","missing_guard"]}}]}
+            """);
+        if (!OperatingSystem.IsLinux())
+        {
+            var unavailable = Run(["verify", "LA-REQ-011"]);
+            Assert.AreEqual(1, unavailable.Exit);
+            Assert.IsNotEmpty(unavailable.Error);
+            return;
+        }
+
+        const string normal = """{"id":"normal","status":"passed"}""";
+        const string guard = """{"id":"missing_guard","status":"passed"}""";
+        const string failed = """{"id":"missing_guard","status":"failed"}""";
+        Check($"[{guard},{normal}]", 0);
+        Check($"[{normal}]", 1);
+        Check($"[{normal},{normal}]", 1);
+        Check($"[{normal},{failed}]", 1);
+
+        void Check(string report, int expectedExit)
+        {
+            string? traces = null;
+            var result = Run(["verify", "LA-REQ-011"], command =>
+            {
+                Assert.AreEqual("bash", command[0]);
+                Assert.Contains(Replay, command);
+                traces = command[^1];
+                Assert.IsTrue(Path.IsPathFullyQualified(traces));
+                File.WriteAllText(Path.Combine(traces, "verification-cases.json"), report);
+                return 0;
+            });
+            Assert.AreEqual(expectedExit, result.Exit, result.Error);
+            Assert.IsFalse(Directory.Exists(traces));
+        }
+    }
+
+    private Journey Lookup(string selector)
+    {
+        var result = Run(["context", selector]);
+        Assert.AreEqual(0, result.Exit, result.Error);
+        var json = JsonElement.Parse(result.Output);
+        Assert.Contains("docs/engineering/engineering-principles.md",
+            json.GetProperty("shared").EnumerateArray().Select(path => path.GetString()));
+        var journey = json.GetProperty("journey").Deserialize<Journey>(JsonSerializerOptions.Web)!;
+        Assert.IsNotEmpty(journey.Question);
+        Assert.IsNotEmpty(journey.Limit);
+        return journey;
+    }
+
+    private void Seed(IsolatedGit git)
+    {
+        git.Run("init", "--quiet", "--template=", "--initial-branch=candidate");
+        Write(Contract, "Overwrite before notifying.\n");
+        Write(Source, "Overwrite(); Notify();\n");
+        Write(Witness, "The callback observes [20, 30].\n");
+        git.Run("add", "--", Contract, Source, Witness);
+        git.Run("commit", "-qm", "Accepted overflow behavior");
+    }
+
+    private void SupplyInputs(string selector, string? omit = null)
+    {
+        foreach (var input in Lookup(selector).Inputs)
+        {
+            var file = input.Path.Split('#')[0];
+            if (file != omit)
+                Write(file);
+        }
+    }
+
+    private void Write(string relative, string text = "")
+    {
+        var file = Path.Combine(root.FullName, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
+    }
+
+    private List<string[]> Verify(string selector)
+    {
+        var checks = new List<string[]>();
+        var result = Run(["verify", selector], command =>
+        {
+            checks.Add(command);
+            return 0;
+        });
+        Assert.AreEqual(0, result.Exit, result.Error);
+        Assert.IsEmpty(result.Output);
+        return checks;
+    }
+
+    private (int Exit, string Output, string Error) Run(
+        string[] args, Func<string[], int>? execute = null)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var exit = Program.Run(args, root.FullName, output, error, command =>
+        {
+            if (execute is null)
+                Assert.Fail($"Unexpected check: {string.Join(' ', command)}");
+            return execute(command);
+        });
+        return (exit, output.ToString(), error.ToString());
+    }
+
+    public void Dispose()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories))
+                file.IsReadOnly = false;
+        }
+        root.Delete(recursive: true);
+    }
+}
