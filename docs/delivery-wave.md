@@ -89,26 +89,24 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
-### Prepare the WSL 2 x64 Bridge Buddy bundle
+### Qualify the first paired Bridge Buddy candidate with real accounts
 
 - **Work carrier:** [#2349](https://github.com/hcoona/three/issues/2349)
   under [#2344](https://github.com/hcoona/three/issues/2344), with the
-  independently released Windows provider from [#2346](https://github.com/hcoona/three/issues/2346).
-- **Accepted inputs and scope:** Use the [Windows bundle](../src/public/app/dev-credential-bridge/docs/windows-bundle.md),
-  [WSL interop](../src/public/app/dev-credential-bridge/docs/wsl-entra.md)
-  and Workflow Delivery [portable bundle](../src/private/app/workflow-delivery/docs/integration/github-release.md#portable-bundle-preparation)
-  boundaries. Implement a same-version Windows ZIP and WSL 2 x64 Linux
-  tarball for the first paired Buddy delivery. The WSL bundle uses manual
-  user installation with a separately installed .NET 11 runtime and Linux
-  SDK for NuGet. Keep the Windows Entra CLI and operator configuration
-  separate. Extend the bundle recipe and qualify the complete declared
-  output set in Buddy dry-run.
-- **Permitted effects:** Credential-free local and ordinary CI preparation
-  and installation checks with synthetic providers in isolated scratch.
-- **Exclusions and closure:** No real-account use, host credential state
-  changes, or new native Linux provider or architecture support. Reserve live
-  Buddy admission for separate release work after the #2346 provider checks
-  and applicable account qualification. Account qualification needs its own
-  accepted protocol and Wave. Release dispatches require separate owner
-  instructions. Retire this entry when implementation, synthetic qualification
-  and the installation guide are accepted.
+  Windows provider from [#2346](https://github.com/hcoona/three/issues/2346).
+- **Accepted inputs and scope:** The [paired account protocol](../src/public/app/dev-credential-bridge/docs/buddy-release-account-verification.md)
+  pins the Bridge Windows and WSL dry-run originals and the public Windows
+  Entra CLI. Use the previously designated Windows 11 x64 session and its WSL
+  2 x64 distribution to qualify clean installation, account selection and
+  silent reuse for these exact bytes.
+- **Permitted effects:** Use the previously designated work and personal
+  accounts and exact Azure Repos HTTPS origins for Git reads, and the
+  designated work Azure Artifacts feeds for the protocol's package reads.
+  Permit normal selected-account WAM reuse and renewal. If necessary, permit
+  the protocol's single attended native sign-in per role after the owner
+  confirms readiness. The owner alone operates any sign-in or unlock.
+  Use the protocol's bounded sequential ledger and stop and redaction rules.
+- **Exclusions and closure:** No new consent or registration, reset of existing
+  account or broker state, unrelated identities or targets, private remote writes, or publication.
+  Retire on reviewed candidate disposition or owner stop. Live Buddy admission
+  and publication remain separate release work.
