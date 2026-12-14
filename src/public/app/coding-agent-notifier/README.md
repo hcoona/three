@@ -79,7 +79,9 @@ Telegram credentials too.
 
 The former VS Code Copilot Telegram Hook is a separate installation. Remove it
 and install Coding Agent Notifier as a fresh installation; settings and stored
-credentials are not migrated.
+credentials are not migrated. The
+[former 1.0.0 release](https://github.com/hcoona/three/releases/tag/release/vscode-copilot-telegram-hook/v1.0.0)
+remains available for the old installation.
 
 ### VS Code Copilot setup
 
