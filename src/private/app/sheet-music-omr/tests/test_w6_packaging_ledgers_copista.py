@@ -2604,6 +2604,7 @@ def test_musescore_timeout_and_batch_jobs(tmp_path):
         settings=active_ini,
         version_lookup=lambda: "4.7.7",
     )
+    calibration = (ms.version, ms.executable_sha256)
     ms_xml = to_musicxml_text(_score(3))
     ms_prep = packaging._PreparedVariant(  # noqa: SLF001
         {"source_id": "s1"},
@@ -2621,7 +2622,7 @@ def test_musescore_timeout_and_batch_jobs(tmp_path):
         run=timeout_run,
         downloads=downloads,
         musescore=replace(ms, launcher=lambda _c, _t: (1, "failed")),
-        calibrated_identity=None,
+        calibrated_identity=calibration,
         musescore_lock=packaging.threading.Lock(),
         max_pages=4,
     )
@@ -2643,7 +2644,7 @@ def test_musescore_timeout_and_batch_jobs(tmp_path):
         run=timeout_run,
         downloads=downloads,
         musescore=replace(ms, launcher=partial_fail_launcher),
-        calibrated_identity=None,
+        calibrated_identity=calibration,
         musescore_lock=packaging.threading.Lock(),
         max_pages=4,
     )
@@ -2660,7 +2661,7 @@ def test_musescore_timeout_and_batch_jobs(tmp_path):
         run=timeout_run,
         downloads=downloads,
         musescore=replace(ms, launcher=unreaped_launcher),
-        calibrated_identity=None,
+        calibrated_identity=calibration,
         musescore_lock=packaging.threading.Lock(),
         max_pages=4,
     )
@@ -2670,7 +2671,7 @@ def test_musescore_timeout_and_batch_jobs(tmp_path):
         run=timeout_run,
         downloads=downloads,
         musescore=replace(ms, launcher=lambda _c, _t: (0, "")),
-        calibrated_identity=None,
+        calibrated_identity=calibration,
         musescore_lock=packaging.threading.Lock(),
         max_pages=4,
     )

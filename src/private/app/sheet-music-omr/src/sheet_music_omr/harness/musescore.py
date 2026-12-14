@@ -57,7 +57,7 @@ DISPLAY_NAME = "MuseScore Studio 4"
 VERSION = "4.7.6.261022093"
 """The reference MuseScore Studio 4.7.6 build cited in the protocol sources."""
 
-SOURCE_VERIFIED_SERIES = ("4.7.6", "4.7.7")
+SOURCE_VERIFIED_SERIES = ("4.7.6", "4.7.7", "4.7.8")
 """MuseScore Studio 4 release series with source-verified MusicXML defaults."""
 
 STEP_SECONDS = 300.0

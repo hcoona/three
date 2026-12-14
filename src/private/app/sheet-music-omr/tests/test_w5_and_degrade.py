@@ -647,6 +647,44 @@ def test_musescore_four_side_pixel_scale_calibration(tmp_path, monkeypatch):
             )
 
 
+def test_musescore_defaults_cannot_replace_pixel_calibration(
+    tmp_path, monkeypatch
+):
+    """Only a verified build or matching calibration may reach the job."""
+    from sheet_music_omr.synthetic import renderers as rend  # noqa: PLC0415
+
+    version = "4.7.8.261202124"
+    digest = "a" * 64
+    job = Mock(side_effect=StopConditionError("job reached"))
+    monkeypatch.setattr(rend, "_musescore_job", job)
+    monkeypatch.setattr(rend, "annotate", lambda *_: None)
+
+    def attempt(identity, calibration):
+        rend.render_musescore(
+            rend._CALIBRATION_XML,  # noqa: SLF001
+            sample_layout_and_style(1, 2),
+            Mock(version=identity[0], executable_sha256=identity[1]),
+            tmp_path,
+            rend.RenderGateLedger("musescore"),
+            rights_variant="permissive",
+            calibrated_identity=calibration,
+        )
+
+    identity = (version, digest)
+    verified = next(iter(rend.SOURCE_VERIFIED_MUSESCORE_BUILDS))
+    for stale in (None, ("4.7.7", digest), (version, "b" * 64)):
+        with pytest.raises(StopConditionError, match="pixel calibration"):
+            attempt(identity, stale)
+    with pytest.raises(StopConditionError, match="pixel calibration"):
+        attempt((verified[0], digest), None)
+    job.assert_not_called()
+    for build, proof in ((identity, identity), (verified, None)):
+        with pytest.raises(StopConditionError, match="job reached"):
+            attempt(build, proof)
+        job.assert_called_once()
+        job.reset_mock()
+
+
 def test_render_musescore_propagates_ref_defect_and_drops_bad_reexport(
     tmp_path, monkeypatch
 ):
@@ -700,6 +738,7 @@ def test_render_musescore_propagates_ref_defect_and_drops_bad_reexport(
             tmp_path / "both-bad",
             ledger,
             rights_variant="permissive",
+            calibrated_identity=(_Ms.version, _Ms.executable_sha256),
         )
 
     encoded_seen: list[str] = []
@@ -719,6 +758,7 @@ def test_render_musescore_propagates_ref_defect_and_drops_bad_reexport(
         tmp_path / "reexport-bad",
         ledger,
         rights_variant="permissive",
+        calibrated_identity=(_Ms.version, _Ms.executable_sha256),
     )
     assert res.gate.status == "dropped"
 
@@ -732,6 +772,7 @@ def test_render_musescore_propagates_ref_defect_and_drops_bad_reexport(
             tmp_path / "comparator-bad",
             ledger,
             rights_variant="permissive",
+            calibrated_identity=(_Ms.version, _Ms.executable_sha256),
         )
 
 
