@@ -1526,3 +1526,69 @@ fetches or private-input runs.
         before publication. Real-data-adapted weights remain strictly local and
         unpublished; `w9-download-ledger.json` and `w9-pilot-ledger.jsonl` are
         retained permanently alongside W1–W8 ledgers.
+
+## W9c matched data comparisons
+
+For [#2283](https://github.com/hcoona/three/issues/2283), apply the
+[paired qualification protocol](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
+and all W9 development safeguards. The extension permits no pilot,
+`TEST` access, deployment or automatic release. Use the cached local
+`Qwen3.5-2B` and read-only, fold-isolated `TRAIN_DEV`. Retain existing
+baselines unchanged. Keep subsequent owner corrections in a separately
+versioned review queue outside the frozen comparisons.
+
+For these matched synthetic slots only, retain both original W6 masks
+and derive a separate common mask by intersecting enabled categories.
+Apply that same mask to both engines in both arms, including single-engine
+controls, for training and paired synthetic diagnostics. Never enable an
+unsupported category. Exclude pairs containing unsupported marks, missing
+mask keys or inseparable disabled continuations. Preserve required initial
+clefs and the original real-data scoring denominators.
+
+Before fitting, verify the effective loss on each side using the native
+processor, tokenizer and loss path. Match assistant token IDs, supervised
+positions relative to the assistant boundary and the set of allowed logits
+at every such position, including context-dependent subword exclusions.
+Bind both source masks, the derived mask and the measured position and
+vocabulary digests. Test that changing only one allowed continuation
+rejects an otherwise identical pair. Exclude mismatches from both arms
+before freezing the order. Stop on any discrepancy during replay.
+
+1. Before each contrast, freeze the source and work rosters, exclusions,
+   starting checkpoint and its exposure history, code and environment,
+   target and crop digests, ordered slots, seeds, optimizer resets,
+   update count, final checkpoint rule, reader and calibration settings,
+   outcome definitions and stop rules. Log actual parent tensors, consumed
+   slots, supervised token counts and masks. Check that printed digits
+   have active targets and deliberately masked positions are ignored by
+   the loss. Fail on missing lineage, failed controls, order drift or
+   differing targets for a nominally matched slot.
+2. Separate checkpoint history from data changes. For the rendering
+   contrast, compare one fixed eligible engine with a preassigned balanced
+   mix on the same accepted paired slots. Match the clean images' content
+   and layout constraints. For the scan contrast, keep the engine schedule
+   fixed and substitute the registered Tier R version of each selected
+   clean slot. Keep total examples, work exposure, labels, training schedule
+   and decoding fixed within a contrast. Report unmatched coverage and
+   token or compute differences. Analyze any change to source composition
+   or supervision as a separate intervention.
+3. First verify the qualified comparison on synthetic works held out from
+   fitting and monitoring, with both engines and clean and degraded views.
+   Report prior panel reuse. Freeze the minimum paired support and the
+   rule for proceeding to real development evaluation before fitting.
+   If support fails, report feasibility only. Keep unsupported categories
+   and unknown visibility out of positive evidence.
+4. Apply W9 four-fold calibration, flag freezing, scoring, G2 and paired
+   uncertainty rules to the same complete configuration. Reconcile the
+   W8 control and both budgets first. Include all failed systems and
+   unaligned measures, list gained and displaced catches, and distinguish
+   newly unmarked wrong readings from unresolved mappings. Report full
+   and converged results, effect by work and sensitivity to removing each
+   work. A synthetic improvement alone cannot establish real transfer.
+   Retain private receipts and review only privacy-scanned aggregates.
+5. For separately sampled correction sessions, record active minutes to
+   check, edit and verify a passage, the number of written measures and
+   unresolved readings. Report total active minutes per `100` measures
+   alongside reviewer and task type. Separate targeted checks and model
+   estimates from timed human sessions. Do not extrapolate from a queue
+   selected for difficult cases.
