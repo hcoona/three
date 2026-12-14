@@ -60,8 +60,31 @@ for when a grant is needed and how it ends.
   [`OMR-REQ-019`](../src/private/app/sheet-music-omr/docs/requirements.md#omr-req-019-test-set-touch-governance-and-stage-s0-baselines),
   preserving lines `1..8` and touches `4..5 / 5`).
 - **Exclusions and closure:** `0` paid/cloud compute, external score uploads,
-  new renderer batches, real-data weight publication, release/credential
-  changes, or private-repo, prior-venv, or W1–W8 settled ledger mutations
+  new renderer batches under this entry, real-data weight publication,
+  release/credential changes, or private-repo, prior-venv, or W1–W8 settled ledger mutations
   (except the authorized `w2-touch-log.jsonl` line-9 append). Publish
   privacy-scanned, reviewed results to #2281–#2284, #1499 and #686, update
   portal/handoff, and retire on completion or owner stop.
+
+### Qualify local synthetic piano scores for W9c
+
+- **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
+  [#686 design and privacy bounds](#design-and-plan-sheet-music-recognition).
+- **Accepted inputs and scope:** extend the OMR
+  [synthetic](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md) and
+  [training](../src/private/app/sheet-music-omr/docs/training-protocol.md)
+  protocols. Require their independent review and acceptance on `main` before
+  running this extension. Implement offline paired rendering, augmentation,
+  label visibility checks and matched development comparisons.
+- **Permitted effects:** after per-item rights and work exclusion checks,
+  use read-only staged W6 permissive sources and locally held public-domain
+  Mutopia editions. Limit locally held IMSLP scans to aggregate appearance
+  statistics. Treat notation as data only. Use installed, isolated MuseScore
+  and Verovio for new batches in fresh private run directories. Limit training
+  and evaluation to the W9 local workstation, cached Qwen3.5-2B, synthetic
+  data and fold-isolated, read-only `TRAIN_DEV` under W9 safeguards. Stop on
+  uncertain provenance, isolation failure or split leakage.
+- **Exclusions and closure:** no `TEST` access, acquisition, installation,
+  paid or cloud work, uploads, publication of scores or weights, private
+  repository writes or changes to settled ledgers. Preserve W9 limits.
+  Retire on reviewed aggregate disposition in #2283 or owner stop.
