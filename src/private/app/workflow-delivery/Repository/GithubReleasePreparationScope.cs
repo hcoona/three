@@ -37,19 +37,14 @@ internal static class GithubReleasePreparationScope
                 MaxDegreeOfParallelism = 2,
             }, async (variant, cancellation) =>
             {
+                (string entry, string rid) = variants[variant];
                 string suffix = ".release-" + (first + variant);
                 var reader = new DotNetRepositoryReader(checkout, files with
                 {
                     Wrapper = files.Wrapper + suffix + ".proj",
                     Request = files.Request + suffix,
                     Response = files.Response + suffix,
-                }, entryProject: variants[variant].entry, release: new(variants[variant].rid,
-                    unit.Portable is null ? null : unit.ProductDirectory,
-                    UseExplicitRuntime: unit.Bundle is not null ||
-                        unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
-                    RestoreConfigFile: unit.WindowsZip is null && unit.Bundle is null
-                        ? null : "nuget.config",
-                    SelfContained: unit.Bundle is not null));
+                }, entryProject: entry, release: Variant(unit, rid));
                 builds[variant] = await reader.ReadEndpointAsync(cancellation);
             });
             NbgvInputs version = new NbgvInputReader(checkout.Root).Read(inputs.Revision,
@@ -57,6 +52,18 @@ internal static class GithubReleasePreparationScope
             recipes.Add((unit, version, builds));
         }
         return Project(inputs, resourceInputs, recipes);
+    }
+
+    internal static DotNetReleaseVariant Variant(GithubReleaseUnit unit, string rid)
+    {
+        bool windowsBundle = unit.Bundle is not null && rid == "win-x64";
+        // The WSL producer uses the Linux SDK's default apphost with a RID-less locked graph.
+        string graphRuntime = unit.Bundle is not null && rid == "linux-x64" ? "" : rid;
+        return new(graphRuntime, unit.Portable is null ? null : unit.ProductDirectory,
+            UseExplicitRuntime: windowsBundle ||
+                unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
+            RestoreConfigFile: unit.WindowsZip is null && unit.Bundle is null
+                ? null : "nuget.config", SelfContained: windowsBundle);
     }
 
     internal static GithubReleaseUnit[] Units(DotNetRevisionInputs inputs)

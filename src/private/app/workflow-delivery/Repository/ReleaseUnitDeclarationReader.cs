@@ -29,7 +29,8 @@ internal sealed record WindowsZipQualification(string AssetPrefix, string Execut
     string PackagingScript, string[] Payload, string[] SymbolNotices,
     string[] RepositoryInputs) : BuildQualification;
 internal sealed record PortableBundleQualification(string AssetPrefix, string[] AdditionalProjects,
-    string PackagingScript, string[] RepositoryInputs, string Consumer) : BuildQualification;
+    string PackagingScript, string[] RepositoryInputs, string Consumer,
+    string? WslPackagingScript = null) : BuildQualification;
 internal sealed record PortableAssetsQualification(string AssetPrefix, string Executable,
     string[] Payload, string[] LinuxPayload, int SmokeExitCode) : BuildQualification;
 internal sealed record BrowserExtensionQualification(string ManifestName) : BuildQualification;
@@ -172,18 +173,23 @@ internal static class ReleaseUnitDeclarationReader
                     script, members, notices, inputs);
             case "dotnet/github-release-portable-bundle-v1":
                 Only("asset-prefix", "additional-projects", "packaging-script", "repository-inputs",
-                    "consumer");
+                    "consumer", "wsl-packaging-script");
                 string[] projects = Paths("additional-projects");
                 string[] extra = Paths("repository-inputs");
                 string package = RelativePath(Required("packaging-script"),
                     allowDirectoryRoot: false);
-                if (projects.Length == 0 || projects.Any(project =>
+                string? wslPackage = Optional("wsl-packaging-script") is { } wsl
+                    ? RelativePath(wsl, allowDirectoryRoot: false) : null;
+                if (wslPackage is not null && (!wslPackage.EndsWith(".ps1",
+                        StringComparison.Ordinal) || StringComparer.OrdinalIgnoreCase.Equals(
+                        wslPackage, package)) ||
+                    projects.Length == 0 || projects.Any(project =>
                         !project.EndsWith(".csproj", StringComparison.Ordinal)) ||
                     !package.EndsWith(".ps1", StringComparison.Ordinal) || extra.Length == 0 ||
                     extra.Distinct(StringComparer.OrdinalIgnoreCase).Count() != extra.Length)
                     throw new InvalidDataException("Invalid portable bundle qualification.");
                 return new PortableBundleQualification(Identity(map["asset-prefix"]), projects,
-                    package, extra, Required("consumer"));
+                    package, extra, Required("consumer"), wslPackage);
             case "dotnet/github-release-portable-aot-v1":
                 Only("asset-prefix", "executable", "payload", "linux-payload", "smoke-exit-code");
                 string[] payload = Paths("payload");

@@ -92,7 +92,11 @@ jobs:
           $dotnet = mise which --tool "dotnet@$env:DOTNET_VERSION" dotnet
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "DOTNET_EXECUTABLE=$dotnet" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
-          Split-Path -Parent $dotnet | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
+          $dotnetRoot = Split-Path -Parent $dotnet
+          $dotnetRoot | Add-Content -LiteralPath $env:GITHUB_PATH -Encoding utf8
+          if ($IsLinux) {
+            "DOTNET_ROOT_X64=$dotnetRoot" | Add-Content -LiteralPath $env:GITHUB_ENV -Encoding utf8
+          }
       - name: Set up Python for the bundle consumer
         if: inputs.bundle
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

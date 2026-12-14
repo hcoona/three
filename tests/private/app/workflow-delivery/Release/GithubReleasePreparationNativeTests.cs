@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -5,6 +6,7 @@ using WorkflowDelivery.Destinations;
 using WorkflowDelivery.Ecosystems;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Release;
+using WorkflowDelivery.Repository;
 
 namespace WorkflowDelivery.Tests.Release;
 
@@ -217,7 +219,16 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
     [TestMethod]
     [TestCategory("GithubReleaseNativePreparation")]
     [Timeout(4200000, CooperativeCancellation = true)]
-    public async Task NativeBridgePreparationQualifiesAndRetainsTheOriginalBundle()
+    public Task NativeBridgePreparationQualifiesAndRetainsTheOriginalBundle() =>
+        VerifyBridgePartAsync("win-x64", "bridge-release-native");
+
+    [TestMethod]
+    [TestCategory("BridgeWslNativePreparation")]
+    [Timeout(4200000, CooperativeCancellation = true)]
+    public Task NativeBridgeWslPreparationQualifiesAndRetainsTheOriginalBundle() =>
+        VerifyBridgePartAsync("linux-x64", "bridge-wsl-release-native");
+
+    private async Task VerifyBridgePartAsync(string rid, string recipe)
     {
         CancellationToken token = context.CancellationToken;
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
@@ -227,7 +238,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             source = Path.GetDirectoryName(source) ??
                 throw new InvalidDataException("Missing source root.");
         DirectoryInfo root = Directory.CreateTempSubdirectory("dcb-");
-        string evidence = EvidenceDirectory("bridge-release-native");
+        string evidence = EvidenceDirectory(recipe);
         try
         {
             string checkout = Path.Combine(root.FullName, "c");
@@ -235,6 +246,22 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             await Git(source, "clone", "-c", "core.longpaths=true", "--shared", "--no-checkout",
                 "--", source, checkout);
             await Git(checkout, "checkout", "--detach", revision);
+            if (rid == "linux-x64")
+            {
+                GitMaterialization materialized = await GitMaterialization.BindAsync(checkout,
+                    revision, token);
+                string graph = root.CreateSubdirectory("graph").FullName;
+                var graphFiles = new DotNetReadFiles(DotNetTaskHost.AssemblyPath,
+                    Path.Combine(graph, "read.proj"), Path.Combine(graph, "request.json"),
+                    Path.Combine(graph, "response.json"), 300);
+                string entry = unit.ProductDirectory + "/" + unit.EntryPoint;
+                DotNetEndpointFacts evaluated = await new DotNetRepositoryReader(materialized,
+                    graphFiles, entryProject: entry,
+                    release: GithubReleasePreparationScope.Variant(unit, rid))
+                    .ReadEndpointAsync(token);
+                Assert.IsTrue(evaluated.Nodes.Any(node => node.Project == entry &&
+                    node.Native.Dimension.RuntimeIdentifier == ""));
+            }
             var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
                 unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
             PortableReleasePlan plan = await PortableArchivePreparation.PlanAsync(
@@ -242,33 +269,47 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 root.CreateSubdirectory("plan").FullName, token);
             string originals = root.CreateSubdirectory("originals").FullName;
             PortableReleasePart part = await PortableArchivePreparation.PrepareAsync(plan,
-                unit, "win-x64", checkout, root.CreateSubdirectory("build").FullName, originals,
+                unit, rid, checkout, root.CreateSubdirectory("build").FullName, originals,
                 token, failure => context.WriteLine(
                     $"{failure.Check} ({failure.Result.ExitCode}): {failure.Result.Stderr}"));
             await File.WriteAllTextAsync(Path.Combine(evidence, "part.json"),
                 JsonSerializer.Serialize(part, TransferJson.Default.PortableReleasePart), token);
+            var delivery = new PortableReleaseDelivery(rid, "1", originals, part);
             string joined = root.CreateSubdirectory("joined").FullName;
-            ReleasePreparationResult result = await PortableArchivePreparation.JoinAsync(
-                subject, plan, unit, [new("win-x64", "1", originals, part)], joined, token);
-            await File.WriteAllTextAsync(Path.Combine(evidence, "preparation.json"),
-                JsonSerializer.Serialize(result, TransferJson.Default.ReleasePreparationResult),
-                token);
-
-            ReleaseAdapters.GithubRelease.ValidatePreparation(result);
-            ReleaseEngine.VerifyOriginals(result.Prepared, joined);
-            ReleaseFile original = Assert.ContainsSingle(result.Prepared.Files);
-            Assert.AreEqual($"dev-credential-bridge-{plan.Version}-win-x64.zip", original.Name);
-            Assert.AreEqual(revision, result.Native["commit"]);
-            Assert.AreEqual("buddy/dev-credential-bridge/v" + plan.Version, result.Native["tag"]);
-            GithubReleaseTarget target = DestinationBindings.GithubRelease(result.Prepared);
-            Assert.IsTrue(target.RequireReleaseBodyMatch);
-            Assert.Contains(original.Sha256, target.ReleaseNotes!);
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+                PortableArchivePreparation.JoinAsync(subject, plan, unit, [delivery], joined,
+                    token));
+            var expected = new Dictionary<string, ReleaseFile>(StringComparer.Ordinal)
+            {
+                [rid] = unit.PortableOutput(rid, plan.Version),
+            };
+            ReleaseFile original = Assert.ContainsSingle(await PortableReleaseJoin.JoinAsync(
+                plan.Subject, expected, [delivery], joined, token));
+            string extension = rid == "win-x64" ? "zip" : "tar.gz";
+            Assert.AreEqual($"dev-credential-bridge-{plan.Version}-{rid}.{extension}",
+                original.Name);
+            Assert.AreEqual(revision, part.Subject.Revision);
             string retained = Path.Combine(evidence, original.Name);
             string path = Path.Combine(joined, original.Path);
             File.Copy(path, retained);
-            ReleaseEngine.VerifyOriginals(result.Prepared, evidence);
+            await OwnedFile.VerifyAsync(retained, original.Size, original.Sha256,
+                "Retained original changed.", token);
 
             string extracted = Path.Combine(root.FullName, "clean install");
+            if (OperatingSystem.IsLinux())
+            {
+                Directory.CreateDirectory(extracted);
+                using FileStream tar = File.OpenRead(retained);
+                using var gzip = new GZipStream(tar, CompressionMode.Decompress);
+                TarFile.ExtractToDirectory(gzip, extracted, overwriteFiles: false);
+                WslPortableBundle.RequireInstalledLayout(extracted);
+                File.SetUnixFileMode(Path.Combine(extracted, WslPortableBundle.Executables[0]),
+                    UnixFileMode.UserRead);
+                Assert.ThrowsExactly<InvalidDataException>(() =>
+                    WslPortableBundle.RequireInstalledLayout(extracted));
+                return;
+            }
+
             ZipFile.ExtractToDirectory(retained, extracted);
             PortableBundle.RequireLayout(extracted);
             Assert.IsFalse(File.Exists(Path.Combine(extracted, "bin", "keyring.exe")));
@@ -298,8 +339,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 archive.Position = 0;
                 archive.WriteByte((byte)(first ^ 1));
             }
-            Assert.ThrowsExactly<InvalidDataException>(() =>
-                ReleaseEngine.VerifyOriginals(result.Prepared, joined));
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => OwnedFile.VerifyAsync(
+                path, original.Size, original.Sha256, "Joined original changed.", token));
         }
         finally
         {

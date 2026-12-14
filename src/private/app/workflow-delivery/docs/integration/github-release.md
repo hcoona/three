@@ -209,15 +209,16 @@ access or publication capability.
 `dotnet/github-release-portable-bundle-v1` uses the portable version plan,
 one native producer per declared RID, archive names, digest-bound Release
 body and complete original join described above. The bundle producer owns
-different publish and clean-consumer checks. The first supported combination
-is `dev-credential-bridge-v1` on `win-x64`, with one `portable-zip` output.
-Only `buddy-dry-run` is admitted. Recovery from a prior Release artifact
+different publish and clean-consumer checks. The current `dev-credential-bridge-v1`
+declaration requires a Windows `win-x64` ZIP and a WSL 2 `linux-x64` tarball
+with the same version and revision. Only `buddy-dry-run` is admitted.
+Recovery from a prior Release artifact
 remains exclusive to the NativeAOT recipe.
 
 The declaration names the first project, three additional projects relative
-to the product, its packaging script and explicit repository inputs.
-Selection evaluates all four self-contained Release graphs for the RID,
-their locks and references, and includes the consumer probe. The product
+to the product, its Windows and WSL packaging scripts and explicit
+repository inputs. Selection evaluates each platform's four Release graphs,
+their locks and references, and includes the Windows consumer probe. The Windows
 [packager](../../../../../public/app/dev-credential-bridge/packaging/windows/package.ps1)
 requires each locked publish to report the planned version, informational
 version and revision. It retains the staged tree for comparison and writes
@@ -233,8 +234,15 @@ the packaged Python backend with its private keyring helper, and the wrapper's
 child environment and exit status. Only synthetic identities, a disposable
 provider and isolated configuration are used. A missing entry, failed
 consumer, incomplete producer roster or changed archive fails qualification.
-Real accounts, provider compatibility, live publishing and other platforms
-require their own evidence.
+The [WSL stage script](../../../../../public/app/dev-credential-bridge/packaging/wsl/stage.ps1)
+publishes with the native Linux SDK and an external .NET 11 framework.
+The producer writes a sorted tarball with executable modes on the two
+public apphosts and the private keyring apphost. Its clean consumer
+checks the extracted bytes, modes, runtime references and startup of
+the four installed adapters. The hosted Linux check can run without
+WSL interop. A Windows provider smoke in WSL 2 is separate evidence.
+See the [WSL manual installation guide](../../../../../public/app/dev-credential-bridge/docs/wsl-bundle.md).
+Real accounts, provider compatibility and live publishing require their own evidence.
 
 ### Observation and Publication
 
@@ -305,8 +313,10 @@ toolchain, observation, publication order, non-overwrite and caller steps.
 The Windows `GitHub Release native preparation (Windows)` CI job runs the
 `GithubReleaseNativePreparation` tests: real preparation of these units on
 `windows-latest`, including the ImageOcclusionEditor build, ISCC, silent install
-and portable extraction, AzureAuth ZIP qualification and Bridge bundle qualification. It retains prepared
-assets and diagnostics as CI evidence.
+and portable extraction, AzureAuth ZIP qualification and the Windows Bridge
+part. The Linux native preparation job checks the WSL Bridge part when the
+same preparation scope is selected. Both jobs retain the originals and
+diagnostics as CI evidence.
 The job runs in full validation and when either compared revision supplies a
 changed preparation input. The scope reader takes entry projects and recipe
 definitions from each revision's committed release declarations. MSBuild
@@ -314,8 +324,10 @@ supplies source, reference, import and publish-item inputs for the supported
 Release/RID variants. Each query first checks the native restore graph for
 committed locks and distinct, unlinked restore output directories inside the
 variant's external scratch. It then restores its entry project in locked mode
-with the repository's normal NuGet audit. Bridge uses each declared Windows project with the explicit RID and
-repository NuGet configuration. Entra uses its declared Windows
+with the repository's normal NuGet audit. Bridge evaluates the four projects
+with the explicit Windows RID for the ZIP and the framework-dependent,
+RID-less graph for the WSL tarball, using the repository NuGet configuration.
+Entra uses its declared Windows
 runtime and the repository NuGet configuration for a Release restore. Its
 version query and publish use the same Release configuration. ImageOcclusionEditor
 uses the explicit Windows RID from its publish command and evaluates the

@@ -7,6 +7,7 @@ builds:
     entry-point: DevCredentialBridge/DevCredentialBridge.csproj
     outputs:
       - { id: win-x64, role: portable-package, kind: portable-zip }
+      - { id: linux-x64, role: portable-package, kind: portable-tar-gz }
     qualification:
       asset-prefix: dev-credential-bridge
       additional-projects:
@@ -14,6 +15,7 @@ builds:
         - DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj
         - DevCredentialBridge.Run/DevCredentialBridge.Run.csproj
       packaging-script: packaging/windows/package.ps1
+      wsl-packaging-script: packaging/wsl/stage.ps1
       consumer: dev-credential-bridge-v1
       repository-inputs:
         - COPYING
@@ -21,6 +23,7 @@ builds:
         - LICENSES/LGPL-3.0-linking-exception.txt
         - src/public/app/dev-credential-bridge/packaging/windows/LICENSE.APACHE.txt
         - src/public/app/dev-credential-bridge/docs/windows-bundle.md
+        - src/public/app/dev-credential-bridge/docs/wsl-bundle.md
         - src/public/app/dev-credential-bridge/python/dev_credential_bridge_keyring.py
         - src/public/app/dev-credential-bridge/python/pyproject.toml
         - pyproject.toml

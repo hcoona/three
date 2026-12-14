@@ -1357,7 +1357,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
 
     [TestMethod]
-    public void BridgeBundleAdmissionIsLimitedToWindowsBuddyDryRun()
+    public void BridgeBundleAdmissionRequiresPairedBuddyDryRun()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         var subject = new ReleaseSubject(Revision, "refs/heads/main", unit.Id, unit.Declaration,
@@ -1367,7 +1367,10 @@ public sealed partial class GithubReleaseTests(TestContext context)
         Assert.IsFalse(official);
         Assert.IsTrue(admitted.IsPortable);
         Assert.AreEqual("dotnet/github-release-portable-bundle-v1", admitted.Build.Definition);
-        Assert.AreEqual("win-x64", Assert.ContainsSingle(admitted.DeclaredPortableRids));
+        Assert.IsTrue(admitted.DeclaredPortableRids.SequenceEqual(["linux-x64", "win-x64"]));
+        ReleaseFile linux = admitted.PortableOutput("linux-x64", Version);
+        Assert.AreEqual("portable-tar-gz", linux.Kind);
+        Assert.AreEqual($"dev-credential-bridge-{Version}-linux-x64.tar.gz", linux.Name);
         ReleaseFile output = admitted.PortableOutput("win-x64", Version);
         Assert.AreEqual("portable-zip", output.Kind);
         Assert.AreEqual($"dev-credential-bridge-{Version}-win-x64.zip", output.Name);
@@ -1387,11 +1390,13 @@ public sealed partial class GithubReleaseTests(TestContext context)
     public void BridgeBundleRejectsUnsupportedOutputs()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
-        ReleaseOutput windows = Assert.ContainsSingle(unit.Build.Outputs);
-        var linux = new ReleaseOutput("linux-x64", "portable-package", "portable-tar-gz");
+        ReleaseOutput windows = unit.Build.Outputs.Single(output => output.Id == "win-x64");
+        ReleaseOutput linux = unit.Build.Outputs.Single(output => output.Id == "linux-x64");
         Reject([]);
         Reject([linux]);
-        Reject([windows, linux]);
+        Reject([windows]);
+        Reject([windows, linux with { Id = "linux-arm64" }]);
+        Reject([windows, windows]);
         Reject([windows with { Kind = "portable-tar-gz" }]);
         Reject([windows with { Role = "debug-symbols" }]);
 
@@ -1411,6 +1416,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
         Assert.ThrowsExactly<InvalidDataException>(() =>
             ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["buddy"] }));
         Reject(bundle with { Consumer = "unknown" });
+        Reject(bundle with { WslPackagingScript = null });
         Reject(bundle with { AdditionalProjects = bundle.AdditionalProjects[..2] });
         Reject(bundle with
         {
