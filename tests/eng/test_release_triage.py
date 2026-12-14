@@ -263,15 +263,15 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     )
 
 
-def test_bridge_bundle_is_dry_run_only_in_the_public_inventory() -> None:
-    """Discover the actual Bridge unit and exclude it from Official release."""
+def test_bridge_bundle_is_buddy_only_in_the_public_inventory() -> None:
+    """Admit Bridge to Buddy and exclude it from Official release."""
     unit = next(
         item
         for item in triage.discover_public_units(ROOT)
         if item.id == "dev-credential-bridge"
     )
     assert unit.kind == "github-release"
-    assert unit.channels == frozenset({"buddy-dry-run"})
+    assert unit.channels == frozenset({"buddy"})
     assert (
         triage.render_report(
             [triage.Pending(unit, "token", ())], REPO, "a" * 40

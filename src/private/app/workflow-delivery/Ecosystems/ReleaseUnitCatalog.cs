@@ -229,6 +229,9 @@ internal static class ReleaseUnitCatalog
         if (subject.Declaration != unit.Declaration ||
             !unit.Source.AllowsChannel(subject.Channel, subject.DryRun))
             throw new InvalidDataException("Unsupported GitHub Release unit.");
+        if (unit.Bundle is not null && !subject.DryRun && subject.SelectedRef !=
+            ReleasePolicy.OfficialRef)
+            throw new InvalidDataException("Live portable bundles require main.");
         return (unit, official);
     }
 
@@ -395,11 +398,12 @@ internal static class ReleaseUnitCatalog
             if (build.Definition != GithubReleaseUnit.BundleDefinition ||
                 build.Qualification is not PortableBundleQualification bundle ||
                 !PortableBundle.Supports(build.EntryPoint, bundle) ||
-                decl.EffectiveChannels is not ["buddy-dry-run"] ||
                 !(bundle.WslPackagingScript is null
-                    ? build.Outputs is [{ Id: "win-x64" }]
-                    : build.Outputs.Length == 2 && build.Outputs.Select(output => output.Id)
-                        .ToHashSet(StringComparer.Ordinal).SetEquals(["win-x64", "linux-x64"])))
+                    ? decl.EffectiveChannels is ["buddy-dry-run"] &&
+                        build.Outputs is [{ Id: "win-x64" }]
+                    : decl.EffectiveChannels is (["buddy"] or ["buddy-dry-run"]) &&
+                        build.Outputs.Length == 2 && build.Outputs.Select(output => output.Id)
+                            .ToHashSet(StringComparer.Ordinal).SetEquals(["win-x64", "linux-x64"])))
                 throw new InvalidDataException("Unsupported portable bundle.");
             return new(decl.Id, decl.SourcePath, ParentDirectory(decl.SourcePath),
                 build.EntryPoint, bundle.AssetPrefix, "", "", decl, Bundle: bundle);

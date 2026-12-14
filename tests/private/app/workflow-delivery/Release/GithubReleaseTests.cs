@@ -1357,11 +1357,13 @@ public sealed partial class GithubReleaseTests(TestContext context)
         ReleaseUnitCatalog.GithubRelease("image-occlusion-editor").Asset(kind, Version);
 
     [TestMethod]
-    public void BridgeBundleAdmissionRequiresPairedBuddyDryRun()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void BridgeBundleAdmissionRequiresPairedBuddyOnMainForLive(bool dryRun)
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         var subject = new ReleaseSubject(Revision, "refs/heads/main", unit.Id, unit.Declaration,
-            "buddy", GithubReleaseUnit.BuddyDestination, true);
+            "buddy", GithubReleaseUnit.BuddyDestination, dryRun);
         (GithubReleaseUnit admitted, bool official) =
             ReleaseUnitCatalog.AdmitGithubRelease(subject);
         Assert.IsFalse(official);
@@ -1375,15 +1377,17 @@ public sealed partial class GithubReleaseTests(TestContext context)
         Assert.AreEqual("portable-zip", output.Kind);
         Assert.AreEqual($"dev-credential-bridge-{Version}-win-x64.zip", output.Name);
         Assert.ThrowsExactly<InvalidDataException>(() =>
-            ReleaseUnitCatalog.AdmitGithubRelease(subject with { DryRun = false }));
-        foreach (bool dryRun in new[] { true, false })
-            Assert.ThrowsExactly<InvalidDataException>(() =>
-                ReleaseUnitCatalog.AdmitGithubRelease(subject with
-                {
-                    Channel = "official",
-                    Destination = GithubReleaseUnit.OfficialDestination,
-                    DryRun = dryRun,
-                }));
+            ReleaseUnitCatalog.AdmitGithubRelease(subject with
+            {
+                SelectedRef = "refs/heads/feature",
+                DryRun = false,
+            }));
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.AdmitGithubRelease(subject with
+            {
+                Channel = "official",
+                Destination = GithubReleaseUnit.OfficialDestination,
+            }));
     }
 
     [TestMethod]
@@ -1414,7 +1418,20 @@ public sealed partial class GithubReleaseTests(TestContext context)
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         PortableBundleQualification bundle = unit.Bundle!;
         Assert.ThrowsExactly<InvalidDataException>(() =>
-            ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["buddy"] }));
+            ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["official"] }));
+        var previous = unit.Build with
+        {
+            Outputs = [unit.Build.Outputs.Single(output => output.Id == "win-x64")],
+            Qualification = bundle with { WslPackagingScript = null },
+        };
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Builds = [previous] }));
+        GithubReleaseUnit previousDryRun = ReleaseUnitCatalog.ToGithubRelease(unit.Source with
+        {
+            Channels = ["buddy-dry-run"],
+            Builds = [previous],
+        });
+        Assert.AreEqual("win-x64", Assert.ContainsSingle(previousDryRun.DeclaredPortableRids));
         Reject(bundle with { Consumer = "unknown" });
         Reject(bundle with { WslPackagingScript = null });
         Reject(bundle with { AdditionalProjects = bundle.AdditionalProjects[..2] });
