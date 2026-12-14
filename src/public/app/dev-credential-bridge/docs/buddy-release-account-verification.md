@@ -1,143 +1,120 @@
-# Paired Buddy Release Account Verification
+# Windows Git Check for the Paired Buddy Release
 
-This protocol qualifies the two downloadable Bridge candidates and the public
-Windows provider for [#2349](https://github.com/hcoona/three/issues/2349) and
-[#2346](https://github.com/hcoona/three/issues/2346). Before accessing an account
-or private input, bind execution to this independently reviewed protocol and its
-[Delivery Wave](../../../../../docs/delivery-wave.md) entry accepted on `main`.
-Apply the [Entra CLI experiment policy](../../unofficial-microsoft-entra-authentication-cli/docs/research/experiment-safety.md).
+This protocol supplies the remaining real-account evidence for
+[#2349](https://github.com/hcoona/three/issues/2349) and
+[#2346](https://github.com/hcoona/three/issues/2346). Before accessing private
+inputs or accounts, bind execution to this independently reviewed protocol and
+its [Delivery Wave](../../../../../docs/delivery-wave.md) entry accepted on
+`main`. Apply the [Entra CLI experiment policy](../../unofficial-microsoft-entra-authentication-cli/docs/research/experiment-safety.md).
 
-## Fixed inputs
+## Evidence carried forward
 
-| Original                                                |     Bytes | SHA-256                                                            |
-| ------------------------------------------------------- | --------: | ------------------------------------------------------------------ |
-| `dev-credential-bridge-1.0.0-beta.264-win-x64.zip`      | 148526469 | `5f260365d27740e08ca3ff1f0fd119dbdc7ce0e771f9fdd9e9c69973b1fd0dc4` |
-| `dev-credential-bridge-1.0.0-beta.264-linux-x64.tar.gz` |   1536554 | `a90cdb8498accf7ff27faa26321173eb3e08f1cea6e67451fabb0da4b7596dd3` |
-| `azureauth-unofficial-0.1.0-alpha.1073-win-x64.zip`     |   5584936 | `5b70fd9cfa53a6c7dd8e90581c21e24f8c4bfc4a3a03cf71d149257ccf766989` |
+The [Windows dual-account campaign](https://github.com/hcoona/three/issues/2349#dual-account-verification)
+exercised both account roles with the opt-in Visual Studio WAM profile, including
+clean Bridge setup with existing WAM state, a personal shallow clone, account
+switching and silent reuse. The shared Bridge tenant check and Entra CLI
+authority handling changed after that campaign.
+[Authority change](https://github.com/hcoona/three/pull/2448).
 
-The two Bridge originals are in [Buddy dry-run artifact 16723091385](https://github.com/hcoona/three/actions/runs/49225019468/artifacts/16723091385),
-run 49225019468 attempt 1 at
-[`6095711f`](https://github.com/hcoona/three/commit/6095711f42c6d3b342d3bbb2e93839a7bb7ddd24).
-The provider is the application ZIP from the
-[public Buddy release](https://github.com/hcoona/three/releases/tag/buddy/azureauth-unofficial/v0.1.0-alpha.1073),
-run [49219707699](https://github.com/hcoona/three/actions/runs/49219707699) attempt
-1 at [`9b9b6f73`](https://github.com/hcoona/three/commit/9b9b6f7350849f67a234eaba420ac0c94eb70528).
-Verify all three originals and their preparation identities before extraction.
-Use the bundled `profiles/visual-studio-legacy-wam.json` explicitly for both
-roles. Use the bundle paths and configuration in the [Windows guide](windows-bundle.md)
-and [WSL guide](wsl-bundle.md). Use the x64 .NET 11 SDK 11.0.101 for NuGet on
-both sides and the external Linux .NET 11 runtime for WSL apphosts. Use the
-existing Git and package clients on the designated workstation. Verify their
-versions and applicable credential, redirect and isolation capabilities before
-accessing the targets. Leave an affected row pending if its required client
-or SDK is unavailable.
+For WSL, the [fixed-tenant run](https://github.com/hcoona/three/pull/2446)
+covers both Git roles and the work-account NuGet, pip, uv, npm and pnpm reads.
+The [Windows bundle record](windows-bundle.md#scope-and-prior-verification)
+covers earlier native Windows work-account NuGet, pip and npm reads.
+The [follow-up](wsl-verification.md#diagnostic-results) covers the original
+Bridge build and the exact-resource-tenant workaround for personal Git. The
+[Bridge product tree comparison](https://github.com/hcoona/three/compare/a19cadcf2b0dff558f6e4e48c36dd79357c6f91e...6095711f42c6d3b342d3bbb2e93839a7bb7ddd24)
+shows unchanged adapter sources, project files and locks since the later WSL
+implementation. The public Entra CLI and the provider used in that run have
+the same product tree at `9b9b6f73` and `b39c4de1`. Their archived bytes and
+embedded version identities differ. The current Windows and WSL package
+installation and adapter startup checks are in the
+[paired Buddy dry-run](https://github.com/hcoona/three/actions/runs/49225019468).
+The WSL and package qualification carries forward those real-account
+observations and uses synthetic checks for the final archive layouts.
+The remaining live check concentrates on native Windows Git with the actual
+paired release ZIP. Independent review must account for any product or
+dependency changes that invalidate this carry-forward before testing.
 
-Use only the owner's designated Windows 11 x64 desktop session and its native
-WSL 2 x64 distribution from the [Windows campaign](windows-buddy-account-verification.md)
-and [WSL campaign](wsl-verification.md). Reuse the owner-designated work and
-personal Azure Repos HTTPS origins, confirmed exact resource tenant GUIDs and
-account selectors, and the selected work Azure Artifacts feeds and exact
-locked packages. Keep the selectors, targets and integrity metadata local.
-Stop an affected row on an absent or ambiguous binding. Prepare fresh
-run-owned extraction, configuration, tool settings and caches. Leave
-existing installations and OS and broker state in place.
+## Bind the release originals
 
-Before effectful preflight, retain a sanitized manifest and SHA-256 covering the
-accepted protocol commit, source revisions, archive identities, extracted
-adapter, provider and profile hashes, and installed client, SDK and OS versions.
-Verify against the manifest before use. A changed archive or source revision
-needs a reviewed protocol amendment. A lost or expired CI artifact may be
-recovered only as a copy matching the frozen digest.
+- Use the application ZIP from the
+  [public Entra CLI 0.1.0-alpha.1073 release](https://github.com/hcoona/three/releases/tag/buddy/azureauth-unofficial/v0.1.0-alpha.1073),
+  source [`9b9b6f73`](https://github.com/hcoona/three/commit/9b9b6f7350849f67a234eaba420ac0c94eb70528),
+  5,584,936 bytes, SHA-256
+  `5b70fd9cfa53a6c7dd8e90581c21e24f8c4bfc4a3a03cf71d149257ccf766989`.
+  Use its bundled `profiles/visual-studio-legacy-wam.json` explicitly for both
+  roles.
+- Before dispatch, verify that the current GitHub Buddy Environment
+  requires human approval and that its deployment branch rules cover `main`.
+  Confirm with the authorized reviewer that the publisher stays on hold
+  until the reviewed Git smoke passes. Stop if the gate can be skipped, the
+  hold cannot be confirmed or the workflow can publish before approval.
+- Select the Windows x64 ZIP from one owner-authorized live Buddy workflow
+  attempt on `main` for `dev-credential-bridge`. Before any account operation,
+  require that the joined Windows ZIP and WSL tarball have successful producer,
+  preparation and destination observation records and share a version and
+  source revision. Download the joined originals by immutable artifact ID.
+  Verify their sizes and SHA-256 values against the preparation receipt and
+  verify that the publish job for this attempt is waiting at the protected
+  GitHub Buddy environment. Abort on an unexpected destination state or if the
+  write job has started. The workflow consumes these same retained bytes after
+  approval.
+- Compare the candidate source and release inputs with the
+  [paired dry-run revision](https://github.com/hcoona/three/commit/6095711f42c6d3b342d3bbb2e93839a7bb7ddd24).
+  Allow governing records, Buddy admission, revision and version metadata
+  changes. Stop for a change to adapter source, package layout, package
+  dependencies or build inputs outside that bound. Independent review of the
+  manifest must verify that the earlier WSL and synthetic evidence still
+  applies.
+- Retain a sanitized, content-addressed manifest before effectful preflight.
+  Record the accepted protocol commit, workflow run/attempt and artifact ID,
+  candidate revisions, version and hashes for both Bridge originals, provider
+  and profile hashes, the extracted Git helper hash, and Windows and Git
+  versions. Verify the manifest before running the check. Record its digest
+  in the reviewed result for the exact pending workflow attempt.
 
-## WSL source rechecks
+## Silent Windows Git reads
 
-For RECHECK-003 and RECHECK-005, the 2026-12-14 public check confirmed
-the inputs of the [previous WSL interop review](wsl-verification.md#interop-source-check).
-The upstream [WSL delegation request](https://github.com/AzureAD/microsoft-authentication-cli/issues/460)
-remained open, last updated 2026-05-13. The [Linux broker change](https://github.com/AzureAD/microsoft-authentication-cli/pull/462)
-remained merged at `1129bef7`. Upstream
-[main](https://github.com/AzureAD/microsoft-authentication-cli/tree/00eead2e08afa3df445542ece098fcc7af4373df)
-still matched the reviewed revision. [Microsoft's MSAL.NET guidance](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/desktop-mobile/linux-dotnet-sdk-wsl)
-remained at source revision `5311d7ae` and still described a Linux broker
-with an unlocked Linux keyring. The experiment continues to use Windows
-interop and the selected Windows profile. Before effectful preflight, check for
-a material change to the relied-on sources or Windows interop behavior. If
-found, review its effect on this protocol before running the WSL rows.
+Use the previously designated Windows 11 x64 desktop session and the same two
+Azure Repos HTTPS origins, selected full-email roles and confirmed exact
+resource tenant GUIDs. Configure a fresh extraction and run-owned temporary
+settings using the [installation guide](windows-bundle.md#manual-installation).
+The provider remains separate. Use the same public tenant authority and Azure
+DevOps scope as the [Windows verification protocol](windows-buddy-account-verification.md).
+Keep WAM state in place and permit normal silent reuse and renewal for the
+selected account. Stop an affected role if the origin, account or tenant is
+missing or ambiguous, or if the provider needs interaction. This check uses
+existing WAM state. A sign-in, new consent, account registration or cache
+reset belongs to a separate decision.
 
-## Account and read matrix
+Use fresh native Git processes with isolated configuration. Clear inherited
+helper, HTTP header, proxy credential, askpass and URL rewrite settings. Disable
+prompting, tracing, telemetry for the provider and HTTP redirects with
+[`http.followRedirects=false`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-httpfollowRedirects).
+Run one anonymous `git ls-remote` for each origin and require denied access.
+With both bindings present, then read work, personal, work, personal in
+distinct `git ls-remote` processes using only the extracted helper. Require
+a matching role binding, a sanitized helper `get` marker, successful client
+exit and the expected HEAD shape for every positive read. The marker observes
+invocation only. Leave protocol and credential streams inside the owned
+commands and keep all output in memory for fixed outcome checks.
 
-Use the Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`,
-the public tenant-specific `login.microsoftonline.com` authority, and native
-Windows WAM, including the Microsoft account path at `login.live.com` when
-applicable. Enable neither tracing nor telemetry for the provider. Windows
-owns account state and reusable credentials. Allow normal WAM reuse and renewal
-for the selected account. Use silent Bridge invocations on both platforms.
-WSL uses the selected Windows provider over the existing interop path. Keep
-Bridge and provider protocol traffic in the owned tool pipes. Never inspect,
-print, or retain that traffic.
+## Bounds and closeout
 
-| Surface                            | Roles                     | Required observations                                                                                                                                                                                                                 |
-| ---------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Git for Windows and native WSL Git | Work and personal on each | Anonymous access denied for each origin. Run work, personal, work, personal as four fresh silent processes with both bindings present. Each selected request uses the sole extracted helper and returns the designated origin's HEAD. |
-| Windows NuGet, pip and npm         | Work                      | The installed plugin, private keyring helper and registry wrapper each complete one read of the designated locked package in a fresh client context.                                                                                  |
-| WSL NuGet, pip, uv, npm and pnpm   | Work                      | Each installed adapter completes its selected read of the designated locked package in a fresh client context.                                                                                                                        |
+Keep a new sequential ledger for this smoke check. Record a start before
+launch, including controls, failures and interruptions. Allow three starts
+per role, two minutes per start and 15 minutes total live execution. Stop on
+timeout, unexpected interaction, destination, identity, disclosure or effect,
+or if remaining allowance or ownership is uncertain. Reap owned processes and
+remove only verified run-owned files after exit. Leave existing WAM state and
+ordinary selected-account updates in place.
 
-Use the account selection and Git isolation procedure from the
-[Windows protocol](windows-buddy-account-verification.md#execution-and-evidence)
-for negative controls, helper selection and short-lived settings. Use
-`git ls-remote` for all Git reads. Disable redirects with
-[`http.followRedirects=false`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-httpfollowRedirects)
-in the isolated child configuration. Use the [WSL read controls](wsl-verification.md#read-checks)
-for package integrity, including on Windows. Establish authentication by a
-denied anonymous control for the same artifact or a matching positive adapter
-marker. In either case require an expected adapter invocation, successful
-client exit, and matching locked package integrity. Use only the designated HTTPS origins and scoped service-advertised
-package delivery endpoints, with the redirect checks in the WSL protocol.
-Isolate the client environment and caches, disable scripts and public fallback,
-and do not run checkout code. For Windows, use the documented
-[NuGet procedure](windows-cutover-read-only-acceptance.md#runs) and the
-[pip and npm procedures](windows-cutover-read-only-acceptance.md#python-and-npm-downloads)
-within the single-feed and integrity limits above.
-
-First use refers to a fresh installation of the three verified archives.
-Record the initial WAM state as observed or unknown. If silent acquisition
-requires interaction, stop that role and record the outcome. A separate
-attended native Windows CLI sign-in may proceed only within the accepted Wave,
-after the owner confirms readiness for the actual action. Only the owner may
-respond to an expected native WAM sign-in or unlock prompt. Stop on a request
-for new consent, registration or administrator permission. Follow the
-[native attended procedure](windows-buddy-account-verification.md#execution-and-evidence)
-with the same selected identity, profile, tenant and scope. Stop on an
-unexpected prompt. Do not sign out or clear caches to simulate cold sign-in.
-Treat cold WAM sign-in as unverified unless observed from that natural state.
-
-## Bounds and evidence
-
-Use a fresh sequential ledger for this exact candidate campaign. Retain the
-closed campaigns and their existing consumption. Record every start before
-invocation, including controls and interrupted starts. Allow at most four Git
-starts for each platform and role, two starts per listed package client on each
-platform, and one separately attended Windows CLI start per role across the
-campaign when the Wave permits it. Allow two minutes per Git read, three minutes
-per package action or attended CLI start, and 75 minutes of total live
-execution. End the attempt on timeout and stop the campaign on unexpected
-identity, prompt, destination, disclosure or effect, or if remaining capacity
-or ownership is uncertain. An approved attended action requires an expected
-interaction and the owner's readiness before launch.
-
-On stop, close owned pipes and terminate only owned client processes. For WSL
-verify the owned Windows CLI exits within 45 seconds. Leave shared WAM and
-normal selected-account authentication updates in place. Remove only verified
-run-owned temporary files, downloads and settings once the process exits.
-Record the protocol and manifest digests, per-row outcomes, account role,
-capability, marker and integrity booleans, timing, consumption, and cleanup.
-Keep private identifiers, refs, paths, package metadata, raw client output,
-protocol frames and all credentials out of evidence. Review the sanitized
-evidence independently before making candidate claims. This protocol covers
-read-only acceptance on the designated workstation. The present Workflow
-Delivery recipe admits Bridge only for Buddy dry-run and does not promote its
-retained archives. A later live preparation may produce different bytes.
-Apply this evidence only to the frozen inputs above. Before publication,
-verify that the actual originals match the account-qualified digests or
-qualify the new exact candidate under a reviewed amendment. Live Buddy
-admission, release dispatch and public readback have separate release controls.
+Record public subject identities and digests, role, outcome and validation
+booleans, interaction, timing, consumption and cleanup. Keep private identifiers,
+paths, references, raw client output and credentials out of evidence. Review
+the result independently. Verify the pending publish job still references the
+same run, attempt and original digests before seeking its separate approval.
+For a failed, incomplete or stale check, cancel the campaign's own waiting
+run if it is still in flight or confirm a hold with the authorized reviewer.
+This protocol does not grant workflow dispatch or protected Environment
+approval.
