@@ -6,13 +6,13 @@ The commands below assume a clean Git checkout and a restored NBGV tool.
 
 ## Update Hatch configuration
 
-For 3.0 final, use this build configuration. To test the candidate, use
-`nbgv-python==3.0.0rc1` in place of the final requirement. In a clean
-virtual environment, install Hatchling and the candidate wheel, then build
-from the consumer directory with that environment's backend:
+Use this build configuration for 3.0. To check the migration against
+version 3.0.0, install Hatchling and `nbgv-python` in a clean virtual
+environment, then build from the consumer directory with that environment's
+backend:
 
 ```sh
-python -m pip install "hatchling>=1.33.0" /path/to/nbgv_python-3.0.0rc1-py3-none-any.whl
+python -m pip install "hatchling>=1.33.0" "nbgv-python==3.0.0"
 python -m pip wheel --no-build-isolation --no-deps .
 ```
 
