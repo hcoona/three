@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.0.0rc1]
+## [3.0.0]
 
 See the [2.x to 3.0 migration guide](https://github.com/hcoona/three/blob/main/src/public/lib/nbgv-python/docs/migration-3.md)
 for build configuration and compatibility changes.
