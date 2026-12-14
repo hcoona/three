@@ -118,3 +118,49 @@ For a failed, incomplete or stale check, cancel the campaign's own waiting
 run if it is still in flight or confirm a hold with the authorized reviewer.
 This protocol does not grant workflow dispatch or protected Environment
 approval.
+
+## Execution result
+
+The accepted protocol revision was
+[`110e3f2d`](https://github.com/hcoona/three/commit/110e3f2df0f0a74f47a432da0c64531f1e27c1ac).
+The smoke used the Windows ZIP from
+[Buddy run 49405572910](https://github.com/hcoona/three/actions/runs/49405572910),
+attempt 1, at
+[`e0b1f0cb`](https://github.com/hcoona/three/commit/e0b1f0cb8abfb76c92945c6bfeaa4a50e2fae135)
+with the public Entra CLI 0.1.0-alpha.1073 and the bundled opt-in Profile.
+The [provider's Windows lock](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows/packages.lock.json)
+pins MSAL and Broker 4.93.0 and NativeInterop 0.20.7.
+The manifest SHA-256 was
+`126511224c7f5c14645f00dfeab258b62652c7e4063a616c8e01a792f338bcc7`.
+The sanitized ledger SHA-256 was
+`51ca970d6b12c5b958c93d3e3bf6b8e07bf9aba540d1fc12abf29c4d907f185e`.
+
+On Windows 11 x64 build 26300.10251, Git for Windows 2.56.1.windows.2
+denied both anonymous controls with the helper disabled. Four fresh processes
+then returned HEAD through the selected helper in work, personal, work,
+personal order. The validated bindings used the respective exact resource
+tenants and existing WAM sessions, with silent acquisition and provider
+telemetry disabled. The run consumed its six allowed starts in 16.843 seconds.
+All six invocations exited within their limits. The run removed its owned
+temporary extraction and settings and retained ordinary WAM state.
+No attended login was used.
+The qualifying WSL and package evidence remains the prior real-account reads
+combined with the final archive's synthetic preparation checks.
+
+Independent review verified the manifest, ledger, candidate binding, limits and
+pending publish Environment with no material findings. The owner authorized
+the dispatch and delegated approval after the reviewed smoke.
+
+## Publication and readback
+
+The [Buddy 1.0.0-beta.265 release](https://github.com/hcoona/three/releases/tag/buddy/dev-credential-bridge/v1.0.0-beta.265)
+points to `e0b1f0cb8abfb76c92945c6bfeaa4a50e2fae135`. A separate public
+download verified each released file against its prepared original.
+
+| Published original                                      | SHA-256                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------ |
+| `dev-credential-bridge-1.0.0-beta.265-win-x64.zip`      | `4602d11538c8dd4226b89e2a5eab5a724ffea89f175c057c992213965ae347cd` |
+| `dev-credential-bridge-1.0.0-beta.265-linux-x64.tar.gz` | `a102d4f71f35add9ac3cfe71eb8ab3069f8f8a2e5a6d8fc4aaf1c4623c6d076d` |
+
+The release record retains both digests. The companion Entra CLI remains
+separately downloadable from its [Windows Buddy release](https://github.com/hcoona/three/releases/tag/buddy/azureauth-unofficial/v0.1.0-alpha.1073).
