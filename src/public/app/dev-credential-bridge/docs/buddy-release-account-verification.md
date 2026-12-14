@@ -49,6 +49,21 @@ Verify against the manifest before use. A changed archive or source revision
 needs a reviewed protocol amendment. A lost or expired CI artifact may be
 recovered only as a copy matching the frozen digest.
 
+## WSL source rechecks
+
+For RECHECK-003 and RECHECK-005, the 2026-12-14 public check confirmed
+the inputs of the [previous WSL interop review](wsl-verification.md#interop-source-check).
+The upstream [WSL delegation request](https://github.com/AzureAD/microsoft-authentication-cli/issues/460)
+remained open, last updated 2026-05-13. The [Linux broker change](https://github.com/AzureAD/microsoft-authentication-cli/pull/462)
+remained merged at `1129bef7`. Upstream
+[main](https://github.com/AzureAD/microsoft-authentication-cli/tree/00eead2e08afa3df445542ece098fcc7af4373df)
+still matched the reviewed revision. [Microsoft's MSAL.NET guidance](https://learn.microsoft.com/en-us/entra/msal/dotnet/acquiring-tokens/desktop-mobile/linux-dotnet-sdk-wsl)
+remained at source revision `5311d7ae` and still described a Linux broker
+with an unlocked Linux keyring. The experiment continues to use Windows
+interop and the selected Windows profile. Before effectful preflight, check for
+a material change to the relied-on sources or Windows interop behavior. If
+found, review its effect on this protocol before running the WSL rows.
+
 ## Account and read matrix
 
 Use the Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`,
