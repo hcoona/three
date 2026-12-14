@@ -438,7 +438,11 @@ public sealed class ReleaseJobInputsTests
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
         fixture.Env["UNIT"] = unit.Id;
         fixture.Env["DRY_RUN"] = dryRun ? "true" : "false";
-        if (!dryRun) fixture.Env["GITHUB_REF"] = "refs/heads/main";
+        if (!dryRun)
+        {
+            fixture.Env["GITHUB_REF"] = "refs/heads/main";
+            fixture.Env["GITHUB_RUN_ATTEMPT"] = "1";
+        }
         var request = new ReleaseSubject(fixture.Env["GITHUB_SHA"], fixture.Env["GITHUB_REF"],
             unit.Id, unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, dryRun);
         PortableReleaseSubject subject = PortableReleaseSubject.From(request,
