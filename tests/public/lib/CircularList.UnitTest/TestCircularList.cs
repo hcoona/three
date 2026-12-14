@@ -180,6 +180,7 @@ public sealed class TestCircularList
         {
             observedEvicted = evicted;
             observedCountInsideCallback = clearOnOverflow.Count;
+            Assert.AreSequenceEqual([20, 30], clearOnOverflow);
             clearOnOverflow.Clear();
         };
 
