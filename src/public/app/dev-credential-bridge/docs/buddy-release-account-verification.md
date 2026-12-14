@@ -128,6 +128,8 @@ The smoke used the Windows ZIP from
 attempt 1, at
 [`e0b1f0cb`](https://github.com/hcoona/three/commit/e0b1f0cb8abfb76c92945c6bfeaa4a50e2fae135)
 with the public Entra CLI 0.1.0-alpha.1073 and the bundled opt-in Profile.
+The [provider's Windows lock](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows/packages.lock.json)
+pins MSAL and Broker 4.93.0 and NativeInterop 0.20.7.
 The manifest SHA-256 was
 `126511224c7f5c14645f00dfeab258b62652c7e4063a616c8e01a792f338bcc7`.
 The sanitized ledger SHA-256 was
@@ -137,9 +139,11 @@ On Windows 11 x64 build 26300.10251, Git for Windows 2.56.1.windows.2
 denied both anonymous controls with the helper disabled. Four fresh processes
 then returned HEAD through the selected helper in work, personal, work,
 personal order. The validated bindings used the respective exact resource
-tenants and existing WAM sessions. The six sequential invocations completed
-within their limits and exited. The run removed its owned temporary extraction
-and settings and retained ordinary WAM state. No attended login was used.
+tenants and existing WAM sessions, with silent acquisition and provider
+telemetry disabled. The run consumed its six allowed starts in 16.843 seconds.
+All six invocations exited within their limits. The run removed its owned
+temporary extraction and settings and retained ordinary WAM state.
+No attended login was used.
 The qualifying WSL and package evidence remains the prior real-account reads
 combined with the final archive's synthetic preparation checks.
 
