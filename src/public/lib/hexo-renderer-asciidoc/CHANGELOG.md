@@ -30,8 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Check listings that disable escaping. Raw HTML can now survive where it
   previously became text. Keep normal substitutions to display literal HTML.
-- Follow the [post authoring examples](README.npm.md#writing-hexo-posts) when
-  displaying literal Hexo directives or excerpt markers. Hexo can interpret
+- Follow the
+  [post authoring examples](https://github.com/hcoona/three/blob/main/src/public/lib/hexo-renderer-asciidoc/README.npm.md#writing-hexo-posts)
+  when displaying literal Hexo directives or excerpt markers. Hexo can interpret
   template syntax and split a post at a rendered `<!-- more -->` marker, including
   inside a listing. Spell out `[U+FFFC]` when documenting Hexo's internal marker.
 

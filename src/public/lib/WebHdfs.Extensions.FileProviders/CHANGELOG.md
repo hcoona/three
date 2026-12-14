@@ -19,8 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Open a live, response-owned read stream with HTTP 307 validation and enforce
   the response Content-Length when present.
 - Watch exact paths and case-sensitive flat globs with active callbacks and
-  outage recovery. See the [migration guide](README.md#migrating-from-1x) for
-  caller changes.
+  outage recovery. See the
+  [migration guide](https://github.com/hcoona/three/blob/main/src/public/lib/WebHdfs.Extensions.FileProviders/README.md#migrating-from-1x)
+  for caller changes.
 
 ## [1.2.0] - 2026-11-29
 

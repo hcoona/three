@@ -7,7 +7,7 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [1.0.0]
 
 First release under the Coding Agent Notifier name. Use the
-[downloads and compatibility guide](README.md#downloads-and-compatibility) to
+[downloads and compatibility guide](https://github.com/hcoona/three/blob/main/src/public/app/coding-agent-notifier/README.md#downloads-and-compatibility) to
 choose an archive.
 
 ### Added
@@ -27,7 +27,8 @@ choose an archive.
 ### Upgrade notes
 
 - Remove the former VS Code Copilot Telegram Hook before installing
-  `coding-agent-notifier`. Follow the [fresh installation steps](README.md#install)
+  `coding-agent-notifier`. Follow the
+  [fresh installation steps](https://github.com/hcoona/three/blob/main/src/public/app/coding-agent-notifier/README.md#install)
   and configure Telegram credentials again.
 
 ## VS Code Copilot Telegram Hook 1.0.0
