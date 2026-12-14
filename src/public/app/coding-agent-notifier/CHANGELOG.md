@@ -4,10 +4,16 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [1.0.0]
+
+First release under the Coding Agent Notifier name. Use the
+[downloads and compatibility guide](README.md#downloads-and-compatibility) to
+choose an archive.
+
 ### Added
 
-- Prepare build-only Native AOT archives for Linux ARM64, Apple Silicon, and
-  Intel Macs.
+- Download self-contained archives for Windows x64 and WSL on Linux x64.
+  Linux ARM64, Apple Silicon, and Intel Mac archives are available as build-only.
 - Use the same user extension for VS Code Copilot and standalone Copilot
   CLI. Installation and diagnostics explain how to verify editor activation.
 
@@ -18,7 +24,13 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Prevent a new Copilot session from sending an old queued notification
   again while its original worker is still delivering it.
 
-## [1.0.0]
+### Upgrade notes
+
+- Remove the former VS Code Copilot Telegram Hook before installing
+  `coding-agent-notifier`. Follow the [fresh installation steps](README.md#install)
+  and configure Telegram credentials again.
+
+## VS Code Copilot Telegram Hook 1.0.0
 
 ### Added
 

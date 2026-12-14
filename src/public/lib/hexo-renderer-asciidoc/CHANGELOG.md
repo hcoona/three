@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [4.1.0]
+
 ### Fixed
 
 - Keep Hexo placeholders intact in source blocks so Hexo can restore them
@@ -23,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template rules still apply, including its handling of `{% raw %}`.
 - Keep common indentation in highlighted source and preserve inline formatting
   from `+quotes` and `+macros`.
+
+### Upgrade notes
+
+- Check listings that disable escaping. Raw HTML can now survive where it
+  previously became text. Keep normal substitutions to display literal HTML.
+- Follow the [post authoring examples](README.npm.md#writing-hexo-posts) when
+  displaying literal Hexo directives or excerpt markers. Hexo can interpret
+  template syntax and split a post at a rendered `<!-- more -->` marker, including
+  inside a listing. Spell out `[U+FFFC]` when documenting Hexo's internal marker.
 
 ## [4.0.0] - 2026-11-27
 
