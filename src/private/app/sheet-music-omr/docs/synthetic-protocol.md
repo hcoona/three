@@ -181,7 +181,10 @@ flowchart LR
       submits per-score `-j` batch jobs, and runs an
       automated single-page `.mpos / 12.0 <= 2.0 px` calibration check cached in
       `DOWNLOADS/.musescore-calibrated.json` for any `4.x` executable build not
-      already covered by source verification (`4.7.7.261109195`).
+      already covered by source verification (`4.7.7.261109195` with the
+      verified executable digest). Require the exact version and executable
+      digest for both verified builds and calibration results. Verification
+      of MusicXML preferences alone cannot establish pixel calibration.
 - **Isolated `w4-synth-venv` (`Verovio 6.x` secondary W4c renderer + CV/SVG
   stack):**
     - Source findings in upstream `rism-digital/verovio` tag
@@ -245,7 +248,8 @@ flowchart LR
   `setup-w4-w5` / preflight runs an automated contract and license recheck before
   admitting the asset (whereas host Windows `MuseScore 4.x` CLI upgrades are
   governed by the `4.x` version check, eight explicit MusicXML preferences when
-  outside `4.7.6`/`4.7.7`, `.mpos / 12.0 <= 2.0 px` cached pixel calibration,
+  outside the [inspected preference series](comparison-protocol.md#source-basis),
+  `.mpos / 12.0 <= 2.0 px` cached pixel calibration,
   and start/end binary provenance recording without blocking formal runs on a
   binary-hash allowlist):
     1. verifies the upstream repository/package license file and scope at the

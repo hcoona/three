@@ -44,7 +44,6 @@ from sheet_music_omr.comparison import (
 from sheet_music_omr.harness.musescore import (
     STEP_SECONDS,
     _windows_path_for_wsl,
-    has_source_verified_defaults,
     profile_invocation_fence,
     verify_rendering_preferences,
 )
@@ -1395,7 +1394,6 @@ def render_musescore(  # noqa: PLR0913
     identity = (musescore.version, musescore.executable_sha256)
     if (
         identity not in SOURCE_VERIFIED_MUSESCORE_BUILDS
-        and not has_source_verified_defaults(musescore.version)
         and calibrated_identity != identity
     ):
         msg = "MuseScore version requires an identity-bound pixel calibration"

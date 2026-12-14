@@ -214,6 +214,32 @@ def _open(
     )
 
 
+def test_rendering_accepts_rechecked_defaults_and_rejects_overrides(
+    roots: Confinement,
+    tmp_path: Path,
+) -> None:
+    """Verify all default values and preserve explicit host preferences."""
+    app = _open(roots, tmp_path, _FakeLauncher(), version="4.7.8.261202124")
+    assert app.baseline_preferences == musescore.read_preferences("")
+    musescore.verify_rendering_preferences(app)
+
+    app.settings.write_text("[import]\nmusicXml\\importLayout=false\n")
+    with pytest.raises(StopConditionError, match="importLayout"):
+        musescore.verify_rendering_preferences(app)
+
+
+@pytest.mark.parametrize("version", ["4.7.9", "4.7.80.1"])
+def test_rendering_rejects_unverified_implicit_defaults(
+    roots: Confinement,
+    tmp_path: Path,
+    version: str,
+) -> None:
+    """Do not infer preference provenance from a neighboring release."""
+    app = _open(roots, tmp_path, _FakeLauncher(), version=version)
+    with pytest.raises(StopConditionError, match="set explicitly"):
+        musescore.verify_rendering_preferences(app)
+
+
 def test_open_accepts_musescore_4_and_stops_outside_major_4(
     roots: Confinement,
     tmp_path: Path,

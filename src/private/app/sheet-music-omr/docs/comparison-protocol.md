@@ -100,7 +100,7 @@ and `-R` options both reset the user's settings. The harness therefore:
 - records the MusicXML import and export preferences in effect, read
   read-only from that file when present. A preference that the file does not
   set (including when the file is absent) takes the source default verified in
-  MuseScore `v4.7.6` and `v4.7.7` (recorded with source `default` on those
+  MuseScore `v4.7.6`, `v4.7.7` and `v4.7.8` (recorded with source `default` on those
   inspected release series and `assumed_v4_7_6_default` on any other `4.x`
   release until rechecked; see [Source basis](#source-basis)):
   import breaks `true`, import layout `true`, export layout `true`, export
@@ -108,7 +108,7 @@ and `-R` options both reset the user's settings. The harness therefore:
   invisible elements `false`, apply default font `false`, infer text type
   `false`.
 
-In the inspected MuseScore `v4.7.6` and `v4.7.7` sources, a non-portable build
+In the inspected MuseScore `v4.7.6`, `v4.7.7` and `v4.7.8` sources, a non-portable build
 outside macOS stores its settings in INI format under organization `MuseScore`
 and application `MuseScore4`, which Qt places at
 `%APPDATA%\MuseScore\MuseScore4.ini` for the user scope on Windows (an explicit
@@ -1751,7 +1751,14 @@ Source findings, with the pinned sources they rely on:
   ([release](https://github.com/musescore/MuseScore/releases/tag/v4.7.7),
   `MuseScore-Studio-4.7.7.261109195-x86_64.msi`); the `v4.7.6...v4.7.7` diff
   (`96480d58...b750c43e`) leaves the CLI parser, settings store, MusicXML
-  preference defaults and converter exit codes below unchanged. In both
+  preference defaults and converter exit codes below unchanged.
+  MuseScore [v4.7.8](https://github.com/musescore/MuseScore/releases/tag/v4.7.8)
+  is commit `f40e0764` with Windows build `4.7.8.261202124`.
+  The [release comparison](https://github.com/musescore/MuseScore/compare/b750c43e316cf6a00e70451870b231b12f400bda...f40e076428f6d549a05bb20cba7ac155c449a057)
+  leaves the five inspected files unchanged, including the
+  [eight MusicXML defaults](https://github.com/musescore/MuseScore/blob/f40e076428f6d549a05bb20cba7ac155c449a057/src/importexport/musicxml/internal/musicxmlconfiguration.cpp#L33-L80).
+  This check covers preferences only. Synthetic rendering still requires
+  separate pixel calibration for this build. In all three
   inspected tags, `-F` and `-R` request a settings reset, which clears the
   settings store, and no configuration-folder option is registered. See
   [commandlineparser.cpp](https://github.com/musescore/MuseScore/blob/96480d58445e3b24b230a3fe7d4725d639aa2eb3/src/app/internal/commandlineparser.cpp#L456-L462),
@@ -1772,7 +1779,7 @@ Source findings, with the pinned sources they rely on:
   [convertercodes.h](https://github.com/musescore/MuseScore/blob/96480d58445e3b24b230a3fe7d4725d639aa2eb3/src/converter/convertercodes.h#L27-L45).
   Mutable-version recheck:
     - **Trigger:** a formal W1 preflight records `source_verified_defaults: false`
-      (any MuseScore `4.x` version outside the inspected `4.7.6` and `4.7.7`
+      (any MuseScore `4.x` version outside the inspected `4.7.6`, `4.7.7` and `4.7.8`
       series).
     - **Evaluator:** the run operator before publishing formal W1 results, and the
       independent `research-evidence-review` reviewer on the results or protocol
