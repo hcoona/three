@@ -754,3 +754,89 @@ locked92` which requires `--formal`; the `PR #1752` Wave execution grant ended
   privacy-scan hit aborts immediately with non-zero exit status, preserves
   append-only ledgers and sanitized local diagnostics for inspection, and writes
   no unsanitized report.
+
+## W9c paired score and image qualification
+
+The hypothesis for [#2283](https://github.com/hcoona/three/issues/2283) is
+that changing engraving and residual scan artifacts while holding notation
+fixed improves transfer to real pages. Require the local W9c
+[Wave entry](../../../../../docs/delivery-wave.md) and both this section and
+the [training comparison](training-protocol.md#w9c-matched-data-comparisons)
+on `main` before execution. This is separate from the closed W4–W6 runs.
+Preserve their ledgers, limits and input bytes. Use the W9 workstation, locks,
+immutable manifests, scratch cleanup and stop conditions. Never open `TEST`.
+
+### Identify works before generating variants
+
+- Use only previously admitted W6 `permissive` sources for paired rendering.
+  Reconcile each exact source with the pinned archive member, W6 crop
+  provenance, license, split and previous intake evidence. Retain the W4a
+  screen and [OMR-REQ-021](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion).
+  Establish prior exclusion through authenticated, already recorded digest
+  and non-notation identity checks on the same inputs. No fresh reads of
+  excluded files. Stop if the exclusion evidence cannot be verified.
+- Freeze the source roster and the W6 work grouping before annotation or
+  layout. Check aliases, catalogues, arrangements, transpositions and
+  near-duplicate note and duration sequences across sources and development
+  references. Preserve original partitions. Quarantine uncertain matches or
+  groups spanning splits. Record overlap with parent training, monitoring
+  and prior development separately. Count a work once across variants.
+- Keep other local inputs in separate private inventories. Require item and
+  edition identifiers, origin, use rights and hashes, plus a verified
+  exclusion check before use. A title match cannot establish equivalence.
+  Reject unknowns. Stop on any admitted overlap. Do not acquire sources,
+  execute embedded code, resolve external references or install tools.
+  Use network-isolated, time-limited readers on read-only copies.
+    - Reserve existing public-domain Mutopia engravings for a layout check
+      outside fitting and selection. Match the printed edition to its source,
+      reconcile actual system breaks, written ordinals, repeats, annotations
+      and carried state against independently checked notation. Without those
+      checks report layout only. Do not execute LilyPond input or derive
+      labels from a prediction. Report prior exposure and unknowns.
+    - For eligible IMSLP scans retain only provenance and aggregate Tier R
+      appearance statistics. Exclude covers, digital engravings, duplicates
+      and unsuitable pages. Separate raw scans from rectified inputs.
+      Do not use scan pixels as backgrounds, training examples or references.
+
+### Qualify the actual image and target together
+
+1. Bind the source, canonical score, injection log and post-injection
+   MusicXML bytes once per variant. Pass the same bytes to both engines.
+   Preserve W4b validation, W4c round trips, W6 engine eligibility and
+   each engine's original category mask as immutable provenance. Use
+   isolated, installed tools only. Bind versions, fonts, settings and random
+   seeds. Keep the MuseScore lock and preference checks.
+   Use fresh private output roots, a `300 s` renderer worker deadline and
+   process-tree cleanup. Reject unsupported facets. Report single-engine
+   coverage separately, including rare notation excluded from pairing.
+2. Reconcile every source measure and note anchor with actual system geometry.
+   Require identical ordered blocks, options, effective supervision under
+   the [common mask](training-protocol.md#w9c-matched-data-comparisons),
+   incoming header and carry, and outgoing state for each paired system.
+   Preserve true page and system coordinates. Compare the actual processor
+   outputs and reject differing non-image prompt tokens (including page
+   and system numbers) or differing target tokens. Record image grid sizes
+   separately. Report reflow at the measure level. Exclude open boundaries
+   that cannot be verified.
+3. Start with fingering. Check target digits, staff and note attachments
+   against painted glyphs on the clean page, the `14 px` system crop and
+   the actual processor image. Verify local ink by comparison with a
+   glyph-suppressed control with identical geometry, or by direct independent
+   inspection of the final pixels and anchors. A valid symbolic export,
+   nonempty SVG group or glyph box alone cannot pass this check. Reject
+   missing, clipped, ambiguous, displaced or extra printed digits. Never
+   silently delete a target. Record unchecked categories explicitly.
+4. Exercise positive, absent, substituted, chord-stacked, clipped and
+   wrong-note controls, including tuplets, measure numbers and handwriting
+   as distractors. Require all expected decisions and unchanged unrelated
+   ink for suppression controls. Freeze the audit sample by work and engine
+   before inspection. Inspect the image before comparing with the target.
+   A false acceptance stops that check and quarantines its dependent batch.
+5. Pair each accepted clean page with seeded W4d Tier R variants. Co-warp
+   the boxes, retain byte-identical notation and recheck crop containment
+   and visibility after processing. Bind the clean image, transform and
+   final image digests. Use synthetic material for clutter. Keep Tier R
+   bounds fixed or estimate parameters from training works within each
+   fold. Never fit to held-out pages. Report attempted, rejected and
+   retained works, systems and measures by engine, condition and reason.
+   Small feasibility checks cannot establish Stage S3 acceptance.
