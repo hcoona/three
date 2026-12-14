@@ -264,7 +264,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
 
 
 def test_bridge_bundle_is_buddy_only_in_the_public_inventory() -> None:
-    """Discover the Bridge Buddy channel and exclude it from Official release."""
+    """Admit Bridge to Buddy and exclude it from Official release."""
     unit = next(
         item
         for item in triage.discover_public_units(ROOT)
