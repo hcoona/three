@@ -88,3 +88,23 @@ for when a grant is needed and how it ends.
   paid or cloud work, uploads, publication of scores or weights, private
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
+
+### Pilot a private engineering harness and formal development workflow
+
+- **Work carrier:** [#2465](https://github.com/hcoona/three/issues/2465).
+- **Accepted inputs and scope:** Use the [record system](governance/record-system.md),
+  [engineering principles](engineering/engineering-principles.md) and the
+  pilot projects' accepted contracts. Make formal specification and verification
+  the default for behavior changes in shared guidance, choosing methods by
+  property. Implement one .NET 11 application under
+  `src/private/app/engineering-harness/` to locate the governing context,
+  explain change impact and run applicable checks. Limit adoption to LiteAgensh
+  workspace recovery, CircularList overflow and nbgv-python version projection.
+- **Permitted effects:** Credential-free local and ordinary CI checks using
+  repository inputs and disposable test state. Keep Workflow Delivery responsible
+  for candidate qualification. Show changes to commitments or verification
+  obligations separately for independent review and owner disposition.
+- **Exclusions and closure:** No product retirement, public contract changes,
+  new merge gates, paid sessions, private data, live service experiments,
+  access changes or publication. Retire on delivery of the reviewed workflow,
+  application and three pilot journeys, or on owner stop.
