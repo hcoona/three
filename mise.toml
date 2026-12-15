@@ -25,7 +25,7 @@ python = "3.14"
 ruby = "4.0.10"
 
 # Package Managers
-pnpm = "12.26.0"
+pnpm = "12.29.0"
 uv = "0.13.13"
 
 # Git Commit Hook Manager
