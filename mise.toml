@@ -29,7 +29,7 @@ pnpm = "12.26.0"
 uv = "0.13.13"
 
 # Git Commit Hook Manager
-"aqua:jdx/hk" = "2.15.0"
+"aqua:jdx/hk" = "2.16.0"
 
 #
 # Linters and Formatters
