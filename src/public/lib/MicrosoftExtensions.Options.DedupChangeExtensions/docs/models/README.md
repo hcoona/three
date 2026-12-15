@@ -1,0 +1,58 @@
+# Options callback observations
+
+The [Quick Start](../../README.md#3-subscribe-with-onchangededup) reads the
+option inside the callback and, for named options, prints the supplied name.
+[NotificationHistory](NotificationHistory.tla) compares which inputs trigger
+calls and in what order. Passing the object from registration or the wrong
+name can leave both answers unchanged.
+
+[SerialOracle](SerialOracle.tla) projects the `snapshot` candidate onto
+**arguments at callback entry**. It generates expectations for a controlled
+comparison, not a library test or an approved compatibility contract.
+
+## Compare a subscriber with the model
+
+From the repository root, generate fresh expectations with the locked TLC:
+
+```sh
+m=src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models
+d=$(mktemp -d)
+python eng/scripts/tla.py tlc --timeout-seconds 90 -workers 1 -fp 0 \
+  -userFile "$d/expected.txt" -config "$m/SerialOracle.cfg" "$m/SerialOracle.tla"
+```
+
+Run the same histories twice with the [example options](../../README.md#1-define-serializable-options).
+For `(Endpoint, TimeoutSeconds)`, use `A = ("A", 30)` in both runs.
+Use `B = ("B", 30)` in one run and `B = ("A", 60)` in the other.
+Comparing only endpoints would miss the second change even on a single `B2`.
+
+1. Start each history at `A` on object 1. Subscribe once with
+   `OnChangeDedup(listener)` for `default` (`Options.DefaultName`) or
+   `OnChangeDedup("Secondary", listener)`. Use two objects per history.
+   `B2` sets object 2 to `B` and sends it for the subscribed name. A prefix
+   selects the other name.
+2. Send one notification at a time through a controlled `IOptionsMonitor`.
+   Number **all** sends from 1. Wait for return before mutating an object
+   or sending again. Expect one call for each change from the last value
+   sampled for the subscribed name and none otherwise. Sends for the other
+   name leave that sample unchanged, even if they reuse the object.
+3. At entry, record the driver's send number, the name for the named
+   overload, and both fields of the actual argument. Map the pair back to
+   `A` or `B`. Read the arguments directly: inferring them from the send or
+   rereading the monitor hides a wrong argument.
+
+| Subscription | Inputs               | Expected entries    |
+| ------------ | -------------------- | ------------------- |
+| `default`    | `A2, B2, A1`         | `(2, B), (3, A)`    |
+| `Secondary`  | `default:B2, B2, B1` | `(2, Secondary, B)` |
+
+Expect one row per `(subscription, inputs)` with no pending calls. Compare
+entries in order within each row, not across rows. With two targets and
+eight choices per send (name, value, object), zero to three sends give
+`2 * (1 + 8 + 64 + 512) = 1170` rows per run. A missing row is incomplete
+evidence, not an empty result.
+Discard the temporary directory after comparison.
+
+This assumes synchronous, non-overlapping sends and callbacks. It says
+nothing about stock monitor instance reuse, later reads of retained objects,
+file-write order, eventual delivery or equality for arbitrary option graphs.
