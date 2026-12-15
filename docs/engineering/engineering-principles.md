@@ -17,7 +17,12 @@ levels. A formatting or wording correction with no behavioral effect needs no
 new model.
 
 1. **Recover intent.** Start with the owning requirement or README on `main`,
-   or the owner's stated goal for new behavior. Identify constraints,
+   or the owner's stated goal for new behavior. When an inherited constraint
+   drives the design, challenge it before proposing scope: who would lose
+   what if we narrowed or removed it? Compare that loss and the cost of
+   migration with the ongoing cost of support. Distinguish what users need
+   during migration from what they need afterward. Flag proposed changes
+   to accepted commitments for the owner. Identify constraints,
    assumptions, permitted outcomes and a concrete forbidden outcome. Keep
    design alternatives and their tradeoffs distinct from accepted behavior.
 2. **Specify and check the property.** Write or reuse a small specification:
