@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 [assembly: Parallelize(Workers = 2, Scope = ExecutionScope.MethodLevel)]
@@ -176,6 +177,139 @@ public sealed class EngineeringHarnessTests : IDisposable
         });
         Assert.AreEqual(1, result.Exit);
         Assert.Contains("12", result.Error);
+    }
+
+    [TestMethod]
+    public void VerifyNotifierReplaysOnlyCompleteInstallationTraces()
+    {
+        const string model = "src/public/app/coding-agent-notifier/docs/models/Installation";
+        const string project = "tests/public/app/coding-agent-notifier/" +
+            "Hcoona.CodingAgentNotifier.Tests.csproj";
+        const string test = "Hcoona.CodingAgentNotifier.Tests.UserCommandServiceTests." +
+            "UpgradeCleansLocalAndRetriesAfterSettingsFailure";
+        const string filter = "-p:VSTestTestCaseFilter=FullyQualifiedName=" + test;
+        const string results = "-p:ThreeTestResultsDirectory=";
+        const string prefix = "InstallationTrace ";
+        const string trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+        SupplyInputs("notifier");
+        var before = new
+        {
+            binary = true,
+            legacy = true,
+            hook = true,
+            extension = true,
+            desktop = true,
+            server = true,
+            edit = false,
+            queue = true,
+        };
+        var failed = before with { desktop = false, edit = true };
+        var upgraded = failed with { legacy = false, hook = false, server = false };
+        var trace = new
+        {
+            BeforeUpgrade = before,
+            UpgradeFailed = failed,
+            Upgraded = upgraded,
+            Uninstalled = upgraded with { binary = false, extension = false, queue = false },
+        };
+        string complete = prefix + JsonSerializer.Serialize(trace);
+        Check(null);
+        Check("");
+        Check("X" + complete[1..]);
+        Check(complete, outcome: "Failed");
+        Check(complete, testName: test + "Other");
+        Check(complete[..^1]);
+        JsonObject incomplete = JsonSerializer.SerializeToNode(trace)!.AsObject();
+        incomplete["Upgraded"]!["queue"] = "true";
+        Check(prefix + incomplete.ToJsonString());
+        incomplete["Upgraded"]!.AsObject().Remove("queue");
+        Check(prefix + incomplete.ToJsonString());
+        incomplete.Remove("Upgraded");
+        Check(prefix + incomplete.ToJsonString());
+
+        Check(complete, ["binary", "extension", "edit", "queue"]);
+        var lostQueue = trace with { Upgraded = upgraded with { queue = false } };
+        Check(prefix + JsonSerializer.Serialize(lostQueue),
+            ["binary", "extension", "edit"], replayExit: 12);
+
+        void Check(string? stdout, string[]? upgradedFlags = null, int replayExit = 0,
+            string outcome = "Passed", string testName = test)
+        {
+            var tools = new List<string>();
+            string? traces = null;
+            var result = Run(["verify", "notifier"], command =>
+            {
+                tools.Add(command[0]);
+                if (command[0] == "dotnet")
+                {
+                    traces = Assert.ContainsSingle(command.Where(arg =>
+                        arg.StartsWith(results, StringComparison.Ordinal)))[results.Length..];
+                    Assert.IsTrue(Path.IsPathFullyQualified(traces));
+                    Assert.IsTrue(Directory.Exists(traces));
+                    Assert.AreSequenceEqual(
+                        ["dotnet", "build", project, "-c", "Release", "-t:VSTest",
+                            "-p:RestoreLockedMode=true", filter, results + traces], command);
+                    if (stdout is not null)
+                    {
+                        var dir = Directory.CreateDirectory(Path.Combine(traces, "notifier"));
+                        File.WriteAllText(Path.Combine(dir.FullName, "result.trx"), $"""
+                            <TestRun xmlns="{trx}">
+                              <Results>
+                                <UnitTestResult testName="{testName}" outcome="{outcome}">
+                                  <Output><StdOut>{stdout}</StdOut></Output>
+                                </UnitTestResult>
+                              </Results>
+                            </TestRun>
+                            """);
+                    }
+
+                    return 0;
+                }
+
+                var config = traces is null ? model + ".cfg" : $"{traces}/InstallationReplay.cfg";
+                Assert.AreSequenceEqual(
+                    ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
+                        "-workers", "1", "-fp", "0", "-config", config,
+                        model + (traces is null ? ".tla" : "Replay.tla")], command);
+                if (traces is null)
+                    return 0;
+
+                Assert.IsNotNull(upgradedFlags, "Incomplete evidence reached replay.");
+                var lines = File.ReadAllLines(config);
+                Assert.HasCount(8, lines);
+                Assert.Contains("CONSTANT Fault = \"none\"", lines);
+                Assert.Contains("SPECIFICATION ReplaySpec", lines);
+                Assert.Contains("PROPERTY Spec Complete", lines);
+                Assert.Contains("INVARIANT Matches", lines);
+                AssertFlags("BeforeUpgrade",
+                    "binary", "legacy", "hook", "extension", "desktop", "server", "queue");
+                AssertFlags("UpgradeFailed",
+                    "binary", "legacy", "hook", "extension", "server", "edit", "queue");
+                AssertFlags("Upgraded", upgradedFlags);
+                AssertFlags("Uninstalled", "edit");
+                return replayExit;
+
+                void AssertFlags(string checkpoint, params string[] expected)
+                {
+                    string start = $"CONSTANT {checkpoint} = {{";
+                    string line = Assert.ContainsSingle(lines.Where(text =>
+                        text.StartsWith(start, StringComparison.Ordinal)));
+                    Assert.EndsWith("}", line);
+                    CollectionAssert.AreEquivalent(expected.Select(flag => $"\"{flag}\"").ToArray(),
+                        line[start.Length..^1].Split(", "), checkpoint);
+                }
+            });
+
+            Assert.AreSequenceEqual(upgradedFlags is null
+                ? ["python", "dotnet"] : ["python", "dotnet", "python"], tools);
+            int expectedExit = upgradedFlags is null || replayExit != 0 ? 1 : 0;
+            Assert.AreEqual(expectedExit, result.Exit, result.Error);
+            if (upgradedFlags is null)
+                Assert.Contains("Incomplete:", result.Error);
+            if (replayExit != 0)
+                Assert.Contains("python exited with 12.", result.Error);
+            Assert.IsFalse(Directory.Exists(traces));
+        }
     }
 
     [TestMethod]

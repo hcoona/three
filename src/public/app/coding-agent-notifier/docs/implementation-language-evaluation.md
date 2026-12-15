@@ -27,7 +27,9 @@ document records a design recommendation only.
 
 ## Scope and evaluation boundary
 
-This evaluation covers the supported product boundary as currently documented:
+This historical evaluation predates the
+[retirement of Local](harness-observations.md#local-retirement-plan).
+It evaluated the following product boundary:
 
 - user-level installation,
 - Windows and WSL Linux support,

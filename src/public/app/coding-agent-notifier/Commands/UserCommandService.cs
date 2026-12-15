@@ -38,64 +38,19 @@ internal sealed class UserCommandService(
                 return 1;
             }
 
-            string currentTimestamp = GetCurrentUtcTimestamp();
-            string sessionStartCommand = UserHookConfigurationManager.CreateCopilotCliHookCommand(
-                userPaths.InstalledBinaryPath,
-                "session-start");
-            string userPromptSubmitCommand =
-                UserHookConfigurationManager.CreateCopilotCliHookCommand(
-                    userPaths.InstalledBinaryPath,
-                    "user-prompt-submit");
-            string preToolUseCommand = UserHookConfigurationManager.CreateCopilotCliHookCommand(
-                userPaths.InstalledBinaryPath,
-                "pre-tool-use");
-            string stopCommand = UserHookConfigurationManager.CreateCopilotCliHookCommand(
-                userPaths.InstalledBinaryPath,
-                "stop");
             using IDisposable logScope = sessionLogFileContext.UseLogFile(
                 userPaths.UserLogFilePath);
             AppLog.StartingUserInstall(logger);
             bool hadInstalledBinary = File.Exists(userPaths.InstalledBinaryPath);
-            if (!VsCodeSettingsManager.TryGetSupportedHookFileLocation(
-                    userPaths.ManagedHookFilePath,
-                    out _,
-                    out string? hookPathErrorMessage))
+
+            // Both old command-hook formats invoke a command the new worker no longer has.
+            if (!await RemoveLegacyCopilotCliHooksAsync(userPaths)
+                || !await RemoveLocalHooksAsync(userPaths))
             {
                 await Console.Error.WriteLineAsync(
-                    (hookPathErrorMessage
-                    ?? "The managed hook file path could not be converted into a supported "
-                    + "VS Code hook location entry.").AsMemory(), CancellationToken.None);
-                AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
-
-            List<VsCodeSettingsTarget> registrationTargets =
-                [.. userPaths.VsCodeSettingsTargets.Where(static target => target.IsApplicable)];
-            await WriteSkippedVsCodeSettingsTargetMessagesAsync(userPaths.VsCodeSettingsTargets);
-
-            if (registrationTargets.Count == 0)
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped user installation because no applicable VS Code "
-                    + "settings targets were detected on this host.").AsMemory(),
+                    ("Hook cleanup incomplete. Fix the problem and retry user install "
+                    + "with the same paths.").AsMemory(),
                     CancellationToken.None);
-                AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
-
-            List<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)> registrationPlans =
-                PlanVsCodeSettingsChanges(
-                    registrationTargets,
-                    currentTimestamp,
-                    userPaths.ManagedHookFilePath,
-                    VsCodeSettingsManager.PlanRegisterHookFile);
-            await WriteVsCodeSettingsPlanMessagesAsync(registrationPlans);
-
-            if (!registrationPlans.All(static item => item.Plan.Applied))
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped user installation because one or more VS Code settings "
-                    + "registrations could not be prepared.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -107,32 +62,25 @@ internal sealed class UserCommandService(
                     options.SkipSecretPrompt,
                     cancellationToken);
 
-            CopyBinary(sourceBinaryPath, userPaths.InstalledBinaryPath);
-
-            ConfigurationApplyResult hookFileResult;
             ConfigurationApplyResult extensionResult;
-            ConfigurationApplyResult legacyCopilotCliHookCleanupResult;
             try
             {
-                hookFileResult = UserHookConfigurationManager.InstallManagedHookFile(
-                    userPaths.ManagedHookFilePath,
-                    sessionStartCommand,
-                    userPromptSubmitCommand,
-                    preToolUseCommand,
-                    stopCommand,
-                    currentTimestamp);
+                CopyBinary(sourceBinaryPath, userPaths.InstalledBinaryPath);
                 extensionResult = CopilotCliExtensionManager.Install(
                     copilotCliExtensionFilePath,
                     userPaths.InstalledBinaryPath);
-                legacyCopilotCliHookCleanupResult =
-                    UserHookConfigurationManager.UninstallManagedCopilotCliHookFile(
-                        userPaths.CopilotCliHookFilePath);
+                if (!extensionResult.Applied)
+                {
+                    throw new InvalidOperationException(extensionResult.Message);
+                }
             }
             catch
             {
-                await CleanupFailedInstallArtifactsAsync(
-                    userPaths,
-                    preserveManagedArtifacts: hadInstalledBinary);
+                if (!hadInstalledBinary)
+                {
+                    await CleanupFailedInstallArtifactsAsync(userPaths);
+                }
+
                 throw;
             }
 
@@ -140,13 +88,7 @@ internal sealed class UserCommandService(
                 $"Installed binary: {userPaths.InstalledBinaryPath}".AsMemory(),
                 CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                hookFileResult.Message.AsMemory(),
-                CancellationToken.None);
-            await Console.Out.WriteLineAsync(
                 extensionResult.Message.AsMemory(),
-                CancellationToken.None);
-            await Console.Out.WriteLineAsync(
-                legacyCopilotCliHookCleanupResult.Message.AsMemory(),
                 CancellationToken.None);
 
             foreach (string secretMessage in secretMessages)
@@ -158,52 +100,6 @@ internal sealed class UserCommandService(
                 $"Telegram credentials are ready in gopass under '{AppConstants.SecretPrefix}'."
                     .AsMemory(),
                 CancellationToken.None);
-
-            if (hookFileResult.CandidatePath is not null)
-            {
-                await Console.Error.WriteLineAsync(
-                    $"Managed hook file candidate: {hookFileResult.CandidatePath}".AsMemory(),
-                    CancellationToken.None);
-            }
-
-            if (!hookFileResult.Applied
-                || !extensionResult.Applied
-                || !legacyCopilotCliHookCleanupResult.Applied)
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped VS Code settings registration because the managed hook, "
-                    + "Copilot CLI extension, or legacy hook cleanup was not updated.").AsMemory(),
-                    CancellationToken.None);
-                await CleanupFailedInstallArtifactsAsync(
-                    userPaths,
-                    preserveManagedArtifacts: hadInstalledBinary);
-                AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
-
-            (
-                bool registrationsApplied,
-                List<(VsCodeSettingsTarget Target, ConfigurationApplyResult Result)>
-                    registrationResults,
-                List<ConfigurationApplyResult> rollbackResults
-            ) = ApplyVsCodeSettingsPlansAtomically(registrationPlans, currentTimestamp);
-            await WriteVsCodeSettingsApplyMessagesAsync(registrationResults);
-            await WriteConfigurationResultsAsync(rollbackResults);
-            bool hasRollbackFailures = rollbackResults.Any(static result => !result.Applied);
-            await WriteRollbackFailureSummaryAsync(hasRollbackFailures);
-
-            if (!registrationsApplied)
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped user installation because one or more VS Code "
-                    + "settings registrations were not updated.").AsMemory(),
-                    CancellationToken.None);
-                await CleanupFailedInstallArtifactsAsync(
-                    userPaths,
-                    preserveManagedArtifacts: hadInstalledBinary || hasRollbackFailures);
-                AppLog.CompletedUserInstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
 
             await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
             AppLog.CompletedUserInstall(
@@ -229,30 +125,18 @@ internal sealed class UserCommandService(
         try
         {
             UserInstallationPaths userPaths = AppPaths.ResolveUserPaths(options);
-            ValidateUserArtifactPaths(
-                userPaths,
-                includeVsCodeSettingsTarget: ShouldIncludeVsCodeSettingsTargetForUninstall);
+            ValidateUserArtifactPaths(userPaths);
 
             using IDisposable logScope = sessionLogFileContext.UseLogFile(
                 userPaths.UserLogFilePath);
             AppLog.StartingUserUninstall(logger);
 
-            string currentTimestamp = GetCurrentUtcTimestamp();
-            ConfigurationApplyResult copilotCliHookFileResult =
-                UserHookConfigurationManager.UninstallManagedCopilotCliHookFile(
-                    userPaths.CopilotCliHookFilePath);
-            await Console.Out.WriteLineAsync(
-                copilotCliHookFileResult.Message.AsMemory(),
-                CancellationToken.None);
-            if (!copilotCliHookFileResult.Applied)
+            if (!await RemoveLegacyCopilotCliHooksAsync(userPaths))
             {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because the Copilot CLI hook file "
-                    + "could not be updated. Remove its managed entries manually, "
-                    + "then run uninstall again.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
+
             string copilotCliExtensionFilePath = AppPaths.GetCopilotCliExtensionFilePath(
                 userPaths.CopilotCliHookFilePath);
             ConfigurationApplyResult extensionResult =
@@ -266,60 +150,12 @@ internal sealed class UserCommandService(
                 return 1;
             }
 
-            List<VsCodeSettingsTarget> registrationTargets = GetUninstallRegistrationTargets(
-                userPaths.VsCodeSettingsTargets);
-            List<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)> registrationPlans =
-                PlanVsCodeSettingsChanges(
-                    registrationTargets,
-                    currentTimestamp,
-                    userPaths.ManagedHookFilePath,
-                    VsCodeSettingsManager.PlanUnregisterHookFile);
-            await WriteVsCodeSettingsPlanMessagesAsync(registrationPlans);
-
-            if (!registrationPlans.All(static item => item.Plan.Applied))
+            if (!await RemoveLocalHooksAsync(userPaths))
             {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations could not be prepared for removal.").AsMemory(),
+                await Console.Error.WriteLineAsync(
+                    ("Local cleanup incomplete. Fix the problem and retry user uninstall "
+                    + "with the same paths.").AsMemory(),
                     CancellationToken.None);
-                AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
-
-            (
-                bool registrationsApplied,
-                List<(VsCodeSettingsTarget Target, ConfigurationApplyResult Result)>
-                    registrationResults,
-                List<ConfigurationApplyResult> rollbackResults
-            ) = ApplyVsCodeSettingsPlansAtomically(registrationPlans, currentTimestamp);
-
-            await WriteVsCodeSettingsApplyMessagesAsync(registrationResults);
-            await WriteConfigurationResultsAsync(rollbackResults);
-            await WriteRollbackFailureSummaryAsync(
-                rollbackResults.Any(static result => !result.Applied));
-
-            if (!registrationsApplied)
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations were not removed.").AsMemory(), CancellationToken.None);
-                AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
-                return 1;
-            }
-
-            ConfigurationApplyResult hookFileResult =
-                UserHookConfigurationManager.UninstallManagedHookFile(
-                    userPaths.ManagedHookFilePath);
-
-            await Console.Out.WriteLineAsync(
-                hookFileResult.Message.AsMemory(),
-                CancellationToken.None);
-            if (!hookFileResult.Applied)
-            {
-                await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because the VS Code managed hook file "
-                    + "could not be updated. Remove its managed entries manually, "
-                    + "then run uninstall again.").AsMemory(), CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -344,13 +180,8 @@ internal sealed class UserCommandService(
                         CancellationToken.None);
             }
 
-            bool succeeded = registrationsApplied
-                && hookFileResult.Applied
-                && copilotCliHookFileResult.Applied
-                && extensionResult.Applied
-                && secretsRemoved;
-            AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded);
-            return succeeded ? 0 : 1;
+            AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, secretsRemoved);
+            return secretsRemoved ? 0 : 1;
         }
         catch (Exception ex)
         {
@@ -369,9 +200,7 @@ internal sealed class UserCommandService(
         try
         {
             UserInstallationPaths userPaths = AppPaths.ResolveUserPaths(options);
-            ValidateUserArtifactPaths(
-                userPaths,
-                includeVsCodeSettingsTarget: ShouldIncludeVsCodeSettingsTargetForUninstall);
+            ValidateUserArtifactPaths(userPaths, includeLocalCleanup: false);
             using IDisposable logScope = sessionLogFileContext.UseLogFile(
                 userPaths.UserLogFilePath);
             AppLog.StartingUserHealth(logger);
@@ -379,9 +208,6 @@ internal sealed class UserCommandService(
                 await telegramCredentialProvider.IsSecretStoreAvailableAsync(cancellationToken);
             bool credentialsAvailable = await TryResolveCredentialsAsync(cancellationToken);
             bool binaryInstalled = File.Exists(userPaths.InstalledBinaryPath);
-            bool managedHookFileInstalled =
-                UserHookConfigurationManager.IsManagedHookFileInstalled(
-                    userPaths.ManagedHookFilePath);
             bool copilotCliHookFileInstalled =
                 UserHookConfigurationManager.IsManagedCopilotCliHookFileInstalled(
                     userPaths.CopilotCliHookFilePath,
@@ -391,19 +217,11 @@ internal sealed class UserCommandService(
             bool copilotCliExtensionInstalled = CopilotCliExtensionManager.IsInstalled(
                 copilotCliExtensionFilePath,
                 userPaths.InstalledBinaryPath);
-            List<VsCodeSettingsStatus> hookRegistrationStatuses = GetVsCodeSettingsStatuses(
-                userPaths.VsCodeSettingsTargets,
-                userPaths.ManagedHookFilePath);
 
             await Console.Out.WriteLineAsync(
                 FormatCheck("Installed binary", binaryInstalled, userPaths.InstalledBinaryPath)
                     .AsMemory(),
                 CancellationToken.None);
-            await Console.Out.WriteLineAsync(
-                (FormatCheck(
-                    "Managed hook file",
-                    managedHookFileInstalled,
-                    userPaths.ManagedHookFilePath)).AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
                 (FormatCheck(
                     "Legacy Copilot CLI hooks absent",
@@ -415,12 +233,6 @@ internal sealed class UserCommandService(
                     copilotCliExtensionInstalled,
                     copilotCliExtensionFilePath)).AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
-            foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
-            {
-                await Console.Out.WriteLineAsync(
-                    FormatVsCodeSettingsCheck(status).AsMemory(),
-                    CancellationToken.None);
-            }
             await Console.Out.WriteLineAsync(
                 FormatCheck("gopass available", secretStoreAvailable, "PATH lookup").AsMemory(),
                 CancellationToken.None);
@@ -433,12 +245,8 @@ internal sealed class UserCommandService(
                     CancellationToken.None);
 
             bool isHealthy = binaryInstalled
-                && managedHookFileInstalled
                 && !copilotCliHookFileInstalled
                 && copilotCliExtensionInstalled
-                && hookRegistrationStatuses
-                    .Where(static item => item.Target.IsApplicable)
-                    .All(static item => item.IsRegistered)
                 && credentialsAvailable;
             AppLog.CompletedUserHealth(logger, userPaths.InstallRoot, isHealthy);
             return isHealthy ? 0 : 1;
@@ -460,9 +268,7 @@ internal sealed class UserCommandService(
         try
         {
             UserInstallationPaths userPaths = AppPaths.ResolveUserPaths(options);
-            ValidateUserArtifactPaths(
-                userPaths,
-                includeVsCodeSettingsTarget: ShouldIncludeVsCodeSettingsTargetForUninstall);
+            ValidateUserArtifactPaths(userPaths, includeLocalCleanup: false);
             using IDisposable logScope = sessionLogFileContext.UseLogFile(
                 userPaths.UserLogFilePath);
             AppLog.StartingUserDiagnose(logger);
@@ -474,9 +280,6 @@ internal sealed class UserCommandService(
             bool secretStoreAvailable =
                 await telegramCredentialProvider.IsSecretStoreAvailableAsync(cancellationToken);
             bool credentialsAvailable = await TryResolveCredentialsAsync(cancellationToken);
-            bool managedHookFileInstalled =
-                UserHookConfigurationManager.IsManagedHookFileInstalled(
-                    userPaths.ManagedHookFilePath);
             bool copilotCliHookFileInstalled =
                 UserHookConfigurationManager.IsManagedCopilotCliHookFileInstalled(
                     userPaths.CopilotCliHookFilePath,
@@ -486,13 +289,8 @@ internal sealed class UserCommandService(
             bool copilotCliExtensionInstalled = CopilotCliExtensionManager.IsInstalled(
                 copilotCliExtensionFilePath,
                 userPaths.InstalledBinaryPath);
-            List<VsCodeSettingsStatus> hookRegistrationStatuses = GetVsCodeSettingsStatuses(
-                userPaths.VsCodeSettingsTargets,
-                userPaths.ManagedHookFilePath);
             string executionEnvironment = AppPaths.GetExecutionEnvironmentDisplay();
             string workspaceLogPathPattern = AppPaths.GetSessionLogPathPattern(
-                Environment.CurrentDirectory);
-            string workspaceFallbackLogPath = AppPaths.GetWorkspaceLogPath(
                 Environment.CurrentDirectory);
 
             await Console.Out.WriteLineAsync(
@@ -511,27 +309,12 @@ internal sealed class UserCommandService(
                 $"Installed binary looks Native AOT : {installedBinaryLooksAot}".AsMemory(),
                 CancellationToken.None);
             await Console.Out.WriteLineAsync(
-                $"Managed hook file path : {userPaths.ManagedHookFilePath}".AsMemory(),
-                CancellationToken.None);
-            await Console.Out.WriteLineAsync(
                 $"Copilot CLI hook file path : {userPaths.CopilotCliHookFilePath}".AsMemory(),
                 CancellationToken.None);
             await Console.Out.WriteLineAsync(
                 $"Copilot CLI extension path : {copilotCliExtensionFilePath}".AsMemory(),
                 CancellationToken.None);
             await Console.Out.WriteLineAsync(CopilotHarnessHint.AsMemory(), CancellationToken.None);
-            await Console.Out.WriteLineAsync(
-                "VS Code Local settings targets :".AsMemory(),
-                CancellationToken.None);
-            foreach (VsCodeSettingsStatus status in hookRegistrationStatuses)
-            {
-                await Console.Out.WriteLineAsync(
-                    FormatVsCodeSettingsDiagnoseLine(status).AsMemory(),
-                    CancellationToken.None);
-            }
-            await Console.Out.WriteLineAsync(
-                ($"Managed hook file installed : "
-                + $"{managedHookFileInstalled}").AsMemory(), CancellationToken.None);
             await Console.Out.WriteLineAsync(
                 $"Legacy Copilot CLI hooks absent : {!copilotCliHookFileInstalled}".AsMemory(),
                 CancellationToken.None);
@@ -552,9 +335,6 @@ internal sealed class UserCommandService(
                 CancellationToken.None);
             await Console.Out.WriteLineAsync(
                 $"Workspace session log pattern : {workspaceLogPathPattern}".AsMemory(),
-                CancellationToken.None);
-            await Console.Out.WriteLineAsync(
-                $"Workspace fallback hook log : {workspaceFallbackLogPath}".AsMemory(),
                 CancellationToken.None);
 
             AppLog.CompletedUserDiagnose(logger, userPaths.InstallRoot);
@@ -656,10 +436,6 @@ internal sealed class UserCommandService(
 
             NotificationSummary summaryRecord = new()
             {
-                SessionId = context.SessionId,
-                NotificationTurnId = context.TurnId,
-                NotificationNonce = "test",
-                UpdatedAt = now,
                 Summary = string.IsNullOrWhiteSpace(options.Message)
                     ? "这是一条来自 Coding Agent Notifier 的测试通知。"
                     : options.Message.Trim(),
@@ -853,12 +629,12 @@ internal sealed class UserCommandService(
     private static void ValidateUserArtifactPaths(
         UserInstallationPaths userPaths,
         string? sourceBinaryPath = null,
-        Func<VsCodeSettingsTarget, bool>? includeVsCodeSettingsTarget = null)
+        bool includeLocalCleanup = true)
     {
         string? validationError = AppPaths.ValidateUserArtifactPathCollisions(
             userPaths,
             sourceBinaryPath,
-            includeVsCodeSettingsTarget);
+            includeLocalCleanup);
         if (validationError is not null)
         {
             throw new InvalidOperationException(validationError);
@@ -868,254 +644,108 @@ internal sealed class UserCommandService(
     private static string FormatCheck(string label, bool isSuccess, string details)
         => $"{(isSuccess ? "[OK]" : "[FAIL]")} {label}: {details}";
 
-    private static string FormatInfo(string label, string details)
-        => $"[INFO] {label}: {details}";
-
     private static string FormatSecretValue(string? value)
         => string.IsNullOrWhiteSpace(value) ? "<missing>" : value;
 
-    private static List<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)>
-        PlanVsCodeSettingsChanges(
-            IEnumerable<VsCodeSettingsTarget> targets,
-            string timestamp,
-            string hookFilePath,
-            Func<string, string, string, ConfigurationPlanResult> planner)
-        => [
-            .. targets.Select(target =>
-                (
-                    Target: target,
-                    Plan: planner(target.SettingsPath, hookFilePath, timestamp)
-                ))
-        ];
-
-    private static List<ConfigurationApplyResult> RollbackVsCodeSettingsPlans(
-        IEnumerable<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)> plannedChanges)
-        => [
-            .. plannedChanges
-                .Select(static item => item.Plan.WritePlan)
-                .Where(static writePlan => writePlan is not null)
-                .Reverse()
-                .Select(static writePlan => VsCodeSettingsManager.RollbackWritePlan(writePlan!))
-        ];
-
-    private static (
-        bool Applied,
-        List<(VsCodeSettingsTarget Target, ConfigurationApplyResult Result)> Results,
-        List<ConfigurationApplyResult> RollbackResults
-    ) ApplyVsCodeSettingsPlansAtomically(
-        IEnumerable<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)> plannedChanges,
-        string timestamp)
+    private static async Task<bool> RemoveLegacyCopilotCliHooksAsync(UserInstallationPaths paths)
     {
-        List<(VsCodeSettingsTarget Target, ConfigurationApplyResult Result)> results = [];
-        List<(VsCodeSettingsTarget Target, VsCodeSettingsWritePlan WritePlan)> appliedChanges = [];
+        ConfigurationApplyResult result =
+            UserHookConfigurationManager.UninstallManagedCopilotCliHookFile(
+                paths.CopilotCliHookFilePath);
+        await Console.Out.WriteLineAsync(result.Message);
+        return result.Applied;
+    }
 
-        foreach ((VsCodeSettingsTarget target, ConfigurationPlanResult plan) in plannedChanges)
+    private async Task<bool> RemoveLocalHooksAsync(UserInstallationPaths paths)
+    {
+        try
         {
-            if (plan.WritePlan is null)
+            UserHookConfigurationManager.HookRemoval? removal =
+                UserHookConfigurationManager.PlanLocalRemoval(paths.ManagedHookFilePath);
+            if (removal is null)
+            {
+                return true;
+            }
+
+            if (!removal.KeepRegistration && !await RemoveLocalRegistrationsAsync(paths))
+            {
+                return false;
+            }
+
+            removal.Apply();
+            await Console.Out.WriteLineAsync($"Removed Notifier's Local hooks: {removal.Path}");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or InvalidOperationException or System.Text.Json.JsonException)
+        {
+            await Console.Error.WriteLineAsync(
+                $"Cannot clean up Local hooks at '{paths.ManagedHookFilePath}': {ex.Message}");
+            return false;
+        }
+    }
+
+    private async Task<bool> RemoveLocalRegistrationsAsync(UserInstallationPaths paths)
+    {
+        List<VsCodeSettingsWritePlan> changes = [];
+        foreach (string settingsPath in paths.VsCodeSettingsPaths)
+        {
+            ConfigurationPlanResult plan = VsCodeSettingsManager.PlanUnregisterHookFile(
+                settingsPath,
+                paths.ManagedHookFilePath);
+            if (!plan.Applied)
+            {
+                await Console.Error.WriteLineAsync(plan.Message);
+                return false;
+            }
+
+            if (plan.WritePlan is not null)
+            {
+                changes.Add(plan.WritePlan);
+            }
+        }
+
+        // A partial cleanup is safe while the old hook and worker remain available.
+        string timestamp = GetCurrentUtcTimestamp();
+        foreach (VsCodeSettingsWritePlan change in changes)
+        {
+            ConfigurationApplyResult result = VsCodeSettingsManager.ApplyWritePlan(
+                change, timestamp);
+            await Console.Out.WriteLineAsync(result.Message);
+            if (result.Applied)
             {
                 continue;
             }
 
-            ConfigurationApplyResult result = VsCodeSettingsManager.ApplyWritePlan(
-                plan.WritePlan,
-                timestamp);
-            results.Add((target, result));
-            if (!result.Applied)
-            {
-                List<ConfigurationApplyResult> rollbackResults = [];
-                foreach (
-                    (_, VsCodeSettingsWritePlan writePlan) in
-                    appliedChanges.AsEnumerable().Reverse())
-                {
-                    rollbackResults.Add(VsCodeSettingsManager.RollbackWritePlan(writePlan));
-                }
-
-                return (false, results, rollbackResults);
-            }
-
-            appliedChanges.Add((target, plan.WritePlan));
-        }
-
-        return (true, results, []);
-    }
-
-    private static List<VsCodeSettingsStatus> GetVsCodeSettingsStatuses(
-        IEnumerable<VsCodeSettingsTarget> targets,
-        string hookFilePath)
-        => [
-            .. targets.Select(target =>
-                new VsCodeSettingsStatus(
-                    target,
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        target.SettingsPath,
-                        hookFilePath)))
-        ];
-
-    private static List<VsCodeSettingsTarget> GetUninstallRegistrationTargets(
-        IEnumerable<VsCodeSettingsTarget> targets)
-        => [
-            .. targets.Where(
-                ShouldIncludeVsCodeSettingsTargetForUninstall)
-        ];
-
-    private static bool ShouldIncludeVsCodeSettingsTargetForUninstall(
-        VsCodeSettingsTarget target)
-        => target.IsApplicable || File.Exists(target.SettingsPath);
-
-    private static string FormatVsCodeSettingsCheck(VsCodeSettingsStatus status)
-    {
-        string details = $"{status.Target.SettingsPath} ({status.Target.DisplayName})";
-        return status.Target.IsApplicable
-            ? FormatCheck("VS Code Local hook registration", status.IsRegistered, details)
-            : FormatInfo(
-                "VS Code Local hook registration",
-                $"{details} | not applicable: {status.Target.InapplicableReason}");
-    }
-
-    private static string FormatVsCodeSettingsDiagnoseLine(VsCodeSettingsStatus status)
-    {
-        string applicability = status.Target.IsApplicable
-            ? "applicable"
-            : $"not applicable ({status.Target.InapplicableReason})";
-        return $"  - {status.Target.SettingsPath} | {status.Target.DisplayName} | "
-            + $"{applicability} | hook registered = {status.IsRegistered}";
-    }
-
-    private static async Task WriteSkippedVsCodeSettingsTargetMessagesAsync(
-        IEnumerable<VsCodeSettingsTarget> targets)
-    {
-        foreach (
-            VsCodeSettingsTarget target in
-            targets.Where(static target => !target.IsApplicable))
-        {
-            await Console.Out.WriteLineAsync(
-                $"Skipped VS Code hook registration for {target.DisplayName}: "
-                + $"{target.InapplicableReason}");
-        }
-    }
-
-    private static async Task WriteVsCodeSettingsPlanMessagesAsync(
-        IEnumerable<(VsCodeSettingsTarget Target, ConfigurationPlanResult Plan)> plannedChanges)
-    {
-        foreach ((_, ConfigurationPlanResult plan) in plannedChanges)
-        {
-            await Console.Out.WriteLineAsync(plan.Message);
-            if (plan.CandidatePath is not null)
-            {
-                await Console.Error.WriteLineAsync(
-                    $"VS Code settings candidate file: {plan.CandidatePath}");
-            }
-        }
-    }
-
-    private static async Task WriteVsCodeSettingsApplyMessagesAsync(
-        IEnumerable<(VsCodeSettingsTarget Target, ConfigurationApplyResult Result)> results)
-    {
-        await WriteConfigurationResultsAsync(results.Select(static item => item.Result));
-    }
-
-    private static async Task WriteConfigurationResultsAsync(
-        IEnumerable<ConfigurationApplyResult> results)
-    {
-        foreach (ConfigurationApplyResult result in results)
-        {
-            await Console.Out.WriteLineAsync(result.Message);
             if (result.CandidatePath is not null)
             {
                 await Console.Error.WriteLineAsync(
                     $"VS Code settings candidate file: {result.CandidatePath}");
             }
+
+            return false;
         }
+
+        return true;
     }
 
-    private static async Task WriteRollbackFailureSummaryAsync(bool hasRollbackFailures)
-    {
-        if (hasRollbackFailures)
-        {
-            await Console.Out.WriteLineAsync(
-                "One or more VS Code settings files could not be rolled back automatically. "
-                + "Manual recovery may be required.");
-        }
-    }
-
-    private static async Task CleanupFailedInstallArtifactsAsync(
-        UserInstallationPaths userPaths,
-        bool preserveManagedArtifacts)
-    {
-        if (preserveManagedArtifacts)
-        {
-            await Console.Out.WriteLineAsync(
-                "Preserved the existing managed installation after the failed upgrade.");
-            return;
-        }
-
-        bool copilotCliHookCleanupApplied = false;
-        bool copilotCliExtensionCleanupApplied = false;
-        bool vsCodeManagedHookCleanupApplied = false;
-        await TryRunCleanupStepAsync(
-            "Copilot CLI hook cleanup",
-            async () =>
-            {
-                ConfigurationApplyResult copilotCliHookCleanupResult =
-                    UserHookConfigurationManager.UninstallManagedCopilotCliHookFile(
-                        userPaths.CopilotCliHookFilePath);
-                await Console.Out.WriteLineAsync(copilotCliHookCleanupResult.Message);
-                copilotCliHookCleanupApplied = copilotCliHookCleanupResult.Applied;
-            });
-        await TryRunCleanupStepAsync(
-            "Copilot CLI extension cleanup",
-            async () =>
-            {
-                ConfigurationApplyResult extensionCleanupResult =
-                    CopilotCliExtensionManager.Uninstall(
-                        AppPaths.GetCopilotCliExtensionFilePath(
-                            userPaths.CopilotCliHookFilePath));
-                await Console.Out.WriteLineAsync(extensionCleanupResult.Message);
-                copilotCliExtensionCleanupApplied = extensionCleanupResult.Applied;
-            });
-
-        await TryRunCleanupStepAsync(
-            "VS Code managed hook cleanup",
-            async () =>
-            {
-                ConfigurationApplyResult hookFileCleanupResult =
-                    UserHookConfigurationManager.UninstallManagedHookFile(
-                        userPaths.ManagedHookFilePath);
-                await Console.Out.WriteLineAsync(hookFileCleanupResult.Message);
-                vsCodeManagedHookCleanupApplied = hookFileCleanupResult.Applied;
-            });
-        if (copilotCliHookCleanupApplied
-            && copilotCliExtensionCleanupApplied
-            && vsCodeManagedHookCleanupApplied)
-        {
-            await TryRunCleanupStepAsync(
-                "installed binary cleanup",
-                async () =>
-                {
-                    DeleteManagedBinary(userPaths.InstalledBinaryPath);
-                    await Console.Out.WriteLineAsync(
-                        $"Removed installed binary if it existed: {userPaths.InstalledBinaryPath}");
-                });
-        }
-        else
-        {
-            await Console.Out.WriteLineAsync(
-                "Skipped installed binary cleanup because one or more hook cleanup steps did "
-                + $"not complete successfully: {userPaths.InstalledBinaryPath}");
-        }
-    }
-
-    private static async Task TryRunCleanupStepAsync(string stepName, Func<Task> cleanupStep)
+    private static async Task CleanupFailedInstallArtifactsAsync(UserInstallationPaths paths)
     {
         try
         {
-            await cleanupStep();
+            ConfigurationApplyResult result = CopilotCliExtensionManager.Uninstall(
+                AppPaths.GetCopilotCliExtensionFilePath(paths.CopilotCliHookFilePath));
+            await Console.Out.WriteLineAsync(result.Message);
+            if (result.Applied)
+            {
+                DeleteManagedBinary(paths.InstalledBinaryPath);
+            }
         }
         catch (Exception ex) when (
             ex is IOException or UnauthorizedAccessException or NotSupportedException
                 or InvalidOperationException)
         {
-            await Console.Error.WriteLineAsync($"{stepName} failed during cleanup: {ex.Message}");
+            await Console.Error.WriteLineAsync($"Install cleanup failed: {ex.Message}");
         }
     }
 

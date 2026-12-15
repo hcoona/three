@@ -70,11 +70,16 @@ values to one, even if the runtime has additional fields. The examples
 assume all other visible context can coincide. They do not establish a
 collision in a specific build or require one literal identifier field.
 
-The checks below add separate finite views. All configurations check safety
-without fairness. A witness uses an intentionally false invariant to show a
-reachable path. None of these checks establishes eventual delivery.
+The checks below add separate finite views. A witness uses an intentionally
+false invariant to show a reachable path. Safety checks need no fairness.
+Replay can require progress through a chosen schedule; none of these checks
+establishes eventual delivery.
 
 ## From intent to session events
+
+The lifecycle comparison retains the historical Local path to distinguish
+an assigned handoff from a Copilot reply. Only the extension path applies to
+the [current product](../functional-requirements.md#fr-032-shared-copilot-extension).
 
 [SessionLifecycle](SessionLifecycle.tla) projects a root conversation onto
 [NotificationIntent](NotificationIntent.tla). The projection keeps the
@@ -133,35 +138,81 @@ during a send are outside the bound.
 
 ## Installation and Local retirement
 
-[Installation](Installation.tla) covers a fresh installation, an upgrade
-from a complete installation and uninstall on a host with desktop and
-server settings. The model groups binary, hook and extension preparation.
-The two settings writes are separate. The second can fail after the first
-has succeeded. Rollback can fail or be interrupted, and a retry replans
-from the remaining files. Uninstall can lose the extension before either
-Local registration has changed. Requiring the whole operation to appear
-atomic would hide this state.
+[FR-002](../functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation)
+allows downtime. It does not allow a registration to outlive its file, or
+a Local command to point at a worker that no longer implements `hook`.
+The [1.0.0 model](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/docs/models/Installation.tla)
+represented a binary by presence alone and required a successful install
+to register Local. It could not detect replacing the worker too soon or
+discarding a queued event during upgrade.
 
-The model assumes known ownership, one unrelated edit per settings target,
-one retry, and an atomic freshness check plus write per target.
+[Installation](Installation.tla) distinguishes a fresh install, an upgrade
+from 1.0.0 with a dedicated Local hook and a full uninstall, including
+uninstall from the actual upgraded state. It separates desktop and Server
+deregistration, hook removal, worker replacement and extension installation.
+The second write can fail after the first succeeds. Unlike the earlier
+coexistence model, cleanup does not restore Local registrations: downtime
+is allowed and rewriting an already-clean file risks losing a newer edit.
+Retry takes a new snapshot. Uninstall can remove the extension before
+either settings file changes; only uninstall may purge the queue.
+
+Bounds: two known settings targets, any initial subset of registrations
+for the old hook, at most one unrelated edit per target, one retry per
+operation and one pending event on a legacy installation. The model assumes
+known ownership and atomic freshness check plus write per target.
 [VsCodeSettingsManager](../../VsCodeSettingsManager.cs) checks a snapshot
-before replacing a file. The model cannot establish protection against a
-writer racing between those operations. It tracks references and presence,
-not file contents, version skew, credential changes or cleanup failures
-inside a grouped step. It grants no authority to remove Local entries.
+before replacement; this does not exclude a writer racing between those
+steps. File contents, mixed hooks, path aliases, credentials and failures
+inside an individual filesystem operation are outside the model. See the
+[installer tests][install-tests] for the concrete settings and hook cases.
 
-| Configuration for Installation                                                         | Check                                                                                                                     |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [Installation](Installation.cfg)                                                       | Preserve unrelated edits, keep referenced artifacts and reach the requested state whenever the operation reports success. |
-| [Lost edit](LostEditCounterexample.cfg), [Early delete](EarlyDeleteCounterexample.cfg) | Skipping freshness violates `Preserved`. Premature binary removal violates `UsableReferences`.                            |
-| [Partial uninstall](PartialUninstallWitness.cfg), [Retry](RetryUninstallWitness.cfg)   | `NoPartialUninstall` and `NoRecoveredUninstall` fail on reachable intermediate and retried paths.                         |
+| Configuration for Installation                                                                    | Check                                                                                                                     |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [Installation](Installation.cfg)                                                                  | Preserve unrelated edits, keep referenced artifacts and reach the requested state whenever the operation reports success. |
+| [Lost edit](LostEditCounterexample.cfg), [Early delete](EarlyDeleteCounterexample.cfg)            | Skipping freshness violates `Preserved`. Premature binary removal violates `UsableReferences`.                            |
+| [Early replacement](EarlyReplaceCounterexample.cfg), [Queue purge](PurgedQueueCounterexample.cfg) | Replacing the old worker before cleanup violates `UsableReferences`. Purging the queue on upgrade violates `KeepQueue`.   |
+| [Partial uninstall](PartialUninstallWitness.cfg), [Retry](RetryUninstallWitness.cfg)              | `NoPartialUninstall` and `NoRecoveredUninstall` fail on reachable intermediate and retried paths.                         |
+
+### Replaying the upgrade
+
+```sh
+dotnet run --project src/private/app/engineering-harness -- verify notifier
+```
+
+The [harness](../../../../../private/app/engineering-harness/README.md)
+checks `Installation.cfg`, runs only `UpgradeCleansLocalAndRetriesAfterSettingsFailure`
+with a disposable directory and a fake secret store, then reads that passing
+test's TRX. After desktop deregistration, the scenario edits an unrelated
+desktop setting and fails the Server write. The retry must remove only the
+remaining registration and keep the edit. A repeat install checks idempotence
+before full uninstall.
+
+[InstallationReplay](InstallationReplay.tla) compares four file snapshots
+(before upgrade, after failure, after retry and after uninstall) with that
+schedule. Each includes worker presence and old identity, hook and extension
+presence, both registrations, the edit and the queued event. `Spec` checks
+the schedule against the installation model. Weak fairness of `ReplayNext`
+lets `Complete` require the final checkpoint. `Matches` rejects a conflicting
+observation. Missing or malformed observations are **incomplete**, not
+counterexamples. The [adapter](../../../../../private/app/engineering-harness/NotifierTrace.cs)
+and test observer are trusted; the replay does not observe every intermediate
+write or establish general implementation equivalence, editor activation or
+Telegram delivery.
+
+To check that replay adds an independent comparison, use a disposable
+source copy. Move `CopyBinary` in `InstallAsync` ahead of hook cleanup.
+The scenario should reject the new worker at the failed Server write.
+Then change only its two expectations of `Legacy` during that failure to
+`false`. Leave the file observer, harness and model unchanged. Now the test
+should pass but `verify notifier` must reject the actual `UpgradeFailed`
+snapshot with a `Matches` violation. Discard the copy after the check.
 
 ## Replaying the worker race
 
-On 2026-12-12, the four positive configurations explored 2,353, 100,653,
-111 and 411 distinct states respectively for HarnessEvidence, SessionLifecycle,
-SpoolDelivery and Installation. The fourteen counterexample configurations
-and six witnesses across those modules are listed above. Use the command
+On 2026-12-12, the [earlier model set](https://github.com/hcoona/three/tree/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/docs/models)
+explored 2,353, 100,653, 111 and 411 distinct states respectively for
+HarnessEvidence, SessionLifecycle, SpoolDelivery and the **old** Installation
+model, with fourteen counterexamples and six witnesses. Use the command
 under [reproduction](#reproduction-and-interpretation) with the corresponding
 module and configuration, one worker and `-fp 0`. Use the reported property
 to distinguish the expected violations from a tool failure.
@@ -253,16 +304,15 @@ generated extension and checks exactly one request. Neither test exercises
 a real remote receipt or a mixed-version upgrade. Restart old sessions
 during upgrades. A crash after acceptance remains ambiguous.
 
-The [extension tests][ext-tests], [Local tests][local-tests] and [installer
-tests][install-tests] exercise queued and continuing turns, pending handoffs,
-and retry after partial settings failure. Only the two worker schedules
-above have undergone model replay. The other scenarios provide ordinary
-test evidence. No live editor or Copilot runtime was used.
+The [extension tests][ext-tests] exercise queued and continuing turns.
+The [1.0.0 Local tests][local-tests] covered pending handoffs. Neither is
+part of the two worker replays above. The [upgrade replay](#replaying-the-upgrade)
+checks installation separately. No live editor or Copilot runtime was used.
 
 [test]: ../../../../../../tests/public/app/coding-agent-notifier/CopilotCliNotificationServiceTests.cs
 [extension]: ../../CopilotCliExtensionManager.cs
 [worker]: ../../Commands/CopilotCliNotificationService.cs
 [reader]: replay_spool.py
 [ext-tests]: ../../../../../../tests/public/app/coding-agent-notifier/CopilotCliExtensionManagerTests.cs
-[local-tests]: ../../../../../../tests/public/app/coding-agent-notifier/HookCommandServiceTests.cs
+[local-tests]: https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/tests/public/app/coding-agent-notifier/HookCommandServiceTests.cs
 [install-tests]: ../../../../../../tests/public/app/coding-agent-notifier/UserCommandServiceTests.cs

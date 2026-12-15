@@ -6,20 +6,9 @@ namespace Hcoona.CodingAgentNotifier;
 
 internal static class AppConstants
 {
-    public const int SchemaVersion = 1;
-
     public const string CopilotDirectoryName = ".copilot";
     public const string NotificationsDirectoryName = "notifications";
     public const string SessionsDirectoryName = "sessions";
-    public const string PromptsDirectoryName = "prompts";
-    public const string TurnsDirectoryName = "turns";
-    public const string StopsDirectoryName = "stops";
-    public const string NotificationsRecordsDirectoryName = "notifications";
-    public const string ClaimsDirectoryName = "claims";
-    public const string SessionFileName = "session.json";
-    public const string CurrentFileName = "current.json";
-    public const string TurnFileName = "turn.json";
-    public const string SummaryFileName = "summary.json";
     public const string SessionLogFileName = "hook.log";
     public const string UserCommandLogFileName = "user-command.log";
     public const string ManagedHookFileName = "coding-agent-notifier.hooks.json";
@@ -46,9 +35,6 @@ internal static class AppConstants
     public const string TelegramChatIdSecretName = "telegram-chat-id";
 
     public const int MaxTelegramHtmlMessageLength = 3900;
-    public const int SummaryReadRetryCount = 3;
-    public const int SummaryReadRetryDelayMilliseconds = 50;
-    public const int TurnDeliveryClaimStaleAfterMinutes = 5;
 }
 
 internal static class AppPaths
@@ -70,12 +56,6 @@ internal static class AppPaths
             "hcoona",
             "coding-agent-notifier");
     }
-
-    public static string GetDefaultManagedHookFilePath()
-        => GetDefaultManagedHookFilePath(GetDefaultInstallRoot());
-
-    public static string GetDefaultManagedHookFilePath(string installRoot)
-        => Path.Combine(installRoot, AppConstants.ManagedHookFileName);
 
     public static string GetDefaultCopilotCliHookFilePath()
         => Path.Combine(GetDefaultCopilotCliHooksDirectory(), AppConstants.CopilotCliHookFileName);
@@ -159,48 +139,19 @@ internal static class AppPaths
             "settings.json");
     }
 
-    public static IReadOnlyList<VsCodeSettingsTarget> GetDefaultVsCodeSettingsTargets()
-    {
-        bool serverTargetApplicable = IsDefaultVsCodeServerSettingsApplicable();
-        return GetDistinctSettingsTargets(
-            [
-                new VsCodeSettingsTarget(
-                    GetDefaultVsCodeSettingsPath(),
-                    IsApplicable: true,
-                    DisplayName: "VS Code desktop user settings"),
-                new VsCodeSettingsTarget(
-                    GetDefaultVsCodeServerSettingsPath(),
-                    IsApplicable: serverTargetApplicable,
-                    DisplayName: "VS Code Server Machine settings",
-                    InapplicableReason: serverTargetApplicable
-                        ? null
-                        :
-                        "No same-host VS Code Server installation was detected under "
-                        + "'~/.vscode-server'."),
-            ]);
-    }
-
     public static UserInstallationPaths ResolveUserPaths(UserPathOverrides overrides)
     {
         string installRoot = overrides.InstallRoot?.FullName ?? GetDefaultInstallRoot();
         string managedHookFilePath =
             overrides.ManagedHookFilePath?.FullName
-            ?? GetDefaultManagedHookFilePath(installRoot);
+            ?? Path.Combine(installRoot, AppConstants.ManagedHookFileName);
         string copilotCliHookFilePath =
             overrides.CopilotCliHookFilePath?.FullName
             ?? GetDefaultCopilotCliHookFilePath();
-        IReadOnlyList<VsCodeSettingsTarget> vsCodeSettingsTargets =
-            overrides.VsCodeSettingsTargets is { Count: > 0 }
-                ? GetDistinctSettingsTargets(overrides.VsCodeSettingsTargets)
-                : overrides.VsCodeSettingsPaths is { Count: > 0 }
-                    ? GetDistinctSettingsTargets(
-                        overrides.VsCodeSettingsPaths.Select(
-                            static fileInfo =>
-                                new VsCodeSettingsTarget(
-                                    fileInfo.FullName,
-                                    IsApplicable: true,
-                                    DisplayName: "VS Code settings override")))
-                    : GetDefaultVsCodeSettingsTargets();
+        // An old registration can outlive the editor that used it.
+        IEnumerable<string> settingsPaths = overrides.VsCodeSettingsPaths is { Count: > 0 } files
+            ? files.Select(static file => file.FullName)
+            : [GetDefaultVsCodeSettingsPath(), GetDefaultVsCodeServerSettingsPath()];
         string installedBinaryPath = Path.Combine(installRoot, GetManagedExecutableName());
         string userLogFilePath = GetUserLogPath(installRoot);
 
@@ -209,21 +160,21 @@ internal static class AppPaths
             Path.GetFullPath(installedBinaryPath),
             Path.GetFullPath(managedHookFilePath),
             Path.GetFullPath(copilotCliHookFilePath),
-            vsCodeSettingsTargets,
+            [.. settingsPaths.Select(Path.GetFullPath).Distinct(GetPlatformPathComparer())],
             Path.GetFullPath(userLogFilePath));
     }
 
     public static string? ValidateUserArtifactPathCollisions(
         UserInstallationPaths paths,
         string? sourceBinaryPath = null,
-        Func<VsCodeSettingsTarget, bool>? includeVsCodeSettingsTarget = null)
+        bool includeLocalCleanup = true)
     {
-        includeVsCodeSettingsTarget ??= static target => target.IsApplicable;
         string eventSpoolDirectory = GetCopilotCliEventSpoolDirectory(
             paths.InstalledBinaryPath);
         List<(string Label, string Path)> managedArtifactPaths =
         [
             ("installed binary", paths.InstalledBinaryPath),
+            ("user command log", paths.UserLogFilePath),
             (
                 "installed binary PDB companion",
                 Path.ChangeExtension(paths.InstalledBinaryPath, ".pdb")
@@ -232,20 +183,38 @@ internal static class AppPaths
                 "installed binary debug companion",
                 Path.ChangeExtension(paths.InstalledBinaryPath, ".dbg")
             ),
-            ("VS Code managed hook file", paths.ManagedHookFilePath),
             ("Copilot CLI hook file", paths.CopilotCliHookFilePath),
             (
                 "Copilot CLI extension file",
                 GetCopilotCliExtensionFilePath(paths.CopilotCliHookFilePath)
             ),
             ("Copilot CLI event spool directory", eventSpoolDirectory),
-            .. paths.VsCodeSettingsTargets
-                .Where(includeVsCodeSettingsTarget)
-                .Select(static target =>
-                    ($"VS Code settings file ({target.DisplayName})", target.SettingsPath)),
         ];
-
         StringComparer comparer = GetPlatformPathComparer();
+        (string Label, string Path)[] localArtifacts =
+        [
+            ("VS Code managed hook file", paths.ManagedHookFilePath),
+            .. paths.VsCodeSettingsPaths.Select(static path => ("VS Code settings file", path)),
+        ];
+        foreach (var local in localArtifacts)
+        {
+            if (includeLocalCleanup)
+            {
+                managedArtifactPaths.Add(local);
+            }
+            else if (PathsReferToSameCurrentOrFutureFile(
+                paths.UserLogFilePath, local.Path, comparer, out string matchedPath))
+            {
+                // Diagnostics ignore Local inputs but still write the command log.
+                return FormatPathCollisionMessage(
+                    "user command log",
+                    paths.UserLogFilePath,
+                    local.Label,
+                    local.Path,
+                    matchedPath);
+            }
+        }
+
         string normalizedEventSpoolDirectory = Path.GetFullPath(eventSpoolDirectory);
         foreach ((string label, string path) in managedArtifactPaths)
         {
@@ -399,11 +368,6 @@ internal static class AppPaths
             AppConstants.NotificationsDirectoryName,
             AppConstants.SessionsDirectoryName);
 
-    public static string GetWorkspaceLogPath(string workspacePath)
-        => Path.Combine(
-            GetWorkspaceCopilotDirectory(Path.GetFullPath(workspacePath)),
-            AppConstants.SessionLogFileName);
-
     public static string GetSessionDirectoryName(string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId))
@@ -446,117 +410,6 @@ internal static class AppPaths
             GetWorkspaceSessionsDirectory(workspacePath),
             GetSessionDirectoryName(sessionId));
 
-    public static string GetSessionStatePath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.SessionFileName);
-
-    public static string GetCurrentStatePath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.CurrentFileName);
-
-    public static string GetPromptObservationPath(
-        string workspacePath,
-        string sessionId,
-        string promptObservationId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.PromptsDirectoryName,
-            $"{promptObservationId}.json");
-
-    public static string GetTurnsDirectoryPath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.TurnsDirectoryName);
-
-    public static string GetTurnDirectoryPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(GetTurnsDirectoryPath(workspacePath, sessionId), notificationTurnId);
-
-    public static string GetTurnStatePath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.TurnFileName);
-
-    public static string GetSummaryStatePath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.SummaryFileName);
-
-    public static string GetStopObservationPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId,
-        string stopId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.StopsDirectoryName,
-            $"{stopId}.json");
-
-    public static string GetNotificationRecordPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId,
-        string notificationKey)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.NotificationsRecordsDirectoryName,
-            $"{notificationKey}.json");
-
-    public static string GetSessionNotificationRecordPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.NotificationsRecordsDirectoryName,
-            $"{notificationKey}.json");
-
-    public static string GetSessionStopClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.ClaimsDirectoryName,
-            $"{notificationKey}.claim");
-
-    public static string GetSessionStopReclaimClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.ClaimsDirectoryName,
-            $"{notificationKey}.reclaim.claim");
-
-    public static string GetTurnDeliveryClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.ClaimsDirectoryName,
-            "delivery.claim");
-
-    public static string GetTurnDeliveryReclaimClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.ClaimsDirectoryName,
-            "delivery.reclaim.claim");
-
     public static string GetSessionLogPath(string workspacePath, string sessionId)
         => Path.Combine(
             GetSessionDirectoryPath(Path.GetFullPath(workspacePath), sessionId),
@@ -573,43 +426,6 @@ internal static class AppPaths
             Path.GetFullPath(installRoot),
             AppConstants.UserCommandLogFileName);
 
-    public static string GetRelativeSessionStatePath(string sessionId)
-        => GetRelativeSessionFilePath(sessionId, AppConstants.SessionFileName);
-
-    public static string GetRelativeTurnStatePath(string sessionId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            "<notification_turn_id>",
-            AppConstants.TurnFileName);
-
-    public static string GetRelativeSummaryStatePath(string sessionId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            "<notification_turn_id>",
-            AppConstants.SummaryFileName);
-
-    public static string GetRelativeSummaryStatePath(string sessionId, string notificationTurnId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            notificationTurnId,
-            AppConstants.SummaryFileName);
-
-    private static string GetRelativeSessionFilePath(string sessionId, params string[] pathSegments)
-    {
-        return string.Join(
-            '/',
-            [
-                AppConstants.CopilotDirectoryName,
-                AppConstants.NotificationsDirectoryName,
-                AppConstants.SessionsDirectoryName,
-                GetSessionDirectoryName(sessionId),
-                .. pathSegments,
-            ]);
-    }
-
     public static string GetTelegramBotTokenSecretPath()
         => $"{AppConstants.SecretPrefix}/{AppConstants.TelegramBotTokenSecretName}";
 
@@ -625,27 +441,6 @@ internal static class AppPaths
         return string.IsNullOrWhiteSpace(wslDistribution)
             ? $"{os} | {architecture}"
             : $"WSL {wslDistribution} | {os} | {architecture}";
-    }
-
-    internal static bool IsDefaultVsCodeServerSettingsApplicable()
-        => OperatingSystem.IsLinux();
-
-    private static List<VsCodeSettingsTarget> GetDistinctSettingsTargets(
-        IEnumerable<VsCodeSettingsTarget> targets)
-    {
-        HashSet<string> seenPaths = new(GetPlatformPathComparer());
-        List<VsCodeSettingsTarget> distinctTargets = [];
-
-        foreach (VsCodeSettingsTarget target in targets)
-        {
-            string fullPath = Path.GetFullPath(target.SettingsPath);
-            if (seenPaths.Add(fullPath))
-            {
-                distinctTargets.Add(target with { SettingsPath = fullPath });
-            }
-        }
-
-        return distinctTargets;
     }
 
     private static StringComparer GetPlatformPathComparer()

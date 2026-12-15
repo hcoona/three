@@ -18,6 +18,11 @@ internal static class Journeys
     private const string Nbgv = "src/public/lib/nbgv-python/";
     private const string Models = Nbgv + "docs/design/models/";
     private const string Oracle = Nbgv + "tests/projection_oracle.py";
+    private const string Notifier = "src/public/app/coding-agent-notifier/";
+    private const string Installation = Notifier + "docs/models/";
+    private const string NotifierTests = "tests/public/app/coding-agent-notifier/";
+    private const string NotifierProject =
+        NotifierTests + "Hcoona.CodingAgentNotifier.Tests.csproj";
 
     internal const string TraceDirectory = "{traces}";
     internal const string Preset = "src/private/app/workflow-delivery/Repository/" +
@@ -100,6 +105,55 @@ internal static class Journeys
                 ["uv", "run", "--locked", "--package", "nbgv-python", "python", "-m", "pytest",
                     "-q", Oracle + "::test_default_projection_agrees_with_tlc",
                     Nbgv + "tests/test_versioning.py", Nbgv + "tests/test_projection.py"],
+            ]),
+        new("notifier",
+            "Can a 1.0.0 upgrade retire Local without stranding hooks or losing queued events?",
+            "Dedicated hook, two settings targets, one failure and retry, then full uninstall. " +
+            "No editor activation or delivery claim. Mixed files and secrets use scenario tests.",
+            [
+                new("contract", Notifier + "README.md#migrating-from-local"),
+                new("contract", Notifier +
+                    "docs/h-010-human-confirmation-2026-12-15-local-retirement.md"),
+                new("contract", Notifier + "docs/functional-requirements.md" +
+                    "#fr-002-user-level-artifact-and-delivery-configuration-installation"),
+                new("contract", Notifier + "docs/functional-requirements.md" +
+                    "#fr-032-shared-copilot-extension"),
+                new("model", Installation + "Installation.tla"),
+                new("model", Installation + "Installation.cfg"),
+                new("model", Installation + "InstallationReplay.tla"),
+                new("model", Installation + "EarlyDeleteCounterexample.cfg"),
+                new("model", Installation + "EarlyReplaceCounterexample.cfg"),
+                new("model", Installation + "LostEditCounterexample.cfg"),
+                new("model", Installation + "PurgedQueueCounterexample.cfg"),
+                new("model", Installation + "PartialUninstallWitness.cfg"),
+                new("model", Installation + "RetryUninstallWitness.cfg"),
+                new("implementation", Notifier + "Commands/CliFactory.cs"),
+                new("implementation", Notifier + "Commands/UserCommandService.cs"),
+                new("implementation", Notifier + "AppPaths.cs"),
+                new("implementation", Notifier + "Models/AppModels.cs"),
+                new("implementation", Notifier + "AtomicTextFileWriter.cs"),
+                new("implementation", Notifier + "VsCodeSettingsManager.cs"),
+                new("implementation", Notifier + "UserHookConfigurationManager.cs"),
+                new("implementation", Notifier + "CopilotCliExtensionManager.cs"),
+                new("implementation", Notifier + "TelegramCredentialProvider.cs"),
+                new("evidence", Notifier + "docs/harness-observations.md#local-retirement-plan"),
+                new("evidence", Installation + "README.md#installation-and-local-retirement"),
+                new("evidence", NotifierTests + "LegacyHookFiles.cs"),
+                new("evidence", NotifierTests + "UserCommandServiceTests.cs"),
+                new("evidence", NotifierTests + "UserHookConfigurationManagerTests.cs"),
+                new("evidence", NotifierTests + "VsCodeSettingsManagerTests.cs"),
+                new("control", NotifierProject),
+            ],
+            [
+                ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
+                    "-workers", "1", "-fp", "0", "-config", Installation + "Installation.cfg",
+                    Installation + "Installation.tla"],
+                ["dotnet", "build", NotifierProject, "-c", "Release", "-t:VSTest",
+                    "-p:RestoreLockedMode=true", NotifierTrace.Filter,
+                    "-p:ThreeTestResultsDirectory=" + TraceDirectory],
+                ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
+                    "-workers", "1", "-fp", "0", "-config", NotifierTrace.Config,
+                    Installation + "InstallationReplay.tla"],
             ]),
     ];
 

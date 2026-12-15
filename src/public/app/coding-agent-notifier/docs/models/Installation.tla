@@ -1,83 +1,104 @@
 -------------------- MODULE Installation --------------------
 \* SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 
-EXTENDS Naturals, FiniteSets
+EXTENDS Naturals
 
-\* The two settings documents can be written or rolled back separately.
-\* An external edit changes an unrelated setting after planning.
+\* A dedicated 1.0.0 hook invokes a command absent from the new worker.
+\* A queued event is pending at the start of each legacy installation.
 CONSTANT Fault
-ASSUME Fault \in {"none", "overwrite", "earlyDelete"}
-VARIABLES install, binary, hook, extension, refs, edits, preserved,
-          planned, original, phase, retried
-Vars == <<install, binary, hook, extension, refs, edits, preserved,
-          planned, original, phase, retried>>
+ASSUME Fault \in {"none", "overwrite", "earlyDelete", "earlyReplace", "purge"}
+VARIABLES intent, binary, hook, extension, queue, refs, edits, preserved,
+          planned, phase, retried
+Vars == <<intent, binary, hook, extension, queue, refs, edits, preserved,
+          planned, phase, retried>>
 Targets == {"desktop", "server"}
-Stable == <<install, edits, preserved, planned, original, retried>>
-Artifacts == <<binary, hook, extension>>
+Artifacts == <<binary, hook, extension, queue>>
+Settings == <<refs, edits, preserved, planned>>
 
 Init ==
-    /\ install \in BOOLEAN
-    /\ binary \in BOOLEAN /\ (install \/ binary)
-    /\ hook = binary /\ extension = binary
-    /\ refs = (IF binary THEN Targets ELSE {})
-    /\ edits = {} /\ preserved = {} /\ planned = {} /\ original = refs
+    /\ intent \in {"fresh", "upgrade", "uninstall"}
+    /\ binary = (IF intent = "fresh" THEN "absent" ELSE "old")
+    /\ hook = (binary = "old") /\ extension = hook /\ queue = hook
+    /\ refs \in (IF hook THEN SUBSET Targets ELSE {{}})
+    /\ edits = {} /\ preserved = {} /\ planned = {}
     /\ phase = "start" /\ retried = FALSE
 
 Prepare ==
-    /\ phase = "start" /\ phase' = "desktop"
-    /\ binary' = (install \/ binary) /\ hook' = (install \/ hook)
-    /\ extension' = install
-    /\ original' = refs /\ planned' = edits
-    /\ UNCHANGED <<install, refs, edits, preserved, retried>>
+    /\ phase = "start" /\ phase' = (IF hook THEN "desktop" ELSE "cleanup")
+    /\ extension' = (intent # "uninstall" /\ extension)
+    /\ binary' = (IF Fault = "earlyReplace" /\ intent = "upgrade" THEN "new" ELSE binary)
+    /\ planned' = edits
+    /\ UNCHANGED <<intent, hook, queue, refs, edits, preserved, retried>>
 
+\* A changed snapshot blocks a write. Retry skips already-clean targets.
 Edit(t) ==
-    /\ phase \in {"desktop", "server", "rollback"} /\ t \notin edits
+    /\ phase \in Targets /\ t \notin edits
     /\ edits' = edits \cup {t} /\ preserved' = preserved \cup {t}
-    /\ UNCHANGED <<install, binary, hook, extension, refs, planned, original, phase, retried>>
+    /\ UNCHANGED <<intent, Artifacts, refs, planned, phase, retried>>
 
-Write(t, restoring) ==
-    /\ IF restoring THEN phase = "rollback" /\ t = "desktop" ELSE phase = t
-    /\ (t \in edits) = (t \in planned) \/ Fault = "overwrite"
-    /\ refs' = IF (IF restoring THEN t \in original ELSE install)
-               THEN refs \cup {t} ELSE refs \ {t}
-    /\ preserved' = (preserved \ {t}) \cup (planned \cap {t})
-    /\ phase' = IF restoring THEN "failed" ELSE IF t = "desktop" THEN "server" ELSE "cleanup"
-    /\ UNCHANGED <<install, binary, hook, extension, edits, planned, original, retried>>
+Write(t) ==
+    /\ phase = t
+    /\ t \notin refs \/ (t \in edits) = (t \in planned) \/ Fault = "overwrite"
+    /\ refs' = refs \ {t}
+    /\ preserved' = IF t \in refs THEN (preserved \ {t}) \cup (planned \cap {t})
+                    ELSE preserved
+    /\ phase' = IF t = "desktop" THEN "server" ELSE "cleanup"
+    /\ UNCHANGED <<intent, Artifacts, edits, planned, retried>>
 
 Fail ==
-    /\ phase \in {"desktop", "server", "rollback", "cleanup"}
-    /\ phase' = IF phase = "server" THEN "rollback" ELSE "failed"
-    /\ binary' = IF Fault = "earlyDelete" THEN FALSE ELSE binary
-    /\ UNCHANGED <<install, hook, extension, refs, edits, preserved, planned, original, retried>>
+    /\ phase \in {"desktop", "server", "cleanup", "binary", "extension"}
+    /\ phase' = "failed"
+    /\ binary' = IF Fault = "earlyDelete" \/ (phase = "extension" /\ intent = "fresh")
+                 THEN "absent" ELSE binary
+    /\ UNCHANGED <<intent, hook, extension, queue, Settings, retried>>
 
 Interrupt ==
-    /\ phase \in {"desktop", "server", "rollback", "cleanup"}
+    /\ phase \in {"desktop", "server", "cleanup", "binary", "extension"}
     /\ phase' = "failed"
-    /\ UNCHANGED <<Artifacts, Stable, refs>>
+    /\ UNCHANGED <<intent, Artifacts, Settings, retried>>
 
 Retry ==
     /\ phase = "failed" /\ ~retried
     /\ retried' = TRUE /\ phase' = "start"
-    /\ UNCHANGED <<install, binary, hook, extension, refs, edits, preserved, planned, original>>
+    /\ UNCHANGED <<intent, Artifacts, Settings>>
+
+RemoveHook ==
+    /\ phase = "cleanup" /\ hook' = FALSE /\ phase' = "binary"
+    /\ UNCHANGED <<intent, binary, extension, queue, Settings, retried>>
+
+UpdateBinary ==
+    /\ phase = "binary"
+    /\ binary' = IF intent = "uninstall" THEN "absent" ELSE "new"
+    /\ queue' = (queue /\ intent # "uninstall" /\ Fault # "purge")
+    /\ phase' = IF intent = "uninstall" THEN "done" ELSE "extension"
+    /\ UNCHANGED <<intent, hook, extension, Settings, retried>>
 
 Finish ==
-    /\ phase = "cleanup" /\ phase' = "done"
-    /\ binary' = install /\ hook' = install
-    /\ UNCHANGED <<Stable, extension, refs>>
+    /\ phase = "extension" /\ extension' = TRUE /\ phase' = "done"
+    /\ UNCHANGED <<intent, binary, hook, queue, Settings, retried>>
+
+BeginUninstall ==
+    /\ phase = "done" /\ intent \in {"fresh", "upgrade"}
+    /\ intent' = "uninstall" /\ phase' = "start" /\ retried' = FALSE
+    /\ UNCHANGED <<Artifacts, Settings>>
 
 Next ==
-    \/ Prepare \/ Fail \/ Interrupt \/ Retry \/ Finish
-    \/ \E t \in Targets : Edit(t) \/ Write(t, FALSE)
-    \/ Write("desktop", TRUE)
+    \/ Prepare \/ Fail \/ Interrupt \/ Retry
+    \/ \E t \in Targets : Edit(t) \/ Write(t)
+    \/ RemoveHook \/ UpdateBinary \/ Finish \/ BeginUninstall
     \/ UNCHANGED Vars
 Spec == Init /\ [][Next]_Vars
 
 Preserved == edits = preserved
-UsableReferences == /\ (refs # {} => hook /\ binary)
-                    /\ (extension => binary)
+UsableReferences == /\ (refs # {} => hook)
+                    /\ (hook => binary = "old")
+                    /\ (extension => binary # "absent")
+KeepQueue == intent = "upgrade" => queue
 Completed == phase = "done" =>
-    /\ binary = install /\ hook = install /\ extension = install
-    /\ refs = (IF install THEN Targets ELSE {})
-NoPartialUninstall == ~(~install /\ phase = "failed" /\ refs # {} /\ ~extension)
-NoRecoveredUninstall == ~(~install /\ retried /\ phase = "done")
+    /\ ~hook /\ refs = {}
+    /\ binary = (IF intent = "uninstall" THEN "absent" ELSE "new")
+    /\ extension = (intent # "uninstall")
+    /\ (intent = "uninstall" => ~queue)
+NoPartialUninstall == ~(intent = "uninstall" /\ phase = "failed" /\ refs # {} /\ ~extension)
+NoRecoveredUninstall == ~(intent = "uninstall" /\ retried /\ phase = "done")
 =============================================================================

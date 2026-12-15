@@ -4,6 +4,20 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking:** VS Code Local notifications, the `hook` commands and the
+  workspace summary handoff. VS Code Copilot and standalone Copilot CLI
+  use the shared extension. Health and diagnostics no longer require Local.
+
+### Upgrade notes
+
+- From Coding Agent Notifier 1.0.0, run the new `user install` with the
+  same paths, **without uninstalling first**. It cleans up managed Local
+  commands, keeps other hooks and settings, and preserves the Copilot queue
+  and stored credentials by default. Allow a short interruption. See
+  [migration and retry instructions](README.md#migrating-from-local).
+
 ## [1.0.0]
 
 First release under the Coding Agent Notifier name. Use the

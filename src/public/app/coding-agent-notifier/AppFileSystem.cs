@@ -14,12 +14,7 @@ internal static class AppFileSystem
     {
         EnsureParentDirectory(path);
 
-        using FileStream stream = OpenFileStream(
-            path,
-            FileMode.OpenOrCreate,
-            FileAccess.Write,
-            FileShare.Read,
-            FileOptions.None);
+        using FileStream stream = OpenFileStream(path, FileMode.OpenOrCreate, FileShare.Read);
 
         EnsureOwnerOnlyFileMode(path);
         stream.Seek(0, SeekOrigin.End);
@@ -28,20 +23,8 @@ internal static class AppFileSystem
         writer.Write(content);
     }
 
-    public static FileStream CreateFile(string path)
-    {
-        EnsureParentDirectory(path);
-
-        FileStream stream = OpenFileStream(
-            path,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            FileOptions.Asynchronous);
-
-        EnsureOwnerOnlyFileMode(path);
-        return stream;
-    }
+    public static FileStream CreateNewFile(string path)
+        => OpenFileStream(path, FileMode.CreateNew, FileShare.None);
 
     private static void EnsureParentDirectory(string path)
     {
@@ -71,35 +54,14 @@ internal static class AppFileSystem
         File.SetUnixFileMode(path, OwnerOnlyFileMode);
     }
 
-    private static FileStream OpenFileStream(
-        string path,
-        FileMode mode,
-        FileAccess access,
-        FileShare share,
-        FileOptions options)
+    private static FileStream OpenFileStream(string path, FileMode mode, FileShare share)
     {
-        if (OperatingSystem.IsWindows())
+        FileStreamOptions options = new() { Mode = mode, Access = FileAccess.Write, Share = share };
+        if (!OperatingSystem.IsWindows())
         {
-            return new FileStream(
-                path,
-                new FileStreamOptions
-                {
-                    Mode = mode,
-                    Access = access,
-                    Share = share,
-                    Options = options,
-                });
+            options.UnixCreateMode = OwnerOnlyFileMode;
         }
 
-        return new FileStream(
-            path,
-            new FileStreamOptions
-            {
-                Mode = mode,
-                Access = access,
-                Share = share,
-                Options = options,
-                UnixCreateMode = OwnerOnlyFileMode,
-            });
+        return new FileStream(path, options);
     }
 }

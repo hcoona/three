@@ -1,9 +1,10 @@
 # Coding Agent Notifier
 
 Receive Telegram messages when a root Copilot session finishes its current work
-or needs your attention. The tool installs a user-level integration for
+or needs your attention. The tool installs one user extension for
 VS Code's default Copilot harness and standalone GitHub Copilot CLI.
-It also registers hooks for VS Code's legacy Local harness.
+Upgrading from 1.0.0? Read [Migrating from Local](#migrating-from-local)
+before running the installer.
 
 ## Downloads and compatibility
 
@@ -31,8 +32,11 @@ needs only one installation for the editor and CLI.
 - **GitHub Copilot CLI:** enable experimental extensions in the CLI and
   approve the installed extension when prompted.
   [Copilot CLI extension modes][cli-extensions]
-- **VS Code Local:** the legacy hook uses `chat.hookFilesLocations`.
-  [VS Code hook discovery][vscode-hooks] · [VS Code 1.146 release notes][vscode-146]
+- **VS Code Local:** no longer supported. Local conversations will not send
+  notifications after the upgrade, even on editor builds that still offer
+  Local. If you depend on Local or cannot enable the Copilot extension,
+  do not upgrade. [Notifier 1.0.0][notifier-v1] is a historical release,
+  not a promise of continued support.
 
 ## What is sent to Telegram
 
@@ -72,10 +76,10 @@ For unattended setup, put `TG_BOT_TOKEN` and `TG_CHAT_ID` in the installer's
 environment and add `--skip-secret-prompt` to `user install`. You can run
 `user test-notification` to send a test message to the configured chat.
 
-To upgrade, extract the newer archive and rerun `user install` from it. The
-installer defaults to keeping stored secrets. Use `user uninstall` to remove
-the managed installation, and add `--remove-secrets` to delete its stored
-Telegram credentials too.
+To upgrade, extract the newer archive and rerun `user install` from it.
+The installer defaults to keeping stored secrets. **Do not uninstall first**:
+`user uninstall` removes the shared extension, worker and queued notifications.
+Add `--remove-secrets` only to delete the stored Telegram credentials too.
 
 The former VS Code Copilot Telegram Hook is a separate installation. Remove it
 and install Coding Agent Notifier as a fresh installation; settings and stored
@@ -144,35 +148,44 @@ Windows editor session and live Telegram delivery remain unverified.
 
 ### Migrating from Local
 
-Rerun `user install` on the same host with the same path overrides. Keep
-the current settings and credentials, then start a new Copilot chat.
-Upgrading updates the shared extension and retains the managed Local
-registration for existing Local conversations. It leaves unrelated settings
-and other hook registrations in place. Switching harnesses requires no
-second Telegram destination or separate Copilot command hook.
+This procedure is for **Coding Agent Notifier 1.0.0**, not the
+[former VS Code Copilot Telegram Hook](#install).
 
-VS Code [scheduled Local removal for February 2027][vscode-146]. Until
-removal is confirmed, Local remains available on compatible builds.
-`user uninstall` removes **both** managed integrations. Do not use it to
-switch harnesses. If a settings write fails during removal, the shared
-extension may already be gone. Resolve the reported settings problem and
-rerun uninstall with the same targets, or reinstall to restore service.
+1. Finish current work and close editor and CLI sessions on the host.
+   Notifications may pause during migration. Keep the same Telegram
+   destination and Copilot home. Back up customized settings if you need
+   to preserve comments or formatting: editing a JSONC file can change both.
+2. From the **new** archive, run `user install` on the same host. Reuse
+   your `--install-root`, `--hook-file-path` and `--copilot-cli-hook-file-path`
+   overrides, if any. Cleanup covers desktop user settings and any existing
+   VS Code Server Machine settings on the same host. It creates neither
+   file. If you used `--vscode-settings-path`, repeat
+   it for **every** previously configured file; it replaces the default list.
+3. Run `user health`, reusing any `--install-root` and
+   `--copilot-cli-hook-file-path` overrides. Then start a **new Copilot chat**
+   and follow [editor setup](#vs-code-copilot-setup). Health checks the
+   shared installation, not Local cleanup or activation in the editor.
+
+Before replacing the worker, the installer removes Notifier's marked
+commands and their dedicated `chat.hookFilesLocations` registrations.
+It keeps other settings and hooks, including the registration of a file
+shared with other hooks. If you already deleted the old hook file, review
+any leftover registration manually: a path alone cannot establish ownership.
+The installer does not migrate Local conversations or their workspace
+summary files. Pending Copilot events stay queued.
+
+**If cleanup fails**, check the reported path, fix the settings or write
+permissions and rerun the same command with the same paths. For example,
+if the Server write fails after desktop cleanup, the installer leaves the
+desktop registration removed and keeps the old hook and worker. Retry reads
+the current files. Review any reported candidate file against the current
+settings; do not overwrite newer edits or delete a still-referenced hook
+file. For a failed full uninstall, the extension may already be gone;
+retry `user uninstall` instead.
 
 ### Managed configuration
 
-The installer copies the executable into a user-owned data directory. It writes
-`coding-agent-notifier.hooks.json` there and registers the file through
-the Local harness's `chat.hookFilesLocations` setting. The registry entry
-uses a `~/...` path. The default settings targets include the desktop VS Code
-user settings file and, on Linux, the VS Code Server Machine settings file.
-
-The managed Local hook handles `SessionStart`, `UserPromptSubmit`,
-`PreToolUse`, and `Stop` events. A root `PreToolUse` event for `ask_user`
-sends an attention notification with the question. Root completion can send
-a summary. Subagent lifecycle events and tool-call session identifiers are
-filtered out.
-
-For the Copilot harness and CLI, the installer writes
+The installer copies the executable into a user-owned data directory and writes
 `extensions/coding-agent-notifier/extension.mjs` under `$COPILOT_HOME`
 when set, otherwise under `~/.copilot` on Linux or
 `%USERPROFILE%\.copilot` on Windows. The extension joins the current session,
@@ -213,8 +226,8 @@ claim keeps other workers on that host from taking over while the sender
 is alive. Restart sessions after upgrading so that the extension and
 worker use the same recovery protocol.
 
-If you need to override the default VS Code settings targets, repeat
-`--vscode-settings-path` once per target file you want the installer to manage.
+`--hook-file-path` and `--vscode-settings-path` are cleanup options for
+`user install` and `user uninstall` only.
 If you need to override the default Copilot CLI hook file location, pass
 `--copilot-cli-hook-file-path` to `user install`, `user uninstall`,
 `user health`, or `user diagnose`. A path whose parent directory is named
@@ -228,35 +241,23 @@ Use `--help` on any subcommand for its options.
 
 ## Logging and troubleshooting
 
-At runtime, the Local hook resolves the active workspace from the hook input
-payload's `cwd`, independently of the installed binary location. This keeps
-`.copilot/notifications/sessions/<safe-session-id>/` protocol files scoped to
-the actual workspace after a user-level installation.
-
-The runtime now writes owner-only diagnostic logs where the operating system
+The runtime writes owner-only diagnostic logs where the operating system
 supports Unix file modes:
 
-- Hook logs for valid session-scoped events:
+- Delivery worker log in the session workspace:
   `.copilot/notifications/sessions/<safe-session-id>/hook.log`
-- Fallback hook log for valid payloads that provide `cwd` but lack usable
-  session context: `.copilot/hook.log`; fully unparsable JSON only emits
-  stderr because the workspace log scope cannot be opened.
 - User command log for `user install`, `user uninstall`, `user health`,
   `user diagnose`, `user secret`, and `user test-notification`:
   `<install-root>/user-command.log`
 
-The session-scoped hook log keeps its diagnostics next to the corresponding
-session metadata. The log captures hook lifecycle activity, state-file
-operations, Telegram send attempts and retries, credential-resolution outcomes,
-git probing, and related operational failures. The logger intentionally records
+The logs capture Telegram send attempts and retries, credential-resolution
+outcomes, Git probing and related operational failures. The logger records
 only this application's categories, so external HTTP/resilience components do
 not write their request URIs into these files. Secrets such as the Telegram bot
 token are intentionally redacted from the log.
 
-Use `user diagnose` to print the current user-command log path, workspace
-session log path pattern, workspace fallback hook log path, managed hook file
-path, and every targeted VS Code settings path for the directory where you run
-the command.
+Use `user diagnose` to see the extension path, user-command log path and
+session log path pattern for the directory where you run the command.
 
 Copilot CLI event files are stored under
 `<install-root>/copilot-cli-events/`. Ready files end in `.json`, a worker-owned
@@ -267,46 +268,12 @@ file for recovery. Startup recovery and uninstall cleanup only touch
 protocol-owned hash-named event files and extension temporary files; they do not
 recursively delete the spool.
 
-During runtime, the hook maintains session-scoped notification protocol state
-under `.copilot/notifications/sessions/<safe-session-id>/`, including:
+Keep `.copilot/notifications/sessions/` out of Git. Older Local session
+files may still be present; the new worker does not need them.
 
-- `session.json`: session metadata for the current Copilot session.
-- `current.json`: a cache pointing at the latest Notification Assignment.
-- `prompts/<prompt-observation-id>.json`: all observed prompt submissions,
-  including observation-only prompts that are not notifiable turns.
-- `turns/<notification-turn-id>/turn.json`: a hook-created notifiable turn.
-- `turns/<notification-turn-id>/summary.json`: the exact per-turn summary handoff
-  file authorized by the Notification Assignment.
-- `turns/<notification-turn-id>/stops/<stop-id>.json`: Stop observations.
-- `turns/<notification-turn-id>/claims/delivery.claim`: atomic turn delivery claim.
-- `turns/<notification-turn-id>/notifications/<notification-key>.json`: durable
-  duplicate-suppression records.
-- `notifications/<notification-key>.json`: session-level durable records used for
-  degraded fallbacks, `ask_user` delivery, and cross-path duplicate suppression.
-- `claims/<notification-key>.claim`: atomic delivery claim keyed by the root
-  `Stop` timestamp or `ask_user` tool-call identifier hash.
-- `hook.log`: always-on diagnostic log for the current Copilot session.
-
-These `.copilot/notifications/sessions/` files are runtime state and should
-remain ignored in git.
-
-The integrations share the gopass prefix `coding-agent-notifier/telegram`.
+Both Copilot hosts share the gopass prefix `coding-agent-notifier/telegram`.
 The runtime checks `TG_BOT_TOKEN` and `TG_CHAT_ID` in its own process
 environment before consulting stored credentials.
-
-For VS Code summary generation, the hook emits a Notification Assignment for
-high-confidence main user prompts. Only that assignment authorizes writing a
-summary, and the agent must write only the exact per-turn `summary.json` path.
-The `session_id`, `notification_turn_id`, and `notification_nonce` fields must
-match the assignment; `updated_at` must be a valid UTC timestamp; and `summary`
-must be non-empty for completed delivery. Write the summary in Chinese when
-practical, but a usable non-Chinese summary is allowed. The default `Stop`
-behavior never blocks. Valid summaries are sent normally. Truly pending
-handoffs, including missing or unreadable `summary.json`, invalid JSON, JSON
-`null`, or an exact pending summary for the same Stop, may defer notification
-without fallback indefinitely while unresolved. Non-pending invalid, stale, or
-ambiguous handoffs produce a degraded fallback notification with durable
-duplicate suppression when no pending handoff can satisfy that Stop.
 
 ## Build from source
 
@@ -341,10 +308,9 @@ release archives.
 
 [cli-extensions]: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference#extension-modes
 [gopass]: https://www.gopass.pw/
+[notifier-v1]: https://github.com/hcoona/three/releases/tag/release/coding-agent-notifier/v1.0.0
 [project-docs]: https://github.com/hcoona/three/tree/main/src/public/app/coding-agent-notifier/docs
 [releases]: https://github.com/hcoona/three/releases?q=coding-agent-notifier
 [telegram-bot]: https://core.telegram.org/bots#how-do-i-create-a-bot
 [telegram-update]: https://core.telegram.org/bots/api#getting-updates
 [toolchain]: https://github.com/hcoona/three/blob/main/docs/engineering/workspaces.md
-[vscode-146]: https://code.visualstudio.com/updates/v1_146/#_copilot-harness-and-deprecation-of-the-local-harness
-[vscode-hooks]: https://code.visualstudio.com/docs/agent-customization/hooks#_existing-local-hooks

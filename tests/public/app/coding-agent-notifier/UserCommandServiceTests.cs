@@ -1,15 +1,512 @@
+using System.CommandLine;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Hcoona.CodingAgentNotifier.Commands;
 using Hcoona.CodingAgentNotifier.Logging;
 using Hcoona.CodingAgentNotifier.Notifications;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Hcoona.CodingAgentNotifier.Tests;
 
+[Collection(TelegramEnvironmentTestGroup.Name)]
 public sealed class UserCommandServiceTests
 {
+    private readonly ITestOutputHelper output;
+
+    public UserCommandServiceTests(ITestOutputHelper output) => this.output = output;
+
+    [Fact]
+    public void LocalCleanupPathsAreAcceptedOnlyByInstallAndUninstall()
+    {
+        using HttpClient client = new(new RecordingHttpMessageHandler());
+        using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(client)
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<SessionLogFileContext>()
+            .AddSingleton<IProcessRunner>(new FakeProcessRunner())
+            .AddSingleton<IInteractiveConsole>(new FakeInteractiveConsole(canPrompt: false))
+            .AddSingleton<TelegramCredentialProvider>()
+            .AddSingleton<TelegramBotClient>()
+            .AddSingleton<GitRepositoryProbe>()
+            .AddSingleton<CopilotCliNotificationService>()
+            .AddSingleton<UserCommandService>()
+            .BuildServiceProvider();
+        RootCommand root = CliFactory.CreateRootCommand(services);
+
+        Assert.DoesNotContain(root.Subcommands, command => command.Name == "hook");
+        Assert.NotEmpty(root.Parse(["hook", "stop"]).Errors);
+        var copilot = Assert.Single(root.Subcommands, command => command.Name == "copilot-cli");
+        Assert.Contains(copilot.Subcommands, command => command.Name == "session-event");
+        foreach (string option in new[] { "--vscode-settings-path", "--hook-file-path" })
+        {
+            Assert.Empty(root.Parse(["user", "install", option, "legacy.json"]).Errors);
+            Assert.Empty(root.Parse(["user", "uninstall", option, "legacy.json"]).Errors);
+            foreach (string verb in new[] { "health", "diagnose", "secret", "test-notification" })
+            {
+                Assert.Empty(root.Parse(["user", verb]).Errors);
+                Assert.NotEmpty(root.Parse(["user", verb, option, "legacy.json"]).Errors);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FreshInstallIgnoresUnrelatedSettingsAndKeepsStoredCredentials(
+        bool invalidDesktopSettings)
+    {
+        using TestInstallation files = new(prompt: true);
+        const string invalid = "{ unfinished editor settings";
+        if (invalidDesktopSettings)
+        {
+            File.WriteAllText(files.Desktop, invalid);
+        }
+
+        Assert.Equal(0, await files.InstallAsync());
+
+        files.AssertCopilotInstalled();
+        files.AssertStoredCredentials();
+        Assert.Equal(
+            [
+                "Telegram bot token is already stored. Overwrite it?",
+                "Telegram chat id is already stored. Overwrite it?",
+            ],
+            files.Prompts.ConfirmationPrompts);
+        Assert.Empty(files.Prompts.SecretPrompts);
+        Assert.Empty(files.Prompts.LinePrompts);
+        Assert.False(File.Exists(files.Hook));
+        Assert.False(File.Exists(files.Server));
+        Assert.Equal(invalidDesktopSettings, File.Exists(files.Desktop));
+        if (invalidDesktopSettings)
+        {
+            Assert.Equal(invalid, File.ReadAllText(files.Desktop));
+        }
+    }
+
+    [Fact]
+    public async Task UpgradeCleansLocalAndRetriesAfterSettingsFailure()
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        Dictionary<string, InstallationSnapshot> trace = [];
+        InstallationSnapshot before = Observe("BeforeUpgrade");
+        Assert.Equal(new InstallationSnapshot(
+            Binary: true, Legacy: true, Hook: true, Extension: true,
+            Desktop: true, Server: true, Edit: false, Queue: true), before);
+
+        InstallationSnapshot? atServerWrite = null;
+        PathWriter fault = new(files.Server, () =>
+        {
+            atServerWrite = files.Snapshot();
+            EditFontSize(files.Desktop, 18);
+        });
+        using (AtomicTextFileWriter.UseWriterForTesting(fault))
+        {
+            Assert.Equal(1, await files.InstallAsync());
+        }
+
+        Assert.True(fault.Intercepted);
+        Assert.True(atServerWrite is { Desktop: false, Server: true, Legacy: true, Hook: true });
+        Assert.Equal(before with { Desktop = false, Edit = true }, Observe("UpgradeFailed"));
+        Assert.Equal(LegacyHookFiles.Local(files.Binary), File.ReadAllText(files.Hook));
+        Assert.Equal(TestInstallation.PendingEvent, File.ReadAllText(files.Queue));
+
+        Assert.Equal(0, await files.InstallAsync());
+        InstallationSnapshot upgraded = Observe("Upgraded");
+        Assert.Equal(new InstallationSnapshot(
+            Binary: true, Legacy: false, Hook: false, Extension: true,
+            Desktop: false, Server: false, Edit: true, Queue: true), upgraded);
+        files.AssertCopilotInstalled();
+        Assert.Equal(TestInstallation.PendingEvent, File.ReadAllText(files.Queue));
+
+        Assert.Equal(0, await files.InstallAsync());
+        Assert.Equal(upgraded, files.Snapshot());
+        files.AssertCopilotInstalled();
+        files.AssertStoredCredentials();
+        Assert.Equal(TestInstallation.PendingEvent, File.ReadAllText(files.Queue));
+
+        Assert.Equal(0, await files.UninstallAsync());
+        Assert.Equal(upgraded with { Binary = false, Extension = false, Queue = false },
+            Observe("Uninstalled"));
+        output.WriteLine("InstallationTrace " + JsonSerializer.Serialize(
+            trace, JsonSerializerOptions.Web));
+
+        InstallationSnapshot Observe(string checkpoint)
+        {
+            files.AssertStoredCredentials();
+            files.AssertEditorChoices();
+            Assert.Equal("user data", File.ReadAllText(files.OtherSpoolFile));
+            InstallationSnapshot snapshot = files.Snapshot();
+            trace.Add(checkpoint, snapshot);
+            return snapshot;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpgradeAndUninstallPreserveRegisteredUserHooks(bool sharedWithLocal)
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        const string userHooks = """
+            {
+              "model": "user-choice",
+              "hooks": {
+                "Stop": [{
+                  "type": "command", "command": "echo user", "timeout": null,
+                  "env": {"HCOONA_CODING_AGENT_NOTIFIER": "0", "KEEP": "yes"},
+                  "options": {"labels": ["one", "two"]}
+                }],
+                "Notification": [{"type": "command", "command": "echo notify"}]
+              }
+            }
+            """;
+        JsonNode original = JsonNode.Parse(userHooks)!;
+        if (sharedWithLocal)
+        {
+            JsonNode managed = ReadObject(files.Hook)["hooks"]!;
+            foreach ((string name, JsonNode? entries) in managed.AsObject())
+            {
+                JsonNode hooks = original["hooks"]!;
+                hooks[name] ??= new JsonArray();
+                hooks[name]!.AsArray().Insert(0, entries![0]!.DeepClone());
+            }
+        }
+
+        File.WriteAllText(files.Hook, original.ToJsonString());
+        Assert.Equal(0, await files.InstallAsync());
+        files.AssertCopilotInstalled();
+        AssertUserHooks();
+
+        Assert.Equal(0, await files.UninstallAsync());
+        Assert.False(File.Exists(files.Binary));
+        AssertUserHooks();
+
+        void AssertUserHooks()
+        {
+            string remaining = File.ReadAllText(files.Hook);
+            Assert.True(JsonNode.DeepEquals(JsonNode.Parse(userHooks), JsonNode.Parse(remaining)),
+                remaining);
+            files.AssertEditorChoices();
+            Assert.True(ReadObject(files.Desktop)["chat.hookFilesLocations"]![files.HomeAlias]!
+                .GetValue<bool>());
+            Assert.True(ReadObject(files.Server)["chat.hookFilesLocations"]![files.Hook]!
+                .GetValue<bool>());
+        }
+    }
+
+    [Fact]
+    public async Task UpgradeRemovesTheLastRegistrationWithoutCreatingServerSettings()
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        files.SeedCliHook();
+        File.Delete(files.Server);
+        File.WriteAllText(files.Desktop, $$"""
+            {
+              "editor.tabSize": 3,
+              "chat.hookFilesLocations": {
+                {{JsonSerializer.Serialize(files.HomeAlias)}}: true,
+                {{JsonSerializer.Serialize(files.Hook.Replace('\\', '/'))}}: false
+              }
+            }
+            """);
+
+        Assert.Equal(0, await files.InstallAsync());
+
+        files.AssertCopilotInstalled();
+        Assert.False(File.Exists(files.Hook));
+        Assert.False(File.Exists(files.Server));
+        Assert.True(JsonNode.DeepEquals(
+            JsonNode.Parse("""{"editor.tabSize":3}"""), ReadObject(files.Desktop)));
+    }
+
+    [Fact]
+    public async Task UpgradePreservesForeignHookFileMetadata()
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        JsonObject hook = ReadObject(files.Hook);
+        hook["version"] = 1;
+        hook["custom"] = JsonNode.Parse("""{"enabled":false,"profile":"work"}""");
+        File.WriteAllText(files.Hook, hook.ToJsonString());
+
+        PathWriter fault = new(files.Hook);
+        using (AtomicTextFileWriter.UseWriterForTesting(fault))
+        {
+            Assert.Equal(1, await files.InstallAsync());
+        }
+
+        Assert.True(fault.Intercepted);
+        Assert.True(JsonNode.DeepEquals(hook, ReadObject(files.Hook)));
+        Assert.Equal(TestInstallation.LegacyWorker, File.ReadAllText(files.Binary));
+        Assert.Equal(0, await files.InstallAsync());
+
+        JsonObject retained = ReadObject(files.Hook);
+        Assert.Equal(1, retained["version"]!.GetValue<int>());
+        Assert.False(retained["custom"]!["enabled"]!.GetValue<bool>());
+        Assert.Equal("work", retained["custom"]!["profile"]!.GetValue<string>());
+        Assert.Empty(retained["hooks"]?.AsObject() ?? new JsonObject());
+        InstallationSnapshot state = files.Snapshot();
+        Assert.False(state.Desktop);
+        Assert.False(state.Server);
+    }
+
+    [Fact]
+    public async Task UpgradePreservesAnInterveningServerEditAndRetriesRemainingCleanup()
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        PathWriter edit = new(files.Desktop, () => EditFontSize(files.Server, 24), fail: false);
+        using (AtomicTextFileWriter.UseWriterForTesting(edit))
+        {
+            Assert.Equal(1, await files.InstallAsync());
+        }
+
+        Assert.True(edit.Intercepted);
+        Assert.True(files.Snapshot() is { Desktop: false, Server: true });
+        Assert.Equal(24, ReadObject(files.Server)["editor.fontSize"]!.GetValue<int>());
+        files.AssertLegacyWorkerAndQueue();
+
+        Assert.Equal(0, await files.InstallAsync());
+        Assert.Equal(24, ReadObject(files.Server)["editor.fontSize"]!.GetValue<int>());
+        Assert.False(files.Snapshot().Server);
+        Assert.False(File.Exists(files.Hook));
+    }
+
+    [Fact]
+    public async Task UninstallKeepsReferencedFilesAndRemovesSecretsOnlyAfterSuccessfulRetry()
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        string server = File.ReadAllText(files.Server);
+        string spool = Path.GetDirectoryName(files.Queue)!;
+        File.WriteAllText(Path.Combine(spool, new string('b', 64) + ".json.working"), "{}");
+        File.WriteAllText(Path.Combine(spool, new string('c', 64) + ".json.cancelled"), "");
+        File.WriteAllText(Path.Combine(spool, $".{Guid.NewGuid():D}.tmp"), "unfinished");
+        PathWriter fault = new(files.Server);
+        using (AtomicTextFileWriter.UseWriterForTesting(fault))
+        {
+            Assert.Equal(1, await files.UninstallAsync(removeSecrets: true));
+        }
+
+        Assert.True(fault.Intercepted);
+        Assert.True(files.Snapshot() is { Desktop: false, Server: true, Extension: false });
+        Assert.Equal(server, File.ReadAllText(files.Server));
+        files.AssertLegacyWorkerAndQueue();
+
+        Assert.Equal(0, await files.UninstallAsync(removeSecrets: true));
+        Assert.Equal(new InstallationSnapshot(
+            Binary: false, Legacy: false, Hook: false, Extension: false,
+            Desktop: false, Server: false, Edit: false, Queue: false), files.Snapshot());
+        files.AssertEditorChoices();
+        Assert.Equal(files.OtherSpoolFile, Assert.Single(Directory.GetFiles(spool)));
+        Assert.Equal("user data", File.ReadAllText(files.OtherSpoolFile));
+        Assert.Null(files.Secrets.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
+        Assert.Null(files.Secrets.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
+    }
+
+    [Theory]
+    [InlineData("local", false)]
+    [InlineData("server", false)]
+    [InlineData("cli", false)]
+    [InlineData("local", true)]
+    [InlineData("cli", true)]
+    public async Task MalformedCleanupInputProtectsWorkerAndSecrets(string target, bool uninstall)
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        string brokenPath = target switch
+        {
+            "local" => files.Hook,
+            "server" => files.Server,
+            "cli" => files.CliHook,
+            _ => throw new ArgumentOutOfRangeException(nameof(target)),
+        };
+        string malformed = target == "server"
+            ? """{"chat.hookFilesLocations":{"""
+            : """{"hooks":{"Stop":[{"env":{"HCOONA_CODING_AGENT_NOTIFIER":"1"}""";
+        Directory.CreateDirectory(Path.GetDirectoryName(brokenPath)!);
+        File.WriteAllText(brokenPath, malformed);
+        string hook = File.ReadAllText(files.Hook);
+        string desktop = File.ReadAllText(files.Desktop);
+        string server = File.ReadAllText(files.Server);
+
+        int result = uninstall
+            ? await files.UninstallAsync(removeSecrets: true)
+            : await files.InstallAsync();
+
+        Assert.Equal(1, result);
+        Assert.Equal(malformed, File.ReadAllText(brokenPath));
+        Assert.Equal(hook, File.ReadAllText(files.Hook));
+        Assert.Equal(desktop, File.ReadAllText(files.Desktop));
+        Assert.Equal(server, File.ReadAllText(files.Server));
+        if (target == "cli")
+        {
+            Assert.True(File.Exists(files.Extension));
+        }
+
+        Assert.Equal(TestInstallation.LegacyWorker, File.ReadAllText(files.Binary));
+        Assert.Equal(TestInstallation.PendingEvent, File.ReadAllText(files.Queue));
+        files.AssertStoredCredentials();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExtensionWriteFailureCleansOnlyAFreshInstallation(bool upgrade)
+    {
+        using TestInstallation files = new();
+        if (upgrade)
+        {
+            Assert.Equal(0, await files.InstallAsync());
+            files.SeedQueue();
+            File.WriteAllText(files.Options.BinaryPath!.FullName, "next-native-worker");
+        }
+
+        PathWriter fault = new(files.Extension);
+        using (AtomicTextFileWriter.UseWriterForTesting(fault))
+        {
+            Assert.Equal(1, await files.InstallAsync());
+        }
+
+        Assert.True(fault.Intercepted);
+        Assert.Equal(upgrade, File.Exists(files.Binary));
+        Assert.Equal(upgrade, File.Exists(files.Extension));
+        Assert.False(File.Exists(files.Hook));
+        Assert.False(File.Exists(files.Desktop));
+        Assert.False(File.Exists(files.Server));
+        files.AssertStoredCredentials();
+        if (upgrade)
+        {
+            Assert.True(CopilotCliExtensionManager.IsInstalled(files.Extension, files.Binary));
+            Assert.Equal(TestInstallation.PendingEvent, File.ReadAllText(files.Queue));
+            Assert.Equal(0, await files.Service.HealthAsync(files.Options, CancellationToken.None));
+        }
+    }
+
+    [Fact]
+    public async Task HealthAndDiagnoseInspectCopilotWithoutLocalState()
+    {
+        using TestInstallation files = new();
+        Assert.Equal(0, await files.InstallAsync());
+        File.WriteAllText(files.Hook, "{invalid Local hook");
+        File.WriteAllText(files.Desktop, "{invalid desktop settings");
+        File.WriteAllText(files.Server, "{invalid server settings");
+
+        using StringWriter report = new();
+        TextWriter original = Console.Out;
+        try
+        {
+            Console.SetOut(report);
+            Assert.Equal(0, await files.Service.HealthAsync(files.Options, CancellationToken.None));
+            string health = report.ToString();
+            AssertNoLocalReport(health);
+            string[] checks = health.Split(Environment.NewLine);
+            Assert.Contains($"[OK] Installed binary: {files.Binary}", checks);
+            Assert.Contains($"[OK] Copilot CLI extension: {files.Extension}", checks);
+            Assert.Contains($"[OK] Legacy Copilot CLI hooks absent: {files.CliHook}", checks);
+            report.GetStringBuilder().Clear();
+            Assert.Equal(0, await files.Service.DiagnoseAsync(
+                files.Options, CancellationToken.None));
+            string diagnosis = report.ToString();
+            AssertNoLocalReport(diagnosis);
+            string[] details = diagnosis.Split(Environment.NewLine);
+            Assert.Contains($"Installed binary : {files.Binary}", details);
+            Assert.Contains($"Copilot CLI extension path : {files.Extension}", details);
+            Assert.Contains("Copilot CLI extension installed : True", details);
+            Assert.Contains("Legacy Copilot CLI hooks absent : True", details);
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        File.Delete(files.Hook);
+        files.SeedCliHook();
+        Assert.Equal(1, await files.Service.HealthAsync(files.Options, CancellationToken.None));
+        Assert.Equal(0, await files.InstallAsync());
+        Assert.False(File.Exists(files.CliHook));
+        Assert.Equal(0, await files.Service.HealthAsync(files.Options, CancellationToken.None));
+        File.AppendAllText(files.Extension, "// unexpected content");
+        Assert.Equal(1, await files.Service.HealthAsync(files.Options, CancellationToken.None));
+
+        void AssertNoLocalReport(string text)
+        {
+            Assert.DoesNotContain(files.Hook, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(files.Desktop, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(files.Server, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("VS Code Local", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Managed hook file", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Theory]
+    [InlineData("shared-hook")]
+    [InlineData("server-hook")]
+    [InlineData("server-log")]
+    public async Task UninstallRejectsLegacyArtifactCollisionsBeforeChangingFiles(string collision)
+    {
+        using TestInstallation files = new();
+        files.SeedLegacyInstallation();
+        files.SeedCliHook();
+        string server = collision switch
+        {
+            "server-hook" => files.Hook,
+            "server-log" => AppPaths.GetUserLogPath(files.Root.FullName),
+            _ => files.Server,
+        };
+        UninstallCommandOptions invalid = new()
+        {
+            InstallRoot = files.Root,
+            ManagedHookFilePath = new FileInfo(
+                collision == "shared-hook" ? files.CliHook : files.Hook),
+            CopilotCliHookFilePath = new FileInfo(files.CliHook),
+            VsCodeSettingsPaths = CreateVsCodeSettingsOverrides([files.Desktop, server]),
+            RemoveSecrets = true,
+        };
+        var original = ReadDirectoryFileContents(files.Root.FullName);
+
+        Assert.Equal(1, await files.Service.UninstallAsync(invalid, CancellationToken.None));
+
+        Assert.Equal(original, ReadDirectoryFileContents(files.Root.FullName));
+        files.AssertStoredCredentials();
+    }
+
+    [Fact]
+    public async Task DiagnosticsDoNotAppendLogsToAliasedVsCodeSettings()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        using TestInstallation files = new();
+        Assert.Equal(0, await files.InstallAsync());
+        const string settings = """{"editor.tabSize":4}""";
+        File.WriteAllText(files.Desktop, settings);
+        File.CreateSymbolicLink(AppPaths.GetUserLogPath(files.Root.FullName), files.Desktop);
+
+        SessionLogFileContext context = new();
+        using ILoggerFactory loggers = LoggerFactory.Create(builder =>
+            builder.AddProvider(new SessionFileLoggerProvider(context)));
+        UserCommandService service = CreateUserCommandService(
+            new RecordingHttpMessageHandler(), loggers, context, files.Secrets, files.Prompts);
+
+        int health = await service.HealthAsync(files.Options, CancellationToken.None);
+        int diagnose = await service.DiagnoseAsync(files.Options, CancellationToken.None);
+
+        Assert.Equal(settings, File.ReadAllText(files.Desktop));
+        Assert.Equal(1, health);
+        Assert.Equal(1, diagnose);
+    }
+
     [Fact]
     public async Task DiagnoseAsyncWritesUserCommandLogFile()
     {
@@ -66,78 +563,6 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task InstallAsyncWhenSecretsAlreadyExistAsksBeforeKeepingThem()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "old-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "old-chat-id");
-
-            FakeInteractiveConsole interactiveConsole = new(
-                canPrompt: true,
-                confirmResponses: [false, false]);
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                interactiveConsole);
-
-            int exitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.Equal(0, exitCode);
-            Assert.True(
-                UserHookConfigurationManager.IsManagedHookFileInstalled(
-                    managedHookFilePath));
-            Assert.False(
-                UserHookConfigurationManager.IsManagedCopilotCliHookFileInstalled(
-                    CreateCopilotCliHookFilePath(installRoot),
-                    Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName())));
-            Assert.True(
-                CopilotCliExtensionManager.IsInstalled(
-                    AppPaths.GetCopilotCliExtensionFilePath(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName())));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.True(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
-            Assert.Equal(
-                "old-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "old-chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-            Assert.Equal(2, interactiveConsole.ConfirmationPrompts.Count);
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task InstallAsyncWhenPromptsAreDisabledKeepsExistingSecrets()
     {
         DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
@@ -186,119 +611,6 @@ public sealed class UserCommandServiceTests
         {
             installRoot.Delete(recursive: true);
             publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task UpgradeSharesOneExtensionAndUninstallPreservesEditorChoices()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            foreach (string target in vsCodeSettingsPaths)
-            {
-                await File.WriteAllTextAsync(target, """
-                    {
-                      "chat.canvases.enabled": false,
-                      "chat.hookFilesLocations": { "~/other/hooks.json": true }
-                    }
-                    """);
-            }
-
-            string hookPath = CreateCopilotCliHookFilePath(installRoot);
-            string extensionPath = AppPaths.GetCopilotCliExtensionFilePath(hookPath);
-            InstallCommandOptions options = new()
-            {
-                BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                InstallRoot = installRoot,
-                ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                CopilotCliHookFilePath = new FileInfo(hookPath),
-                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                SkipSecretPrompt = true,
-            };
-            Assert.Equal(0, await service.InstallAsync(options, CancellationToken.None));
-            await File.AppendAllTextAsync(extensionPath, "// previous version");
-            Assert.Equal(0, await service.InstallAsync(options, CancellationToken.None));
-            string home = Path.Combine(installRoot.FullName, "copilot-home");
-            Assert.Equal(extensionPath, Assert.Single(
-                Directory.GetFiles(home, "extension.mjs", SearchOption.AllDirectories)));
-            Assert.True(CopilotCliExtensionManager.IsInstalled(
-                extensionPath,
-                Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName())));
-            Assert.False(File.Exists(hookPath));
-            foreach (string target in vsCodeSettingsPaths)
-            {
-                Assert.True(VsCodeSettingsManager.IsHookFileRegistered(
-                    target, managedHookFilePath));
-                AssertEditorChoices(target);
-            }
-
-            string eventSpoolDirectory = AppPaths.GetCopilotCliEventSpoolDirectory(
-                Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName()));
-            Directory.CreateDirectory(eventSpoolDirectory);
-            string managedEventPath = Path.Combine(
-                eventSpoolDirectory,
-                new string('a', 64) + ".json");
-            string unrecognizedFilePath = Path.Combine(eventSpoolDirectory, "keep.txt");
-            File.WriteAllText(
-                managedEventPath,
-                "{}");
-            File.WriteAllText(unrecognizedFilePath, "keep");
-
-            int uninstallExitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.False(File.Exists(extensionPath));
-            Assert.All(vsCodeSettingsPaths, AssertEditorChoices);
-            Assert.Equal(0, uninstallExitCode);
-            Assert.False(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
-            Assert.False(File.Exists(managedEventPath));
-            Assert.True(File.Exists(unrecognizedFilePath));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.False(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-
-        static void AssertEditorChoices(string target)
-        {
-            using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(target));
-            Assert.False(settings.RootElement.GetProperty("chat.canvases.enabled").GetBoolean());
-            Assert.True(settings.RootElement.GetProperty("chat.hookFilesLocations")
-                .GetProperty("~/other/hooks.json").GetBoolean());
         }
     }
 
@@ -390,156 +702,37 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task UninstallAsyncPreservesManagedArtifactsWhenCopilotCliHookFileCannotBeParsed()
+    public async Task DiagnosticsAcceptTheCliOverrideAtTheUnusedLocalDefaultAfterUpgrade()
     {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
+        using TestInstallation files = new();
+        DirectoryInfo root = files.Root.CreateSubdirectory("hooks");
+        FileInfo cli = new(Path.Combine(root.FullName, "coding-agent-notifier.hooks.json"));
+        string binary = Path.Combine(root.FullName, AppPaths.GetManagedExecutableName());
+        File.WriteAllText(binary, TestInstallation.LegacyWorker);
+        File.WriteAllText(files.Hook, LegacyHookFiles.Local(binary));
+        File.WriteAllText(files.Desktop, $$"""
+            { "chat.hookFilesLocations": { {{JsonSerializer.Serialize(files.HomeAlias)}}: true } }
+            """);
+        InstallCommandOptions upgrade = new()
         {
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
+            InstallRoot = root,
+            BinaryPath = files.Options.BinaryPath,
+            ManagedHookFilePath = files.Options.ManagedHookFilePath,
+            CopilotCliHookFilePath = cli,
+            VsCodeSettingsPaths = files.Options.VsCodeSettingsPaths,
+            SkipSecretPrompt = true,
+        };
+        Assert.Equal(0, await files.Service.InstallAsync(upgrade, CancellationToken.None));
+        Assert.False(File.Exists(files.Hook));
+        Assert.Empty(ReadObject(files.Desktop));
 
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(0, installExitCode);
-
-            string installedBinaryPath = Path.Combine(
-                installRoot.FullName,
-                AppPaths.GetManagedExecutableName());
-            string originalManagedHookFileContent = await File.ReadAllTextAsync(
-                managedHookFilePath,
-                CancellationToken.None);
-            string[] originalSettingsContents =
-                [.. vsCodeSettingsPaths.Select(File.ReadAllText)];
-            const string unparsableCopilotCliHookFileContent = "{";
-            Directory.CreateDirectory(Path.GetDirectoryName(copilotCliHookFilePath)!);
-            await File.WriteAllTextAsync(
-                copilotCliHookFilePath,
-                unparsableCopilotCliHookFileContent,
-                CancellationToken.None);
-
-            int uninstallExitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    RemoveSecrets = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, uninstallExitCode);
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.Equal("native-aot-placeholder", File.ReadAllText(installedBinaryPath));
-            Assert.True(File.Exists(managedHookFilePath));
-            Assert.Equal(
-                originalManagedHookFileContent,
-                await File.ReadAllTextAsync(managedHookFilePath, CancellationToken.None));
-            Assert.Equal(
-                unparsableCopilotCliHookFileContent,
-                await File.ReadAllTextAsync(copilotCliHookFilePath, CancellationToken.None));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.True(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
-            Assert.Equal(originalSettingsContents[0], File.ReadAllText(vsCodeSettingsPaths[0]));
-            Assert.Equal(originalSettingsContents[1], File.ReadAllText(vsCodeSettingsPaths[1]));
-            Assert.Equal(
-                "bot-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-        }
-        finally
+        UserPathOverrides diagnostics = new()
         {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task HealthAsyncReportsHealthyWhenManagedHookFileAndRegistrationExist()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
-
-            int healthExitCode = await service.HealthAsync(
-                new UserPathOverrides
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.Equal(0, installExitCode);
-            Assert.Equal(0, healthExitCode);
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
+            InstallRoot = root,
+            CopilotCliHookFilePath = cli,
+        };
+        Assert.Equal(0, await files.Service.HealthAsync(diagnostics, CancellationToken.None));
+        Assert.Equal(0, await files.Service.DiagnoseAsync(diagnostics, CancellationToken.None));
     }
 
     [Fact]
@@ -581,386 +774,6 @@ public sealed class UserCommandServiceTests
         finally
         {
             installRoot.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task HealthAndDiagnoseAsyncRejectExistingInapplicableSettingsPathCollision()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        VsCodeSettingsTarget[] installTargets = CreateVsCodeSettingsTargets(
-            vsCodeSettingsPaths,
-            serverApplicable: false);
-        VsCodeSettingsTarget[] healthTargets =
-        [
-            installTargets[0],
-            installTargets[1] with { SettingsPath = managedHookFilePath },
-        ];
-
-        try
-        {
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsTargets = installTargets,
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
-
-            UserPathOverrides invalidOptions = new()
-            {
-                InstallRoot = installRoot,
-                ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                CopilotCliHookFilePath = new FileInfo(
-                    CreateCopilotCliHookFilePath(installRoot)),
-                VsCodeSettingsTargets = healthTargets,
-            };
-            int healthExitCode = await service.HealthAsync(invalidOptions, CancellationToken.None);
-            int diagnoseExitCode = await service.DiagnoseAsync(
-                invalidOptions,
-                CancellationToken.None);
-
-            Assert.Equal(0, installExitCode);
-            Assert.Equal(1, healthExitCode);
-            Assert.Equal(1, diagnoseExitCode);
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task InstallAsyncRollsBackPriorVsCodeSettingsUpdatesWhenLaterTargetWriteFails()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            File.WriteAllText(vsCodeSettingsPaths[0], """{ "editor.fontSize": 14 }""");
-            File.WriteAllText(vsCodeSettingsPaths[1], """{ "editor.tabSize": 4 }""");
-
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner: new FakeProcessRunner(),
-                interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
-
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2));
-
-            int exitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    TelegramBotToken = "bot-token",
-                    TelegramChatId = "chat-id",
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, exitCode);
-            Assert.False(
-                VsCodeSettingsManager.IsHookFileRegistered(
-                    vsCodeSettingsPaths[0],
-                    managedHookFilePath));
-            Assert.True(File.Exists(vsCodeSettingsPaths[1]));
-            Assert.False(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
-            Assert.False(
-                File.Exists(
-                    Path.Combine(
-                        installRoot.FullName,
-                        AppPaths.GetManagedExecutableName())));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task FailedUpgradePreservesExistingManagedInstallation()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        string publishedBinaryPath = CreatePublishedBinary(publishDirectory);
-        string installedBinaryPath = Path.Combine(
-            installRoot.FullName,
-            AppPaths.GetManagedExecutableName());
-        string extensionFilePath = AppPaths.GetCopilotCliExtensionFilePath(
-            copilotCliHookFilePath);
-
-        try
-        {
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner: new FakeProcessRunner(),
-                interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
-            InstallCommandOptions options = new()
-            {
-                BinaryPath = new FileInfo(publishedBinaryPath),
-                TelegramBotToken = "bot-token",
-                TelegramChatId = "chat-id",
-                InstallRoot = installRoot,
-                ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-            };
-
-            int initialExitCode = await service.InstallAsync(
-                options,
-                CancellationToken.None);
-            File.WriteAllText(publishedBinaryPath, "updated-native-aot-placeholder");
-
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2));
-            int upgradeExitCode = await service.InstallAsync(
-                options,
-                CancellationToken.None);
-
-            Assert.Equal(0, initialExitCode);
-            Assert.Equal(1, upgradeExitCode);
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.True(
-                UserHookConfigurationManager.IsManagedHookFileInstalled(
-                    managedHookFilePath));
-            Assert.True(
-                CopilotCliExtensionManager.IsInstalled(
-                    extensionFilePath,
-                    installedBinaryPath));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.True(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task InstallAndHealthAsyncIgnoreNonApplicableVsCodeSettingsTargets()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        VsCodeSettingsTarget[] settingsTargets = CreateVsCodeSettingsTargets(
-            vsCodeSettingsPaths,
-            serverApplicable: false);
-
-        try
-        {
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner: new FakeProcessRunner(),
-                interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
-
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    TelegramBotToken = "bot-token",
-                    TelegramChatId = "chat-id",
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsTargets = settingsTargets,
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
-
-            int healthExitCode = await service.HealthAsync(
-                new UserPathOverrides
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsTargets = settingsTargets,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(0, installExitCode);
-            Assert.Equal(0, healthExitCode);
-            Assert.True(
-                VsCodeSettingsManager.IsHookFileRegistered(
-                    vsCodeSettingsPaths[0],
-                    managedHookFilePath));
-            Assert.False(File.Exists(vsCodeSettingsPaths[1]));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task InstallAsyncFailsBeforeSideEffectsWhenSettingsRegistrationCannotBePlanned()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            File.WriteAllText(vsCodeSettingsPaths[1], "{ invalid json");
-            FakeProcessRunner processRunner = new();
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int exitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    TelegramBotToken = "bot-token",
-                    TelegramChatId = "chat-id",
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, exitCode);
-            Assert.False(
-                File.Exists(
-                    Path.Combine(
-                        installRoot.FullName,
-                        AppPaths.GetManagedExecutableName())));
-            Assert.False(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
-            Assert.Null(processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Null(processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task InstallAsyncPreservesBinaryWhenVsCodeManagedHookCleanupReturnsNotApplied()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        string installedBinaryPath = Path.Combine(
-            installRoot.FullName,
-            AppPaths.GetManagedExecutableName());
-
-        try
-        {
-            string unparsableManagedHookFileContent = $$"""
-                { "command": "\"{{installedBinaryPath}}\" hook session-start"
-                """;
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner: new FakeProcessRunner(),
-                interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
-
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new CorruptFileOnWriteNumberTextFileWriter(
-                    4,
-                    managedHookFilePath,
-                    unparsableManagedHookFileContent));
-
-            int exitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    TelegramBotToken = "bot-token",
-                    TelegramChatId = "chat-id",
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, exitCode);
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.Equal("native-aot-placeholder", File.ReadAllText(installedBinaryPath));
-            Assert.Equal(
-                unparsableManagedHookFileContent,
-                await File.ReadAllTextAsync(managedHookFilePath, CancellationToken.None));
-            Assert.False(File.Exists(copilotCliHookFilePath));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.False(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
         }
     }
 
@@ -1375,174 +1188,6 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task UninstallAsyncRejectsIdenticalHookFilePathsBeforeSideEffects()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        string sharedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        string installedBinaryPath = Path.Combine(
-            installRoot.FullName,
-            AppPaths.GetManagedExecutableName());
-
-        try
-        {
-            File.WriteAllText(installedBinaryPath, "installed-binary");
-            ConfigurationApplyResult hookFileResult =
-                UserHookConfigurationManager.InstallManagedHookFile(
-                    sharedHookFilePath,
-                    $"\"{installedBinaryPath}\" hook session-start",
-                    $"\"{installedBinaryPath}\" hook user-prompt-submit",
-                    $"\"{installedBinaryPath}\" hook pre-tool-use",
-                    $"\"{installedBinaryPath}\" hook stop",
-                    "2026-03-14T00:00:00.0000000Z");
-            Assert.True(hookFileResult.Applied);
-
-            foreach (string settingsPath in vsCodeSettingsPaths)
-            {
-                ConfigurationApplyResult settingsResult = VsCodeSettingsManager.RegisterHookFile(
-                    settingsPath,
-                    sharedHookFilePath,
-                    "2026-03-14T00:00:00.0000000Z");
-                Assert.True(settingsResult.Applied);
-            }
-
-            string originalHookFileContent = await File.ReadAllTextAsync(
-                sharedHookFilePath,
-                CancellationToken.None);
-            string[] originalSettingsContents =
-                [.. vsCodeSettingsPaths.Select(File.ReadAllText)];
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int exitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(sharedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(sharedHookFilePath),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    RemoveSecrets = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, exitCode);
-            Assert.True(File.Exists(sharedHookFilePath));
-            Assert.Equal(
-                originalHookFileContent,
-                await File.ReadAllTextAsync(sharedHookFilePath, CancellationToken.None));
-            Assert.True(
-                UserHookConfigurationManager.IsManagedHookFileInstalled(sharedHookFilePath));
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.Equal("installed-binary", File.ReadAllText(installedBinaryPath));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.True(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        sharedHookFilePath)));
-            Assert.Equal(originalSettingsContents[0], File.ReadAllText(vsCodeSettingsPaths[0]));
-            Assert.Equal(originalSettingsContents[1], File.ReadAllText(vsCodeSettingsPaths[1]));
-            Assert.Equal(
-                "bot-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task UninstallAsyncRejectsInapplicableSettingsPathCollisionBeforeSideEffects()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
-        string installedBinaryPath = Path.Combine(
-            installRoot.FullName,
-            AppPaths.GetManagedExecutableName());
-        string[] vsCodeSettingsPaths =
-        [
-            Path.Combine(installRoot.FullName, "vscode-user-settings.json"),
-            managedHookFilePath,
-        ];
-
-        try
-        {
-            File.WriteAllText(installedBinaryPath, "installed-binary");
-            ConfigurationApplyResult hookFileResult =
-                UserHookConfigurationManager.InstallManagedHookFile(
-                    managedHookFilePath,
-                    $"\"{installedBinaryPath}\" hook session-start",
-                    $"\"{installedBinaryPath}\" hook user-prompt-submit",
-                    $"\"{installedBinaryPath}\" hook pre-tool-use",
-                    $"\"{installedBinaryPath}\" hook stop",
-                    "2026-03-14T00:00:00.0000000Z");
-            Assert.True(hookFileResult.Applied);
-            ConfigurationApplyResult copilotCliHookFileResult =
-                UserHookConfigurationManager.InstallManagedCopilotCliHookFile(
-                    copilotCliHookFilePath,
-                    $"\"{installedBinaryPath}\" hook session-start",
-                    $"\"{installedBinaryPath}\" hook user-prompt-submit",
-                    $"\"{installedBinaryPath}\" hook stop",
-                    "2026-03-14T00:00:00.0000000Z");
-            Assert.True(copilotCliHookFileResult.Applied);
-
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int exitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                    VsCodeSettingsTargets = CreateVsCodeSettingsTargets(
-                        vsCodeSettingsPaths,
-                        serverApplicable: false),
-                    RemoveSecrets = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, exitCode);
-            Assert.True(File.Exists(copilotCliHookFilePath));
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.True(File.Exists(managedHookFilePath));
-            Assert.Equal(
-                "bot-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
     public async Task UninstallAsyncRejectsCopilotCliHookPathMatchingBinaryBeforeSideEffects()
     {
         DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
@@ -1581,187 +1226,6 @@ public sealed class UserCommandServiceTests
             Assert.Equal(1, exitCode);
             Assert.True(File.Exists(installedBinaryPath));
             Assert.Equal("installed-binary", File.ReadAllText(installedBinaryPath));
-            Assert.Equal(
-                "bot-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task UninstallAsyncPreservesLocalFilesOnSettingsFailureAndCanBeRetried()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-
-        try
-        {
-            FakeProcessRunner processRunner = new();
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            foreach (string target in vsCodeSettingsPaths)
-            {
-                await File.WriteAllTextAsync(target, """{"editor.tabSize":7}""");
-            }
-
-            int installExitCode = await service.InstallAsync(
-                new InstallCommandOptions
-                {
-                    BinaryPath = new FileInfo(CreatePublishedBinary(publishDirectory)),
-                    TelegramBotToken = "bot-token",
-                    TelegramChatId = "chat-id",
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    SkipSecretPrompt = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(0, installExitCode);
-
-            UninstallCommandOptions uninstall = new()
-            {
-                InstallRoot = installRoot,
-                ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                CopilotCliHookFilePath = new FileInfo(CreateCopilotCliHookFilePath(installRoot)),
-                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                RemoveSecrets = true,
-            };
-            using (AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2)))
-            {
-                Assert.Equal(1, await service.UninstallAsync(uninstall, CancellationToken.None));
-            }
-
-            Assert.True(
-                File.Exists(
-                    Path.Combine(
-                        installRoot.FullName,
-                        AppPaths.GetManagedExecutableName())));
-            Assert.True(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
-            Assert.True(
-                VsCodeSettingsManager.IsHookFileRegistered(
-                    vsCodeSettingsPaths[0],
-                    managedHookFilePath));
-            Assert.True(
-                VsCodeSettingsManager.IsHookFileRegistered(
-                    vsCodeSettingsPaths[1],
-                    managedHookFilePath));
-            Assert.Equal(
-                "bot-token",
-                processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
-            Assert.Equal(
-                "chat-id",
-                processRunner.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
-
-            Assert.Equal(0, await service.UninstallAsync(uninstall, CancellationToken.None));
-            Assert.False(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(Path.Combine(
-                installRoot.FullName,
-                AppPaths.GetManagedExecutableName())));
-            Assert.False(File.Exists(AppPaths.GetCopilotCliExtensionFilePath(
-                CreateCopilotCliHookFilePath(installRoot))));
-            foreach (string target in vsCodeSettingsPaths)
-            {
-                Assert.False(VsCodeSettingsManager.IsHookFileRegistered(
-                    target, managedHookFilePath));
-                using JsonDocument settings = JsonDocument.Parse(
-                    await File.ReadAllTextAsync(target));
-                Assert.Equal(7, settings.RootElement.GetProperty("editor.tabSize").GetInt32());
-            }
-        }
-        finally
-        {
-            installRoot.Delete(recursive: true);
-            publishDirectory.Delete(recursive: true);
-        }
-    }
-
-    [Fact]
-    public async Task UninstallAsyncPreservesBinaryAndSecretsWhenManagedHookFileCannotBeParsed()
-    {
-        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
-        string managedHookFilePath = Path.Combine(
-            installRoot.FullName,
-            AppConstants.ManagedHookFileName);
-        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
-        string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
-        string installedBinaryPath = Path.Combine(
-            installRoot.FullName,
-            AppPaths.GetManagedExecutableName());
-
-        try
-        {
-            File.WriteAllText(installedBinaryPath, "installed-binary");
-            File.WriteAllText(managedHookFilePath, "{ invalid json");
-            ConfigurationApplyResult copilotCliHookFileResult =
-                UserHookConfigurationManager.InstallManagedCopilotCliHookFile(
-                    copilotCliHookFilePath,
-                    $"\"{installedBinaryPath}\" hook session-start",
-                    $"\"{installedBinaryPath}\" hook user-prompt-submit",
-                    $"\"{installedBinaryPath}\" hook stop",
-                    "2026-03-14T00:00:00.0000000Z");
-            Assert.True(copilotCliHookFileResult.Applied);
-
-            foreach (string settingsPath in vsCodeSettingsPaths)
-            {
-                ConfigurationApplyResult settingsResult = VsCodeSettingsManager.RegisterHookFile(
-                    settingsPath,
-                    managedHookFilePath,
-                    "2026-03-14T00:00:00.0000000Z");
-                Assert.True(settingsResult.Applied);
-            }
-
-            FakeProcessRunner processRunner = new();
-            processRunner.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
-            processRunner.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
-            UserCommandService service = CreateUserCommandService(
-                new RecordingHttpMessageHandler(),
-                loggerFactory: null,
-                new SessionLogFileContext(),
-                processRunner,
-                new FakeInteractiveConsole(canPrompt: false));
-
-            int uninstallExitCode = await service.UninstallAsync(
-                new UninstallCommandOptions
-                {
-                    InstallRoot = installRoot,
-                    ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
-                    VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
-                    RemoveSecrets = true,
-                },
-                CancellationToken.None);
-
-            Assert.Equal(1, uninstallExitCode);
-            Assert.True(File.Exists(installedBinaryPath));
-            Assert.Equal("installed-binary", File.ReadAllText(installedBinaryPath));
-            Assert.Equal("{ invalid json", File.ReadAllText(managedHookFilePath));
-            Assert.False(File.Exists(copilotCliHookFilePath));
-            Assert.All(
-                vsCodeSettingsPaths,
-                settingsPath => Assert.False(
-                    VsCodeSettingsManager.IsHookFileRegistered(
-                        settingsPath,
-                        managedHookFilePath)));
             Assert.Equal(
                 "bot-token",
                 processRunner.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
@@ -1818,6 +1282,214 @@ public sealed class UserCommandServiceTests
         finally
         {
             installRoot.Delete(recursive: true);
+        }
+    }
+
+    private static JsonObject ReadObject(string path)
+        => JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true,
+        })!.AsObject();
+
+    private static void EditFontSize(string path, int size)
+    {
+        JsonObject settings = ReadObject(path);
+        settings["editor.fontSize"] = size;
+        File.WriteAllText(path, settings.ToJsonString());
+    }
+
+    private sealed record InstallationSnapshot(
+        bool Binary, bool Legacy, bool Hook, bool Extension,
+        bool Desktop, bool Server, bool Edit, bool Queue);
+
+    private sealed class TestInstallation : IDisposable
+    {
+        public const string LegacyWorker = "native-worker-1.0.0";
+        public const string PendingEvent = """
+            {
+              "session_id":"session-1", "event_id":"idle-1", "event_type":"session_idle",
+              "cwd":"/synthetic", "timestamp":"2026-03-20T12:00:00.000Z",
+              "summary":"Queued before upgrade.", "summary_source":"assistant.message"
+            }
+            """;
+
+        private readonly DirectoryInfo publish = Directory.CreateTempSubdirectory();
+
+        public TestInstallation(bool prompt = false)
+        {
+            Secrets.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "stored-token");
+            Secrets.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "stored-chat");
+            Prompts = new FakeInteractiveConsole(prompt, confirmResponses: [false, false]);
+            Service = CreateUserCommandService(new RecordingHttpMessageHandler(), null,
+                new SessionLogFileContext(), Secrets, Prompts);
+            string[] paths = CreateVsCodeSettingsPaths(Root);
+            Desktop = paths[0];
+            Server = paths[1];
+            Options = new InstallCommandOptions
+            {
+                InstallRoot = Root,
+                BinaryPath = new FileInfo(CreatePublishedBinary(publish)),
+                CopilotCliHookFilePath = new FileInfo(CliHook),
+                ManagedHookFilePath = new FileInfo(Hook),
+                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(paths),
+                SkipSecretPrompt = !prompt,
+            };
+        }
+
+        public DirectoryInfo Root { get; } = CreateHomeScopedTempSubdirectory();
+        public FakeProcessRunner Secrets { get; } = new();
+        public FakeInteractiveConsole Prompts { get; }
+        public UserCommandService Service { get; }
+        public InstallCommandOptions Options { get; }
+        public string Desktop { get; }
+        public string Server { get; }
+        public string Binary => Path.Combine(Root.FullName, AppPaths.GetManagedExecutableName());
+        public string Hook => Path.Combine(Root.FullName, "coding-agent-notifier.hooks.json");
+        public string HomeAlias => "~/" + Path.GetRelativePath(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Hook)
+            .Replace('\\', '/');
+        public string CliHook => CreateCopilotCliHookFilePath(Root);
+        public string Extension => Path.Combine(Root.FullName, "copilot-home", "extensions",
+            "coding-agent-notifier", "extension.mjs");
+        public string Queue => Path.Combine(Root.FullName, "copilot-cli-events",
+            new string('a', 64) + ".json");
+        public string OtherSpoolFile => Path.Combine(
+            Root.FullName, "copilot-cli-events", "user.json");
+
+        public Task<int> InstallAsync() => Service.InstallAsync(Options, CancellationToken.None);
+
+        public Task<int> UninstallAsync(bool removeSecrets = false)
+            => Service.UninstallAsync(new UninstallCommandOptions
+            {
+                InstallRoot = Root,
+                CopilotCliHookFilePath = Options.CopilotCliHookFilePath,
+                ManagedHookFilePath = Options.ManagedHookFilePath,
+                VsCodeSettingsPaths = Options.VsCodeSettingsPaths,
+                RemoveSecrets = removeSecrets,
+            }, CancellationToken.None);
+
+        public void SeedLegacyInstallation()
+        {
+            File.WriteAllText(Binary, LegacyWorker);
+            Directory.CreateDirectory(Path.GetDirectoryName(Extension)!);
+            File.WriteAllText(Extension, "// Managed by hcoona-coding-agent-notifier.\n// 1.0.0");
+            File.WriteAllText(Hook, LegacyHookFiles.Local(Binary));
+            File.WriteAllText(Desktop, $$"""
+                {
+                  // Desktop settings allow comments and trailing commas.
+                  "editor.tabSize": 7,
+                  "chat.canvases.enabled": false,
+                  "chat.hookFilesLocations": {
+                    "~/other/hooks.json": true,
+                    {{JsonSerializer.Serialize(HomeAlias)}}: true,
+                  },
+                }
+                """);
+            File.WriteAllText(Server, $$"""
+                {
+                  "editor.tabSize": 4,
+                  "chat.hookFilesLocations": {
+                    "~/other/hooks.json": false,
+                    {{JsonSerializer.Serialize(Hook)}}: true
+                  }
+                }
+                """);
+            SeedQueue();
+        }
+
+        public void SeedQueue()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Queue)!);
+            File.WriteAllText(Queue, PendingEvent);
+            File.WriteAllText(OtherSpoolFile, "user data");
+        }
+
+        public void SeedCliHook()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(CliHook)!);
+            File.WriteAllText(CliHook, LegacyHookFiles.CopilotCli(Binary));
+        }
+
+        public InstallationSnapshot Snapshot()
+        {
+            JsonObject desktop = ReadObject(Desktop);
+            bool binary = File.Exists(Binary);
+            return new InstallationSnapshot(
+                binary, binary && File.ReadAllText(Binary) == LegacyWorker,
+                File.Exists(Hook), File.Exists(Extension),
+                HasRegistration(desktop), HasRegistration(ReadObject(Server)),
+                desktop["editor.fontSize"]?.GetValue<int>() == 18, File.Exists(Queue));
+        }
+
+        public void AssertEditorChoices()
+        {
+            JsonObject desktop = ReadObject(Desktop);
+            JsonObject server = ReadObject(Server);
+            Assert.False(desktop["chat.canvases.enabled"]!.GetValue<bool>());
+            Assert.Equal(7, desktop["editor.tabSize"]!.GetValue<int>());
+            Assert.Equal(4, server["editor.tabSize"]!.GetValue<int>());
+            const string other = "~/other/hooks.json";
+            Assert.True(desktop["chat.hookFilesLocations"]![other]!.GetValue<bool>());
+            Assert.False(server["chat.hookFilesLocations"]![other]!.GetValue<bool>());
+        }
+
+        public void AssertStoredCredentials()
+        {
+            Assert.Equal("stored-token",
+                Secrets.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
+            Assert.Equal("stored-chat", Secrets.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
+        }
+
+        public void AssertLegacyWorkerAndQueue()
+        {
+            Assert.Equal(LegacyWorker, File.ReadAllText(Binary));
+            Assert.Equal(LegacyHookFiles.Local(Binary), File.ReadAllText(Hook));
+            Assert.Equal(PendingEvent, File.ReadAllText(Queue));
+            AssertStoredCredentials();
+        }
+
+        public void AssertCopilotInstalled()
+        {
+            Assert.Equal("native-aot-placeholder", File.ReadAllText(Binary));
+            Assert.Equal(Extension, Assert.Single(
+                Directory.GetFiles(Root.FullName, "extension.mjs", SearchOption.AllDirectories)));
+            Assert.True(CopilotCliExtensionManager.IsInstalled(Extension, Binary));
+            Assert.False(File.Exists(CliHook));
+        }
+
+        public void Dispose()
+        {
+            Root.Delete(recursive: true);
+            publish.Delete(recursive: true);
+        }
+
+        private bool HasRegistration(JsonObject settings)
+        {
+            JsonObject locations = settings["chat.hookFilesLocations"]!.AsObject();
+            return locations.ContainsKey(HomeAlias) || locations.ContainsKey(Hook)
+                || locations.ContainsKey(Hook.Replace('\\', '/'));
+        }
+    }
+
+    private sealed class PathWriter(string target, Action? intervene = null, bool fail = true)
+        : ITextFileWriter
+    {
+        public bool Intercepted { get; private set; }
+
+        public void WriteAllText(string path, string content)
+        {
+            if (!Intercepted && path == target)
+            {
+                intervene?.Invoke();
+                Intercepted = true;
+                if (fail)
+                {
+                    throw new IOException($"Simulated write failure at {target}.");
+                }
+            }
+
+            File.WriteAllText(path, content);
         }
     }
 
@@ -1900,48 +1572,6 @@ public sealed class UserCommandServiceTests
             "hooks",
             AppConstants.CopilotCliHookFileName);
 
-    private static void TamperCopilotCliHookFile(string hookFilePath, string invalidEntryKind)
-    {
-        UserHookSettingsDocument document = JsonSerializer.Deserialize(
-                File.ReadAllText(hookFilePath),
-                AppJsonSerializerContext.Default.UserHookSettingsDocument)
-            ?? throw new InvalidOperationException("Expected a valid hook settings document.");
-
-        UserHookEntry sessionStartEntry = document.Hooks["SessionStart"][0];
-        UserHookEntry userPromptSubmitEntry = document.Hooks["UserPromptSubmit"][0];
-        UserHookEntry stopEntry = document.Hooks["Stop"][0];
-        switch (invalidEntryKind)
-        {
-            case "wrong-command":
-                userPromptSubmitEntry.Command = sessionStartEntry.Command;
-                break;
-            case "wrong-type":
-                sessionStartEntry.Type = "shell";
-                break;
-            case "wrong-timeout":
-                stopEntry.TimeoutSec = 10;
-                break;
-            case "wrong-event-env":
-                userPromptSubmitEntry.Env[AppConstants.ManagedHookEventEnvironmentVariable] =
-                    "SessionStart";
-                break;
-            case "missing-event-env":
-                stopEntry.Env.Remove(AppConstants.ManagedHookEventEnvironmentVariable);
-                break;
-            default:
-                throw new ArgumentOutOfRangeException(
-                    nameof(invalidEntryKind),
-                    invalidEntryKind,
-                    "Unexpected invalid entry kind.");
-        }
-
-        File.WriteAllText(
-            hookFilePath,
-            JsonSerializer.Serialize(
-                document,
-                AppJsonSerializerContext.Default.UserHookSettingsDocument));
-    }
-
     private static FileInfo[] CreateVsCodeSettingsOverrides(IEnumerable<string> settingsPaths)
         => [.. settingsPaths.Select(static settingsPath => new FileInfo(settingsPath))];
 
@@ -1953,27 +1583,6 @@ public sealed class UserCommandServiceTests
                 filePath => Path.GetRelativePath(directoryPath, filePath),
                 File.ReadAllText,
                 StringComparer.Ordinal);
-    }
-
-    private static VsCodeSettingsTarget[] CreateVsCodeSettingsTargets(
-        string[] settingsPaths,
-        bool serverApplicable)
-    {
-        return
-        [
-            new VsCodeSettingsTarget(
-                settingsPaths[0],
-                IsApplicable: true,
-                DisplayName: "VS Code desktop user settings"),
-            new VsCodeSettingsTarget(
-                settingsPaths[1],
-                IsApplicable: serverApplicable,
-                DisplayName: "VS Code Server Machine settings",
-                InapplicableReason: serverApplicable
-                    ? null
-                    : "No same-host VS Code Server installation was detected under "
-                    + "'~/.vscode-server'."),
-        ];
     }
 
     private sealed class FakeProcessRunner : IProcessRunner
@@ -2033,44 +1642,6 @@ public sealed class UserCommandServiceTests
 
         public string? GetSecret(string secretPath)
             => secrets.TryGetValue(secretPath, out string? value) ? value : null;
-    }
-
-    private sealed class FailOnWriteNumbersTextFileWriter(params int[] failureWriteNumbers)
-        : ITextFileWriter
-    {
-        private readonly HashSet<int> failureNumbers = [.. failureWriteNumbers];
-        private int writeCount;
-
-        public void WriteAllText(string path, string content)
-        {
-            writeCount++;
-            if (failureNumbers.Contains(writeCount))
-            {
-                throw new IOException("Simulated write failure.");
-            }
-
-            File.WriteAllText(path, content);
-        }
-    }
-
-    private sealed class CorruptFileOnWriteNumberTextFileWriter(
-        int failureWriteNumber,
-        string targetPath,
-        string corruptedContent) : ITextFileWriter
-    {
-        private int writeCount;
-
-        public void WriteAllText(string path, string content)
-        {
-            writeCount++;
-            if (writeCount == failureWriteNumber)
-            {
-                File.WriteAllText(targetPath, corruptedContent);
-                throw new IOException("Simulated write failure.");
-            }
-
-            File.WriteAllText(path, content);
-        }
     }
 
     private sealed class FakeInteractiveConsole(
