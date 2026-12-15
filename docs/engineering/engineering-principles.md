@@ -230,7 +230,11 @@ than reshaping production code around a proof or instrumentation tool:
 - **Deterministic decisions and projections:** Prefer oracle conformance.
   Generate expected outcomes directly from the locked model checker and compare
   them against the real implementation in ordinary tests across C#, Python or
-  JavaScript/TypeScript.
+  JavaScript/TypeScript. Consider what the concrete inputs leave out. In the
+  [Options comparison](../../src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/README.md),
+  the same `A` to `B` transition can change just the endpoint or just the
+  timeout. Comparing only endpoints can pass every history under the first
+  mapping and miss every change under the second.
 - **Stateful, cross-store, multi-process or asynchronous protocols:** Prefer
   non-invasive boundary trace validation. Capture actual committed state and
   external wire or process observations without production trace callbacks or
