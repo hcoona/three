@@ -43,9 +43,9 @@ internal sealed class OptionsWitness(string root, Input[] inputs)
 
         if (rows.Except(Expected, StringComparer.Ordinal).FirstOrDefault() is { } row)
         {
-            var problem = Expected.Any(item => item.StartsWith(row, StringComparison.Ordinal))
-                ? "Incomplete" : "Unexpected";
-            throw new InvalidOperationException($"{problem}: options history {row}");
+            if (Expected.Any(item => item.StartsWith(row, StringComparison.Ordinal)))
+                throw new InvalidOperationException($"Incomplete: options history {row}");
+            throw new ContraryEvidenceException($"Unexpected: options history {row}");
         }
 
         output.WriteLine("Model only: subscription, inputs, policy, calls, Exact, Ordered.");

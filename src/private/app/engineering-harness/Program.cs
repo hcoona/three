@@ -11,6 +11,7 @@ internal sealed record Context(string[] Shared, Journey Journey);
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
 [JsonSerializable(typeof(Context))]
 [JsonSerializable(typeof(Impact))]
+[JsonSerializable(typeof(Receipt))]
 internal sealed partial class OutputJson : JsonSerializerContext;
 
 internal static class Program
@@ -18,16 +19,19 @@ internal static class Program
     private const string Usage = """
         EngineeringHarness context <journey|path>
         EngineeringHarness impact <accepted-ref>
-        EngineeringHarness verify <journey|path>
+        EngineeringHarness verify <journey|path> [--state <directory>]
+        EngineeringHarness advise <journey|path> --state <directory>
+        EngineeringHarness copilot-prompt <journey|path> --state <directory>
         Journeys: recovery (LA-REQ-011), overflow, projection, notifier, options.
+        Only notifier and options support disposable advisory state.
         Run from the repository root.
         """;
 
     private static int Main(string[] args) =>
-        Run(args, Directory.GetCurrentDirectory(), Console.Out, Console.Error, Execute);
+        Run(args, Directory.GetCurrentDirectory(), Console.Out, Console.Error, Execute, Console.In);
 
     internal static int Run(string[] args, string root, TextWriter output, TextWriter error,
-        Func<string[], int> execute)
+        Func<string[], int> execute, TextReader input)
     {
         try
         {
@@ -39,6 +43,22 @@ internal static class Program
                 case ["impact", var reference] when !string.IsNullOrWhiteSpace(reference):
                     output.WriteLine(JsonSerializer.Serialize(Impact.Compare(root, reference),
                         OutputJson.Default.Impact));
+                    return 0;
+                case ["verify" or "advise" or "copilot-prompt", var key, "--state", var directory]
+                    when !string.IsNullOrWhiteSpace(directory):
+                    if (Journeys.Resolve(key) is not { Id: "options" or "notifier" } pilot)
+                    {
+                        error.WriteLine("Only options and notifier support --state.");
+                        return 2;
+                    }
+
+                    var advisory = new Advisory(root, pilot, directory);
+                    if (args[0] == "verify")
+                        advisory.Track(() => Verify(pilot, root, output, error, execute));
+                    else if (args[0] == "advise")
+                        output.WriteLine(advisory.Read().Message);
+                    else
+                        output.WriteLine(CopilotPrompt.Respond(input, advisory));
                     return 0;
                 case ["context" or "verify", var selector]:
                     var journey = Journeys.Resolve(selector);
@@ -127,7 +147,15 @@ internal static class Program
             var exitCode = execute(command);
             if (exitCode != 0)
             {
-                throw new InvalidOperationException($"{command[0]} exited with {exitCode}.");
+                var message = $"{command[0]} exited with {exitCode}.";
+                // TLC distinguishes deadlock, safety and liveness violations from tool errors.
+                if (command is ["python", "eng/scripts/tla.py", "tlc", ..] &&
+                    exitCode is 11 or 12 or 13)
+                {
+                    throw new ContraryEvidenceException(message);
+                }
+
+                throw new InvalidOperationException(message);
             }
         }
     }

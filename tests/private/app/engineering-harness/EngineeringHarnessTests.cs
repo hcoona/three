@@ -20,6 +20,14 @@ public sealed class EngineeringHarnessTests : IDisposable
     private const string Replay = "src/private/app/lite-agensh/verification/workspace/verify.sh";
     private const string Oracle = "src/public/lib/nbgv-python/tests/projection_oracle.py";
     private const string OracleTest = Oracle + "::test_default_projection_agrees_with_tlc";
+    private const string Histories = """
+        <<"Secondary", <<"default:B2", "B2", "B1">>, "shared", <<>>, FALSE, TRUE>>
+        <<"Secondary", <<"default:B2", "B2", "B1">>, "snapshot", <<2>>, TRUE, TRUE>>
+        <<"default", <<"A2", "B2", "A1">>, "snapshot", <<2, 3>>, TRUE, TRUE>>
+        <<"default", <<"A2", "B2", "A1">>, "identity", <<1, 3>>, FALSE, TRUE>>
+        <<"default", <<"A2", "B2", "A1">>, "overlap", <<2, 3>>, TRUE, TRUE>>
+        <<"default", <<"A2", "B2", "A1">>, "overlap", <<3, 2>>, TRUE, FALSE>>
+        """;
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("harness-tests-");
 
     [TestMethod]
@@ -62,6 +70,7 @@ public sealed class EngineeringHarnessTests : IDisposable
         }
 
         Assert.AreEqual(2, Run(["verify"]).Exit);
+        Assert.AreEqual(2, Run(["verify", "overflow", "--state", root.FullName]).Exit);
         Assert.AreEqual(2, Run(["impact", " "]).Exit);
     }
 
@@ -191,14 +200,7 @@ public sealed class EngineeringHarnessTests : IDisposable
         Assert.Contains(model, missing.Error);
         Write(model);
 
-        const string complete = """
-            <<"Secondary", <<"default:B2", "B2", "B1">>, "shared", <<>>, FALSE, TRUE>>
-            <<"Secondary", <<"default:B2", "B2", "B1">>, "snapshot", <<2>>, TRUE, TRUE>>
-            <<"default", <<"A2", "B2", "A1">>, "snapshot", <<2, 3>>, TRUE, TRUE>>
-            <<"default", <<"A2", "B2", "A1">>, "identity", <<1, 3>>, FALSE, TRUE>>
-            <<"default", <<"A2", "B2", "A1">>, "overlap", <<2, 3>>, TRUE, TRUE>>
-            <<"default", <<"A2", "B2", "A1">>, "overlap", <<3, 2>>, TRUE, FALSE>>
-            """;
+        const string complete = Histories;
         Check(complete);
         Check(null, "Incomplete:");
         Check(complete[(complete.IndexOf('\n') + 1)..], "Incomplete:");
@@ -242,6 +244,104 @@ public sealed class EngineeringHarnessTests : IDisposable
                 Assert.IsEmpty(result.Output);
             }
         }
+    }
+
+    [TestMethod]
+    public void AdviceFollowsTheLatestOptionsAttempt()
+    {
+        const string model = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/" +
+            "docs/models/NotificationHistory.tla";
+        SupplyInputs("options");
+        SupplyInputs("notifier");
+        Write("eng/scripts/tla.py");
+        AssertAdvice("options", "Incomplete", "\u7ee7\u7eed");
+
+        Check(Histories, 0);
+        AssertAdvice("options", "Current", "[decision] Choose an equality rule");
+        AssertAdvice("notifier", "Incomplete", "continue");
+        Write(model, "Changed candidate");
+        AssertAdvice("options", "Stale", "[implement] Change the default");
+
+        Write(model);
+        Check(null, 1);
+        AssertAdvice("options", "Incomplete", "continue");
+        Check(Histories.Replace("TRUE, FALSE", "TRUE, TRUE", StringComparison.Ordinal), 1);
+        AssertAdvice("options", "Contrary", "[decision] Choose an ordering");
+
+        void Check(string? rows, int exit)
+        {
+            var result = Run(["verify", model, "--state", root.FullName], command =>
+            {
+                if (rows != null)
+                    File.WriteAllText(command[Array.IndexOf(command, "-userFile") + 1], rows);
+                return 0;
+            });
+            Assert.AreEqual(exit, result.Exit, result.Error);
+        }
+    }
+
+    [TestMethod]
+    public void NotifierAdviceSeparatesModelViolationsFromFailedChecks()
+    {
+        SupplyInputs("notifier");
+        Write("eng/scripts/tla.py");
+        string[] verify = ["verify", "notifier", "--state", root.FullName];
+        Assert.AreEqual(1, Run(verify, _ => 12).Exit);
+        AssertAdvice("notifier", "Contrary", "[decision] Change upgrade behavior");
+        Assert.AreEqual(1, Run(verify, command => command[0] == "dotnet" ? 12 : 0).Exit);
+        AssertAdvice("notifier", "Incomplete", "[implement] Change cleanup");
+
+        var drift = Run(verify, _ =>
+        {
+            Write("eng/scripts/tla.py", "Changed during the check");
+            return 12;
+        });
+        Assert.AreEqual(1, drift.Exit);
+        Assert.Contains("Stale:", drift.Error);
+        AssertAdvice("notifier", "Incomplete", "continue");
+    }
+
+    [TestMethod]
+    public void CopilotPromptSkipsUnrelatedAndInvalidEvents()
+    {
+        foreach (var payload in new[]
+        {
+            """{"prompt":"Clarify what counts as a change."}""",
+            """{"prompt":"May I change the contract?"}""",
+            """{"prompt":"Edit the wording of [decision] in this example."}""",
+            """{"toolName":"edit","toolArgs":{"prompt":"continue"}}""",
+            """{"prompt":"\ud800"}""",
+            """{"prompt":"continue""",
+        })
+        {
+            var reply = Run(["copilot-prompt", "options", "--state", root.FullName],
+                stdin: payload);
+            Assert.AreEqual(0, reply.Exit);
+            Assert.IsEmpty(reply.Error);
+            Assert.IsEmpty(JsonElement.Parse(reply.Output).EnumerateObject());
+        }
+    }
+
+    private void AssertAdvice(string journey, string status, string prompt)
+    {
+        var report = Run(["advise", journey, "--state", root.FullName]);
+        Assert.AreEqual(0, report.Exit);
+        Assert.StartsWith($"{status}: {journey}.", report.Output);
+        var payload = JsonSerializer.Serialize(new { sessionId = "synthetic", cwd = ".", prompt });
+        var reply = Run(["copilot-prompt", journey, "--state", root.FullName], stdin: payload);
+        Assert.AreEqual(0, reply.Exit);
+        Assert.IsEmpty(reply.Error);
+        var properties = JsonElement.Parse(reply.Output).EnumerateObject();
+        if (status == "Current")
+        {
+            Assert.IsEmpty(properties);
+            return;
+        }
+
+        var context = Assert.ContainsSingle(properties);
+        Assert.AreEqual("additionalContext", context.Name);
+        Assert.AreEqual(report.Output.TrimEnd(), context.Value.GetString());
+        Assert.Contains($"verify {journey}", report.Output);
     }
 
     [TestMethod]
@@ -472,8 +572,9 @@ public sealed class EngineeringHarnessTests : IDisposable
     }
 
     private (int Exit, string Output, string Error) Run(
-        string[] args, Func<string[], int>? execute = null)
+        string[] args, Func<string[], int>? execute = null, string stdin = "")
     {
+        using var input = new StringReader(stdin);
         using var output = new StringWriter();
         using var error = new StringWriter();
         var exit = Program.Run(args, root.FullName, output, error, command =>
@@ -481,7 +582,7 @@ public sealed class EngineeringHarnessTests : IDisposable
             if (execute is null)
                 Assert.Fail($"Unexpected check: {string.Join(' ', command)}");
             return execute(command);
-        });
+        }, input);
         return (exit, output.ToString(), error.ToString());
     }
 

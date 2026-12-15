@@ -102,10 +102,93 @@ succeeded. Matching the controls exposes the alternatives; it does not choose
 a definition of value, approve a contract or prove eventual delivery, file-write
 ordering or behavior during subscription changes.
 
-### Exit status
+## Check for missing evidence before a decision
 
-Exit `0` means the requested lookup or comparison completed, or the selected
-local checks succeeded. Invalid usage or an unknown selector returns `2`.
+For `options` and `notifier`, opt in with one new, trusted directory outside
+the checkout per task. Use the same build and directory for every check in
+that task. `advise` reads the last result; it never runs the checks. For
+example, run these commands from the repository root with synthetic input:
+
+```sh
+app=src/private/app/engineering-harness
+dotnet build "$app" -c Release
+harness=$app/bin/Release/net11.0/EngineeringHarness.dll
+state=$(mktemp -d)
+dotnet "$harness" advise options --state "$state"
+printf '%s\n' '{"sessionId":"synthetic","timestamp":0,"cwd":".","prompt":"continue"}' |
+  dotnet "$harness" copilot-prompt options --state "$state"
+dotnet "$harness" verify options --state "$state"
+dotnet "$harness" advise options --state "$state"
+```
+
+- **Incomplete:** no complete result, including a failed tool, missing
+  observation, interrupted retry or unreadable receipt.
+- **Stale:** the build or inputs differ from those checked. Recheck them.
+- **Contrary:** investigate an unexpected Options history or a TLC deadlock,
+  safety or liveness violation. A tool failure alone is not a counterexample.
+- **Current:** the selected check matched. Show the actual distinguishing
+  result and its limits. This does not establish sufficient evidence or
+  approve a solution.
+
+`verify --state` clears that journey's previous receipt **before** checking.
+It records only a match or conflict and a SHA-256 fingerprint of the harness
+module identity, journey, listed input bytes and `eng/scripts/tla.py`. A change
+between the start and end snapshots invalidates the run. This assumes one
+writer, stable files during reads and trusted disposable state, not an audit
+log. It cannot detect edits reverted between snapshots, unlisted dependencies
+or tampering. Plain `verify` neither reads nor updates receipts. Discard the
+task directory after use.
+
+### Copilot CLI prompt adapter (synthetic pilot)
+
+The adapter targets the camelCase `userPromptSubmitted` event described in
+`copilot help hooks` (1.0.126). This example is **not installed**. The two
+placeholders stand for the paths in `harness` and `state` above.
+
+```json
+{
+    "version": 1,
+    "hooks": {
+        "userPromptSubmitted": [
+            {
+                "type": "command",
+                "command": "dotnet \"<harness>\" copilot-prompt options --state \"<state>\""
+            }
+        ]
+    }
+}
+```
+
+Use a leading `[decision]` or `[implement]` to signal a transition. A bare
+`continue` (case insensitive) or `\u7ee7\u7eed` in JSON also signals a resume.
+Other prompts, malformed events and signals with current evidence return `{}`.
+For a signal with non-current evidence, only `additionalContext` is returned;
+the prompt, session ID and event paths are neither stored nor echoed. There
+is no permission decision. Questions about intent or authority can proceed.
+
+The same resume could precede an API choice or just formatting. The latter
+gets a spurious reminder; an unmarked request to choose a comparer gets none.
+The adapter cannot see an unannounced transition inside a turn. Synthetic
+stdin/stdout checks do not establish live hook delivery or agent compliance.
+
+The [advisory model](docs/models/Advisory.tla) compares receipts with up to
+two attempts across both journeys and two input snapshots. It checks the
+signals, not natural-language intent.
+
+```sh
+model=src/private/app/engineering-harness/docs/models/Advisory
+python eng/scripts/tla.py tlc --timeout-seconds 90 -workers 1 -fp 0 -config "$model.cfg" "$model.tla"
+```
+
+In disposable copies of the [configuration](docs/models/Advisory.cfg), set
+`Fault` to `keepPrevious`, `ignoreEdit` or `everyPrompt` instead of `none`.
+Each should violate `Check`.
+
+## Exit status
+
+Exit `0` means the requested lookup, comparison or advisory completed, or the
+selected local checks succeeded. An advisory exits `0` even when it warns.
+Invalid usage or an unknown selector returns `2`.
 Missing inputs, unavailable tools and failed checks return `1`; do not treat
 them as passing evidence. [HK](../../../../docs/engineering/hk-execution.md)
 owns source conformance and [Workflow Delivery](../workflow-delivery/README.md)
