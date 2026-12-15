@@ -230,8 +230,8 @@ dependencies:
 - repo_url: alibaba/open-code-review
   name: open-code-review-delegate
   host: github.com
-  resolved_commit: 90457245bcd4a0af3ad32856c8a4f03051c43e5f
-  resolved_ref: v1.14.9
+  resolved_commit: d924178d2637413fbf924d138922a59a778c2c5a
+  resolved_ref: v1.14.12
   version: unknown
   virtual_path: plugins/open-code-review/skills/open-code-review-delegate
   is_virtual: true
@@ -242,8 +242,8 @@ dependencies:
   - .agents/skills/open-code-review-delegate/SKILL.md
   deployed_file_hashes:
     .agents/skills/open-code-review-delegate/LICENSE: sha256:1945665fdb6968a66ea29438ddee0aee23035365c862e5c4a75b62b303340acf
-    .agents/skills/open-code-review-delegate/SKILL.md: sha256:34d1febcd0723124c5f435002a33e70c36dd079ae6e7b0b4b26e4e9d7b1d8b56
-  content_hash: sha256:cacc67b20e4ed143ad922f2f8f091cb6a0e67862c978ee86f0220d17aaa2db3f
+    .agents/skills/open-code-review-delegate/SKILL.md: sha256:4e804ebeaf5938eafa3b2b40a079c41066150438f916bd0294119f395804add4
+  content_hash: sha256:a5430e8ba072d96e4273d128cc5ddfc4899f2455955601ed2cb814fc646c5cd2
   carried_licenses:
   - path: LICENSE
     source: LICENSE
@@ -4786,7 +4786,7 @@ deployments:
   owners:
   - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
   active_owner: alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate
-  content_hash: sha256:34d1febcd0723124c5f435002a33e70c36dd079ae6e7b0b4b26e4e9d7b1d8b56
+  content_hash: sha256:4e804ebeaf5938eafa3b2b40a079c41066150438f916bd0294119f395804add4
 - kind: project-relative
   target: codex
   value: .agents/skills/optimizing-ef-core-queries
