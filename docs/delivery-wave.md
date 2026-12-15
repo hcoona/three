@@ -112,3 +112,24 @@ for when a grant is needed and how it ends.
   change. Retire on reviewed delivery of the replacement, migration guidance
   and implementation evidence with explicit owner disposition of contract
   changes, or owner stop.
+
+### Observe when an agent requests a decision or starts implementation
+
+- **Work carrier:** [#2465](https://github.com/hcoona/three/issues/2465).
+- **Accepted inputs and scope:** Under the [behavior-change workflow](engineering/engineering-principles.md#default-workflow-for-behavior-changes),
+  compare the [existing advisories](../src/private/app/engineering-harness/README.md#check-for-missing-evidence-before-a-decision)
+  with what can be observed immediately before an agent asks the owner to
+  choose a solution or starts implementing it. Distinguish evidence available
+  then from checks run later. Use [Options](https://github.com/hcoona/three/issues/1793)
+  and [Notifier](https://github.com/hcoona/three/pull/2482) as walkthroughs
+  only. Pilot an opt-in advisory in the private harness only if a checked
+  model shows a distinction the existing signals miss.
+- **Permitted effects:** Credential-free local and ordinary CI checks with
+  repository inputs, synthetic events and disposable task state only.
+- **Exclusions and closure:** No changes to either product, hooks, user
+  settings, evidence obligations or decision authority. No private inputs,
+  live or paid sessions, default activation, blocking checks, new CI gates
+  or publication. Keep clarification and authorization questions available.
+  Retire on reviewed delivery of the comparison and any pilot, covering
+  unannounced actions, stale or unrelated results, missed reminders and
+  false alarms, or on owner stop.
