@@ -101,11 +101,7 @@ internal sealed class WindowsHostAdmission : IWindowsHostAdmission
             Observe(observations.ReadWorkstationProduct, cancellationToken) == true,
             WindowsMechanismFailure.HostWorkstation
         );
-        Require(
-            Observe(observations.ReadThreadIdentity, cancellationToken)
-                == WindowsThreadIdentity.NoToken,
-            WindowsMechanismFailure.HostThreadToken
-        );
+        RequireThreadIdentity(cancellationToken);
 
         var logon = Observe(observations.ReadOwnLogonAndStation, cancellationToken);
         Require(logon is not null, WindowsMechanismFailure.HostLogon);
@@ -137,30 +133,41 @@ internal sealed class WindowsHostAdmission : IWindowsHostAdmission
         );
         Require(logon.StationUserMatches == true, WindowsMechanismFailure.HostStationUserMismatch);
 
-        RequireSession(cancellationToken);
-        RequireInputDesktop(cancellationToken);
-        // OpenInputDesktop also opens a disconnected session's future desktop.
-        RequireSession(cancellationToken);
+        RequireSession(interaction: false, cancellationToken);
     }
 
     public void Recheck(CancellationToken cancellationToken)
+    {
+        RequireThreadIdentity(cancellationToken);
+        RequireSession(interaction: false, cancellationToken);
+    }
+
+    public void RecheckInteraction(CancellationToken cancellationToken)
+    {
+        RequireThreadIdentity(cancellationToken);
+        RequireSession(interaction: true, cancellationToken);
+        RequireInputDesktop(cancellationToken);
+        // OpenInputDesktop also opens a disconnected session's future desktop.
+        RequireSession(interaction: true, cancellationToken);
+    }
+
+    private void RequireThreadIdentity(CancellationToken cancellationToken)
     {
         Require(
             Observe(observations.ReadThreadIdentity, cancellationToken)
                 == WindowsThreadIdentity.NoToken,
             WindowsMechanismFailure.HostThreadToken
         );
-        RequireSession(cancellationToken);
-        RequireInputDesktop(cancellationToken);
-        // OpenInputDesktop also opens a disconnected session's future desktop.
-        RequireSession(cancellationToken);
     }
 
-    private void RequireSession(CancellationToken cancellationToken)
+    // Discovery and silent acquisition display no UI, so a disconnected or locked
+    // session is left to WAM; only interaction needs the connected input desktop.
+    private void RequireSession(bool interaction, CancellationToken cancellationToken)
     {
         var session = Observe(observations.ReadSessionConnection, cancellationToken);
         Require(
-            session == WindowsSessionConnection.Active,
+            session == WindowsSessionConnection.Active
+                || (!interaction && session == WindowsSessionConnection.Inactive),
             session switch
             {
                 WindowsSessionConnection.Unavailable =>

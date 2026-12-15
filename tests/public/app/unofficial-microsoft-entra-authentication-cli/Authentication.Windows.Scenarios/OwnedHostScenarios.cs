@@ -493,7 +493,10 @@ public sealed class OwnedHostScenarios
         public void Admit(CancellationToken cancellationToken) =>
             throw new InvalidOperationException("UI work must not repeat process admission.");
 
-        public void Recheck(CancellationToken cancellationToken)
+        public void Recheck(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("UI work must use the interaction recheck.");
+
+        public void RecheckInteraction(CancellationToken cancellationToken)
         {
             Observations.Add(
                 (Thread.CurrentThread, Thread.CurrentThread.GetApartmentState(), cancellationToken)

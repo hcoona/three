@@ -587,6 +587,8 @@ public sealed class MsalCompositionScenarios
             Tokens.Add(token);
         }
 
+        public void RecheckInteraction(CancellationToken token) => Recheck(token);
+
         private void RestrictLoader(CancellationToken token)
         {
             Events.Add("loader");
