@@ -212,7 +212,9 @@ internal sealed class OwnedProcessChild(string scenario)
 
     public void Admit(CancellationToken token) => token.ThrowIfCancellationRequested();
 
-    public void Recheck(CancellationToken token)
+    public void Recheck(CancellationToken token) => token.ThrowIfCancellationRequested();
+
+    public void RecheckInteraction(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (Thread.CurrentThread != uiThread)

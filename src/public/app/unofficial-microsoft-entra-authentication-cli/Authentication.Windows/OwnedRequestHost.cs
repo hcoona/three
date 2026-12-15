@@ -394,7 +394,7 @@ internal sealed partial class OwnedRequestHost : IRequestHost
         {
             // Observe on the actual STA, outside the gate so cancellation can close
             // the host. Recheck terminal state before creation or the gated show.
-            admission?.Recheck(cancellationToken);
+            admission?.RecheckInteraction(cancellationToken);
         }
         catch
         {

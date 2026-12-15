@@ -23,7 +23,6 @@ public sealed class WindowsHostAdmissionScenarios
         "thread",
         "logon",
         "session",
-        "desktop",
     ];
 
     [TestMethod]
@@ -205,12 +204,11 @@ public sealed class WindowsHostAdmissionScenarios
     }
 
     [TestMethod]
-    public async Task InactiveOrUnobservableSessionPreventsInitialization()
+    public async Task ZeroOrUnobservableSessionPreventsInitialization()
     {
         foreach (
             var connection in new[]
             {
-                WindowsSessionConnection.Inactive,
                 WindowsSessionConnection.Unavailable,
                 WindowsSessionConnection.ZeroSession,
                 WindowsSessionConnection.Malformed,
@@ -223,13 +221,37 @@ public sealed class WindowsHostAdmissionScenarios
     }
 
     [TestMethod]
-    public async Task NoninputOrUnobservableDesktopPreventsInitialization()
+    public async Task DisconnectedOrNoninputSessionPermitsSilentAcquisitionButNotInteraction()
     {
-        foreach (var receivesInput in new bool?[] { false, null })
-        {
-            using var scene = new Scene { InputDesktop = receivesInput };
-            await RejectedAfter(scene, "desktop");
-        }
+        (WindowsSessionConnection Session, bool? Desktop)[] hosts =
+        [
+            (WindowsSessionConnection.Inactive, null),
+            (WindowsSessionConnection.Active, false),
+            (WindowsSessionConnection.Active, null),
+        ];
+        foreach (var (session, desktop) in hosts)
+            foreach (var requiresInteraction in new[] { false, true })
+            {
+                using var scene = new Scene
+                {
+                    Session = session,
+                    InputDesktop = desktop,
+                    RequiresInteraction = requiresInteraction,
+                };
+                var outcome = await scene.RunAsync();
+                Assert.AreEqual(1, scene.Discoveries);
+                Assert.AreEqual(1, scene.SilentCalls);
+                Assert.AreEqual(0, scene.InteractiveCalls);
+                Assert.AreEqual(scene.Opened, scene.Closed);
+                if (requiresInteraction)
+                    Failure(AuthenticationFailure.MechanismUnavailable, outcome);
+                else
+                {
+                    Assert.IsNotNull(outcome.Success, "Silent acquisition was not reached.");
+                    Assert.IsFalse(outcome.Interactive);
+                    CollectionAssert.DoesNotContain(scene.Observed, "desktop");
+                }
+            }
     }
 
     [TestMethod]
@@ -291,7 +313,7 @@ public sealed class WindowsHostAdmissionScenarios
         scene.DuringObservation = _ =>
         {
             if (scene.Discoveries != 0)
-                scene.Session = WindowsSessionConnection.Inactive;
+                scene.Session = WindowsSessionConnection.QueryUnavailable;
         };
         Failure(AuthenticationFailure.MechanismUnavailable, await scene.RunAsync());
         Assert.AreEqual(
@@ -372,7 +394,11 @@ public sealed class WindowsHostAdmissionScenarios
             scene.ProviderObservationSets.Select(set => set.Effect).ToArray()
         );
         foreach (var (effect, observations) in scene.ProviderObservationSets)
-            foreach (var required in new[] { "thread", "session", "desktop" })
+            foreach (
+                var required in effect == "interactive"
+                    ? new[] { "thread", "session", "desktop" }
+                    : new[] { "thread", "session" }
+            )
                 Assert.IsTrue(
                     observations.Contains(required),
                     $"{effect} lacked a fresh {required} observation."
@@ -432,8 +458,14 @@ public sealed class WindowsHostAdmissionScenarios
                     break;
             }
             var trace = new WindowsMechanismTrace();
+            var entry =
+                failure
+                    is WindowsMechanismFailure.HostSessionInactive
+                        or WindowsMechanismFailure.HostInputDesktopNotReceiving
+                    ? Entry.Interaction
+                    : Entry.Admit;
             var exception = Assert.ThrowsExactly<ProviderFailureException>(() =>
-                new WindowsHostAdmission(scene, trace).Admit(scene.Original.Token)
+                Check(new WindowsHostAdmission(scene, trace), entry, scene.Original.Token)
             );
             Assert.AreEqual(AuthenticationFailure.MechanismUnavailable, exception.Failure);
             Assert.AreEqual(failure, trace.Failure);
@@ -462,18 +494,20 @@ public sealed class WindowsHostAdmissionScenarios
             (WindowsSessionConnection.Active, false, "host_input_desktop_not_receiving"),
         ];
         foreach (var (session, desktop, indication) in cases)
-            foreach (var recheck in new[] { false, true })
+            foreach (var entry in Enum.GetValues<Entry>())
             {
+                // Only interaction requires a connected session receiving input.
+                if (
+                    session is WindowsSessionConnection.Active or WindowsSessionConnection.Inactive
+                    && entry != Entry.Interaction
+                )
+                    continue;
                 using var scene = new Scene { Session = session, InputDesktop = desktop };
                 var trace = new WindowsMechanismTrace();
                 var admission = new WindowsHostAdmission(scene, trace);
                 var exception = Assert.ThrowsExactly<ProviderFailureException>(() =>
-                {
-                    if (recheck)
-                        admission.Recheck(scene.Original.Token);
-                    else
-                        admission.Admit(scene.Original.Token);
-                });
+                    Check(admission, entry, scene.Original.Token)
+                );
                 Assert.AreEqual(AuthenticationFailure.MechanismUnavailable, exception.Failure);
                 Assert.AreEqual(
                     $"Mechanism unavailable at {indication}.\n",
@@ -490,9 +524,11 @@ public sealed class WindowsHostAdmissionScenarios
     [TestMethod]
     public void CancelledSessionAndDesktopObservationsDoNotPublishFailureCategories()
     {
-        foreach (var recheck in new[] { false, true })
+        foreach (var entry in Enum.GetValues<Entry>())
             foreach (var observation in new[] { "session", "desktop" })
             {
+                if (observation == "desktop" && entry != Entry.Interaction)
+                    continue;
                 using var scene = new Scene
                 {
                     Session =
@@ -509,12 +545,8 @@ public sealed class WindowsHostAdmissionScenarios
                 var trace = new WindowsMechanismTrace();
                 var admission = new WindowsHostAdmission(scene, trace);
                 Assert.ThrowsExactly<OperationCanceledException>(() =>
-                {
-                    if (recheck)
-                        admission.Recheck(scene.Original.Token);
-                    else
-                        admission.Admit(scene.Original.Token);
-                });
+                    Check(admission, entry, scene.Original.Token)
+                );
                 Assert.AreEqual(WindowsMechanismFailure.Unavailable, trace.Failure);
                 NoProviderEffects(scene);
             }
@@ -628,14 +660,14 @@ public sealed class WindowsHostAdmissionScenarios
         };
         var trace = new WindowsMechanismTrace();
         Assert.ThrowsExactly<OperationCanceledException>(() =>
-            new WindowsHostAdmission(scene, trace).Admit(scene.Original.Token)
+            new WindowsHostAdmission(scene, trace).RecheckInteraction(scene.Original.Token)
         );
         Assert.AreEqual(WindowsMechanismFailure.Unavailable, trace.Failure);
         NoProviderEffects(scene);
     }
 
     [TestMethod]
-    public async Task SessionLossDuringDesktopObservationPreventsInitialization()
+    public async Task SessionLossDuringDesktopObservationPreventsInteraction()
     {
         foreach (
             var session in new[]
@@ -645,7 +677,7 @@ public sealed class WindowsHostAdmissionScenarios
             }
         )
         {
-            using var scene = new Scene();
+            using var scene = new Scene { RequiresInteraction = true };
             scene.DuringObservation = name =>
             {
                 if (name == "desktop")
@@ -656,68 +688,80 @@ public sealed class WindowsHostAdmissionScenarios
                 new[] { "desktop", "session" },
                 scene.Observed.TakeLast(2).ToArray()
             );
-            NoProviderEffects(scene);
+            Assert.AreEqual(0, scene.InteractiveCalls);
+            Assert.AreEqual(scene.Opened, scene.Closed);
         }
     }
 
     [TestMethod]
-    public void AdmissionAndRecheckRejectSessionLossAfterDesktopComparison()
+    public void InteractionRecheckRejectsSessionLossAfterDesktopComparison()
     {
-        foreach (var recheck in new[] { false, true })
+        using var scene = new Scene();
+        scene.DuringObservation = name =>
         {
-            using var scene = new Scene();
-            scene.DuringObservation = name =>
-            {
-                if (name == "desktop")
-                    scene.Session = WindowsSessionConnection.Inactive;
-            };
-            var trace = new WindowsMechanismTrace();
-            var admission = new WindowsHostAdmission(scene, trace);
-            var exception = Assert.ThrowsExactly<ProviderFailureException>(() =>
-            {
-                if (recheck)
-                    admission.Recheck(scene.Original.Token);
-                else
-                    admission.Admit(scene.Original.Token);
-            });
-            Assert.AreEqual(AuthenticationFailure.MechanismUnavailable, exception.Failure);
-            Assert.AreEqual(WindowsMechanismFailure.HostSessionInactive, trace.Failure);
-            CollectionAssert.AreEqual(
-                new[] { "desktop", "session" },
-                scene.Observed.TakeLast(2).ToArray()
-            );
-            NoProviderEffects(scene);
-        }
+            if (name == "desktop")
+                scene.Session = WindowsSessionConnection.Inactive;
+        };
+        var trace = new WindowsMechanismTrace();
+        var admission = new WindowsHostAdmission(scene, trace);
+        var exception = Assert.ThrowsExactly<ProviderFailureException>(() =>
+            admission.RecheckInteraction(scene.Original.Token)
+        );
+        Assert.AreEqual(AuthenticationFailure.MechanismUnavailable, exception.Failure);
+        Assert.AreEqual(WindowsMechanismFailure.HostSessionInactive, trace.Failure);
+        CollectionAssert.AreEqual(
+            new[] { "desktop", "session" },
+            scene.Observed.TakeLast(2).ToArray()
+        );
+        NoProviderEffects(scene);
     }
 
     [TestMethod]
     public void CancellationAfterTrailingSessionObservationHasPrecedence()
     {
-        foreach (var recheck in new[] { false, true })
-            foreach (var throwing in new[] { false, true })
+        foreach (var throwing in new[] { false, true })
+        {
+            using var scene = new Scene();
+            scene.DuringObservation = name =>
             {
-                using var scene = new Scene();
-                scene.DuringObservation = name =>
-                {
-                    if (name != "session" || !scene.Observed.Contains("desktop"))
-                        return;
-                    scene.Original.Cancel();
-                    scene.Session = WindowsSessionConnection.Inactive;
-                    if (throwing)
-                        throw new InvalidOperationException(PrivateMarker);
-                };
-                var trace = new WindowsMechanismTrace();
-                var admission = new WindowsHostAdmission(scene, trace);
-                Assert.ThrowsExactly<OperationCanceledException>(() =>
-                {
-                    if (recheck)
-                        admission.Recheck(scene.Original.Token);
-                    else
-                        admission.Admit(scene.Original.Token);
-                });
-                Assert.AreEqual(WindowsMechanismFailure.Unavailable, trace.Failure);
-                NoProviderEffects(scene);
-            }
+                if (name != "session" || !scene.Observed.Contains("desktop"))
+                    return;
+                scene.Original.Cancel();
+                scene.Session = WindowsSessionConnection.Inactive;
+                if (throwing)
+                    throw new InvalidOperationException(PrivateMarker);
+            };
+            var trace = new WindowsMechanismTrace();
+            var admission = new WindowsHostAdmission(scene, trace);
+            Assert.ThrowsExactly<OperationCanceledException>(() =>
+                admission.RecheckInteraction(scene.Original.Token)
+            );
+            Assert.AreEqual(WindowsMechanismFailure.Unavailable, trace.Failure);
+            NoProviderEffects(scene);
+        }
+    }
+
+    private enum Entry
+    {
+        Admit,
+        Recheck,
+        Interaction,
+    }
+
+    private static void Check(WindowsHostAdmission admission, Entry entry, CancellationToken token)
+    {
+        switch (entry)
+        {
+            case Entry.Admit:
+                admission.Admit(token);
+                break;
+            case Entry.Recheck:
+                admission.Recheck(token);
+                break;
+            default:
+                admission.RecheckInteraction(token);
+                break;
+        }
     }
 
     private static WindowsHostPlatform ValidPlatform() =>

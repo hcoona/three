@@ -110,6 +110,8 @@ internal sealed class DefaultHttpProcessChild(string scenario)
 
     public void Recheck(CancellationToken token) => CheckToken(token);
 
+    public void RecheckInteraction(CancellationToken token) => CheckToken(token);
+
     private void CheckToken(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

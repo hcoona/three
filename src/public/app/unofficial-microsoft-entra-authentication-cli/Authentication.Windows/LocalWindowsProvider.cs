@@ -8,6 +8,7 @@ internal interface IWindowsHostAdmission
 {
     void Admit(CancellationToken cancellationToken);
     void Recheck(CancellationToken cancellationToken);
+    void RecheckInteraction(CancellationToken cancellationToken);
 }
 
 // One instance belongs to one sequential coordinator request. Native observations
@@ -56,7 +57,7 @@ internal sealed class LocalWindowsProvider : IAuthenticationProvider
         CancellationToken cancellationToken
     )
     {
-        return PrepareOperation(cancellationToken)
+        return PrepareOperation(cancellationToken, interaction: true)
             .AcquireInteractiveAsync(
                 request,
                 account,
@@ -67,7 +68,10 @@ internal sealed class LocalWindowsProvider : IAuthenticationProvider
             );
     }
 
-    private IAuthenticationProvider PrepareOperation(CancellationToken cancellationToken)
+    private IAuthenticationProvider PrepareOperation(
+        CancellationToken cancellationToken,
+        bool interaction = false
+    )
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (provider is null)
@@ -77,7 +81,7 @@ internal sealed class LocalWindowsProvider : IAuthenticationProvider
             ArgumentNullException.ThrowIfNull(provider);
         }
 
-        Observe(admission.Recheck, cancellationToken);
+        Observe(interaction ? admission.RecheckInteraction : admission.Recheck, cancellationToken);
         return provider;
     }
 

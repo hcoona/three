@@ -170,6 +170,9 @@ public sealed class LocalProviderAdmissionScenarios
             Tokens.Add(cancellationToken);
         }
 
+        public void RecheckInteraction(CancellationToken cancellationToken) =>
+            Recheck(cancellationToken);
+
         // These fixtures deliberately return after cancellation: the production
         // boundary, not a cooperative substitute, must prevent the next effect.
         public Task<IReadOnlyList<ProviderAccount>> GetAccountsAsync(

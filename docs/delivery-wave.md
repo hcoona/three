@@ -6,23 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Admit silent Entra CLI requests from disconnected Windows sessions
-
-- **Work carrier:** [#2475](https://github.com/hcoona/three/issues/2475) and its
-  linked delivery PRs.
-- **Accepted inputs and scope:** Use the accepted
-  [Entra CLI](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/README.md)
-  records to design, model, implement, document and test removal of the
-  `WTSActive` and input-desktop requirements before account discovery and
-  silent acquisition. Retain both before every interactive provider operation
-  and hidden-parent publication, retain the other host admission checks, and
-  preserve silent requests' no-UI and fail-closed outcomes.
-- **Permitted effects:** Public documentation inspection, credential-free
-  development and synthetic process checks, ordinary PR and CI validation.
-- **Exclusions and closure:** No real sign-in or account access, live service
-  testing, persistent host or registration changes, paid operations or release.
-  Remove this entry in the final implementation PR.
-
 ### Design and plan sheet-music recognition
 
 - **Work carrier:** [Issue #686](https://github.com/hcoona/three/issues/686),
