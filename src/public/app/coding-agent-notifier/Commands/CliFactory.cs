@@ -7,63 +7,14 @@ internal static class CliFactory
 {
     public static RootCommand CreateRootCommand(IServiceProvider services)
     {
-        HookCommandService hookCommandService = services.GetRequiredService<HookCommandService>();
         CopilotCliNotificationService copilotCliNotificationService =
             services.GetRequiredService<CopilotCliNotificationService>();
         UserCommandService userCommandService = services.GetRequiredService<UserCommandService>();
 
         RootCommand rootCommand = new("Coding agent notifications.");
-        rootCommand.Subcommands.Add(CreateHookCommand(hookCommandService));
         rootCommand.Subcommands.Add(CreateCopilotCliCommand(copilotCliNotificationService));
         rootCommand.Subcommands.Add(CreateUserCommand(userCommandService));
         return rootCommand;
-    }
-
-    private static Command CreateHookCommand(HookCommandService hookCommandService)
-    {
-        Command hookCommand = new("hook", "Run hook lifecycle commands.");
-
-        Command sessionStartCommand = new(
-            "session-start",
-            "Handle the VS Code SessionStart hook event.");
-        sessionStartCommand.SetAction((ParseResult _, CancellationToken cancellationToken) =>
-            hookCommandService.HandleSessionStartAsync(
-                Console.OpenStandardInput(),
-                Console.OpenStandardOutput(),
-                cancellationToken));
-
-        Command userPromptSubmitCommand = new(
-            "user-prompt-submit",
-            "Handle the VS Code UserPromptSubmit hook event.");
-        userPromptSubmitCommand.SetAction((ParseResult _, CancellationToken cancellationToken) =>
-            hookCommandService.HandleUserPromptSubmitAsync(
-                Console.OpenStandardInput(),
-                Console.OpenStandardOutput(),
-                cancellationToken));
-
-        Command preToolUseCommand = new(
-            "pre-tool-use",
-            "Handle the VS Code PreToolUse hook event.");
-        preToolUseCommand.SetAction((ParseResult _, CancellationToken cancellationToken) =>
-            hookCommandService.HandlePreToolUseAsync(
-                Console.OpenStandardInput(),
-                Console.OpenStandardOutput(),
-                cancellationToken));
-
-        Command stopCommand = new(
-            "stop",
-            "Handle the VS Code Stop hook event.");
-        stopCommand.SetAction((ParseResult _, CancellationToken cancellationToken) =>
-            hookCommandService.HandleStopAsync(
-                Console.OpenStandardInput(),
-                Console.OpenStandardOutput(),
-                cancellationToken));
-
-        hookCommand.Subcommands.Add(sessionStartCommand);
-        hookCommand.Subcommands.Add(userPromptSubmitCommand);
-        hookCommand.Subcommands.Add(preToolUseCommand);
-        hookCommand.Subcommands.Add(stopCommand);
-        return hookCommand;
     }
 
     private static Command CreateCopilotCliCommand(
@@ -155,7 +106,7 @@ internal static class CliFactory
 
         Option<FileInfo?> hookFilePathOption = new("--hook-file-path")
         {
-            Description = "Override the managed hook JSON file path.",
+            Description = "Path to the old VS Code Local hook file for cleanup.",
         };
 
         Option<FileInfo?> copilotCliHookFilePathOption = new("--copilot-cli-hook-file-path")
@@ -166,9 +117,8 @@ internal static class CliFactory
         Option<FileInfo[]> vsCodeSettingsPathsOption = new("--vscode-settings-path")
         {
             Description =
-            "Override the VS Code settings.json paths used for "
-            + "chat.hookFilesLocations registration. Repeat the option to "
-            + "target multiple files.",
+                "Override the VS Code settings.json paths for Local cleanup. "
+                + "Repeat for every previously configured target.",
         };
         vsCodeSettingsPathsOption.AllowMultipleArgumentsPerToken = true;
 
@@ -184,7 +134,7 @@ internal static class CliFactory
 
         Command installCommand = new(
             "install",
-            "Install the user-level hook configuration and binary.")
+            "Install the shared Copilot extension and worker, removing old Local hooks.")
         {
             binaryPathOption,
             telegramBotTokenOption,
@@ -212,7 +162,7 @@ internal static class CliFactory
 
         Command uninstallCommand = new(
             "uninstall",
-            "Remove the managed user-level hook configuration and binary.")
+            "Remove the shared extension, managed hooks, worker and queued events.")
         {
             removeSecretsOption,
             installRootOption,
@@ -237,18 +187,14 @@ internal static class CliFactory
             "Validate the current user-level installation and secret resolution.")
         {
             installRootOption,
-            hookFilePathOption,
             copilotCliHookFilePathOption,
-            vsCodeSettingsPathsOption,
         };
         healthCommand.SetAction((ParseResult parseResult, CancellationToken cancellationToken) =>
             userCommandService.HealthAsync(
                 new UserPathOverrides
                 {
                     InstallRoot = parseResult.GetValue(installRootOption),
-                    ManagedHookFilePath = parseResult.GetValue(hookFilePathOption),
                     CopilotCliHookFilePath = parseResult.GetValue(copilotCliHookFilePathOption),
-                    VsCodeSettingsPaths = parseResult.GetValue(vsCodeSettingsPathsOption),
                 },
                 cancellationToken));
 
@@ -257,18 +203,14 @@ internal static class CliFactory
             "Print a detailed diagnostic report for the current user-level installation.")
         {
             installRootOption,
-            hookFilePathOption,
             copilotCliHookFilePathOption,
-            vsCodeSettingsPathsOption,
         };
         diagnoseCommand.SetAction((ParseResult parseResult, CancellationToken cancellationToken) =>
             userCommandService.DiagnoseAsync(
                 new UserPathOverrides
                 {
                     InstallRoot = parseResult.GetValue(installRootOption),
-                    ManagedHookFilePath = parseResult.GetValue(hookFilePathOption),
                     CopilotCliHookFilePath = parseResult.GetValue(copilotCliHookFilePathOption),
-                    VsCodeSettingsPaths = parseResult.GetValue(vsCodeSettingsPathsOption),
                 },
                 cancellationToken));
 
@@ -298,8 +240,6 @@ internal static class CliFactory
         {
             messageOption,
             installRootOption,
-            hookFilePathOption,
-            vsCodeSettingsPathsOption,
         };
         testNotificationCommand.SetAction(
             (ParseResult parseResult, CancellationToken cancellationToken) =>
@@ -308,8 +248,6 @@ internal static class CliFactory
                 {
                     Message = parseResult.GetValue(messageOption),
                     InstallRoot = parseResult.GetValue(installRootOption),
-                    ManagedHookFilePath = parseResult.GetValue(hookFilePathOption),
-                    VsCodeSettingsPaths = parseResult.GetValue(vsCodeSettingsPathsOption),
                 },
                 cancellationToken));
 

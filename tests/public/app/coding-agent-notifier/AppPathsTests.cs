@@ -24,25 +24,13 @@ public sealed class AppPathsTests
     }
 
     [Fact]
-    public void GetWorkspaceAndUserLogPathsUseExpectedLocations()
+    public void GetUserLogPathNormalizesInstallRoot()
     {
-        string workspacePath = Path.Combine(Path.GetTempPath(), "workspace-root");
-        string installRoot = Path.Combine(Path.GetTempPath(), "install-root");
-
-        string workspaceLogPath = AppPaths.GetWorkspaceLogPath(workspacePath);
-        string userLogPath = AppPaths.GetUserLogPath(installRoot);
+        string root = Path.Combine(Path.GetTempPath(), "old", "..", "install-root");
 
         Assert.Equal(
-            Path.Combine(
-                Path.GetFullPath(workspacePath),
-                AppConstants.CopilotDirectoryName,
-                AppConstants.SessionLogFileName),
-            workspaceLogPath);
-        Assert.Equal(
-            Path.Combine(
-                Path.GetFullPath(installRoot),
-                AppConstants.UserCommandLogFileName),
-            userLogPath);
+            Path.Combine(Path.GetTempPath(), "install-root", "user-command.log"),
+            AppPaths.GetUserLogPath(root));
     }
 
     [Fact]
@@ -72,6 +60,7 @@ public sealed class AppPathsTests
                 [
                     new FileInfo(desktopVsCodeSettingsPath),
                     new FileInfo(serverVsCodeSettingsPath),
+                    new FileInfo(desktopVsCodeSettingsPath),
                 ],
             });
 
@@ -81,46 +70,24 @@ public sealed class AppPathsTests
         Assert.Equal(
             Path.GetFullPath(copilotCliHookFilePath),
             resolvedPaths.CopilotCliHookFilePath);
-        Assert.Collection(
-            resolvedPaths.VsCodeSettingsTargets,
-            target =>
-            {
-                Assert.Equal(Path.GetFullPath(desktopVsCodeSettingsPath), target.SettingsPath);
-                Assert.True(target.IsApplicable);
-            },
-            target =>
-            {
-                Assert.Equal(Path.GetFullPath(serverVsCodeSettingsPath), target.SettingsPath);
-                Assert.True(target.IsApplicable);
-            });
+        Assert.Equal(
+            [
+                Path.GetFullPath(desktopVsCodeSettingsPath),
+                Path.GetFullPath(serverVsCodeSettingsPath),
+            ],
+            resolvedPaths.VsCodeSettingsPaths);
     }
 
     [Fact]
-    public void GetDefaultVsCodeSettingsTargetsIncludeDesktopAndServerTargets()
+    public void CleanupIncludesBothDefaultPathsRegardlessOfTheCurrentEditor()
     {
-        IReadOnlyList<VsCodeSettingsTarget> defaultSettingsTargets =
-            AppPaths.GetDefaultVsCodeSettingsTargets();
-
-        VsCodeSettingsTarget desktopTarget = Assert.Single(
-            defaultSettingsTargets,
-            target => string.Equals(
-                target.SettingsPath,
-                Path.GetFullPath(AppPaths.GetDefaultVsCodeSettingsPath()),
-                StringComparison.Ordinal));
-        Assert.True(desktopTarget.IsApplicable);
-
-        VsCodeSettingsTarget serverTarget = Assert.Single(
-            defaultSettingsTargets,
-            target => string.Equals(
-                target.SettingsPath,
-                Path.GetFullPath(AppPaths.GetDefaultVsCodeServerSettingsPath()),
-                StringComparison.Ordinal));
-        Assert.Equal(OperatingSystem.IsLinux(), serverTarget.IsApplicable);
+        var paths = AppPaths.ResolveUserPaths(new InstallCommandOptions());
         Assert.Equal(
-            OperatingSystem.IsLinux()
-                ? null
-                : "No same-host VS Code Server installation was detected under '~/.vscode-server'.",
-            serverTarget.InapplicableReason);
+            [
+                Path.GetFullPath(AppPaths.GetDefaultVsCodeSettingsPath()),
+                Path.GetFullPath(AppPaths.GetDefaultVsCodeServerSettingsPath()),
+            ],
+            paths.VsCodeSettingsPaths);
     }
 
     [Fact]
@@ -226,12 +193,7 @@ public sealed class AppPathsTests
             Path.Combine(root, AppPaths.GetManagedExecutableName()),
             Path.Combine(root, AppConstants.ManagedHookFileName),
             Path.Combine(root, "copilot", "hooks", AppConstants.CopilotCliHookFileName),
-            [
-                new VsCodeSettingsTarget(
-                    Path.Combine(root, "settings.json"),
-                    IsApplicable: true,
-                    DisplayName: "VS Code settings"),
-            ],
+            [Path.Combine(root, "settings.json")],
             AppPaths.GetUserLogPath(root));
 
         string? validationError = AppPaths.ValidateUserArtifactPathCollisions(paths);
@@ -251,12 +213,7 @@ public sealed class AppPathsTests
             installedBinaryPath,
             Path.Combine(root, AppConstants.ManagedHookFileName),
             Path.Combine(root, "copilot", "hooks", AppConstants.CopilotCliHookFileName),
-            [
-                new VsCodeSettingsTarget(
-                    Path.Combine(eventSpoolDirectory, "settings.json"),
-                    IsApplicable: true,
-                    DisplayName: "VS Code settings"),
-            ],
+            [Path.Combine(eventSpoolDirectory, "settings.json")],
             AppPaths.GetUserLogPath(root));
 
         string? validationError = AppPaths.ValidateUserArtifactPathCollisions(paths);
@@ -325,7 +282,7 @@ public sealed class AppPathsTests
     }
 
     [Fact]
-    public void ValidateUserArtifactPathCollisionsCanIncludeExistingInapplicableSettingsTargets()
+    public void ValidateUserArtifactPathCollisionsRejectsAnExistingHookAsASettingsPath()
     {
         DirectoryInfo installRoot = Directory.CreateTempSubdirectory();
         try
@@ -339,19 +296,10 @@ public sealed class AppPathsTests
                 Path.Combine(installRoot.FullName, AppPaths.GetManagedExecutableName()),
                 managedHookFilePath,
                 Path.Combine(installRoot.FullName, AppConstants.CopilotCliHookFileName),
-                [
-                    new VsCodeSettingsTarget(
-                        managedHookFilePath,
-                        IsApplicable: false,
-                        DisplayName: "VS Code Server Machine settings",
-                        InapplicableReason: "not detected"),
-                ],
+                [managedHookFilePath],
                 AppPaths.GetUserLogPath(installRoot.FullName));
 
-            string? validationError = AppPaths.ValidateUserArtifactPathCollisions(
-                paths,
-                includeVsCodeSettingsTarget: static target =>
-                    target.IsApplicable || File.Exists(target.SettingsPath));
+            string? validationError = AppPaths.ValidateUserArtifactPathCollisions(paths);
 
             Assert.NotNull(validationError);
         }

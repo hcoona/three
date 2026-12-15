@@ -71,12 +71,6 @@ internal static class AppPaths
             "coding-agent-notifier");
     }
 
-    public static string GetDefaultManagedHookFilePath()
-        => GetDefaultManagedHookFilePath(GetDefaultInstallRoot());
-
-    public static string GetDefaultManagedHookFilePath(string installRoot)
-        => Path.Combine(installRoot, AppConstants.ManagedHookFileName);
-
     public static string GetDefaultCopilotCliHookFilePath()
         => Path.Combine(GetDefaultCopilotCliHooksDirectory(), AppConstants.CopilotCliHookFileName);
 
@@ -159,48 +153,19 @@ internal static class AppPaths
             "settings.json");
     }
 
-    public static IReadOnlyList<VsCodeSettingsTarget> GetDefaultVsCodeSettingsTargets()
-    {
-        bool serverTargetApplicable = IsDefaultVsCodeServerSettingsApplicable();
-        return GetDistinctSettingsTargets(
-            [
-                new VsCodeSettingsTarget(
-                    GetDefaultVsCodeSettingsPath(),
-                    IsApplicable: true,
-                    DisplayName: "VS Code desktop user settings"),
-                new VsCodeSettingsTarget(
-                    GetDefaultVsCodeServerSettingsPath(),
-                    IsApplicable: serverTargetApplicable,
-                    DisplayName: "VS Code Server Machine settings",
-                    InapplicableReason: serverTargetApplicable
-                        ? null
-                        :
-                        "No same-host VS Code Server installation was detected under "
-                        + "'~/.vscode-server'."),
-            ]);
-    }
-
     public static UserInstallationPaths ResolveUserPaths(UserPathOverrides overrides)
     {
         string installRoot = overrides.InstallRoot?.FullName ?? GetDefaultInstallRoot();
         string managedHookFilePath =
             overrides.ManagedHookFilePath?.FullName
-            ?? GetDefaultManagedHookFilePath(installRoot);
+            ?? Path.Combine(installRoot, AppConstants.ManagedHookFileName);
         string copilotCliHookFilePath =
             overrides.CopilotCliHookFilePath?.FullName
             ?? GetDefaultCopilotCliHookFilePath();
-        IReadOnlyList<VsCodeSettingsTarget> vsCodeSettingsTargets =
-            overrides.VsCodeSettingsTargets is { Count: > 0 }
-                ? GetDistinctSettingsTargets(overrides.VsCodeSettingsTargets)
-                : overrides.VsCodeSettingsPaths is { Count: > 0 }
-                    ? GetDistinctSettingsTargets(
-                        overrides.VsCodeSettingsPaths.Select(
-                            static fileInfo =>
-                                new VsCodeSettingsTarget(
-                                    fileInfo.FullName,
-                                    IsApplicable: true,
-                                    DisplayName: "VS Code settings override")))
-                    : GetDefaultVsCodeSettingsTargets();
+        // An old registration can outlive the editor that used it.
+        IEnumerable<string> settingsPaths = overrides.VsCodeSettingsPaths is { Count: > 0 } files
+            ? files.Select(static file => file.FullName)
+            : [GetDefaultVsCodeSettingsPath(), GetDefaultVsCodeServerSettingsPath()];
         string installedBinaryPath = Path.Combine(installRoot, GetManagedExecutableName());
         string userLogFilePath = GetUserLogPath(installRoot);
 
@@ -209,21 +174,21 @@ internal static class AppPaths
             Path.GetFullPath(installedBinaryPath),
             Path.GetFullPath(managedHookFilePath),
             Path.GetFullPath(copilotCliHookFilePath),
-            vsCodeSettingsTargets,
+            [.. settingsPaths.Select(Path.GetFullPath).Distinct(GetPlatformPathComparer())],
             Path.GetFullPath(userLogFilePath));
     }
 
     public static string? ValidateUserArtifactPathCollisions(
         UserInstallationPaths paths,
         string? sourceBinaryPath = null,
-        Func<VsCodeSettingsTarget, bool>? includeVsCodeSettingsTarget = null)
+        bool includeLocalCleanup = true)
     {
-        includeVsCodeSettingsTarget ??= static target => target.IsApplicable;
         string eventSpoolDirectory = GetCopilotCliEventSpoolDirectory(
             paths.InstalledBinaryPath);
         List<(string Label, string Path)> managedArtifactPaths =
         [
             ("installed binary", paths.InstalledBinaryPath),
+            ("user command log", paths.UserLogFilePath),
             (
                 "installed binary PDB companion",
                 Path.ChangeExtension(paths.InstalledBinaryPath, ".pdb")
@@ -232,20 +197,38 @@ internal static class AppPaths
                 "installed binary debug companion",
                 Path.ChangeExtension(paths.InstalledBinaryPath, ".dbg")
             ),
-            ("VS Code managed hook file", paths.ManagedHookFilePath),
             ("Copilot CLI hook file", paths.CopilotCliHookFilePath),
             (
                 "Copilot CLI extension file",
                 GetCopilotCliExtensionFilePath(paths.CopilotCliHookFilePath)
             ),
             ("Copilot CLI event spool directory", eventSpoolDirectory),
-            .. paths.VsCodeSettingsTargets
-                .Where(includeVsCodeSettingsTarget)
-                .Select(static target =>
-                    ($"VS Code settings file ({target.DisplayName})", target.SettingsPath)),
         ];
-
         StringComparer comparer = GetPlatformPathComparer();
+        (string Label, string Path)[] localArtifacts =
+        [
+            ("VS Code managed hook file", paths.ManagedHookFilePath),
+            .. paths.VsCodeSettingsPaths.Select(static path => ("VS Code settings file", path)),
+        ];
+        foreach (var local in localArtifacts)
+        {
+            if (includeLocalCleanup)
+            {
+                managedArtifactPaths.Add(local);
+            }
+            else if (PathsReferToSameCurrentOrFutureFile(
+                paths.UserLogFilePath, local.Path, comparer, out string matchedPath))
+            {
+                // Diagnostics ignore Local inputs but still write the command log.
+                return FormatPathCollisionMessage(
+                    "user command log",
+                    paths.UserLogFilePath,
+                    local.Label,
+                    local.Path,
+                    matchedPath);
+            }
+        }
+
         string normalizedEventSpoolDirectory = Path.GetFullPath(eventSpoolDirectory);
         foreach ((string label, string path) in managedArtifactPaths)
         {
@@ -625,27 +608,6 @@ internal static class AppPaths
         return string.IsNullOrWhiteSpace(wslDistribution)
             ? $"{os} | {architecture}"
             : $"WSL {wslDistribution} | {os} | {architecture}";
-    }
-
-    internal static bool IsDefaultVsCodeServerSettingsApplicable()
-        => OperatingSystem.IsLinux();
-
-    private static List<VsCodeSettingsTarget> GetDistinctSettingsTargets(
-        IEnumerable<VsCodeSettingsTarget> targets)
-    {
-        HashSet<string> seenPaths = new(GetPlatformPathComparer());
-        List<VsCodeSettingsTarget> distinctTargets = [];
-
-        foreach (VsCodeSettingsTarget target in targets)
-        {
-            string fullPath = Path.GetFullPath(target.SettingsPath);
-            if (seenPaths.Add(fullPath))
-            {
-                distinctTargets.Add(target with { SettingsPath = fullPath });
-            }
-        }
-
-        return distinctTargets;
     }
 
     private static StringComparer GetPlatformPathComparer()
