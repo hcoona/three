@@ -120,6 +120,8 @@ _PLACEHOLDERS = frozenset(
         "various artists",
     }
 )
+# These are whole-field sentinels. "Na" can also be a genuine surname.
+_FIELD_PLACEHOLDERS = _PLACEHOLDERS | {"na", "n a", "composer"}
 COMPOSER_TRANSLITERATION_ALIASES: dict[str, str] = {
     "tschaikowsky": "tchaikovsky",
     "tschaikovsky": "tchaikovsky",
@@ -198,7 +200,7 @@ def _words(text: str) -> str:
 def _informative(value: str) -> bool:
     text = _words(value)
     return (
-        text not in _PLACEHOLDERS
+        text not in _FIELD_PLACEHOLDERS
         and sum(c.isalpha() for c in text) >= _MIN_LETTERS
     )
 
@@ -312,6 +314,13 @@ def normalize_work_identity(composer: str, title: str) -> WorkIdentity | None:
     if not (_informative(composer) and _informative(title)):
         return None
     cleaned_composer = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", composer)
+    cleaned_composer = re.sub(
+        r"(?i)\b(?:ca?\.?\s*)?\d{4}(?:\s*[-\u2013\u2014]\s*\d{4})?\s*$",
+        " ",
+        cleaned_composer,
+    )
+    if not _informative(cleaned_composer):
+        return None
     surname_parts = [
         tok
         for tok in _words(cleaned_composer.split(",", 1)[0]).split()

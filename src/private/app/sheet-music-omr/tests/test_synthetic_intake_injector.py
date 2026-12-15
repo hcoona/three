@@ -143,6 +143,10 @@ def test_exclusion_uses_only_frozen_bytes_and_non_notation_metadata(
         ("9", "String"),
         ("Bach", "A"),
         ("Bach", "Piano Solo"),
+        ("NA", "Air in G"),
+        ("  n/a  ", "Air in G"),
+        ("Composer", "Air in G"),
+        ("Bach", "N.A."),
         ("", "Sonata"),
     ):
         assert (
@@ -525,6 +529,34 @@ def test_injection_leaves_tied_continuations_and_native_fingering_untouched():
         _xml(result.musicxml).find(".//measure[@number='1']//octave-shift")
         is None
     )
+
+
+def test_metadata_placeholders_apply_to_whole_fields_only():
+    """Preserve real surnames and words in longer titles."""
+    person = intake.normalize_work_identity("Ji Na", "Na Na Song")
+    assert person is not None
+    assert person.composer_surname == "na"
+    assert intake.normalize_work_identity("NA", "Na Na Song") is None
+    assert intake.normalize_work_identity("Composer", "Ballad") is None
+
+
+def test_approximate_lifespan_does_not_become_surname():
+    """A trailing circa date should leave the actual surname intact."""
+    plain = intake.normalize_work_identity("R. Example", "Golden Leaves")
+    dated = intake.normalize_work_identity(
+        "R. EXAMPLE c.1867\u20131917", "Golden Leaves"
+    )
+    assert plain is not None
+    assert dated == plain
+    assert (
+        intake.normalize_work_identity("C. 1867-1917", "Golden Leaves") is None
+    )
+    assert intake.normalize_work_identity("NA (1885)", "Golden Leaves") is None
+    for missing in ("NA 1867\u20131917", "Composer 1867-1917", "N/A 1885"):
+        assert intake.normalize_work_identity(missing, "Golden Leaves") is None
+    assert intake.normalize_work_identity(
+        "Ji Na 1867-1917", "Golden Leaves"
+    ) == (intake.normalize_work_identity("Ji Na", "Golden Leaves"))
 
 
 def test_malformed_comma_composer_and_barline_repedaling():
