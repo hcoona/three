@@ -8,11 +8,24 @@ name can leave both answers unchanged.
 
 [SerialOracle](SerialOracle.tla) projects the `snapshot` candidate onto
 **arguments at callback entry**. It generates expectations for a controlled
-comparison, not a library test or an approved compatibility contract.
+comparison, not observations of the library or an approved compatibility contract.
 
 ## Compare a subscriber with the model
 
-From the repository root, generate fresh expectations with the locked TLC:
+From the repository root, run the [opt-in comparison](../../../../../private/app/engineering-harness/README.md#compare-serial-callbacks-with-the-library)
+against the checked-out library:
+
+```sh
+dotnet run --project src/private/app/engineering-harness -- verify options-serial
+```
+
+The [subscriber](../../../../../private/app/engineering-harness/verification/options/Program.cs)
+compares the same rows under both field mappings and both starting values
+for the other name. On a difference, inspect the setup, model row and actual
+row. The six policy histories from `verify options` are a separate check.
+
+To generate expectations **without** the library, or keep them for another
+subscriber, run the locked TLC directly:
 
 ```sh
 m=src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models
@@ -38,8 +51,10 @@ Comparing only endpoints would miss the second change even on a single `B2`.
    name leave that sample unchanged, even if they reuse the object.
 3. At entry, record the driver's send number, the name for the named
    overload, and both fields of the actual argument. Map the pair back to
-   `A` or `B`. Read the arguments directly: inferring them from the send or
-   rereading the monitor hides a wrong argument.
+   `A` or `B`. Read the arguments directly, not the send or a fresh monitor
+   lookup. On a first `B2` for `Secondary`, the controlled monitor already
+   returns `B` from `Get("Secondary")` even if the library passes the object
+   from registration and the subscriber sees `A`.
 
 | Subscription | Inputs               | Expected entries    |
 | ------------ | -------------------- | ------------------- |
@@ -51,7 +66,6 @@ entries in order within each row, not across rows. With two targets and
 eight choices per send (name, value, object), zero to three sends give
 `2 * (1 + 8 + 64 + 512) = 1170` rows per run. A missing row is incomplete
 evidence, not an empty result.
-Discard the temporary directory after comparison.
 
 This assumes synchronous, non-overlapping sends and callbacks. It says
 nothing about stock monitor instance reuse, later reads of retained objects,
@@ -62,15 +76,26 @@ file-write order, eventual delivery or equality for arbitrary option graphs.
 The model starts **after registration**. To check a replacement, keep a
 subscriber built against the baseline with a call such as
 `monitor.OnChangeDedup(name: "Secondary", listener: record)`.
+The harness rebuilds the caller each time. To keep a binary, use the same
+temporary directory and expectations as above in a trusted baseline checkout:
 
-- Run that binary with only the library swapped. Replacing the named overload
-  with one that adds an optional parameter can cause `MissingMethodException`
-  even when the source still compiles.
+```sh
+dotnet build src/private/app/engineering-harness/verification/options/OptionsSubscriber.csproj \
+  -c Release --artifacts-path "$d/build" -p:RestoreLockedMode=true \
+  -p:EnableUnsafeBinaryFormatterSerialization=true
+client="$d/build/bin/OptionsSubscriber/release"
+dotnet "$client/OptionsSubscriber.dll" "$d/expected.txt"
+```
+
+- Copy the whole client directory and rerun that binary with only the library
+  DLL swapped. Replacing the named overload with one that adds an optional
+  parameter can cause `MissingMethodException` even when the source still compiles.
 - Rebuild the same source against the replacement. Renaming `name` breaks
   `name:` even though the old binary and a positional call still work.
 
 Compare callbacks for each path that runs. A binding or compilation failure
 is evidence about that caller, not a history with zero callbacks.
+Discard the temporary directory after comparison.
 
 Does registration establish the initial sample in [NotificationHistory](NotificationHistory.tla)?
 Have the controlled monitor return `A1` for `Get("Secondary")`. Start the

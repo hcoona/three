@@ -102,6 +102,19 @@ succeeded. Matching the controls exposes the alternatives; it does not choose
 a definition of value, approve a contract or prove eventual delivery, file-write
 ordering or behavior during subscription changes.
 
+### Compare serial callbacks with the library
+
+`verify options-serial` runs the [serial comparison](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/README.md)
+in a trusted checkout. It generates fresh expectations with TLC, then rebuilds
+and runs a [subscriber](verification/options/Program.cs) against the local
+library. The legacy formatter opt-in applies to the disposable subscriber
+process using only the two-field example, not the harness itself.
+
+Use `options-serial` or the exact path of `SerialOracle.tla`, `SerialOracle.cfg`
+or the model README. Shared inputs such as the library source still select
+the model-only `options` check. Its `Current` receipt says nothing about
+the subscriber; `options-serial` does not use `--state`.
+
 ## Check for missing evidence before a decision
 
 For `options` and `notifier`, opt in with one new, trusted directory outside

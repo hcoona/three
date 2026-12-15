@@ -22,7 +22,7 @@ internal static class Program
         EngineeringHarness verify <journey|path> [--state <directory>]
         EngineeringHarness advise <journey|path> --state <directory>
         EngineeringHarness copilot-prompt <journey|path> --state <directory>
-        Journeys: recovery (LA-REQ-011), overflow, projection, notifier, options.
+        Journeys: recovery (LA-REQ-011), overflow, projection, notifier, options, options-serial.
         Only notifier and options support disposable advisory state.
         Run from the repository root.
         """;
