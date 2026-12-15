@@ -1537,6 +1537,35 @@ and all W9 development safeguards. The extension permits no pilot,
 baselines unchanged. Keep subsequent owner corrections in a separately
 versioned review queue outside the frozen comparisons.
 
+### Fresh PDMX controls
+
+For fresh intake only, start each matched training arm from the same
+verified cached Qwen3.5-2B base and identical adapter initialization.
+Do not resume an earlier OMR adapter, optimizer, scheduler or training
+order. Bind actual base and initial tensor hashes. Record any unknown
+base pretraining exposure. Keep all new work assignments fixed across
+engines, image versions, training stages and folds. Reserve monitoring
+groups for training diagnostics and use disjoint synthetic evaluation
+groups for the qualification decision. Record known prior use of these
+works even when starting from base. Rerendering does not create a new work.
+
+Use the same source content, annotations, common supervision and realized
+example order within each contrast below. Derive each registered scan from
+the shared pre-render canonical score digest, run seed, layout round,
+page and view index. Keep page-level parameters independent of raster-size
+noise draws and worker order. Record and replay the seeds and output hashes.
+Keep one page transform across its systems. Retain the clean control.
+Use the same page-spacing estimate procedure and rectangular crop policy
+for both views. Report rejected pairs and image-token differences.
+
+W8 remains a historical system benchmark. A comparison to W8 changes the
+training population and checkpoint history as well as the image pipeline.
+Attribute effects of engraving or scan augmentation only within the new
+matched comparisons. Preserve all historical W9 development denominators,
+review budgets, safety checks and the prohibition on `TEST` evaluation.
+
+### Shared comparison procedure
+
 For these matched synthetic slots only, retain both original W6 masks
 and derive a separate common mask by intersecting enabled categories.
 Apply that same mask to both engines in both arms, including single-engine
