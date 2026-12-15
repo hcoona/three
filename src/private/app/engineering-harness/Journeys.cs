@@ -23,6 +23,9 @@ internal static class Journeys
     private const string NotifierTests = "tests/public/app/coding-agent-notifier/";
     private const string NotifierProject =
         NotifierTests + "Hcoona.CodingAgentNotifier.Tests.csproj";
+    private const string Options =
+        "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/";
+    private const string History = Options + "docs/models/NotificationHistory";
 
     internal const string TraceDirectory = "{traces}";
     internal const string Preset = "src/private/app/workflow-delivery/Repository/" +
@@ -154,6 +157,22 @@ internal static class Journeys
                 ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
                     "-workers", "1", "-fp", "0", "-config", NotifierTrace.Config,
                     Installation + "InstallationReplay.tla"],
+            ]),
+        new("options",
+            "Which changes reach a default or named subscriber, and in what order?",
+            "Candidate histories only: one active subscription, up to three admissions. " +
+            "No implementation comparison, file-write order or contract approval.",
+            [
+                new("contract", Options + "README.md#3-subscribe-with-onchangededup"),
+                new("model", History + ".tla"),
+                new("model", History + ".cfg"),
+                new("implementation", Options + "OptionsDedupChangeExtensions.cs"),
+                new("control", "src/private/app/engineering-harness/OptionsWitness.cs"),
+            ],
+            [
+                ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
+                    "-workers", "1", "-fp", "0", "-userFile", OptionsWitness.Report,
+                    "-config", History + ".cfg", History + ".tla"],
             ]),
     ];
 

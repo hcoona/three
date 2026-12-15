@@ -180,6 +180,71 @@ public sealed class EngineeringHarnessTests : IDisposable
     }
 
     [TestMethod]
+    public void VerifyOptionsRequiresFreshDistinguishingHistories()
+    {
+        const string library = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/";
+        const string source = library + "OptionsDedupChangeExtensions.cs";
+        const string model = library + "docs/models/NotificationHistory.tla";
+        SupplyInputs("options", omit: model);
+        var missing = Run(["verify", source]);
+        Assert.AreEqual(1, missing.Exit);
+        Assert.Contains(model, missing.Error);
+        Write(model);
+
+        const string complete = """
+            <<"Secondary", <<"default:B2", "B2", "B1">>, "shared", <<>>, FALSE, TRUE>>
+            <<"Secondary", <<"default:B2", "B2", "B1">>, "snapshot", <<2>>, TRUE, TRUE>>
+            <<"default", <<"A2", "B2", "A1">>, "snapshot", <<2, 3>>, TRUE, TRUE>>
+            <<"default", <<"A2", "B2", "A1">>, "identity", <<1, 3>>, FALSE, TRUE>>
+            <<"default", <<"A2", "B2", "A1">>, "overlap", <<2, 3>>, TRUE, TRUE>>
+            <<"default", <<"A2", "B2", "A1">>, "overlap", <<3, 2>>, TRUE, FALSE>>
+            """;
+        Check(complete);
+        Check(null, "Incomplete:");
+        Check(complete[(complete.IndexOf('\n') + 1)..], "Incomplete:");
+        Check(complete[..^1], "Incomplete:");
+        Check(complete.Replace("<<3, 2>>, TRUE, FALSE", "<<2, 3>>, TRUE, TRUE",
+            StringComparison.Ordinal), "Incomplete:");
+        Check(complete.Replace("<<1, 3>>", "<<2, 3>>", StringComparison.Ordinal), "Unexpected:");
+        Check(complete.Replace("TRUE, FALSE", "TRUE, TRUE", StringComparison.Ordinal),
+            "Unexpected:");
+        Check(complete, "python exited with 12.", exit: 12);
+        Check(complete, "Stale:", edit: true);
+
+        void Check(string? rows, string? problem = null, int exit = 0, bool edit = false)
+        {
+            string? report = null;
+            var result = Run(["verify", source], command =>
+            {
+                Assert.Contains(model, command);
+                report = command.Zip(command.Skip(1))
+                    .Single(pair => pair.First == "-userFile").Second;
+                Assert.IsTrue(Path.IsPathFullyQualified(report));
+                Assert.IsFalse(File.Exists(report));
+                if (rows != null)
+                    File.WriteAllText(report, rows);
+                if (edit)
+                    Write(model, "Changed while TLC was running.");
+                return exit;
+            });
+            Assert.IsNotNull(report);
+            Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(report)));
+            if (problem == null)
+            {
+                Assert.AreEqual(0, result.Exit, result.Error);
+                Assert.StartsWith("Model only:", result.Output);
+                Assert.Contains(complete.ReplaceLineEndings(), result.Output);
+            }
+            else
+            {
+                Assert.AreEqual(1, result.Exit);
+                Assert.Contains(problem, result.Error);
+                Assert.IsEmpty(result.Output);
+            }
+        }
+    }
+
+    [TestMethod]
     public void VerifyNotifierReplaysOnlyCompleteInstallationTraces()
     {
         const string model = "src/public/app/coding-agent-notifier/docs/models/Installation";

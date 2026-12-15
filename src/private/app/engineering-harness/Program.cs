@@ -19,7 +19,7 @@ internal static class Program
         EngineeringHarness context <journey|path>
         EngineeringHarness impact <accepted-ref>
         EngineeringHarness verify <journey|path>
-        Journeys: recovery (LA-REQ-011), overflow, projection, notifier.
+        Journeys: recovery (LA-REQ-011), overflow, projection, notifier, options.
         Run from the repository root.
         """;
 
@@ -55,7 +55,7 @@ internal static class Program
                         return 0;
                     }
 
-                    Verify(journey, root, error, execute);
+                    Verify(journey, root, output, error, execute);
                     return 0;
                 default:
                     error.WriteLine(Usage);
@@ -71,7 +71,7 @@ internal static class Program
         }
     }
 
-    private static void Verify(Journey journey, string root, TextWriter error,
+    private static void Verify(Journey journey, string root, TextWriter output, TextWriter error,
         Func<string[], int> execute)
     {
         foreach (var input in journey.Inputs)
@@ -82,6 +82,7 @@ internal static class Program
             }
         }
 
+        var options = journey.Id == "options" ? new OptionsWitness(root, journey.Inputs) : null;
         DirectoryInfo? traces = null;
         try
         {
@@ -112,6 +113,8 @@ internal static class Program
                     CheckReplayCases(root, traces.FullName);
                 }
             }
+
+            options?.Compare(traces, output);
         }
         finally
         {
