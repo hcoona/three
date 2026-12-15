@@ -184,6 +184,41 @@ In disposable copies of the [configuration](docs/models/Advisory.cfg), set
 `Fault` to `keepPrevious`, `ignoreEdit` or `everyPrompt` instead of `none`.
 Each should violate `Check`.
 
+### What can you tell at the point of action?
+
+If you opted into `--state`, run `advise` with the same task directory
+**immediately before** asking the owner to choose a solution or starting to
+implement it. Compare the question and limits it prints with the actual
+choice. Show the distinguishing result, not just `Current`. A later match
+cannot establish what was available at an unannounced action. Clarifying
+intent or asking for permission need not wait.
+
+The [handoff model](docs/models/Handoff.tla) compares two possible actions
+on the same trace of checks and input changes. `Sufficient` asks whether
+identical observations always agree on the need to flag a gap or conflict.
+With `View = "atUse"`, a read at the action works **given** a known purpose
+and a relevant check. Neither is inferred from the receipt. The model uses
+one journey at a time, up to two attempts with stable inputs and one snapshot
+change. Action positions are hypothetical, not observed agent events.
+
+```sh
+model=src/private/app/engineering-harness/docs/models/Handoff
+python eng/scripts/tla.py tlc --timeout-seconds 90 -workers 1 -fp 0 -config "$model.cfg" "$model.tla"
+```
+
+Change only `View` in disposable copies of the [configuration](docs/models/Handoff.cfg).
+Each alternative should violate `Sufficient`:
+
+- `late`: asking before or after the first match leaves the same final receipt.
+- `early`: declare implementation with a match, change an input, then recheck.
+  Starting before the change or while stale looks identical at both ends.
+- `question`: a clarification and a solution choice can follow the same prompt.
+  A reminder for both is noise for one; silence misses the other.
+- `write`: formatting and moving worker replacement ahead of cleanup can touch
+  the same Notifier installer path. `impact` reports the path, not the intent.
+- `scope`: even with the right action label, a current Options result can
+  distinguish callback entry orders but says nothing about file-write order.
+
 ## Exit status
 
 Exit `0` means the requested lookup, comparison or advisory completed, or the
