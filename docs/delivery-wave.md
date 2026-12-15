@@ -89,32 +89,6 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
-### Migrate Coding Agent Notifier users from Local to Copilot
-
-- **Work carrier:** [#2186](https://github.com/hcoona/three/issues/2186)
-  and [#2468](https://github.com/hcoona/three/issues/2468)
-  under [#2465](https://github.com/hcoona/three/issues/2465).
-- **Accepted inputs and scope:** Retire Notifier's VS Code Local support
-  without [waiting for editor removal](../src/public/app/coding-agent-notifier/docs/harness-observations.md#local-retirement-plan).
-  Use the shared extension for VS Code Copilot and Copilot CLI. Do not
-  install or require Local. On [upgrade from 1.0.0](../src/public/app/coding-agent-notifier/README.md#migrating-from-local),
-  automatically remove only Notifier-owned Local registrations and hook
-  entries without requiring uninstall. Allow downtime, but retain stored
-  credentials and the Copilot queue across upgrades. Preserve unrelated
-  settings and hooks throughout. Report incomplete cleanup and allow safe
-  retry without leaving dangling references. Apply the
-  [behavior-change workflow](engineering/engineering-principles.md#default-workflow-for-behavior-changes)
-  to the product contract, guidance, implementation, [installation model](../src/public/app/coding-agent-notifier/docs/models/README.md#installation-and-local-retirement)
-  and [engineering harness](../src/private/app/engineering-harness/README.md)
-  for this migration.
-- **Permitted effects:** Credential-free local and ordinary CI checks with
-  synthetic inputs and disposable installations and settings.
-- **Exclusions and closure:** No live editor or service sessions, user-state
-  changes, publication, new CI gate or [removal of the migration path](https://github.com/hcoona/three/issues/2474).
-  Retire on reviewed delivery of the support boundary, migration guidance
-  and evidence for fresh install, upgrade, partial failure, retry and full
-  uninstall, or owner stop.
-
 ### Replace BinaryFormatter in options change deduplication
 
 - **Work carrier:** [#1793](https://github.com/hcoona/three/issues/1793)
