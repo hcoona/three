@@ -11,8 +11,9 @@
     - [`h-007-human-confirmation-2026-03-14-same-host-vscode-settings-targets.md`](./h-007-human-confirmation-2026-03-14-same-host-vscode-settings-targets.md)
     - [`h-008-human-confirmation-2026-03-16-stop-blocking-summary-flow.md`](./h-008-human-confirmation-2026-03-16-stop-blocking-summary-flow.md)
     - [`h-009-human-confirmation-2026-07-25-root-lifecycle-notifications.md`](./h-009-human-confirmation-2026-07-25-root-lifecycle-notifications.md)
-        - [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md)
-        - [`vscode-hook-inputs-research.md`](./vscode-hook-inputs-research.md)
+    - [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md)
+    - [`vscode-hook-inputs-research.md`](./vscode-hook-inputs-research.md)
+    - [Coexistence decision](harness-observations.md#local-retirement-plan) and [migration case #2468](https://github.com/hcoona/three/issues/2468)
 - Purpose: translate the human-authored source inputs and supporting research
   into product-facing functional requirements.
 
@@ -79,6 +80,19 @@ direction, this includes the host-local desktop VS Code settings target and the
 VS Code Server Machine settings target on Linux hosts that may be used for the
 same user's desktop and server-backed VS Code sessions, even when the server
 settings file is not already present.
+
+While both harnesses are supported, switching from Local to Copilot is an
+in-place upgrade, not removal. Starting with the 1.0.0 installation, keep the
+[shared extension](#fr-032-shared-copilot-extension), executable and Local
+hook available through a settings failure. Repair missing registrations.
+Check, but do not rewrite, a settings file whose managed registration is
+already enabled in the supported form with no legacy alias.
+
+Full uninstall removes both integrations. Do not delete the Local hook or
+executable while a targeted registration still needs them. Keep stored
+credentials unless their removal is requested. In both operations, preserve
+unrelated settings and hooks, refuse to overwrite a detected intervening
+edit during apply or rollback, and replan from current files on retry.
 
 ### FR-003 Correlation capability
 

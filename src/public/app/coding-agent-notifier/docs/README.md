@@ -80,13 +80,13 @@ from official external documentation, or from both.
 
 | ID    | Document                                                                                   | Kind                                          | Derived from                                                                                                  | Notes                                                                                                                                                  |
 | ----- | ------------------------------------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D-001 | [`functional-requirements.md`](./functional-requirements.md)                               | Derived functional specification              | H-001, H-002, H-003, H-004, H-007, H-008, H-009, D-002, and D-003                                             | Defines product-facing functional requirements after interpretation and normalization.                                                                 |
+| D-001 | [`functional-requirements.md`](./functional-requirements.md)                               | Derived functional specification              | H-001, H-002, H-003, H-004, H-007, H-008, H-009, D-002, D-003 and [#2468][migration]                          | Defines product-facing functional requirements after interpretation and normalization.                                                                 |
 | D-002 | [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md) | Derived research and supporting specification | H-001 reference set, H-002, H-003, H-004, H-006, H-007, H-008, and H-009                                      | Grounds research claims in the user-provided references from H-001 while recording later confirmed product decisions.                                  |
 | D-003 | [`vscode-hook-inputs-research.md`](./vscode-hook-inputs-research.md)                       | Derived technical research note               | H-001 reference set, H-003, H-005, H-008, H-009, current official hook docs, and repository runtime evidence  | Explains hook inputs, root/subagent lifecycle boundaries, `ask_user` observation through `PreToolUse`, and the summary-correlation boundary.           |
 | D-004 | [`../README.md`](../README.md)                                                             | Derived project overview                      | H-001 through H-009, D-001, D-002, and D-005                                                                  | Convenient project entry point, but not the primary provenance ledger.                                                                                 |
 | D-005 | [`implementation-language-evaluation.md`](./implementation-language-evaluation.md)         | Derived implementation design research note   | H-001, H-002, H-003, D-002, D-003, and official docs reviewed during the implementation-language evaluation   | Compares PowerShell, Python, and C# (including native AOT) for the supported product scope without turning language choice into a product requirement. |
 | D-006 | [`harness-observations.md`](./harness-observations.md)                                     | Upstream contract comparison                  | H-009, D-001, D-003, the linked public host documentation, VS Code 1.150.0 source and the current application | Compares documented capabilities, source behavior and isolated runtime evidence for the editor transition.                                             |
-| D-007 | [`models/README.md`](./models/README.md)                                                   | Bounded TLA+ investigation                    | H-009, D-001 and D-006                                                                                        | Checks observation sufficiency, lifecycle, summary, recovery and installation models and replays two worker traces.                                    |
+| D-007 | [`models/README.md`](./models/README.md)                                                   | Bounded TLA+ investigation                    | H-009, D-001 and D-006                                                                                        | Checks observation sufficiency, lifecycle, summary, recovery and installation models and replays worker and installation traces.                       |
 
 ## Current derivation chain
 
@@ -137,8 +137,10 @@ The current documentation flow is:
     specification set.
 14. D-006 compares the Local observations in D-003 with the shared Copilot
     harness and a Codex CLI example. Its Agent Host comparison informs the
-    extension requirements in D-001. D-007 checks the information needed for
-    the decisions in H-009 and compares delivery behavior with the worker model.
+    extension requirements in D-001. Its coexistence decision informs the
+    [migration case][migration] in FR-002.
+    D-007 checks the information needed for the decisions in H-009 and
+    compares delivery and installation behavior with their models.
 15. Future design and architecture documents should cite this file together with
     the specific H-series and D-series documents they derive from.
 
@@ -158,3 +160,5 @@ To keep the traceability chain useful:
 6. Refresh research documents through the documented read-through workflow or an
    explicit user-requested verification refresh, and keep repository-local
    runtime notes separate from the external-doc cache.
+
+[migration]: https://github.com/hcoona/three/issues/2468

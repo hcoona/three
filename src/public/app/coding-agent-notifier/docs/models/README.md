@@ -133,35 +133,70 @@ during a send are outside the bound.
 
 ## Installation and Local retirement
 
-[Installation](Installation.tla) covers a fresh installation, an upgrade
-from a complete installation and uninstall on a host with desktop and
-server settings. The model groups binary, hook and extension preparation.
-The two settings writes are separate. The second can fail after the first
-has succeeded. Rollback can fail or be interrupted, and a retry replans
-from the remaining files. Uninstall can lose the extension before either
-Local registration has changed. Requiring the whole operation to appear
-atomic would hide this state.
+[Installation](Installation.tla) distinguishes a fresh install, an in-place
+[switch from Local](../../README.md#migrating-from-local) and full uninstall.
+The switch starts with the binary, Local hook and shared extension present.
+Both registrations can be current, or either or both can need repair.
+The same final files as a fresh install are not enough: removing the
+extension first would interrupt Copilot even if the retry succeeded.
+[FR-002](../functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation)
+keeps both integrations during coexistence. This does not model Local retirement.
 
-The model assumes known ownership, one unrelated edit per settings target,
-one retry, and an atomic freshness check plus write per target.
+`refs` contains targets with the enabled, canonical registration. `written`
+tracks settings replacements in one attempt. Only changed targets need
+rollback. A full uninstall can lose the extension before either registration
+changes. A retry plans from the remaining files, not the original snapshot.
+
+Bounds: one host, desktop and server settings, known ownership, one unrelated
+edit per target and one retry per operation. The model groups artifact
+preparation and assumes atomic freshness check and replacement per target.
 [VsCodeSettingsManager](../../VsCodeSettingsManager.cs) checks a snapshot
-before replacing a file. The model cannot establish protection against a
-writer racing between those operations. It tracks references and presence,
-not file contents, version skew, credential changes or cleanup failures
-inside a grouped step. It grants no authority to remove Local entries.
+before replacing a file; a writer racing between those operations is outside
+the guarantee. File contents, legacy aliases, mixed ownership, version skew,
+credentials and failures inside grouped steps are outside the model.
 
 | Configuration for Installation                                                         | Check                                                                                                                     |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [Installation](Installation.cfg)                                                       | Preserve unrelated edits, keep referenced artifacts and reach the requested state whenever the operation reports success. |
+| [Uninstall first](UninstallFirstCounterexample.cfg)                                    | A switch that starts by removing the shared extension violates `SwitchContinuity`.                                        |
+| [Rewrite](RewriteCounterexample.cfg)                                                   | Replacing a settings file with an already-current registration violates `KeepCurrent`.                                    |
 | [Lost edit](LostEditCounterexample.cfg), [Early delete](EarlyDeleteCounterexample.cfg) | Skipping freshness violates `Preserved`. Premature binary removal violates `UsableReferences`.                            |
 | [Partial uninstall](PartialUninstallWitness.cfg), [Retry](RetryUninstallWitness.cfg)   | `NoPartialUninstall` and `NoRecoveredUninstall` fail on reachable intermediate and retried paths.                         |
+
+### Replaying a switch and full removal
+
+```sh
+dotnet run --project src/private/app/engineering-harness -c Release -- verify notifier
+```
+
+The [installer scenario][install-tests] uses disposable files, a stand-in
+executable and a fake secret store. It removes one server registration from
+a complete installation. A test writer fails the server settings write once
+during reinstall and once during uninstall. During removal a desktop edit
+makes rollback stale. The test checks unrelated settings and hook registrations
+directly. On failed upgrade it also checks for any desktop write and for a
+missing extension at replacement time. The writer does not test filesystem
+atomicity.
+
+The [harness](../../../../../private/app/engineering-harness/README.md) reads
+the five file snapshots from the passing xUnit result: before switching and
+after each failure and retry. It projects only the presence of the binary,
+hook and extension, the two enabled registrations and the intervening edit.
+Missing observations are incomplete evidence, not absent files.
+[InstallationReplay](InstallationReplay.tla) constrains the installation
+actions to this schedule. TLC checks the installation `Spec` and compares
+the snapshots with `Matches`. Removal starts from the files
+left by the successful switch. Only the replay driver assumes weak fairness
+to check that the schedule reaches the last checkpoint (`Complete`). This
+replay does not observe intermediate writes, prove arbitrary interleavings
+or test editor activation or delivery.
 
 ## Replaying the worker race
 
 On 2026-12-12, the four positive configurations explored 2,353, 100,653,
 111 and 411 distinct states respectively for HarnessEvidence, SessionLifecycle,
-SpoolDelivery and Installation. The fourteen counterexample configurations
-and six witnesses across those modules are listed above. Use the command
+SpoolDelivery and the [pre-migration Installation model](https://github.com/hcoona/three/blob/5aced14716a3439281b315292842460901ee2091/src/public/app/coding-agent-notifier/docs/models/Installation.tla).
+Use the command
 under [reproduction](#reproduction-and-interpretation) with the corresponding
 module and configuration, one worker and `-fp 0`. Use the reported property
 to distinguish the expected violations from a tool failure.
@@ -255,9 +290,10 @@ during upgrades. A crash after acceptance remains ambiguous.
 
 The [extension tests][ext-tests], [Local tests][local-tests] and [installer
 tests][install-tests] exercise queued and continuing turns, pending handoffs,
-and retry after partial settings failure. Only the two worker schedules
-above have undergone model replay. The other scenarios provide ordinary
-test evidence. No live editor or Copilot runtime was used.
+and retry after partial settings failure. Model replay is limited to the
+two worker schedules and the [installation scenario](#replaying-a-switch-and-full-removal).
+The other scenarios provide ordinary test evidence. No live editor or Copilot
+runtime was used.
 
 [test]: ../../../../../../tests/public/app/coding-agent-notifier/CopilotCliNotificationServiceTests.cs
 [extension]: ../../CopilotCliExtensionManager.cs
