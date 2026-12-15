@@ -1,6 +1,6 @@
 ---
 name: engineering-guidance
-description: Use when making or reviewing behavior changes or architecture, abstraction, dependency-boundary, security/recovery or test/evidence strategy decisions in this monorepo. Apply shared engineering principles with the owning project's records. Meaning-preserving text edits, test execution and faithful status summaries alone do not need this guidance.
+description: Use when starting, resuming or reviewing a behavior change, before asking the owner to choose a solution or implementing it. Also use for architecture, abstraction, dependency-boundary, security/recovery or test/evidence strategy decisions and reviews. Meaning-preserving text edits, test execution and faithful status summaries alone do not need this guidance.
 ---
 
 # Apply Shared Engineering Guidance
@@ -11,7 +11,7 @@ Locate each affected project from the task's paths. Start with its existing READ
 
 Choose the sections needed by the decision:
 
-- [Behavior changes](../../../docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes): start here even when the first input is a code change.
+- [Behavior changes](../../../docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes): start here even when the first input is a code change. On resume, recover the last step supported by evidence. Before offering a choice or implementing it, locate the distinguishing case and current property-check result. If missing, return to the check or explain the gap as the workflow directs. Do not delay questions about intent or permission.
 - [Design](../../../docs/engineering/engineering-principles.md#design): assumptions, dependency responsibilities, abstractions, failure behavior and architecture views.
 - [Security](../../../docs/engineering/engineering-principles.md#security): threats, trust boundaries, mitigation cost and bounded recovery.
 - [Testing](../../../docs/engineering/engineering-principles.md#testing): scenario coverage, core/contract tests, formal-to-code alignment and sufficient evidence.

@@ -29,11 +29,20 @@ new model.
    for example, an input/output relation, an invariant over transitions or a
    refinement mapping. Choose the [method](#formal-modeling-and-implementation-alignment)
    by property. Challenge it with the forbidden outcome before relying on it.
+
+    Ask for missing goals, facts or authorization as soon as needed. **Before
+    asking the owner to choose a contract, API or design, or implementing
+    that choice**, use a current result to show what an observer would see
+    in a case that distinguishes the alternatives, what the check rules out
+    and what remains open. Missing, stale or unrelated evidence is a gap,
+    not a counterexample. If a formal check is impractical, explain the gap,
+    substitute evidence and remaining uncertainty at this point; this does
+    not waive an existing obligation.
+
 3. **Connect it to implementation.** Identify what an observer can see, then
    implement or replace the behavior. Compare actual results or traces with
-   the specification. Distinguish a counterexample from a missing observation.
-   If a formal check is impractical, explain the gap, substitute evidence and
-   remaining uncertainty; this does not waive an existing obligation.
+   the specification. Revisit affected checks when assumptions or behavior
+   change. Exploring current behavior does not validate a replacement.
 4. **Review two things separately.** One PR may change both the implementation
    and the standard. Separate the candidate's results and limits from proposed
    changes to commitments or verification obligations. Adding a regression
