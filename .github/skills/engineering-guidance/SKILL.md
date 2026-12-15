@@ -12,7 +12,7 @@ Locate each affected project from the task's paths. Start with its existing READ
 Choose the sections needed by the decision:
 
 - [Behavior changes](../../../docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes): start here even when the first input is a code change. On resume, recover the last step supported by evidence. Before offering a choice or implementing it, locate the distinguishing case and current property-check result. If missing, return to the check or explain the gap as the workflow directs. Do not delay questions about intent or permission.
-- [Design](../../../docs/engineering/engineering-principles.md#design): assumptions, dependency responsibilities, abstractions, failure behavior and architecture views.
+- [Design](../../../docs/engineering/engineering-principles.md#design): [trace a property to its implementation contract](../../../docs/engineering/engineering-principles.md#refinement-and-implementation-contracts) or a code change back to the affected commitment. Also covers assumptions, dependency responsibilities, abstractions, failure behavior and architecture views.
 - [Security](../../../docs/engineering/engineering-principles.md#security): threats, trust boundaries, mitigation cost and bounded recovery.
 - [Testing](../../../docs/engineering/engineering-principles.md#testing): scenario coverage, core/contract tests, formal-to-code alignment and sufficient evidence.
 

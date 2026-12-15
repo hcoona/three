@@ -39,11 +39,15 @@ new model.
     substitute evidence and remaining uncertainty at this point; this does
     not waive an existing obligation.
 
-3. **Connect it to implementation.** Identify what an observer can see, then
-   implement or replace the behavior. Compare actual results or traces with
-   the specification. Revisit affected checks when assumptions or behavior
-   change. Exploring current behavior does not validate a replacement.
-4. **Review two things separately.** One PR may change both the implementation
+3. **Refine the design.** Follow the distinguishing case from the checked
+   property to the [implementation contract](#refinement-and-implementation-contracts).
+   For a change that starts in code, follow the same path in reverse: which
+   assumption or effect changes, and which commitment depends on it?
+4. **Implement and compare.** Compare the new or replacement implementation's
+   observable results or traces with the specification. Revisit affected
+   checks when assumptions or behavior change. Exploring current behavior
+   does not validate a replacement.
+5. **Review two things separately.** One PR may change both the implementation
    and the standard. Separate the candidate's results and limits from proposed
    changes to commitments or verification obligations. Adding a regression
    case can satisfy an existing obligation without changing it. Show the old
@@ -53,12 +57,38 @@ new model.
    [independent review](../governance/record-system.md#independent-review-applicability)
    and explicit owner disposition. Passing checks cannot approve such a change.
 
-Feed a failure back to the owning requirement, model, observer or implementation
-according to its cause. Preserve a distinguishing case where it can prevent
-recurrence. Use existing project records for durable decisions and the PR for
-run results; this workflow requires neither a new record family nor a new CI
-gate. The [engineering harness](../../src/private/app/engineering-harness/README.md)
+Feed a failure back to the owning requirement, model, design, observer or
+implementation according to its cause. Preserve a distinguishing case where
+it can prevent recurrence. Use existing project records for durable decisions
+and the PR for run results; this workflow requires neither a new record family
+nor a new CI gate. The [engineering harness](../../src/private/app/engineering-harness/README.md)
 provides local entry points for selected journeys.
+
+### Refinement and Implementation Contracts
+
+What would a replacement have to preserve? For a simple transformation, the
+checked input/output relation may suffice. When a behavior spans components
+or steps, identify who owns each effect, what that component can assume of
+its dependencies and what it must guarantee in return. Explain how those
+guarantees together satisfy the property. Map concrete states and events
+back to the specification: which event establishes the result, which steps
+leave it unchanged, and what can a caller observe if work stops partway?
+
+If two executions look the same to a check, distinguish two questions:
+
+- **Which differences belong in the specification?** The
+  [candidate Options model](../../src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/NotificationHistory.tla)
+  tracks values at admission and callback entry order. Neither says what a
+  caller reads later through a retained mutable argument. A guarantee about
+  that later read is a separate contract question.
+- **Can the observations distinguish the outcomes?** In
+  [LiteAgensh integration](../../src/private/app/lite-agensh/docs/architecture.md#two-phase-git-integration-and-protecteddiff),
+  SQLite can say `committing` on either side of the Git ref update. Recovery
+  checks target ancestry without repeating the update. In the
+  [two crash scenarios](../../src/private/app/lite-agensh/docs/verification.md#workspace-trace-replay),
+  the proposal head is either absent from the target history or is the tip.
+  A merge that puts the head below the tip distinguishes ancestry from
+  equality.
 
 ### Explicit Assumptions and Dependency Responsibilities
 
@@ -233,7 +263,8 @@ and [test design and evidence selection][testing-source]. Monorepo adaptations
 replace authentication-specific dependencies, scenarios and outcome examples
 with each project's accepted counterparts; they do not import the source
 product's scope, threat model or release gates. The
-[default workflow](#default-workflow-for-behavior-changes) and
+[default workflow](#default-workflow-for-behavior-changes),
+[refinement guidance](#refinement-and-implementation-contracts) and
 [formal modeling and implementation alignment](#formal-modeling-and-implementation-alignment)
 subsections are repository-authored additions. The source
 [copyright and MIT notice](../governance/reference-license.txt) is retained.
