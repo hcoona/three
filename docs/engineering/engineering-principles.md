@@ -9,6 +9,43 @@ its work carrier; this shared guide does not combine project knowledge.
 
 ## Design
 
+### Default Workflow for Behavior Changes
+
+Start from the behavior, even when the change starts in code. Formal
+specification and verification are the default, not a sequence of assurance
+levels. A formatting or wording correction with no behavioral effect needs no
+new model.
+
+1. **Recover intent.** Start with the owning requirement or README on `main`,
+   or the owner's stated goal for new behavior. Identify constraints,
+   assumptions, permitted outcomes and a concrete forbidden outcome. Keep
+   design alternatives and their tradeoffs distinct from accepted behavior.
+2. **Specify and check the property.** Write or reuse a small specification:
+   for example, an input/output relation, an invariant over transitions or a
+   refinement mapping. Choose the [method](#formal-modeling-and-implementation-alignment)
+   by property. Challenge it with the forbidden outcome before relying on it.
+3. **Connect it to implementation.** Identify what an observer can see, then
+   implement or replace the behavior. Compare actual results or traces with
+   the specification. Distinguish a counterexample from a missing observation.
+   If a formal check is impractical, explain the gap, substitute evidence and
+   remaining uncertainty; this does not waive an existing obligation.
+4. **Review two things separately.** One PR may change both the implementation
+   and the standard. Separate the candidate's results and limits from proposed
+   changes to commitments or verification obligations. Adding a regression
+   case can satisfy an existing obligation without changing it. Show the old
+   and proposed guarantees, including what a removed check could catch.
+   Compare against accepted `main` independently of candidate-controlled
+   checks. Changes to the standard need
+   [independent review](../governance/record-system.md#independent-review-applicability)
+   and explicit owner disposition. Passing checks cannot approve such a change.
+
+Feed a failure back to the owning requirement, model, observer or implementation
+according to its cause. Preserve a distinguishing case where it can prevent
+recurrence. Use existing project records for durable decisions and the PR for
+run results; this workflow requires neither a new record family nor a new CI
+gate. The [engineering harness](../../src/private/app/engineering-harness/README.md)
+provides local entry points for the three pilot journeys.
+
 ### Explicit Assumptions and Dependency Responsibilities
 
 Base each design on accepted requirements, concrete user scenarios and documented
@@ -182,8 +219,9 @@ and [test design and evidence selection][testing-source]. Monorepo adaptations
 replace authentication-specific dependencies, scenarios and outcome examples
 with each project's accepted counterparts; they do not import the source
 product's scope, threat model or release gates. The
+[default workflow](#default-workflow-for-behavior-changes) and
 [formal modeling and implementation alignment](#formal-modeling-and-implementation-alignment)
-subsection is a repository-authored addition. The source
+subsections are repository-authored additions. The source
 [copyright and MIT notice](../governance/reference-license.txt) is retained.
 
 [design-source]: https://github.com/hcoona/microsoft-authentication-cli/blob/f2e36bbccbda134ed8aa21f783cd76a9cdbeaf64/docs/architecture/overview.md#design-principles
