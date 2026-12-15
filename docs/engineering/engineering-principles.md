@@ -74,6 +74,12 @@ guarantees together satisfy the property. Map concrete states and events
 back to the specification: which event establishes the result, which steps
 leave it unchanged, and what can a caller observe if work stops partway?
 
+For a replacement, trace how callers reach the model's initial state. An
+[Options subscriber](../../src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/README.md#before-the-first-reload)
+may fail to bind or recompile. Even if both succeed, registration can
+sample the wrong value. If callers are meant to work unchanged, exercise
+that path separately from any migration.
+
 If two executions look the same to a check, distinguish two questions:
 
 - **Which differences belong in the specification?** The

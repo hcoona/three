@@ -26,7 +26,7 @@ For `(Endpoint, TimeoutSeconds)`, use `A = ("A", 30)` in both runs.
 Use `B = ("B", 30)` in one run and `B = ("A", 60)` in the other.
 Comparing only endpoints would miss the second change even on a single `B2`.
 
-1. Start each history at `A` on object 1. Subscribe once with
+1. Start the subscribed name at `A` on object 1. Subscribe once with
    `OnChangeDedup(listener)` for `default` (`Options.DefaultName`) or
    `OnChangeDedup("Secondary", listener)`. Use two objects per history.
    `B2` sets object 2 to `B` and sends it for the subscribed name. A prefix
@@ -56,3 +56,28 @@ Discard the temporary directory after comparison.
 This assumes synchronous, non-overlapping sends and callbacks. It says
 nothing about stock monitor instance reuse, later reads of retained objects,
 file-write order, eventual delivery or equality for arbitrary option graphs.
+
+## Before the first reload
+
+The model starts **after registration**. To check a replacement, keep a
+subscriber built against the baseline with a call such as
+`monitor.OnChangeDedup(name: "Secondary", listener: record)`.
+
+- Run that binary with only the library swapped. Replacing the named overload
+  with one that adds an optional parameter can cause `MissingMethodException`
+  even when the source still compiles.
+- Rebuild the same source against the replacement. Renaming `name` breaks
+  `name:` even though the old binary and a positional call still work.
+
+Compare callbacks for each path that runs. A binding or compilation failure
+is evidence about that caller, not a history with zero callbacks.
+
+Does registration establish the initial sample in [NotificationHistory](NotificationHistory.tla)?
+Have the controlled monitor return `A1` for `Get("Secondary")`. Start the
+default (`CurrentValue`) at `A2`, then repeat with `B2`. Keep the sends
+and expected rows unchanged.
+
+For a `Secondary` subscriber, a single `A2` should give no call and a single
+`B2` should give `(1, Secondary, B)`. Sampling the default by mistake is
+invisible when both names start at `A`. When the default starts at `B`,
+the same mistake produces a spurious call for `A2` and misses `B2`.
