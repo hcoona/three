@@ -38,10 +38,10 @@ Copilot home. See the
 [VS Code 1.146 release notes](https://code.visualstudio.com/updates/v1_146/#_copilot-harness-and-deprecation-of-the-local-harness)
 and [VS Code hook locations](https://code.visualstudio.com/docs/agent-customization/hooks#_choose-a-hook-source).
 
-The managed VS Code installer writes a separate hook file and sets
-`chat.hookFilesLocations`. Combining that source behavior with upstream's
-discovery rules places that hook in the Local harness. The inputs
-analyzed below belong to that implementation and its historical observations.
+Notifier 1.0.0 wrote a separate hook file and set `chat.hookFilesLocations`.
+Combining that source behavior with upstream's discovery rules places that
+hook in the Local harness. The implementation notes below describe the
+historical Local integration, [retired by Notifier](harness-observations.md#local-retirement-plan).
 The default Copilot harness uses the [shared user extension](harness-observations.md#agent-host-comparison).
 In particular, the Local `tool_use_id` and prompt handoff assumptions below
 do not carry over to Copilot command hooks.
@@ -83,8 +83,8 @@ in [`h-001-original-requirement-brief.md`](./h-001-original-requirement-brief.md
 
 ### Repository context reviewed (non-normative)
 
-- [`../Commands/HookCommandService.cs`](../Commands/HookCommandService.cs)
-- [`../State/WorkspaceStateStore.cs`](../State/WorkspaceStateStore.cs)
+- [1.0.0 HookCommandService.cs](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/Commands/HookCommandService.cs)
+- [1.0.0 WorkspaceStateStore.cs](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/State/WorkspaceStateStore.cs)
 
 ## Documented Common Local Hook Input Fields
 
@@ -98,7 +98,7 @@ The VS Code hooks documentation states that **every hook receives a JSON object 
 | `hook_event_name` | Current hook event name             | Distinguishes `SessionStart`, `PreToolUse`, `Stop`, and others  |
 | `transcript_path` | Path to the session transcript JSON | Potentially useful for traceability and turn/session inspection |
 
-### Current project implementation note
+### Local implementation note
 
 The current official documentation and the observed runtime recorded in
 [`h-005-human-verification-2026-03-14-hook-input-field-names.md`](./h-005-human-verification-2026-03-14-hook-input-field-names.md):

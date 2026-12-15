@@ -74,7 +74,10 @@ rather than primary business behavior.
 
 ## Confirmed Product Decisions (2026-03-13 to 2026-03-14)
 
-These decisions were explicitly confirmed after the initial research pass and should be treated as current design inputs.
+These decisions were confirmed after the initial research pass.
+[H-010](h-010-human-confirmation-2026-12-15-local-retirement.md) supersedes
+the Local registration, command-hook and summary assumptions below. They
+explain the 1.0.0 installation, not the [current Copilot contract](functional-requirements.md#fr-032-shared-copilot-extension).
 See [current VS Code compatibility](vscode-hook-inputs-research.md#current-vs-code-compatibility)
 for the later upstream change to the editor's default harness and hook discovery.
 

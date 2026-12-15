@@ -21,9 +21,9 @@ See the [current functional requirements](../../../../public/app/coding-agent-no
 
 ## FR-009: Retired - current authority: [FR-009][fr-009]
 
-## FR-010: Retired - current authority: [FR-010][fr-010]
+## FR-010: Retired - current authority: [FR-009][fr-009]
 
-## FR-011: Retired - current authority: [FR-011][fr-011]
+## FR-011: Retired - current authority: [FR-032][fr-032]
 
 ## FR-012: Retired - current authority: [FR-012][fr-012]
 
@@ -74,8 +74,7 @@ See the [current functional requirements](../../../../public/app/coding-agent-no
 [fr-007]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-007-summary-handoff-minimum-capability
 [fr-008]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-008-summary-handoff-behavior
 [fr-009]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-009-default-non-blocking-summary-fallback
-[fr-010]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-010-no-default-stop-blocking
-[fr-011]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-011-assigned-summary-handoff-contract
+[fr-032]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-032-shared-copilot-extension
 [fr-012]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-012-summary-language-preference
 [fr-013]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-013-root-completion-detection
 [fr-014]: ../../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-014-stop-event-interpretation

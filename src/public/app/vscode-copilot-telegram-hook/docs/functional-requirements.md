@@ -22,9 +22,9 @@ These requirement identifiers moved to Coding Agent Notifier.
 
 ### FR-009: Retired - current authority: [FR-009](../../coding-agent-notifier/docs/functional-requirements.md#fr-009-default-non-blocking-summary-fallback)
 
-### FR-010: Retired - current authority: [FR-010](../../coding-agent-notifier/docs/functional-requirements.md#fr-010-no-default-stop-blocking)
+### FR-010: Retired - current authority: [FR-009](../../coding-agent-notifier/docs/functional-requirements.md#fr-009-default-non-blocking-summary-fallback)
 
-### FR-011: Retired - current authority: [FR-011](../../coding-agent-notifier/docs/functional-requirements.md#fr-011-assigned-summary-handoff-contract)
+### FR-011: Retired - current authority: [FR-032](../../coding-agent-notifier/docs/functional-requirements.md#fr-032-shared-copilot-extension)
 
 ### FR-012: Retired - current authority: [FR-012](../../coding-agent-notifier/docs/functional-requirements.md#fr-012-summary-language-preference)
 

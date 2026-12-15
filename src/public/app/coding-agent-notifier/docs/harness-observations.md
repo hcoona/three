@@ -18,9 +18,10 @@ adds isolated runtime evidence from 2026-12-12. See [current setup](../README.md
 | VS Code Copilot command hook     | [GitHub][hooks] describes `agentStop` at turn end. Its input identifies the session and stopping attempt context. A prior continuation flag cannot predict another hook's decision. `sessionEnd` has a different lifetime. | Native `preToolUse` supplies `toolName` and `toolArgs`. The compatible `PreToolUse` form can report `AskUserQuestion`. Neither documented input lists a tool invocation ID. Nested calls have agent identity fields. | No documented link from a stop to final idle, or from a command hook to the extension's request ID. Verify the actual tool and question shape, including elicitation.                           |
 | Codex CLI, comparison only       | [External notifications][notify] document `agent-turn-complete` with thread and turn IDs. A [`Stop` hook][codex-hooks] has a turn ID and optional last message and can request continuation.                               | Tool hooks include invocation IDs. `PermissionRequest` concerns approval.                                                                                                                                            | The notification command documents only turn completion. These sources do not establish root-only delivery, queue drain or an equivalent unresolved question lifecycle.                         |
 
-The CLI's cancellation window and the Local requirement to alert on a root
-question are distinct policies. [FR-031](functional-requirements.md#fr-031-root-user-input-attention)
-also suppresses repeated delivery after acceptance. A single event named
+The extension's cancellation window and the former Local requirement to
+alert immediately on a root question are distinct policies.
+[FR-031](functional-requirements.md#fr-031-root-user-input-attention)
+now follows the extension's pending-request identity. A single event named
 “attention” would lose the distinction between a request being made, still
 pending, answered or cancelled.
 
@@ -74,8 +75,8 @@ decision. See [command hook behavior][hooks].
 
 ## Consequences for the existing installation
 
-The [Local handler](../Commands/HookCommandService.cs) expects `ask_user`
-and a nonempty `tool_use_id`. Its stop fallback key hashes the timestamp.
+The [1.0.0 Local handler](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/Commands/HookCommandService.cs)
+expected `ask_user` and a nonempty `tool_use_id`. Its stop fallback key hashed the timestamp.
 The [CLI extension](../CopilotCliExtensionManager.cs) builds completion keys
 from session, activity generation and root activity. No inspected contract
 makes these keys interchangeable. Even with identical question text, two
@@ -87,8 +88,8 @@ common identity, including across resume. A time window cannot establish
 either fact. An unsupported observation remains a gap, even if the host can
 load an integration.
 
-The [installer](../Commands/UserCommandService.cs) checks Local settings
-before installing the CLI extension and removes legacy CLI hook entries.
+The [installer](../Commands/UserCommandService.cs) removes legacy CLI
+and Local commands before replacing the worker they used to call.
 Uninstall removes the extension before planning Local deregistration.
 Those steps create partial states worth modeling independently of notification
 delivery. The [Local deprecation announcement][retirement] schedules removal
@@ -187,24 +188,19 @@ as described in the [delivery model](models/README.md#delivery-and-recovery).
 
 ## Local retirement plan
 
-1. **During coexistence**, keep one shared extension and the project-owned
-   Local registration. Reinstall in place. Preserve user hook entries,
-   extension preferences, other products and the Telegram destination.
-   A Local registration cannot establish Copilot activation.
-2. **Before retirement**, confirm the release and affected builds in the
-   published VS Code release notes. The February 2027 announcement is a
-   schedule. Recheck the replacement on those builds, including extension
-   enablement and user approval on the executing host. Track this remaining
-   milestone in [#2186](https://github.com/hcoona/three/issues/2186).
-3. **At retirement**, stop adding Local entries only for the affected
-   compatibility scope. Plan removal of the exact owned hook path in every
-   applicable or previously configured settings file. Preserve unrelated
-   changes. Replan on a stale snapshot and retain referenced artifacts
-   through partial failure. Keep the shared worker, extension and credentials
-   on upgrade. Remove them only as requested by a full uninstall. The
-   [installation model](models/README.md#installation-and-local-retirement)
-   and [upgrade and uninstall tests][install-tests] cover the failure
-   boundary. Automatic Local retirement is not active in this version.
+[H-010](h-010-human-confirmation-2026-12-15-local-retirement.md) ends
+support in Notifier independently of the editor's timetable. It does not
+establish that VS Code has removed Local. Users who cannot enable the
+extension lose Local notifications if they upgrade. Keeping a second runtime
+for them would also keep a separate event, summary and recovery protocol.
+Existing users need [a way to upgrade](../README.md#migrating-from-local),
+not two integrations during the switch.
+
+The [installation model](models/README.md#installation-and-local-retirement)
+and [upgrade and uninstall tests][install-tests] cover the distinction
+between a permitted interruption and a dangling reference. The temporary
+cleanup path remains necessary for users upgrading directly from 1.0.0;
+[#2474](https://github.com/hcoona/three/issues/2474) tracks its retirement.
 
 [home]: https://github.com/microsoft/vscode/blob/c1c08d4bc39acf595a956a93846b9cd257d466af/src/vs/platform/environment/common/copilotHome.ts#L18-L21
 [runtime]: https://github.com/microsoft/vscode/blob/c1c08d4bc39acf595a956a93846b9cd257d466af/src/vs/platform/agentHost/node/copilot/copilotAgent.ts#L5660-L5674

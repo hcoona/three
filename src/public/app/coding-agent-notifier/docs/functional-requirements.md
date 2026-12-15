@@ -11,8 +11,9 @@
     - [`h-007-human-confirmation-2026-03-14-same-host-vscode-settings-targets.md`](./h-007-human-confirmation-2026-03-14-same-host-vscode-settings-targets.md)
     - [`h-008-human-confirmation-2026-03-16-stop-blocking-summary-flow.md`](./h-008-human-confirmation-2026-03-16-stop-blocking-summary-flow.md)
     - [`h-009-human-confirmation-2026-07-25-root-lifecycle-notifications.md`](./h-009-human-confirmation-2026-07-25-root-lifecycle-notifications.md)
-        - [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md)
-        - [`vscode-hook-inputs-research.md`](./vscode-hook-inputs-research.md)
+    - [H-010: Local retirement](h-010-human-confirmation-2026-12-15-local-retirement.md)
+    - [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md)
+    - [`vscode-hook-inputs-research.md`](./vscode-hook-inputs-research.md)
 - Purpose: translate the human-authored source inputs and supporting research
   into product-facing functional requirements.
 
@@ -22,63 +23,60 @@ and Telegram integration of Coding Agent Notifier.
 Non-functional requirements and implementation constraints are intentionally excluded from this document and are tracked separately in [`nonfunctional-and-constraints-research.md`](./nonfunctional-and-constraints-research.md).
 
 Unless explicitly stated otherwise, this document does not standardize any
-particular script structure, storage mechanism, or internal field name. The
-per-turn `summary.json` handoff path and fields described below are part of the
-supported notification contract.
+particular script structure, storage mechanism, or internal field name.
 
 ## Terms
 
 - **Chat turn**: one user request and Copilot response cycle that ends when Copilot attempts to stop for the current turn.
-- **Session**: a VS Code GitHub Copilot chat session, which may contain multiple chat turns.
+- **Session**: a Copilot session in VS Code or the CLI, which may contain multiple chat turns.
 - **Root session**: the user-facing agent session that coordinates the current
   task and waits for the user's next instruction.
 - **Subagent session**: a nested, background, reviewer, or other tool-call agent
   session whose completion is consumed by the root session.
-- **Workspace**: the current working folder used by VS Code when running hooks.
+- **Workspace**: the working directory associated with a Copilot session.
 - **Correlation context**: the data used to associate summary generation and Telegram delivery with the correct Copilot session and workspace.
 - **Tracked result**: the completed turn result that the solution correlates across summary generation and Telegram delivery.
-- **Summary record**: summary content prepared for a tracked result before
-  notification delivery. For the assigned per-turn handoff, this is the
-  `summary.json` file named by the Notification Assignment.
+- **Summary record**: the current result's summary as passed to the delivery worker.
 
 ## Functional Scope
 
-The solution shall provide a formally supported user-level capability for VS
-Code GitHub Copilot that sends Telegram notifications to one configured
+The solution shall provide a user-level capability for VS Code Copilot
+and standalone GitHub Copilot CLI that sends Telegram notifications to one configured
 Telegram destination when the root agent finishes its current work and waits
 for further user instructions, or when the root agent requests user input
 through `ask_user`. Subagent lifecycle events shall not notify the user.
 
-The default Copilot harness and standalone Copilot CLI share the
-[user extension](harness-observations.md#agent-host-comparison). The legacy
-[Local harness](vscode-hook-inputs-research.md#current-vs-code-compatibility)
-uses command hooks. Requirements about hook invocations, `Stop` and the
-Notification Assignment apply to Local. The extension uses root lifecycle
-events and the current root reply or task summary. It does not require
-a Local summary file.
+Both use the [same user extension](harness-observations.md#agent-host-comparison).
+VS Code Local is a migration source only. The `hook` commands, Notification
+Assignment and workspace `summary.json` protocol are no longer supported.
 
 ## Functional Requirements
 
 ### FR-001 User-level availability
 
-The solution shall provide a user-level installation flow that makes the notification capability available across the user's VS Code workspaces.
+The user-level installation shall serve Copilot sessions on the executing
+host across workspaces, subject to the extension being enabled and approved.
 
 ### FR-002 User-level artifact and delivery configuration installation
 
-The installation flow shall install or configure all user-level artifacts and delivery inputs required for:
+Install the worker and shared extension and configure the Telegram destination.
+Neither a fresh install nor a repeat install shall add Local hooks or
+registrations. Health and diagnostics shall not require Local configuration.
 
-1. user extension and Local hook execution, and
-2. Telegram notification delivery.
+On upgrade from 1.0.0, remove Notifier's Local commands and their dedicated
+registrations on the same host, including home-relative and legacy absolute
+paths in the selected desktop and Server settings. Keep other settings and
+hooks, including the registration of a file still serving other hooks. Do
+not require full uninstall or continuous service. Retain stored credentials
+unless the user chooses to replace them. Keep queued Copilot events.
 
-This includes the Telegram bot token and target chat identifier required for notification authentication and routing.
-
-For the supported same-host runtime styles, the installation flow shall also
-register the managed user-level hook file in each VS Code settings target
-required for user-level hook discovery on that host. For the current product
-direction, this includes the host-local desktop VS Code settings target and the
-VS Code Server Machine settings target on Linux hosts that may be used for the
-same user's desktop and server-backed VS Code sessions, even when the server
-settings file is not already present.
+If cleanup cannot finish, report failure and allow retry from the remaining
+files. Do not overwrite a detected intervening edit, delete a referenced
+hook file or replace the worker while a managed Local command still needs it.
+Full uninstall removes the managed extension, worker and queued events;
+only an explicit request removes credentials. See the
+[operator procedure](../README.md#migrating-from-local) and
+[installation model](models/README.md#installation-and-local-retirement).
 
 ### FR-003 Correlation capability
 
@@ -86,7 +84,8 @@ The solution shall maintain enough correlation context to associate each summary
 
 ### FR-004 Correlation context persistence
 
-The correlation context required for summary generation and Telegram delivery shall remain available across the hook invocations that participate in that flow.
+The correlation context shall remain available from event capture through
+worker delivery, including a retry of a queued event.
 
 ### FR-005 Correlation data contents
 
@@ -111,33 +110,17 @@ The summary handoff for a tracked result shall support, at minimum:
 
 ### FR-008 Summary handoff behavior
 
-The solution shall provide a way for Copilot to update the summary content before it finishes work for the current chat turn.
+Use the latest applicable root reply or task summary before completion,
+not an earlier turn's response.
 
 ### FR-009 Default non-blocking summary fallback
 
-When the current tracked result's summary record is missing or invalid at
-`Stop`, the default behavior shall not block stopping. If the missing or invalid
-record represents a pending handoff that may still satisfy the same `Stop`, the
-solution may defer notification without sending a fallback indefinitely while it
-remains unresolved. Otherwise, the solution shall send a degraded fallback
-notification that explicitly indicates the summary is missing or unusable.
-Strict/debug summary-recovery modes, if introduced later, are outside the
-default functional scope.
+Missing or unusable summary content shall neither block Copilot nor
+prevent an otherwise eligible completion notification. See FR-015.
 
-### FR-010 No default Stop blocking
+### FR-010: Retired - current authority: FR-009
 
-The default `Stop` hook behavior shall not return a blocking decision for
-missing or invalid summary content. Bounded blocking recovery is superseded for
-the default notification flow and remains out of scope unless a future
-strict/debug mode explicitly opts into it.
-
-### FR-011 Assigned summary handoff contract
-
-Notification delivery shall validate the assigned per-turn `summary.json` path
-from the Notification Assignment. A completed delivery summary requires matching
-`session_id`, `notification_turn_id`, and `notification_nonce`, a valid
-UTC `updated_at` timestamp, and a non-empty human-readable `summary`. Pending and
-degraded handling shall follow the Stop fallback rules in FR-009 and FR-015.
+### FR-011: Retired - current authority: FR-032
 
 ### FR-012 Summary language preference
 
@@ -145,21 +128,18 @@ The solution shall treat Chinese as the preferred notification-summary language 
 
 ### FR-013 Root completion detection
 
-When the root Copilot session reaches a `Stop` event after completing its current
-work, the solution shall attempt Telegram completion notification delivery.
+When the root session finishes its current work and waits for the user,
+the solution shall attempt Telegram completion delivery as defined in FR-032.
 
 ### FR-014 Stop-event interpretation
 
-For this solution, the completion trigger shall correspond to the point where
-the root agent attempts to stop and wait for the user's next instruction. A
-subagent attempting to stop is not a user notification trigger.
+A stopping attempt alone does not establish completion. Use root idle, not
+a subagent stop or an intermediate boundary with work still pending.
 
 ### FR-015 Missing-summary fallback
 
-If the current root `Stop` event does not have usable summary content and no pending
-handoff can still satisfy that `Stop`, the solution shall still send a
-notification and shall explicitly indicate that the summary is missing. Pending
-handoffs may defer notification without fallback while unresolved.
+If no usable summary is available at completion, explicitly indicate that
+the final reply was not captured.
 
 ### FR-016 Telegram delivery target
 
@@ -215,8 +195,8 @@ completion or `ask_user` tool call shall be durable and best-effort.
 
 ### FR-023 Delivery opportunity for later turns
 
-Each new root `Stop` event shall create a new delivery opportunity, including
-later root turns in the same session. Subagent `Stop` events shall not.
+Each distinct root completion shall create a new delivery opportunity,
+including later turns in the same session. Subagent events shall not.
 
 ### FR-024 Workspace isolation
 
@@ -242,13 +222,8 @@ The summary handoff mechanism shall make the latest known summary unambiguous wh
 
 ### FR-029 Persistent coordination state
 
-The solution shall preserve sufficient persistent correlation and coordination state across hook invocations so that:
-
-1. correlation,
-2. summary generation, and
-3. Telegram delivery
-
-can coordinate without requiring in-memory state to survive across hook invocations.
+Queued events shall contain enough context for a worker to attempt delivery
+without the originating session remaining in memory.
 
 ### FR-030 Subagent notification suppression
 
@@ -259,10 +234,9 @@ send Telegram messages.
 
 ### FR-031 Root user-input attention
 
-When a root session invokes the `ask_user` tool, the solution shall send an
-attention notification containing the user-facing question. Repeated hook
-delivery for the same tool invocation shall not send another notification after
-any Telegram message for that invocation has already been accepted.
+For an unresolved root `ask_user` request, send an attention notification
+containing the user-facing question. Apply the cancellation and request
+identity rules in FR-032.
 
 ### FR-032 Shared Copilot extension
 
@@ -279,24 +253,3 @@ unresolved root elicitation shall carry the question. A resolution before
 dispatch may cancel it. Repeating a pending request with the same identity
 shall not create a second notification. Distinct requests may have the
 same text. Recovery after an ambiguous send remains best effort.
-
-## Required Summary Semantics
-
-For Local, the Notification Assignment shall provide Copilot an exact assigned per-turn
-`summary.json` path for the current tracked result. Copilot shall write only
-that assigned path. A completed summary handoff is valid only when it contains:
-
-- `session_id` matching the assigned session,
-- `notification_turn_id` matching the assigned turn,
-- `notification_nonce` matching the assigned nonce,
-- `updated_at` as a valid UTC timestamp, and
-- a non-empty human-readable `summary`, with Chinese preferred on a best-effort
-  basis.
-
-A handoff whose assigned summary is missing, unreadable, invalid JSON, JSON
-`null`, or an exact pending summary for the same `Stop` is pending and may defer
-notification without degraded fallback while unresolved. Non-pending invalid or
-unusable handoffs may produce a degraded fallback only when no pending handoff
-can satisfy the `Stop`. Any additional changed-file lists, outcome labels, or
-next-step lists are implementation-defined rather than part of the product
-contract.
