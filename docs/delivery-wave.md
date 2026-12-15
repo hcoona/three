@@ -75,16 +75,21 @@ for when a grant is needed and how it ends.
   [training](../src/private/app/sheet-music-omr/docs/training-protocol.md)
   protocols. Require their independent review and acceptance on `main` before
   running this extension. Implement offline paired rendering, augmentation,
-  label visibility checks and matched development comparisons.
-- **Permitted effects:** after per-item rights and work exclusion checks,
-  use read-only staged W6 permissive sources and locally held public-domain
-  Mutopia editions. Limit locally held IMSLP scans to aggregate appearance
-  statistics. Treat notation as data only. Use installed, isolated MuseScore
-  and Verovio for new batches in fresh private run directories. Limit training
-  and evaluation to the W9 local workstation, cached Qwen3.5-2B, synthetic
-  data and fold-isolated, read-only `TRAIN_DEV` under W9 safeguards. Stop on
-  uncertain provenance, isolation failure or split leakage.
-- **Exclusions and closure:** no `TEST` access, acquisition, installation,
+  label visibility checks and matched development comparisons. Permit a
+  separate fresh intake and repartition of the staged PDMX archive under
+  independently reviewed protocols accepted on `main` before that run.
+- **Permitted effects:** for fresh intake only, allow an isolated exclusion
+  check against the pinned exclusion manifest and non-notation work
+  identities from the existing local batch status, read-only. Require
+  per-item rights and exclusion checks before using fresh PDMX, staged W6
+  permissive sources or local public-domain Mutopia editions. Limit local
+  IMSLP scans to aggregate appearance statistics. Treat notation as data
+  only. Use installed, isolated MuseScore and Verovio in fresh private run
+  directories. Limit training and evaluation to the W9 local workstation,
+  cached Qwen3.5-2B, synthetic data and fold-isolated, read-only `TRAIN_DEV`.
+  Stop on uncertain provenance, isolation failure or split leakage.
+- **Exclusions and closure:** no other `TEST` access (including scores,
+  images, predictions or evaluation), acquisition, installation,
   paid or cloud work, uploads, publication of scores or weights, private
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
