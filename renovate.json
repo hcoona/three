@@ -191,6 +191,8 @@
       "matchManagers": ["custom.regex"],
       "matchFileNames": ["src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1"],
       "matchDepNames": ["svgedit"],
+      "commitMessageTopic": "Dependency SVG-Edit",
+      "commitMessageExtra": "to Version {{#if isMajor}}{{newMajor}}{{else}}{{newVersion}}{{/if}}",
       "automerge": false,
       "postUpgradeTasks": {
         "commands": [

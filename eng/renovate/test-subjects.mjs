@@ -14,7 +14,16 @@ const { generateBranchConfig } = await import(new URL('./workers/repository/upda
 const repositoryConfig = JSON.parse(await readFile('renovate.json', 'utf8'));
 const defaults = mergeChildConfig(getConfig(), repositoryConfig);
 
-async function upgrade({ depName, packageName = depName, manager, packageFile, datasource, newMajor, newVersion }) {
+async function upgrade({
+  depName,
+  packageName = depName,
+  manager,
+  packageFile,
+  datasource,
+  newMajor,
+  newVersion,
+  updateType = 'major',
+}) {
   let result = {
     ...defaults,
     depName,
@@ -22,8 +31,9 @@ async function upgrade({ depName, packageName = depName, manager, packageFile, d
     manager,
     packageFile,
     datasource,
-    updateType: 'major',
-    isMajor: true,
+    updateType,
+    isMajor: updateType === 'major',
+    isSingleVersion: true,
     newMajor,
     newVersion,
     newValue: newVersion,
@@ -32,7 +42,7 @@ async function upgrade({ depName, packageName = depName, manager, packageFile, d
     semanticCommitScope: 'deps',
   };
   result = await applyPackageRules(result, 'datasource-merge');
-  result = mergeChildConfig(result, result.major);
+  result = mergeChildConfig(result, result[updateType]);
   return await applyPackageRules(result, 'update-type-merge');
 }
 
@@ -79,6 +89,23 @@ test('long Go module major title and commit', async () => {
       }),
     ],
     'chore(deps): Update Dependency Editorconfig Checker to Version 4',
+  );
+});
+
+test('SVG-Edit minor title and commit', async () => {
+  checkSubjects(
+    [
+      await upgrade({
+        depName: 'svgedit',
+        manager: 'custom.regex',
+        packageFile: 'src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/Update-LocalSvgEditor.ps1',
+        datasource: 'npm',
+        newMajor: 7,
+        newVersion: '7.5.0',
+        updateType: 'minor',
+      }),
+    ],
+    'chore(deps): Update Dependency SVG-Edit to Version 7.5.0',
   );
 });
 
