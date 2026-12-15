@@ -6,20 +6,9 @@ namespace Hcoona.CodingAgentNotifier;
 
 internal static class AppConstants
 {
-    public const int SchemaVersion = 1;
-
     public const string CopilotDirectoryName = ".copilot";
     public const string NotificationsDirectoryName = "notifications";
     public const string SessionsDirectoryName = "sessions";
-    public const string PromptsDirectoryName = "prompts";
-    public const string TurnsDirectoryName = "turns";
-    public const string StopsDirectoryName = "stops";
-    public const string NotificationsRecordsDirectoryName = "notifications";
-    public const string ClaimsDirectoryName = "claims";
-    public const string SessionFileName = "session.json";
-    public const string CurrentFileName = "current.json";
-    public const string TurnFileName = "turn.json";
-    public const string SummaryFileName = "summary.json";
     public const string SessionLogFileName = "hook.log";
     public const string UserCommandLogFileName = "user-command.log";
     public const string ManagedHookFileName = "coding-agent-notifier.hooks.json";
@@ -46,9 +35,6 @@ internal static class AppConstants
     public const string TelegramChatIdSecretName = "telegram-chat-id";
 
     public const int MaxTelegramHtmlMessageLength = 3900;
-    public const int SummaryReadRetryCount = 3;
-    public const int SummaryReadRetryDelayMilliseconds = 50;
-    public const int TurnDeliveryClaimStaleAfterMinutes = 5;
 }
 
 internal static class AppPaths
@@ -382,11 +368,6 @@ internal static class AppPaths
             AppConstants.NotificationsDirectoryName,
             AppConstants.SessionsDirectoryName);
 
-    public static string GetWorkspaceLogPath(string workspacePath)
-        => Path.Combine(
-            GetWorkspaceCopilotDirectory(Path.GetFullPath(workspacePath)),
-            AppConstants.SessionLogFileName);
-
     public static string GetSessionDirectoryName(string sessionId)
     {
         if (string.IsNullOrWhiteSpace(sessionId))
@@ -429,117 +410,6 @@ internal static class AppPaths
             GetWorkspaceSessionsDirectory(workspacePath),
             GetSessionDirectoryName(sessionId));
 
-    public static string GetSessionStatePath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.SessionFileName);
-
-    public static string GetCurrentStatePath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.CurrentFileName);
-
-    public static string GetPromptObservationPath(
-        string workspacePath,
-        string sessionId,
-        string promptObservationId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.PromptsDirectoryName,
-            $"{promptObservationId}.json");
-
-    public static string GetTurnsDirectoryPath(string workspacePath, string sessionId)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.TurnsDirectoryName);
-
-    public static string GetTurnDirectoryPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(GetTurnsDirectoryPath(workspacePath, sessionId), notificationTurnId);
-
-    public static string GetTurnStatePath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.TurnFileName);
-
-    public static string GetSummaryStatePath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.SummaryFileName);
-
-    public static string GetStopObservationPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId,
-        string stopId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.StopsDirectoryName,
-            $"{stopId}.json");
-
-    public static string GetNotificationRecordPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId,
-        string notificationKey)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.NotificationsRecordsDirectoryName,
-            $"{notificationKey}.json");
-
-    public static string GetSessionNotificationRecordPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.NotificationsRecordsDirectoryName,
-            $"{notificationKey}.json");
-
-    public static string GetSessionStopClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.ClaimsDirectoryName,
-            $"{notificationKey}.claim");
-
-    public static string GetSessionStopReclaimClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationKey)
-        => Path.Combine(
-            GetSessionDirectoryPath(workspacePath, sessionId),
-            AppConstants.ClaimsDirectoryName,
-            $"{notificationKey}.reclaim.claim");
-
-    public static string GetTurnDeliveryClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.ClaimsDirectoryName,
-            "delivery.claim");
-
-    public static string GetTurnDeliveryReclaimClaimPath(
-        string workspacePath,
-        string sessionId,
-        string notificationTurnId)
-        => Path.Combine(
-            GetTurnDirectoryPath(workspacePath, sessionId, notificationTurnId),
-            AppConstants.ClaimsDirectoryName,
-            "delivery.reclaim.claim");
-
     public static string GetSessionLogPath(string workspacePath, string sessionId)
         => Path.Combine(
             GetSessionDirectoryPath(Path.GetFullPath(workspacePath), sessionId),
@@ -555,43 +425,6 @@ internal static class AppPaths
         => Path.Combine(
             Path.GetFullPath(installRoot),
             AppConstants.UserCommandLogFileName);
-
-    public static string GetRelativeSessionStatePath(string sessionId)
-        => GetRelativeSessionFilePath(sessionId, AppConstants.SessionFileName);
-
-    public static string GetRelativeTurnStatePath(string sessionId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            "<notification_turn_id>",
-            AppConstants.TurnFileName);
-
-    public static string GetRelativeSummaryStatePath(string sessionId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            "<notification_turn_id>",
-            AppConstants.SummaryFileName);
-
-    public static string GetRelativeSummaryStatePath(string sessionId, string notificationTurnId)
-        => GetRelativeSessionFilePath(
-            sessionId,
-            AppConstants.TurnsDirectoryName,
-            notificationTurnId,
-            AppConstants.SummaryFileName);
-
-    private static string GetRelativeSessionFilePath(string sessionId, params string[] pathSegments)
-    {
-        return string.Join(
-            '/',
-            [
-                AppConstants.CopilotDirectoryName,
-                AppConstants.NotificationsDirectoryName,
-                AppConstants.SessionsDirectoryName,
-                GetSessionDirectoryName(sessionId),
-                .. pathSegments,
-            ]);
-    }
 
     public static string GetTelegramBotTokenSecretPath()
         => $"{AppConstants.SecretPrefix}/{AppConstants.TelegramBotTokenSecretName}";
