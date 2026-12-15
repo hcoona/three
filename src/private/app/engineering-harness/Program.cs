@@ -19,7 +19,8 @@ internal static class Program
         EngineeringHarness context <journey|path>
         EngineeringHarness impact <accepted-ref>
         EngineeringHarness verify <journey|path>
-        Journeys: recovery (LA-REQ-011), overflow, projection. Run from the repository root.
+        Journeys: recovery (LA-REQ-011), overflow, projection, notifier.
+        Run from the repository root.
         """;
 
     private static int Main(string[] args) =>
@@ -43,7 +44,7 @@ internal static class Program
                     var journey = Journeys.Resolve(selector);
                     if (journey is null)
                     {
-                        error.WriteLine("No pilot mapping for this selector.");
+                        error.WriteLine("No journey mapping for this selector.");
                         return 2;
                     }
 
@@ -81,29 +82,40 @@ internal static class Program
             }
         }
 
-        foreach (var check in journey.Checks)
+        DirectoryInfo? traces = null;
+        try
         {
-            if (check[^1] != Journeys.TraceDirectory)
+            foreach (var check in journey.Checks)
             {
-                RunCheck(check);
-                continue;
-            }
+                if (!check.Any(arg =>
+                    arg.Contains(Journeys.TraceDirectory, StringComparison.Ordinal)))
+                {
+                    RunCheck(check);
+                    continue;
+                }
 
-            if (!OperatingSystem.IsLinux())
-            {
-                throw new InvalidOperationException("Workspace replay requires Linux.");
-            }
+                if (journey.Id == "recovery" && !OperatingSystem.IsLinux())
+                {
+                    throw new InvalidOperationException("Workspace replay requires Linux.");
+                }
 
-            var traces = Directory.CreateTempSubdirectory("engineering-harness-");
-            try
-            {
-                RunCheck([.. check[..^1], traces.FullName]);
-                CheckReplayCases(root, traces.FullName);
+                traces ??= Directory.CreateTempSubdirectory("engineering-harness-");
+                if (check.Contains(NotifierTrace.Config))
+                {
+                    NotifierTrace.WriteConfig(traces.FullName);
+                }
+
+                RunCheck([.. check.Select(arg => arg.Replace(
+                    Journeys.TraceDirectory, traces.FullName, StringComparison.Ordinal))]);
+                if (journey.Id == "recovery")
+                {
+                    CheckReplayCases(root, traces.FullName);
+                }
             }
-            finally
-            {
-                traces.Delete(recursive: true);
-            }
+        }
+        finally
+        {
+            traces?.Delete(recursive: true);
         }
 
         void RunCheck(string[] command)

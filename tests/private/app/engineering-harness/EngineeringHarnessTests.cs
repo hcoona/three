@@ -179,6 +179,100 @@ public sealed class EngineeringHarnessTests : IDisposable
     }
 
     [TestMethod]
+    public void VerifyNotifierReplaysOnlyCompleteInstallationTraces()
+    {
+        const string model = "src/public/app/coding-agent-notifier/docs/models/Installation";
+        const string test = "Hcoona.CodingAgentNotifier.Tests.UserCommandServiceTests." +
+            "LocalSwitchAndUninstallReplanAfterSettingsFailure";
+        const string results = "-p:ThreeTestResultsDirectory=";
+        const string trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+        string[] localFlags = ["\"binary\"", "\"hook\"", "\"extension\"", "\"desktop\""];
+        SupplyInputs("notifier");
+        var local = new
+        {
+            binary = true,
+            hook = true,
+            extension = true,
+            desktop = true,
+            server = false,
+            edit = false,
+        };
+        var switched = local with { server = true };
+        var removing = switched with { extension = false, desktop = false, edit = true };
+        var trace = new
+        {
+            BeforeSwitch = local,
+            SwitchFailed = local,
+            Switched = switched,
+            UninstallFailed = removing,
+            Uninstalled = removing with { binary = false, hook = false, server = false },
+        };
+
+        Check(null, 1);
+        Check(new
+        {
+            trace.BeforeSwitch,
+            trace.SwitchFailed,
+            trace.Switched,
+            trace.UninstallFailed,
+        }, 1);
+        Check(trace, 1, outcome: "Failed");
+        Check(trace, 1, testName: test + "Other");
+        Check(trace, 0, [.. localFlags, "\"server\""]);
+        Check(trace with { Switched = local }, 1, localFlags, replayExit: 12);
+
+        void Check(object? evidence, int expectedExit, string[]? switchedFlags = null,
+            int replayExit = 0, string outcome = "Passed", string testName = test)
+        {
+            var tools = new List<string>();
+            string? traces = null;
+            var result = Run(["verify", "notifier"], command =>
+            {
+                tools.Add(command[0]);
+                if (command[0] == "dotnet")
+                {
+                    Assert.Contains("-p:VSTestTestCaseFilter=FullyQualifiedName=" + test, command);
+                    traces = Assert.ContainsSingle(command.Where(arg =>
+                        arg.StartsWith(results, StringComparison.Ordinal)))[results.Length..];
+                    Assert.IsTrue(Path.IsPathFullyQualified(traces) && Directory.Exists(traces));
+                    if (evidence is null)
+                        return 0;
+
+                    var dir = Directory.CreateDirectory(Path.Combine(traces, "notifier"));
+                    var json = JsonSerializer.Serialize(evidence);
+                    File.WriteAllText(Path.Combine(dir.FullName, "result.trx"), $"""
+                        <TestRun xmlns="{trx}"><Results>
+                          <UnitTestResult testName="{testName}" outcome="{outcome}">
+                            <Output><StdOut>InstallationTrace {json}</StdOut></Output>
+                          </UnitTestResult>
+                        </Results></TestRun>
+                        """);
+                    return 0;
+                }
+
+                Assert.AreSequenceEqual(["python", "eng/scripts/tla.py", "tlc"], command.Take(3));
+                var config = traces is null ? model + ".cfg" : $"{traces}/InstallationReplay.cfg";
+                Assert.Contains(("-config", config), command.Zip(command.Skip(1)));
+                Assert.Contains(model + (traces is null ? ".tla" : "Replay.tla"), command);
+                if (traces is null)
+                    return 0;
+
+                Assert.IsNotNull(switchedFlags);
+                const string prefix = "CONSTANT Switched = {";
+                var line = Assert.ContainsSingle(File.ReadLines(config).Where(text =>
+                    text.StartsWith(prefix, StringComparison.Ordinal)));
+                Assert.EndsWith("}", line);
+                CollectionAssert.AreEquivalent(switchedFlags, line[prefix.Length..^1].Split(", "));
+                return replayExit;
+            });
+            Assert.AreEqual(expectedExit, result.Exit, result.Error);
+            Assert.AreSequenceEqual(switchedFlags is null
+                ? ["python", "dotnet"] : ["python", "dotnet", "python"], tools);
+            Assert.IsFalse(Directory.Exists(traces));
+        }
+    }
+
+    [TestMethod]
     public void VerifyRecoveryRequiresAllAdoptedCasesToPass()
     {
         SupplyInputs("recovery");

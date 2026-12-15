@@ -44,7 +44,7 @@ according to its cause. Preserve a distinguishing case where it can prevent
 recurrence. Use existing project records for durable decisions and the PR for
 run results; this workflow requires neither a new record family nor a new CI
 gate. The [engineering harness](../../src/private/app/engineering-harness/README.md)
-provides local entry points for the three pilot journeys.
+lists the journeys with local verification entry points.
 
 ### Explicit Assumptions and Dependency Responsibilities
 

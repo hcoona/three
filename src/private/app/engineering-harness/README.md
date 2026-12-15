@@ -2,7 +2,7 @@
 
 Use this private .NET application from the repository root to follow the
 [behavior-change workflow](../../../../docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes).
-It connects three questions to existing project records and native checks.
+It connects behavior questions to existing project records and native checks.
 It does not define product behavior, select CI work or qualify a candidate.
 
 ## Start with a behavior or a file
@@ -16,6 +16,7 @@ dotnet run --project "$app" -- context LA-REQ-011
 dotnet run --project "$app" -- context src/public/lib/CircularList/CircularList.cs
 dotnet run --project "$app" -- impact origin/main
 dotnet run --project "$app" -- verify projection
+dotnet run --project "$app" -- verify notifier
 ```
 
 `context` and `verify` accept a journey name, `LA-REQ-011` or an exact
@@ -29,6 +30,7 @@ the whole file is covered.
 | `recovery`   | [LiteAgensh recovery](../lite-agensh/docs/requirements.md#la-req-011-two-phase-cross-store-cas-and-emergent-peer-integration) after death on either side of the Git commit | Recovery writes the target again or settles against the wrong ancestry. The [Linux replay](../lite-agensh/docs/verification.md#workspace-trace-replay) must reject `replayed_update` but classify `missing_guard` as incomplete. One fast-forward proposal does not cover divergent merges. |
 | `overflow`   | [CircularList](../../../public/lib/CircularList/README.md#main-api) after adding 30 to a full `[10, 20]`                                                                   | The callback sees `[10, 20]` instead of `[20, 30]` before reentrant `Clear`. Compare the bounded ring model and the focused callback scenario, not just `Count` after return.                                                                                                               |
 | `projection` | [nbgv-python](../../../public/lib/nbgv-python/docs/design/version-3.md#a-projection-checks) on standalone SemVer2 strings                                                  | `1.2.3-1` becomes a post-release instead of being rejected. The opt-in pytest oracle compares Python observations with the default-profile model in TLC, not every producer, plugin or channel.                                                                                             |
+| `notifier`   | [Coding Agent Notifier](../../../public/app/coding-agent-notifier/README.md#migrating-from-local) switching from Local to Copilot or removing both integrations            | A failed switch loses the shared extension, or retry overwrites a user edit. The [installation replay](../../../public/app/coding-agent-notifier/docs/models/README.md#replaying-a-switch-and-full-removal) checks files, not live activation.                                              |
 
 ## Review impact independently
 
@@ -40,7 +42,7 @@ non-ignored untracked files and both ends of a move, it reports one of:
 - `review`: a mapped record, model, observation or control that could change
   what is promised or checked;
 - `implementation`: a mapped code path;
-- `unmapped`: no pilot mapping. Inspect it; absence of a match is not evidence
+- `unmapped`: no journey mapping. Inspect it; absence of a match is not evidence
   of no impact.
 
 The three groups partition the change events from `git diff --no-renames`
@@ -65,7 +67,10 @@ disposable directory for `{traces}` on Linux and checks the reported passing
 cases against the [adopted preset](../workflow-delivery/Repository/verification-presets/dotnet/lite-agensh-verification-v1.json).
 For retained traces use the project's [reproduction commands](../lite-agensh/docs/verification.md#reproduce).
 The projection test is selected explicitly so ordinary pytest does not require
-Java. No command dispatches a workflow or uses a live agent.
+Java. Notifier runs the installation model and one xUnit scenario. It uses a
+fresh `{traces}` directory for the private TRX and replay configuration.
+Incomplete observations stop verification before TLC compares the trace.
+No command dispatches a workflow or uses a live agent.
 
 Exit `0` means the requested lookup or comparison completed, or the selected
 local checks succeeded. Invalid usage or an unknown selector returns `2`.
