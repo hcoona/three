@@ -107,22 +107,3 @@ for when a grant is needed and how it ends.
   change. Retire on reviewed delivery of the replacement, migration guidance
   and implementation evidence with explicit owner disposition of contract
   changes, or owner stop.
-
-### Pilot advisory checks before engineering decisions
-
-- **Work carrier:** [#2465](https://github.com/hcoona/three/issues/2465).
-- **Accepted inputs and scope:** Apply the [behavior-change workflow](engineering/engineering-principles.md#default-workflow-for-behavior-changes)
-  in the [private harness](../src/private/app/engineering-harness/README.md)
-  and an opt-in Copilot CLI hook adapter. Surface missing, stale or contrary
-  evidence before asking the owner to choose a behavior or starting its
-  implementation. Keep clarification and authorization questions available.
-  Use [Options](https://github.com/hcoona/three/issues/1793) and the
-  [completed Notifier migration](https://github.com/hcoona/three/pull/2482)
-  as walkthroughs, not permission to change either product.
-- **Permitted effects:** Credential-free local and ordinary CI checks with
-  repository inputs, synthetic hook events and disposable state only.
-- **Exclusions and closure:** No live or paid sessions, private inputs,
-  user settings changes, default activation, blocking hooks, new CI gates
-  or publication. Retire on reviewed delivery of the advisory checks and
-  adapter with missed and spurious reminders and untested paths identified,
-  or owner stop. Evidence sufficiency and approval remain human judgments.
