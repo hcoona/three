@@ -53,13 +53,40 @@ remove an event from `review`.
 
 These are file hints, not semantic judgments. Inspect the actual diff against
 the reported commit, including embedded contracts in code and changes to the
-harness itself. Inspect untracked files separately. Use a trusted build of the
-harness for review when available, not just the candidate's routing.
+harness itself. Inspect untracked files separately.
 
-For example, **proposing** to allow notification before overwrite would relax
-the callback contract. Show that change separately from an `Add` edit and
-from removing the callback-time assertion. Even if the remaining checks pass,
-the old FIFO would now be observable. This example grants no such relaxation.
+### Compare behavior and checks (optional)
+
+Before reading the candidate's results, use `context` from a clean checkout
+of the pinned `main` commit. From the owning contract, identify a forbidden
+outcome and **when** it would be visible. Use that build for `impact <sha>`
+in the candidate checkout. A trusted executable alone does not pin the
+checks: `verify` runs against files in the current checkout.
+
+For trusted changes, run `verify` in a disposable copy of the pin first.
+Apply only the implementation change and run again. Then apply the proposed
+check changes and repeat. Hold the scenario inputs and implementation fixed
+across the two runs (for example, compare product DLL hashes). Inspect the
+first rejection and its cause, not just the exit code.
+
+1. **What did the implementation do?** [Notifier](../../../public/app/coding-agent-notifier/docs/functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation)
+   must not replace the worker while a Local hook still needs it. Suppose
+   the scenario stops checking worker identity at the Server write and
+   after failure. [Replay](../../../public/app/coding-agent-notifier/docs/models/README.md#replaying-the-upgrade)
+   still catches a replacement that persists. Restoring the worker before
+   returning failure can match all four snapshots but still violate the
+   accepted assertion **at the write**.
+2. **What can the checks still detect?** Run both sets on the same known
+   bad implementation, even for a checks-only change. For `overflow`, roll
+   back `[20, 30]` to `[10, 20]` when the subscriber throws. Checking only
+   the count misses what the FIFO assertion catches. Both pass on the
+   unchanged library; the [ring model](../../../public/lib/CircularList/docs/validation.md)
+   excludes subscriber exceptions.
+
+Report missing or incompatible observations as a gap, not a pass or a
+counterexample. Matching results on selected cases do not prove equivalence.
+**Allowing** notification before overwrite would change the contract, not
+just a check. Show such proposals separately for [owner disposition](../../../../docs/engineering/engineering-principles.md#default-workflow-for-behavior-changes).
 
 ## Run a local witness
 
@@ -77,6 +104,11 @@ the selected passing test, not arbitrary test output or a saved report.
 Missing observations stop replay as incomplete; a complete but conflicting
 snapshot must fail in TLC. Run the project's other scenarios and deliberate
 counterexamples separately. This does not start an editor or send a message.
+
+To inspect an assertion or trace after `verify` deletes its temporary files,
+rerun the `dotnet build` command from `context notifier` with `{traces}` set
+to a fresh directory and `TG_BOT_TOKEN` and `TG_CHAT_ID` unset. Treat that
+TRX as a new observation, not the original run.
 
 ### Compare candidate notification histories
 
