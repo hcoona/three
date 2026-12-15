@@ -4,6 +4,8 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [2.0.0]
+
 ### Removed
 
 - **Breaking:** VS Code Local notifications, the `hook` commands and the
@@ -16,7 +18,7 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   same paths, **without uninstalling first**. It cleans up managed Local
   commands, keeps other hooks and settings, and preserves the Copilot queue
   and stored credentials by default. Allow a short interruption. See
-  [migration and retry instructions](README.md#migrating-from-local).
+  [migration and retry instructions](https://github.com/hcoona/three/blob/main/src/public/app/coding-agent-notifier/README.md#migrating-from-local).
 
 ## [1.0.0]
 
