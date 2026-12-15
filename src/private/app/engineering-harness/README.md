@@ -17,6 +17,7 @@ dotnet run --project "$app" -- context src/public/lib/CircularList/CircularList.
 dotnet run --project "$app" -- impact origin/main
 dotnet run --project "$app" -- verify projection
 dotnet run --project "$app" -- verify notifier
+dotnet run --project "$app" -- verify options
 ```
 
 `context` and `verify` accept a journey name, `LA-REQ-011` or an exact
@@ -31,6 +32,7 @@ the whole file is covered.
 | `overflow`   | [CircularList](../../../public/lib/CircularList/README.md#main-api) after adding 30 to a full `[10, 20]`                                                                   | The callback sees `[10, 20]` instead of `[20, 30]` before reentrant `Clear`. Compare the bounded ring model and the focused callback scenario, not just `Count` after return.                                                                                                               |
 | `projection` | [nbgv-python](../../../public/lib/nbgv-python/docs/design/version-3.md#a-projection-checks) on standalone SemVer2 strings                                                  | `1.2.3-1` becomes a post-release instead of being rejected. The opt-in pytest oracle compares Python observations with the default-profile model in TLC, not every producer, plugin or channel.                                                                                             |
 | `notifier`   | [Notifier upgrade from 1.0.0](../../../public/app/coding-agent-notifier/README.md#migrating-from-local), interrupted cleanup, retry and full uninstall                     | An old Local command points to a worker without `hook`, a new edit is lost or upgrade discards the Copilot queue. Only full uninstall should clear that queue.                                                                                                                              |
+| `options`    | [Options changes](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/README.md#3-subscribe-with-onchangededup) before selecting a replacement           | Counting callbacks hides both a missed change offset by a duplicate and a reversal of the same two calls.                                                                                                                                                                                   |
 
 ## Review impact independently
 
@@ -75,6 +77,32 @@ the selected passing test, not arbitrary test output or a saved report.
 Missing observations stop replay as incomplete; a complete but conflicting
 snapshot must fail in TLC. Run the project's other scenarios and deliberate
 counterexamples separately. This does not start an editor or send a message.
+
+### Compare candidate notification histories
+
+`verify options` checks a [model](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/NotificationHistory.tla),
+not the library. Read each row as subscription, inputs, policy, callback
+entry indices, exact membership and increasing order. One active subscription
+starts at `A1` (value A on object 1). Only inputs for another name carry
+a prefix, such as `default:B2` for a Secondary subscriber. For up to three
+admissions, each change of value for that name should account for one pending
+or entered callback. Entry order is a separate proposed property.
+
+- Default `A2, B2, A1`: comparing observed values calls for `2, 3`. Identity
+  gives `1, 3` instead. Allowing overlapping entries admits both `2, 3` and
+  `3, 2` without changing membership.
+- Default `B2`, then Secondary `B2, B1`: Secondary should see `2` alone.
+  Sharing comparison state across names loses that call.
+
+The check compares the listed inputs before and after TLC and requires exactly
+these six histories with no pending calls, independent of row order. It never
+reads a previous run. Re-run it after edits. A missing observation is incomplete,
+not a counterexample. A different result needs investigation even if TLC
+succeeded. Matching the controls exposes the alternatives; it does not choose
+a definition of value, approve a contract or prove eventual delivery, file-write
+ordering or behavior during subscription changes.
+
+### Exit status
 
 Exit `0` means the requested lookup or comparison completed, or the selected
 local checks succeeded. Invalid usage or an unknown selector returns `2`.
