@@ -144,19 +144,45 @@ Windows editor session and live Telegram delivery remain unverified.
 
 ### Migrating from Local
 
-Rerun `user install` on the same host with the same path overrides. Keep
-the current settings and credentials, then start a new Copilot chat.
-Upgrading updates the shared extension and retains the managed Local
-registration for existing Local conversations. It leaves unrelated settings
-and other hook registrations in place. Switching harnesses requires no
-second Telegram destination or separate Copilot command hook.
+[Coding Agent Notifier 1.0.0](https://github.com/hcoona/three/blob/9b9b6f7350849f67a234eaba420ac0c94eb70528/src/public/app/coding-agent-notifier/Commands/UserCommandService.cs#L116-L129)
+already installs the shared extension. **Do not uninstall to switch harnesses.**
+The former VS Code Copilot Telegram Hook is a [separate installation](#install)
+with its own remove-and-install procedure.
+
+1. Run `user diagnose` on the Agent Host. Confirm the installation root,
+   Copilot home and VS Code settings targets. Reuse the original path
+   overrides, including **every** `--vscode-settings-path`, for each command.
+2. Rerun `user install` from the extracted archive on that host. Keep the
+   existing Telegram destination.
+   This refreshes the shared extension and keeps the managed Local hook
+   and its `chat.hookFilesLocations` registrations for Local conversations.
+   It repairs missing registrations. Do not add another command hook or
+   copy the Local file into Copilot.
+3. Run `user health`, then follow [editor setup](#vs-code-copilot-setup)
+   to start a new **Copilot** chat and check approval. A healthy installation
+   does not switch an existing conversation or prove extension activation.
+
+**Full removal:** `user uninstall` removes the shared extension for both
+Copilot and the CLI, the managed Local registrations and hook entries, and
+the executable. Other settings and hook registrations stay in place. A hook
+file with unrelated entries is retained, but its managed registration is
+removed. Keep independently needed hooks in their own registered file.
+Stored credentials stay unless you pass `--remove-secrets`.
+
+An upgrade checks but does not rewrite a settings file with an enabled
+`~/...` registration and no legacy absolute entry for the same hook.
+Adding, repairing or removing an entry can reformat the file and drop
+JSONC comments.
+
+**If a settings update fails**, check all targets. A rollback can stop at a
+newer edit. Fix the reported problem and rerun the same command with the
+same paths; do not replace newer settings with a candidate file. An upgrade
+keeps the shared extension and Local files, but may already have updated
+them. A failed uninstall may already have removed the extension. Retry
+`user uninstall` to finish removal or run `user install` to restore service.
 
 VS Code [scheduled Local removal for February 2027][vscode-146]. Until
 removal is confirmed, Local remains available on compatible builds.
-`user uninstall` removes **both** managed integrations. Do not use it to
-switch harnesses. If a settings write fails during removal, the shared
-extension may already be gone. Resolve the reported settings problem and
-rerun uninstall with the same targets, or reinstall to restore service.
 
 ### Managed configuration
 

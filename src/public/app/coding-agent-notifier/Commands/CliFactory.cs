@@ -184,7 +184,7 @@ internal static class CliFactory
 
         Command installCommand = new(
             "install",
-            "Install the user-level hook configuration and binary.")
+            "Install or upgrade the executable, Local hooks and shared Copilot extension in place.")
         {
             binaryPathOption,
             telegramBotTokenOption,
@@ -212,7 +212,8 @@ internal static class CliFactory
 
         Command uninstallCommand = new(
             "uninstall",
-            "Remove the managed user-level hook configuration and binary.")
+            "Remove both Local and Copilot integrations and the executable. "
+            + "Do not uninstall to switch harnesses.")
         {
             removeSecretsOption,
             installRootOption,

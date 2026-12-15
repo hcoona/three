@@ -4,6 +4,11 @@ This project uses [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve comments and formatting on upgrade by leaving VS Code settings
+  files untouched when their Local hook registration is already current.
+
 ## [1.0.0]
 
 First release under the Coding Agent Notifier name. Use the

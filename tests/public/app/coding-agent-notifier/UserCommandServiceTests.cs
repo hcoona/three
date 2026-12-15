@@ -1,14 +1,16 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Hcoona.CodingAgentNotifier.Commands;
 using Hcoona.CodingAgentNotifier.Logging;
 using Hcoona.CodingAgentNotifier.Notifications;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Hcoona.CodingAgentNotifier.Tests;
 
-public sealed class UserCommandServiceTests
+public sealed class UserCommandServiceTests(ITestOutputHelper output)
 {
     [Fact]
     public async Task DiagnoseAsyncWritesUserCommandLogFile()
@@ -299,6 +301,144 @@ public sealed class UserCommandServiceTests
             Assert.False(settings.RootElement.GetProperty("chat.canvases.enabled").GetBoolean());
             Assert.True(settings.RootElement.GetProperty("chat.hookFilesLocations")
                 .GetProperty("~/other/hooks.json").GetBoolean());
+        }
+    }
+
+    [Fact]
+    public async Task LocalSwitchAndUninstallReplanAfterSettingsFailure()
+    {
+        DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
+        DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
+        try
+        {
+            string[] paths = CreateVsCodeSettingsPaths(installRoot);
+            string desktopPath = paths[0];
+            string serverPath = paths[1];
+            string hookPath = Path.Combine(installRoot.FullName, AppConstants.ManagedHookFileName);
+            string location = HomeRelativeLocation(hookPath);
+            string extensionPath = Path.Combine(
+                installRoot.FullName, "copilot-home", "extensions", "coding-agent-notifier",
+                "extension.mjs");
+            FileInfo published = new(CreatePublishedBinary(publishDirectory));
+            string binaryPath = Path.Combine(installRoot.FullName, published.Name);
+            FakeProcessRunner process = new();
+            process.SeedSecret(AppPaths.GetTelegramBotTokenSecretPath(), "bot-token");
+            process.SeedSecret(AppPaths.GetTelegramChatIdSecretPath(), "chat-id");
+            UserCommandService service = CreateUserCommandService(
+                new RecordingHttpMessageHandler(), null, new SessionLogFileContext(),
+                process, new FakeInteractiveConsole(canPrompt: false));
+            InstallCommandOptions install = new()
+            {
+                BinaryPath = published,
+                InstallRoot = installRoot,
+                ManagedHookFilePath = new FileInfo(hookPath),
+                CopilotCliHookFilePath = new FileInfo(CreateCopilotCliHookFilePath(installRoot)),
+                VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(paths),
+                SkipSecretPrompt = true,
+            };
+            UninstallCommandOptions uninstall = new()
+            {
+                InstallRoot = installRoot,
+                ManagedHookFilePath = install.ManagedHookFilePath,
+                CopilotCliHookFilePath = install.CopilotCliHookFilePath,
+                VsCodeSettingsPaths = install.VsCodeSettingsPaths,
+            };
+            Dictionary<string, InstallationSnapshot> trace = [];
+            File.WriteAllText(desktopPath, """
+                {"editor.tabSize":7,"chat.hookFilesLocations":{"~/other/hooks.json":true}}
+                """);
+            File.WriteAllText(serverPath, """
+                {"editor.tabSize":4,"chat.hookFilesLocations":{"~/other/hooks.json":false}}
+                """);
+
+            Assert.Equal(0, await service.InstallAsync(install, CancellationToken.None));
+            string desktopJsonc = "// Keep this comment.\n" + File.ReadAllText(desktopPath);
+            File.WriteAllText(desktopPath, desktopJsonc);
+            JsonObject server = ReadSettings(serverPath);
+            JsonObject serverHooks = server["chat.hookFilesLocations"]!.AsObject();
+            Assert.True(serverHooks[location]!.GetValue<bool>());
+            serverHooks.Remove(location);
+            File.WriteAllText(serverPath, server.ToJsonString());
+            InstallationSnapshot before = Observe("BeforeSwitch");
+            Assert.True(before.Binary && before.Hook && before.Extension);
+            Assert.True(before.Desktop && !before.Server);
+            Assert.False(before.Edit);
+
+            FailOnPathWriter switchFault = new(serverPath);
+            using (AtomicTextFileWriter.UseWriterForTesting(switchFault))
+            {
+                Assert.Equal(1, await service.InstallAsync(install, CancellationToken.None));
+            }
+
+            Assert.True(switchFault.Failed);
+            Assert.DoesNotContain(switchFault.Writes, write => write.Path == desktopPath);
+            Assert.DoesNotContain((extensionPath, false), switchFault.Writes);
+            Assert.Equal(desktopJsonc, File.ReadAllText(desktopPath));
+            Assert.Equal(before, Observe("SwitchFailed"));
+
+            Assert.Equal(0, await service.InstallAsync(install, CancellationToken.None));
+            Assert.Equal(desktopJsonc, File.ReadAllText(desktopPath));
+            Assert.Equal(before with { Server = true }, Observe("Switched"));
+
+            FailOnPathWriter uninstallFault = new(serverPath, () =>
+            {
+                JsonObject desktop = ReadSettings(desktopPath);
+                Assert.False(desktop["chat.hookFilesLocations"]!.AsObject().ContainsKey(location));
+                desktop["editor.fontSize"] = 18;
+                File.WriteAllText(desktopPath, desktop.ToJsonString());
+            });
+            using (AtomicTextFileWriter.UseWriterForTesting(uninstallFault))
+            {
+                Assert.Equal(1, await service.UninstallAsync(uninstall, CancellationToken.None));
+            }
+
+            Assert.True(uninstallFault.Failed);
+            InstallationSnapshot failed = Observe("UninstallFailed");
+            Assert.True(failed.Binary && failed.Hook);
+            Assert.True(failed.Server && !failed.Desktop);
+            Assert.True(failed.Edit);
+
+            Assert.Equal(0, await service.UninstallAsync(uninstall, CancellationToken.None));
+            InstallationSnapshot removed = Observe("Uninstalled");
+            Assert.False(removed.Binary || removed.Hook || removed.Extension);
+            Assert.False(removed.Desktop || removed.Server);
+            Assert.True(removed.Edit);
+            output.WriteLine("InstallationTrace " + JsonSerializer.Serialize(
+                trace, JsonSerializerOptions.Web));
+
+            InstallationSnapshot Observe(string step)
+            {
+                Assert.Equal(
+                    "bot-token", process.GetSecret(AppPaths.GetTelegramBotTokenSecretPath()));
+                Assert.Equal("chat-id", process.GetSecret(AppPaths.GetTelegramChatIdSecretPath()));
+                JsonObject desktop = ReadSettings(desktopPath);
+                InstallationSnapshot snapshot = new(
+                    File.Exists(binaryPath), File.Exists(hookPath), File.Exists(extensionPath),
+                    ReadRegistration(desktop, 7, otherEnabled: true),
+                    ReadRegistration(ReadSettings(serverPath), 4, otherEnabled: false),
+                    desktop["editor.fontSize"]?.GetValue<int>() == 18);
+                trace.Add(step, snapshot);
+                return snapshot;
+            }
+
+            bool ReadRegistration(JsonObject settings, int tabSize, bool otherEnabled)
+            {
+                Assert.Equal(tabSize, settings["editor.tabSize"]!.GetValue<int>());
+                JsonObject hooks = settings["chat.hookFilesLocations"]!.AsObject();
+                Assert.Equal(otherEnabled, hooks["~/other/hooks.json"]!.GetValue<bool>());
+                bool present = hooks.TryGetPropertyValue(location, out JsonNode? managed);
+                if (present)
+                {
+                    Assert.Equal(JsonValueKind.True, managed?.GetValueKind());
+                }
+
+                return present;
+            }
+        }
+        finally
+        {
+            installRoot.Delete(recursive: true);
+            publishDirectory.Delete(recursive: true);
         }
     }
 
@@ -652,19 +792,32 @@ public sealed class UserCommandServiceTests
     }
 
     [Fact]
-    public async Task InstallAsyncRollsBackPriorVsCodeSettingsUpdatesWhenLaterTargetWriteFails()
+    public Task InstallAsyncCleansUpFreshArtifactsWhenExtensionWriteFails()
+        => AssertFreshInstallCleanupAsync(failExtensionWrite: true);
+
+    [Fact]
+    public Task InstallAsyncRollsBackPriorVsCodeSettingsUpdatesWhenLaterTargetWriteFails()
+        => AssertFreshInstallCleanupAsync(failExtensionWrite: false);
+
+    private static async Task AssertFreshInstallCleanupAsync(bool failExtensionWrite)
     {
         DirectoryInfo installRoot = CreateHomeScopedTempSubdirectory();
         DirectoryInfo publishDirectory = Directory.CreateTempSubdirectory();
         string managedHookFilePath = Path.Combine(
             installRoot.FullName,
             AppConstants.ManagedHookFileName);
+        string installedBinaryPath = Path.Combine(
+            installRoot.FullName, AppPaths.GetManagedExecutableName());
+        string copilotCliHookFilePath = CreateCopilotCliHookFilePath(installRoot);
+        string extensionPath = AppPaths.GetCopilotCliExtensionFilePath(copilotCliHookFilePath);
         string[] vsCodeSettingsPaths = CreateVsCodeSettingsPaths(installRoot);
 
         try
         {
-            File.WriteAllText(vsCodeSettingsPaths[0], """{ "editor.fontSize": 14 }""");
-            File.WriteAllText(vsCodeSettingsPaths[1], """{ "editor.tabSize": 4 }""");
+            const string desktop = """{ "editor.fontSize": 14 }""";
+            const string server = """{ "editor.tabSize": 4 }""";
+            File.WriteAllText(vsCodeSettingsPaths[0], desktop);
+            File.WriteAllText(vsCodeSettingsPaths[1], server);
 
             UserCommandService service = CreateUserCommandService(
                 new RecordingHttpMessageHandler(),
@@ -673,8 +826,21 @@ public sealed class UserCommandServiceTests
                 processRunner: new FakeProcessRunner(),
                 interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
 
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2));
+            string failurePath = failExtensionWrite ? extensionPath : vsCodeSettingsPaths[1];
+            FailOnPathWriter fault = new(failurePath, () =>
+            {
+                if (failExtensionWrite)
+                {
+                    Assert.True(File.Exists(installedBinaryPath));
+                    Assert.True(File.Exists(managedHookFilePath));
+                    return;
+                }
+
+                JsonObject current = ReadSettings(vsCodeSettingsPaths[0]);
+                string location = HomeRelativeLocation(managedHookFilePath);
+                Assert.True(current["chat.hookFilesLocations"]![location]!.GetValue<bool>());
+            });
+            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(fault);
 
             int exitCode = await service.InstallAsync(
                 new InstallCommandOptions
@@ -684,25 +850,19 @@ public sealed class UserCommandServiceTests
                     TelegramChatId = "chat-id",
                     InstallRoot = installRoot,
                     ManagedHookFilePath = new FileInfo(managedHookFilePath),
-                    CopilotCliHookFilePath = new FileInfo(
-                        CreateCopilotCliHookFilePath(installRoot)),
+                    CopilotCliHookFilePath = new FileInfo(copilotCliHookFilePath),
                     VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
                 },
                 CancellationToken.None);
 
             Assert.Equal(1, exitCode);
-            Assert.False(
-                VsCodeSettingsManager.IsHookFileRegistered(
-                    vsCodeSettingsPaths[0],
-                    managedHookFilePath));
-            Assert.True(File.Exists(vsCodeSettingsPaths[1]));
+            Assert.True(fault.Failed);
+            Assert.Equal(desktop, File.ReadAllText(vsCodeSettingsPaths[0]));
+            Assert.Equal(server, File.ReadAllText(vsCodeSettingsPaths[1]));
             Assert.False(File.Exists(managedHookFilePath));
-            Assert.False(File.Exists(CreateCopilotCliHookFilePath(installRoot)));
-            Assert.False(
-                File.Exists(
-                    Path.Combine(
-                        installRoot.FullName,
-                        AppPaths.GetManagedExecutableName())));
+            Assert.False(File.Exists(copilotCliHookFilePath));
+            Assert.False(File.Exists(extensionPath));
+            Assert.False(File.Exists(installedBinaryPath));
         }
         finally
         {
@@ -752,14 +912,15 @@ public sealed class UserCommandServiceTests
                 CancellationToken.None);
             File.WriteAllText(publishedBinaryPath, "updated-native-aot-placeholder");
 
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2));
+            FailOnPathWriter fault = new(extensionFilePath);
+            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(fault);
             int upgradeExitCode = await service.InstallAsync(
                 options,
                 CancellationToken.None);
 
             Assert.Equal(0, initialExitCode);
             Assert.Equal(1, upgradeExitCode);
+            Assert.True(fault.Failed);
             Assert.True(File.Exists(installedBinaryPath));
             Assert.True(
                 UserHookConfigurationManager.IsManagedHookFileInstalled(
@@ -924,11 +1085,9 @@ public sealed class UserCommandServiceTests
                 processRunner: new FakeProcessRunner(),
                 interactiveConsole: new FakeInteractiveConsole(canPrompt: false));
 
-            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(
-                new CorruptFileOnWriteNumberTextFileWriter(
-                    4,
-                    managedHookFilePath,
-                    unparsableManagedHookFileContent));
+            FailOnPathWriter fault = new(vsCodeSettingsPaths[1], () =>
+                File.WriteAllText(managedHookFilePath, unparsableManagedHookFileContent));
+            using IDisposable _ = AtomicTextFileWriter.UseWriterForTesting(fault);
 
             int exitCode = await service.InstallAsync(
                 new InstallCommandOptions
@@ -944,6 +1103,7 @@ public sealed class UserCommandServiceTests
                 CancellationToken.None);
 
             Assert.Equal(1, exitCode);
+            Assert.True(fault.Failed);
             Assert.True(File.Exists(installedBinaryPath));
             Assert.Equal("native-aot-placeholder", File.ReadAllText(installedBinaryPath));
             Assert.Equal(
@@ -1644,12 +1804,18 @@ public sealed class UserCommandServiceTests
                 VsCodeSettingsPaths = CreateVsCodeSettingsOverrides(vsCodeSettingsPaths),
                 RemoveSecrets = true,
             };
-            using (AtomicTextFileWriter.UseWriterForTesting(
-                new FailOnWriteNumbersTextFileWriter(2)))
+            FailOnPathWriter fault = new(vsCodeSettingsPaths[1], () =>
+            {
+                JsonObject current = ReadSettings(vsCodeSettingsPaths[0]);
+                string location = HomeRelativeLocation(managedHookFilePath);
+                Assert.Null(current["chat.hookFilesLocations"]?[location]);
+            });
+            using (AtomicTextFileWriter.UseWriterForTesting(fault))
             {
                 Assert.Equal(1, await service.UninstallAsync(uninstall, CancellationToken.None));
             }
 
+            Assert.True(fault.Failed);
             Assert.True(
                 File.Exists(
                     Path.Combine(
@@ -1945,6 +2111,18 @@ public sealed class UserCommandServiceTests
     private static FileInfo[] CreateVsCodeSettingsOverrides(IEnumerable<string> settingsPaths)
         => [.. settingsPaths.Select(static settingsPath => new FileInfo(settingsPath))];
 
+    private static string HomeRelativeLocation(string hookPath)
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return "~/" + Path.GetRelativePath(home, hookPath).Replace('\\', '/');
+    }
+
+    private static JsonObject ReadSettings(string path) =>
+        JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip,
+        })!.AsObject();
+
     private static Dictionary<string, string> ReadDirectoryFileContents(string directoryPath)
     {
         return Directory.EnumerateFiles(directoryPath, "*", SearchOption.AllDirectories)
@@ -2035,37 +2213,23 @@ public sealed class UserCommandServiceTests
             => secrets.TryGetValue(secretPath, out string? value) ? value : null;
     }
 
-    private sealed class FailOnWriteNumbersTextFileWriter(params int[] failureWriteNumbers)
+    private sealed record InstallationSnapshot(
+        bool Binary, bool Hook, bool Extension, bool Desktop, bool Server, bool Edit);
+
+    private sealed class FailOnPathWriter(string failurePath, Action? beforeFailure = null)
         : ITextFileWriter
     {
-        private readonly HashSet<int> failureNumbers = [.. failureWriteNumbers];
-        private int writeCount;
+        public bool Failed { get; private set; }
+
+        public List<(string Path, bool ExistedBeforeWrite)> Writes { get; } = [];
 
         public void WriteAllText(string path, string content)
         {
-            writeCount++;
-            if (failureNumbers.Contains(writeCount))
+            Writes.Add((path, File.Exists(path)));
+            if (path == failurePath)
             {
-                throw new IOException("Simulated write failure.");
-            }
-
-            File.WriteAllText(path, content);
-        }
-    }
-
-    private sealed class CorruptFileOnWriteNumberTextFileWriter(
-        int failureWriteNumber,
-        string targetPath,
-        string corruptedContent) : ITextFileWriter
-    {
-        private int writeCount;
-
-        public void WriteAllText(string path, string content)
-        {
-            writeCount++;
-            if (writeCount == failureWriteNumber)
-            {
-                File.WriteAllText(targetPath, corruptedContent);
+                beforeFailure?.Invoke();
+                Failed = true;
                 throw new IOException("Simulated write failure.");
             }
 

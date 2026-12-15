@@ -674,7 +674,11 @@ internal sealed record VsCodeSettingsWritePlan(
     bool OriginalFileExisted,
     string? OriginalContent,
     string SuccessMessage,
-    string FailureMessage);
+    string FailureMessage)
+{
+    public bool RequiresWrite =>
+        !string.Equals(OriginalContent, SerializedSettings, StringComparison.Ordinal);
+}
 
 internal sealed record ConfigurationPlanResult(
     bool Applied,

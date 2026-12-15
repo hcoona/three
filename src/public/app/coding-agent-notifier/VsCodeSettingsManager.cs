@@ -91,18 +91,25 @@ internal static class VsCodeSettingsManager
 
         rootDocument.ChatHookFilesLocations ??=
             new Dictionary<string, bool>(StringComparer.Ordinal);
-        RemoveLegacyHookFileLocations(
+        bool removedLegacyLocation = RemoveLegacyHookFileLocations(
             rootDocument.ChatHookFilesLocations,
             hookFilePath,
             supportedHookFileLocation);
+        bool alreadyEnabled =
+            rootDocument.ChatHookFilesLocations.GetValueOrDefault(supportedHookFileLocation);
         rootDocument.ChatHookFilesLocations[supportedHookFileLocation] = true;
 
+        // Keep the snapshot check even when there is no reason to reserialize user JSONC.
+        string plannedContent =
+            alreadyEnabled && !removedLegacyLocation && originalContent is not null
+                ? originalContent
+                : SerializeSettings(rootDocument);
         return new ConfigurationPlanResult(
             Applied: true,
-            Message: $"Planned VS Code hook registration settings update: {settingsPath}",
+            Message: $"Planned VS Code hook registration: {settingsPath}",
             WritePlan: new VsCodeSettingsWritePlan(
                 settingsPath,
-                SerializeSettings(rootDocument),
+                plannedContent,
                 originalFileExisted,
                 originalContent,
                 SuccessMessage: $"Updated VS Code hook registration settings: {settingsPath}",
@@ -213,6 +220,13 @@ internal static class VsCodeSettingsManager
         if (freshnessFailure is not null)
         {
             return freshnessFailure;
+        }
+
+        if (!writePlan.RequiresWrite)
+        {
+            return new ConfigurationApplyResult(
+                true,
+                $"Kept existing VS Code hook registration: {writePlan.SettingsPath}");
         }
 
         try

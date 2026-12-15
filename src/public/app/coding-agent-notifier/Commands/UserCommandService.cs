@@ -17,6 +17,10 @@ internal sealed class UserCommandService(
         + "Check the host's Copilot home, chat.canvases.enabled and extension approval "
         + "in a new chat. Runtime activation is not checked here.";
 
+    private const string PartialUninstallHint =
+        "The shared Copilot extension may already be gone. Check all settings targets "
+        + "and rerun user uninstall with the same paths.";
+
     public async Task<int> InstallAsync(
         InstallCommandOptions options,
         CancellationToken cancellationToken)
@@ -279,8 +283,8 @@ internal sealed class UserCommandService(
             if (!registrationPlans.All(static item => item.Plan.Applied))
             {
                 await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations could not be prepared for removal.").AsMemory(),
+                    ("Could not plan Local registration removal. " + PartialUninstallHint)
+                        .AsMemory(),
                     CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
@@ -301,8 +305,8 @@ internal sealed class UserCommandService(
             if (!registrationsApplied)
             {
                 await Console.Out.WriteLineAsync(
-                    ("Skipped uninstall cleanup because one or more VS Code settings "
-                    + "registrations were not removed.").AsMemory(), CancellationToken.None);
+                    ("Local registration removal failed. " + PartialUninstallHint).AsMemory(),
+                    CancellationToken.None);
                 AppLog.CompletedUserUninstall(logger, userPaths.InstallRoot, succeeded: false);
                 return 1;
             }
@@ -933,7 +937,10 @@ internal sealed class UserCommandService(
                 return (false, results, rollbackResults);
             }
 
-            appliedChanges.Add((target, plan.WritePlan));
+            if (plan.WritePlan.RequiresWrite)
+            {
+                appliedChanges.Add((target, plan.WritePlan));
+            }
         }
 
         return (true, results, []);
@@ -1045,7 +1052,8 @@ internal sealed class UserCommandService(
         if (preserveManagedArtifacts)
         {
             await Console.Out.WriteLineAsync(
-                "Preserved the existing managed installation after the failed upgrade.");
+                "Kept the managed files, which may already have been updated. "
+                + "Fix the reported problem and rerun user install with the same paths.");
             return;
         }
 

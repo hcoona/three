@@ -93,6 +93,7 @@ public sealed class VsCodeSettingsManagerTests
                     // VS Code stores settings in JSONC.
                     "editor.fontSize": 14,
                     "{{AppConstants.ChatHookFilesLocationsSettingName}}": {
+                        "{{managedHookFileLocation}}": false,
                         "{{unrelatedHookFileLocation}}": false,
                     },
                 }
@@ -204,8 +205,10 @@ public sealed class VsCodeSettingsManagerTests
         }
     }
 
-    [Fact]
-    public void ApplyWritePlanFailsWhenSettingsFileChangesAfterPlanning()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplyWritePlanFailsWhenSettingsFileChangesAfterPlanning(bool alreadyRegistered)
     {
         DirectoryInfo tempDirectory = CreateHomeScopedTempSubdirectory();
 
@@ -217,7 +220,10 @@ public sealed class VsCodeSettingsManagerTests
                 AppConstants.ManagedHookFileName);
             string managedHookFileLocation =
                 VsCodeSettingsManager.GetSupportedHookFileLocation(managedHookFilePath);
-            File.WriteAllText(settingsPath, """{ "editor.fontSize": 14 }""");
+            string registration = alreadyRegistered
+                ? $$""", "chat.hookFilesLocations": { "{{managedHookFileLocation}}": true }"""
+                : string.Empty;
+            File.WriteAllText(settingsPath, $$"""{ "editor.fontSize": 14{{registration}} }""");
 
             ConfigurationPlanResult plan = VsCodeSettingsManager.PlanRegisterHookFile(
                 settingsPath,
@@ -226,7 +232,8 @@ public sealed class VsCodeSettingsManagerTests
 
             VsCodeSettingsWritePlan writePlan =
                 Assert.IsType<VsCodeSettingsWritePlan>(plan.WritePlan);
-            File.WriteAllText(settingsPath, """{ "editor.fontSize": 16 }""");
+            string edited = $$"""{ "editor.fontSize": 16{{registration}} }""";
+            File.WriteAllText(settingsPath, edited);
 
             ConfigurationApplyResult result = VsCodeSettingsManager.ApplyWritePlan(
                 writePlan,
@@ -234,7 +241,7 @@ public sealed class VsCodeSettingsManagerTests
 
             Assert.False(result.Applied);
             Assert.NotNull(result.CandidatePath);
-            Assert.Equal("""{ "editor.fontSize": 16 }""", File.ReadAllText(settingsPath));
+            Assert.Equal(edited, File.ReadAllText(settingsPath));
 
             VsCodeUserSettingsDocument candidateSettings = ReadSettings(result.CandidatePath!);
             Assert.NotNull(candidateSettings.ChatHookFilesLocations);
@@ -246,8 +253,11 @@ public sealed class VsCodeSettingsManagerTests
         }
     }
 
-    [Fact]
-    public void RegisterHookFileReplacesLegacyAbsoluteLocationWithSupportedHomeRelativeLocation()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RegisterHookFileReplacesLegacyAbsoluteLocationWithSupportedHomeRelativeLocation(
+        bool alreadyRegistered)
     {
         DirectoryInfo tempDirectory = CreateHomeScopedTempSubdirectory();
 
@@ -260,16 +270,18 @@ public sealed class VsCodeSettingsManagerTests
             string managedHookFileLocation =
                 VsCodeSettingsManager.GetSupportedHookFileLocation(managedHookFilePath);
             string legacyAbsoluteHookFileLocation = Path.GetFullPath(managedHookFilePath);
+            Dictionary<string, bool> locations = new() { [legacyAbsoluteHookFileLocation] = true };
+            if (alreadyRegistered)
+            {
+                locations[managedHookFileLocation] = true;
+            }
 
             File.WriteAllText(
                 settingsPath,
                 JsonSerializer.Serialize(
                     new Dictionary<string, Dictionary<string, bool>>
                     {
-                        [AppConstants.ChatHookFilesLocationsSettingName] = new()
-                        {
-                            [legacyAbsoluteHookFileLocation] = true,
-                        },
+                        [AppConstants.ChatHookFilesLocationsSettingName] = locations,
                     }));
 
             ConfigurationApplyResult result = VsCodeSettingsManager.RegisterHookFile(
