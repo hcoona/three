@@ -89,25 +89,6 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
-### Migrate Coding Agent Notifier users from Local to Copilot
-
-- **Work carrier:** [#2468](https://github.com/hcoona/three/issues/2468)
-  under [#2465](https://github.com/hcoona/three/issues/2465).
-- **Accepted inputs and scope:** Apply the [behavior-change workflow](engineering/engineering-principles.md#default-workflow-for-behavior-changes)
-  to the [1.0.0 upgrade path](../src/public/app/coding-agent-notifier/README.md#migrating-from-local)
-  and [installation model](../src/public/app/coding-agent-notifier/docs/models/README.md#installation-and-local-retirement).
-  Specify and verify switching during coexistence separately from full
-  uninstall. Preserve the shared extension on switch and unrelated settings
-  and hooks through partial failure and retry. Update the guidance, model,
-  implementation and [engineering harness](../src/private/app/engineering-harness/README.md)
-  as needed for this journey.
-- **Permitted effects:** Credential-free local and ordinary CI checks with
-  synthetic inputs and disposable installations and settings.
-- **Exclusions and closure:** No [Local retirement](https://github.com/hcoona/three/issues/2186),
-  live editor or service sessions, user-state changes, publication or new
-  CI gate. Retire on reviewed delivery of the migration procedure and
-  implementation evidence for switch, uninstall and retry, or owner stop.
-
 ### Replace BinaryFormatter in options change deduplication
 
 - **Work carrier:** [#1793](https://github.com/hcoona/three/issues/1793)
