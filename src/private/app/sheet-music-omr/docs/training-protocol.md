@@ -1564,6 +1564,28 @@ Attribute effects of engraving or scan augmentation only within the new
 matched comparisons. Preserve all historical W9 development denominators,
 review budgets, safety checks and the prohibition on `TEST` evaluation.
 
+### Within-engine coverage
+
+For fresh PDMX, a training population may include independent
+[within-engine pairs](synthetic-protocol.md#qualify-the-actual-image-and-target-together)
+from either eligible renderer. Pair clean and scanned views of each
+native system. For this comparison only, replace cross-engine mask
+intersection with the unchanged mask of that rendering on both sides.
+Apply all shared supervision, token, visibility and loss checks to
+these two views. Do not enable a disabled category or ignore a failed
+pair. Keep the engine contrast on the original matched intersection.
+
+Freeze the work sampling rule, engine mix and exposure cap before
+fitting. Do not give extra work weight merely for having two layouts.
+Report sources, distinct works, usable systems, measures, supervised
+positions and exclusions per engine and view. Compare clean against
+scanned inputs on the identical ordered slots, including the same
+engine choices. For a mixed training run outside that contrast, draw
+only from qualified pairs and report the configuration descriptively.
+Differences in layout, masks or work mix preclude an isolated engine
+claim. Keep the held-out evaluation and real-data progression gates
+below. A feasibility run with insufficient support cannot advance.
+
 ### Shared comparison procedure
 
 For these matched synthetic slots only, retain both original W6 masks

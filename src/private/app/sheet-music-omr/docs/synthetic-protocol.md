@@ -829,6 +829,27 @@ Keep the original W6 and W8 manifests, partitions and results unchanged.
    provenance or changed binding. Keep private metadata out of public
    reports. Report aggregate exclusions only.
 
+For fresh intake, resolve the explicit composer and work title from
+the staged index or the corresponding XML metadata. A blank, generic
+description or sentinel supplies no evidence. Keep original fields and
+require a meaningful composer credit and work title together in at
+least one record. A missing duplicate field in the other record need
+not veto that identity. Never substitute a performer or a filename.
+Before profiling, bind the resolution, all alternate pairings and
+exclusion results. Freeze corroboration and normalization rules before
+the scan. Check numbers, catalogue scope, movement, key and attribution
+conflicts. A shared surname, title fragment or matching uploader
+assertions alone cannot resolve a disagreement. Quarantine uncertain
+credits, anonymous arrangements and conflicting records. Do not infer
+rights from identity. Report recovery and rejections by rule.
+
+For an extension, retain the previous manifests and quarantines. Repeat
+grouping and development screening across old and new sources together.
+Keep existing assignments. Assign a connected component touching one
+previous partition to that partition. Quarantine a component joining
+different partitions. Use the frozen split rule for wholly new
+components. Audit the final partitions again before release.
+
 For both populations, freeze the source roster and work groups before
 annotation or layout. Check aliases, catalogues, arrangements, transpositions
 and near-duplicate note and duration sequences across sources and development
@@ -855,6 +876,30 @@ variants. Keep the following external inventories separate.
       Do not use scan pixels as backgrounds, training examples or references.
 
 ### Qualify the actual image and target together
+
+Separate two uses of the renderers. For an **engine comparison**, keep
+all cross-engine requirements below. For **within-engine pairs** on
+fresh PDMX, apply the same checks to each eligible engine independently.
+An absent or ineligible sibling cannot qualify or disqualify a rendering.
+Pair each clean rendering with its own registered scan. Use the actual
+page, system and written measure spans of that engine. Reslice the
+frozen post-injection score at verified breaks and require exact full
+reassembly, native round trip and system targets against that source.
+Never use a renderer's altered score or a prediction as the reference.
+Do not merge different spacers or waive a category failure. Where a
+check requires agreement between engines, require it between views
+of the same rendering instead. Retain its original mask and validate
+the effective supervision under the
+[training procedure](training-protocol.md#w9c-matched-data-comparisons).
+
+Keep sound renderings with harmless visual variation only when every
+supervised mark and its attachment remain unambiguous in every retained
+view. A cut label unrelated to the target need not veto legible notation.
+Reject uncertain boundaries, occluded targets, missing or extra marks,
+and ambiguous attachments. A system without fingerings may serve as
+verified negative support. It earns no positive fingering credit.
+Report dropped and unsupported content by scope. Do not use a
+within-engine pair as evidence for the effect of changing engines.
 
 1. Bind the source, canonical score, injection log and post-injection
    MusicXML bytes once per variant. Pass the same bytes to both engines.
