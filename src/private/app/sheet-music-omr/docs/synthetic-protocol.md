@@ -768,23 +768,75 @@ fixed improves transfer to real pages. Require the local W9c
 the [training comparison](training-protocol.md#w9c-matched-data-comparisons)
 on `main` before execution. This is separate from the closed W4–W6 runs.
 Preserve their ledgers, limits and input bytes. Use the W9 workstation, locks,
-immutable manifests, scratch cleanup and stop conditions. Never open `TEST`.
+immutable manifests, scratch cleanup and stop conditions. Never open `TEST` scores, images or predictions.
+Only the fresh intake exclusion check below can read exclusion metadata.
 
 ### Identify works before generating variants
 
-- Use only previously admitted W6 `permissive` sources for paired rendering.
-  Reconcile each exact source with the pinned archive member, W6 crop
-  provenance, license, split and previous intake evidence. Retain the W4a
-  screen and [OMR-REQ-021](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion).
-  Establish prior exclusion through authenticated, already recorded digest
-  and non-notation identity checks on the same inputs. No fresh reads of
-  excluded files. Stop if the exclusion evidence cannot be verified.
-- Freeze the source roster and the W6 work grouping before annotation or
-  layout. Check aliases, catalogues, arrangements, transpositions and
-  near-duplicate note and duration sequences across sources and development
-  references. Preserve original partitions. Quarantine uncertain matches or
-  groups spanning splits. Record overlap with parent training, monitoring
-  and prior development separately. Count a work once across variants.
+Use two separately named populations. For historical W6 comparisons,
+use only previously admitted W6 `permissive` sources. Reconcile each exact
+source with the pinned archive member, W6 crop provenance, license, split
+and previous intake evidence. Establish prior exclusion through authenticated,
+already recorded digest and non-notation identity checks on the same inputs.
+Preserve W6 work groups and splits. Stop if that evidence cannot be verified.
+
+For the separate **fresh PDMX intake**, apply the following before drawing
+any variants. Historical admission neither admits nor vetoes a candidate.
+Keep the original W6 and W8 manifests, partitions and results unchanged.
+
+1. Freeze the local archive and index digests, implementation, environment,
+   screening rules, grouping and split recipe, and exclusion inputs in a
+   private run manifest. Use the staged W1 PDMX release only. Verify its
+   pinned checksums and record SHA-256 for both files. Use a fresh, isolated
+   offline directory. Apply W9 timeouts, process cleanup and ledger guards.
+2. Apply [OMR-REQ-021](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
+   using the W6 metadata-only exclusion path. The sole fresh exclusion read
+   covers the [pinned digest manifest](training-protocol.md#expanded-w4a-intake-canonical-work-split-and-20k50k-crop-packaging)
+   and non-notation batch status. Verify the manifest hash, exact seven IDs,
+   both stored raw-file hashes per ID, unique accepted status and usable
+   identity for each ID. Bind the status snapshot and all usable source
+   and workspace aliases. Never follow those locators. Do not reopen or
+   rehash underlying gold files. Unlike W4a live file verification, this
+   establishes exclusion against the frozen identities and bytes recorded
+   in the manifest only. Never open `TEST` scores, images or predictions.
+   Stop on missing, ambiguous or changed exclusion inputs. Keep the
+   exclusion operation separate from rendering, training and inference.
+3. Retain the W4a rights, piano, scope, parse, canonical conversion and
+   coverage checks. Require a unique metadata row and regular archive
+   member, W6 permissive filters, explicit composer and work title.
+   Reject generic fields including missing-value sentinels. Never fill
+   a missing composer with the artist or uploader. Screen alternate
+   titles and credits as possible matches. Reject conflicts or unresolved
+   identities. Check batch IDs and raw and extracted hashes before notation
+   conversion. Apply the shared W6 composer alias and scoped catalogue
+   checks to every available identity, including XML metadata, before
+   profiling. Reject a matching candidate and count the reason.
+4. Record the complete selection funnel, member, rights, identity, raw and
+   extracted hashes, canonical score and XML hashes, coverage and decision
+   for each applicable stage. Reject lossy round trips and flag parse
+   warnings for reconciliation before use. Group exact duplicates, aliases,
+   arrangements and near duplicates across the candidate population.
+   Include transposition-aware note and duration comparisons to verified
+   `TRAIN_DEV` references. Freeze the comparison rules and thresholds before
+   the scan. Quarantine uncertain or development-matching groups in full.
+   No `TEST` notation comparison is permitted.
+5. Assign connected works and shared composer identities together to
+   fitting, monitoring or held-out synthetic evaluation by a frozen
+   deterministic rule. Record seed, membership and effective counts.
+   Check the complete retained manifest again against the exclusion
+   inputs and all partitions before releasing any rows to rendering.
+   Abort on an admitted overlap, cross-partition link, unverified
+   provenance or changed binding. Keep private metadata out of public
+   reports. Report aggregate exclusions only.
+
+For both populations, freeze the source roster and work groups before
+annotation or layout. Check aliases, catalogues, arrangements, transpositions
+and near-duplicate note and duration sequences across sources and development
+references. Preserve each population's partitions. Quarantine uncertain
+matches or groups spanning splits. Record overlap with parent training,
+monitoring and prior development separately. Count a work once across
+variants. Keep the following external inventories separate.
+
 - Keep other local inputs in separate private inventories. Require item and
   edition identifiers, origin, use rights and hashes, plus a verified
   exclusion check before use. A title match cannot establish equivalence.
