@@ -136,26 +136,3 @@ for when a grant is needed and how it ends.
   change. Retire on reviewed delivery of the replacement, migration guidance
   and implementation evidence with explicit owner disposition of contract
   changes, or owner stop.
-
-### Review implementation changes separately from changes to their checks
-
-- **Work carrier:** [#2465](https://github.com/hcoona/three/issues/2465).
-- **Accepted inputs and scope:** Under the [behavior-change workflow](engineering/engineering-principles.md#default-workflow-for-behavior-changes),
-  specify, check and pilot an opt-in comparison for reviewers in the
-  [private engineering harness](../src/private/app/engineering-harness/README.md#review-impact-independently).
-  Use [CircularList overflow](../src/public/lib/CircularList/README.md#main-api)
-  and [Notifier upgrade replay](../src/public/app/coding-agent-notifier/docs/models/README.md#replaying-the-upgrade)
-  as walkthroughs only. Obtain the accepted checks from a pinned `main`
-  independently of the candidate. Compare the same implementation under
-  the accepted and proposed checks. Separately show whether each still
-  rejects the same known bad behavior, even when only the checks change.
-  Report missing or incompatible evidence as a gap, not a pass or a
-  counterexample.
-- **Permitted effects:** Credential-free local and ordinary CI checks with
-  trusted repository inputs and disposable copies for negative controls.
-- **Exclusions and closure:** No changes to either product or its checks
-  outside disposable copies. No changes to evidence obligations, decision
-  authority, hooks or CI gates. No private inputs, live or paid sessions or
-  publication. Retire on reviewed delivery showing an implementation
-  regression, retained and lost detection of a known failure, and a
-  comparison gap, or on owner stop.
