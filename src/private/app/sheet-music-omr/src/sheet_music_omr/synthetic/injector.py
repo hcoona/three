@@ -419,6 +419,7 @@ class _FingeringPolicy:
     single_voice: bool
     outer_voice: bool
     prefer_staff_order: bool
+    separate_staves: bool
 
 
 class _Planner:
@@ -998,6 +999,17 @@ def _outer_sides(notes: Iterable[Placed]) -> dict[_Site, str]:
     return sides
 
 
+def _staff_sides(notes: list[Placed]) -> dict[_Site, str]:
+    """Leave simultaneous voices on the same staff to the voice rule."""
+    attacks = Counter((p.displayed_staff, p.time) for p in notes)
+    return {
+        p.ident: "above" if p.displayed_staff == _TREBLE else "below"
+        for p in notes
+        if attacks[p.displayed_staff, p.time] == 1
+        and attacks[_BASS if p.displayed_staff == _TREBLE else _TREBLE, p.time]
+    }
+
+
 def _with_engraving_hints(
     musicxml: bytes,
     score: AssembledScore,
@@ -1018,6 +1030,8 @@ def _with_engraving_hints(
         strict=True,
     )
     outside = _outer_sides(planner.notes) if planner.fingers.outer_voice else {}
+    if planner.fingers.separate_staves:
+        outside.update(_staff_sides(planner.notes))
     changed = False
     for source, output in pairs:
         attached = [next(written) for _ in _note(output).pitches]
@@ -1088,6 +1102,7 @@ def inject_annotations(  # noqa: PLR0913
     single_voice_fingers: bool = False,
     outer_voice_fingers: bool = False,
     prefer_staff_order: bool = False,
+    separate_staff_fingers: bool = False,
 ) -> InjectionResult:
     """Fill gaps with optional per-chord and simultaneous-voice safeguards.
 
@@ -1095,7 +1110,9 @@ def inject_annotations(  # noqa: PLR0913
     and onset. outer_voice_fingers only changes the engraving side of new
     digits on separated voices. prefer_staff_order biases fully synthetic
     chords with distinct digits toward ascending order on the upper staff
-    and descending order on the lower staff. All preserve native markings.
+    and descending order on the lower staff. separate_staff_fingers places
+    new digits outside the grand staff on a lone attack opposite a note
+    onset on the other staff. All preserve native markings.
     """
     base = analyze(score)
     if base.diagnostics:
@@ -1116,6 +1133,7 @@ def inject_annotations(  # noqa: PLR0913
             single_voice=single_voice_fingers,
             outer_voice=outer_voice_fingers,
             prefer_staff_order=prefer_staff_order,
+            separate_staves=separate_staff_fingers,
         ),
     )
     planner.plan(enabled)
