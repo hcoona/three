@@ -941,3 +941,44 @@ within-engine pair as evidence for the effect of changing engines.
    fold. Never fit to held-out pages. Report attempted, rejected and
    retained works, systems and measures by engine, condition and reason.
    Small feasibility checks cannot establish Stage S3 acceptance.
+
+### One grand staff system per page
+
+For fresh W9c within-engine pairs only, allow an additional layout with
+one complete piano system on each physical page. Keep the ordinary W4c
+multi-system layout as the control. This exception changes page breaks
+and the crop boundary for the isolated layout. All source, partition,
+isolation, reconstruction, supervision and visibility checks still apply.
+
+1. Before rendering, freeze fitting works, prior use, engines, versions,
+   styles, limits, seeds, measurement rules and controls. Bind the verified
+   native spans of each multi-system control. Report unsupported controls
+   and over-limit works. Never truncate a work to fit a page limit.
+2. Keep the entire post-injection score in one job per rendering. Preserve
+   measure order, attributes, annotations, staff and note identities. Mark
+   each successive system start as a page break. Bind the exact input and
+   verify that restoring the original breaks reproduces the source.
+   Reject reflow, missing or extra systems, blank pages, incomplete spans
+   and changed musical content. Require actual page geometry and the native
+   round trip. Never restart a passage with an empty carry.
+3. Match layouts for diagnosis by work, source, engine and written span.
+   Verify order, blocks, effective headers and incoming and outgoing state
+   against the full source, including ties and slurs across new pages.
+   Check actual coordinates separately before excluding only page and
+   system numbering from this diagnostic comparison. Test a crossing
+   relation, lost state, changed note, false coordinates and missing span.
+   Retain true coordinates in every prompt, target and receipt.
+4. Freeze a rectangular crop rule that leaves space for outer marks on
+   all four sides. Check the entire native page for omitted ink. Preserve
+   measure anchors, heading ownership and the page spacing procedure.
+   Recheck containment and attachment on the clean and registered scan
+   views, including actual processor inputs. Keep a target clipped by the
+   page, a cropped direction and an unrelated instrument label distinct.
+   Hold unknowns. A single-system page alone proves no mark is legible.
+5. Count each original opportunity once, including failed renderings.
+   Report matched, lost, recovered and unresolved spans and works, ink
+   and assignment errors, supervised positions, image tokens, raster
+   counts and comparable elapsed times by engine and view. Separate
+   selected failures from representative coverage and replays from new
+   timings. Retain private inputs, receipts and failed controls under the
+   existing W9c rules. Stop on a false acceptance or broken binding.
