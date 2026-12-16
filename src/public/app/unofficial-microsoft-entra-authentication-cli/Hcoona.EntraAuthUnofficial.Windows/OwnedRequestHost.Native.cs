@@ -27,7 +27,7 @@ internal sealed partial class OwnedRequestHost
         if (instance == 0)
             throw new InvalidOperationException("The window module is unavailable.");
 
-        className = "Authentication.OwnedRequest." + Guid.NewGuid().ToString("N");
+        className = WindowsProcess.CommandName + ".OwnedRequest." + Guid.NewGuid().ToString("N");
         fixed (char* name = className)
         {
             var definition = new WindowClass
