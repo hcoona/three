@@ -6,8 +6,9 @@ import json
 import re
 import shlex
 import shutil
+import subprocess
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import pytest
 import yaml
@@ -27,9 +28,6 @@ from .ci_workflow_shell import (
     resolve,
     run_step,
 )
-
-if TYPE_CHECKING:
-    import subprocess
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CHILD_FAILURE = 73
@@ -2137,6 +2135,123 @@ def test_renovate_uses_ci_mise_lock_version(workflow):
     reader = workflow["jobs"]["mise-lock"]
     version = _action(reader, "jdx/mise-action")["with"]["version"]
     assert _action(writer, "jdx/mise-action")["with"]["version"] == version
+
+
+@pytest.fixture
+def mise_writer(workflow):
+    """Select the checked-in write check, not the ordinary locked read."""
+    return next(
+        step
+        for step in workflow["jobs"]["mise-lock"]["steps"]
+        if step["name"] == "Validate mise lockfile writes"
+    )
+
+
+def test_mise_lock_writer_follows_locked_validation_on_linux_prs(
+    workflow, mise_writer
+):
+    """Only applicable Linux PRs may unlock mise after the normal read."""
+    _scope_inputs(workflow, "mise-lock", APPLICABLE="mise")
+    job = workflow["jobs"]["mise-lock"]
+    steps = job["steps"]
+    read = next(s for s in steps if s["name"] == "Validate lockfile")
+    _required_step(read)
+    assert steps.index(read) < steps.index(mise_writer)
+    _assert_checkout(job, full_history=True)
+    assert _normalized_if(mise_writer["if"]) == (
+        "success() && !cancelled() && steps.scope.outputs.run == 'true'"
+        " && runner.os == 'Linux' && github.event_name == 'pull_request'"
+    )
+    assert mise_writer["shell"] == "bash"
+    assert not mise_writer.get("continue-on-error", False)
+    reader_env = effective_env(workflow, job, read)
+    assert reader_env["MISE_LOCKED"] == "1"
+    assert "MISE_SAFE" not in reader_env
+    assert {
+        "BASE": "${{ needs.scope.outputs.base }}",
+        "MISE_LOCKED": "0",
+        "MISE_SAFE": "1",
+        "MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS": "dotnet",
+    }.items() <= mise_writer["env"].items()
+
+
+@pytest.mark.parametrize(
+    "case", ["action-only", "lock-only", "clean", "write-failure", "lock-drift"]
+)
+def test_mise_lock_writes(ci_shell, tmp_path, mise_writer, case):
+    """Check changed locks or every root on a CLI upgrade, rejecting drift."""
+    if shutil.which("ruby") is None:
+        pytest.skip("Ruby is unavailable on the Python test PATH")
+
+    def git(*args):
+        return subprocess.check_output(  # noqa: S603
+            [  # noqa: S607
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgSign=false",
+                *args,
+            ],
+            cwd=tmp_path,
+            text=True,
+        ).strip()
+
+    git("init", "-q")
+    git("config", "user.name", "CI test")
+    git("config", "user.email", "ci@example.test")
+    path = ".github/workflows/ci.yml"
+    candidate = tmp_path / path
+    candidate.parent.mkdir(parents=True)
+    previous = _workflow("ci")
+    setup = _action(previous["jobs"]["mise-lock"], "jdx/mise-action")
+    if case == "action-only":
+        setup["uses"] = "jdx/mise-action@" + "a" * 40
+    elif case != "lock-only":
+        setup["with"]["version"] = "2025.1.1"
+    candidate.write_text(yaml.safe_dump(previous))
+    framework_lock = tmp_path / "eng/dotnet-frameworks/mise.lock"
+    framework_lock.parent.mkdir(parents=True)
+    framework_lock.write_text("base\n")
+    git("add", ".")
+    git("commit", "-qm", "Base")
+    base = git("rev-parse", "HEAD")
+    if case == "lock-only":
+        framework_lock.write_text("candidate\n")
+    else:
+        shutil.copyfile(REPO_ROOT / path, candidate)
+    git("commit", "-qam", "Candidate")
+
+    env = recorded_commands(tmp_path, "mise")
+    tools = Path(env["PATH"])
+    fixture_path(tools, "git", "ruby")
+    if case == "write-failure":
+        env["FAIL_COMMAND"] = json.dumps(["mise", "-C", NODE_PACKAGE_DIR])
+    if case == "lock-drift":
+        executable(
+            tools / "mise",
+            COMMAND_RECORDER
+            + '\nPath("eng/dotnet-frameworks/mise.lock").write_text("drift")',
+        )
+
+    result = ci_shell.run(
+        "mise-lock",
+        mise_writer,
+        env=env,
+        bindings={"needs.scope.outputs.base": base},
+    )
+    failures = {"write-failure": CHILD_FAILURE, "lock-drift": 1}
+    assert result.returncode == failures.get(case, 0), result.stderr
+    lock = ["lock", "--platform", "linux-x64,windows-x64"]
+    root = ["mise", "-C", ".", *lock]
+    hexo = ["mise", "-C", NODE_PACKAGE_DIR, *lock]
+    framework = ["mise", "-C", "eng/dotnet-frameworks", *lock, "dotnet"]
+    expected = {
+        "action-only": [],
+        "lock-only": [framework],
+        "write-failure": [root, hexo],
+    }
+    assert _calls(env) == expected.get(case, [root, hexo, framework])
 
 
 @pytest.mark.parametrize(
