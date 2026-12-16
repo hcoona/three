@@ -147,14 +147,21 @@ echo arguments, store the frame, or retain raw stderr.
 
 On timeout, unexpected prompt, consent request, invalid result, account mismatch,
 disclosure risk, version/hash mismatch or unsafe cleanup, stop further attempts.
-Close caller-owned pipes and end only the caller's identified CLI/validator
-children; verify they stopped. The operator may cancel only an identifiable test
-prompt, including one surviving CLI exit, through that prompt's own Cancel or
-Close control. Never terminate a shared broker or dismiss an unrelated prompt.
-If prompt ownership or safe termination is uncertain, preserve state and do not
-continue. After safe termination and retention of sanitized evidence, remove
-only owned scratch extracts, temporary build outputs and launch files. Preserve
-uncertain scratch state locally without copying it into evidence.
+For extraction and validator build, use dedicated workers rather than a shared
+shell or build server. During preflight, record the owned worker handles and
+contain their children, or do not start. At a stop, close owned pipes, cancel
+and, if still running, terminate only the identified workers and owned children,
+including extraction, build, CLI, and validator processes. Allow up to 15 seconds
+to confirm owned process exit and that no owned writer remains before touching
+scratch. Do not terminate shared tooling or a shared broker.
+
+The operator may cancel only an identifiable test prompt, including one surviving
+CLI exit, through that prompt's own Cancel or Close control. Never dismiss an
+unrelated prompt. If prompt ownership, worker exit, or safe termination is
+uncertain, preserve the affected state and do not continue. After confirmed exit
+and retention of sanitized evidence, remove only owned scratch extracts,
+temporary build outputs and launch files. Preserve uncertain scratch state
+locally without copying it into evidence.
 
 ## Evidence and release decision
 
