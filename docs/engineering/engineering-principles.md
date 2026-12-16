@@ -80,7 +80,7 @@ may fail to bind or recompile. Even if both succeed, registration can
 sample the wrong value. If callers are meant to work unchanged, exercise
 that path separately from any migration.
 
-If two executions look the same to a check, distinguish two questions:
+Ask both what a check might miss and what it might wrongly rule out:
 
 - **Which differences belong in the specification?** The
   [candidate Options model](../../src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/NotificationHistory.tla)
@@ -95,6 +95,14 @@ If two executions look the same to a check, distinguish two questions:
   the proposal head is either absent from the target history or is the tip.
   A merge that puts the head below the tip distinguishes ancestry from
   equality.
+- **Would the check reject a permitted variation?** Where the contract
+  leaves a choice open, try an allowed execution that differs from the
+  baseline. In the [paired Options comparison](../../src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/README.md#two-subscribers-to-the-same-name),
+  both listeners should see the change, but either can go first. Counting
+  calls misses misdelivery; requiring the old order rejects a valid alternative.
+  Keep ordering across components when the promise depends on it:
+  [Notifier](../../src/public/app/coding-agent-notifier/docs/functional-requirements.md#fr-002-user-level-artifact-and-delivery-configuration-installation)
+  must not replace its worker while a managed Local command still needs it.
 
 ### Explicit Assumptions and Dependency Responsibilities
 

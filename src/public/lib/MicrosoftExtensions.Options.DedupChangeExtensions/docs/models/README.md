@@ -21,8 +21,8 @@ dotnet run --project src/private/app/engineering-harness -- verify options-seria
 
 The [subscriber](../../../../../private/app/engineering-harness/verification/options/Program.cs)
 compares the same rows under both field mappings and both starting values
-for the other name. On a difference, inspect the setup, model row and actual
-row. The six policy histories from `verify options` are a separate check.
+for the other name. On a difference, inspect the setup, model row and each
+subscriber's row. The six policy histories from `verify options` are a separate check.
 
 To generate expectations **without** the library, or keep them for another
 subscriber, run the locked TLC directly:
@@ -70,6 +70,22 @@ evidence, not an empty result.
 This assumes synchronous, non-overlapping sends and callbacks. It says
 nothing about stock monitor instance reuse, later reads of retained objects,
 file-write order, eventual delivery or equality for arbitrary option graphs.
+
+### Two subscribers to the same name
+
+Keep the single-subscriber run. Repeat each history on a fresh monitor with
+two passive listeners registered for the same name before the first send.
+The proposed property is that each sees the same entries as it would alone.
+Compare each listener's ordered entries with the **same** model row, not
+just with each other: both could miss the same change. TLC still models one
+subscription. The caller checks the pair.
+
+For `B2, B1, A1`, both listeners should see `B` at send 1 and `A` at send 3.
+Either can run first within each send. Routing both calls for a change to
+one listener preserves the total but fails both comparisons. Comparing once
+and notifying both can work; updating a shared sample while notifying the
+first can suppress the second. This comparison does not cover listeners
+that modify the options, throw, reenter or unsubscribe during a send.
 
 ## Before the first reload
 
