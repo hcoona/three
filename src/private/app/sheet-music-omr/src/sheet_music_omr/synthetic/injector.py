@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, cast
 from sheet_music_omr.diagnostics import TextScoreError
 from sheet_music_omr.evaluation.alignment import atomic_write_text
 from sheet_music_omr.harness.stops import StopConditionError
+from sheet_music_omr.measures import chord_key
 from sheet_music_omr.model import (
     Arpeggiate,
     ArpeggioRelation,
@@ -97,6 +98,8 @@ _HIGH = 6
 _LOW = 2
 _MAX_OCTAVE = 9
 _MIN_CHORD = 2
+_OCTAVE_STEPS = 7
+_KEEP_DRAW_MODULUS = 8
 _MAX_SPANNERS = 16
 _PEDAL_MAX_MEASURES = 2
 _MIN_FINGERING = 1
@@ -341,9 +344,90 @@ class _Edits:
         )
 
 
+def _resolve_chord_fingers(
+    placed: Placed, proposed: tuple[Pitch, ...], seed: str
+) -> tuple[Pitch, ...]:
+    """Keep native markings and the first occurrence of each new digit."""
+    original = _note(placed).pitches
+    reserved = {d for p in original for d in p.fingering}
+    conflicts = []
+    for index, (pitch, new) in enumerate(zip(original, proposed, strict=True)):
+        if pitch.fingering or not new.fingering:
+            continue
+        (digit,) = new.fingering
+        if digit in reserved:
+            conflicts.append(index)
+        reserved.add(digit)
+    if not conflicts:
+        return proposed
+    available = [
+        d
+        for d in range(_MIN_FINGERING, _MAX_FINGERING + 1)
+        if d not in reserved
+    ]
+    if len(available) < len(conflicts):
+        msg = "insufficient distinct digits for the selected chord"
+        raise StopConditionError(msg)
+    # Independent draws preserve subsequent sites, densities and layout hints.
+    key = json.dumps(["distinct-v1", seed, placed.ident], separators=(",", ":"))
+    rng = random.Random(hashlib.sha256(key.encode()).digest())  # noqa: S311
+    result = list(proposed)
+    replacements = rng.sample(available, len(conflicts))
+    for index, digit in zip(conflicts, replacements, strict=True):
+        result[index] = replace(proposed[index], fingering=(digit,))
+    return tuple(result)
+
+
+def _staff_order(
+    placed: Placed, proposed: tuple[Pitch, ...], seed: str
+) -> tuple[Pitch, ...]:
+    """Permute new digits on a compact chord without claiming a playing hand."""
+    note = _note(placed)
+    if (
+        placed.displayed_staff != placed.staff
+        or any(p.fingering or p.has_tie_marks for p in note.pitches)
+        or any(isinstance(f, Arpeggiate | ArpeggioRelation) for f in note.flags)
+        or any(len(p.fingering) != 1 for p in proposed)
+    ):
+        return proposed
+    # Chord members are already validated in written low-to-high order.
+    positions = [chord_key(p)[0] for p in proposed]
+    digits = [p.fingering[0] for p in proposed]
+    if (
+        positions[-1] - positions[0] > _OCTAVE_STEPS
+        or len(set(positions)) != len(positions)
+        or len(set(digits)) != len(digits)
+    ):
+        return proposed
+    # Keep one eighth of sites at the original draw, independent of all
+    # other random streams. Such draws can also happen to be ordered.
+    key = json.dumps(
+        ["staff-order-v1", seed, placed.ident], separators=(",", ":")
+    )
+    if hashlib.sha256(key.encode()).digest()[0] % _KEEP_DRAW_MODULUS == 0:
+        return proposed
+    digits.sort(reverse=placed.staff == _BASS)
+    return tuple(
+        replace(p, fingering=(d,))
+        for p, d in zip(proposed, digits, strict=True)
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _FingeringPolicy:
+    distinct: bool
+    single_voice: bool
+    outer_voice: bool
+    prefer_staff_order: bool
+
+
 class _Planner:
-    def __init__(self, base: Analysis, *, seed: str) -> None:
+    def __init__(
+        self, base: Analysis, *, seed: str, fingers: _FingeringPolicy
+    ) -> None:
         self.base = base
+        self.fingers = fingers
+        self.seed = seed
         self.rng = random.Random(hashlib.sha256(seed.encode("utf-8")).digest())  # noqa: S311 - reproducible sampling
         self.events = tuple(base.timeline.events())
         self.notes = [
@@ -393,7 +477,34 @@ class _Planner:
             if category in enabled and gap > 0:
                 strategy(gap)
 
+        if self.fingers.prefer_staff_order and "N6" in enabled:
+            self._order_chord_digits()
+
+    def _order_chord_digits(self) -> None:
+        # L4 can add arpeggios after N6. Preserve the initial draw on those
+        # chords and the random stream used by all the other strategies.
+        attacks = Counter((p.displayed_staff, p.time) for p in self.notes)
+        for placed in self.notes:
+            digits = self.edits.pitches.get(placed.ident)
+            if not digits or len(digits) < _MIN_CHORD:
+                continue
+            if attacks[placed.displayed_staff, placed.time] != 1:
+                continue
+            added = self.edits.flags.get(placed.ident, ())
+            if any(isinstance(f, Arpeggiate | ArpeggioRelation) for f in added):
+                continue
+            self.edits.pitches[placed.ident] = _staff_order(
+                placed, digits, self.seed
+            )
+
     def add_fingering(self, limit: int) -> None:
+        # Chord members share one printed event. Two simultaneous voices on
+        # the same displayed staff can put unrelated digits in the same gap.
+        owners: dict[tuple[int, Fraction], set[_Site]] = defaultdict(set)
+        if self.fingers.single_voice:
+            for p in self.notes:
+                if any(note.fingering for note in _note(p).pitches):
+                    owners[p.displayed_staff, p.time].add(p.ident)
         for placed in self.choose(self.notes, len(self.notes)):
             digits = tuple(
                 pitch
@@ -412,6 +523,15 @@ class _Planner:
             )
             if not 0 < added <= limit:
                 continue
+            # Draw first to preserve later proposals. An excluded site does
+            # not consume the budget. Continue through the fixed permutation.
+            if self.fingers.single_voice:
+                occupied = owners[placed.displayed_staff, placed.time]
+                if occupied - {placed.ident}:
+                    continue
+                occupied.add(placed.ident)
+            if self.fingers.distinct and len(digits) >= _MIN_CHORD:
+                digits = _resolve_chord_fingers(placed, digits, self.seed)
             self.edits.pitches[placed.ident] = digits
             self.edits.record("N6", placed, added)
             limit -= added
@@ -851,6 +971,33 @@ def _placed_notes(events: Iterable[Placed]) -> Iterator[Placed]:
     )
 
 
+def _outer_sides(notes: Iterable[Placed]) -> dict[_Site, str]:
+    """Find the outer voices for simultaneous attacks on a printed staff."""
+    groups: dict[tuple[int, Fraction], list[Placed]] = defaultdict(list)
+    for p in notes:
+        groups[p.displayed_staff, p.time].append(p)
+    sides = {}
+    for group in groups.values():
+        if len(group) == 1:
+            continue
+        # A validated chord is in ascending order. Accidentals do not move
+        # its noteheads to another line or space. Leave unisons alone.
+        bounds = {
+            p.ident: (
+                chord_key(_note(p).pitches[0])[0],
+                chord_key(_note(p).pitches[-1])[0],
+            )
+            for p in group
+        }
+        for key, (low, high) in bounds.items():
+            others = [v for k, v in bounds.items() if k != key]
+            if all(low > top for _, top in others):
+                sides[key] = "above"
+            elif all(high < bottom for bottom, _ in others):
+                sides[key] = "below"
+    return sides
+
+
 def _with_engraving_hints(
     musicxml: bytes,
     score: AssembledScore,
@@ -870,10 +1017,13 @@ def _with_engraving_hints(
         _placed_notes(build_timeline(score).events()),
         strict=True,
     )
+    outside = _outer_sides(planner.notes) if planner.fingers.outer_voice else {}
     changed = False
     for source, output in pairs:
         attached = [next(written) for _ in _note(output).pitches]
-        changed |= _place_digits(source, output, attached, rng)
+        changed |= _place_digits(
+            source, output, attached, rng, outside.get(source.ident)
+        )
         slur_labels = {
             labels[added.label]
             for added in planner.edits.flags.get(source.ident, ())
@@ -894,13 +1044,16 @@ def _place_digits(
     output: Placed,
     attached: list[ET.Element],
     rng: random.Random,
+    outer_side: str | None,
 ) -> bool:
     side, flip = (
         ("above", "below")
         if source.displayed_staff == _TREBLE
         else ("below", "above")
     )
-    placement = flip if rng.random() < _SIDE_FLIP_SHARE else side
+    # Always draw to keep later placements identical across the two modes.
+    sampled = flip if rng.random() < _SIDE_FLIP_SHARE else side
+    placement = outer_side or sampled
     changed = False
     for initial, final, xml in zip(
         _note(source).pitches, _note(output).pitches, attached, strict=True
@@ -926,13 +1079,24 @@ def _place_slurs(
     return changed
 
 
-def inject_annotations(
+def inject_annotations(  # noqa: PLR0913
     score: AssembledScore,
     *,
     seed: str,
     enabled_categories: Collection[str] | None = None,
+    distinct_chord_fingers: bool = False,
+    single_voice_fingers: bool = False,
+    outer_voice_fingers: bool = False,
+    prefer_staff_order: bool = False,
 ) -> InjectionResult:
-    """Fill per-piece category gaps without replacing native notation."""
+    """Fill gaps with optional per-chord and simultaneous-voice safeguards.
+
+    single_voice_fingers reserves a site for one event per displayed staff
+    and onset. outer_voice_fingers only changes the engraving side of new
+    digits on separated voices. prefer_staff_order biases fully synthetic
+    chords with distinct digits toward ascending order on the upper staff
+    and descending order on the lower staff. All preserve native markings.
+    """
     base = analyze(score)
     if base.diagnostics:
         raise TextScoreError(base.diagnostics)
@@ -944,7 +1108,16 @@ def inject_annotations(
     if enabled.difference(_CATEGORIES):
         message = "unknown synthetic injection category"
         raise ValueError(message)
-    planner = _Planner(base, seed=seed)
+    planner = _Planner(
+        base,
+        seed=seed,
+        fingers=_FingeringPolicy(
+            distinct=distinct_chord_fingers,
+            single_voice=single_voice_fingers,
+            outer_voice=outer_voice_fingers,
+            prefer_staff_order=prefer_staff_order,
+        ),
+    )
     planner.plan(enabled)
     injected, labels = _renumber(planner.edits.apply(score))
     if diagnostics := validate_document(injected):
