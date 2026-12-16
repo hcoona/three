@@ -443,7 +443,7 @@ jobs:
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Include the PR merge commit's parents for the CLI pin comparison.
+          # Compare the CLI pin and locks with the PR merge commit's base.
           fetch-depth: 2
           persist-credentials: false
 
@@ -459,7 +459,7 @@ jobs:
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         run: mise install --locked --dry-run --monorepo
 
-      - name: Validate mise lockfile writes on CLI upgrades
+      - name: Validate mise lockfile writes
         if: >-
           success() && !cancelled() && steps.scope.outputs.run == 'true'
           && runner.os == 'Linux' && github.event_name == 'pull_request'
@@ -478,13 +478,18 @@ jobs:
           }
           previous=$(git show "${BASE:?}:.github/workflows/ci.yml" | mise_pin)
           candidate=$(mise_pin < .github/workflows/ci.yml)
-          if [[ "$previous" == "$candidate" ]]; then
-            exit 0
-          fi
 
-          mise lock --platform linux-x64,windows-x64
-          mise -C src/public/lib/hexo-renderer-asciidoc lock --platform linux-x64,windows-x64
-          mise -C eng/dotnet-frameworks lock --platform linux-x64,windows-x64 dotnet
+          check_lock() {
+            local root=$1 changed
+            shift
+            changed=$(git diff --name-only "$BASE" HEAD -- "$root/mise.lock")
+            if [[ "$previous" != "$candidate" || -n "$changed" ]]; then
+              mise -C "$root" lock --platform linux-x64,windows-x64 "$@"
+            fi
+          }
+          check_lock .
+          check_lock src/public/lib/hexo-renderer-asciidoc
+          check_lock eng/dotnet-frameworks dotnet
           git diff --exit-code -- mise.lock '**/mise.lock'
 
       - name: Reject canceled validation
