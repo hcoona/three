@@ -858,6 +858,89 @@ def test_outer_fingering_preserves_unisons_interleaving_and_native_marks(upper):
     assert plain.musicxml == outer.musicxml
 
 
+def test_separate_staff_fingers_moves_only_synchronous_attacks():
+    """Preserve the draws between attacks, even under a sustained chord."""
+    score = _score(upper="C5+E5/2 D5/2", lower="C3/4 D3/4 E3/4 F3/4")
+    opts = {"seed": "zero", "enabled_categories": {"N6"}}
+    before = inject_annotations(score, **opts)
+    after = inject_annotations(score, separate_staff_fingers=True, **opts)
+    assert replace(after, musicxml=before.musicxml) == before
+    changed = set()
+    off, on = _xml(before.musicxml), _xml(after.musicxml)
+    for original, revised in zip(
+        off.iter("note"), on.iter("note"), strict=True
+    ):
+        (a,) = original.findall(".//fingering")
+        (b,) = revised.findall(".//fingering")
+        pitch = revised.findtext("pitch/step", "") + revised.findtext(
+            "pitch/octave", ""
+        )
+        if pitch in {"D3", "F3"}:
+            assert a.attrib == b.attrib
+        else:
+            side = "above" if revised.findtext("staff") == "1" else "below"
+            assert b.get("placement") == side
+            if a.attrib != b.attrib:
+                changed.add(pitch)
+            b.attrib = a.attrib.copy()
+    assert changed == {"C5", "E5", "D5", "C3", "E3"}
+    assert ET.tostring(off) == ET.tostring(on)
+
+
+def test_separate_staff_fingers_uses_display_staff():
+    """Two crossing voices print on opposite staves."""
+    score = _score(upper="C5/1[xs2]", lower="C3/1[xs1]")
+    result = inject_annotations(
+        score,
+        seed="zero",
+        enabled_categories={"N6"},
+        separate_staff_fingers=True,
+    )
+    for bar in _xml(result.musicxml).iter("measure"):
+        placements = []
+        for note in bar.findall("note"):
+            (digit,) = note.findall(".//fingering")
+            placements.append((note.findtext("staff"), digit.get("placement")))
+        assert placements == [("2", "below"), ("1", "above")]
+
+
+def test_separate_staff_fingers_preserves_native_opposite_new_digit():
+    """Use the native attack as context without moving its digit."""
+    score = _score(upper="C5f2/1", lower="C3/1")
+    opts = {"seed": "zero", "enabled_categories": {"N6"}}
+    before = inject_annotations(score, **opts)
+    after = inject_annotations(score, separate_staff_fingers=True, **opts)
+    assert before.musicxml != after.musicxml
+    assert replace(after, musicxml=before.musicxml) == before
+    for bar in _xml(after.musicxml).iter("measure"):
+        upper, lower = bar.findall(".//fingering")
+        assert upper.text == "2"
+        assert not upper.attrib
+        assert lower.get("placement") == "below"
+
+
+@pytest.mark.parametrize(
+    ("upper", "lower"),
+    [
+        ("C5/1", "r/1"),
+        ("C5f2/1", "C3f4/1"),
+        ("C5/1\n1.2: E5/1", "C3f4/1"),
+    ],
+)
+def test_separate_staff_fingers_preserves_protected_sites(upper, lower):
+    """Keep rests, native marks and simultaneous voices unaffected."""
+    score = _score(upper=upper, lower=lower)
+    opts = {
+        "seed": "zero",
+        "enabled_categories": {"N6"},
+        "single_voice_fingers": True,
+        "outer_voice_fingers": True,
+    }
+    before = inject_annotations(score, **opts)
+    after = inject_annotations(score, separate_staff_fingers=True, **opts)
+    assert after == before
+
+
 def test_injection_can_avoid_all_categories_or_mark_cross_staff_slurs():
     """Verify opt-out and a real cross-staff slur on a cross-staff voice."""
     score = _score(first="C6/4[xs2] D6/4 E6/4[xs2] F6/4")
