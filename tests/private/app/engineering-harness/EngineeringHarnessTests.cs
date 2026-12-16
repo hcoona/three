@@ -20,6 +20,9 @@ public sealed class EngineeringHarnessTests : IDisposable
     private const string Replay = "src/private/app/lite-agensh/verification/workspace/verify.sh";
     private const string Oracle = "src/public/lib/nbgv-python/tests/projection_oracle.py";
     private const string OracleTest = Oracle + "::test_default_projection_agrees_with_tlc";
+    private const string OptionsLibrary =
+        "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/";
+    private const string OptionsSource = OptionsLibrary + "OptionsDedupChangeExtensions.cs";
     private const string Histories = """
         <<"Secondary", <<"default:B2", "B2", "B1">>, "shared", <<>>, FALSE, TRUE>>
         <<"Secondary", <<"default:B2", "B2", "B1">>, "snapshot", <<2>>, TRUE, TRUE>>
@@ -118,6 +121,38 @@ public sealed class EngineeringHarnessTests : IDisposable
 
     [TestMethod]
     [DoNotParallelize]
+    public void SharedOptionsInputLinksBothJourneysWithoutDuplicatingTheChange()
+    {
+        using var git = new IsolatedGit(root.FullName);
+        Seed(git);
+        Write(OptionsSource);
+        Write(OptionsLibrary + "docs/models/SerialOracle.cfg");
+
+        var lookup = Run(["context", OptionsSource]);
+        Assert.AreEqual(0, lookup.Exit, lookup.Error);
+        var context = JsonElement.Parse(lookup.Output);
+        Assert.AreEqual("options", context.GetProperty("journey").GetProperty("id").GetString());
+
+        var result = Run(["impact", "HEAD"]);
+        Assert.AreEqual(0, result.Exit, result.Error);
+        var impact = JsonElement.Parse(result.Output);
+        var code = Assert.ContainsSingle(impact.GetProperty("implementation").EnumerateArray());
+        Assert.AreEqual(OptionsSource, code.GetProperty("path").GetString());
+        Assert.AreEqual("options", code.GetProperty("journey").GetString());
+        foreach (var mapping in new[] { context, code })
+        {
+            var others = mapping.GetProperty("additionalJourneys").EnumerateArray();
+            Assert.AreEqual("options-serial", Assert.ContainsSingle(others).GetString());
+        }
+
+        var oracle = Assert.ContainsSingle(impact.GetProperty("review").EnumerateArray());
+        Assert.AreEqual("options-serial", oracle.GetProperty("journey").GetString());
+        Assert.IsFalse(oracle.TryGetProperty("additionalJourneys", out _));
+        Assert.IsEmpty(impact.GetProperty("unmapped").EnumerateArray());
+    }
+
+    [TestMethod]
+    [DoNotParallelize]
     public void ImpactNeverSubstitutesHeadForAnUnavailableRef()
     {
         using var git = new IsolatedGit(root.FullName);
@@ -191,11 +226,9 @@ public sealed class EngineeringHarnessTests : IDisposable
     [TestMethod]
     public void VerifyOptionsRequiresFreshDistinguishingHistories()
     {
-        const string library = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/";
-        const string source = library + "OptionsDedupChangeExtensions.cs";
-        const string model = library + "docs/models/NotificationHistory.tla";
+        const string model = OptionsLibrary + "docs/models/NotificationHistory.tla";
         SupplyInputs("options", omit: model);
-        var missing = Run(["verify", source]);
+        var missing = Run(["verify", OptionsSource]);
         Assert.AreEqual(1, missing.Exit);
         Assert.Contains(model, missing.Error);
         Write(model);
@@ -216,7 +249,7 @@ public sealed class EngineeringHarnessTests : IDisposable
         void Check(string? rows, string? problem = null, int exit = 0, bool edit = false)
         {
             string? report = null;
-            var result = Run(["verify", source], command =>
+            var result = Run(["verify", OptionsSource], command =>
             {
                 Assert.Contains(model, command);
                 report = command.Zip(command.Skip(1))
@@ -249,8 +282,7 @@ public sealed class EngineeringHarnessTests : IDisposable
     [TestMethod]
     public void VerifySerialOptionsPassesFreshExpectationsToASeparateSubscriber()
     {
-        const string oracle = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/" +
-            "docs/models/SerialOracle.tla";
+        const string oracle = OptionsLibrary + "docs/models/SerialOracle.tla";
         var serial = Lookup(oracle);
         Assert.AreEqual("options-serial", serial.Id);
         SupplyInputs(serial.Id);

@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace EngineeringHarness;
 
-internal sealed record Change(string Status, string Path, string? Journey, string Role);
+internal sealed record Change(string Status, string Path, string? Journey, string Role,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string[]? AdditionalJourneys = null);
 
 internal sealed record Impact(
     string Baseline, List<Change> Review, List<Change> Implementation, List<Change> Unmapped)
@@ -42,7 +45,7 @@ internal sealed record Impact(
             "unmapped" => Unmapped,
             _ => Review,
         };
-        group.Add(new(status, path, journey, role));
+        group.Add(new(status, path, journey, role, Journeys.AdditionalJourneys(path, journey)));
     }
 
     private static string Git(string directory, params string[] arguments)
