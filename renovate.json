@@ -460,7 +460,7 @@
       "minimumGroupSize": 2
     },
     {
-      "description": "Keep directly referenced NuGet client libraries on a compatible release.",
+      "description": "Review NuGet client major migrations separately. Routine updates share the .NET batch and are checked by NuGet restore.",
       "matchManagers": ["nuget"],
       "matchFileNames": ["Directory.Packages.props"],
       "matchPackageNames": [
@@ -472,8 +472,8 @@
         "NuGet.Protocol",
         "NuGet.Versioning"
       ],
-      "groupName": "NuGet Client Libraries",
-      "minimumGroupSize": 2
+      "matchUpdateTypes": ["major"],
+      "groupName": "NuGet Client Libraries"
     },
     {
       "description": "Use range-aware semver for partial mise runtime selectors so lockfile updates are not misclassified as downgrades.",

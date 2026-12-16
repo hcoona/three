@@ -40,6 +40,11 @@ families with explicit version constraints can use dedicated branches. Major
 updates have separate branches, and vulnerability fixes can open on any day.
 GitHub automerges eligible PRs after the required checks pass.
 
+Routine NuGet client updates share the .NET batch so concurrent proposals reach
+Renovate's native NuGet restore together. A single update can also be proposed:
+the resolved project dependency graph, not the number of upgrades in the batch,
+determines whether its lockfiles can be generated.
+
 To inspect a proposed `renovate.json`, run **Preview Renovate configuration**
 from the default branch and enter the number of an open PR targeting that
 branch. The workflow reads the JSON blob at the PR head and applies it to

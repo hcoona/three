@@ -10,6 +10,7 @@ const cli = pathToFileURL(resolve(process.env.RENOVATE_CLI));
 const { getConfig } = await import(new URL('./config/defaults.js', cli));
 const { mergeChildConfig } = await import(new URL('./config/utils.js', cli));
 const { applyPackageRules } = await import(new URL('./util/package-rules/index.js', cli));
+const { branchifyUpgrades } = await import(new URL('./workers/repository/updates/branchify.js', cli));
 const { generateBranchConfig } = await import(new URL('./workers/repository/updates/generate.js', cli));
 const repositoryConfig = JSON.parse(await readFile('renovate.json', 'utf8'));
 const defaults = mergeChildConfig(getConfig(), repositoryConfig);
@@ -108,6 +109,38 @@ test('SVG-Edit minor title and commit', async () => {
     'chore(deps): Update Dependency SVG-Edit to Version 7.5.0',
   );
 });
+
+for (const [name, depNames] of [
+  ['NuGet client patches reach one native restore candidate', ['NuGet.Credentials', 'NuGet.Protocol']],
+  ['A NuGet client patch can reach native restore on its own', ['NuGet.Protocol']],
+]) {
+  test(name, async () => {
+    const { branches } = await branchifyUpgrades(
+      { ...defaults, errors: [], warnings: [], semanticCommits: 'enabled' },
+      {
+        nuget: [
+          {
+            packageFile: 'Directory.Packages.props',
+            deps: depNames.map((depName) => ({
+              depName,
+              packageName: depName,
+              depType: 'nuget',
+              datasource: 'nuget',
+              currentValue: '8.0.0',
+              updates: [{ updateType: 'patch', newVersion: '8.0.1', newValue: '8.0.1' }],
+            })),
+          },
+        ],
+      },
+    );
+    const updates = branches.filter(({ isLockFileMaintenance }) => !isLockFileMaintenance);
+    assert.equal(updates.length, 1, `Expected one branch for ${depNames.join(', ')}`);
+    const [branch] = updates;
+    assert.deepEqual(branch.upgrades.map(({ depName }) => depName).sort(), depNames);
+    assert.ok(branch.minimumGroupSize <= depNames.length, 'The available updates must be enough to open the branch');
+    assert.ok(branch.upgrades.every(({ skipArtifactsUpdate }) => !skipArtifactsUpdate));
+  });
+}
 
 test('grouped major title and commit', async () => {
   const entries = ['Microsoft.Extensions.Hosting', 'Microsoft.Extensions.Logging'].map((depName) =>
