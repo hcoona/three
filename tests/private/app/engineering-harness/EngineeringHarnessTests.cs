@@ -247,6 +247,37 @@ public sealed class EngineeringHarnessTests : IDisposable
     }
 
     [TestMethod]
+    public void VerifySerialOptionsPassesFreshExpectationsToASeparateSubscriber()
+    {
+        const string oracle = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/" +
+            "docs/models/SerialOracle.tla";
+        var serial = Lookup(oracle);
+        Assert.AreEqual("options-serial", serial.Id);
+        SupplyInputs(serial.Id);
+        string? report = null;
+        var result = Run(["verify", oracle], command =>
+        {
+            if (command[0] == "python")
+            {
+                Assert.Contains(oracle, command);
+                report = command.Zip(command.Skip(1))
+                    .Single(pair => pair.First == "-userFile").Second;
+                Assert.IsTrue(Path.IsPathFullyQualified(report));
+                Assert.IsFalse(File.Exists(report));
+                return 0;
+            }
+
+            Assert.IsNotNull(report);
+            Assert.Contains(("--", report), command.Zip(command.Skip(1)));
+            return 1;
+        });
+        Assert.AreEqual(1, result.Exit);
+        Assert.Contains("dotnet exited with 1", result.Error);
+        Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(report)));
+        Assert.AreEqual(2, Run(["verify", serial.Id, "--state", root.FullName]).Exit);
+    }
+
+    [TestMethod]
     public void AdviceFollowsTheLatestOptionsAttempt()
     {
         const string model = "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/" +

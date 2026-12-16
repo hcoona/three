@@ -26,6 +26,10 @@ internal static class Journeys
     private const string Options =
         "src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/";
     private const string History = Options + "docs/models/NotificationHistory";
+    private const string Serial = Options + "docs/models/SerialOracle";
+    private const string Subscriber = "src/private/app/engineering-harness/verification/options/";
+    private const string SubscriberProject = Subscriber + "OptionsSubscriber.csproj";
+    private const string SerialRows = TraceDirectory + "/SerialOracle.txt";
 
     internal const string TraceDirectory = "{traces}";
     internal const string Preset = "src/private/app/workflow-delivery/Repository/" +
@@ -161,7 +165,8 @@ internal static class Journeys
         new("options",
             "Which changes reach a default or named subscriber, and in what order?",
             "Candidate histories only: one active subscription, up to three admissions. " +
-            "No implementation comparison, file-write order or contract approval.",
+            "No implementation comparison, file-write order or contract approval. " +
+            "See options-serial for callback arguments.",
             [
                 new("contract", Options + "README.md#3-subscribe-with-onchangededup"),
                 new("model", History + ".tla"),
@@ -173,6 +178,29 @@ internal static class Journeys
                 ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
                     "-workers", "1", "-fp", "0", "-userFile", OptionsWitness.Report,
                     "-config", History + ".cfg", History + ".tla"],
+            ]),
+        new("options-serial",
+            "Do the library's callback arguments match the serial snapshot candidate?",
+            "Rebuilt subscriber with trusted example values and the legacy formatter opt-in. " +
+            "No concurrency, binary compatibility or contract approval.",
+            [
+                new("contract", Options + "README.md#3-subscribe-with-onchangededup"),
+                new("model", History + ".tla"),
+                new("model", Serial + ".tla"),
+                new("model", Serial + ".cfg"),
+                new("implementation", Options + "OptionsDedupChangeExtensions.cs"),
+                new("evidence", Options + "docs/models/README.md"),
+                new("evidence", Subscriber + "Program.cs"),
+                new("control", SubscriberProject),
+                new("control", Subscriber + "packages.lock.json"),
+            ],
+            [
+                ["python", "eng/scripts/tla.py", "tlc", "--timeout-seconds", "90",
+                    "-workers", "1", "-fp", "0", "-userFile", SerialRows,
+                    "-config", Serial + ".cfg", Serial + ".tla"],
+                ["dotnet", "run", "--project", SubscriberProject, "-c", "Release",
+                    "--artifacts-path", TraceDirectory + "/build", "-p:RestoreLockedMode=true",
+                    "-p:EnableUnsafeBinaryFormatterSerialization=true", "--", SerialRows],
             ]),
     ];
 
