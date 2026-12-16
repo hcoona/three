@@ -265,10 +265,24 @@
       "automerge": true
     },
     {
-      "description": "Batch routine CI, development environment, and repository tool updates.",
-      "matchManagers": ["github-actions", "mise", "bundler", "devcontainer"],
+      "description": "Batch workflow and dev container references independently of tool and package locks.",
+      "matchManagers": ["github-actions", "devcontainer"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "Repository Tooling"
+    },
+    {
+      "description": "Batch ordinary root mise tools before applying shared tool and runtime rules.",
+      "matchManagers": ["mise"],
+      "matchFileNames": ["mise.lock"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Mise Tools"
+    },
+    {
+      "description": "Keep Hexo's local mise lock independent of root tool updates.",
+      "matchManagers": ["mise"],
+      "matchFileNames": ["src/public/lib/hexo-renderer-asciidoc/mise.lock"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Hexo Mise Tools"
     },
     {
       "description": "Pin GitHub Actions to immutable commits.",
@@ -399,10 +413,30 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Batch routine Python workspace and script dependency updates.",
-      "matchManagers": ["pep621", "pep723"],
+      "description": "Batch routine Python workspace updates that refresh uv.lock.",
+      "matchManagers": ["pep621"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "Python Dependencies"
+    },
+    {
+      "description": "Keep standalone script dependencies outside the uv workspace resolution.",
+      "matchManagers": ["pep723"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Python Scripts"
+    },
+    {
+      "description": "Update the public library's development gems within its Bundler lock.",
+      "matchManagers": ["bundler"],
+      "matchFileNames": ["src/public/lib/asciidoctor-latexmath/Gemfile.lock"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Ruby Dependencies"
+    },
+    {
+      "description": "Keep Workflow Delivery's test bundle independent of the public library.",
+      "matchManagers": ["bundler"],
+      "matchFileNames": ["tests/private/app/workflow-delivery/Native/Ruby/Gemfile.lock"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Workflow Delivery Ruby Dependencies"
     },
     {
       "description": "Group Ruby development and test tooling updates.",
@@ -451,12 +485,20 @@
       "groupName": ".NET Dependencies"
     },
     {
-      "description": "Keep the paired Roslyn packages on the compiler servicing line of the pinned .NET SDK.",
+      "description": "Restore local .NET tools separately from project packages.",
+      "matchManagers": ["nuget"],
+      "matchFileNames": [".config/dotnet-tools.json"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": ".NET Tools"
+    },
+    {
+      "description": "Only count matching Roslyn targets toward the pair on the pinned SDK's compiler servicing line.",
       "matchManagers": ["nuget"],
       "matchFileNames": ["Directory.Packages.props"],
       "matchPackageNames": ["Microsoft.CodeAnalysis.CSharp", "Microsoft.CodeAnalysis.CSharp.Workspaces"],
       "allowedVersions": "[5.12.0,5.13.0)",
       "groupName": "Roslyn Compiler Packages",
+      "groupSlug": "roslyn-compiler-packages-{{newVersion}}",
       "minimumGroupSize": 2
     },
     {
@@ -480,6 +522,13 @@
       "matchManagers": ["mise"],
       "matchDepNames": ["powershell", "python"],
       "versioning": "npm"
+    },
+    {
+      "description": "Keep the Python runtime lock and its generated projections on their own branch.",
+      "matchManagers": ["mise"],
+      "matchDepNames": ["python"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Python Runtime"
     },
     {
       "description": "Regenerate the shared Python runtime projections after mise Python updates. Hold the 3.14 line until the Python 3.15 migration (#1247) lands.",
@@ -529,16 +578,34 @@
       "groupName": "JavaScript Dependencies"
     },
     {
-      "description": "Batch routine JavaScript dependencies with their workspace lockfiles.",
+      "description": "Batch JavaScript workspace members and catalog updates by their shared pnpm lock.",
       "matchManagers": ["npm"],
+      "matchFileNames": ["pnpm-lock.yaml"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
       "groupName": "JavaScript Dependencies"
     },
     {
-      "description": "Update Nerdbank.GitVersioning packages and tools together.",
+      "description": "Keep the Hexo example's pnpm resolution separate from the renderer's workspace.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["src/public/lib/hexo-renderer-asciidoc/examples/hexo-site/pnpm-lock.yaml"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Hexo Demo Ecosystem"
+    },
+    {
+      "description": "Keep the standalone Renovate npm lock outside the pnpm workspace update.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["eng/renovate/package-lock.json"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "Renovate CLI"
+    },
+    {
+      "description": "The NBGV package, local tool, and pnpm catalog must all target the same release.",
       "matchManagers": ["nuget", "npm"],
+      "matchFileNames": ["Directory.Build.props", ".config/dotnet-tools.json", "pnpm-workspace.yaml"],
       "matchPackageNames": ["Nerdbank.GitVersioning", "nbgv", "nerdbank-gitversioning"],
       "groupName": "Nerdbank.GitVersioning",
+      "groupSlug": "nerdbank.gitversioning-{{newVersion}}",
+      "minimumGroupSize": 3,
       "automerge": true
     },
     {
@@ -557,7 +624,7 @@
       "automerge": true
     },
     {
-      "description": "Batch routine uv updates with Python workspace and script dependencies.",
+      "description": "Batch routine uv updates with Python workspace dependencies.",
       "matchManagers": ["mise"],
       "matchDepNames": ["uv"],
       "matchUpdateTypes": ["minor", "patch", "digest"],
@@ -717,6 +784,15 @@
       "groupName": null,
       "minimumGroupSize": 1,
       "schedule": ["at any time"]
+    },
+    {
+      "description": "Reuse routine batch titles without appending one member's version or floating selector.",
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchJsonata": ["groupName != null"],
+      "group": {
+        "commitMessageExtra": null
+      },
+      "recreateWhen": "always"
     },
     {
       "description": "Use a readable Ubuntu display name in update subjects.",
