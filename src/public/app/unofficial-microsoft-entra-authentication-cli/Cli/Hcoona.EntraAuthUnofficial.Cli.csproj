@@ -11,6 +11,6 @@
     <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Hcoona.EntraAuthUnofficial.Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
+    <ProjectReference Include="../Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
   </ItemGroup>
 </Project>

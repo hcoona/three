@@ -2,8 +2,8 @@
   <ItemGroup>
     <WindowsOnlyProjectReference Include="src/public/app/ImageOcclusionEditor/ImageOcclusionEditorWinUI3/ImageOcclusionEditorWinUI3.csproj" />
     <WindowsOnlyProjectReference Include="tests/public/app/ImageOcclusionEditor.NativeScenarios/ImageOcclusionEditor.NativeScenarios.csproj" />
-    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
-    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Cli/Hcoona.EntraAuthUnofficial.Cli.csproj" />
+    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
+    <WindowsOnlyProjectReference Include="src/public/app/unofficial-microsoft-entra-authentication-cli/Cli/Hcoona.EntraAuthUnofficial.Cli.csproj" />
     <WindowsOnlyProjectReference Include="tests/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Windows.Scenarios/Hcoona.EntraAuthUnofficial.Windows.Scenarios.csproj" />
   </ItemGroup>
 

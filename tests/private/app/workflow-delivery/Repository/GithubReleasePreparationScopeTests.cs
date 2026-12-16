@@ -191,7 +191,7 @@ public sealed class GithubReleasePreparationScopeTests
             builds:
               - id: portable
                 definition: dotnet/unknown-archive-v1
-                entry-point: Hcoona.EntraAuthUnofficial.Cli/Hcoona.EntraAuthUnofficial.Cli.csproj
+                entry-point: Cli/Hcoona.EntraAuthUnofficial.Cli.csproj
                 outputs:
                   - { id: win-x64, role: portable-package, kind: portable-zip }
             """, declaration);

@@ -5,7 +5,7 @@ builds:
   - id: portable
     definition: dotnet/github-release-windows-zip-v1
     entry-point: >-
-      Hcoona.EntraAuthUnofficial.Cli/Hcoona.EntraAuthUnofficial.Cli.csproj
+      Cli/Hcoona.EntraAuthUnofficial.Cli.csproj
     outputs:
       - id: win-x64
         role: portable-package

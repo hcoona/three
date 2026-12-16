@@ -563,7 +563,7 @@ internal sealed partial class ProcessFixture : IDisposable
             "public",
             "app",
             "unofficial-microsoft-entra-authentication-cli",
-            "Hcoona.EntraAuthUnofficial.Cli",
+            "Cli",
             "bin",
             configuration.Name,
             framework.Name,

@@ -11,9 +11,9 @@
     <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --filter "TestCategory!=WindowsHostTiming"</TestingPlatformCommandLineArguments>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
+    <ProjectReference Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Windows/Hcoona.EntraAuthUnofficial.Windows.csproj" />
     <ProjectReference
-      Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Cli/Hcoona.EntraAuthUnofficial.Cli.csproj"
+      Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Cli/Hcoona.EntraAuthUnofficial.Cli.csproj"
       ReferenceOutputAssembly="false"
     />
   </ItemGroup>

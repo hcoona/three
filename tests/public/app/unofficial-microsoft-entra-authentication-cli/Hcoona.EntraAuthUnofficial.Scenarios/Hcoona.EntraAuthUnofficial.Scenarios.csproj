@@ -19,6 +19,6 @@
       Link="Contracts/request.schema.json"
       CopyToOutputDirectory="PreserveNewest"
     />
-    <ProjectReference Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Core/Hcoona.EntraAuthUnofficial.Core.csproj" />
+    <ProjectReference Include="../../../../../src/public/app/unofficial-microsoft-entra-authentication-cli/Core/Hcoona.EntraAuthUnofficial.Core.csproj" />
   </ItemGroup>
 </Project>
