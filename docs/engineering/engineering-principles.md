@@ -53,7 +53,10 @@ new model.
    case can satisfy an existing obligation without changing it. Show the old
    and proposed guarantees, including what a removed check could catch.
    Compare against accepted `main` independently of candidate-controlled
-   checks. Changes to the standard need
+   checks. When a mapping or filter changes, [trace the same edit](../../src/private/app/engineering-harness/README.md#compare-behavior-and-checks-optional)
+   in both versions. Running a check by name can hide the fact that the
+   usual workflow no longer lists it or runs it for that edit.
+   Changes to the standard need
    [independent review](../governance/record-system.md#independent-review-applicability)
    and explicit owner disposition. Passing checks cannot approve such a change.
 
