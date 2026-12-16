@@ -33,17 +33,37 @@ without upgrading dependencies. This check gates Renovate SDK pull requests
 through `Validate`. The scheduled Renovate workflow restores the same local
 tools before running the Python lock upgrade in dry-run mode.
 
-Renovate opens routine update branches on Tuesdays in UTC. The main batches
-cover NuGet, JavaScript and pnpm, Python and uv, repository tooling, and APM
-plugins. Lockfile maintenance has its own Tuesday PR. SDK updates and package
-families with explicit version constraints can use dedicated branches. Major
-updates have separate branches, and vulnerability fixes can open on any day.
-GitHub automerges eligible PRs after the required checks pass.
+[Renovate](../../renovate.json) batches routine updates on Tuesdays in UTC to
+reduce PR volume. One update is enough for an ordinary batch. Group by the
+native restore or lockfile, not by package name or manager alone:
 
-Routine NuGet client updates share the .NET batch so concurrent proposals reach
-Renovate's native NuGet restore together. A single update can also be proposed:
-the resolved project dependency graph, not the number of upgrades in the batch,
-determines whether its lockfiles can be generated.
+- NuGet project packages, including the NuGet client, reach `dotnet restore`
+  together. Local .NET tools and the compiler SDK have separate update paths.
+- Renovate matches `matchFileNames` against detected lockfiles as well as
+  manifests. The root pnpm workspace, the Hexo example and the Renovate CLI
+  have separate locks and batches. Both pnpm pins stay with the root
+  workspace; the shared refresh task still regenerates both pnpm locks.
+- Each Bundler and ordinary mise lock has its own batch. Workflow and dev
+  container pins share a batch without those locks. Renovate writes mise
+  locks with the same mise version CI uses to check them.
+- uv and the Python workspace share `uv.lock`. Standalone PEP 723 scripts
+  form a separate batch. The Python runtime updates with its generated files.
+
+Only updates targeting the same release count toward opening a routine
+branch for the [Roslyn pair](dotnet-compatibility.md#roslyn-compiler-host-compatibility)
+or the three NBGV pins (NuGet package, local tool and pnpm catalog).
+NuGet still validates the graph and the [supply-chain check](../../eng/scripts/check_supply_chain_policy.py)
+verifies the resolved NBGV versions. Keep HK with its Pkl schema and APM
+refs with their deployment.
+
+Routine groups reuse a version-free title and can reopen after closure. If a
+batch remains blocked after rebasing, replay the failing restore or lock step.
+Use that result to isolate the failing set or bring missing peers together;
+do not infer compatibility from package names or the number of updates.
+
+Lockfile maintenance has its own Tuesday PR. Major migrations retain their
+review rules, and vulnerability fixes can open separately on any day. GitHub
+automerges eligible PRs after the required checks pass.
 
 To inspect a proposed `renovate.json`, run **Preview Renovate configuration**
 from the default branch and enter the number of an open PR targeting that
