@@ -243,7 +243,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     declare(
         repo,
         project,
-        "azureauth-unofficial",
+        "entra-auth-unofficial",
         "dotnet/github-release-windows-zip-v1",
         ("app.csproj", "<Project />"),
     )
@@ -251,7 +251,7 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
     path.write_text(path.read_text() + "channels: [buddy]\n")
     revision = commit(repo)
     units = triage.discover_public_units(repo)
-    unit = next(unit for unit in units if unit.id == "azureauth-unofficial")
+    unit = next(unit for unit in units if unit.id == "entra-auth-unofficial")
     assert unit.kind == "github-release"
     assert unit.channels == frozenset({"buddy"})
     assert not services.evaluate(repo)

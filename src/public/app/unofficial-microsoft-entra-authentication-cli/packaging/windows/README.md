@@ -1,6 +1,6 @@
-# azureauth-unofficial
+# entra-auth-unofficial
 
-**azureauth-unofficial** is the Windows x64 command of **Unofficial Microsoft Entra Authentication CLI**, an
+**entra-auth-unofficial** is the Windows x64 command of **Unofficial Microsoft Entra Authentication CLI**, an
 independent, unofficial, pre-release authentication engine originally started as a clean-room
 `main-v2` line in a fork of
 [Microsoft Authentication CLI](https://github.com/AzureAD/microsoft-authentication-cli).
@@ -15,7 +15,7 @@ session with Web Account Manager (WAM) available.
 
 | File                                                          | Purpose                                                                      |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `azureauth-unofficial.exe`                                    | The command, a self-contained Native AOT executable.                         |
+| `entra-auth-unofficial.exe`                                   | The command, a self-contained Native AOT executable.                         |
 | `msalruntime.dll`                                             | The Microsoft authentication broker runtime. Keep it next to the executable. |
 | `profiles/visual-studio-legacy-wam.json`                      | An optional Client Profile; see below.                                       |
 | `COPYING`, `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt` | License texts (`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`).         |
@@ -25,7 +25,7 @@ session with Web Account Manager (WAM) available.
 ## Install
 
 Extract the archive into a directory you choose, for example
-`%LOCALAPPDATA%\Programs\azureauth-unofficial`. Do not extract it into an AzureAuth
+`%LOCALAPPDATA%\Programs\entra-auth-unofficial`. Do not extract it into an AzureAuth
 installation directory such as `%LOCALAPPDATA%\Programs\AzureAuth`. Keep every file in
 the same directory. Nothing is added to `PATH` or the registry, and no other file is
 written.
@@ -33,7 +33,7 @@ written.
 Each release is published with a SHA-256 checksum. Before extracting, compare it:
 
 ```powershell
-(Get-FileHash .\azureauth-unofficial-<version>-win-x64.zip -Algorithm SHA256).Hash
+(Get-FileHash .\entra-auth-unofficial-<version>-win-x64.zip -Algorithm SHA256).Hash
 ```
 
 The files are not code-signed. Windows marks files downloaded from the internet with the
@@ -44,7 +44,7 @@ in Microsoft's
 [Unblock-File documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/unblock-file):
 
 ```powershell
-Unblock-File .\azureauth-unofficial-<version>-win-x64.zip
+Unblock-File .\entra-auth-unofficial-<version>-win-x64.zip
 ```
 
 Clearing the mark does not help with Smart App Control: where it is on in enforcement
@@ -60,9 +60,9 @@ for how Windows evaluates downloaded and unsigned applications.
 Open PowerShell in the directory where you extracted the archive.
 
 ```powershell
-.\azureauth-unofficial.exe --help
-.\azureauth-unofficial.exe --version
-.\azureauth-unofficial.exe authenticate --protocol 1 `
+.\entra-auth-unofficial.exe --help
+.\entra-auth-unofficial.exe --version
+.\entra-auth-unofficial.exe authenticate --protocol 1 `
   --profile "$PWD\profiles\visual-studio-legacy-wam.json" `
   --account-email you@example.com `
   --scope 499b84ac-1321-427f-aa17-267ca6975798/.default `
@@ -79,9 +79,9 @@ exit path: even exit 2 can accompany a complete frame containing an access token
 From WSL, call the Windows executable directly and pass the Profile as a Windows path:
 
 ```sh
-/mnt/c/Users/<you>/AppData/Local/Programs/azureauth-unofficial/azureauth-unofficial.exe \
+/mnt/c/Users/<you>/AppData/Local/Programs/entra-auth-unofficial/entra-auth-unofficial.exe \
   authenticate --protocol 1 \
-  --profile 'C:\Users\<you>\AppData\Local\Programs\azureauth-unofficial\profiles\visual-studio-legacy-wam.json' \
+  --profile 'C:\Users\<you>\AppData\Local\Programs\entra-auth-unofficial\profiles\visual-studio-legacy-wam.json' \
   --account-email you@example.com \
   --scope 499b84ac-1321-427f-aa17-267ca6975798/.default \
   --interaction non-interactive-only

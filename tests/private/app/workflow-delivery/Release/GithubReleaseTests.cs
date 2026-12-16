@@ -1497,7 +1497,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
     [TestMethod]
     public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
     {
-        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         ReleaseSubject subject = Subject(false) with
         {
             Unit = unit.Id,

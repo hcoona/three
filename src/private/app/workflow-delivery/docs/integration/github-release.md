@@ -23,7 +23,7 @@ uses the same portable recipe for five archive outputs. The
 [notifier download guide](../../../../../public/app/coding-agent-notifier/README.md#downloads-and-compatibility)
 identifies the supported and build-only targets.
 
-[`azureauth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
+[`entra-auth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
 uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
 prerelease. Official remains gated by its product requirements, including
 bring-your-own client registration.
@@ -114,7 +114,7 @@ npm integrity (`sha512` SRI) and verifies the downloaded package before
 extraction; a mismatch deletes the package and fails preparation, and a
 different version without a supplied integrity fails before download.
 
-### AzureAuth Windows ZIP preparation
+### Entra CLI Windows ZIP preparation
 
 The `dotnet/github-release-windows-zip-v1` recipe invokes the product's
 `packaging/windows/package.ps1` in a clean full checkout on Windows. It binds the
@@ -123,11 +123,11 @@ lists the source notices, licenses, package README and bundled profile under
 `qualification.repository-inputs`. A change to any listed path selects Windows
 preparation, which checks for those inputs in the selected commit. It produces
 four originals:
-`azureauth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
+`entra-auth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
 and a `.sha256` sidecar for each ZIP. The Buddy tag is
-`buddy/azureauth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
+`buddy/entra-auth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
 above apply. The product script requires a public NBGV version for a real release,
-so live AzureAuth Buddy preparation uses `refs/heads/main`; CI validates a
+so live Entra CLI Buddy preparation uses `refs/heads/main`; CI validates a
 non-public candidate only as a dry run. The application ZIP contains exactly the executable, `msalruntime.dll`,
 the opt-in `profiles/visual-studio-legacy-wam.json`, `README.md`, `COPYING`,
 `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt`, and
@@ -318,7 +318,7 @@ toolchain, observation, publication order, non-overwrite and caller steps.
 The Windows `GitHub Release native preparation (Windows)` CI job runs the
 `GithubReleaseNativePreparation` tests: real preparation of these units on
 `windows-latest`, including the ImageOcclusionEditor build, ISCC, silent install
-and portable extraction, AzureAuth ZIP qualification and the Windows Bridge
+and portable extraction, Entra CLI ZIP qualification and the Windows Bridge
 part. The Linux native preparation job checks the WSL Bridge part when the
 same preparation scope is selected. Both jobs retain the originals and
 diagnostics as CI evidence.
@@ -372,5 +372,5 @@ notes. Official Windows releases require a body matching the prepared notes
 when present. The uploaded asset set must
 match the qualified preparation, including the size and the bytes served for
 each asset. The installer recipe supplies an installer and a portable ZIP; the
-AzureAuth recipe supplies two ZIPs and their checksum sidecars. The portable NativeAOT
+Entra CLI recipe supplies two ZIPs and their checksum sidecars. The portable NativeAOT
 recipe supplies one archive per declared target.

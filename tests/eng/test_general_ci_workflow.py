@@ -1950,7 +1950,7 @@ def test_github_release_native_preparation_runs_the_real_recipe(workflow):
         for step in job["steps"]
         if "foreach ($recipe in" in step.get("run", "")
     )
-    assert "'github-release-native', 'azureauth-release-native'" in retained
+    assert "'github-release-native', 'entra-auth-release-native'" in retained
     assert "'bridge-release-native'" in retained
 
 

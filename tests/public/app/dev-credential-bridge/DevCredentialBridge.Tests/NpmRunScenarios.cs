@@ -180,7 +180,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
             () => Configuration(registry),
             (executable, identity, interaction, _) =>
             {
-                Assert.AreEqual(@"C:\Entra\azureauth-unofficial.exe", executable);
+                Assert.AreEqual(@"C:\Entra\entra-auth-unofficial.exe", executable);
                 Assert.AreEqual(SecondAccount, identity.AccountEmail);
                 Assert.AreEqual(
                     "33333333-4444-5555-6666-777777777777",
@@ -439,7 +439,7 @@ public sealed class NpmRunScenarios(TestContext testContext)
         BridgeConfiguration.Parse(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new
         {
             version = 1,
-            entraExecutable = @"C:\Entra\azureauth-unofficial.exe",
+            entraExecutable = @"C:\Entra\entra-auth-unofficial.exe",
             bindings = Array.Empty<object>(),
             nugetBindings = new[] { FeedBinding(NuGetSource, "nuget@example.test") },
             pythonBindings = new[] { FeedBinding(PythonSource, "python@example.test") },

@@ -25,14 +25,14 @@ organization, feed, and package operations stay with the caller. The engine retu
 original delegated access token. The [PAT prohibition](../product/requirements/product-boundary.md#v2-req-005-no-personal-access-tokens)
 applies to every operation, configuration, and failure path.
 
-| Choice                      | Concrete design and reason                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.101 and runtime 11.0.1, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                                              |
-| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.92.0, with `Microsoft.Identity.Client.NativeInterop` 0.20.7. Preserve this authentication dependency baseline.                                                                                                                                                                                                                           |
-| Provider                    | Windows WAM only. One real-account discovery, at most one selected-account silent call for the two existing modes, and at most one permitted or explicitly required interactive call. Forced interaction skips silent acquisition. No application-level network retry or second provider.                                                                                                                     |
-| State                       | Broker-owned reusable state; a fresh in-memory MSAL application per invocation. No MSAL Extensions cache helper, serialized MSAL cache, shadow refresh-token store, engine account binding, or cross-process lock.                                                                                                                                                                                            |
-| Host                        | Windows 11 x64 in an interactive user session, with WAM available. Account discovery and silent acquisition may run while that session is disconnected or locked; interaction requires an active session receiving input. WSL 2 callers use normal Windows executable interoperability. Service, impersonated, and native Linux hosts are outside this Slice.                                                 |
-| Distribution                | An unsigned portable `win-x64` zip, `azureauth-unofficial-<version>-win-x64.zip`, that the user extracts into a directory of their choice; see [Portable Package and Version](#portable-package-and-version). The [registry](../operational-identities.yaml) owns the selected identities. `<windows-cli>` below denotes the caller-selected path of `azureauth-unofficial.exe`; nothing is placed on `PATH`. |
+| Choice                      | Concrete design and reason                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Runtime and UI              | C# on .NET 11, `net11.0-windows`, `win-x64`; SDK 11.0.101 and runtime 11.0.1, with roll-forward disabled. A small in-process Win32 window replaces the Windows Forms host in the design below. It requires no Windows Desktop managed framework.                                                                                                                                                                |
+| Authentication dependencies | `Microsoft.Identity.Client` and `Microsoft.Identity.Client.Broker` 4.92.0, with `Microsoft.Identity.Client.NativeInterop` 0.20.7. Preserve this authentication dependency baseline.                                                                                                                                                                                                                             |
+| Provider                    | Windows WAM only. One real-account discovery, at most one selected-account silent call for the two existing modes, and at most one permitted or explicitly required interactive call. Forced interaction skips silent acquisition. No application-level network retry or second provider.                                                                                                                       |
+| State                       | Broker-owned reusable state; a fresh in-memory MSAL application per invocation. No MSAL Extensions cache helper, serialized MSAL cache, shadow refresh-token store, engine account binding, or cross-process lock.                                                                                                                                                                                              |
+| Host                        | Windows 11 x64 in an interactive user session, with WAM available. Account discovery and silent acquisition may run while that session is disconnected or locked; interaction requires an active session receiving input. WSL 2 callers use normal Windows executable interoperability. Service, impersonated, and native Linux hosts are outside this Slice.                                                   |
+| Distribution                | An unsigned portable `win-x64` zip, `entra-auth-unofficial-<version>-win-x64.zip`, that the user extracts into a directory of their choice; see [Portable Package and Version](#portable-package-and-version). The [registry](../operational-identities.yaml) owns the selected identities. `<windows-cli>` below denotes the caller-selected path of `entra-auth-unofficial.exe`; nothing is placed on `PATH`. |
 
 The [dependency assessment](../research/experiments/windows-slice-validation.md#windows-slice-dependency-and-host-contracts)
 records the original selection and its dependency versions. Apply the
@@ -176,21 +176,21 @@ flowchart LR
 ### Portable Package and Version
 
 The CLI project's assembly name makes the published executable
-`azureauth-unofficial.exe`. `packaging/windows/package.ps1` builds the portable archive on
+`entra-auth-unofficial.exe`. `packaging/windows/package.ps1` builds the portable archive on
 Windows x64 from a clean full Git clone: it refuses a dirty or shallow worktree,
 restores in locked mode from the repository's nuget.org-only configuration, publishes
 Native AOT, and admits exactly this content:
 
 | Archive path                                                  | Source                                                                                                                                                                                                                            |
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `azureauth-unofficial.exe`                                    | Native AOT publish output.                                                                                                                                                                                                        |
+| `entra-auth-unofficial.exe`                                   | Native AOT publish output.                                                                                                                                                                                                        |
 | `msalruntime.dll`                                             | NativeInterop's `win-x64` asset from the same publish; it must stay beside the executable because loading is restricted to the application directory and System32.                                                                |
 | `profiles/visual-studio-legacy-wam.json`                      | `packaging/windows/profiles/`, JSON-equal to the schema's [Visual Studio legacy candidate](#visual-studio-legacy-candidate) (same members and values); a test asserts that equality and that the product reader accepts the file. |
 | `README.md`                                                   | `packaging/windows/README.md`: unofficial notice, extraction, Windows and WSL use, the bundled Profile's ownership and limits, unsigned and SmartScreen notes, and removal.                                                       |
 | `COPYING`, `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt` | Repository license texts (`LGPL-3.0-or-later WITH LGPL-3.0-linking-exception`).                                                                                                                                                   |
 | `THIRD-PARTY-NOTICES.txt`                                     | A fixed header for the MSAL components and the .NET runtime notices from the locked ILCompiler runtime package.                                                                                                                   |
 
-Symbol files (the native `azureauth-unofficial.pdb`, which native debugging and
+Symbol files (the native `entra-auth-unofficial.pdb`, which native debugging and
 profiling of the build require, and those of the project's own managed assemblies) stay
 out of the archive; any other publish output fails the script. Before writing the zip,
 the script checks with `dumpbin /dependents` that both native images import only
@@ -201,7 +201,7 @@ described below and runs the staged executable's `--version` from its own direct
 with `PATH` limited to System32, and finally writes the zip and a SHA-256 file. The
 six text files are written with LF line endings whatever the checkout's Git
 configuration, and the script fails if any contains a carriage return. Beside them it
-writes `azureauth-unofficial-<version>-win-x64-symbols.zip`, holding the symbol files and
+writes `entra-auth-unofficial-<version>-win-x64-symbols.zip`, holding the symbol files and
 the same license files and `THIRD-PARTY-NOTICES.txt`, with its own SHA-256 file; the
 script refuses to overwrite any of these outputs.
 These checks are packaging checks on the build host, not evidence of deployment without
@@ -239,13 +239,13 @@ with `fetch-depth: 0`.
 
 ### Release Workflow
 
-Workflow Delivery v3 admits `azureauth-unofficial` for Buddy GitHub prereleases
+Workflow Delivery v3 admits `entra-auth-unofficial` for Buddy GitHub prereleases
 using `dotnet/github-release-windows-zip-v1` and the product's
 `packaging/windows/package.ps1`. The four originals are the application ZIP, the
 symbols ZIP and each ZIP's `.sha256` sidecar. The common GitHub Release path
 qualifies their original sizes and digests, uploads missing originals and verifies
 the bytes served on readback. Its selected branch and revision determine the
-native NBGV version; Buddy uses `buddy/azureauth-unofficial/v<SemVer2>`. Live
+native NBGV version; Buddy uses `buddy/entra-auth-unofficial/v<SemVer2>`. Live
 Buddy requires a branch ref, and the product script requires a public NBGV
 version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
 non-public candidate only as a dry run. Official admission remains subject to the product's
@@ -311,7 +311,7 @@ No environment variable supplies request intent or Profile selection.
 The help text states that the project is unofficial and not a Microsoft release, under
 [V2-REQ-003](../product/requirements/product-boundary.md#v2-req-003-unofficial-product-identity).
 Root `--version` is the third non-authentication entry point: it prints one LF-terminated
-line, `azureauth-unofficial <version>` with the full version defined under
+line, `entra-auth-unofficial <version>` with the full version defined under
 [Portable Package and Version](#portable-package-and-version).
 Every attempted authentication invocation, including malformed ones, uses the terminal
 result contract. An unsupported or absent version returns a protocol 1 `invalid_request`
@@ -1039,7 +1039,7 @@ stable nonzero HWND and has no child controls: no label, button, font, layout, d
 message routing, `WM_COMMAND` or Escape handling. It does not ask for account email,
 passwords, URLs, or credentials; those belong to the caller's request and provider UI.
 Its window text is the fixed unofficial display name
-`Unofficial Microsoft Entra Authentication CLI (hcoona/microsoft-authentication-cli)`, the same constant as
+`Unofficial Microsoft Entra Authentication CLI`, the same constant as
 the first help line, so any surface that names the owner window names the unofficial
 product rather than Microsoft or the registration owner. The window is never shown, so
 the text is not a user-facing claim.
@@ -1060,7 +1060,7 @@ is presented without owned controls. Before the interactive call, write one boun
 stderr indication, best-effort, from a fixed template that contains only the unofficial
 project identity and the admitted Profile's public name and registration owner. Set the
 fixed public MSAL [`BrokerOptions.Title`](https://learn.microsoft.com/dotnet/api/microsoft.identity.client.brokeroptions.title)
-`Unofficial hcoona/microsoft-authentication-cli`. Whether a caller shows stderr to the
+`Unofficial Microsoft Entra Authentication CLI`. Whether a caller shows stderr to the
 user, and how WAM presents the title, are outside the engine's control and are not
 claimed. No per-use confirmation is requested.
 
@@ -1330,7 +1330,7 @@ status. No upstream telemetry configuration is read.
 Instrument the request and its Profile read, account discovery, silent acquisition,
 owned interaction, interactive acquisition, candidate validation and owned-UI close
 with .NET `ActivitySource`/`Activity`. Use the fork-owned source name
-`hcoona.microsoft-authentication-cli`, versioned with the product version without build
+`hcoona.entra-auth-unofficial`, versioned with the product version without build
 metadata ([Portable Package and Version](#portable-package-and-version)).
 These APIs are the [.NET OpenTelemetry instrumentation boundary](https://learn.microsoft.com/dotnet/core/diagnostics/observability-with-otel#net-implementation-of-opentelemetry),
 not an assertion that an OpenTelemetry SDK/exporter has been installed or run.

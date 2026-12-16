@@ -26,7 +26,7 @@ for the session. Add a `pythonBindings` array to the Bridge config.
 ```json
 {
     "version": 1,
-    "entraExecutable": "C:\\Tools\\Entra CLI\\azureauth-unofficial.exe",
+    "entraExecutable": "C:\\Tools\\Entra CLI\\entra-auth-unofficial.exe",
     "bindings": [],
     "pythonBindings": [
         {

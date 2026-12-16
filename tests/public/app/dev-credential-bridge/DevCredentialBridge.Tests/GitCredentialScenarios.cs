@@ -11,7 +11,7 @@ namespace DevCredentialBridge.Tests;
 [TestClass]
 public sealed class GitCredentialScenarios
 {
-    private const string Executable = @"C:\Entra CLI\azureauth-unofficial.exe";
+    private const string Executable = @"C:\Entra CLI\entra-auth-unofficial.exe";
     private const string AliceEmail = "alice@example.test";
     private const string BobEmail = "bob@example.test";
     private const string SyntheticToken = "synthetic-A+B/_~.token==";
@@ -24,7 +24,7 @@ public sealed class GitCredentialScenarios
     private static readonly BridgeConfiguration Configuration = BridgeConfiguration.Parse("""
         {
           "version": 1,
-          "entraExecutable": "C:\\Entra CLI\\azureauth-unofficial.exe",
+          "entraExecutable": "C:\\Entra CLI\\entra-auth-unofficial.exe",
           "bindings": [
             {
               "organization": "shared",

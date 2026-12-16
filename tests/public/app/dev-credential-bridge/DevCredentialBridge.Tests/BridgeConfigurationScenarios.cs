@@ -298,7 +298,7 @@ public sealed class BridgeConfigurationScenarios
     public void LegacyVersionOneConfigurationNeedsNoNuGetBindings()
     {
         BridgeConfiguration configuration = BridgeConfiguration.Parse("""
-            {"version":1,"entraExecutable":"C:\\Tools\\azureauth-unofficial.exe","bindings":[]}
+            {"version":1,"entraExecutable":"C:\\Tools\\entra-auth-unofficial.exe","bindings":[]}
             """u8.ToArray());
 
         Assert.IsEmpty(configuration.Bindings);
@@ -309,7 +309,7 @@ public sealed class BridgeConfigurationScenarios
         BridgeConfiguration.Parse(JsonSerializer.SerializeToUtf8Bytes(new
         {
             version = 1,
-            entraExecutable = @"C:\Tools\azureauth-unofficial.exe",
+            entraExecutable = @"C:\Tools\entra-auth-unofficial.exe",
             bindings = Array.Empty<object>(),
             nugetBindings = feeds.Select(feed => new
             {

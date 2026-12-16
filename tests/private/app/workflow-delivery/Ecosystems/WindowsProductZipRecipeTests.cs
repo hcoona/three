@@ -10,7 +10,7 @@ public sealed class WindowsProductZipRecipeTests
 {
     private const string Version = "0.1.0-alpha.42";
     private const string Revision = "a0123456789abcdef0123456789abcdef01234567";
-    private const string Command = "azureauth-unofficial";
+    private const string Command = "entra-auth-unofficial";
     private const string Script = "packaging/windows/package.ps1";
     private const string Executable = Command + ".exe";
     private const string Profile = "profiles/visual-studio-legacy-wam.json";

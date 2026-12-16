@@ -535,14 +535,14 @@ affected Workflow Delivery `.NET` CI group on `windows-latest`:
 
 - **Locked restore and non-Windows traversal (`dirs.proj`)** restores all project lock
   files (including `WindowsOnlyProjectReference` entries) in locked mode and builds and
-  runs `tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Scenarios` on non-Windows
+  runs `tests/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Scenarios` on non-Windows
   developer hosts.
 - **Monorepo Windows `.NET` CI (`windows-latest`)** builds and runs the **affected**
   `Authentication.*` and `ResultValidation` checks selected in the retained CI plan
   (`ci-dotnet-plan`), rather than running both scenario suites unconditionally on
   changes outside their impact graph (for example, a CLI-only or Windows-only change
   need not select `Authentication.Scenarios`, while full validation runs all checks).
-  When selected, `tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios`
+  When selected, `tests/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Windows.Scenarios`
   appends `--filter "TestCategory!=WindowsHostTiming"` under CI and never passes the
   published-executable modes (`--native-cli-executable` and `--native-profile-cases`), so
   no published Native AOT executable runs. Check the actual retained CI plan and results
