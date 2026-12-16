@@ -44,13 +44,17 @@ application ZIP. This protocol does not authorize replacing a published asset.
   for the manifest phase. If local manifests are blocked by host policy, stop;
   do not change OS or WinGet policy in this protocol. No WSL, ARM64, or first-use
   account claim follows from this run.
-- **Network:** explicit bundled Profile only; public-cloud Microsoft Entra/WAM
-  authority and broker sign-in services for the selected account, `common`
-  authority and Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`.
-  Only acquisition and ordinary WAM session/cache updates are allowed. Do not call
+- **Network:** explicit bundled Profile, `--tenant common` as the caller's
+  selector, and Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`.
+  This Profile uses the public `https://login.microsoftonline.com/organizations`
+  initial authority with MSA passthrough and the public transfer tenant
+  `f8cdef31-a31e-4b4a-93e4-5f571e91255a` for resolved personal silent acquisition;
+  see the [documented broker route](../designs/windows-ado-authentication.md#resolution-acquisition-and-failure-classification).
+  Allow only the Microsoft public-cloud authority and WAM-owned Microsoft sign-in
+  services for this request, plus ordinary WAM session/cache updates. Do not call
   Azure DevOps APIs, create a PAT, invoke a browser fallback, or approve new
-  consent. WinGet verification may retrieve the single authorized GitHub asset
-  and its community manifest through the normal source. No private package feed.
+  consent. WinGet may retrieve the bound community manifest and GitHub asset
+  through the normal source. No private package feed.
 - **Retention:** use a new local scratch root and WinGet-owned paths for this
   package only. Keep the real selectors in an operator-controlled local input,
   never in a commit, agent trace, transcript, or shared CI. Do not touch upstream
@@ -69,37 +73,88 @@ community source cycle).
 Do not run concurrently, retry after an unexpected effect, or start if remaining
 capacity cannot be established. Revising a manifest or switching hosts does not
 reset the ledger. Each CLI request uses a 60-second request deadline and a
-90-second caller bound. Each installation or removal has a five-minute bound;
-if it cannot be stopped safely, leave the owned state in place and stop.
+90-second caller bound. Each extraction check is bounded by two minutes,
+including its help/version probes. Each installation or removal has a
+five-minute bound; if it cannot be stopped safely, leave the owned state in
+place and stop.
 
-| Case               | Procedure                                                                                                                                                                                                                             | Passing observation                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Clean extract      | Verify ZIP hash, extract into a fresh root, run `--help` and `--version` from a different working directory with a minimal System32 `PATH`.                                                                                           | Both exit zero, display the unofficial identity and bound version, and the package includes the EXE, adjacent `msalruntime.dll`, exact Profile, notices, and licenses. No launch block.                                                                                                                                                                                |
-| Personal selection | A separate local caller runs the exact `authenticate --protocol 1` command with the bundled Profile, selected personal email and admitted scope. Use `interactive-if-needed` only with fresh operator readiness and existing consent. | A complete success frame and exit 0 with validated personal result metadata, not corporate-default identity. Record whether the route was silent or interactive and whether any prompt appeared; do not relabel a silent success as interactive evidence.                                                                                                              |
-| Silent reuse       | Invoke the same request in two fresh child processes with `non-interactive-only` after the selected account succeeds.                                                                                                                 | Both return complete, valid personal success with no interaction, no fallback, and no reported persistence failure. An unconfirmed persistence warning is reported as such, not proof of persistence.                                                                                                                                                                  |
-| Installed consumer | After GitHub publication and digest readback, validate the proposed manifest, install using it, and run the command from an unrelated working directory. Repeat from `winget` only after the community PR is accepted.                | Per-user install, command resolution, exact version, adjacent DLL and Profile, then uninstall that package only with no package entry or PATH alias left behind. The pre-submission installed package must also pass one admitted silent request on the broker host, subject to the same install and authentication bounds. No upgrade claim without a second version. |
+| Case               | Procedure                                                                                                                                                                                                                             | Passing observation                                                                                                                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Clean extract      | Verify ZIP hash, extract into a fresh root, run `--help` and `--version` from a different working directory with a minimal System32 `PATH`.                                                                                           | Both exit zero, display the unofficial identity and bound version, and the package includes the EXE, adjacent `msalruntime.dll`, exact Profile, notices, and licenses. No launch block.                                                                                                |
+| Personal selection | A separate local caller runs the exact `authenticate --protocol 1` command with the bundled Profile, selected personal email and admitted scope. Use `interactive-if-needed` only with fresh operator readiness and existing consent. | A complete success frame and exit 0 with validated personal result metadata, not corporate-default identity. Record whether the route was silent or interactive and whether any prompt appeared; do not relabel a silent success as interactive evidence.                              |
+| Silent reuse       | Invoke the same request in two fresh child processes with `non-interactive-only` after the selected account succeeds.                                                                                                                 | Both return complete, valid personal success with no interaction, no fallback, and no reported persistence failure. An unconfirmed persistence warning is reported as such, not proof of persistence.                                                                                  |
+| Installed consumer | After GitHub publication and digest readback, follow the manifest and payload checks below, then run from an unrelated working directory. Check the community source only after the manifest PR is accepted.                          | Per-user install, exact version, verified installed payload, then uninstall that package only with no owned entry or command remaining. The pre-submission installed package must also pass one admitted silent request on the broker host. No upgrade claim without a second version. |
 
 The clean-consumer and broker checks may use the same host only if it satisfies
 both roles; a developer machine with a working broker cannot stand in for clean
 consumer evidence. Use separate local-manifest cycles if the two roles require
 separate hosts. No publication or community submission is performed by this protocol.
 
-For broker calls the caller holds stdout only in bounded process memory (at most
-1 MiB), separately records the exit status and completion time, then feeds the
-bytes through stdin to the repository's Windows-local `ResultValidation` tool
-at the bound candidate revision. Use the expected email, `common`, requested
-interaction policy, expected outcome and route, and Azure DevOps scope. For the
-selection case the two allowed success routes are declared above; the local
-caller may read only the `interaction` enum from the frame to select that route
-for validation. Silent-only cases always expect `Silent`. Accept only a
-successful validator invocation with `Passed`, `ProtocolValid` and
-`MetadataValid` true. Clear transient bytes after validation; never reach a shell
-pipeline, log or file that echoes the frame. Disable optional telemetry and do
-not retain raw stderr. The operator records only whether the expected surface
-appeared. On timeout, close caller-owned pipes and stop candidate-owned children
-only; do not terminate a shared broker. An unexpected prompt, consent request,
-wrong account, invalid result, disclosure risk, unsafe cleanup, or version/hash
-mismatch stops the protocol.
+### WinGet identity and installed bytes
+
+Before each install bind the x64 manifest files to the run manifest by SHA-256,
+including the accepted `winget-pkgs` commit for the community cycle. Check exact
+ID `hcoona.EntraAuthUnofficial`, version `1.0.0`, per-user scope, and the selected
+installer's HTTPS URL and SHA-256 against the verified public asset. For the
+local cycle use only the bound local manifest files after `winget validate`.
+For the community cycle confirm the selected entry from source `winget`, then
+request that exact package ID, version, source, architecture and user scope;
+stop if the published manifest and the indexed installer do not match. Stop
+before installation if there is a prior package entry or a conflicting command
+or alias on that host; do not repair or replace it.
+
+After installation and before the first launch, resolve the PATH entry to its
+actual EXE (including any link target). Confirm it belongs to the newly recorded
+package install directory. Compare the EXE and adjacent DLL and Profile hashes
+with the matching files in the bound ZIP. Stop if resolution, directory ownership
+or any hash is uncertain. Uninstall only the package identified by that cycle;
+do not manually delete a conflicting PATH entry or any other installation.
+
+### Broker observation and validation
+
+Expect only an identifiable Microsoft WAM sign-in or account-selection surface
+in the attended Windows session, naming the known Microsoft-owned Visual Studio
+registration where the provider shows it. The operator may select and sign in to
+only the admitted personal account. A consent/approval request is a stop, not an
+instruction to accept it. Record actual visible UI separately from the returned
+`Interactive` route, which is not evidence that Windows showed a prompt.
+
+Before real requests, build the Windows-local
+[`ResultValidation.csproj`](../../../../../../tests/public/app/unofficial-microsoft-entra-authentication-cli/ResultValidation/cli/ResultValidation.csproj)
+from the bound candidate checkout in Release mode with locked restore and the
+repository-pinned SDK. Put it in owned scratch and bind the validator DLL,
+runtime configuration and dependency file hashes, selected Windows .NET runtime
+version, and reviewed local caller digest in the manifest. Build within five
+minutes. Do not start real requests until the caller's private output handling
+has been exercised with synthetic frames.
+
+Disable optional telemetry. Capture CLI stdout only in bounded process memory
+(at most 1 MiB) and record its exit status and receipt timestamp separately.
+Start the bound validator with `dotnet <validator-dll>` and pass, in order:
+unsigned decimal CLI exit code, receipt timestamp in invariant `O` format,
+local expected email, `common`, request interaction policy, `Success`, expected
+route (`Silent` or `Interactive`, exact casing), and the Azure DevOps scope.
+For the selection case only, the caller may inspect just the `interaction`
+enum from the frame to choose between the two declared routes. Silent-only
+cases always expect `Silent`.
+
+Write the bounded frame to redirected validator stdin and close it to signal EOF;
+finish validation within 10 seconds. Accept validator exit 0 only with `Passed`,
+`ProtocolValid`, and `MetadataValid` true. Silent reuse also requires
+`PersistenceFailed=false`; retain `PersistenceUnconfirmed` as a distinct warning.
+Keep only the explicit sanitized projection and clear transient buffers. Do not
+echo arguments, store the frame, or retain raw stderr.
+
+On timeout, unexpected prompt, consent request, invalid result, account mismatch,
+disclosure risk, version/hash mismatch or unsafe cleanup, stop further attempts.
+Close caller-owned pipes and end only the caller's identified CLI/validator
+children; verify they stopped. The operator may cancel only an identifiable test
+prompt, including one surviving CLI exit, through that prompt's own Cancel or
+Close control. Never terminate a shared broker or dismiss an unrelated prompt.
+If prompt ownership or safe termination is uncertain, preserve state and do not
+continue. After safe termination and retention of sanitized evidence, remove
+only owned scratch extracts, temporary build outputs and launch files. Preserve
+uncertain scratch state locally without copying it into evidence.
 
 ## Evidence and release decision
 
