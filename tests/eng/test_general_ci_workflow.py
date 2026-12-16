@@ -2131,6 +2131,14 @@ def test_renovate_compat_checks_locked_metadata_without_upgrading(workflow):
     assert scheduled["steps"].index(preflight) < scheduled["steps"].index(token)
 
 
+def test_renovate_uses_ci_mise_lock_version(workflow):
+    """The Renovate lock writer and CI reader must use the same mise pin."""
+    writer = _workflow("renovate")["jobs"]["renovate"]
+    reader = workflow["jobs"]["mise-lock"]
+    version = _action(reader, "jdx/mise-action")["with"]["version"]
+    assert _action(writer, "jdx/mise-action")["with"]["version"] == version
+
+
 @pytest.mark.parametrize(
     ("case", "diagnostic"),
     [
