@@ -7,8 +7,8 @@ args = ["exec", "--", "dotnet", "dnx", "Microsoft.AITools.BinlogMcp", "--yes"]
 
 [mcp_servers.binlog.env]
 
-[mcp_servers."io.github.upstash/context7"]
+[mcp_servers.context7]
 command = "mise"
 args = ["run", "--raw", "--quiet", "context7-mcp"]
 
-[mcp_servers."io.github.upstash/context7".env]
+[mcp_servers.context7.env]

@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "context7": {
+      "command": "mise",
+      "args": [
+        "run",
+        "--raw",
+        "--quiet",
+        "context7-mcp"
+      ]
+    },
+    "microsoft-learn": {
+      "serverUrl": "https://learn.microsoft.com/api/mcp"
+    },
+    "binlog": {
+      "command": "mise",
+      "args": [
+        "exec",
+        "--",
+        "dotnet",
+        "dnx",
+        "Microsoft.AITools.BinlogMcp",
+        "--yes"
+      ]
+    }
+  }
+}

@@ -97,7 +97,9 @@ def _deployment_record(
     }
 
 
-def _make_runtime_fixture(root: Path) -> tuple[Path, Path]:
+def _make_runtime_fixture(
+    root: Path, *, shared_target: str | None = None
+) -> tuple[Path, Path]:
     repository_root = root / "repository"
     package_root = _copy_package(repository_root)
     local_path = "./src/private/lib/scholarly-publication"
@@ -129,26 +131,30 @@ def _make_runtime_fixture(root: Path) -> tuple[Path, Path]:
         repository_root / "apm.yml",
         {"dependencies": {"apm": [{"path": local_path}]}},
     )
-    _write_yaml(
-        repository_root / "apm.lock.yaml",
-        {
-            "lockfile_version": "1",
-            "dependencies": [
-                {
-                    "repo_url": "_local/scholarly-publication",
-                    "name": package.name,
-                    "version": package.version,
-                    "package_type": "marketplace_plugin",
-                    "deployed_files": deployed_files,
-                    "deployed_file_hashes": hashes,
-                    "source": "local",
-                    "local_path": local_path,
-                    "declared_license": package.license,
-                }
-            ],
-            "deployments": deployments,
-        },
-    )
+    dependency: dict[str, object] = {
+        "repo_url": "_local/scholarly-publication",
+        "name": package.name,
+        "version": package.version,
+        "package_type": "marketplace_plugin",
+        "deployed_files": deployed_files,
+        "deployed_file_hashes": hashes,
+        "source": "local",
+        "local_path": local_path,
+        "declared_license": package.license,
+    }
+    lock: dict[str, object] = {
+        "lockfile_version": "1",
+        "dependencies": [dependency],
+        "deployments": deployments,
+    }
+    if shared_target is not None:
+        lock["lockfile_version"] = "4"
+        lock["manifest_targets"] = ["antigravity", "codex", "copilot", "pi"]
+        dependency["package_targets"] = ["copilot"]
+        dependency["content_hash"] = f"sha256:{'0' * 64}"
+        for deployment in deployments:
+            deployment["target"] = shared_target
+    _write_yaml(repository_root / "apm.lock.yaml", lock)
     return repository_root, package_root
 
 
@@ -524,6 +530,34 @@ class RuntimeValidationTests(unittest.TestCase):
                         "deployed_file_hashes",
                     ):
                         _validate_runtime(repository_root, package_root)
+
+    def test_shared_deployments_accept_antigravity_representative(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            repository_root, package_root = _make_runtime_fixture(
+                Path(temporary_directory), shared_target="antigravity"
+            )
+            with mock.patch.object(
+                validate_package, "PACKAGE_ROOT", package_root
+            ):
+                package = validate_package.load_package()
+            self.assertEqual(
+                _validate_runtime(repository_root, package_root),
+                {f".agents/{value}" for value in package.includes},
+            )
+
+    def test_shared_deployments_reject_undeclared_target(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            repository_root, package_root = _make_runtime_fixture(
+                Path(temporary_directory), shared_target="antigravity"
+            )
+            lock_path = repository_root / "apm.lock.yaml"
+            lock = _load_yaml(lock_path)
+            lock["manifest_targets"] = ["codex", "copilot", "pi"]
+            _write_yaml(lock_path, lock)
+            with self.assertRaisesRegex(
+                validate_package.ValidationError, "deployment is not exact"
+            ):
+                _validate_runtime(repository_root, package_root)
 
     def test_owned_deployment_bindings_are_exact(self) -> None:
         for scenario in ("wrong", "missing", "extra"):

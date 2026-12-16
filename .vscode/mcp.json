@@ -1,6 +1,6 @@
 {
   "servers": {
-    "io.github.upstash/context7": {
+    "context7": {
       "type": "stdio",
       "command": "mise",
       "args": [

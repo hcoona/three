@@ -4,12 +4,15 @@ description: APM configuration for shared agent skills.
 targets:
   - copilot
   - codex
+  - pi
+  - antigravity
 dependencies:
   apm:
     - path: ./src/private/lib/enterprise-translation-team
     - path: ./src/private/lib/scan-restoration
     - path: ./src/private/lib/scholarly-publication
-    # Renovate follows the branch comment and updates the commit after the release-age gate.
+    # Renovate follows the branch comment and updates the commit after the
+    # release-age gate.
     - git: https://github.com/dotnet/skills.git
       path: plugins/dotnet-advanced
       ref: a273ceb823340c260b796ef49113b399430472a9 # main
@@ -55,7 +58,8 @@ dependencies:
     - microsoft/win-dev-skills/plugins/winui#v0.7.1
     - alibaba/open-code-review/plugins/open-code-review/skills/open-code-review-delegate#v1.14.12
   mcp:
-    - name: io.github.upstash/context7
+    # Use a name accepted by Pi: letters, digits, underscores, and hyphens only.
+    - name: context7
       registry: false
       transport: stdio
       command: mise
