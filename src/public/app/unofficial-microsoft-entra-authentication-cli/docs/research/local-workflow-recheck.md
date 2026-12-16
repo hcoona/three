@@ -46,7 +46,7 @@ and a separate `LoginHint`. The page reports update `2026-06-15T17:40:00Z`
 and source revision `a4be4ac419c4e857b1c4de7dee22c9f7e0c750f9`.
 [WAM API reference](https://learn.microsoft.com/en-us/entra/identity-platform/reference-entra-id-wam-api)
 
-The Windows package lock resolves MSAL and Broker 4.92.0 and NativeInterop
+The Windows package lock examined in this recheck resolved MSAL and Broker 4.92.0 and NativeInterop
 0.20.7. The restored MSAL and Broker package manifests identify source commit
 `2465fc31fa2b481b68660670e2becfd3fba7c631`. The local forced-interaction
 builder supplies neither an account nor a login hint. The MSAL builder can
@@ -54,7 +54,7 @@ store a requested `Prompt`. Its Windows broker ignores that builder field,
 constructs the common native parameters and passes a login hint to the native
 sign-in call only when supplied. It copies explicit extra query parameters.
 The local adapter supplies no prompt parameter through either route.
-[Windows dependency lock](../../Authentication.Windows/packages.lock.json) · [Local interactive builder](../../Authentication.Windows/MsalSessionFactory.cs) · [MSAL builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/ApiConfig/AcquireTokenInteractiveParameterBuilder.cs#L177-L180) · [RuntimeBroker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L149-L289) · [Native parameter construction](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/WamAdapters.cs#L130-L211)
+[Windows dependency lock](https://github.com/hcoona/three/blob/e2eb4e65725a84a2a28fcff226a932c5c38ce3b7/src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows/packages.lock.json) · [Local interactive builder](https://github.com/hcoona/three/blob/e2eb4e65725a84a2a28fcff226a932c5c38ce3b7/src/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows/MsalSessionFactory.cs) · [MSAL builder](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client/ApiConfig/AcquireTokenInteractiveParameterBuilder.cs#L177-L180) · [RuntimeBroker](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/RuntimeBroker.cs#L149-L289) · [Native parameter construction](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/2465fc31fa2b481b68660670e2becfd3fba7c631/src/client/Microsoft.Identity.Client.Broker/WamAdapters.cs#L130-L211)
 
 The managed-to-native call supports the existing unbound sign-in design.
 The broker and Windows determine whether a picker appears and whether an

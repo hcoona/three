@@ -36,18 +36,18 @@ bindings:
 
   # Project-specific companion record paths outside standard docs/ roots
   - {
-      id: azureauth-unofficial-packaging-interface,
+      id: entra-auth-unofficial-packaging-interface,
       namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
       path: src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/README.md,
     }
   - {
-      id: azureauth-unofficial-operational-identities,
+      id: entra-auth-unofficial-operational-identities,
       namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
       path: src/public/app/unofficial-microsoft-entra-authentication-cli/docs/operational-identities.yaml,
       schema: src/public/app/unofficial-microsoft-entra-authentication-cli/schemas/operational-identities.schema.json,
     }
   - {
-      id: azureauth-unofficial-rechecks,
+      id: entra-auth-unofficial-rechecks,
       namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
       path: src/public/app/unofficial-microsoft-entra-authentication-cli/docs/research/rechecks.yaml,
       schema: src/public/app/unofficial-microsoft-entra-authentication-cli/schemas/rechecks.schema.json,
@@ -179,12 +179,12 @@ bindings:
       path: 'src/public/app/dev-credential-bridge/docs/models/*.cfg',
     }
   - {
-      id: azureauth-unofficial-design-models,
+      id: entra-auth-unofficial-design-models,
       namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
       path: 'src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models/*.tla',
     }
   - {
-      id: azureauth-unofficial-design-model-configs,
+      id: entra-auth-unofficial-design-model-configs,
       namespace: src/public/app/unofficial-microsoft-entra-authentication-cli,
       path: 'src/public/app/unofficial-microsoft-entra-authentication-cli/docs/architecture/models/*.cfg',
     }

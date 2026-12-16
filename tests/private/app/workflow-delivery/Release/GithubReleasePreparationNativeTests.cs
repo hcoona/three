@@ -15,14 +15,14 @@ namespace WorkflowDelivery.Tests.Release;
 [DoNotParallelize]
 public sealed class GithubReleasePreparationNativeTests(TestContext context)
 {
-    private static readonly string[] AzureAuthPayload =
+    private static readonly string[] EntraAuthPayload =
     [
-        "azureauth-unofficial.exe", "msalruntime.dll",
+        "entra-auth-unofficial.exe", "msalruntime.dll",
         "profiles/visual-studio-legacy-wam.json", "COPYING", "COPYING.LESSER",
         "LGPL-3.0-linking-exception.txt", "THIRD-PARTY-NOTICES.txt", "README.md",
     ];
 
-    private static readonly string[] AzureAuthConsumerArguments = ["--version", "--help"];
+    private static readonly string[] EntraAuthConsumerArguments = ["--version", "--help"];
 
     // The real ImageOcclusionEditor recipe on Windows: the product's scripts, ISCC, the
     // silent install and the portable extraction. CI retains the originals as evidence.
@@ -128,17 +128,17 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
     [TestMethod]
     [TestCategory("GithubReleaseNativePreparation")]
     [Timeout(4200000, CooperativeCancellation = true)]
-    public async Task NativeAzureAuthBuddyPreparationRetainsQualifiedOriginal()
+    public async Task NativeEntraAuthBuddyPreparationRetainsQualifiedOriginal()
     {
         CancellationToken token = context.CancellationToken;
-        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         string source = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(source, "global.json")) ||
             !Directory.Exists(Path.Combine(source, unit.ProductDirectory)))
             source = Path.GetDirectoryName(source) ??
                 throw new InvalidDataException("Missing source root.");
-        string root = Directory.CreateTempSubdirectory("azureauth-release-native-").FullName;
-        string evidence = EvidenceDirectory("azureauth-release-native");
+        string root = Directory.CreateTempSubdirectory("entra-auth-release-native-").FullName;
+        string evidence = EvidenceDirectory("entra-auth-release-native");
         try
         {
             string checkout = Path.Combine(root, "c");
@@ -160,7 +160,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             Assert.IsEmpty(result.Errors, JsonSerializer.Serialize(result.Errors));
             var consumers = result.Commands.Where(command => command.Check == "portable-consumer")
                 .Select(command => command.Command).ToArray();
-            CollectionAssert.AreEquivalent(AzureAuthConsumerArguments,
+            CollectionAssert.AreEquivalent(EntraAuthConsumerArguments,
                 consumers.Select(command => command.Arguments.Single()).ToArray());
             foreach (NativeCommand consumer in consumers)
             {
@@ -170,8 +170,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             ReleaseAdapters.GithubRelease.ValidatePreparation(result);
             ReleaseEngine.VerifyOriginals(result.Prepared, scratch);
             ReleaseFile original = Assert.ContainsSingle(result.Prepared.Files.Where(file =>
-                file.Name == "azureauth-unofficial-" + result.Native["version"] + "-win-x64.zip"));
-            Assert.AreEqual("azureauth-unofficial-" + result.Native["version"] + "-win-x64.zip",
+                file.Name == "entra-auth-unofficial-" + result.Native["version"] + "-win-x64.zip"));
+            Assert.AreEqual("entra-auth-unofficial-" + result.Native["version"] + "-win-x64.zip",
                 original.Name);
             string stem = Path.GetFileNameWithoutExtension(original.Name);
             CollectionAssert.AreEquivalent(new[] { original.Name, original.Name + ".sha256",
@@ -182,7 +182,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             using (FileStream stream = File.OpenRead(retained))
                 Assert.AreEqual(original.Sha256, Convert.ToHexStringLower(SHA256.HashData(stream)));
             using (ZipArchive archive = ZipFile.OpenRead(retained))
-                CollectionAssert.AreEquivalent(AzureAuthPayload, archive.Entries
+                CollectionAssert.AreEquivalent(EntraAuthPayload, archive.Entries
                     .Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 

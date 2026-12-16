@@ -34,7 +34,7 @@ The wrapper rejects paths that require normalization before it requests a token.
 ```json
 {
     "version": 1,
-    "entraExecutable": "C:\\Tools\\Entra CLI\\azureauth-unofficial.exe",
+    "entraExecutable": "C:\\Tools\\Entra CLI\\entra-auth-unofficial.exe",
     "bindings": [],
     "npmBindings": [
         {

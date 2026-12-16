@@ -21,7 +21,7 @@ Start with:
 
 ## Windows Portable Package
 
-The Windows x64 command is `azureauth-unofficial`, built as an unsigned portable zip
+The Windows x64 command is `entra-auth-unofficial`, built as an unsigned portable zip
 that you extract into a directory of your choice. Historical `0.1.0-alpha` prereleases
 through `0.1.0-alpha.37` were published on
 [`hcoona/microsoft-authentication-cli` Releases](https://github.com/hcoona/microsoft-authentication-cli/releases);

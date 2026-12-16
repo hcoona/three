@@ -35,9 +35,9 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" Condition="'$(MSBuildProjectName)' == 'LiteAgensh.Tests' or '$(MSBuildProjectName)' == 'WorkflowDelivery.Tests' or '$(MSBuildProjectName)' == 'PhiFailureDetector.UnitTest'" />
-    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
-    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
-    <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.8" Condition="'$(MSBuildProjectName)' == 'Authentication.Windows' or '$(MSBuildProjectName)' == 'Authentication.Cli' or '$(MSBuildProjectName)' == 'Authentication.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
+    <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.8" Condition="'$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Cli' or '$(MSBuildProjectName)' == 'Hcoona.EntraAuthUnofficial.Windows.Scenarios'" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Microsoft.Playwright" Version="1.66.0" />
     <!-- MSTest.Sdk owns these versions for SDK-style MSTest projects. -->

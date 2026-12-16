@@ -262,7 +262,11 @@ def test_invalid_entry_dispatches_nothing(tmp_path, invalid):
 
 @pytest.mark.parametrize(
     "github_unit",
-    ["image-occlusion-editor", "azureauth-unofficial", "dev-credential-bridge"],
+    [
+        "image-occlusion-editor",
+        "entra-auth-unofficial",
+        "dev-credential-bridge",
+    ],
 )
 def test_entries_follow_every_release_caller_input_shape(tmp_path, github_unit):
     """Callers with other input names are validated from their workflows."""

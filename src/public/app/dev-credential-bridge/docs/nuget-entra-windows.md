@@ -187,7 +187,7 @@ Git binding list. Existing Git bindings can coexist with `nugetBindings`.
 ```json
 {
     "version": 1,
-    "entraExecutable": "C:\\Tools\\Entra\\azureauth-unofficial.exe",
+    "entraExecutable": "C:\\Tools\\Entra\\entra-auth-unofficial.exe",
     "bindings": [],
     "nugetBindings": [
         {

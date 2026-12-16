@@ -33,7 +33,8 @@ publicly reviewed and validated for the intended hosts.
 One exception applies. On 2026-10-28 the repository owner decided, in the Delivery
 Wave entry merged through
 [PR #542](https://github.com/hcoona/microsoft-authentication-cli/pull/542), that
-`azureauth-unofficial` prerelease archives may contain that profile as an explicit
+the project's prerelease archives (then named `azureauth-unofficial`) may
+contain that profile as an explicit
 opt-in file. The owner accepts that sign-in, consent, and audit records attribute such
 use to the Microsoft-owned Visual Studio application, that Microsoft provides no
 support or availability commitment, and that the remaining items of the

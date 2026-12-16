@@ -35,8 +35,8 @@ respectively. The default uses the user application configuration directory
 (`$XDG_CONFIG_HOME` or `~/.config`). Use an absolute Linux path for
 `DEV_CREDENTIAL_BRIDGE_CONFIG` or Git's `--config`. Keep **both** the CLI and
 profile in the existing version 1 Windows drive-path syntax. For example,
-`C:\Tools\Entra\azureauth-unofficial.exe` is launched directly as
-`/mnt/c/Tools/Entra/azureauth-unofficial.exe`. Use a simple path without
+`C:\Tools\Entra\entra-auth-unofficial.exe` is launched directly as
+`/mnt/c/Tools/Entra/entra-auth-unofficial.exe`. Use a simple path without
 relative segments. The profile argument passes unchanged to Windows.
 
 Start with the [example configuration](windows-bundle.md#setup). Replace the

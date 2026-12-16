@@ -535,14 +535,14 @@ affected Workflow Delivery `.NET` CI group on `windows-latest`:
 
 - **Locked restore and non-Windows traversal (`dirs.proj`)** restores all project lock
   files (including `WindowsOnlyProjectReference` entries) in locked mode and builds and
-  runs `tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Scenarios` on non-Windows
+  runs `tests/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Scenarios` on non-Windows
   developer hosts.
 - **Monorepo Windows `.NET` CI (`windows-latest`)** builds and runs the **affected**
-  `Authentication.*` and `ResultValidation` checks selected in the retained CI plan
+  `Hcoona.EntraAuthUnofficial.*` and `ResultValidation` checks selected in the retained CI plan
   (`ci-dotnet-plan`), rather than running both scenario suites unconditionally on
   changes outside their impact graph (for example, a CLI-only or Windows-only change
-  need not select `Authentication.Scenarios`, while full validation runs all checks).
-  When selected, `tests/public/app/unofficial-microsoft-entra-authentication-cli/Authentication.Windows.Scenarios`
+  need not select `Hcoona.EntraAuthUnofficial.Scenarios`, while full validation runs all checks).
+  When selected, `tests/public/app/unofficial-microsoft-entra-authentication-cli/Hcoona.EntraAuthUnofficial.Windows.Scenarios`
   appends `--filter "TestCategory!=WindowsHostTiming"` under CI and never passes the
   published-executable modes (`--native-cli-executable` and `--native-profile-cases`), so
   no published Native AOT executable runs. Check the actual retained CI plan and results
@@ -562,7 +562,7 @@ standalone
 scenarios with the same filter before packaging and made the same limited claim. A passing Windows CI run establishes the synthetic Windows behavior only for the checks
 selected and executed on that runner image; it
 is not real-platform, broker or published-executable evidence.
-Every `Authentication.Windows.Scenarios` test process allocates its own unique
+Every `Hcoona.EntraAuthUnofficial.Windows.Scenarios` test process allocates its own unique
 `ProcessFixture.SuiteRoot` directory under the host temporary path, placing its
 `process-*`, profile, junction, and child working directories there (with child
 processes receiving per-scenario `TEMP` and `TMP` subdirectories) as

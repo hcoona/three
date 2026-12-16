@@ -1,7 +1,7 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-Builds the azureauth-unofficial Windows x64 portable zip from a clean Git checkout.
+Builds the entra-auth-unofficial Windows x64 portable zip from a clean Git checkout.
 
 .DESCRIPTION
 Run on Windows x64 from a full Git clone (Nerdbank.GitVersioning needs the history)
@@ -43,10 +43,11 @@ $ErrorActionPreference = 'Stop'
 $InformationPreference = 'Continue'
 $PSNativeCommandUseErrorActionPreference = $true
 
-$CommandName = 'azureauth-unofficial'
+$CommandName = 'entra-auth-unofficial'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Repository = (Resolve-Path (Join-Path $ProjectRoot '..\..\..\..')).Path
-$Project = Join-Path $ProjectRoot 'Authentication.Cli\Authentication.Cli.csproj'
+# Keep the source subdirectory short for the Native AOT linker in nested checkouts.
+$Project = Join-Path $ProjectRoot 'Cli\Hcoona.EntraAuthUnofficial.Cli.csproj'
 
 function Fail([string] $Message) { throw "package.ps1: $Message" }
 
@@ -105,7 +106,7 @@ try {
     $published = @(Get-ChildItem -LiteralPath $publish -Recurse -File | ForEach-Object {
             [IO.Path]::GetRelativePath($publish, $_.FullName) })
     $expected = @("$CommandName.exe", 'msalruntime.dll')
-    $symbols = @("$CommandName.pdb", 'Authentication.Core.pdb', 'Authentication.Windows.pdb')
+    $symbols = @("$CommandName.pdb", 'Hcoona.EntraAuthUnofficial.Core.pdb', 'Hcoona.EntraAuthUnofficial.Windows.pdb')
     $unexpected = @($published | Where-Object { $_ -notin $expected -and $_ -notin $symbols })
     if ($unexpected) { Fail "unexpected publish output: $($unexpected -join ', ')" }
     foreach ($name in $expected) {
@@ -180,7 +181,7 @@ try {
 
     # Third-party notices: the fixed header, then the .NET runtime notices from the
     # ILCompiler runtime package that the lock file pins.
-    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Authentication.Cli\packages.lock.json') | ConvertFrom-Json -AsHashtable
+    $lock = Get-Content -Raw -LiteralPath (Join-Path $ProjectRoot 'Cli\packages.lock.json') | ConvertFrom-Json -AsHashtable
     $ilcPackage = 'runtime.win-x64.Microsoft.DotNet.ILCompiler'
     $ilcEntries = @($lock.dependencies.GetEnumerator() | Where-Object {
             $_.Key -like '*/win-x64' -and $_.Value.ContainsKey($ilcPackage)

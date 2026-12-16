@@ -37,7 +37,7 @@ public sealed class EntraProcessPolicyScenarios
     )
     {
         string[] arguments = EntraProcess
-            .CreateStartInfo("azureauth-unofficial.exe", Identity, allowInteraction)
+            .CreateStartInfo("entra-auth-unofficial.exe", Identity, allowInteraction)
             .ArgumentList.ToArray();
 
         CollectionAssert.AreEqual(new[]

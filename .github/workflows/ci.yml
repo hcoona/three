@@ -1596,7 +1596,7 @@ jobs:
         if: success() && steps.scope.outputs.run == 'true'
         shell: pwsh
         run: |
-          foreach ($recipe in 'github-release-native', 'azureauth-release-native', 'bridge-release-native') {
+          foreach ($recipe in 'github-release-native', 'entra-auth-release-native', 'bridge-release-native') {
             $dir = Join-Path $env:WDV3_GITHUB_RELEASE_PREPARATION_EVIDENCE $recipe
             $files = if ($recipe -eq 'bridge-release-native') {
               (Get-Content -Raw -LiteralPath (Join-Path $dir 'part.json') | ConvertFrom-Json).file

@@ -77,14 +77,13 @@ reserved_upstream:
 
 selected_v2:
   - id: product-name
-    value: azureauth-unofficial
+    value: Unofficial Microsoft Entra Authentication CLI
     required_before: distribution
     selection_evidence:
-      owning_component: Windows CLI project (Authentication.Cli) and the Windows packaging script
+      owning_component: Hcoona.EntraAuthUnofficial.Cli
       location: >-
-        Product name of the distributed Windows artifact, its Win32 version resource
-        product field, and the package README. The public display name Unofficial
-        Microsoft Entra Authentication CLI in docs/project.md remains the project name.
+        Product field in the executable's Win32 version resource, matching the
+        public project name in docs/project.md and the package README.
       version_behavior: >-
         Unchanged across versions. Nerdbank.GitVersioning computes the SemVer 2.0
         version 0.1.0-alpha.{height}+{commit} from version.json (with versionHeightOffset
@@ -92,39 +91,39 @@ selected_v2:
         baseline and historical 0.1.0-alpha.37 releases), with main as the only
         public-release ref; other refs add the commit-ID prerelease suffix.
       collision_test: >-
-        Differs from every reserved product-and-command identifier: the selected name
-        carries the -unofficial suffix, so it never equals AzureAuth, azureauth or
-        microsoft.authentication.azureauth. No Microsoft publisher namespace is used.
+        The display name includes Unofficial and is distinct from AzureAuth.
+        The published package and command use their own separately selected
+        identities and no Microsoft publisher namespace.
       migration_or_import: No upstream product identity, configuration or state is imported.
       cleanup_owner: >-
         The user who extracted the archive; deleting the extraction directory removes the
         product. No other product-owned file exists.
 
   - id: command-name
-    value: azureauth-unofficial
+    value: entra-auth-unofficial
     required_before: distribution
     selection_evidence:
-      owning_component: Windows CLI project (src/Authentication.Cli AssemblyName)
+      owning_component: Hcoona.EntraAuthUnofficial.Cli (AssemblyName)
       location: >-
-        Executable basename azureauth-unofficial.exe, the help usage lines and the
+        Executable basename entra-auth-unofficial.exe, the help usage lines and the
         --version output.
       version_behavior: >-
         Unchanged across versions; --version prints the command name and the full
         SemVer 2.0 version with the abbreviated commit as build metadata.
       collision_test: >-
-        azureauth-unofficial.exe differs from the reserved azureauth command. The package
+        entra-auth-unofficial.exe differs from the reserved azureauth command. The package
         adds no PATH entry, alias or azureauth shim, so invoking azureauth never reaches it.
       migration_or_import: No upstream command alias or shim is created.
       cleanup_owner: The user who extracted the archive, by deleting the extraction directory.
 
   - id: package-name
-    value: azureauth-unofficial-<version>-win-x64.zip
+    value: entra-auth-unofficial-<version>-win-x64.zip
     required_before: distribution
     selection_evidence:
       owning_component: packaging/windows/package.ps1
       location: >-
         Archive file name, with a SHA-256 checksum file named after the archive with a
-        .sha256 suffix. A symbols archive azureauth-unofficial-<version>-win-x64-symbols.zip
+        .sha256 suffix. A symbols archive entra-auth-unofficial-<version>-win-x64-symbols.zip
         with its own .sha256 file holds the build's native and managed symbol files and is
         published beside it.
       version_behavior: >-
@@ -132,9 +131,8 @@ selected_v2:
         0.1.0-alpha.42; the archive name changes with each version.
       collision_test: >-
         Upstream archives are named azureauth-<version>-<rid>.zip with plain numeric
-        versions. The selected name begins with azureauth-unofficial-, so it never equals
-        an upstream archive name, and an upstream glob such as azureauth-*-win-x64.zip
-        matches it only if read with a version beginning with unofficial-.
+        versions. The selected name begins with entra-auth-unofficial-, so it never equals
+        an upstream archive name or matches the upstream glob azureauth-*-win-x64.zip.
       migration_or_import: Not applicable; the archive contains no upstream artifact.
       cleanup_owner: The user who downloaded the archive.
 
@@ -146,7 +144,7 @@ selected_v2:
       location: >-
         There is no default installation root. The user extracts the archive into a
         directory of their choice; the README gives
-        %LOCALAPPDATA%\Programs\azureauth-unofficial only as an example.
+        %LOCALAPPDATA%\Programs\entra-auth-unofficial only as an example.
       version_behavior: >-
         A newer version is extracted into a new or emptied directory chosen by the user;
         there is no in-place updater.
@@ -176,7 +174,7 @@ selected_v2:
     required_before: remote-telemetry
 
   - id: diagnostic-identity
-    value: hcoona.microsoft-authentication-cli
+    value: hcoona.entra-auth-unofficial
     required_before: distribution
     selection_evidence:
       owning_component: Core ActivitySource (AuthenticationTrace.SourceName)
@@ -217,7 +215,7 @@ selected_v2:
         the product release gates. Users download the assets manually.
       version_behavior: >-
         The standalone repository used v<version>. On hcoona/three the Buddy tag is
-        buddy/azureauth-unofficial/v<version> on the built commit. The application
+        buddy/entra-auth-unofficial/v<version> on the built commit. The application
         and symbols ZIPs carry the same NBGV SemVer 2.0 version without build
         metadata. Each ZIP has its own SHA-256 sidecar.
       collision_test: >-
@@ -227,7 +225,7 @@ selected_v2:
       cleanup_owner: Not applicable; no updater state exists.
 
   - id: user-agent
-    value: hcoona-microsoft-authentication-cli
+    value: hcoona-entra-auth-unofficial
     required_before: networked-implementation
     selection_evidence:
       owning_component: Windows MSAL adapter's managed HTTP client factory and handler

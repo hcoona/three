@@ -41,7 +41,7 @@ declared units, npm Official accepts only `hexo-renderer-asciidoc` live (leaving
 only the library units [registered for the product
 recipe](dotnet.md#concrete-nuget-release-integration) (rejecting Buddy-only
 `hcoona-release-smoke-github-packages`), GitHub Releases admits
-`dev-credential-bridge` and `azureauth-unofficial` for Buddy only, with live
+`dev-credential-bridge` and `entra-auth-unofficial` for Buddy only, with live
 Bridge bundle requests restricted to `refs/heads/main`, and
 `image-occlusion-editor`, `cf-ddns-updater`, and `coding-agent-notifier`
 for Official ([GitHub Release integration](github-release.md)), and

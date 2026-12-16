@@ -1,7 +1,7 @@
-azureauth-unofficial third-party notices
+entra-auth-unofficial third-party notices
 ========================================
 
-azureauth-unofficial (Unofficial Microsoft Entra Authentication CLI) is licensed under
+entra-auth-unofficial (Unofficial Microsoft Entra Authentication CLI) is licensed under
 LGPL-3.0-or-later WITH LGPL-3.0-linking-exception (see COPYING, COPYING.LESSER,
 and LGPL-3.0-linking-exception.txt). The package also contains the following
 third-party components.
@@ -35,7 +35,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-.NET Runtime @RUNTIME_VERSION@ (compiled into azureauth-unofficial.exe by Native AOT)
+.NET Runtime @RUNTIME_VERSION@ (compiled into entra-auth-unofficial.exe by Native AOT)
 -------------------------------------------------------------------------------
 
 Copyright (c) .NET Foundation and Contributors. All rights reserved.

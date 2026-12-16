@@ -40,7 +40,7 @@ public sealed class GithubReleasePreparationScopeTests
     [DataRow("eng/native-version-input.txt", "retained-release-preparation-version-input")]
     public void ReleaseSelectionUsesCommittedRecipeAndNativeInputs(string path, string? rule)
     {
-        var unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        var unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         DotNetRevisionInputs first = Endpoint(Basis, [path], unit);
         DotNetRevisionInputs second = Endpoint(Candidate, [path], unit);
         (ScopeCoordinate[] before, ScopeCoordinate[] after, CiScopeApplicability result) =
@@ -69,7 +69,7 @@ public sealed class GithubReleasePreparationScopeTests
     [TestMethod]
     public void RemovedDeclarationRetainsBasisReason()
     {
-        var unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        var unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         (ScopeCoordinate[] before, ScopeCoordinate[] after, CiScopeApplicability result) =
             Select(Endpoint(Basis, [], unit), Endpoint(Candidate, []), [unit.Declaration]);
 
@@ -85,7 +85,7 @@ public sealed class GithubReleasePreparationScopeTests
     public void RenameAcrossPackagingBoundaryUsesConsumingEndpoint()
     {
         const string moved = Product + "packaging/windows/old-README.md";
-        var unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        var unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         var zip = (WindowsZipQualification)unit.Build.Qualification!;
         ReleaseUnitDeclaration oldDeclaration = unit.Source with
         {
@@ -170,7 +170,7 @@ public sealed class GithubReleasePreparationScopeTests
     [TestMethod]
     public void UnknownApplicableReleaseRecipeFailsScope()
     {
-        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("azureauth-unofficial");
+        GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         DotNetRevisionInputs endpoint = Endpoint(Basis, [], unit) with
         {
             Units = [unit.Source with { Builds = [unit.Build with
@@ -191,7 +191,7 @@ public sealed class GithubReleasePreparationScopeTests
             builds:
               - id: portable
                 definition: dotnet/unknown-archive-v1
-                entry-point: Authentication.Cli/Authentication.Cli.csproj
+                entry-point: Cli/Hcoona.EntraAuthUnofficial.Cli.csproj
                 outputs:
                   - { id: win-x64, role: portable-package, kind: portable-zip }
             """, declaration);
