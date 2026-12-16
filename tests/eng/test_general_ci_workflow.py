@@ -2187,7 +2187,14 @@ def test_mise_lock_writes(ci_shell, tmp_path, mise_writer, case):
 
     def git(*args):
         return subprocess.check_output(  # noqa: S603
-            ["git", *args],  # noqa: S607
+            [  # noqa: S607
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "commit.gpgSign=false",
+                *args,
+            ],
             cwd=tmp_path,
             text=True,
         ).strip()
