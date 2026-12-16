@@ -67,8 +67,23 @@ harness itself. Inspect untracked files separately.
 Before reading the candidate's results, use `context` from a clean checkout
 of the pinned `main` commit. From the owning contract, identify a forbidden
 outcome and **when** it would be visible. Use that build for `impact <sha>`
-in the candidate checkout. A trusted executable alone does not pin the
-checks: `verify` runs against files in the current checkout.
+in the candidate checkout. The SHA pins the Git comparison, not the mappings:
+those come from the running build. `verify` runs against files in the current
+checkout.
+
+If only a [mapping](Journeys.cs) changes, `impact` lists the edited control,
+not the unchanged input. Compare `context <journey>` from the pin and a
+trusted candidate. For a removed input, compare `context <path>` too and
+check whether the journey still uses that file.
+
+For example, [SerialOracle](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/SerialOracle.tla)
+extends [NotificationHistory](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/NotificationHistory.tla).
+Omitting `NotificationHistory.tla` from `options-serial` removes the
+`additionalJourneys` link for that path, but TLC still reads both modules.
+Now exclude `Sample("Secondary", "A", 2)` from `Samples`. The default check
+still sees all [six policy histories](#compare-candidate-notification-histories).
+`verify options-serial` reports incomplete evidence: seven choices per send
+give only 800 of the [1,170 expected histories](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/docs/models/README.md#compare-a-subscriber-with-the-model).
 
 For trusted changes, run `verify` in a disposable copy of the pin first.
 Apply only the implementation change and run again. Then apply the proposed

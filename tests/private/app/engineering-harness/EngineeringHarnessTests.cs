@@ -123,32 +123,45 @@ public sealed class EngineeringHarnessTests : IDisposable
     [DoNotParallelize]
     public void SharedOptionsInputLinksBothJourneysWithoutDuplicatingTheChange()
     {
+        const string history = OptionsLibrary + "docs/models/NotificationHistory.tla";
+        const string config = OptionsLibrary + "docs/models/SerialOracle.cfg";
         using var git = new IsolatedGit(root.FullName);
         Seed(git);
         Write(OptionsSource);
-        Write(OptionsLibrary + "docs/models/SerialOracle.cfg");
-
-        var lookup = Run(["context", OptionsSource]);
-        Assert.AreEqual(0, lookup.Exit, lookup.Error);
-        var context = JsonElement.Parse(lookup.Output);
-        Assert.AreEqual("options", context.GetProperty("journey").GetProperty("id").GetString());
+        Write(history);
+        Write(config);
 
         var result = Run(["impact", "HEAD"]);
         Assert.AreEqual(0, result.Exit, result.Error);
         var impact = JsonElement.Parse(result.Output);
         var code = Assert.ContainsSingle(impact.GetProperty("implementation").EnumerateArray());
-        Assert.AreEqual(OptionsSource, code.GetProperty("path").GetString());
-        Assert.AreEqual("options", code.GetProperty("journey").GetString());
-        foreach (var mapping in new[] { context, code })
-        {
-            var others = mapping.GetProperty("additionalJourneys").EnumerateArray();
-            Assert.AreEqual("options-serial", Assert.ContainsSingle(others).GetString());
-        }
+        var review = impact.GetProperty("review").EnumerateArray()
+            .ToDictionary(change => change.GetProperty("path").GetString()!);
+        Assert.HasCount(2, review);
+        Assert.IsEmpty(impact.GetProperty("unmapped").EnumerateArray());
 
-        var oracle = Assert.ContainsSingle(impact.GetProperty("review").EnumerateArray());
+        CheckShared(OptionsSource, code);
+        CheckShared(history, review[history]);
+        var oracle = review[config];
         Assert.AreEqual("options-serial", oracle.GetProperty("journey").GetString());
         Assert.IsFalse(oracle.TryGetProperty("additionalJourneys", out _));
-        Assert.IsEmpty(impact.GetProperty("unmapped").EnumerateArray());
+
+        void CheckShared(string path, JsonElement change)
+        {
+            var lookup = Run(["context", path]);
+            Assert.AreEqual(0, lookup.Exit, lookup.Error);
+            var context = JsonElement.Parse(lookup.Output);
+            var journey = context.GetProperty("journey");
+            Assert.AreEqual("options", journey.GetProperty("id").GetString());
+            Assert.AreEqual(path, change.GetProperty("path").GetString());
+            Assert.AreEqual("options", change.GetProperty("journey").GetString());
+            foreach (var mapping in new[] { context, change })
+            {
+                Assert.IsTrue(mapping.TryGetProperty("additionalJourneys", out var others), path);
+                var other = Assert.ContainsSingle(others.EnumerateArray());
+                Assert.AreEqual("options-serial", other.GetString());
+            }
+        }
     }
 
     [TestMethod]
