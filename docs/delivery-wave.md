@@ -6,26 +6,28 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Rename Entra CLI distribution identities
+### Release Entra CLI 1.0.0 on GitHub and WinGet
 
-- **Work carrier:** [PR #2520](https://github.com/hcoona/three/pull/2520) and
-  its linked implementation pull request.
-- **Accepted inputs and scope:** Use the [Entra CLI identity record](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/operational-identities.yaml),
-  [Dev Credential Bridge](../src/public/app/dev-credential-bridge/README.md),
+- **Work carrier:** [Issue #2523](https://github.com/hcoona/three/issues/2523).
+- **Accepted inputs and scope:** Apply the Entra CLI [release gates](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/strategy.md#release-gates)
   and [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md).
-  Keep the public project name **Unofficial Microsoft Entra Authentication CLI**.
-  Rename current project-owned command, executable, build and distribution
-  identities to `entra-auth-unofficial` and corresponding forms, including
-  the release unit, future Buddy tags and assets, and diagnostic identities.
-  Update Bridge consumers, tooling, tests and current documentation in the
-  same cutover. Preserve the version sequence, Protocol 1 and `entraExecutable`.
-- **Permitted effects:** Credential-free local and ordinary CI validation of
-  the renamed artifacts, release metadata and Bridge invocation.
-- **Exclusions and closure:** No legacy aliases, fallback, install migration,
-  rewriting published tags or assets, live release dispatch, WinGet submission,
-  credential or access changes, or real-account testing. Retire when the
-  reviewed cutover and validation evidence are accepted on `main`, or on owner
-  stop.
+  Prepare Official `entra-auth-unofficial` 1.0.0 for Windows 11 x64 and a first
+  manual WinGet listing. Amend the prerelease-only Profile decision through
+  review: retain only the existing Visual Studio Profile as an explicit opt-in,
+  with no change to Protocol 1 or claim of Microsoft endorsement.
+- **Permitted effects:** After an independently reviewed protocol is accepted
+  on `main`, qualify the exact candidate on owner-designated Windows sessions
+  and accounts. Allow ordinary WAM session/cache updates and candidate-only
+  install, launch and removal; constrain attempts, time, redaction and cleanup
+  in the protocol. After the applicable release and storefront gates, allow one
+  Official GitHub Release for 1.0.0, then one manual community manifest PR for
+  that asset. Release dispatch, environment approval and external submission
+  remain separately owner-controlled; do not bypass applicable checks.
+- **Exclusions and closure:** No implicit Profile, other registrations or
+  targets, account/tenant setup or consent changes, cache clearing, security
+  policy changes, replacement of published bytes, or WinGet automation. Retire
+  after both destinations and the scoped validation evidence are verified and
+  recorded, or on owner stop.
 
 ### Design and plan sheet-music recognition
 
