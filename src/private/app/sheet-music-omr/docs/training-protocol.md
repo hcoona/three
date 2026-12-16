@@ -1586,6 +1586,23 @@ Differences in layout, masks or work mix preclude an isolated engine
 claim. Keep the held-out evaluation and real-data progression gates
 below. A feasibility run with insufficient support cannot advance.
 
+For the optional [single-system layout](synthetic-protocol.md#one-grand-staff-system-per-page),
+qualify clean and scanned views **within the same physical layout**.
+Require exact non-image prompts, targets, effective supervision and
+true coordinates between those views. Never substitute the ordinary
+page numbers or pair across layouts. Hold the layout schedule fixed
+in a scan comparison and cap exposure across layouts of the same work.
+Keep the cross-engine intersection unchanged.
+
+First report fitting-only feasibility. A change in page numbering,
+headings, spacing or scan fields can affect the comparison between
+layouts. Do not attribute that difference to cropping alone. Before
+fitting, freeze the mix, support and advancement criteria. Include
+ordinary multi-system pages and cross-system continuations in the
+work-disjoint synthetic qualification. Keep the existing real-page
+evaluation and safety gates. No mixture or transfer benefit follows
+from a layout diagnostic.
+
 ### Shared comparison procedure
 
 For these matched synthetic slots only, retain both original W6 masks
