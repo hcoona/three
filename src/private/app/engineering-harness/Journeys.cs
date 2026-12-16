@@ -180,9 +180,10 @@ internal static class Journeys
                     "-config", History + ".cfg", History + ".tla"],
             ]),
         new("options-serial",
-            "Do the library's callback arguments match the serial snapshot candidate?",
-            "Rebuilt subscriber with trusted example values and the legacy formatter opt-in. " +
-            "No concurrency, binary compatibility or contract approval.",
+            "Does each subscriber see the serial snapshot candidate's callbacks and arguments?",
+            "Rebuilt caller with one or two subscribers to the same name, trusted example " +
+            "values and the legacy formatter opt-in. No concurrency, binary compatibility " +
+            "or contract approval.",
             [
                 new("contract", Options + "README.md#3-subscribe-with-onchangededup"),
                 new("model", History + ".tla"),

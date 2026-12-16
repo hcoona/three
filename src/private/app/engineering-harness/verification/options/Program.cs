@@ -32,23 +32,30 @@ internal static class Program
             return 1;
         }
 
-        foreach (var b in Changes)
+        var setups = from b in Changes
+                     from other in new[] { A, b }
+                     select (b, other);
+        foreach (var paired in new[] { false, true })
         {
-            foreach (var other in new[] { A, b })
+            foreach (var (b, other) in setups)
             {
-                var setup = $"B = {b}, other name initially {other}";
+                var setup = $"B = {b}, other name initially {other}, " +
+                    (paired ? "two subscribers" : "one subscriber");
                 foreach (var (input, expected) in comparisons)
                 {
-                    var entries = Observe(input.Target, input.Sends, b, other);
-                    var actual = input.Key + entries + ">>";
-                    if (actual == expected)
+                    var actual = Observe(input, b, other, paired);
+                    var mismatch = actual.FirstOrDefault(row => row != expected);
+                    if (mismatch == null)
                         continue;
 
-                    if (actual.StartsWith(expected, StringComparison.Ordinal))
+                    if (mismatch.StartsWith(expected, StringComparison.Ordinal))
                         Console.Error.WriteLine($"Incomplete: truncated model row {expected}");
                     else
-                        Console.Error.WriteLine(
-                            $"{setup}\nModel: {expected}\nSubscriber: {actual}");
+                    {
+                        Console.Error.WriteLine($"{setup}\nModel: {expected}");
+                        for (var i = 0; i < actual.Length; i++)
+                            Console.Error.WriteLine($"Subscriber {i + 1}: {actual[i]}");
+                    }
                     return 1;
                 }
 
@@ -86,19 +93,19 @@ internal static class Program
         return body.Length == 0 ? "<< >>" : $"<<{body}>>";
     }
 
-    private static string Observe(string target, Send[] sends,
-        (string Endpoint, int Timeout) b, (string Endpoint, int Timeout) other)
+    private static string[] Observe((string Key, string Target, Send[] Sends) input,
+        (string Endpoint, int Timeout) b, (string Endpoint, int Timeout) other, bool paired)
     {
+        var (key, target, sends) = input;
         var first = new MyOptions(A);
         var second = new MyOptions(other);
         var monitor = new SerialMonitor();
         monitor.Set(target, first);
         monitor.Set(target == Secondary ? Options.DefaultName : Secondary, second);
-        var entries = new List<string>();
+        List<string>[] entries = paired ? [[], []] : [[]];
         var step = 0;
-        using var subscription = target == Secondary
-            ? monitor.OnChangeDedup(name: Secondary, listener: Record)
-            : monitor.OnChangeDedup(options => Record(options, null));
+        using var subscription = Subscribe(entries[0]);
+        using var peer = paired ? Subscribe(entries[1]) : null;
         foreach (var send in sends)
         {
             step++;
@@ -106,15 +113,22 @@ internal static class Program
             (options.Endpoint, options.TimeoutSeconds) = send.Value == 'A' ? A : b;
             monitor.Set(send.Name, options);
         }
-        return Sequence(entries);
+        return entries.Select(calls => key + Sequence(calls) + ">>").ToArray();
 
-        void Record(MyOptions options, string? name)
+        IDisposable? Subscribe(List<string> calls)
         {
-            var fields = (options.Endpoint, options.TimeoutSeconds);
-            var value = fields == A ? "A" : fields == b ? "B" : $"unmapped {fields}";
-            entries.Add(target == Secondary
-                ? $"<<{step}, \"{name}\", \"{value}\">>"
-                : $"<<{step}, \"{value}\">>");
+            return target == Secondary
+                ? monitor.OnChangeDedup(name: Secondary, listener: Record)
+                : monitor.OnChangeDedup(options => Record(options, null));
+
+            void Record(MyOptions options, string? name)
+            {
+                var fields = (options.Endpoint, options.TimeoutSeconds);
+                var value = fields == A ? "A" : fields == b ? "B" : $"unmapped {fields}";
+                calls.Add(target == Secondary
+                    ? $"<<{step}, \"{name}\", \"{value}\">>"
+                    : $"<<{step}, \"{value}\">>");
+            }
         }
     }
 
