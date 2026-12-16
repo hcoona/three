@@ -26,9 +26,10 @@ Record a digest of the sanitized run manifest and use it in each result.
 Before approving publication, compare the actual prepared inputs to the
 qualified inputs. If the selected commit or application ZIP bytes differ, stop;
 do not transfer runtime evidence to the new bytes. A new eligible candidate
-requires a new bound manifest and remaining attempt capacity. Community testing
-accepts only the publicly served GitHub asset whose bytes match the qualified
-application ZIP. This protocol does not authorize replacing a published asset.
+requires a new bound manifest and remaining attempt capacity. Both local-manifest
+and community-source WinGet testing accept only the publicly served GitHub asset
+whose bytes match the qualified application ZIP. This protocol does not authorize
+replacing a published asset.
 
 ## Host and effect bounds
 
@@ -95,8 +96,11 @@ separate hosts. No publication or community submission is performed by this prot
 Before each install bind the x64 manifest files to the run manifest by SHA-256,
 including the accepted `winget-pkgs` commit for the community cycle. Check exact
 ID `hcoona.EntraAuthUnofficial`, version `1.0.0`, per-user scope, and the selected
-installer's HTTPS URL and SHA-256 against the verified public asset. For the
-local cycle use only the bound local manifest files after `winget validate`.
+installer's HTTPS URL against the verified public asset. For both cycles the
+selected installer SHA-256 must equal the qualified application ZIP SHA-256
+recorded before host qualification and the independently downloaded public asset
+SHA-256. For the local cycle use only the bound local manifest files after
+`winget validate`.
 For the community cycle confirm the selected entry from source `winget`, then
 request that exact package ID, version, source, architecture and user scope;
 stop if the published manifest and the indexed installer do not match. Stop
