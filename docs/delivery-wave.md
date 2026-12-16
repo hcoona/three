@@ -8,8 +8,8 @@ for when a grant is needed and how it ends.
 
 ### Rename Entra CLI distribution identities
 
-- **Work carrier:** This entry's authorization pull request and its linked
-  implementation pull request.
+- **Work carrier:** [PR #2520](https://github.com/hcoona/three/pull/2520) and
+  its linked implementation pull request.
 - **Accepted inputs and scope:** Use the [Entra CLI identity record](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/operational-identities.yaml),
   [Dev Credential Bridge](../src/public/app/dev-credential-bridge/README.md),
   and [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md).
