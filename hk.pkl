@@ -18,6 +18,9 @@ warnings = List("missing-profiles")
 local apm_generated_output_list =
   List(
     ".agents/**",
+    // CI scope needs a literal path to route the Antigravity MCP file to conformance.
+    ".agents/mcp_config.json",
+    ".pi/mcp.json",
     ".vscode/mcp.json",
     ".mcp.json",
     "apm.lock.yaml",

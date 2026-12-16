@@ -406,9 +406,17 @@ def _check_deployments(
     ]
     if extras:
         fail(f"apm.lock.yaml has extra scholarly deployments: {extras}")
-    target = "codex" if lock.get("lockfile_version") == "4" else "copilot"
+    allowed_targets = {"copilot"}
+    if lock.get("lockfile_version") == "4":
+        # APM records one representative target for each shared skill path.
+        declared = _strings(lock.get("manifest_targets"), "manifest_targets")
+        shared_targets = {"antigravity", "codex", "copilot", "pi"}
+        allowed_targets = shared_targets.intersection(declared)
     for path in sorted(paths):
         matches = [item for item in relevant if item.get("value") == path]
+        target = matches[0].get("target") if len(matches) == 1 else None
+        if not isinstance(target, str) or target not in allowed_targets:
+            fail(f"apm.lock.yaml deployment is not exact for {path}")
         expected = {
             "kind": "project-relative",
             "target": target,
@@ -419,7 +427,7 @@ def _check_deployments(
             "active_owner": local_path,
             "content_hash": hashes.get(path),
         }
-        if len(matches) != 1 or matches[0] != expected:
+        if matches[0] != expected:
             fail(f"apm.lock.yaml deployment is not exact for {path}")
 
 

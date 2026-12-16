@@ -3,8 +3,10 @@
 src/private/app/supermemo-mcp/references/*.ahk linguist-vendored
 
 # APM-managed generated outputs.
+.agents/mcp_config.json linguist-generated
 .agents/skills/** linguist-generated
 .github/agents/*.agent.md linguist-generated
+.pi/mcp.json linguist-generated
 .vscode/mcp.json linguist-generated
 apm.lock.yaml linguist-generated
 

@@ -5,6 +5,19 @@ running project checks. Workspace/build manifests and tool configuration own
 membership and executable settings. This guide routes to those authorities
 rather than maintaining a second project database.
 
+## Agent Tooling
+
+[The APM manifest](../../apm.yml) selects the repository's agent targets. From
+the repository root, run `mise exec --locked github:microsoft/apm -- apm install
+--frozen --no-policy` to reproduce the locked deployment. Use
+`mise run mcp-sync` to refresh APM-managed MCP registrations only.
+
+Pi and Antigravity CLI (`agy`, APM target `antigravity`) share skills under
+`.agents/skills/`. APM writes project MCP registrations to `.pi/mcp.json` and
+`.agents/mcp_config.json`, respectively. Review the project files before trusting
+the workspace in either client. These targets do not deploy the repository's
+custom agents or provide the Copilot LSP registration.
+
 ## JavaScript and TypeScript
 
 [The pnpm workspace](../../pnpm-workspace.yaml) defines members, their shared

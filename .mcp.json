@@ -1,15 +1,5 @@
 {
   "mcpServers": {
-    "io.github.upstash/context7": {
-      "type": "stdio",
-      "command": "mise",
-      "args": [
-        "run",
-        "--raw",
-        "--quiet",
-        "context7-mcp"
-      ]
-    },
     "microsoft-learn": {
       "type": "http",
       "url": "https://learn.microsoft.com/api/mcp"
@@ -24,6 +14,16 @@
         "dnx",
         "Microsoft.AITools.BinlogMcp",
         "--yes"
+      ]
+    },
+    "context7": {
+      "type": "stdio",
+      "command": "mise",
+      "args": [
+        "run",
+        "--raw",
+        "--quiet",
+        "context7-mcp"
       ]
     }
   }
