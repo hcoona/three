@@ -623,6 +623,241 @@ def test_fingering_mixture_includes_zero_and_chord_stacked_digits():
     assert root.findall(".//note[chord]/notations/technical/fingering")
 
 
+def test_distinct_chord_fingers_reserves_native_digits_at_any_position():
+    """Keep the native middle digit even if the first draw conflicts."""
+    score = _score(upper="C5+E5f1+G5/1", lower="C2/1")
+    original = inject_annotations(score, seed="zero", enabled_categories={"N6"})
+    assert "C5f1+E5f1+G5f5/1" in original.canonical_v2
+    assert "C5f5+E5f1+G5f5/1" in original.canonical_v2
+
+    def generate():
+        return inject_annotations(
+            score,
+            seed="zero",
+            enabled_categories={"N6"},
+            distinct_chord_fingers=True,
+        )
+
+    result = generate()
+    assert generate().musicxml == result.musicxml
+    assert result.injected_by_measure == original.injected_by_measure
+    assert result.native_counts == original.native_counts
+    for measure in _xml(result.musicxml).findall("./part/measure"):
+        notes = measure.findall("note")
+        digits = [n.findtext("notations/technical/fingering") for n in notes]
+        assert digits[1] == "1"
+        assert None not in digits[:3]
+        chord = digits[:3]
+        assert len(set(chord)) == len(chord)
+
+
+def test_distinct_chord_fingers_rejects_exhaustion_without_dropping_notes():
+    """Six simultaneous new markings cannot be distinct piano digits."""
+    score = _score(upper="C4+D4+E4+F4+G4+A4/1", lower="C2/1")
+    with pytest.raises(
+        StopConditionError, match="insufficient distinct digits"
+    ):
+        inject_annotations(
+            score,
+            seed="zero",
+            enabled_categories={"N6"},
+            distinct_chord_fingers=True,
+        )
+
+
+def _staff_order_example(score, *, ordered):
+    return inject_annotations(
+        score,
+        seed="zero",
+        enabled_categories={"N6"},
+        distinct_chord_fingers=True,
+        single_voice_fingers=True,
+        outer_voice_fingers=True,
+        prefer_staff_order=ordered,
+    )
+
+
+def test_staff_order_permutes_new_digits_with_an_independent_holdback():
+    """Preserve the draw per chord, including a deliberately unsorted site."""
+    score = _score(upper="C5+E5+G5/1", lower="C3+E3+G3/1")
+    plain = _staff_order_example(score, ordered=False)
+    biased = _staff_order_example(score, ordered=True)
+    assert biased == _staff_order_example(score, ordered=True)
+    assert plain.injected_by_measure == biased.injected_by_measure
+    before, after = _xml(plain.musicxml), _xml(biased.musicxml)
+    for index, (old, new) in enumerate(
+        zip(
+            before.findall("./part/measure"),
+            after.findall("./part/measure"),
+            strict=True,
+        ),
+        1,
+    ):
+        for staff in ("1", "2"):
+            path = f"note[staff='{staff}']/notations/technical/fingering"
+            drawn = [f.text for f in old.findall(path) if f.text]
+            actual = [f.text for f in new.findall(path)]
+            assert len(drawn) == len(set(drawn)) == len("CEG")
+            ordered = sorted(drawn, reverse=staff == "2")
+            if (index, staff) == (8, "2"):
+                assert actual == drawn
+                assert actual != ordered
+            else:
+                assert actual == ordered
+    assert plain.musicxml != biased.musicxml
+    for root in (before, after):
+        for f in root.iter("fingering"):
+            f.text = "0"
+    assert ET.tostring(before) == ET.tostring(after)
+
+
+@pytest.mark.parametrize(
+    "upper",
+    [
+        "C5+E5f1+G5/1",
+        "C4+E5+G5/1",
+        "C5+E5+G5/1\n1.2: E4/1",
+        "C5+E5+G5/1[xs2]",
+        "C5{tie@r1:start}+E5+G5/2 C5{tie@r1:end}+E5+G5/2",
+    ],
+)
+def test_staff_order_leaves_ambiguous_or_partly_native_chords_alone(upper):
+    """Avoid guessing a hand on protected sites."""
+    score = _score(upper="C5/1", first=upper, lower="r/1")
+    unchanged = _staff_order_example(score, ordered=False)
+    assert unchanged.injected_counts["N6"] > 0
+    assert unchanged == _staff_order_example(score, ordered=True)
+
+
+def test_staff_order_preserves_subsequently_injected_arpeggios():
+    """The only chord gets both N6 and L4. Keep its unsorted draw."""
+    score = _score(upper="C5/1", first="C5+E5+G5/1", lower="r/1")
+
+    def generate(*, order):
+        return inject_annotations(
+            score,
+            seed="zero",
+            enabled_categories={"N6", "L4"},
+            distinct_chord_fingers=True,
+            prefer_staff_order=order,
+        )
+
+    plain = generate(order=False)
+    assert "C5f3+E5f5+G5f4/1[arp]" in plain.canonical_v2
+    assert generate(order=True) == plain
+
+
+def test_fingering_reserves_native_voices_before_random_selection():
+    """Keep existing simultaneous marks and fill only unclaimed voices."""
+    score = _score(upper="C5/2 D5/2\n1.2: E5f3/2 F5/2", lower="C3/2 G3/2")
+
+    def generate():
+        return inject_annotations(
+            score,
+            seed="zero",
+            enabled_categories={"N6"},
+            single_voice_fingers=True,
+            distinct_chord_fingers=True,
+        )
+
+    result = generate()
+    assert result.musicxml == generate().musicxml
+    assert result.native_counts["N6"] == len(score.blocks)
+    assert result.injected_counts["N6"] == 3 * len(score.blocks)
+    for bar in _xml(result.musicxml).findall(".//measure"):
+        fingers = {
+            n.findtext("pitch/step", "")
+            + n.findtext("pitch/octave", ""): n.findtext(".//fingering")
+            for n in bar.findall("note")
+        }
+        assert fingers["C5"] is None
+        assert fingers["E5"] == "3"
+        assert bool(fingers["D5"]) != bool(fingers["F5"])
+        assert fingers["C3"]
+        assert fingers["G3"]
+
+
+@pytest.mark.parametrize(
+    ("first", "count"),
+    [("C5/1", 2), ("C5/1[xs2]", 1)],
+)
+def test_fingering_uses_the_printed_staff(first, count):
+    """Respect cross-staff display while keeping ordinary bass and treble."""
+    score = _score(upper=first, lower="C2/1")
+    result = inject_annotations(
+        score, seed="zero", enabled_categories={"N6"}, single_voice_fingers=True
+    )
+    assert result.injected_counts["N6"] == len(score.blocks) * count
+
+
+def test_fingering_preserves_two_native_voices_and_a_stacked_chord():
+    """Keep both native digits and all three simultaneous chord members."""
+    score = _score(upper="C5f1/1\n1.2: E5f1/1", lower="C2+E2+G2/1")
+    result = inject_annotations(
+        score,
+        seed="zero",
+        enabled_categories={"N6"},
+        distinct_chord_fingers=True,
+        single_voice_fingers=True,
+    )
+    assert result.native_counts["N6"] == len(score.blocks) * 2
+    assert result.injected_counts["N6"] == len(score.blocks) * 3
+    for bar in _xml(result.musicxml).findall(".//measure"):
+        digits = [n.findtext(".//fingering") for n in bar.findall("note")]
+        assert digits[:2] == ["1", "1"]
+        chord = digits[2:]
+        assert None not in chord
+        assert len(set(chord)) == len(chord)
+
+
+def test_outer_fingering_changes_only_the_new_digits_side():
+    """Keep lower and upper events separate without changing the labels."""
+    score = _score(upper="C5/1\n1.2: E5/1", lower="C3/1")
+    opts = {
+        "seed": "zero",
+        "enabled_categories": {"N6"},
+        "single_voice_fingers": True,
+    }
+    before = inject_annotations(score, **opts)
+    after = inject_annotations(score, outer_voice_fingers=True, **opts)
+    assert before.canonical_v2 == after.canonical_v2
+    assert before.injected_by_measure == after.injected_by_measure
+    assert before.musicxml != after.musicxml
+    old = _xml(before.musicxml).findall(".//measure")
+    new = _xml(after.musicxml).findall(".//measure")
+    for original, revised in zip(old, new, strict=True):
+        treble = revised.findall("note")[:2]
+        (marked,) = [n for n in treble if n.find(".//fingering") is not None]
+        side = "above" if marked.findtext("pitch/step") == "E" else "below"
+        (digit,) = marked.findall(".//fingering")
+        assert digit.get("placement") == side
+        # Subsequent draws still place the unrelated bass mark identically.
+        (bass_before,) = original.findall("note")[-1].findall(".//fingering")
+        (bass_after,) = revised.findall("note")[-1].findall(".//fingering")
+        assert bass_before.attrib == bass_after.attrib
+
+
+@pytest.mark.parametrize(
+    "upper",
+    [
+        "C5/1\n1.2: C5/1",
+        "C5+G5/1\n1.2: E5/1",
+        "C5f1/1\n1.2: E5f3/1",
+    ],
+)
+def test_outer_fingering_preserves_unisons_interleaving_and_native_marks(upper):
+    """Leave ambiguous positions and pre-existing digits as supplied."""
+    score = _score(upper=upper, lower="C3/1")
+    opts = {
+        "seed": "zero",
+        "enabled_categories": {"N6"},
+        "single_voice_fingers": True,
+    }
+    plain = inject_annotations(score, **opts)
+    outer = inject_annotations(score, outer_voice_fingers=True, **opts)
+    assert plain.musicxml == outer.musicxml
+
+
 def test_injection_can_avoid_all_categories_or_mark_cross_staff_slurs():
     """Verify opt-out and a real cross-staff slur on a cross-staff voice."""
     score = _score(first="C6/4[xs2] D6/4 E6/4[xs2] F6/4")
