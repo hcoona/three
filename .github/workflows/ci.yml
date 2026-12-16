@@ -443,8 +443,8 @@ jobs:
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Compare the CLI pin and locks with the PR merge commit's base.
-          fetch-depth: 2
+          # The PR event base need not be a parent of the tested merge.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up mise

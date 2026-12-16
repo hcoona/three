@@ -2157,9 +2157,7 @@ def test_mise_lock_writer_follows_locked_validation_on_linux_prs(
     read = next(s for s in steps if s["name"] == "Validate lockfile")
     _required_step(read)
     assert steps.index(read) < steps.index(mise_writer)
-    checkout = _action(job, "actions/checkout")
-    depth = int(checkout.get("with", {}).get("fetch-depth", 1))
-    assert depth == 0 or depth >= 2
+    _assert_checkout(job, full_history=True)
     assert _normalized_if(mise_writer["if"]) == (
         "success() && !cancelled() && steps.scope.outputs.run == 'true'"
         " && runner.os == 'Linux' && github.event_name == 'pull_request'"
