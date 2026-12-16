@@ -442,6 +442,10 @@ jobs:
       - name: Checkout
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Include the PR merge commit's parents for the CLI pin comparison.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Set up mise
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
@@ -454,6 +458,34 @@ jobs:
       - name: Validate lockfile
         if: success() && !cancelled() && steps.scope.outputs.run == 'true'
         run: mise install --locked --dry-run --monorepo
+
+      - name: Validate mise lockfile writes on CLI upgrades
+        if: >-
+          success() && !cancelled() && steps.scope.outputs.run == 'true'
+          && runner.os == 'Linux' && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ needs.scope.outputs.base }}
+          MISE_LOCKED: '0'
+          MISE_SAFE: '1'
+          MISE_IDIOMATIC_VERSION_FILE_ENABLE_TOOLS: dotnet
+        run: |
+          mise_pin() {
+            ruby -ryaml -e '
+              steps = YAML.safe_load(STDIN).fetch("jobs").fetch("mise-lock").fetch("steps")
+              puts steps.find { |step| step["uses"]&.start_with?("jdx/mise-action@") }.fetch("with").fetch("version")
+            '
+          }
+          previous=$(git show "${BASE:?}:.github/workflows/ci.yml" | mise_pin)
+          candidate=$(mise_pin < .github/workflows/ci.yml)
+          if [[ "$previous" == "$candidate" ]]; then
+            exit 0
+          fi
+
+          mise lock --platform linux-x64,windows-x64
+          mise -C src/public/lib/hexo-renderer-asciidoc lock --platform linux-x64,windows-x64
+          mise -C eng/dotnet-frameworks lock --platform linux-x64,windows-x64 dotnet
+          git diff --exit-code -- mise.lock '**/mise.lock'
 
       - name: Reject canceled validation
         if: cancelled()

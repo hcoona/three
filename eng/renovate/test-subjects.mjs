@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const cli = pathToFileURL(resolve(process.env.RENOVATE_CLI));
 const { getConfig } = await import(new URL('./config/defaults.js', cli));
 const { GlobalConfig } = await import(new URL('./config/global.js', cli));
-const { getManagerConfig } = await import(new URL('./config/index.js', cli));
+const { applyDatasourceDefaultConfig, getManagerConfig } = await import(new URL('./config/index.js', cli));
 const { resolveConfigPresets } = await import(new URL('./config/presets/index.js', cli));
 const { mergeChildConfig } = await import(new URL('./config/utils.js', cli));
 const { api: nuget } = await import(new URL('./modules/versioning/nuget/index.js', cli));
@@ -160,6 +160,65 @@ test('Repository pins, mise tools, Python and Ruby update independently', async 
   checkBatch(updates, 'Python Runtime', ['python'], { task: projection });
   checkBatch(updates, 'Ruby Dependencies', ['rake', 'rspec']);
   checkBatch(updates, 'Workflow Delivery Ruby Dependencies', ['rspec']);
+});
+
+const ciWorkflow = '.github/workflows/ci.yml';
+const renovateWorkflow = '.github/workflows/renovate.yml';
+
+function miseWorkflows(candidates) {
+  return manifests('github-actions', { [ciWorkflow]: candidates, [renovateWorkflow]: candidates });
+}
+
+test('Action digests do not apply to version inputs before lookup', async () => {
+  const manager = getManagerConfig(defaults, 'github-actions');
+  for (const packageFile of [ciWorkflow, renovateWorkflow]) {
+    const [{ deps }] = await manifests('github-actions', { [packageFile]: {} });
+    const expected = { 'jdx/mise': false, 'jdx/mise-action': true, 'actions/checkout': true };
+    if (packageFile === ciWorkflow) expected.node = false;
+    for (const [name, pinDigests] of Object.entries(expected)) {
+      const dependency = deps.find(({ depName }) => depName === name);
+      assert.equal(dependency?.depType, pinDigests ? 'action' : 'uses-with', name);
+      const input = await applyDatasourceDefaultConfig({ ...manager, packageFile, ...dependency });
+      const policy = await applyPackageRules(input, 'pre-lookup');
+      assert.equal(policy.enabled, true, name);
+      assert.equal(policy.pinDigests, pinDigests, name);
+      assert.equal(policy.minimumReleaseAge, '3 days', name);
+      if (name === 'node') assert.notEqual(policy.groupName, 'Mise CLI');
+    }
+  }
+});
+
+test('Mise CLI pins update together apart from the setup action', async () => {
+  const version = '2026.12.1';
+  const files = await miseWorkflows({
+    'jdx/mise': release(version, { updateType: 'minor' }),
+    'jdx/mise-action': digest,
+  });
+  const names = files.flatMap(({ deps }) => deps.map(({ depName }) => depName));
+  const pins = (pkg) => names.filter((name) => name === pkg);
+  const { updates } = await propose({ 'github-actions': files });
+  assert.equal(updates.length, 2);
+  const mise = checkBatch(updates, 'Mise CLI', pins('jdx/mise'));
+  const action = checkBatch(updates, 'Repository Tooling', pins('jdx/mise-action'));
+  assert.deepEqual(new Set(mise.upgrades.map((pin) => pin.packageFile)), new Set([ciWorkflow, renovateWorkflow]));
+  assert.equal(new Set(mise.upgrades.map((pin) => pin.currentValue)).size, 1);
+  for (const pin of mise.upgrades) {
+    assert.equal(pin.newValue, version);
+    assert.equal(pin.minimumReleaseAge, '3 days');
+  }
+  for (const pin of action.upgrades) {
+    assert.match(pin.currentDigest, /^[a-f0-9]{40}$/);
+    assert.equal(pin.newDigest, digest.newDigest);
+    assert.equal(pin.minimumReleaseAge, null);
+  }
+});
+
+test('Mise CLI year rollovers keep a grouped title and commit', async () => {
+  const major = release('2027.1.1', { updateType: 'major', newMajor: 2027 });
+  await checkSingleProposal(
+    { 'github-actions': await miseWorkflows({ 'jdx/mise': major }) },
+    'chore(deps): Update Mise CLI (Major)',
+  );
 });
 
 test('Standalone npm and scripts stay outside pnpm and uv batches', async () => {

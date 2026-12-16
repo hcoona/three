@@ -44,8 +44,10 @@ native restore or lockfile, not by package name or manager alone:
   have separate locks and batches. Both pnpm pins stay with the root
   workspace; the shared refresh task still regenerates both pnpm locks.
 - Each Bundler and ordinary mise lock has its own batch. Workflow and dev
-  container pins share a batch without those locks. Renovate writes mise
-  locks with the same mise version CI uses to check them.
+  container references share a batch without those locks.
+- The `Mise CLI` batch updates the explicit `jdx/mise-action` `version`
+  inputs together, separately from the action's commit SHA. Renovate writes
+  locks with the same CLI release CI uses to check them.
 - uv and the Python workspace share `uv.lock`. Standalone PEP 723 scripts
   form a separate batch. The Python runtime updates with its generated files.
 
@@ -340,8 +342,13 @@ currently writes no Ruby platform entries
 refresh drops Ruby from the lockfile. Locked installs and lockfile validation
 work on both platforms.
 
-The repository requires MISE 2026.10.11 or later through `min_version` in
-`mise.toml`. `global.json` is the .NET SDK authority: MISE reads its
+`min_version` in `mise.toml` requires mise 2026.10.11 or later. This is a
+compatibility floor, not the CI pin. `mise.lock` records managed tools, not
+the CLI itself. On a CLI version change, PR CI also runs the refresh commands
+above on Linux in Renovate's safe mode. The committed locks must reproduce
+without changes, including their checksums and provenance.
+
+`global.json` is the .NET SDK authority: MISE reads its
 `sdk.version` as an idiomatic version file with its built-in `core:dotnet`
 backend, and `mise.lock` records that selection. Upgrade the SDK by editing
 `global.json` (keep `rollForward` as `disable`) and then run

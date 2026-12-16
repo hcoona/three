@@ -271,6 +271,14 @@
       "groupName": "Repository Tooling"
     },
     {
+      "description": "Upgrade the mise lock writer and readers together, separately from the setup action.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["uses-with"],
+      "matchPackageNames": ["jdx/mise"],
+      "groupName": "Mise CLI",
+      "groupSingleUpdates": true
+    },
+    {
       "description": "Batch ordinary root mise tools before applying shared tool and runtime rules.",
       "matchManagers": ["mise"],
       "matchFileNames": ["mise.lock"],
@@ -285,8 +293,9 @@
       "groupName": "Hexo Mise Tools"
     },
     {
-      "description": "Pin GitHub Actions to immutable commits.",
+      "description": "Pin GitHub Actions references, not the tool versions passed as action inputs.",
       "matchManagers": ["github-actions"],
+      "matchDepTypes": ["!uses-with"],
       "pinDigests": true
     },
     {
