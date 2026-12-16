@@ -6,7 +6,11 @@ internal sealed record Input(string Role, string Path)
 }
 
 internal sealed record Journey(
-    string Id, string Question, string Limit, Input[] Inputs, string[][] Checks);
+    string Id, string Question, string Limit, Input[] Inputs, string[][] Checks)
+{
+    internal bool HasInput(string selector) =>
+        Inputs.Any(input => input.File == selector || input.Path == selector);
+}
 
 internal static class Journeys
 {
@@ -208,8 +212,17 @@ internal static class Journeys
     internal static Journey? Resolve(string selector)
     {
         var key = selector == "LA-REQ-011" ? "recovery" : selector;
-        return All.FirstOrDefault(journey => journey.Id == key ||
-            journey.Inputs.Any(input => input.File == key || input.Path == key));
+        return All.FirstOrDefault(journey => journey.Id == key || journey.HasInput(key));
+    }
+
+    internal static string[]? AdditionalJourneys(string selector, string? primary)
+    {
+        if (primary == null)
+            return null;
+
+        var ids = All.Where(journey => journey.Id != primary && journey.HasInput(selector))
+            .Select(journey => journey.Id).ToArray();
+        return ids.Length == 0 ? null : ids;
     }
 
     internal static (string? Journey, string Role) Classify(string path)

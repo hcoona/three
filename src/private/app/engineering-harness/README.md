@@ -26,6 +26,13 @@ question, shared guidance, owning records, model, implementation, observations,
 local commands and limits. A path is a starting point, not a statement that
 the whole file is covered.
 
+`verify <path>` runs only the default `journey`. When several journeys list
+that input, `context <path>` and the single `impact` entry also list the
+other IDs in `additionalJourneys`. For the [Options source](../../../public/lib/MicrosoftExtensions.Options.DedupChangeExtensions/OptionsDedupChangeExtensions.cs),
+the default is `options` (model only). Use `context options-serial` to inspect
+the [subscriber comparison](#compare-serial-callbacks-with-the-library) and
+`verify options-serial` to run it.
+
 | Journey      | What to look for                                                                                                                                                           | What would be wrong                                                                                                                                                                                                                                                                         |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `recovery`   | [LiteAgensh recovery](../lite-agensh/docs/requirements.md#la-req-011-two-phase-cross-store-cas-and-emergent-peer-integration) after death on either side of the Git commit | Recovery writes the target again or settles against the wrong ancestry. The [Linux replay](../lite-agensh/docs/verification.md#workspace-trace-replay) must reject `replayed_update` but classify `missing_guard` as incomplete. One fast-forward proposal does not cover divergent merges. |

@@ -5,7 +5,9 @@ using System.Text.Json.Serialization;
 
 namespace EngineeringHarness;
 
-internal sealed record Context(string[] Shared, Journey Journey);
+internal sealed record Context(string[] Shared, Journey Journey,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string[]? AdditionalJourneys);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
@@ -70,8 +72,10 @@ internal static class Program
 
                     if (args[0] == "context")
                     {
+                        var context = new Context(Journeys.Shared, journey,
+                            Journeys.AdditionalJourneys(selector, journey.Id));
                         output.WriteLine(JsonSerializer.Serialize(
-                            new Context(Journeys.Shared, journey), OutputJson.Default.Context));
+                            context, OutputJson.Default.Context));
                         return 0;
                     }
 
