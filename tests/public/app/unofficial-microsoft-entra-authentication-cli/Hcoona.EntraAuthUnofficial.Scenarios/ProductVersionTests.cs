@@ -10,9 +10,9 @@ namespace Hcoona.EntraAuthUnofficial.Scenarios;
 public sealed partial class ProductVersionTests
 {
     [TestMethod]
-    public void SemanticVersionIsAnAlphaSemVer2WithoutBuildMetadata()
+    public void SemanticVersionIsTheFirstReleaseOrAnIdentifiedNonpublicBuild()
     {
-        // main-v2 builds yield 0.1.0-alpha.<height>; other refs add the commit-ID suffix.
+        // main builds yield 1.0.0; nonpublic refs add the commit-ID suffix.
         Assert.IsTrue(Semantic().IsMatch(ProductVersion.Semantic), "Unexpected version shape.");
         Assert.IsFalse(
             ProductVersion.Semantic.Contains('+'),
@@ -49,7 +49,7 @@ public sealed partial class ProductVersionTests
         Assert.AreEqual(ProductVersion.Semantic, observed);
     }
 
-    [GeneratedRegex(@"^0\.1\.0-alpha\.(0|[1-9][0-9]*)(\.g[0-9a-f]{10})?$")]
+    [GeneratedRegex(@"^1\.0\.0(-g[0-9a-f]{10})?$")]
     private static partial Regex Semantic();
 
     [GeneratedRegex("^[0-9a-f]{10}$")]

@@ -128,7 +128,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
     [TestMethod]
     [TestCategory("GithubReleaseNativePreparation")]
     [Timeout(4200000, CooperativeCancellation = true)]
-    public async Task NativeEntraAuthBuddyPreparationRetainsQualifiedOriginal()
+    public async Task NativeEntraAuthOfficialDryRunRetainsQualifiedOriginal()
     {
         CancellationToken token = context.CancellationToken;
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
@@ -148,7 +148,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 "--", source, checkout);
             await Git(checkout, "checkout", "--detach", revision);
             var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
-                unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
+                unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, true);
             ReleasePreparationResult result = await GithubReleasePreparation.PrepareAsync(
                 new(subject, checkout, scratch), token);
             await File.WriteAllTextAsync(Path.Combine(evidence, "preparation.json"),
@@ -158,6 +158,10 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 File.Copy(Path.Combine(scratch, file.Path), Path.Combine(evidence, file.Name));
 
             Assert.IsEmpty(result.Errors, JsonSerializer.Serialize(result.Errors));
+            var nativeBuild = Assert.ContainsSingle(result.Commands.Where(command =>
+                command.Check == "build"));
+            Assert.Contains("Native toolchain: MSVC 14.52.37025; Windows SDK 10.0.26100.0;",
+                nativeBuild.Result.Stdout);
             var consumers = result.Commands.Where(command => command.Check == "portable-consumer")
                 .Select(command => command.Command).ToArray();
             CollectionAssert.AreEquivalent(EntraAuthConsumerArguments,
@@ -186,16 +190,15 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                     .Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 
+            Assert.AreEqual("1.0.0-g" + revision[..10], result.Native["version"]);
+            Assert.AreEqual("release/entra-auth-unofficial/v" + result.Native["version"],
+                result.Native["tag"]);
+
             string officialScratch = Directory.CreateDirectory(
-                Path.Combine(root, "official")).FullName;
-            var official = subject with
-            {
-                Channel = "official",
-                Destination =
-                GithubReleaseUnit.OfficialDestination
-            };
+                Path.Combine(root, "official-live")).FullName;
+            var live = subject with { SelectedRef = "refs/heads/main", DryRun = false };
             ReleasePreparationResult rejected = await GithubReleasePreparation.PrepareAsync(
-                new(official, checkout, officialScratch), token);
+                new(live, checkout, officialScratch), token);
             Assert.IsNotEmpty(rejected.Errors);
             Assert.IsEmpty(rejected.Prepared.Files);
         }

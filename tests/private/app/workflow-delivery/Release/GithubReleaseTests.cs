@@ -1495,14 +1495,15 @@ public sealed partial class GithubReleaseTests(TestContext context)
     }
 
     [TestMethod]
-    public void WindowsZipAdmissionRequiresAllDeclaredOriginalsAndPublicLiveVersion()
+    public void WindowsZipDryRunRequiresAllDeclaredOriginalsAndRejectsLivePublication()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
-        ReleaseSubject subject = Subject(false) with
+        ReleaseSubject subject = Subject(true) with
         {
             Unit = unit.Id,
             Declaration = unit.Declaration,
             SelectedRef = "refs/heads/main",
+            DryRun = true,
         };
         ReleaseBuild build = unit.Source.Builds.Single();
         string digest = Convert.ToHexStringLower(SHA256.HashData(Portable));
@@ -1512,7 +1513,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
             return new ReleaseFile(build.Id, output.Id, output.Kind, name, Version,
                 "originals/" + name, Portable.LongLength, digest);
         })];
-        ReleasePreparationResult baseline = Preparation(false);
+        ReleasePreparationResult baseline = Preparation(true);
         string[] checks = GithubReleasePreparation.ZipChecks;
         var preparation = baseline with
         {
@@ -1542,7 +1543,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
         Assert.ThrowsExactly<InvalidDataException>(() =>
             ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
             {
-                Native = new(preparation.Native) { ["public-release"] = "false" },
+                Prepared = preparation.Prepared with { Subject = subject with { DryRun = false } },
             }));
     }
 

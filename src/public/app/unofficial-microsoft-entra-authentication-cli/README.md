@@ -25,7 +25,8 @@ The Windows x64 command is `entra-auth-unofficial`, built as an unsigned portabl
 that you extract into a directory of your choice. Historical `0.1.0-alpha` prereleases
 through `0.1.0-alpha.37` were published on
 [`hcoona/microsoft-authentication-cli` Releases](https://github.com/hcoona/microsoft-authentication-cli/releases);
-the monorepo Workflow Delivery v3 integration admits this unit for Buddy prereleases.
+the monorepo also published Buddy prereleases. The 1.0.0 candidate can be prepared
+through an Official dry run; live publication is not yet admitted.
 The
 [package README](packaging/windows/README.md) covers installation, use from Windows and
 WSL, the bundled Visual Studio compatibility Profile and its limits, and removal.

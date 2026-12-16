@@ -86,10 +86,9 @@ selected_v2:
         public project name in docs/project.md and the package README.
       version_behavior: >-
         Unchanged across versions. Nerdbank.GitVersioning computes the SemVer 2.0
-        version 0.1.0-alpha.{height}+{commit} from version.json (with versionHeightOffset
-        1000 after the project directory move, exceeding the pre-move 0.1.0-alpha.346
-        baseline and historical 0.1.0-alpha.37 releases), with main as the only
-        public-release ref; other refs add the commit-ID prerelease suffix.
+        from version.json. The first-release candidate uses 1.0.0 on main and
+        1.0.0-g<commit> on non-public refs; displayed versions append +<commit>.
+        The older 0.1.0-alpha.{height} sequence remains in release history.
       collision_test: >-
         The display name includes Unofficial and is distinct from AzureAuth.
         The published package and command use their own separately selected
@@ -128,7 +127,7 @@ selected_v2:
         published beside it.
       version_behavior: >-
         <version> is the computed SemVer 2.0 version without build metadata, for example
-        0.1.0-alpha.42; the archive name changes with each version.
+        1.0.0; the archive name changes with each version.
       collision_test: >-
         Upstream archives are named azureauth-<version>-<rid>.zip with plain numeric
         versions. The selected name begins with entra-auth-unofficial-, so it never equals
@@ -198,26 +197,28 @@ selected_v2:
       location: >-
         Prerelease archives and their executables carry no Authenticode signature. The
         package README states this and the archive is published with a SHA-256 checksum.
-      version_behavior: Applies to the 0.1.0-alpha prerelease line until a signing identity is selected.
+      version_behavior: >-
+        The 0.1.0-alpha prereleases and qualification builds are unsigned.
+        The first live release's signing disposition remains a release decision.
       collision_test: No upstream signing identity, certificate or publisher is used.
       migration_or_import: Not applicable.
       cleanup_owner: Not applicable; no signing material exists.
 
   - id: update-channel
-    value: GitHub Releases (manual download, Workflow Delivery v3 Buddy for Windows x64)
+    value: GitHub Releases (manual download, Windows x64)
     required_before: release
     selection_evidence:
       owning_component: Repository owner and the release process
       location: >-
         Historical prereleases through v0.1.0-alpha.37 live on
-        hcoona/microsoft-authentication-cli Releases. The hcoona/three unit declares
-        the Buddy prerelease destination. Official admission remains subject to
-        the product release gates. Users download the assets manually.
+        hcoona/microsoft-authentication-cli Releases; the monorepo later used Buddy.
+        The current unit allows an Official dry run only. Live admission remains
+        subject to the product release gates.
       version_behavior: >-
-        The standalone repository used v<version>. On hcoona/three the Buddy tag is
-        buddy/entra-auth-unofficial/v<version> on the built commit. The application
-        and symbols ZIPs carry the same NBGV SemVer 2.0 version without build
-        metadata. Each ZIP has its own SHA-256 sidecar.
+        Historical prereleases retain their tags. Official preparation projects
+        release/entra-auth-unofficial/v<version> without writing it on a dry run.
+        The application and symbols ZIPs use the same NBGV SemVer 2.0 version
+        without build metadata. Each ZIP has its own SHA-256 sidecar.
       collision_test: >-
         Upstream update channels are the AzureAD/microsoft-authentication-cli releases and
         their installers; this channel is a different repository and archive name.

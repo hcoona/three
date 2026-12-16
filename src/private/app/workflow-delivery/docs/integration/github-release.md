@@ -24,9 +24,9 @@ uses the same portable recipe for five archive outputs. The
 identifies the supported and build-only targets.
 
 [`entra-auth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
-uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
-prerelease. Official remains gated by its product requirements, including
-bring-your-own client registration.
+uses `dotnet/github-release-windows-zip-v1` for Windows x64. The 1.0.0
+candidate is admitted only to Official dry-run preparation. The existing
+product and Profile gates continue to block live Official publication.
 
 [`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
 uses the [portable bundle recipe](#portable-bundle-preparation) for paired
@@ -124,16 +124,17 @@ lists the source notices, licenses, package README and bundled profile under
 preparation, which checks for those inputs in the selected commit. It produces
 four originals:
 `entra-auth-unofficial-<SemVer2>-win-x64.zip`, the corresponding `-symbols.zip`,
-and a `.sha256` sidecar for each ZIP. The Buddy tag is
-`buddy/entra-auth-unofficial/v<SemVer2>`; the shared branch-ref and version checks
-above apply. The product script requires a public NBGV version for a real release,
-so live Entra CLI Buddy preparation uses `refs/heads/main`; CI validates a
-non-public candidate only as a dry run. The application ZIP contains exactly the executable, `msalruntime.dll`,
+and a `.sha256` sidecar for each ZIP. Official preparation projects
+`release/entra-auth-unofficial/v<SemVer2>` without creating a tag in dry-run mode.
+On `refs/heads/main` the 1.0.0 candidate uses the public NBGV version; non-public
+CI builds use a commit-qualified suffix. The product script selects a pinned
+MSVC toolset and Windows SDK rather than the runner's defaults. The application
+ZIP contains exactly the executable, `msalruntime.dll`,
 the opt-in `profiles/visual-studio-legacy-wam.json`, `README.md`, `COPYING`,
 `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt`, and
 `THIRD-PARTY-NOTICES.txt`. The bundled Visual Studio Profile is an owner exception
-for unsupported prereleases and does not satisfy the Official bring-your-own
-registration gate.
+for unsupported prereleases. Bundling it in a non-publishing candidate for
+qualification does not authorize Official distribution under that registration.
 
 Preparation binds each original's size and SHA-256. The common observation and
 publication path handles all four originals, including per-file upload and digest

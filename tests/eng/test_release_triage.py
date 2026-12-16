@@ -235,10 +235,11 @@ class Services:
         }
 
 
-def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
-    repo: Path, services: Services
+@pytest.mark.parametrize("channel", ["buddy", "official-dry-run"])
+def test_non_live_official_windows_zip_is_inventoried_but_not_proposed(
+    repo: Path, services: Services, channel: str
 ) -> None:
-    """Keep Buddy-only units out of both evaluation and Official commands."""
+    """Keep units without live Official admission out of release suggestions."""
     project = "src/public/app/unofficial-microsoft-entra-authentication-cli"
     declare(
         repo,
@@ -248,12 +249,12 @@ def test_buddy_only_windows_zip_is_inventoried_but_not_proposed(
         ("app.csproj", "<Project />"),
     )
     path = repo / project / triage.DESCRIPTOR
-    path.write_text(path.read_text() + "channels: [buddy]\n")
+    path.write_text(path.read_text() + f"channels: [{channel}]\n")
     revision = commit(repo)
     units = triage.discover_public_units(repo)
     unit = next(unit for unit in units if unit.id == "entra-auth-unofficial")
     assert unit.kind == "github-release"
-    assert unit.channels == frozenset({"buddy"})
+    assert unit.channels == frozenset({channel})
     assert not services.evaluate(repo)
     assert (
         triage.render_report(

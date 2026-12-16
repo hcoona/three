@@ -261,21 +261,20 @@ def test_invalid_entry_dispatches_nothing(tmp_path, invalid):
 
 
 @pytest.mark.parametrize(
-    "github_unit",
+    ("github_unit", "destination"),
     [
-        "image-occlusion-editor",
-        "entra-auth-unofficial",
-        "dev-credential-bridge",
+        ("image-occlusion-editor", "github-release-prerelease"),
+        ("entra-auth-unofficial", "github-release"),
+        ("dev-credential-bridge", "github-release-prerelease"),
     ],
 )
-def test_entries_follow_every_release_caller_input_shape(tmp_path, github_unit):
+def test_entries_follow_every_release_caller_input_shape(
+    tmp_path, github_unit, destination
+):
     """Callers with other input names are validated from their workflows."""
     entries = [
         "browser-store:store=firefox-amo,channel=buddy,dry-run=true",
-        (
-            "github:destination=github-release-prerelease,"
-            f"unit={github_unit},dry-run=true"
-        ),
+        (f"github:destination={destination},unit={github_unit},dry-run=true"),
         "nuget:registry=github-packages,unit=memoization,dry-run=true",
     ]
     state = {

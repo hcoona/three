@@ -124,11 +124,11 @@ A product publish must pin the SDK/runtime inputs, resolved NuGet graph, and pub
 properties before execution, and must pin the Windows x64 public native build chain
 (Visual Studio C++ tools, Windows SDK, and `link.exe`). Microsoft's documented Windows
 prerequisite is Visual Studio 2022 or later with Desktop development with C++ and its
-default components; this record does not select a floating installed compiler. The one
-exception: for `0.1.0-alpha` prereleases the repository owner accepted the floating chain
-of the GitHub-hosted runner image instead of pinning it; the
-[release workflow](#release-workflow) records the installed chain on every run and the
-release review checks it. Artifact closure must include the native broker and
+default components. The 1.0.0 preparation selects MSVC `14.52.37025` and Windows SDK
+`10.0.26100.0` explicitly. The script fails if the selected tools or SDK paths are
+unavailable, binds the compiler and linker to that toolset, and records the linker
+file version and SHA-256 in native preparation evidence. For historical
+`0.1.0-alpha` prereleases the owner accepted the GitHub-hosted runner's floating chain. Artifact closure must include the native broker and
 OS prerequisites; an AOT executable does not imply one-file deployment or no OS dependency.
 Debug symbols have a separate diagnostic/release treatment and are included when
 comparing total development and distribution costs.
@@ -208,29 +208,27 @@ These checks are packaging checks on the build host, not evidence of deployment 
 development-machine dependencies.
 
 Nerdbank.GitVersioning, a build-only package, computes the version from
-`version.json` and Git history: `0.1.0-alpha.{height}` in SemVer 2.0 (with
-`versionHeightOffset: 1000` after the directory move, above the pre-move
-`0.1.0-alpha.346` baseline), with `main`
-as the only public-release ref; a build from another ref appends a `g<commit>`
-prerelease identifier. The product uses two forms:
+`version.json` and Git history: `1.0.0` in SemVer 2.0 on `main`, the only
+public-release ref, and `1.0.0-g<commit>` on a non-public ref. This is separate
+from the historical `0.1.0-alpha.{height}` sequence. The product uses two forms:
 
 - the version without build metadata for the archive name, the managed User-Agent
   product token and the `ActivitySource` version;
 - that version plus `+<10-hex commit>` build metadata for `--version` and help.
 
-The Win32 version resource carries the numeric `0.1.0` file version and
-Nerdbank.GitVersioning's informational version, `<version>+<10-hex commit>`, as its
-product version; the packaging script checks both on the published executable. The
-informational version omits the `g<commit>` prerelease identifier, so it equals the
-`--version` output only on a public-release build. The script therefore refuses a
+The packaging script checks the Win32 resource against Nerdbank.GitVersioning's
+`AssemblyFileVersion` and `AssemblyInformationalVersion`; these can include a numeric
+height component and are not the CLI's SemVer 2.0 string. The CLI reports its
+SemVer 2.0 package version plus the abbreviated commit. The script therefore refuses a
 build that is not a public release unless `-AllowNonPublicRelease` is passed (for
 development validation, CI dry runs, or an accepted non-public experiment protocol under
 [experiment safety](../research/experiment-safety.md#source-and-build)). A local
 public-release build needs `main` checked out, with `HEAD` on `refs/heads/main`; a
 local detached `HEAD` at the same commit is not a public release, and the
 `PublicRelease` property override is not used. In [Workflow Delivery](#release-workflow),
-live Buddy preparation achieves the same `refs/heads/main` public-release context from a
-detached checkout through its bound GitHub Actions versioning environment. Experiment
+a main-ref preparation achieves the same public-release context from a detached
+checkout through its bound GitHub Actions versioning environment. A public version
+projection alone does not authorize publication. Experiment
 checkout rules for source-built and public-release package subjects are governed by
 [experiment safety](../research/experiment-safety.md#source-and-build).
 Version computation needs a full Git clone: a shallow clone fails the build, and a tree
