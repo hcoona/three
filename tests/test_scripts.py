@@ -1,5 +1,6 @@
 """Regression checks for the commands invoked by hk."""
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -115,6 +116,40 @@ def test_shared_pytest_rules_follow_testpaths(tmp_path: Path, pattern: str) -> N
         with pytest.raises(ValueError, match="runner.py"):
             policy.check(tmp_path)
         runner.unlink()
+
+
+def test_skill_commands_are_not_repository_entry_points(git_worktree: Path) -> None:
+    root = git_worktree
+    package = root / "Plugin/src/plugin"
+    skill = package / "skills/annotate"
+    commands = skill / "scripts"
+    commands.mkdir(parents=True)
+    app = commands / "render.py"
+    app.write_text("if __name__ == '__main__': pass\n")
+    for marker in (package / "apm.yml", package / "plugin.json", skill / "SKILL.md"):
+        with pytest.raises(ValueError, match="render.py"):
+            policy.check(root)
+        marker.touch()
+
+    assert policy.check(root) == {
+        Path(".agents/skills/annotate/scripts/render.py"): app.relative_to(root)
+    }
+    for path in (package / "scripts/check.py", commands / "other.sh"):
+        path.parent.mkdir(exist_ok=True)
+        path.touch()
+        with pytest.raises(ValueError, match=path.name):
+            policy.check(root)
+        path.unlink()
+
+    second = root / "Nested/Other/src/other"
+    shutil.copytree(package, second)
+    with pytest.raises(ValueError, match="both supply"):
+        policy.check(root)
+    assert policy.skill_deployment(root, app.relative_to(root)) is not None
+    support = root / "tests/src/plugin"
+    shutil.copytree(package, support)
+    misplaced = support / app.relative_to(package)
+    assert policy.skill_deployment(root, misplaced.relative_to(root)) is None
 
 
 def test_script_scope(tmp_path: Path) -> None:

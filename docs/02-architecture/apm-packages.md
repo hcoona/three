@@ -36,6 +36,27 @@ directory name when neither has an alias.
 | [apm.yml](../../apm.yml) and [apm.lock.yaml](../../apm.lock.yaml) | Workspace | Package selection, targets and locked contents |
 | Package `apm.yml`, `SKILL.md` or `.apm/hooks/` | Authoring component | Package metadata, skill behavior or hook registration |
 
+## Packaged skill commands
+
+A marketplace plugin can ship Python commands invoked by the skill's
+users. Place these files directly in
+`<owner>/src/<bundle>/skills/<skill>/scripts/`, beside the skill's
+`SKILL.md`. Keep `plugin.json` and `apm.yml` at the bundle root. Use
+ordinary files and directories and include the scripts in the package.
+Inspect the full deployed file list when updating the lock: marketplace
+plugins can deploy additional files in the skill directory even when not
+named separately in `includes`. Keep test-only helpers outside the bundle.
+Do not put repository checks there or use these directories under tests,
+verification or other automation roots.
+
+The [script hook](../../scripts/policy.py) recognizes that layout and
+rejects competing sources for the same command. It does not verify the
+manifest contents. The [installation test](../../tests/test_apm.py) requires
+each command to match its ignored deployment under
+`.agents/skills/<skill>/scripts/` after a frozen install. Review that the
+command serves the skill's consumers, not repository automation. Shell
+scripts and plugin-level script directories have no such exception.
+
 ## Install and update
 
 After [installing the tools](../../README.md#local-checks), run

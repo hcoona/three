@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts import policy
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -27,11 +29,43 @@ def test_workspace_install(apm_workspace: Path) -> None:
                 cwd=workspace,
                 check=True,
             )
+    check_skill_commands(ROOT, workspace)
     check_hooks(workspace)
     subprocess.run(["apm", "audit", "--ci"], cwd=workspace, check=True)
     assert (workspace / "apm.lock.yaml").read_bytes() == (
         ROOT / "apm.lock.yaml"
     ).read_bytes()
+
+
+def check_skill_commands(root: Path, workspace: Path) -> None:
+    for target, source in policy.check(root).items():
+        # A scripts/ directory inside a skill isn't sufficient: the same
+        # resource must reach a fresh consumer through the frozen lock.
+        deployed = workspace / target
+        assert deployed.is_file() and not deployed.is_symlink(), source
+        assert deployed.read_bytes() == (root / source).read_bytes(), source
+        subprocess.run(["git", "check-ignore", "-q", target], cwd=root, check=True)
+
+
+def test_missing_plugin_resource(git_worktree: Path, tmp_path: Path) -> None:
+    plugin = git_worktree / "Reader/src/reader"
+    skill = plugin / "skills/read"
+    (skill / "scripts").mkdir(parents=True)
+    for marker in (plugin / "apm.yml", plugin / "plugin.json", skill / "SKILL.md"):
+        marker.touch()
+    source = skill / "scripts/check.py"
+    source.write_text("print('current')\n")
+    (git_worktree / ".gitignore").write_text("/.agents/skills/read/\n")
+    workspace = tmp_path / "consumer"
+    deployed = workspace / ".agents/skills/read/scripts/check.py"
+    with pytest.raises(AssertionError, match="check.py"):
+        check_skill_commands(git_worktree, workspace)
+    deployed.parent.mkdir(parents=True)
+    deployed.write_text("print('old')\n")
+    with pytest.raises(AssertionError, match="check.py"):
+        check_skill_commands(git_worktree, workspace)
+    deployed.write_bytes(source.read_bytes())
+    check_skill_commands(git_worktree, workspace)
 
 
 def check_hooks(workspace: Path) -> None:

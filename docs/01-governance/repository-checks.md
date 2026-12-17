@@ -123,6 +123,12 @@ alternative script formats in automation directories, additional Python
 entry points and third-party imports in `scripts/`. Review inline
 commands and the purpose of new modules manually.
 
+A Python file shipped to consumers under an
+[APM plugin skill](../02-architecture/apm-packages.md#packaged-skill-commands)
+is product code. The hook recognizes only the source layout. The frozen
+installation test must confirm delivery. Repository validation and build
+commands still belong in the shared entry point or pytest, not in a plugin.
+
 Changes to the Python checks or their dependency files also run Ruff
 lint and format checks and Pyrefly. See [pyproject.toml](../../pyproject.toml)
 for the paths covered. Run the [command tests](../../tests/test_scripts.py)

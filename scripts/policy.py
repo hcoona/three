@@ -82,7 +82,35 @@ def violation(path: Path, root: Path, test_roots: tuple[Path, ...] = ()) -> str 
     return None
 
 
-def check(root: Path) -> None:
+def skill_deployment(root: Path, path: Path) -> Path | None:
+    """Recognize a plugin resource layout; frozen installation checks the bytes."""
+    if path.suffix != ".py" or path.parent.name != "scripts" or len(path.parts) < 7:
+        return None
+    skill = path.parent.parent
+    package = skill.parent.parent
+    if (
+        skill.parent.name != "skills"
+        or package.parent.name != "src"
+        or any(
+            part.lower()
+            in {"tests", "scripts", "verification", ".mise", "mise-tasks", "tools"}
+            for part in skill.parts
+        )
+        or any((root / parent).is_symlink() for parent in path.parents)
+    ):
+        return None
+    for item in (
+        package / "apm.yml",
+        package / "plugin.json",
+        skill / "SKILL.md",
+        path,
+    ):
+        if (root / item).is_symlink() or not (root / item).is_file():
+            return None
+    return Path(".agents/skills") / skill.name / "scripts" / path.name
+
+
+def check(root: Path) -> dict[Path, Path]:
     config = root / "pyproject.toml"
     test_roots: tuple[Path, ...] = ()
     if config.is_file():
@@ -97,13 +125,16 @@ def check(root: Path) -> None:
         ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         cwd=root,
     )
+    resources: dict[Path, Path] = {}
     errors = []
-    for raw in paths.split(b"\0"):
-        if raw:
-            path = Path(os.fsdecode(raw))
-            if (root / path).is_file() and (
-                reason := violation(path, root, test_roots)
-            ):
-                errors.append(f"{path}: {reason}")
+    for raw in sorted(set(paths.split(b"\0")) - {b""}):
+        path = Path(os.fsdecode(raw))
+        if target := skill_deployment(root, path):
+            if target in resources:
+                errors.append(f"{path} and {resources[target]} both supply {target}")
+            resources[target] = path
+        elif (root / path).is_file() and (reason := violation(path, root, test_roots)):
+            errors.append(f"{path}: {reason}")
     if errors:
         raise ValueError("\n".join(errors))
+    return resources
