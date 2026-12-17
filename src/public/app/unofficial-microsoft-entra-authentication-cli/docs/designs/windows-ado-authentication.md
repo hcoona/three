@@ -248,10 +248,10 @@ the bytes served on readback. Its selected branch and revision determine the
 native NBGV version; Buddy uses `buddy/entra-auth-unofficial/v<SemVer2>`. Live
 Buddy requires a branch ref, and the product script requires a public NBGV
 version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
-non-public candidate only as a dry run. Official admission remains subject to the product's
-bring-your-own client registration and other release gates; bundling the Visual
-Studio Profile is an explicit opt-in exception for unsupported prereleases, not
-an Official authorization. See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
+non-public candidate only as a dry run. For 1.0.0, [Decision 0003](../decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution)
+owns the conditional Profile selection. That selection does not admit live Official
+publication or close the Profile and release gates. See the
+[integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
 
 This integration permits controlled local qualification; it does not authorize
 real-account authentication, live dispatch or publication. Test evidence applies

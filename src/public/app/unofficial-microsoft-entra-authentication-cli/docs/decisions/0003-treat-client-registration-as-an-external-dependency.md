@@ -65,6 +65,33 @@ remaining [release gates](../validation/strategy.md#release-gates) still apply.
 If the WinGet community does not accept the unchanged Profile, stop that
 submission and record the reason; do not silently omit or replace the Profile.
 
+#### Client Profile recheck for the 1.0.0 proposal
+
+This proposal fires the `client-profile` trigger of
+[`RECHECK-007`](../research/rechecks.yaml). The public
+[Azure DevOps Entra OAuth guidance](https://learn.microsoft.com/en-us/azure/devops/integrate/get-started/authentication/entra-oauth?view=azure-devops)
+was checked on 2026-12-17 UTC. The rendered page reports `2026-12-16T19:05:00Z`
+and source revision `06e408051357689255db11dfa8874366f36f6ba0`. The source
+revision is recorded as page metadata; the public rendered guidance is the
+observed source. Its relevant claim is:
+
+> Microsoft Entra apps don't natively support Microsoft account (MSA) users for the Azure DevOps resource.
+
+This is general guidance, not either approval or a rejection of the particular
+Microsoft-owned Visual Studio registration. The
+[Windows account-type probe](../research/experiments/windows-msal-account-metadata.md#observed-msa-token-git-discovery-and-silent-reuse)
+observed personal-account acquisition, Azure DevOps Git discovery and
+fresh-process silent reuse under the legacy client and broker mapping. The
+[real-host results](../research/experiments/real-host-validation.md#results) and
+[prior prerelease recheck](../research/experiments/windows-slice-validation.md#registry-evaluation-for-the-bundled-profile-2026-10-29)
+bound those observations to their versions, hosts, and existing account state.
+They support qualifying the same narrow path rather than assuming an arbitrary
+registration satisfies the personal-account journey. They do not establish
+Microsoft-authorized reuse, consent/audit/branding acceptance, availability or
+support, or runtime behavior of the exact 1.0.0 ZIP. Those dispositions remain
+open, including WinGet's distinct review. No new real-account run was made for
+this source recheck.
+
 ## Consequences
 
 - Reusing the identifier is not treated as handling a secret.

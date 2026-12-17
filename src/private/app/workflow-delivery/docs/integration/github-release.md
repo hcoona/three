@@ -25,8 +25,9 @@ identifies the supported and build-only targets.
 
 [`entra-auth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
 uses `dotnet/github-release-windows-zip-v1` for its Windows x64 Buddy
-prerelease. Official remains gated by its product requirements, including
-bring-your-own client registration.
+prerelease. The conditional 1.0.0 Profile selection is governed by
+[Decision 0003](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution).
+It does not add an Official live channel or satisfy the product release gates.
 
 [`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
 uses the [portable bundle recipe](#portable-bundle-preparation) for paired
@@ -132,8 +133,8 @@ non-public candidate only as a dry run. The application ZIP contains exactly the
 the opt-in `profiles/visual-studio-legacy-wam.json`, `README.md`, `COPYING`,
 `COPYING.LESSER`, `LGPL-3.0-linking-exception.txt`, and
 `THIRD-PARTY-NOTICES.txt`. The bundled Visual Studio Profile is an owner exception
-for unsupported prereleases and does not satisfy the Official bring-your-own
-registration gate.
+for unsupported prereleases. The conditional 1.0.0 selection does not
+extend live admission while the applicable Profile and release gates remain open.
 
 Preparation binds each original's size and SHA-256. The common observation and
 publication path handles all four originals, including per-file upload and digest

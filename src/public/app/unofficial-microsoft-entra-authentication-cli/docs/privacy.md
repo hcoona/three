@@ -11,8 +11,10 @@ The caller provides the account email, Client Profile, tenant selection, and
 requested scopes. The CLI reads the Profile locally and uses the selected
 inputs to resolve an account and request access through MSAL and Windows Web
 Account Manager (WAM). Microsoft services receive the information needed for
-sign-in and token acquisition; the broker owns its network requests, account
-state, and session storage. The bundled Profile is used only when explicitly
+sign-in and token acquisition. Managed MSAL requests such as authority
+discovery carry the CLI product name and version in `User-Agent`; WAM owns
+its separate network requests, account state, and session storage. The bundled
+Profile is used only when explicitly
 selected. It identifies a Microsoft-owned Visual Studio client application;
 sign-in, consent and audit systems can attribute the request to that
 application. See the [Microsoft Privacy Statement](https://www.microsoft.com/privacy/privacystatement)
