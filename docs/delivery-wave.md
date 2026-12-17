@@ -11,41 +11,29 @@ for when a grant is needed and how it ends.
 - **Work carrier:** [Issue #2523](https://github.com/hcoona/three/issues/2523).
 - **Accepted inputs and scope:** Apply the Entra CLI [release gates](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/strategy.md#release-gates)
   and [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md).
-  Prepare Official `entra-auth-unofficial` 1.0.0 for Windows 11 x64 and a first
-  manual WinGet listing. Retain the existing explicit opt-in Visual Studio
-  Profile, without changing Protocol 1 or implying Microsoft endorsement.
-  Prepare one replacement candidate to correct only the bundled 1.0.0
-  support notice. Do not approve original [run 49973755321](https://github.com/hcoona/three/actions/runs/49973755321)
-  attempt 1. The owner directs no repeat host authentication or installation
-  qualification for this correction; keep original observations bound to the
-  original archive. Before publication, accept on `main` an independently
-  reviewed, exact-replacement disposition. Require the corrected bundled
-  notice and verify that no other package payload changes apart from identified
-  build provenance differences. Resolve the specific waived evidence items in
-  the owning records without narrowing support or claiming new runtime evidence.
-- **Permitted effects:** After an independently reviewed protocol is accepted
-  on `main`, qualify the exact candidate on owner-designated Windows sessions
-  and accounts. Allow ordinary WAM session/cache updates and candidate-only
-  install, launch and removal; preserve the [protocol's cumulative limits](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/first-release-qualification.md#sequential-execution).
-  The [one PATH repair](https://github.com/hcoona/three/issues/2523#issuecomment-7816617416)
-  is spent. After a separately reviewed protocol amendment is accepted on
-  `main`, the owner permits one attended administrator window on that host
-  for `LocalManifestFiles` only, from verified off to on for one non-elevated
-  local-manifest install of the bound 1.0.0 ZIP. Require immediate restoration
-  to off and verified readback on success, failure or interruption. Stop on
-  ambiguity or managed restrictions. Preserve hash and malware checks and
-  retain sanitized evidence only. After the applicable gates, allow one
-  Official GitHub Release for 1.0.0, then one manual community manifest PR for
-  that asset. Release dispatch, environment approval and external submission
-  remain separately owner-controlled. Bind the replacement to its own revision,
-  run and archive digests. Do not mark untested behavior as verified or bypass
-  native build checks, storefront checks, byte binding,
-  or any technical or publication control.
+  Complete the first manual WinGet listing of the [published Windows 11 x64 ZIP](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/first-release-disposition.md#exact-replacement-subject)
+  for `entra-auth-unofficial` 1.0.0, with its unchanged opt-in Visual Studio
+  Profile and Protocol 1. Preserve the release disposition and original
+  observation limits; no Microsoft endorsement or new support evidence implied.
+- **Permitted effects:** Keep the [qualification protocol's cumulative limits](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/first-release-qualification.md#sequential-execution).
+  The release, SDK PATH repair, administrator window, validator retry and
+  [local cycle](https://github.com/hcoona/three/issues/2523#issuecomment-7818828339)
+  are spent. After independent review and protocol acceptance on `main`, the
+  owner allows one non-elevated repair of the designated user's PATH: remove
+  only the unique literal entry for the deleted WinGet local 1.0.0 install
+  directory. Verify removal, unchanged registry value type, and exact text
+  and order of all surviving entries by readback. Stop on ambiguity, drift,
+  concurrent change or uncertain outcome. Disclose the uninstall limitation;
+  do not report manual cleanup as automatic removal. After the applicable
+  gates and separate owner instruction, allow one manual community manifest
+  PR for that asset and the remaining community install, launch and removal
+  on the same host. Preserve verified byte binding, hash and malware checks,
+  technical and storefront controls and sanitized-only retention.
 - **Exclusions and closure:** No implicit Profile, other registrations or
-  targets, account/tenant setup or consent changes, cache clearing, other
-  security policy changes, replacement of published bytes, or WinGet automation. Retire
-  after both destinations and the scoped validation evidence are verified and
-  recorded, or on owner stop.
+  targets, account/tenant setup or consent changes, cache clearing, further
+  elevation, security policy changes, replacement of published bytes, or WinGet
+  automation. Retire after both destinations and scoped validation evidence
+  are verified and recorded, or on owner stop.
 
 ### Design and plan sheet-music recognition
 
