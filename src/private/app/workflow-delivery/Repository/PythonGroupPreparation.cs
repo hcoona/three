@@ -137,6 +137,8 @@ internal static class PythonGroupPreparation
             environment["HOME"] = home;
             environment["USERPROFILE"] = home;
             environment["DOTNET_CLI_HOME"] = home;
+            // First run under a fresh CLI home otherwise persists its tools path to the user PATH.
+            environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false";
             environment["XDG_CONFIG_HOME"] = Path.Combine(home, "config");
             environment["XDG_CACHE_HOME"] = Path.Combine(home, "cache");
             environment["XDG_DATA_HOME"] = Path.Combine(home, "data");
