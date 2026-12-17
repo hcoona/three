@@ -134,6 +134,56 @@ with the matching files in the bound ZIP. Stop if resolution, directory ownershi
 or any hash is uncertain. Uninstall only the package identified by that cycle;
 do not manually delete a conflicting PATH entry or any other installation.
 
+### Local WinGet uninstall residue
+
+The [local cycle checkpoint](https://github.com/hcoona/three/issues/2523#issuecomment-7818828339)
+records a successful silent-only installed check. WinGet v1.30.320 uninstalled
+the bound local package with exit 0. The user registration, command, link and
+installation directory were absent on readback, but one exact user PATH segment
+for that directory remained. A pre-install PATH snapshot is not available;
+do not infer who added it. The owner chose to retain the manifest, disclose
+this limitation and remove that specific stale segment under
+[Wave #2547](https://github.com/hcoona/three/pull/2547). This replaces neither
+the earlier SDK cleanup nor the community-source cycle. Do not repeat the
+installation, enable settings, acquire another token or reset the ledger.
+
+Before this repair, require independent review and acceptance of this procedure
+on `main` and a fresh operator-confirmed quiet window. No other PATH writer,
+installer or Settings edit may be active. Use one non-elevated process on the
+same Windows account. Require the local binding and removal ledger SHA-256
+values `c7b3efae54e86382702bc97c78d2f367b1b768615efe647c69ed6be509001b1c`
+and `0b13f9cfc64ec591e197c807122474204ed302c2566c98974ff214965df8c26c`,
+respectively. Check the removal receipt against the installed-caller manifest
+and the passed silent receipt. Verify that the directory, registration,
+command and link are still absent. Stop if a reinstallation, concurrent change,
+prior attempt, uncertain state or identity mismatch is detected.
+
+The sole target is the full literal value of the current user's local application
+data directory joined with
+`Microsoft\WinGet\Packages\hcoona.EntraAuthUnofficial__DefaultSource`.
+Use the OS known folder locally, not an environment-variable expansion or a
+suffix match. Accept only an unexpanded `HKCU\Environment` `Path` string of
+kind `String` or `ExpandString`. Require a single ordinal match and no ambiguous
+normalized equivalent. Split on semicolons preserving empty segments; remove only
+the matched segment. Keep the whole value in process memory only.
+
+Use a new, exclusive sanitized repair marker in the existing campaign root before
+the one permitted write. Charge an interrupted or failed start; do not retry.
+Follow the [single-write and verification rules](first-release-path-repair.md#single-write-and-verification)
+with this target, this procedure revision, a distinct marker and the local
+cycle's identity. Reread the raw text and type immediately before writing; if
+unchanged, write once using the original registry value type. Reopen the key
+and verify target absence, identical value type and ordinal equality to the
+expected text, including all remaining segments, order and empty fields. Stop
+within 30 seconds; uncertain outcome or failed verification requires owner
+disposition. Do not write a rollback or alter machine PATH. Retain only
+sanitized counts, attempt status and verification results in #2523.
+
+For this local cycle only, verified manual removal and disclosure of the
+WinGet limitation satisfy the final-state check for submission. Do not report
+automatic cleanup as successful. The separate community cycle has no manual
+repair grant: record any recurrence and stop for disposition.
+
 ### Attended local manifest window
 
 The owner permits one temporary administrator setting change on the designated

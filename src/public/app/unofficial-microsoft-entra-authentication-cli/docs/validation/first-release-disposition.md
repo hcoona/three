@@ -160,7 +160,10 @@ needed for evidence or WinGet checks, then record its safe cleanup or retention.
 WinGet requirements are not waived and are not a GitHub Release prerequisite.
 After GitHub publication and public digest readback, validate and perform the
 local manifest cycle on the same host, including one admitted installed silent
-request; verify exact files and clean removal before the separately authorized
-manual submission. Repeat the community-source cycle only after acceptance.
+request; verify exact files and the final removed state before the separately
+authorized manual submission. For the local 1.0.0 cycle only, apply the
+[local WinGet uninstall residue procedure](first-release-qualification.md#local-winget-uninstall-residue)
+and report the manual repair separately from the uninstall result. Repeat the
+community-source cycle only after acceptance.
 Follow the [qualification protocol](first-release-qualification.md) and its
 remaining cumulative budget; do not run the original zero-start caller again.
