@@ -89,8 +89,12 @@ internal static class GithubReleasePreparation
                 throw new InvalidDataException("The product ZIP requires a public release ref.");
             string changelogPath = admitted.ProductDirectory + "/CHANGELOG.md";
             if (await bound.ReadOptionalTextAsync(changelogPath, token) is { } changelog)
-                releaseNotes = ReleaseChangelog.Extract(changelog, version, subject.Revision,
-                    changelogPath);
+                releaseNotes = admitted.WindowsZip is null
+                    ? ReleaseChangelog.Extract(changelog, version, subject.Revision, changelogPath)
+                    : ReleaseChangelog.ExtractNbgv(changelog, version, subject.Revision,
+                        changelogPath, subject.DryRun, projection.RootElement);
+            else if (official && admitted.WindowsZip is not null)
+                throw new InvalidDataException("Official Windows ZIP requires release notes.");
             native.Add("name", subject.Unit);
             native.Add("version", version);
             native.Add("commit", subject.Revision);

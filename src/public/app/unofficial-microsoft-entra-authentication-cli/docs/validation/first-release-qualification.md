@@ -23,8 +23,10 @@ record. The bundled `visual-studio-legacy-wam.json` must have SHA-256
 `b7b26fb3bcedeca62087dc3818e858dd9184ca37dbc9eb0abcbd310a839a2c75`.
 Record a digest of the sanitized run manifest and use it in each result.
 
-Before approving publication, compare the actual prepared inputs to the
-qualified inputs. If the selected commit or application ZIP bytes differ, stop;
+Qualify the preparation artifact retained by the intended Official run while
+its write job awaits owner approval. Record that pending run and attempt in the
+manifest. Before approving publication, compare the prepared inputs for that
+same run to the qualified inputs. If the selected commit or application ZIP bytes differ, stop;
 do not transfer runtime evidence to the new bytes. A new eligible candidate
 requires a new bound manifest and remaining attempt capacity. Both local-manifest
 and community-source WinGet testing accept only the publicly served GitHub asset

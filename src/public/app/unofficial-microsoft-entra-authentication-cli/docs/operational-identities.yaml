@@ -195,11 +195,13 @@ selected_v2:
     selection_evidence:
       owning_component: Repository owner (hcoona/microsoft-authentication-cli#505)
       location: >-
-        Prerelease archives and their executables carry no Authenticode signature. The
-        package README states this and the archive is published with a SHA-256 checksum.
+        The 1.0.0 portable package executable is not Authenticode-signed.
+        The package README explains Windows trust limits; both ZIPs include
+        SHA-256 sidecars as separate assets, not signatures.
       version_behavior: >-
-        The 0.1.0-alpha prereleases and qualification builds are unsigned.
-        The first live release's signing disposition remains a release decision.
+        The owner selected unsigned distribution for the first 1.0.0 release
+        in issue hcoona/three#2523. Historical prereleases were also unsigned.
+        A later release does not inherit this signing decision.
       collision_test: No upstream signing identity, certificate or publisher is used.
       migration_or_import: Not applicable.
       cleanup_owner: Not applicable; no signing material exists.
@@ -212,8 +214,9 @@ selected_v2:
       location: >-
         Historical prereleases through v0.1.0-alpha.37 live on
         hcoona/microsoft-authentication-cli Releases; the monorepo later used Buddy.
-        The current unit allows an Official dry run only. Live admission remains
-        subject to the product release gates.
+        The 1.0.0 unit is admitted to the Official GitHub Release workflow;
+        publication remains subject to the bound evidence and owner approval.
+        The proposed manual WinGet listing follows the verified GitHub release.
       version_behavior: >-
         Historical prereleases retain their tags. Official preparation projects
         release/entra-auth-unofficial/v<version> without writing it on a dry run.

@@ -11,6 +11,7 @@
   "pathFilters": [
     "version.json",
     "workflow-delivery.release-unit.yml",
+    "CHANGELOG.md",
     "Cli/**/*.cs",
     "Cli/*.csproj",
     "Cli/packages.lock.json",

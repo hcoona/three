@@ -24,11 +24,11 @@ uses the same portable recipe for five archive outputs. The
 identifies the supported and build-only targets.
 
 [`entra-auth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
-uses `dotnet/github-release-windows-zip-v1` for Windows x64. The 1.0.0
-candidate is admitted only to Official dry-run preparation. Its conditional
-Profile selection is governed by
+uses `dotnet/github-release-windows-zip-v1` for Windows x64. The 1.0.0 unit
+is admitted to the Official workflow. Its conditional Profile selection is governed by
 [Decision 0003](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution).
-The existing product and Profile gates continue to block live Official publication.
+Admission permits gated preparation; the existing product and Profile gates
+must pass before the owner approves publication.
 
 [`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
 uses the [portable bundle recipe](#portable-bundle-preparation) for paired
@@ -143,6 +143,23 @@ publication path handles all four originals, including per-file upload and diges
 readback. Controlled local qualification does not authorize real-account
 authentication, a live dispatch or publication, and establishes only tested-source
 behavior.
+
+### Entra CLI first-release handoff
+
+After the 1.0.0 live-admission revision is accepted and its ordinary CI passes,
+the repository owner may separately initiate the Official workflow from `main`.
+Preparation and observation have no content-write permission. Use the preparation
+artifact from that **same run** for the product's
+[first-release qualification protocol](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/first-release-qualification.md).
+Keep the `publish` job waiting at the `workflow-delivery-v3-github-release`
+Environment. Do not approve it until the release evidence covers the run's full
+revision and original ZIP bytes. The publishing job receives the same preparation
+artifact ID as observation and checks the originals before writing.
+
+An earlier dry run or any other run cannot substitute for this evidence. If the
+request is canceled, expires, or its revision or artifacts differ, stop; treat a
+new run as a new binding under the product protocol. Do not approve a run with
+unknown inputs or use recovery as a route to promote a dry-run ZIP.
 
 ### Portable NativeAOT preparation
 

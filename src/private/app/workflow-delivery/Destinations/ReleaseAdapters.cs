@@ -408,7 +408,8 @@ internal sealed class GithubReleaseDestinationAdapter : IDestinationAdapter
             !Native(preparation, "tag", GithubReleaseUnit.Tag(subject, version)) ||
             (official || unit.WindowsZip is not null) && !subject.DryRun &&
                 !Native(preparation, "public-release", "true") ||
-            portable && official && string.IsNullOrWhiteSpace(prepared.ReleaseNotes))
+            (portable || unit.WindowsZip is not null) && official &&
+                string.IsNullOrWhiteSpace(prepared.ReleaseNotes))
             throw new InvalidDataException("Incomplete or unsupported GitHub Release preparation.");
     }
 

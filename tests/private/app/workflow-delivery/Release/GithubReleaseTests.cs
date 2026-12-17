@@ -1495,7 +1495,7 @@ public sealed partial class GithubReleaseTests(TestContext context)
     }
 
     [TestMethod]
-    public void WindowsZipDryRunRequiresAllDeclaredOriginalsAndRejectsLivePublication()
+    public void WindowsZipOfficialRequiresPublicMainAllOriginalsAndNotes()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
         ReleaseSubject subject = Subject(true) with
@@ -1505,12 +1505,13 @@ public sealed partial class GithubReleaseTests(TestContext context)
             SelectedRef = "refs/heads/main",
             DryRun = true,
         };
+        const string releaseVersion = "1.0.0";
         ReleaseBuild build = unit.Source.Builds.Single();
         string digest = Convert.ToHexStringLower(SHA256.HashData(Portable));
         ReleaseFile[] originals = [.. build.Outputs.Select(output =>
         {
-            string name = unit.WindowsZip!.Asset(output.Kind, Version);
-            return new ReleaseFile(build.Id, output.Id, output.Kind, name, Version,
+            string name = unit.WindowsZip!.Asset(output.Kind, releaseVersion);
+            return new ReleaseFile(build.Id, output.Id, output.Kind, name, releaseVersion,
                 "originals/" + name, Portable.LongLength, digest);
         })];
         ReleasePreparationResult baseline = Preparation(true);
@@ -1518,16 +1519,22 @@ public sealed partial class GithubReleaseTests(TestContext context)
         var preparation = baseline with
         {
             Prepared = new(subject, originals, checks,
-                [.. checks.Select(id => new ReleaseCheck(id, ReleaseCheckStatus.Passed))]),
+                [.. checks.Select(id => new ReleaseCheck(id, ReleaseCheckStatus.Passed))],
+                ReleaseNotes: "### Added\n\n- Windows package."),
             Native = new(baseline.Native)
             {
                 ["name"] = unit.Id,
-                ["tag"] = GithubReleaseUnit.Tag(subject, Version),
+                ["version"] = releaseVersion,
+                ["tag"] = GithubReleaseUnit.Tag(subject, releaseVersion),
             },
         };
         ReleaseAdapters.GithubRelease.ValidatePreparation(preparation);
-        GithubReleaseTarget target = DestinationBindings.GithubRelease(preparation.Prepared);
+        var liveSubject = subject with { DryRun = false };
+        PreparedRelease live = preparation.Prepared with { Subject = liveSubject };
+        ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with { Prepared = live });
+        GithubReleaseTarget target = DestinationBindings.GithubRelease(live);
         Assert.IsTrue(target.RequireReleaseBodyMatch);
+        Assert.Contains("Windows package.", target.ReleaseNotes!);
         foreach (ReleaseFile original in originals)
         {
             Assert.Contains(original.Name, target.ReleaseNotes!);
@@ -1543,7 +1550,13 @@ public sealed partial class GithubReleaseTests(TestContext context)
         Assert.ThrowsExactly<InvalidDataException>(() =>
             ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
             {
-                Prepared = preparation.Prepared with { Subject = subject with { DryRun = false } },
+                Prepared = live,
+                Native = new(preparation.Native) { ["public-release"] = "false" },
+            }));
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseAdapters.GithubRelease.ValidatePreparation(preparation with
+            {
+                Prepared = live with { ReleaseNotes = null },
             }));
     }
 
