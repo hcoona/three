@@ -1,19 +1,12 @@
 """Run TLC on each finite model and on each intentionally faulty variant."""
 
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.tlc import expect_states, run_tlc
+
 ROOT = Path(__file__).resolve().parents[1]
-
-
-@pytest.fixture(scope="module")
-def tla_jar() -> Path:
-    location = subprocess.check_output(
-        ["mise", "where", "github:tlaplus/tlaplus"], cwd=ROOT, text=True
-    ).strip()
-    return Path(location) / "tla2tools.jar"
 
 
 def tlc_cases() -> list[tuple[str, str, str, int | str]]:
@@ -226,36 +219,11 @@ def test_tlc(
     model: str,
     config: str,
     expected: int | str,
-    tla_jar: Path,
     tmp_path: Path,
 ) -> None:
-    result = subprocess.run(
-        [
-            "java",
-            "-XX:+UseParallelGC",
-            # TLA+ Tools 1.7.4 shares module files outside -metadir (tlaplus/tlaplus#378).
-            f"-Djava.io.tmpdir={tmp_path}",
-            "-DTLA-Library=../specs",
-            "-cp",
-            str(tla_jar),
-            "tlc2.TLC",
-            "-metadir",
-            str(tmp_path / "states"),
-            "-config",
-            f"{config}.cfg",
-            f"{model}.tla",
-        ],
-        cwd=ROOT / scope / "verification",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    result = run_tlc(ROOT / scope, tmp_path, model, config)
     if isinstance(expected, int):
-        assert result.returncode == 0, result.stdout
-        assert (
-            f", {expected} distinct states found, 0 states left on queue."
-            in result.stdout
-        )
+        expect_states(result, expected)
     elif expected == "Refines":
         assert result.returncode == 13, result.stdout
         assert f"Action property {expected} is violated." in result.stdout

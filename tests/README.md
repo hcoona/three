@@ -9,7 +9,7 @@ Omit `tests/` to include the component suites listed in
 | Repository commands and CI reporting | [Hook commands](test_scripts.py) and [CI evidence](test_ci.py) |
 | Original input protection | [Hook decisions](test_protect_inputs.py) and [APM installation](test_apm.py) |
 | Project registration and test isolation | [Catalog schema](test_catalog.py) and [component layout](test_component_layout.py) |
-| Finite models and expected counterexamples | [TLC runner](test_ownership.py) for both [repository](../verification/README.md) and [eng](../eng/verification/README.md) configurations |
+| Finite models and expected counterexamples | [TLC runner](tlc.py) and [cases](test_ownership.py) for both [repository](../verification/README.md) and [eng](../eng/verification/README.md) configurations |
 
 Pytest loads [worktrees.py](worktrees.py) for isolated Git and APM fixtures
 across suites. The [CI command](../scripts/ci.py) also loads
@@ -28,6 +28,16 @@ modules that contribute at least one collected case. CI reports each missing
 module, including tracked files and non-ignored additions. Put support
 code in differently named files and store fixture templates as data.
 Manual suites and helpers do not need placeholder tests.
+
+## Component models
+
+Keep a component's cases in its own pytest suite and mark model runs
+`@pytest.mark.tlc`. Call [run_tlc](tlc.py) with the owner's root, a fresh
+`tmp_path`, module name and configuration name without extensions. Place
+the specification in `specs/` and the configuration in `verification/`.
+Compare selected cases with the configuration files. Use `expect_states`
+for complete runs. For negative cases assert both the exit and the exact
+violation, not just a nonzero exit.
 
 ## Native .NET suites
 
