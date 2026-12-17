@@ -147,7 +147,22 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             await Git(source, "clone", "-c", "core.longpaths=true", "--shared", "--no-checkout",
                 "--", source, checkout);
             await Git(checkout, "checkout", "--detach", revision);
-            var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
+            string redirected = Directory.CreateDirectory(Path.Combine(root, "redirected"))
+                .FullName;
+            string marker = Path.Combine(redirected, "existing-output.txt");
+            await File.WriteAllTextAsync(marker, "pre-existing output", token);
+            string packager = Path.Combine(checkout, unit.ProductDirectory,
+                "packaging", "windows", "package.ps1");
+            NativeCommandResult refused = await NativeProcess.ExecuteAsync(new("pwsh", checkout,
+                ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", packager,
+                    "-AllowNonPublicRelease"], 60,
+                new Dictionary<string, string?> { ["ArtifactsPath"] = redirected }), token);
+            Assert.IsFalse(refused.Succeeded);
+            Assert.Contains("ambient output override: ArtifactsPath", refused.Stderr);
+            Assert.AreEqual("pre-existing output", await File.ReadAllTextAsync(marker, token));
+            CollectionAssert.AreEqual(new[] { marker }, Directory.GetFiles(redirected));
+
+            var subject = new ReleaseSubject(revision, "refs/heads/main", unit.Id,
                 unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, true);
             ReleasePreparationResult result = await GithubReleasePreparation.PrepareAsync(
                 new(subject, checkout, scratch), token);
@@ -161,6 +176,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             var nativeBuild = Assert.ContainsSingle(result.Commands.Where(command =>
                 command.Check == "build"));
             Assert.Contains("Native toolchain: MSVC 14.52.37025; Windows SDK 10.0.26100.0;",
+                nativeBuild.Result.Stdout);
+            Assert.Contains(@"\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\link.exe"" @""",
                 nativeBuild.Result.Stdout);
             var consumers = result.Commands.Where(command => command.Check == "portable-consumer")
                 .Select(command => command.Command).ToArray();
@@ -190,9 +207,9 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                     .Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 
-            Assert.AreEqual("1.0.0-g" + revision[..10], result.Native["version"]);
-            Assert.AreEqual("release/entra-auth-unofficial/v" + result.Native["version"],
-                result.Native["tag"]);
+            Assert.AreEqual("true", result.Native["public-release"]);
+            Assert.AreEqual("1.0.0", result.Native["version"]);
+            Assert.AreEqual("release/entra-auth-unofficial/v1.0.0", result.Native["tag"]);
 
             string officialScratch = Directory.CreateDirectory(
                 Path.Combine(root, "official-live")).FullName;

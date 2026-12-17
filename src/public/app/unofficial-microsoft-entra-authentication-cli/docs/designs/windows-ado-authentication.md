@@ -237,19 +237,18 @@ with `fetch-depth: 0`.
 
 ### Release Workflow
 
-Workflow Delivery v3 admits `entra-auth-unofficial` for Buddy GitHub prereleases
-using `dotnet/github-release-windows-zip-v1` and the product's
-`packaging/windows/package.ps1`. The four originals are the application ZIP, the
-symbols ZIP and each ZIP's `.sha256` sidecar. The common GitHub Release path
-qualifies their original sizes and digests, uploads missing originals and verifies
-the bytes served on readback. Its selected branch and revision determine the
-native NBGV version; Buddy uses `buddy/entra-auth-unofficial/v<SemVer2>`. Live
-Buddy requires a branch ref, and the product script requires a public NBGV
-version for a real release, so live Buddy uses `refs/heads/main`. CI prepares a
-non-public candidate only as a dry run. Official admission remains subject to the product's
-bring-your-own client registration and other release gates; bundling the Visual
-Studio Profile is an explicit opt-in exception for unsupported prereleases, not
-an Official authorization. See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
+Workflow Delivery v3 admits the `entra-auth-unofficial` 1.0.0 candidate only
+for Official dry runs, using `dotnet/github-release-windows-zip-v1` and the
+product's `packaging/windows/package.ps1`. The four originals are the
+application ZIP, symbols ZIP and each ZIP's `.sha256` sidecar. Preparation
+binds their sizes and digests, the selected ref and the exact revision. It
+projects `release/entra-auth-unofficial/v<SemVer2>` without creating a tag or
+uploading a release. A dry run from `refs/heads/main` projects `1.0.0`;
+a non-public ref projects a commit-qualified candidate. Live Official remains
+blocked by the existing Profile and release gates. Keeping the opt-in Visual
+Studio Profile in a qualification build does not authorize its Official
+distribution. The former Buddy prereleases and their tags are historical.
+See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
 
 This integration permits controlled local qualification; it does not authorize
 real-account authentication, live dispatch or publication. Test evidence applies

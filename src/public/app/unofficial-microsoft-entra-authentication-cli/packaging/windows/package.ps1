@@ -75,9 +75,42 @@ try {
     # The entry project owns win-x64. A command-line RID would propagate to library locks.
     $configuration = 'Release'
     $configurationProperty = "-property:Configuration=$configuration"
+    # Redirects can reuse previous linker output while the final publish directory is empty.
+    # These names are MSBuild environment properties; Windows environment names ignore case.
+    $outputOverrides = @('ArtifactsPath', 'UseArtifactsOutput', 'BaseOutputPath',
+        'BaseIntermediateOutputPath', 'OutputPath', 'IntermediateOutputPath', 'OutDir',
+        'MSBuildProjectExtensionsPath', 'NativeOutputPath', 'NativeIntermediateOutputPath',
+        'NativeBinary', 'PublishDir', 'CustomBeforeMicrosoftCommonProps',
+        'CustomAfterMicrosoftCommonProps', 'CustomBeforeMicrosoftCommonTargets',
+        'CustomAfterMicrosoftCommonTargets', 'DirectoryBuildPropsPath', 'DirectoryBuildTargetsPath')
+    foreach ($name in $outputOverrides) {
+        if ([Environment]::GetEnvironmentVariable($name)) { Fail "ambient output override: $name" }
+    }
+    # Confirm evaluated paths are within the initially empty project-owned roots.
+    # The package-imported Native AOT properties are available only after restore.
+    function Assert-OutputLayout([string] $Part, [string[]] $Names) {
+        $directory = Join-Path $ProjectRoot $Part
+        $projectFile = Join-Path $directory "Hcoona.EntraAuthUnofficial.$Part.csproj"
+        $pathsJson = dotnet msbuild $projectFile $configurationProperty -nologo "-getProperty:$($Names -join ',')"
+        $paths = ($pathsJson -join "`n" | ConvertFrom-Json).Properties
+        foreach ($name in $Names) {
+            $value = $paths.$name
+            if (-not $value) { Fail "missing evaluated path '$Part/$name'." }
+            $kind = if ($name -in @('OutputPath', 'NativeOutputPath')) { 'bin' } else { 'obj' }
+            $root = (Join-Path $directory $kind) + '\'
+            $path = [IO.Path]::GetFullPath($value, $directory).TrimEnd('\', '/') + '\'
+            if (-not $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+                Fail "redirected evaluated path '$Part/$name'."
+            }
+        }
+    }
+    $managedPaths = @('OutputPath', 'IntermediateOutputPath', 'MSBuildProjectExtensionsPath')
+    foreach ($part in @('Cli', 'Core', 'Windows')) { Assert-OutputLayout $part $managedPaths }
     $restore = @('restore', $Project, $configurationProperty, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
     if ($DisableNuGetAudit) { $restore += '-p:NuGetAudit=false' }
     dotnet @restore
+    foreach ($part in @('Cli', 'Core', 'Windows')) { Assert-OutputLayout $part $managedPaths }
+    Assert-OutputLayout 'Cli' @('NativeOutputPath', 'NativeIntermediateOutputPath')
 
     $versionJson = dotnet msbuild $Project $configurationProperty -nologo -target:GetBuildVersion `
         -getProperty:NuGetPackageVersion -getProperty:GitCommitId -getProperty:PublicRelease `
@@ -158,6 +191,7 @@ try {
             [Environment]::SetEnvironmentVariable($name, $nativeEnvironment[$name])
         }
         dotnet publish $Project -c $configuration --no-restore -o $publish --disable-build-servers `
+            --verbosity normal `
             -p:IlcUseEnvironmentalTools=true "-p:CppCompiler=$compiler" "-p:CppLinker=$linker"
     }
     finally {
