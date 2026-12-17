@@ -18,6 +18,7 @@ that the reported observations are accurate.
 | Truncate just the head history with the full base available, then truncate the base too | Both leave message coverage open. Only the first can establish that visible head-only commits are new. Keep any failures from those messages. |
 | Build [two test projects](../../tests/test_ci.py) with identical assembly names and case IDs, and a helper | Run both suites independently. Fail just one and identify that project and case. Building the helper supplies no additional test results. |
 | Give a suite multiple target frameworks and no test flag in the outer build | Run each inner test target. A pass on one framework cannot supply the other's cases or exit. |
+| List one xUnit theory with two argument rows, then omit the second result | Identify the missing row, not just its method. Treat an [ambiguous or partial listing](../../tests/test_ci.py) as incomplete. |
 | Give a TRX result the right name but a different ID, then reverse the mismatch | Use only the [identity for the selected runner](../../tests/test_ci.py); the other field cannot fill a gap. |
 | Omit the native suite while the packaged CLI tests pass | Report the missing suite even if all reported tests passed. |
 | Run just the ordinary CI model with passing results | The other required TLC cases remain uncovered. Verify against the candidate's full selection. |

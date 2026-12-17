@@ -167,6 +167,26 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
     )
 
 
+def test_vstest_selection_preserves_theory_rows() -> None:
+    methods = ["Example.Read", "Example.Write"]
+    cases = ["Example.Read", 'Example.Write(text: "a(b)")', 'Example.Write(text: "b")']
+    header = "VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n"
+    listed = header + "".join(f"    {case}\n" for case in cases)
+    assert ci.vstest_cases(methods, listed) == cases
+    for malformed in (
+        listed.replace("Tests", "Items"),
+        listed + "warning\n",
+        listed + "    Example.Read\n",
+        listed.replace("    Example.Read\n", ""),
+        listed + "    Example.Unknown\n",
+    ):
+        with pytest.raises(ValueError):
+            ci.vstest_cases(methods, malformed)
+    verdict = ci.Verdict()
+    verdict.coverage("xunit", cases, [(case, "passed") for case in cases[:2]])
+    assert verdict.gaps == {f"xunit {cases[2]}"}
+
+
 @pytest.mark.parametrize(("xunit", "key"), [(True, "testName"), (False, "testId")])
 def test_native_result_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, xunit: bool, key: str

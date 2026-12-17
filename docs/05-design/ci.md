@@ -50,8 +50,12 @@ match the IDs from `--list-tests json` against `testId` in the
 [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx).
 The xUnit v3 runner can report a UID different from the TRX GUID. For
 projects with the xUnit VSTest adapter, use the SDK's `dotnet vstest`
-for both phases. Compare the `--ListFullyQualifiedTests` file from
-`--ListTestsTargetPath` with `testName`. Recheck these mappings on upgrades.
+for both phases. Its `--ListFullyQualifiedTests` file lists methods,
+not all theory rows. Cross-check those methods against the pinned SDK's
+English `--ListTests` output before running tests. Retain the full display
+name, including arguments, to match TRX `testName`. An unknown format,
+ambiguous names or differing method sets leave a gap. Recheck these
+mappings on upgrades.
 Don't switch comparison keys to make an incomplete run pass.
 
 Finish independent checks even after a failure. For example, shallow

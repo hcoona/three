@@ -57,8 +57,8 @@ when moving or adding a suite; removing a declaration can change the selection.
 Install the runtimes for **all** selected frameworks. Each target needs
 its own executable and TRX report. The default is Microsoft.Testing.Platform
 with JSON discovery. For xUnit projects referencing `xunit.runner.visualstudio`,
-use VSTest and require one distinct, fully qualified name per test that
-matches its TRX name. Duplicate selections, unsupported runner formats and
+use VSTest and require a distinct fully qualified display name per case,
+including the argument suffix for each theory row. Match it to its TRX name. Duplicate selections, unsupported runner formats and
 missing reports leave a gap. The command executes build logic and tests;
 [eng catalog verification](../eng/docs/README.md) does neither.
 

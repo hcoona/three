@@ -325,6 +325,31 @@ def native_suite(
     )
 
 
+def vstest_cases(methods: list[str], listing: str) -> list[str]:
+    """Keep xUnit theory rows distinct; the SDK's FQN file collapses them."""
+    lines = listing.splitlines()
+    if (
+        not lines
+        or not lines[0].startswith("VSTest version ")
+        or lines[1:3] != ["", "The following Tests are available:"]
+    ):
+        raise ValueError("Unrecognized VSTest discovery header.")
+    names = []
+    for line in lines[3:]:
+        if not line.startswith("    ") or not line.strip():
+            raise ValueError(f"Unexpected VSTest discovery line: {line!r}")
+        names.append(line[4:])
+    owners = {name.partition("(")[0] for name in names}
+    if (
+        not methods
+        or len(set(methods)) != len(methods)
+        or len(set(names)) != len(names)
+        or owners != set(methods)
+    ):
+        raise ValueError("Incomplete or ambiguous VSTest case selection.")
+    return names
+
+
 def vstest(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
     command = ["dotnet", "vstest", assembly]
     selection = work / "names.txt"
@@ -337,7 +362,14 @@ def vstest(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
         cwd=root,
         check=True,
     )
-    expected = selection.read_text(encoding="utf-8-sig").splitlines()
+    methods = selection.read_text(encoding="utf-8-sig").splitlines()
+    listing = subprocess.check_output(
+        [*command, "--ListTests"],
+        cwd=root,
+        env={**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en-US", "VSLANG": "1033"},
+        encoding="utf-8",
+    )
+    expected = vstest_cases(methods, listing)
     for case in expected:
         print("Native test", case)
     tests = subprocess.run(
