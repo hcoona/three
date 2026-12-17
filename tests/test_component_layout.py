@@ -112,6 +112,46 @@ def test_library_defaults_end_at_the_source_directory(tmp_path: Path) -> None:
     check_overrides(orders)
 
 
+def test_uv_consumer_and_library_share_one_lock(tmp_path: Path) -> None:
+    """A dependency on a local workspace member must resolve from the sample."""
+    sample = tmp_path / "Parser/demo"
+    manifest = tmp_path / "Parser/pyproject.toml"
+    put(
+        manifest,
+        '[project]\nname = "local-parser"\nversion = "1.0.0"\nrequires-python = ">=3.15"',
+    )
+    put(
+        sample / "pyproject.toml",
+        """[project]
+name = "demo"
+version = "1.0.0"
+requires-python = ">=3.15"
+dependencies = ["local-parser"]
+
+[tool.uv.sources]
+local-parser = { workspace = true }""",
+    )
+
+    def members(project: str) -> None:
+        put(
+            tmp_path / "pyproject.toml",
+            f'[tool.uv.workspace]\nmembers = ["{project}", "Parser/demo"]',
+        )
+
+    lock = ["uv", "lock", "--offline", "--python", sys.executable]
+    members("Parser")
+    nested = subprocess.run(lock, cwd=tmp_path, text=True, capture_output=True)
+    assert nested.returncode != 0
+    assert "local-parser" in nested.stderr and "not a workspace member" in nested.stderr
+
+    members("Parser/library")
+    (tmp_path / "Parser/library").mkdir()
+    manifest.rename(tmp_path / "Parser/library/pyproject.toml")
+    subprocess.run(lock, cwd=tmp_path, check=True)
+    subprocess.run([*lock, "--check"], cwd=sample, check=True)
+    assert list(tmp_path.rglob("uv.lock")) == [tmp_path / "uv.lock"]
+
+
 def test_python_archives_only_include_the_selected_module(tmp_path: Path) -> None:
     put(
         tmp_path / "pyproject.toml",

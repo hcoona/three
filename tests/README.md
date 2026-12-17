@@ -37,7 +37,9 @@ Keep a component's cases in its own pytest suite and mark model runs
 the specification in `specs/` and the configuration in `verification/`.
 Compare selected cases with the configuration files. Use `expect_states`
 for complete runs. For negative cases assert both the exit and the exact
-violation, not just a nonzero exit.
+violation, not just a nonzero exit. Use `expect_invariant` to distinguish
+initial-state violations from later ones. A generated oracle can use a
+temporary owner and supply `timeout` and `fingerprint` explicitly.
 
 ## Native .NET suites
 

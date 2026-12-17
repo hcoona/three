@@ -16,7 +16,13 @@ def tla_jar() -> Path:
 
 
 def run_tlc(
-    owner: Path, tmp_path: Path, model: str, config: str
+    owner: Path,
+    tmp_path: Path,
+    model: str,
+    config: str,
+    *,
+    timeout: int | None = None,
+    fingerprint: int | None = None,
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [
@@ -28,6 +34,7 @@ def run_tlc(
             "-cp",
             str(tla_jar()),
             "tlc2.TLC",
+            *(["-fp", str(fingerprint)] if fingerprint is not None else []),
             "-metadir",
             str(tmp_path / "states"),
             "-config",
@@ -37,6 +44,7 @@ def run_tlc(
         cwd=owner / "verification",
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
+        timeout=timeout,
         text=True,
     )
 
@@ -45,3 +53,11 @@ def expect_states(result: subprocess.CompletedProcess[str], expected: int) -> No
     assert result.returncode == 0, result.stdout
     summary = f", {expected} distinct states found, 0 states left on queue."
     assert summary in result.stdout, result.stdout
+
+
+def expect_invariant(
+    result: subprocess.CompletedProcess[str], name: str, *, initial: bool = False
+) -> None:
+    assert result.returncode == 12, result.stdout
+    suffix = " by the initial state:" if initial else "."
+    assert f"Invariant {name} is violated{suffix}" in result.stdout, result.stdout

@@ -9,7 +9,7 @@ from libraries.PhiFailureDetector.specs.arithmetic import (
     run_proofs,
 )
 from tests.library import check_package
-from tests.tlc import expect_states, run_tlc
+from tests.tlc import expect_invariant, expect_states, run_tlc
 
 OWNER = Path(__file__).resolve().parents[1]
 
@@ -39,5 +39,4 @@ def test_state_space(tmp_path: Path, model: str, count: int) -> None:
 def test_illegal_snapshot(tmp_path: Path, fault: str) -> None:
     model = "PhiSnapshotHistory"
     result = run_tlc(OWNER, tmp_path, model, f"{model}.{fault}")
-    assert result.returncode == 12, result.stdout
-    assert "Invariant LegalSnapshot is violated." in result.stdout
+    expect_invariant(result, "LegalSnapshot")

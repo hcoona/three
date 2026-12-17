@@ -86,7 +86,7 @@ can use the same layout. In the [nested scenario](../06-acceptance/groups.md#gro
 | Ecosystem | Starting point | How to keep the parent independent |
 | --- | --- | --- |
 | [C#](../../verification/component-layout.md#c-compile-inputs) | Put the main project file in `src/`. Give each test project and helper its own directory. | Share build and package defaults at the repository root. Scope library-only overrides to the library project or its `src/` subtree. |
-| [Python](../../verification/component-layout.md#python) | Keep `pyproject.toml` at the component root and the import package under `src/`. | Select the suite by path. Inspect both the wheel and source distribution. |
+| [Python](../../verification/component-layout.md#python) | For one project use a component-level `pyproject.toml` and `src/`. For a workspace library and dependent example, put the [projects side by side](../../verification/component-layout.md#workspace-dependencies). | Select the suite by path. Inspect both the wheel and source distribution. |
 | [TypeScript and JavaScript](../../verification/component-layout.md#typescript-and-javascript) | Keep `package.json` at the component root. Use `src/` for implementation and a separate output directory for compiled packages. | Select local tests explicitly. Check test types as well as source types. Limit package contents to delivery inputs. |
 | [APM](apm-packages.md#source-and-consumer) | Put a skill bundle in `src/<skill-name>/`. | Keep the owner's tests and child components outside the directory locked by consumers. |
 

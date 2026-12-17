@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.tlc import expect_states, run_tlc
+from tests.tlc import expect_invariant, expect_states, run_tlc
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -232,6 +232,4 @@ def test_tlc(
         assert "Temporal properties were violated" in result.stdout
         assert "Stuttering" in result.stdout
     else:
-        assert result.returncode == 12, result.stdout
-        suffix = " by the initial state:" if config == "FallBackToParent" else "."
-        assert f"Invariant {expected} is violated{suffix}" in result.stdout
+        expect_invariant(result, expected, initial=config == "FallBackToParent")

@@ -3,10 +3,8 @@ amends "hk:/Config.pkl"
 import "hk:/Builtins.pkl"
 
 local script = List("uv", "run", "--locked", "--no-dev", "-m", "scripts")
-local pythonFiles = List("enterprise-translation-team/**/*.py", "**/ruff.toml",
-    "libraries/**/*.py", "html-sm-processor/**/*.py", "html-sm-processor/pyproject.toml",
-    "scripts/**/*.py", "tests/**/*.py",
-    "eng/tests/**/*.py", "review-adr/tests/**/*.py", "pyproject.toml", "uv.lock")
+local pythonFiles = List("**/*.py", "**/*.pyi", "**/pyproject.toml",
+    "**/ruff.toml", "**/.ruff.toml", "pyproject.toml", "uv.lock")
 
 local fileChecks = new Mapping<String, Step> {
     ["conflict-markers"] = Builtins.check_merge_conflict

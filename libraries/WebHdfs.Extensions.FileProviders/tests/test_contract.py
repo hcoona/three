@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tests.library import check_package
-from tests.tlc import expect_states, run_tlc
+from tests.tlc import expect_invariant, expect_states, run_tlc
 
 OWNER = Path(__file__).resolve().parents[1]
 CASES = [
@@ -89,10 +89,6 @@ def test_provider_semantics(
     if isinstance(expected, int):
         expect_states(result, expected)
     else:
-        assert result.returncode == 12, result.stdout
-        violation = f"Invariant {expected} is violated"
-        if model == "PathAndProjectionDecisions":
-            violation += " by the initial state:"
-        else:
-            violation += "."
-        assert violation in result.stdout, result.stdout
+        expect_invariant(
+            result, expected, initial=model == "PathAndProjectionDecisions"
+        )

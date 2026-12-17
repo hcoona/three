@@ -103,6 +103,22 @@ recursively, collecting the child's case. An explicit missing path
 failed without collecting that case. When there is no local suite,
 report its absence and skip the invocation.
 
+### Workspace dependencies
+
+Two projects can share an owner without nesting their Python manifests.
+For example, register `Parser/library/pyproject.toml` as the primary
+project and `Parser/demo/pyproject.toml` as an additional project. Set
+both as members of the root uv workspace. Keep tests in `Parser/tests/`.
+Check the lock from the repository root **and** the consumer, and inspect
+the library archives for sample files.
+
+In the [offline probe](../tests/test_component_layout.py) the demo
+depends on the library with `workspace = true`. With uv 0.13.15, moving
+the library manifest to `Parser/` and adjusting workspace membership
+hides the outer workspace from the demo. Locking fails even though both
+paths are registered. The [archive check](#python) alone cannot detect
+this: its two projects have no dependency on each other.
+
 ## TypeScript and JavaScript
 
 In a pnpm workspace with the same two members, give each package a
