@@ -1,0 +1,80 @@
+# Three
+
+This worktree migrates Three's projects to the
+[component catalog](repoCatalog.pkl) and checks from
+[template_default](https://github.com/hcoona/template_default/tree/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2).
+The [source snapshot](https://github.com/hcoona/three/tree/f6c0c76bfba5959ada275fc7b359405ee0a29e2e)
+owns the pre-migration code, licenses and history. The two histories are
+intentionally independent. See the [license notice](LICENSE) and each
+component's own terms. Nothing here publishes a package or replaces a release.
+
+The template's original notes and discussion remain upstream. Citations in
+the inherited guidance point to that revision, not to new Three requirements.
+
+## Overview
+
+Start from human requirements and constraints. Refine them into contracts,
+behavioral models such as TLA+ specifications, and implementation designs.
+Trace each guarantee through testing, acceptance and maintenance.
+
+## Key Ideas
+
+For any rule, a reviewer should be able to find [who proposed it](docs/01-governance/traceability.md#a-mixed-conversation),
+[why it was adopted](docs/02-architecture/adr/README.md) and
+[which revision was verified](docs/01-governance/traceability.md#following-a-change).
+
+## Repository design
+
+A [component](docs/01-governance/component-classification.md) owns its
+requirements and support commitments. It can use several projects to
+build and test them. A group can own tests shared by several components.
+[Register each project](docs/02-architecture/repository-layout.md#registration)
+with its owner in [repoCatalog.pkl](repoCatalog.pkl).
+Use the [documentation guide](docs/README.md) to find the original inputs,
+current rules and decisions behind the design.
+
+## Local checks
+
+From the repository root, review the configuration and run these commands
+with [mise](https://mise.jdx.dev/) installed.
+
+```sh
+mise trust mise.toml
+mise install --locked apm dotnet hk pkl python shfmt uv
+mise exec -- uv sync --locked
+mise exec -- hk check --all
+```
+
+In a dedicated clone, install the commit hooks with `mise exec -- hk install --mise`.
+Linked worktrees normally share a hooks directory. Inspect
+`git rev-parse --git-path hooks` and any `core.hooksPath` setting first.
+Don't replace another checkout's hooks. To run the checks without installing
+them, use `mise exec -- hk run pre-commit` on a fully staged selection and
+`mise exec -- hk run commit-msg <file>` on the proposed message. See
+[repository checks](docs/01-governance/repository-checks.md) for coverage
+and the parts that still need review.
+
+Use `mise exec -- uv run --locked -m scripts --help` for
+[repository commands](docs/01-governance/repository-checks.md#repository-scripts).
+Run `mise exec -- uv run --locked pytest -m "not tlc"` for the script,
+[catalog and CLI](verification/catalog/README.md#checking-the-current-repository),
+[component layout](verification/component-layout.md) and APM tests.
+Install the [TLC tools](verification/README.md) to include the model checks
+with `mise exec -- uv run --locked pytest`. Run the [native .NET tests](eng/tests/README.md)
+separately. The [PR workflow](.github/workflows/ci.yml) runs the
+[combined checks](docs/05-design/ci.md) on a Linux merge checkout.
+
+## Agent setup
+
+After [local setup](#local-checks), run `mise exec -- apm install --frozen`
+from the repository root. [Review and enable the hooks](docs/02-architecture/apm-packages.md#agent-setup)
+for your CLI before relying on [original input protection](docs/01-governance/repository-checks.md#agent-write-checks).
+Use `$review-docs` to check whether readers can follow the current guidance
+and `$review-adr` to examine an architectural decision and its tradeoffs.
+
+## Engineering CLI
+
+Use [eng](eng/docs/README.md) to look up a path's owner and guidance or
+[verify the catalog](docs/02-architecture/repository-layout.md#checking-the-catalog).
+Both commands run locally. See [building and installation](eng/docs/04-contracts/execution.md)
+and [tests](eng/tests/README.md).

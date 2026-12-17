@@ -1,0 +1,70 @@
+# CI evidence acceptance
+
+Use a PR with two commits A and B. The proposed head is B and the
+candidate under test is a temporary merge M. Start each case with
+passing results for the [full baseline](../03-requirements/ci.md#ci-001).
+Record which results the reviewer can use and which are missing.
+The [model checks](../../verification/README.md#ci-evidence) assume
+that the reported observations are accurate.
+
+## CI-001
+
+| Variation | Expected observation |
+| --- | --- |
+| A has a malformed subject, B has a valid one and the files pass | Identify A's failed message check. Repeat with a valid prefix and an incorrect APA title. |
+| Check only B and the temporary merge message | A still lacks a result. The merge message cannot take its place. |
+| Reorder or repeat the same reports | Preserve the verdict and the identity of each missing check. Count only distinct items actually reported, not missing ones. |
+| Establish that no commits need message checks, then make the history unavailable | Only the known empty set can satisfy message coverage without reports. The file and test checks still apply in both cases. |
+| Truncate just the head history with the full base available, then truncate the base too | Both leave message coverage open. Only the first can establish that visible head-only commits are new. Keep any failures from those messages. |
+| Omit the native suite while the packaged CLI tests pass | Report the missing suite even if all reported tests passed. |
+| Run just the ordinary CI model with passing results | The other required TLC cases remain uncovered. Verify against the candidate's full selection. |
+| Select zero tests for a required suite and supply a successful exit | Report the coverage gap. Repeat with a known empty commit range and a full suite to check the distinction. |
+| Split a suite into two parts. Run the first part twice and lose the second | Report the omitted cases even if the total count matches. With both parts present the order and repeated report have no effect. |
+| Remove an expected counterexample from the suite and change the criteria in the same PR | Run the candidate's suite. Independent review must examine the lost coverage even if CI reports success. |
+
+## CI-002
+
+| Variation | Expected observation |
+| --- | --- |
+| Supply passing tests for B while M is requested, even with equal file trees | The results for B cannot establish a pass for M. |
+| Advance the target, creating a different merge candidate | Run the checks for the new candidate. A [matching tool](../../eng/docs/03-requirements/first-version.md#eng-004) can still be used. |
+| Change the effective model checker at the same revision, keeping other inputs fixed | Repeat the model checks. The independent message results still apply. |
+| Lose the identity of a tool input or the reference to a result | Report the affected gap even if the remaining metadata agrees. |
+| Start a retry of a failing suite. Deliver the earlier failure after the retry passes | The retry determines the outcome. Reverse the two outcomes and require failure. While the retry is pending neither old result suffices. |
+| Two runs each label the model suite as attempt 1. Only the old run covered the last part | The new run still lacks that part. Keep the independent file check if it was never retried and its inputs still match. |
+| Start a retry, change the candidate or add a newly identified commit after assessment and just before [use](../02-architecture/ci.md#from-observations-to-a-verdict) | Reassess against the live request. Expect a gap for the retried suite, all checks on the new revision or the additional message respectively, until matching evidence arrives. |
+
+## CI-003
+
+| Variation | Expected observation |
+| --- | --- |
+| Every required result passes, including the expected counterexamples | Automated verification passes. Review and any additional Windows checks retain their own status. |
+| A required test is skipped, cancelled or inconclusive | Report its gap in each case. A successful surrounding process cannot fill it. |
+| Misspell one configured test root while another supplies passing repository and model tests | Report the missing root. Neither suite can compensate. |
+| Filter out every test during discovery | Record the failed selection and preserve the known omitted IDs. |
+| Skip a module during pytest collection or filter out a case during full discovery | Identify the [missing module or case](../../tests/test_ci.py) even when both remaining suites pass. Splitting the discovered cases by marker for execution leaves no gap. |
+| Report all expected cases and exits plus one additional case for the same attempt | Flag a selection gap. If the extra case failed, retain the failure too. A duplicate pass for a selected case adds no gap. |
+| Split a suite across two processes and report every passing case and only the first exit | Report the missing second exit. Supply it with a failure and expect a failure without a gap. Repeat with two successful exits. |
+| Deliver every passing case before the runner exits | Wait for completion. A missing exit leaves a gap when collection ends. A failed exit establishes a failure. |
+| A suite fails and another never reports | Show both the failure and the missing result. |
+| One case fails while its sibling passes, then remove the sibling's result | The complete run has a failure only. The partial run has both a failure and a gap. |
+| The same attempt reports both success and failure | Preserve the failure and flag the conflict. Delivery order cannot resolve it. |
+| Keep the pass but lose the reference to the conflicting failure | Report a gap. The failure can no longer be verified. |
+| A faulty model passes or violates a different invariant | The counterexample test fails. A successful ordinary model check cannot compensate. |
+
+## GitHub integration
+
+Use the [single-job design](../05-design/ci.md) on a disposable PR.
+These cases require observations on the host in addition to local tests.
+
+1. Start with A and B. Confirm the log identifies both commits, the
+   event's merge revision and the run attempt. Make A invalid. Check
+   that B and all independent suites still run and the job fails.
+2. Rerun the job. Confirm the run ID stays fixed, the attempt changes
+   and all checks start again. Cancel during a suite. Check that the
+   previous attempt cannot establish a current pass.
+3. Advance the base without updating B. Compare the old run and a rerun
+   with the current merge. Trigger a new PR event and verify the new
+   run uses the current parents and merge. A missing run leaves a gap.
+4. Repeat with an unprivileged fork. Verify the job uses the merge
+   revision, read-only permissions and no retained checkout credential.

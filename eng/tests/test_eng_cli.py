@@ -1,0 +1,464 @@
+"""Check actual checkout observations with one direct build of the CLI."""
+
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from scripts.ci import build_info
+from tests.worktrees import copy_catalog_modules
+
+ROOT = Path(__file__).resolve().parents[2]
+DOTNET = shutil.which("dotnet") or "dotnet"
+CATALOG = """amends "verification/catalog/Catalog.pkl"
+components {
+    ["Orders"] {
+        primaryProject = "Orders.csproj"
+        additionalProjects { "generated/Helper.csproj" }
+    }
+}
+"""
+VERIFY = ("verify", "catalog")
+SOURCE = ("context", "../Orders.csproj")
+
+
+@pytest.fixture(scope="module")
+def assembly(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    directory = tmp_path_factory.mktemp("direct build")
+    output = directory / "app"
+    subprocess.run(
+        [
+            "dotnet",
+            "build",
+            "eng/src/eng.csproj",
+            "-c",
+            "Release",
+            "-p:RestoreLockedMode=true",
+            "--artifacts-path",
+            directory,
+            "--output",
+            output,
+        ],
+        cwd=ROOT,
+        check=True,
+    )
+    entry = output / "eng.dll"
+    if log := os.environ.get("CI_ENG_LOG"):
+        with Path(log).open("x", encoding="utf-8") as stream:
+            print(build_info(entry), file=stream)
+    return entry
+
+
+@pytest.fixture
+def checkout(git_worktree: Path) -> Path:
+    root = git_worktree
+    copy_catalog_modules(root)
+    (root / "repoCatalog.pkl").write_text(CATALOG)
+    (root / ".gitignore").write_text("generated/\n")
+    (root / "Orders/generated").mkdir(parents=True)
+    (root / "Orders/generated/Helper.csproj").write_text("<Project />")
+    (root / "Orders/Orders.csproj").write_text("<Project />")
+    (root / "Orders/src").mkdir()
+    (root / "Orders/src/data").touch()
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    return root
+
+
+def run_eng(assembly: Path, caller: Path, *args: str, status: str = "ok"):
+    result = subprocess.run([DOTNET, assembly, *args], cwd=caller, capture_output=True)
+    assert result.returncode == (0 if status == "ok" else 1), (
+        result.stderr or result.stdout
+    ).decode("utf-8", errors="replace")
+    assert not result.stderr
+    body = json.loads(result.stdout.decode("utf-8"))
+    assert body["status"] == status, body
+    return body
+
+
+def test_repository_catalog(assembly: Path) -> None:
+    assert run_eng(assembly, ROOT, *VERIFY) == {"status": "ok", "diagnostics": []}
+    for test in Path(__file__).parent.glob("test_*.py"):
+        context = run_eng(assembly, ROOT, "context", str(test))["context"]
+        assert context["owner"]["id"] == "eng"
+        assert context["tests"] == "eng/tests"
+
+
+def test_documented_context(assembly: Path) -> None:
+    contract = ROOT / "eng/docs/04-contracts/command-results.md"
+    text = contract.read_text(encoding="utf-8")
+    section = text.partition("\n## Context\n")[2].partition("\n## ")[0]
+    _, marker, example = section.partition("\n```json\n")
+    assert marker, f"Missing JSON example in {contract} under Context"
+    expected = json.loads(example.partition("\n```")[0])
+    path = expected["context"]["path"]
+    assert f"`eng context {path}`" in section
+    assert run_eng(assembly, ROOT, "context", path) == expected
+
+
+def check_workspace_roles(assembly: Path, root: Path) -> None:
+    for source, name, primary in (
+        ("review-adr/src/review-adr/apm.yml", "review-adr", True),
+        ("review-docs/src/review-docs/apm.yml", "review-docs", True),
+        ("protect-inputs/src/protect-inputs/apm.yml", "protect-inputs", True),
+        ("eng/src/eng.csproj", "eng", True),
+        ("eng/tests/Eng.Tests/Eng.Tests.csproj", "eng", False),
+    ):
+        context = run_eng(assembly, root, "context", source)["context"]
+        assert context["owner"]["id"] == name
+        assert context["project"]["primary"] is primary
+    hook = "protect-inputs/src/protect-inputs/.apm/hooks/originals.json"
+    authored = run_eng(assembly, root, "context", hook)["context"]
+    assert authored["role"] == "owned"
+    assert authored["owner"]["id"] == "protect-inputs"
+
+    # Control optional guidance independently of the checkout's local
+    # instructions. Never change the contents of an installed bundle.
+    for directory in (".", ".agents", ".agents/skills", ".github", ".github/hooks"):
+        (root / directory / "AGENTS.md").unlink(missing_ok=True)
+    for path, role in (
+        ("apm.yml", "configuration"),
+        ("pyproject.toml", "configuration"),
+        (".agents/skills/review-adr/apm.yml", "deployment"),
+        (".agents/skills/review-adr/SKILL.md", "deployment"),
+        (".agents/skills/review-docs/apm.yml", "deployment"),
+        (".agents/skills/review-docs/SKILL.md", "deployment"),
+        (".github/hooks/protect-inputs-originals.json", "deployment"),
+    ):
+        context = run_eng(assembly, root, "context", path)["context"]
+        assert context == {"path": path, "role": role, "guidance": []}
+
+    (root / "AGENTS.md").touch()
+    (root / ".github/AGENTS.md").touch()
+    for path, role, guides in (
+        ("apm.yml", "configuration", ["AGENTS.md"]),
+        (
+            ".github/hooks/protect-inputs-originals.json",
+            "deployment",
+            ["AGENTS.md", ".github/AGENTS.md"],
+        ),
+    ):
+        context = run_eng(assembly, root, "context", path)["context"]
+        assert context == {"path": path, "role": role, "guidance": guides}
+
+
+@pytest.mark.apm
+def test_deployment_records(
+    assembly: Path, apm_workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = apm_workspace
+    # Preserve the normal Git and Pkl installations. Only isolate a command
+    # if it shares a directory with APM. Launch dotnet by its original path.
+    search = os.environ["PATH"].split(os.pathsep)
+    clean = [p for p in search if not shutil.which("apm", path=p)]
+    tools = root.parent / "cli tools"
+    for name in ("git", "pkl"):
+        executable = shutil.which(name)
+        assert executable is not None
+        if shutil.which(name, path=os.pathsep.join(clean)) != executable:
+            tools.mkdir(exist_ok=True)
+            target = tools / Path(executable).name
+            if os.name == "nt":
+                shutil.copy2(executable, target)
+            else:
+                target.symlink_to(executable)
+    monkeypatch.setenv("PATH", os.pathsep.join([str(tools), *clean]))
+    assert shutil.which("apm") is None
+    run_eng(assembly, root, *VERIFY)
+    check_workspace_roles(assembly, root)
+
+    def check_mismatch(path: str, *args: str) -> None:
+        result = run_eng(assembly, root, *args, status="incomplete")
+        assert "context" not in result
+        assert [(d["code"], d["path"]) for d in result["diagnostics"]] == [
+            ("unresolved-evidence", path)
+        ]
+
+    bundle = ".agents/skills/review-adr"
+    manifest = f"{bundle}/apm.yml"
+    for path in (f"{bundle}/SKILL.md", manifest):
+        file = root / path
+        original = file.read_bytes()
+        file.write_bytes(original + b"\n")
+        check_mismatch(path, "context", path)
+        run_eng(assembly, root, *VERIFY)
+        if path == manifest:
+            subprocess.run(["git", "add", "-f", "--", path], cwd=root, check=True)
+            check_mismatch(path, *VERIFY)
+        file.write_bytes(original)
+    run_eng(assembly, root, *VERIFY)
+
+    # Even identical contents at a different path need their own evidence.
+    extra = f"{bundle}/extra"
+    shutil.copytree(root / "review-adr/src/review-adr", root / extra)
+    subprocess.run(["git", "add", "-f", "--", extra], cwd=root, check=True)
+    unknown = f"{extra}/apm.yml"
+    for args, codes in (
+        (("context", unknown), {"unregistered-project", "no-owner"}),
+        (VERIFY, {"unregistered-project"}),
+    ):
+        result = run_eng(assembly, root, *args, status="failed")
+        assert "context" not in result
+        assert {(d["code"], d["path"]) for d in result["diagnostics"]} == {
+            (code, unknown) for code in codes
+        }
+
+
+def invoke(assembly: Path, checkout: Path, *args: str, status: str = "ok"):
+    return run_eng(assembly, checkout / "Orders/src", *args, status=status)
+
+
+@pytest.fixture
+def committed_checkout(checkout: Path) -> Path:
+    shutil.copyfile(ROOT / "hk.pkl", checkout / "hk.pkl")
+    for args in (
+        ["config", "user.name", "Catalog test"],
+        ["config", "user.email", "test@example.invalid"],
+        ["add", "hk.pkl"],
+        ["commit", "-qm", "test: Register a Local Helper"],
+    ):
+        subprocess.run(["git", *args], cwd=checkout, check=True)
+    return checkout
+
+
+@pytest.mark.parametrize("valid_staged", [True, False])
+def test_partial_catalog_change(
+    committed_checkout: Path, assembly: Path, valid_staged: bool
+) -> None:
+    root = committed_checkout
+    path = root / "repoCatalog.pkl"
+    good = CATALOG.replace(
+        "additionalProjects",
+        'contracts { ["app"] = "private" }\n        additionalProjects',
+    )
+    bad = good.replace("private", "unknown")
+    staged, local = (good, bad) if valid_staged else (bad, good)
+    path.write_text(staged)
+    subprocess.run(["git", "add", "repoCatalog.pkl"], cwd=root, check=True)
+    path.write_text(local)
+
+    hook = subprocess.run(
+        ["hk", "run", "pre-commit", "--step", "catalog-schema", "--quiet"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    assert (hook.returncode == 0) == valid_staged, hook
+    if not valid_staged:
+        assert "unknown" in hook.stderr + hook.stdout
+    assert path.read_text() == local
+    index = subprocess.check_output(
+        ["git", "show", ":repoCatalog.pkl"], cwd=root, text=True
+    )
+    assert index == staged
+    assert not subprocess.check_output(["git", "stash", "list"], cwd=root)
+    result = invoke(
+        assembly, root, *VERIFY, status="incomplete" if valid_staged else "ok"
+    )
+    if valid_staged:
+        assert result["diagnostics"][0]["code"] == "catalog-evaluation"
+
+
+def test_ignored_helper_is_local_to_one_checkout(
+    committed_checkout: Path, assembly: Path, tmp_path: Path
+) -> None:
+    # The registration is committed, but the ignored helper isn't.
+    checkout = committed_checkout
+    fresh = tmp_path / "fresh checkout"
+    subprocess.run(
+        ["git", "clone", "--quiet", "--no-hardlinks", checkout, fresh], check=True
+    )
+    for root in (checkout, fresh):
+        assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=root)
+    invoke(assembly, checkout, *VERIFY)
+    result = invoke(assembly, fresh, *VERIFY, status="failed")
+    assert [(d["code"], d["path"]) for d in result["diagnostics"]] == [
+        ("missing-path", "Orders/generated/Helper.csproj")
+    ]
+    for root in (checkout, fresh):
+        assert invoke(assembly, root, *SOURCE)["context"]["owner"]["id"] == "Orders"
+
+
+def register_peer(checkout: Path, manifest: str) -> Path:
+    sibling = checkout / "Client"
+    sibling.mkdir()
+    catalog = CATALOG.replace(
+        "components {",
+        'components {\n    ["Client"] { primaryProject = "' + manifest + '" }',
+    )
+    (checkout / "repoCatalog.pkl").write_text(catalog)
+    return sibling / manifest
+
+
+@pytest.mark.parametrize(
+    ("manifest", "source"),
+    [
+        ("package.json", '{"name":"Orders"}'),
+        ("apm.yml", "name: Orders\nversion: 0.1.0\n"),
+    ],
+)
+def test_bom_preserves_competing_claim(
+    checkout: Path, assembly: Path, manifest: str, source: str
+) -> None:
+    peer = register_peer(checkout, manifest)
+    peer.write_text(source, encoding="utf-8-sig")
+    if manifest == "apm.yml":
+        (peer.parent / "SKILL.md").touch()
+    for args in (SOURCE, VERIFY):
+        result = invoke(assembly, checkout, *args, status="failed")
+        assert "context" not in result
+        assert {d["code"] for d in result["diagnostics"]} == {"identity-conflict"}
+
+
+def test_invalid_name_does_not_abort_the_command(
+    checkout: Path, assembly: Path
+) -> None:
+    peer = register_peer(checkout, "package.json")
+    peer.write_text(r'{"name":"\ud800"}')
+    for args in (("context", "../../Client/package.json"), VERIFY):
+        result = invoke(assembly, checkout, *args, status="incomplete")
+        assert "context" not in result
+        assert [(d["code"], d["path"]) for d in result["diagnostics"]] == [
+            ("invalid-declaration", "Client/package.json")
+        ]
+    assert invoke(assembly, checkout, *SOURCE)["context"]["owner"]["id"] == "Orders"
+
+
+def test_nested_boundary_uses_the_host_filesystem(
+    checkout: Path, assembly: Path
+) -> None:
+    orders = checkout / "Orders"
+    rules = orders / "Rules"
+    rules.mkdir()
+    (rules / "data").touch()
+    declaration = orders / "rules"
+    (checkout / "repoCatalog.pkl").write_text(
+        CATALOG.replace(
+            "components {",
+            'components {\n    ["Orders/rules"] { primaryProject = "Rules.csproj" }',
+        )
+    )
+    query = ("context", "../Rules/data")
+    if declaration.exists():
+        # The host accepted both spellings for the same directory.
+        (rules / "Rules.csproj").write_text("<Project />")
+        result = invoke(assembly, checkout, *query, status="failed")
+        assert "context" not in result
+        assert result["diagnostics"][0]["path"] == "Orders/Rules"
+        invoke(assembly, checkout, *VERIFY, status="failed")
+    else:
+        declaration.mkdir()
+        (declaration / "Rules.csproj").write_text("<Project />")
+        assert invoke(assembly, checkout, *query)["context"]["owner"]["id"] == "Orders"
+        invoke(assembly, checkout, *VERIFY)
+    invoke(assembly, checkout, *SOURCE)
+
+
+def test_working_files_and_index(checkout: Path, assembly: Path) -> None:
+    package = checkout / "other directory/package.json"
+    package.parent.mkdir()
+    project = '{"name":"client","private":true}'
+    config = '{"type":"module"}'
+    package.write_text(project)
+    # A catalog with custom output cannot conceal the registered helper.
+    with (checkout / "repoCatalog.pkl").open("a") as catalog:
+        catalog.write('output { text = "{}" }\n')
+    for stage in (False, True):
+        if stage:
+            package.write_text(config)
+            subprocess.run(["git", "add", "."], cwd=checkout, check=True)
+            package.write_text(project)
+        index = checkout / ".git/index"
+        before = index.read_bytes()
+        omitted = invoke(assembly, checkout, *VERIFY, status="failed")
+        assert omitted["diagnostics"][0]["path"] == "other directory/package.json"
+        assert invoke(assembly, checkout, *SOURCE)["context"]["owner"]["id"] == "Orders"
+        assert index.read_bytes() == before
+        assert package.read_text() == project
+    package.write_text(config)
+    invoke(assembly, checkout, *VERIFY)
+    other = checkout / "Orders/generated/Other.csproj"
+    other.write_text("<Project />")
+    invoke(assembly, checkout, *VERIFY)
+    subprocess.run(["git", "add", "-f", other], cwd=checkout, check=True)
+    (other.parent / "Helper.csproj").unlink()
+    result = invoke(assembly, checkout, *VERIFY, status="failed")
+    assert {(d["code"], d["path"]) for d in result["diagnostics"]} == {
+        ("unregistered-project", "Orders/generated/Other.csproj"),
+        ("missing-path", "Orders/generated/Helper.csproj"),
+    }
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Requires POSIX symlinks")
+def test_links_and_traversal(checkout: Path, assembly: Path) -> None:
+    alias = checkout / "Orders/alias"
+    alias.symlink_to(checkout.parent, target_is_directory=True)
+    for path in ("../alias/../Orders.csproj", "../alias"):
+        failed = invoke(assembly, checkout, "context", path, status="failed")
+        assert "context" not in failed
+        assert failed["diagnostics"][0]["path"] == "Orders/alias"
+    invoke(assembly, checkout, *VERIFY)
+    suite = checkout / "Orders/tests"
+    suite.symlink_to(checkout / "Orders/src", target_is_directory=True)
+    source = invoke(assembly, checkout, *SOURCE, status="incomplete")
+    assert source["context"]["owner"]["id"] == "Orders"
+    assert "tests" not in source["context"]
+    rejected = invoke(assembly, checkout, *VERIFY, status="failed")
+    assert rejected["diagnostics"][0]["code"] == "prohibited-path"
+    assert rejected["diagnostics"][0]["path"] == "Orders/tests"
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="Requires POSIX permissions"
+)
+def test_partial_inventory(checkout: Path, assembly: Path) -> None:
+    restricted = checkout / "restricted"
+    restricted.mkdir()
+    (restricted / "package.json").write_text('{"name":"hidden"}')
+    (checkout / "client.csproj").write_text("<Project />")
+    (checkout / "Orders/generated/Helper.csproj").unlink()
+    restricted.chmod(0)
+    try:
+        assert invoke(assembly, checkout, *SOURCE)["context"]["owner"]["id"] == "Orders"
+        result = invoke(assembly, checkout, *VERIFY, status="incomplete")
+        assert {d["code"] for d in result["diagnostics"]} == {
+            "unregistered-project",
+            "incomplete-scan",
+        }
+        assert any("restricted" in d["message"] for d in result["diagnostics"])
+    finally:
+        restricted.chmod(0o700)
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() == 0, reason="Requires POSIX permissions"
+)
+def test_ignored_registration_still_affects_coverage(
+    checkout: Path, assembly: Path
+) -> None:
+    # Git intentionally skips generated/. Only the direct check of the
+    # registered helper can establish whether its path is observable.
+    (checkout / "repoCatalog.pkl").write_text(
+        CATALOG.replace(
+            '"generated/Helper.csproj"', '"generated/Helper.csproj"; "Gone.csproj"'
+        )
+    )
+    helper = checkout / "Orders/generated/Helper.csproj"
+    for blocked in (helper.parent, helper):
+        mode = blocked.stat().st_mode
+        blocked.chmod(0)
+        try:
+            result = invoke(assembly, checkout, *VERIFY, status="incomplete")
+            issues = {(d["code"], d["path"]) for d in result["diagnostics"]}
+            assert ("read-failed", blocked.relative_to(checkout).as_posix()) in issues
+            assert (("missing-path", "Orders/Gone.csproj") in issues) == (
+                blocked == helper
+            )
+            assert any(code == "incomplete-scan" for code, _ in issues) == (
+                blocked == helper.parent
+            )
+            invoke(assembly, checkout, *SOURCE)
+        finally:
+            blocked.chmod(mode)

@@ -1,0 +1,36 @@
+[project]
+name = "repository-automation"
+version = "0.0.0"
+requires-python = "==3.15.*"
+
+[tool.uv]
+package = false
+python-preference = "only-system"
+
+[dependency-groups]
+dev = [
+    "pyrefly>=1,<2",
+    "pytest>=9,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.ruff]
+include = ["scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.pyrefly]
+search-path = ["."]
+disable-search-path-heuristics = true
+project-includes = ["scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
+
+[tool.pytest]
+pythonpath = ["."]
+tmp_path_retention_policy = "failed"
+testpaths = ["tests", "eng/tests", "review-adr/tests"]
+addopts = ["-p", "tests.worktrees", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+markers = [
+    "apm: exercise APM installation in temporary Git repositories",
+    "tlc: check finite models and deliberate counterexamples with TLC",
+]

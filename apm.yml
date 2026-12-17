@@ -1,0 +1,8 @@
+name: three
+version: 0.1.0
+targets: [copilot, codex, antigravity]
+dependencies:
+    apm:
+        - path: ./protect-inputs/src/protect-inputs
+        - path: ./review-adr/src/review-adr
+        - path: ./review-docs/src/review-docs

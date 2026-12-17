@@ -1,0 +1,89 @@
+# Checking a pull request on GitHub
+
+The [workflow](../../.github/workflows/ci.yml) implements the proposed
+[CI protocol](../02-architecture/ci.md) with one Linux job for this
+repository. The job runs all checks in one attempt. Retrying a single
+failed message costs another full run, but
+there is no need to select among reports from several jobs or attempts.
+The [per-check contract](../04-contracts/ci.md#request) still permits
+independent retries if the checks are split later.
+
+## Request and checkout
+
+Use [`pull_request`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+on open, reopen, synchronization and edits. An edit can change the target
+branch. This also reruns checks for title edits. Use a fresh GitHub-hosted
+runner, read-only contents access, no repository secrets and no shared
+build cache. Pin actions by [full commit ID](https://docs.github.com/en/actions/reference/security/secure-use).
+
+Use [checkout](https://github.com/actions/checkout) with full history
+and without persisted credentials. Keep the event's merge commit as
+the candidate. Use [mise](https://github.com/jdx/mise-action) to install
+the locked tools and run the [CI command](../../scripts/ci.py).
+Keep control flow in Python. Pass the following values as data.
+
+| Value | Source | Use |
+| --- | --- | --- |
+| Candidate | `github.sha` | Check the full ID against the clean checkout before and after verification. |
+| Target and source | `github.event.pull_request.base.sha` and `head.sha` | Match both parents of the merge object in order. A mismatch leaves the requested comparison unresolved. |
+| Attempt | [Repository, run ID and run attempt](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context) | Identify the run log for every observation. |
+
+## Work within one attempt
+
+Start with empty temporary storage outside the checkout. Keep the
+selection separate from the results for [CI-001](../03-requirements/ci.md#ci-001).
+The revision identifies the checked-in inputs. Record the resolved
+tools and [actual CLI build](../../eng/docs/04-contracts/execution.md#building-on-demand)
+in the same attempt. Identify runtime-specific dependencies by their
+relative paths, since a portable and a platform-specific assembly can
+share a filename.
+
+| Check | Selection and observation |
+| --- | --- |
+| Files | Run the candidate's `hk check --all` once. |
+| Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
+| Repository and models | Collect pytest node IDs before execution. Partition by the `tlc` marker and run both selections. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
+| Native | Use the [locked test build](../../eng/tests/README.md). Match the IDs from `--list-tests json` against `testId` in the [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx). Check this mapping again when changing MSTest. |
+
+Finish independent checks even after a failure. For example, shallow
+history leaves message coverage open while file checks and tests can run.
+When the visible roots of the base history are true parentless commits,
+check the visible incoming messages even if the head history is truncated.
+Otherwise a missing base ancestor could already contain those commits.
+
+A configured pytest `testpaths` pattern with no collected tests leaves
+a gap even if another root supplies both suites. Keep known missing
+cases from a failed discovery but do not use it as a complete selection.
+A failed native build leaves a failure and a gap for the unrun suite.
+Compare each required case and the process exit separately. Report the
+[failures and gaps](../03-requirements/ci.md#ci-003) in the log and exit
+successfully only for a complete pass. A job interrupted before assessment
+supplies no passing verdict.
+
+Exercise the [local cases](../../tests/test_ci.py) with
+`mise exec -- uv run --locked pytest tests/test_ci.py`.
+To replay a merge, check out the requested merge commit with full history
+as a non-root Linux user on a filesystem supporting POSIX permissions.
+Permission tests skipped under root cannot establish a complete pass.
+Review and trust the [local configuration](../../README.md#local-checks),
+install all tools with `mise install --locked` and run
+`mise exec -- uv run --locked -m scripts ci --base BASE --head HEAD --candidate MERGE --attempt LOCAL`.
+Substitute full object IDs and a distinct local run label. Keep the log.
+This exercises the command independently of [host acceptance](../06-acceptance/ci.md#github-integration).
+
+## Using a run
+
+Keep the result attached to its request. A [rerun](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+retains the original event revision. Once a new attempt starts, wait
+for that attempt. Never read results from an earlier workspace.
+
+At review time compare the requested base, head, merge and selected
+attempt with the run. If the target advanced, rerunning the old job
+cannot check a new merge. Obtain a new PR event for the current merge.
+If no matching run exists, including when a merge conflict prevents
+execution, verification remains open. See [CI-002](../06-acceptance/ci.md#ci-002).
+
+This first integration covers PR events. Direct pushes, merge queues,
+automatic refresh on a base push and enforcement at merge time are
+outside its scope. The [independent reviewer](../01-governance/repository-checks.md#reviewing-changes-to-checks)
+still examines changes to the workflow and checks themselves.

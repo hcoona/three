@@ -1,0 +1,63 @@
+amends "hk:/Config.pkl"
+
+import "hk:/Builtins.pkl"
+
+local script = List("uv", "run", "--locked", "--no-dev", "-m", "scripts")
+local pythonFiles = List("scripts/**/*.py", "tests/**/*.py",
+    "eng/tests/**/*.py", "review-adr/tests/**/*.py", "pyproject.toml", "uv.lock")
+
+local fileChecks = new Mapping<String, Step> {
+    ["conflict-markers"] = Builtins.check_merge_conflict
+    ["trailing-whitespace"] = Builtins.trailing_whitespace
+    ["final-newline"] = (Builtins.newlines) {
+        exclude = List("**/.gitkeep")
+    }
+    ["script-policy"] {
+        check = new Command { argv = script + List("script-policy") }
+    }
+    ["adr-index"] {
+        check = new Command { argv = script + List("adr-index") }
+    }
+    ["ruff-check"] {
+        glob = pythonFiles
+        check = "uv run --locked ruff check"
+    }
+    ["ruff-format"] {
+        glob = pythonFiles
+        check = "uv run --locked ruff format --check"
+    }
+    ["pyrefly"] {
+        glob = pythonFiles
+        check = "uv run --locked pyrefly check"
+    }
+    ["catalog-schema"] {
+        check = new Command {
+            argv = List("pkl", "eval", "--no-project", "--root-dir", ".",
+                "--allowed-modules", "pkl:,file:", "--allowed-resources", "^$",
+                "verification/catalog/Export.pkl")
+        }
+    }
+}
+
+hooks {
+    ["check"] {
+        steps = fileChecks
+    }
+    ["pre-commit"] {
+        fix = false
+        stage = false
+        stash = "git"
+        steps = fileChecks
+    }
+    ["commit-msg"] {
+        steps {
+            ["conventional-commit"] = Builtins.check_conventional_commit
+            ["title-case"] {
+                depends = List("conventional-commit")
+                check = new Command {
+                    argv = script + List("commit-title", "--", "{{commit_msg_file}}")
+                }
+            }
+        }
+    }
+}

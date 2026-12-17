@@ -1,0 +1,110 @@
+lockfile_version: '4'
+apm_version: 0.42.0
+manifest_targets:
+- antigravity
+- codex
+- copilot
+dependencies:
+- repo_url: _local/protect-inputs
+  name: protect-inputs
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .github/hooks/protect-inputs-originals.json
+  deployed_file_hashes:
+    .github/hooks/protect-inputs-originals.json: sha256:fc0adbdf00982f68932fd3bf6ec5def8afb40397e17d2ddc9f8fbf0022bfa828
+  source: local
+  local_path: ./protect-inputs/src/protect-inputs
+  content_hash: sha256:63967b746475f06293c9b9cb9bb87c61b83e970c447208afae37a255f2781539
+- repo_url: _local/review-adr
+  name: review-adr
+  version: 0.1.0
+  package_type: hybrid
+  deployed_files:
+  - .agents/skills/review-adr
+  - .agents/skills/review-adr/SKILL.md
+  - .agents/skills/review-adr/apm.yml
+  deployed_file_hashes:
+    .agents/skills/review-adr/SKILL.md: sha256:4366ce7045870208e4257e00fede4aa6303a0f6ae866f16dc78b20f0f5bcf6b4
+    .agents/skills/review-adr/apm.yml: sha256:4a7e0ce41006bee668ca1efd79525b1f41f8a5bd0ce3bd68f5fe6d8afd5fff20
+  source: local
+  local_path: ./review-adr/src/review-adr
+  content_hash: sha256:a8b2ca3b5e9a1891dedc2caf0bba59835d14f8263856a604046a90eb1841e678
+- repo_url: _local/review-docs
+  name: review-docs
+  version: 0.1.0
+  package_type: hybrid
+  deployed_files:
+  - .agents/skills/review-docs
+  - .agents/skills/review-docs/SKILL.md
+  - .agents/skills/review-docs/apm.yml
+  deployed_file_hashes:
+    .agents/skills/review-docs/SKILL.md: sha256:9e9b17a5073ae4b2e81fd0288be36dc7b49d35d45abd8b2e684941a860021521
+    .agents/skills/review-docs/apm.yml: sha256:d2815592b8c9a7ff3526506c18b168b5533052f735b27c36cd63b436cc0caba0
+  source: local
+  local_path: ./review-docs/src/review-docs
+  content_hash: sha256:9433f0fcd468bf87c8f81a49e11c50a86818b9bc031fcea7c3e5aaa80c7de7d0
+deployments:
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-adr
+  runtime: null
+  scope: project
+  owners:
+  - ./review-adr/src/review-adr
+  active_owner: ./review-adr/src/review-adr
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-adr/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./review-adr/src/review-adr
+  active_owner: ./review-adr/src/review-adr
+  content_hash: sha256:4366ce7045870208e4257e00fede4aa6303a0f6ae866f16dc78b20f0f5bcf6b4
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-adr/apm.yml
+  runtime: null
+  scope: project
+  owners:
+  - ./review-adr/src/review-adr
+  active_owner: ./review-adr/src/review-adr
+  content_hash: sha256:4a7e0ce41006bee668ca1efd79525b1f41f8a5bd0ce3bd68f5fe6d8afd5fff20
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-docs
+  runtime: null
+  scope: project
+  owners:
+  - ./review-docs/src/review-docs
+  active_owner: ./review-docs/src/review-docs
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-docs/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./review-docs/src/review-docs
+  active_owner: ./review-docs/src/review-docs
+  content_hash: sha256:9e9b17a5073ae4b2e81fd0288be36dc7b49d35d45abd8b2e684941a860021521
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-docs/apm.yml
+  runtime: null
+  scope: project
+  owners:
+  - ./review-docs/src/review-docs
+  active_owner: ./review-docs/src/review-docs
+  content_hash: sha256:d2815592b8c9a7ff3526506c18b168b5533052f735b27c36cd63b436cc0caba0
+- kind: project-relative
+  target: copilot
+  value: .github/hooks/protect-inputs-originals.json
+  runtime: null
+  scope: project
+  owners:
+  - ./protect-inputs/src/protect-inputs
+  active_owner: ./protect-inputs/src/protect-inputs
+  content_hash: sha256:fc0adbdf00982f68932fd3bf6ec5def8afb40397e17d2ddc9f8fbf0022bfa828

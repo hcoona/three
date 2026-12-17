@@ -1,0 +1,27 @@
+# Engineering CLI tests
+
+From the repository root, use the [local tools](../../README.md#local-checks)
+and a fresh directory outside the checkout in place of `../eng-tests`.
+The [test project](Eng.Tests/Eng.Tests.csproj) builds the CLI through its
+project reference. Run the resulting MSTest executable with the selected SDK.
+
+```sh
+mise exec -- dotnet build eng/tests/Eng.Tests/Eng.Tests.csproj -c Release -p:RestoreLockedMode=true --artifacts-path ../eng-tests
+mise exec -- dotnet ../eng-tests/bin/Eng.Tests/release/Eng.Tests.dll --results-directory ../eng-tests/results
+mise exec -- uv run --locked pytest eng/tests
+```
+
+| [Acceptance area](../docs/06-acceptance/first-version.md) | Automated evidence |
+| --- | --- |
+| ENG-001 and ENG-002 | [ProtocolTests](Eng.Tests/ProtocolTests.cs) checks the [command matrix](../verification/CheckProtocol.tla) and [local cases](../verification/CheckLocal.tla). It uses an authored skill beside a deployed manifest. Independent use of an ordinary copy is modeled only. |
+| Ownership and inspection | [BoundaryTests](Eng.Tests/BoundaryTests.cs) covers nested scopes, same-name group and member projects, suites and guidance. [ReaderTests](Eng.Tests/ReaderTests.cs) exercises invalid exports, declarations and configuration. |
+| Checkout inventory | [InventoryTests](Eng.Tests/InventoryTests.cs) covers the [inventory matrix](../verification/CheckInventory.tla), distinguishing path resolution failures from unreadable file contents. |
+| Repository use | [Checkout checks](../../verification/catalog/README.md#checking-the-current-repository) exercise the real catalog and context example, partial staging and a fresh clone. |
+| Command completion | [CompletionTests](Eng.Tests/CompletionTests.cs) controls the order of stream completion and evaluator exit. [Direct CLI tests](test_eng_cli.py) run Git and Pkl in temporary worktrees, including index changes, links and incomplete scans. |
+| ENG-003 and ENG-004 | [Delivery tests](test_eng_delivery.py) compare [two installations](../verification/README.md#execution-probe) and exercise checkout selection. |
+
+The tests select known builds. They do not identify arbitrary MSBuild
+inputs or establish CI provenance. The link and permission tests require
+POSIX filesystem behavior. Check [Windows junctions](../docs/06-acceptance/first-version.md#path-boundaries)
+separately when changing path traversal. See the [model checks](../verification/README.md)
+for the assumptions and counterexamples behind these cases.

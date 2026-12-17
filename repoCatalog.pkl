@@ -1,0 +1,21 @@
+amends "verification/catalog/Catalog.pkl"
+
+components {
+    ["eng"] {
+        primaryProject = "src/eng.csproj"
+        additionalProjects { "tests/Eng.Tests/Eng.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
+    ["protect-inputs"] {
+        primaryProject = "src/protect-inputs/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["review-adr"] {
+        primaryProject = "src/review-adr/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["review-docs"] {
+        primaryProject = "src/review-docs/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+}

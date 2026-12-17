@@ -1,0 +1,3 @@
+name: review-docs
+version: 0.1.0
+description: Review repository documentation against current rules, sources and evidence.

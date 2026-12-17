@@ -1,0 +1,3 @@
+name: review-adr
+version: 0.1.0
+description: Review architecture decisions against their sources and downstream effects.

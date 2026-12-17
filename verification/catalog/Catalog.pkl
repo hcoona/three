@@ -1,0 +1,23 @@
+open module Catalog
+
+typealias Audience = "private"|"public"
+typealias Contract = "app"|"lib"|"apm"
+
+typealias RelativePath = String(
+    !isBlank, !contains(":"), !contains("\\"),
+    split("/").every((part) -> !part.isEmpty && part != "." && part != "..")
+)
+
+class Component {
+    primaryProject: RelativePath(!startsWith("tests/"))
+    additionalProjects: Listing<RelativePath>(isDistinct, !contains(primaryProject))
+    contracts: Mapping<Contract, Audience>
+}
+
+class Group {
+    components: Mapping<RelativePath, Component>
+    projects: Listing<RelativePath(startsWith("tests/"))>(isDistinct)
+}
+
+components: Mapping<RelativePath, Component>
+groups: Mapping<RelativePath, Group>

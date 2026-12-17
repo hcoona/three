@@ -1,0 +1,3 @@
+name: protect-inputs
+version: 0.1.0
+description: Run this workspace's original input check before an agent writes.
