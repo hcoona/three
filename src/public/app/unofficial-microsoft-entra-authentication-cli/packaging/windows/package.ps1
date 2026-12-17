@@ -82,16 +82,24 @@ try {
         'MSBuildProjectExtensionsPath', 'NativeOutputPath', 'NativeIntermediateOutputPath',
         'NativeBinary', 'PublishDir', 'CustomBeforeMicrosoftCommonProps',
         'CustomAfterMicrosoftCommonProps', 'CustomBeforeMicrosoftCommonTargets',
-        'CustomAfterMicrosoftCommonTargets', 'DirectoryBuildPropsPath', 'DirectoryBuildTargetsPath')
+        'CustomAfterMicrosoftCommonTargets', 'DirectoryBuildPropsPath', 'DirectoryBuildTargetsPath',
+        'CustomBeforeDirectoryBuildProps', 'CustomAfterDirectoryBuildProps',
+        'CustomBeforeDirectoryBuildTargets', 'CustomAfterDirectoryBuildTargets')
     foreach ($name in $outputOverrides) {
         if ([Environment]::GetEnvironmentVariable($name)) { Fail "ambient output override: $name" }
     }
+    $buildProperties = @($configurationProperty,
+        '-p:ImportUserLocationsByWildcardBeforeMicrosoftCommonProps=false',
+        '-p:ImportUserLocationsByWildcardAfterMicrosoftCommonProps=false',
+        '-p:ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets=false',
+        '-p:ImportUserLocationsByWildcardAfterMicrosoftCommonTargets=false')
+
     # Confirm evaluated paths are within the initially empty project-owned roots.
     # The package-imported Native AOT properties are available only after restore.
-    function Assert-OutputLayout([string] $Part, [string[]] $Names) {
+    function Assert-OutputLayout([string] $Part, [string[]] $Names, [string[]] $Properties) {
         $directory = Join-Path $ProjectRoot $Part
         $projectFile = Join-Path $directory "Hcoona.EntraAuthUnofficial.$Part.csproj"
-        $pathsJson = dotnet msbuild $projectFile $configurationProperty -nologo "-getProperty:$($Names -join ',')"
+        $pathsJson = dotnet msbuild $projectFile @Properties -nologo "-getProperty:$($Names -join ',')"
         $paths = ($pathsJson -join "`n" | ConvertFrom-Json).Properties
         foreach ($name in $Names) {
             $value = $paths.$name
@@ -105,14 +113,14 @@ try {
         }
     }
     $managedPaths = @('OutputPath', 'IntermediateOutputPath', 'MSBuildProjectExtensionsPath')
-    foreach ($part in @('Cli', 'Core', 'Windows')) { Assert-OutputLayout $part $managedPaths }
-    $restore = @('restore', $Project, $configurationProperty, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
+    foreach ($part in @('Cli', 'Core', 'Windows')) {
+        Assert-OutputLayout -Part $part -Names $managedPaths -Properties $buildProperties
+    }
+    $restore = @('restore', $Project, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
     if ($DisableNuGetAudit) { $restore += '-p:NuGetAudit=false' }
-    dotnet @restore
-    foreach ($part in @('Cli', 'Core', 'Windows')) { Assert-OutputLayout $part $managedPaths }
-    Assert-OutputLayout 'Cli' @('NativeOutputPath', 'NativeIntermediateOutputPath')
+    dotnet @restore @buildProperties
 
-    $versionJson = dotnet msbuild $Project $configurationProperty -nologo -target:GetBuildVersion `
+    $versionJson = dotnet msbuild $Project @buildProperties -nologo -target:GetBuildVersion `
         -getProperty:NuGetPackageVersion -getProperty:GitCommitId -getProperty:PublicRelease `
         -getProperty:AssemblyInformationalVersion -getProperty:AssemblyFileVersion
     $build = ($versionJson -join "`n" | ConvertFrom-Json).Properties
@@ -190,9 +198,15 @@ try {
             $savedNativeEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
             [Environment]::SetEnvironmentVariable($name, $nativeEnvironment[$name])
         }
-        dotnet publish $Project -c $configuration --no-restore -o $publish --disable-build-servers `
-            --verbosity normal `
-            -p:IlcUseEnvironmentalTools=true "-p:CppCompiler=$compiler" "-p:CppLinker=$linker"
+        $publishProperties = $buildProperties + @("-p:PublishDir=$publish", '-p:_IsPublishing=true',
+            '-p:UseSharedCompilation=false', '-p:IlcUseEnvironmentalTools=true',
+            "-p:CppCompiler=$compiler", "-p:CppLinker=$linker")
+        foreach ($part in @('Cli', 'Core', 'Windows')) {
+            Assert-OutputLayout -Part $part -Names $managedPaths -Properties $publishProperties
+        }
+        Assert-OutputLayout -Part 'Cli' -Names @('NativeOutputPath', 'NativeIntermediateOutputPath') `
+            -Properties $publishProperties
+        dotnet msbuild $Project @publishProperties -nologo -nodeReuse:false -target:Publish -verbosity:normal
     }
     finally {
         foreach ($name in $savedNativeEnvironment.Keys) {

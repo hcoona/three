@@ -153,14 +153,31 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             await File.WriteAllTextAsync(marker, "pre-existing output", token);
             string packager = Path.Combine(checkout, unit.ProductDirectory,
                 "packaging", "windows", "package.ps1");
-            NativeCommandResult refused = await NativeProcess.ExecuteAsync(new("pwsh", checkout,
-                ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", packager,
-                    "-AllowNonPublicRelease"], 60,
-                new Dictionary<string, string?> { ["ArtifactsPath"] = redirected }), token);
-            Assert.IsFalse(refused.Succeeded);
-            Assert.Contains("ambient output override: ArtifactsPath", refused.Stderr);
+            string publishHook = Path.Combine(root, "publish-layout.targets");
+            await File.WriteAllTextAsync(publishHook, """
+                <Project>
+                  <PropertyGroup Condition="'$(IlcUseEnvironmentalTools)' == 'true'">
+                    <NativeOutputPath>$(MSBuildThisFileDirectory)redirected\</NativeOutputPath>
+                  </PropertyGroup>
+                </Project>
+                """, token);
+            await RefuseOverride("ArtifactsPath", redirected);
+            await RefuseOverride("CustomAfterDirectoryBuildTargets", publishHook);
             Assert.AreEqual("pre-existing output", await File.ReadAllTextAsync(marker, token));
             CollectionAssert.AreEqual(new[] { marker }, Directory.GetFiles(redirected));
+            Assert.IsEmpty(Directory.GetDirectories(redirected));
+            Assert.IsFalse(Directory.Exists(Path.Combine(checkout, unit.ProductDirectory,
+                "Cli", "obj")));
+
+            async Task RefuseOverride(string name, string value)
+            {
+                NativeCommandResult refused = await NativeProcess.ExecuteAsync(new("pwsh",
+                    checkout, ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", packager,
+                        "-AllowNonPublicRelease"], 60,
+                    new Dictionary<string, string?> { [name] = value }), token);
+                Assert.IsFalse(refused.Succeeded);
+                Assert.Contains("ambient output override: " + name, refused.Stderr);
+            }
 
             var subject = new ReleaseSubject(revision, "refs/heads/main", unit.Id,
                 unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, true);
