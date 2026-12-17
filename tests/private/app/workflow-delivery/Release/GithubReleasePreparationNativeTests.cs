@@ -128,7 +128,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
     [TestMethod]
     [TestCategory("GithubReleaseNativePreparation")]
     [Timeout(4200000, CooperativeCancellation = true)]
-    public async Task NativeEntraAuthOfficialDryRunRetainsQualifiedOriginal()
+    public async Task NativeEntraAuthOfficialPreparationRetainsQualifiedOriginal()
     {
         CancellationToken token = context.CancellationToken;
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
@@ -179,8 +179,9 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 Assert.Contains("ambient output override: " + name, refused.Stderr);
             }
 
+            // Exercise live-mode preparation without invoking a publisher.
             var subject = new ReleaseSubject(revision, "refs/heads/main", unit.Id,
-                unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, true);
+                unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, false);
             ReleasePreparationResult result = await GithubReleasePreparation.PrepareAsync(
                 new(subject, checkout, scratch), token);
             await File.WriteAllTextAsync(Path.Combine(evidence, "preparation.json"),
@@ -228,14 +229,10 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             Assert.AreEqual("1.0.0", result.Native["version"]);
             Assert.AreEqual("release/entra-auth-unofficial/v1.0.0", result.Native["tag"]);
 
-            // Evaluate receipt admission only; this test never calls a publisher.
             PreparedRelease qualified = result.Prepared;
-            var live = qualified.Subject with { DryRun = false };
-            ReleaseAdapters.GithubRelease.ValidatePreparation(result with
-            {
-                Prepared = qualified with { Subject = live },
-            });
-            var wrongRef = live with { SelectedRef = "refs/heads/development" };
+            Assert.AreEqual(subject, qualified.Subject);
+            Assert.IsFalse(qualified.Subject.DryRun);
+            var wrongRef = subject with { SelectedRef = "refs/heads/development" };
             Assert.ThrowsExactly<InvalidDataException>(() =>
                 ReleaseAdapters.GithubRelease.ValidatePreparation(result with
                 {
@@ -263,6 +260,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             {
                 Revision = nonPublicRevision,
                 SelectedRef = "refs/heads/development",
+                DryRun = true,
             };
             ReleasePreparationResult nonPublic = await GithubReleasePreparation.PrepareAsync(
                 new(nonPublicSubject, nonPublicCheckout, nonPublicScratch), token);

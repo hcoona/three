@@ -607,12 +607,19 @@ readiness. The following [release gates](#release-gates) remain open: the primar
 gate for a release, real broker failure and concurrency evidence, external Profile
 consent/audit/branding acceptance and Profile activation/distribution, minimal
 deployment without development-machine dependencies, independent distribution and
-installation identity under decision 0005 (selected for the portable package except its
-signing identity; the owner selected unsigned distribution for the first 1.0.0
-release under [Issue #2523](https://github.com/hcoona/three/issues/2523)),
-resolution of the native threat-model
-candidates that the [re-review](../security/threat-model.md#candidate-dispositions)
-left `NeedsInvestigation`, and downstream service operations.
+installation identity under decision 0005, unresolved native threat-model
+candidates from the [re-review](../security/threat-model.md#candidate-dispositions),
+and downstream service operations, subject to the scoped dispositions below.
+
+For `1.0.0` only, the owner's unsigned distribution decision under
+[Issue #2523](https://github.com/hcoona/three/issues/2523) removes the historical
+requirement to select a code-signing identity before this release. It accepts
+rather than mitigates the absence of Authenticode publisher verification for this
+package. Retain exact-byte verification and publish the Windows trust limits;
+a blocked launch stops qualification without changing security policy. The dated
+process-spoofing assessment remains historical evidence, not an open signing
+prerequisite for `1.0.0`. No other threat-model or distribution gate is closed by
+that decision.
 
 The [portable package](../designs/windows-ado-authentication.md#portable-package-and-version)
 selects the distribution identities in the
