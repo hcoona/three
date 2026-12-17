@@ -40,6 +40,7 @@ that the reported observations are accurate.
 | --- | --- |
 | Every required result passes, including the expected counterexamples | Automated verification passes. Review and any additional Windows checks retain their own status. |
 | A required test is skipped, cancelled or inconclusive | Report its gap in each case. A successful surrounding process cannot fill it. |
+| Add a member test and a group test without updating pytest configuration | [Identify both missing modules](../../tests/test_ci.py) even if all configured roots pass. Include both suites and check that both gaps close. |
 | Misspell one configured test root while another supplies passing repository and model tests | Report the missing root. Neither suite can compensate. |
 | Filter out every test during discovery | Record the failed selection and preserve the known omitted IDs. |
 | Skip a module during pytest collection or filter out a case during full discovery | Identify the [missing module or case](../../tests/test_ci.py) even when both remaining suites pass. Splitting the discovered cases by marker for execution leaves no gap. |

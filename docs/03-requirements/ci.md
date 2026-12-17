@@ -52,7 +52,9 @@ supplies the candidate revision. Its generated message adds no obligation.
 Distinguish an empty range from incomplete history.
 
 Establish the full, nonempty selection for each required suite before
-using its results. Check both case outcomes and process completion.
+using its results. A new pytest module under a test root must not
+disappear simply because the root was omitted from the runner configuration.
+Check both case outcomes and process completion.
 A successful subset cannot speak for the whole suite. When checking in
 parts, account for each expected case. Duplicates cannot fill omissions.
 

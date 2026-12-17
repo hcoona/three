@@ -207,6 +207,48 @@ def test_missing_test_root_with_two_passing_suites(
     assert verdict.gaps == {"pytest selection testpaths missing"}
 
 
+def test_uncollected_owner_tests(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    root = git_worktree
+    (root / "tests").mkdir()
+    (root / "tests/test_shared.py").write_text(
+        "import pytest\ndef test_shared(): pass\n@pytest.mark.tlc\ndef test_model(): pass\n"
+    )
+    config = root / "pyproject.toml"
+    config.write_text('[tool.pytest]\nmarkers = ["tlc"]\ntestpaths = ["tests"]\n')
+    group = root / "Shop/tests/flows/test_order.py"
+    member = root / "Shop/Reader/tests/reader_test.py"
+    for path in (group, member):
+        path.parent.mkdir(parents=True)
+        path.write_text("def test_read(): pass\n")
+    ci.git(root, "add", "--", group.relative_to(root).as_posix())
+    (root / ".gitignore").write_text("generated/\n")
+    (member.parent / "generated").mkdir()
+    (member.parent / "generated/test_copy.py").touch()
+    (member.parent / "helpers.py").touch()
+
+    verdict = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, verdict)
+    assert not verdict.failures
+    assert verdict.gaps == {
+        "pytest selection Shop/tests/flows/test_order.py",
+        "pytest selection Shop/Reader/tests/reader_test.py",
+    }
+
+    config.write_text(
+        '[tool.pytest]\nmarkers = ["tlc"]\n'
+        'testpaths = ["tests", "Shop/tests", "Shop/Reader/tests"]\n'
+        'norecursedirs = ["generated"]\n'
+    )
+    second = tmp_path / "second"
+    second.mkdir()
+    verdict = ci.Verdict()
+    ci.pytest_suites(root, second, verdict)
+    assert verdict.finish() == 0
+
+
 def test_failed_discovery_keeps_known_gaps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

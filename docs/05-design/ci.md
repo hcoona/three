@@ -52,7 +52,10 @@ check the visible incoming messages even if the head history is truncated.
 Otherwise a missing base ancestor could already contain those commits.
 
 A configured pytest `testpaths` pattern with no collected tests leaves
-a gap even if another root supplies both suites. Keep known missing
+a gap even if another root supplies both suites. Also compare the
+[conventional test files](../../tests/README.md#adding-a-pytest-suite)
+in Git with collected paths. This catches an omitted root or ignored module,
+not individual missing functions inside a collected module. Keep known missing
 cases from a failed discovery but do not use it as a complete selection.
 A failed native build leaves a failure and a gap for the unrun suite.
 Compare each required case and the process exit separately. Report the
