@@ -29,7 +29,7 @@ def copy_catalog_modules(root: Path) -> None:
         shutil.copyfile(ROOT / directory / name, root / directory / name)
 
 
-def copy_working_files(root: Path, destination: Path) -> None:
+def copy_working_files(root: Path, destination: Path, *paths: str) -> None:
     """Keep shared build files, nested sources and local additions together."""
     listing = subprocess.check_output(
         [
@@ -40,7 +40,7 @@ def copy_working_files(root: Path, destination: Path) -> None:
             "--others",
             "--exclude-standard",
             "--",
-            ".",
+            *(paths or (".",)),
             ":(exclude,glob)**/docs/00-human-input/**",
         ],
         cwd=root,

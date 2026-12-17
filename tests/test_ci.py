@@ -1,12 +1,12 @@
 """Exercise CI-001 to CI-003 on local merges and native runner observations."""
 
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from scripts import ci
+from tests.worktrees import copy_working_files
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,10 +38,15 @@ def test_merge_messages(git_worktree: Path, tmp_path: Path, format_name: str) ->
     subprocess.run(
         ["git", "init", "-q", f"--object-format={format_name}", root], check=True
     )
-    for file in ("hk.pkl", "pyproject.toml", "uv.lock", ".gitignore"):
-        shutil.copyfile(ROOT / file, root / file)
-    shutil.copytree(
-        ROOT / "scripts", root / "scripts", ignore=shutil.ignore_patterns("__pycache__")
+    # Even --no-dev checks the locked workspace, including member metadata.
+    copy_working_files(
+        ROOT,
+        root,
+        "hk.pkl",
+        ":(glob)**/pyproject.toml",
+        "uv.lock",
+        ".gitignore",
+        "scripts",
     )
     ci.git(root, "add", ".")
     tree = ci.git(root, "write-tree").decode().strip()
