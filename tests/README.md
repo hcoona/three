@@ -57,3 +57,9 @@ Each selected project must produce one runnable Microsoft.Testing.Platform
 assembly with JSON discovery and TRX reporting. Unsupported runners or
 missing reports leave a gap. The command executes build logic and tests;
 [eng catalog verification](../eng/docs/README.md) does neither.
+
+NuGet can generate a lockfile without a final newline. If the file check
+flags one, normalize only that generated file with
+`mise exec -- hk util end-of-file-fixer --fix path/to/packages.lock.json`.
+Review the change and rerun the locked build. Don't regenerate the dependency
+graph to fix a text-format diagnostic.

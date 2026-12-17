@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net462;net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>IO.Github.Hcoona.Collections</RootNamespace>
+
+    <Nullable Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net462'">enable</Nullable>
+
+    <PackageId>IO.Github.Hcoona.Collections.CircularList</PackageId>
+    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <PackageDescription>A fixed-capacity generic circular buffer (ring buffer) for .NET that overwrites the oldest element on overflow, with O(1) Add/indexer access, zero-allocation GetSegments()/CopyTo(Span&lt;T&gt;), and AsSpan() support.</PackageDescription>
+    <PackageTags>collections circular list buffer queue performance</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' OR '$(TargetFramework)' == 'net462'">
+    <PackageReference Include="System.Memory" />
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

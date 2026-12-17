@@ -1,0 +1,11 @@
+<Project>
+  <!-- Preserve consumer floors separately from the versions used by tests. -->
+  <ItemGroup Condition="'$(_InTests)' != 'true'">
+    <PackageVersion Include="System.Memory" Version="[4.6.3,)" />
+    <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="[6.1.2,)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_InTests)' == 'true'">
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
+    <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
+  </ItemGroup>
+</Project>

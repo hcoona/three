@@ -2,5 +2,13 @@
     "sdk": {
         "version": "11.0.101",
         "rollForward": "disable"
+    },
+    "test": {
+        "runner": "Microsoft.Testing.Platform"
+    },
+    "msbuild-sdks": {
+        "DotNet.ReproducibleBuilds.Isolated": "2.0.5",
+        "Microsoft.Build.CopyOnWrite": "1.1.1",
+        "MSTest.Sdk": "4.5.3"
     }
 }

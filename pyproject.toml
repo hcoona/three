@@ -20,10 +20,11 @@ dev = [
     "pyrefly>=1,<2",
     "pytest>=9,<10",
     "ruff>=0.17,<0.18",
+    "z3-solver>=5,<6",
 ]
 
 [tool.ruff]
-include = ["html-sm-processor/**/*.py", "scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
+include = ["libraries/**/*.py", "html-sm-processor/**/*.py", "scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
@@ -31,12 +32,12 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 [tool.pyrefly]
 search-path = [".", "html-sm-processor/src"]
 disable-search-path-heuristics = true
-project-includes = ["html-sm-processor/**/*.py", "scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
+project-includes = ["libraries/**/*.py", "html-sm-processor/**/*.py", "scripts/**/*.py", "tests/**/*.py", "eng/tests/**/*.py", "review-adr/tests/**/*.py"]
 
 [tool.pytest]
 pythonpath = ["."]
 tmp_path_retention_policy = "failed"
-testpaths = ["tests", "eng/tests", "review-adr/tests", "html-sm-processor/tests"]
+testpaths = ["tests", "eng/tests", "review-adr/tests", "html-sm-processor/tests", "libraries/CircularList/tests"]
 addopts = ["-p", "tests.worktrees", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 markers = [
     "apm: exercise APM installation in temporary Git repositories",

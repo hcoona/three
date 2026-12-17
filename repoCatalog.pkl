@@ -10,6 +10,11 @@ components {
         additionalProjects { "tests/Eng.Tests/Eng.Tests.csproj" }
         contracts { ["app"] = "private" }
     }
+    ["libraries/CircularList"] {
+        primaryProject = "src/CircularList.csproj"
+        additionalProjects { "tests/CircularList.UnitTest/CircularList.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }
