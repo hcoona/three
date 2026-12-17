@@ -15,6 +15,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 - [Steam Account History to CSV](steam-account-history-to-csv/README.md) — browser extension.
 - [Hexo AsciiDoc renderer](hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
+- [Qidian Novel Downloader](apps/qidian-novel-downloader/README.md) — private .NET application.
 - [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
