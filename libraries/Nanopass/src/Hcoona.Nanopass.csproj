@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PackageId>Hcoona.Nanopass</PackageId>
+    <PackageValidationBaselineVersion>0.1.0</PackageValidationBaselineVersion>
+    <AssemblyName>Hcoona.Nanopass</AssemblyName>
+    <RootNamespace>Hcoona.Nanopass</RootNamespace>
+    <PackageDescription>Strongly typed Nanopass compiler framework for C# 15 and .NET 11 with incremental grammar definitions, automatic pass synthesis, catamorphisms, S-expression tooling, and Roslyn diagnostics and code fixes.</PackageDescription>
+    <PackageTags>compiler nanopass ir ast csharp15 union source-generator roslyn</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' != ''">
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackNanopassGenerator</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="\" />
+    <None Include="../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <Target Name="PackNanopassGenerator" DependsOnTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <_Generator Include="@(Analyzer)"
+                  Condition="'%(Analyzer.ReferenceSourceTarget)' == 'ProjectReference' And '%(Analyzer.Filename)' == 'Hcoona.Nanopass.Generators'" />
+      <TfmSpecificPackageFile Include="@(_Generator)" PackagePath="analyzers/dotnet/cs/" />
+    </ItemGroup>
+    <Error Condition="'@(_Generator->Count())' != '1'" Text="Expected exactly one resolved Nanopass generator." />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="../generators/Hcoona.Nanopass.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

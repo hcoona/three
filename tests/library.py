@@ -15,7 +15,7 @@ def check_package(
     package_id: str,
     frameworks: tuple[str, ...] = FRAMEWORKS,
     extra_dlls: tuple[str, ...] = (),
-) -> None:
+) -> Path:
     """Run SDK package validation against the project's compatibility baseline."""
     output = tmp_path / "feed"
     subprocess.run(
@@ -49,3 +49,4 @@ def check_package(
             "LICENSES/LGPL-3.0-linking-exception.txt",
         ):
             assert package.read(path) == (ROOT / path).read_bytes()
+    return artifact

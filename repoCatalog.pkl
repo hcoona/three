@@ -33,6 +33,14 @@ components {
         }
         contracts { ["lib"] = "public" }
     }
+    ["libraries/Nanopass"] {
+        primaryProject = "src/Hcoona.Nanopass.csproj"
+        additionalProjects {
+            "generators/Hcoona.Nanopass.Generators.csproj"
+            "tests/Nanopass.Tests/Hcoona.Nanopass.Tests.csproj"
+        }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }
