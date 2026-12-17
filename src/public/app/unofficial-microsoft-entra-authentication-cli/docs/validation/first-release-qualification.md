@@ -58,9 +58,10 @@ This protocol does not authorize replacing a published asset.
   roles are not available, stop rather than choosing a substitute.
 - **Package consumer:** use the same designated Windows host for fresh
   extraction and per-user WinGet installation. Use a non-elevated user and a
-  preconfigured WinGet client. If local manifests are blocked by host policy,
-  stop; do not change OS or WinGet policy. Do not claim clean-machine deployment,
-  first-use account behavior, WSL, or ARM64 from this run.
+  preconfigured WinGet client. Stop on managed restrictions. The only allowed
+  configuration change is the [attended local manifest window](#attended-local-manifest-window)
+  for this package. Do not claim clean-machine deployment, first-use account
+  behavior, WSL, or ARM64 from this run.
 - **Network:** explicit bundled Profile, `--tenant common` as the caller's
   selector, and Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`.
   This Profile uses the public `https://login.microsoftonline.com/organizations`
@@ -132,6 +133,67 @@ package install directory. Compare the EXE and adjacent DLL and Profile hashes
 with the matching files in the bound ZIP. Stop if resolution, directory ownership
 or any hash is uncertain. Uninstall only the package identified by that cycle;
 do not manually delete a conflicting PATH entry or any other installation.
+
+### Attended local manifest window
+
+The owner permits one temporary administrator setting change on the designated
+host under [Wave #2541](https://github.com/hcoona/three/pull/2541). This is a
+machine-wide window for one non-elevated local installation only, not an
+exception for the community cycle. For the documented setting see
+[WinGet local manifest installation](https://learn.microsoft.com/windows/package-manager/winget/install#local-install).
+Do not change Group Policy, source configuration, installation trust settings,
+or hash or malware checks. If policy blocks a step, stop; do not override it.
+
+Before any change, bind the reviewed protocol revision, run `50127191025`,
+attempt 1, its public application ZIP and the validated local manifest file
+hashes as specified above. Recover the cumulative ledger for both archives:
+one fresh extraction, one interactive-capable and two silent-only requests
+were consumed on the original, and no installation cycle was consumed by
+manifest validation alone. Check for any subsequent starts before proceeding.
+No retry or new manifest resets those charges. Confirm that there has been no
+prior setting window, no prior installation or command conflict, and no other
+installer or settings writer is active. Use the existing user session and an
+attending administrator. The owner must confirm readiness before elevation.
+
+1. Run `winget settings export` locally, checking the administrator settings in
+   memory without retaining other values or paths. Require `LocalManifestFiles`,
+   `InstallerHashOverride` and `LocalArchiveMalwareScanOverride` to be Boolean
+   false. Verify the administrator and non-elevated client see the same initial
+   state. Stop on unreliable readback, management restrictions or uncertainty.
+2. Prepare the ordinary user's bound install command and the administrator's
+   independent restoration path before enabling. Record the window start in
+   the local ledger before the first enable attempt. Charge failed, interrupted
+   and partial starts. The administrator runs only the installed WinGet client's
+   settings operations, never a package, manifest or broker command as admin.
+   Use `winget settings --enable LocalManifestFiles` once. Verify that only this
+   setting changed to true before the user launches WinGet.
+3. Charge the local installation cycle before the launch. Use the verified
+   local manifest directory with `winget install --manifest`, `--scope user`,
+   `--architecture x64`, and `--disable-interactivity`. Do not use `--force`
+   or any trust override. No other local manifest operation may run during the
+   window. Bound the window to five minutes from the enable attempt; reserve
+   time for restoration. End the install attempt by three minutes from the
+   enable attempt or earlier on interruption. Cancel only owned work, verify termination within 15 seconds,
+   and do not alter an installation whose ownership is uncertain.
+4. On return, timeout, interruption, or failure, immediately run
+   `winget settings --disable LocalManifestFiles` under the administrator,
+   independently of whether the install succeeded. Use a bounded `finally`
+   path and an attended fallback: if the controller exits unexpectedly, the
+   administrator must check and restore the setting directly, including after
+   any host interruption. Use at most 15 seconds per settings operation and
+   stop all qualification if restoration or readback cannot be confirmed.
+   Do not re-enable. Verify both contexts read `LocalManifestFiles=false` and
+   the remaining administrator settings match the original snapshot. Never
+   repair an unrelated change. Report any uncertain restoration to the owner
+   immediately; do not proceed to a launch or submission.
+5. Only after verified restoration, follow the installed-byte, silent-only and
+   package-specific removal checks above. Bind the installed caller and
+   validator to this release and its remaining ledger, not the zero-start
+   caller used on the original ZIP. Record only sanitized setting transitions,
+   start and end times, exit categories, owned cleanup and digest checks in
+   the evidence for [#2523](https://github.com/hcoona/three/issues/2523).
+   If the installation failed, reconcile the actual installed state before
+   any cleanup; an attempted installation spends the one local cycle.
 
 ### Broker observation and validation
 
