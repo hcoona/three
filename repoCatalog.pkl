@@ -20,6 +20,11 @@ components {
         additionalProjects { "tests/PhiFailureDetector.UnitTest/PhiFailureDetector.UnitTest.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["libraries/MicrosoftExtensions.Logging.MSTest"] {
+        primaryProject = "src/MicrosoftExtensions.Logging.MSTest.csproj"
+        additionalProjects { "tests/MicrosoftExtensions.Logging.MSTest.Tests/MicrosoftExtensions.Logging.MSTest.Tests.csproj" }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

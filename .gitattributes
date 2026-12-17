@@ -9,6 +9,7 @@ SKILL.md text eol=lf
 *.props text eol=lf
 *.targets text eol=lf
 *.config text eol=lf
+*.xml text eol=lf
 *.in text eol=auto
 *.json text eol=auto
 *.pkl text eol=lf
