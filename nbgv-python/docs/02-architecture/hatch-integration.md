@@ -1,0 +1,93 @@
+# nbgv-python Hatch Integration Design
+
+This scoped design owns the adapter's configuration, version-projection,
+templating, and diagnostic rationale. Library contributors produce and maintain
+it with adapter changes; implementers and reviewers use it to distinguish NBGV
+metadata from Python packaging values and to interpret existing tests. The
+[overview](overview.md) owns component boundaries and records the original
+design provenance and unresolved API expectations. The [README](../../library/README.md)
+remains the package reader's configuration reference; this record supplies the
+internal rationale and evidence limits that a usage example cannot carry.
+
+## Functional Scope
+
+The original design combines a reusable metadata API, a forwarding console
+script, a Hatch `VersionSourceInterface` plugin, and diagnostics/configuration
+for missing tools in automation. Those concerns remain together through the
+shared runner. The adapter projects NBGV output into a Python package version;
+it does not calculate Git version height or set the repository version itself.
+`NbgvVersionSource.set_version()` raises `NotImplementedError`.
+
+## Module Breakdown
+
+The [component map](overview.md#key-components) identifies the current modules
+corresponding to the original design. `config.py` separates configuration
+parsing from `hatch_plugin.py`; normalization, template construction, and file
+writing remain reusable outside Hatch. This retains the `versioningit`-inspired
+boundary between adapter and core described in the original plan without
+promising compatibility with that package.
+
+## Data Contracts
+
+- [Configuration](../../library/README.md#hatch-integration) remains under
+  `[tool.hatch.version.nbgv]`. The original command override, `SemVer2` default,
+  project-root default, optional epoch, and NBGV/PEP 440 tuple modes are retained.
+  The explicit file hook has a separate global configuration. See
+  [the build lifecycle contract](../05-design/version-3.md#c-hatch-build-lifecycle)
+  for activation, migration and path rules.
+- [GitVersion](overview.md#data-contracts) preserves the CLI metadata view.
+  The plugin obtains both aliases and original names via
+  `as_dict(include_raw=True)`. The selected raw value remains template
+  `version`; `normalized_version` is the packaging projection, including a
+  configured epoch. Hatch's returned `version` is the normalized value.
+  This distinction preserves the documented [2.0.0 compatibility change](../../library/CHANGELOG.md#200---2025-12-18).
+  Generated fields take precedence over metadata aliases. The original NBGV
+  `Version` key remains available for templates that need the .NET value.
+- [projection.py](../../library/src/nbgv_python/projection.py) validates SemVer2-family
+  fields against the [3.0 version contract](../05-design/version-3.md#a-version-projection-contract).
+  It interprets configured phases, verifies the NBGV source facts and assembles
+  a PEP 440 candidate for packaging. Non-public package versions retain the
+  emitted version commit and sort below the corresponding public version.
+  The [B selector contract](../05-design/version-3.md#selecting-a-package-version)
+  defines the consistency checks for other supported fields.
+  [versioning.py](../../library/src/nbgv_python/versioning.py) accepts standalone
+  SemVer2-family strings and explicit PEP 440 strings.
+- [Template fields](../../library/README.md#template-fields) include raw CLI metadata
+  plus `version`, `normalized_version`, and a Python tuple expression.
+  The default tuple uses `VersionMajor`, `VersionMinor`, `BuildNumber`, and
+  `PrereleaseVersionNoLeadingHyphen`; empty and null values are skipped, but a
+  missing field raises an error. PEP 440 mode derives components from the
+  normalized version instead. The [B tuple contract](../05-design/version-3.md#tuple-contracts)
+  defines JSON type fidelity, source prerelease decoding and literal rendering.
+- [File writing](../../library/README.md#writing-version-files) runs from the build
+  hook using the version source's evaluation. Hatchling owns archive selection
+  and metadata, with explicit inclusion of the generated file for standard
+  builds.
+
+## Error Handling Strategy
+
+The [command execution contract](../05-design/version-3.md#failure-boundaries)
+defines directory, launcher and child-process failures. The Hatch source
+reports a plain `RuntimeError` with contextual diagnostics and retains the
+original cause for direct callers.
+
+## Testing Plan and Existing Evidence
+
+The original plan chose temporary Python CLI scripts so wrapper checks need
+not depend on a .NET installation. Existing tests retain that separation:
+
+| Concern                       | Existing evidence and limit                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Command discovery             | [test_command.py](../../tests/test_command.py) exercises string/list token parsing, environment precedence, the .NET fallback, and total lookup failure. It does not establish that every discovered executable can run.                                                                                                                                                                                                                                                                                  |
+| JSON and mapping              | [test_runner.py](../../tests/test_runner.py) parses a successful stub response and checks the absolute project argument; [test_models.py](../../tests/test_models.py) checks aliases including `NuGetPackageVersion` and `SemVer2`, missing keys, and mapping iteration. The old plan's malformed-JSON parsing coverage is not present as a direct runner test.                                                                                                                                           |
+| Adapter configuration         | [test_config.py](../../tests/test_config.py) checks defaults, command/directory parsing, unknown keys, template/write settings, and invalid epochs. [test_hatch_plugin.py](../../tests/test_hatch_plugin.py) directly instantiates the plugin with synthetic runners to exercise field selection, normalization, epoch application, read-only queries, and Hatch-compatible errors. Its invalid-JSON runner raises an already constructed `NbgvJsonError`; that is adapter evidence, not parser evidence. |
+| Version and template behavior | [test_versioning.py](../../tests/test_versioning.py), [test_templating.py](../../tests/test_templating.py), and [test_writer.py](../../tests/test_writer.py) exercise prerelease conversion/rejection, tuple modes, quote/epoch options, boolean and singleton rendering, and template defaults.                                                                                                                                                                                                          |
+| Console forwarding            | [test_cli.py](../../tests/test_cli.py) calls `cli.main()` with stubs and checks exit codes and diagnostic logging. The plan's proposed `CliRunner`-style or `python -m nbgv_python.cli` invocation is not an existing subprocess-entry-point test.                                                                                                                                                                                                                                                        |
+
+These sources support bounded implementation claims, not an end-to-end NBGV,
+Hatch plugin discovery, operating-system support, or publication claim. The
+unimplemented parts of the original testing plan remain unverified.
+[The sample test](../../tests/test_sample.py) checks one committed Git
+recipe with the installed hook and CLI.
+The separate sample owns its usage and limitations and is not the validation
+authority for the library.

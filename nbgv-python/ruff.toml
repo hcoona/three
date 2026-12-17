@@ -1,0 +1,21 @@
+# Keep the package compatible with its declared minimum interpreter.
+target-version = "py312"
+line-length = 80
+
+[lint]
+select = [
+  "A", "ANN", "ARG", "B", "BLE", "C4", "C90", "COM", "D", "DTZ", "E",
+  "EM", "ERA", "EXE", "F", "FA", "FBT", "G", "I", "ICN", "ISC", "N",
+  "PGH", "PIE", "PL", "PT", "PTH", "PYI", "Q", "RET", "RUF", "S", "SIM", "SLF",
+  "T10", "T20", "TCH", "TRY", "UP", "W", "YTT",
+]
+ignore = ["COM812"]
+
+[lint.isort]
+known-first-party = ["tests"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"tests/**" = ["ANN", "S101"]

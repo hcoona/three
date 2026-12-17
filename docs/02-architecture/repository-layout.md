@@ -118,6 +118,26 @@ Nested components [inherit enclosing rules](../01-governance/document-governance
 An invalid child registration leaves its ownership unresolved. Do not assign its
 tests to a parent.
 
+## Bringing in an existing component
+
+1. Pin the source commit, not the name of an open worktree. Find the
+   consumer entry points, licenses, version inputs, dependencies, helpers,
+   tests and model configurations. Run the original selection first.
+2. Move one independently testable change at a time. Register projects
+   with their owner and update the native workspace, package inputs and
+   test selection together. A sample without its own support commitment
+   can be an additional project. Check [Git-derived metadata](../../verification/component-layout.md#git-derived-metadata)
+   before relying on a generated version.
+3. Compare the selected case identities and outcomes, not just the totals.
+   Include each framework and any expected counterexamples. Check the
+   built artifact from a consumer, not just a project reference. Make
+   sure removing a case or breaking a new suite would change the verdict.
+4. Reproduce a suspected defect on the source commit. Track existing
+   defects against that project. For a missed check, stop, add a
+   distinguishing case to the shared checks and retry the same change.
+   Call out any [coverage loss](../01-governance/repository-checks.md#reviewing-changes-to-checks)
+   and keep offline observations separate from live acceptance.
+
 ## Checking the catalog
 
 The [current hook](../01-governance/repository-checks.md#before-a-commit)

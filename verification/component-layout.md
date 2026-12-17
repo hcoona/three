@@ -119,6 +119,22 @@ hides the outer workspace from the demo. Locking fails even though both
 paths are registered. The [archive check](#python) alone cannot detect
 this: its two projects have no dependency on each other.
 
+### Git-derived metadata
+
+A workspace lock check can reuse metadata without exercising the build
+backend. For a Git-derived version, run the actual version command from
+the package directory and inspect the generated wheel against a known
+commit. A fresh repository fixture can test the recipe, but does not
+verify the caller's checkout or release history.
+
+Some tools use an embedded Git reader. For example, [NBGV 3.11.202-beta
+failed with relative worktrees](https://github.com/hcoona/three/issues/2548)
+even though Git itself could read the same commit. If this happens, keep
+the shared repository configuration intact. Retry in a standalone clone
+with the intended history and committed version inputs. Check any resulting
+lockfile with the original workspace's locked command. Report which
+checkout each observation covers.
+
 ## TypeScript and JavaScript
 
 In a pnpm workspace with the same two members, give each package a

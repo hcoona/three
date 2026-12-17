@@ -75,6 +75,14 @@ components {
         additionalProjects { "tests/Hjg.Pngcs.ManualTests/Hjg.Pngcs.ManualTests.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["nbgv-python"] {
+        primaryProject = "library/pyproject.toml"
+        additionalProjects { "samples/nbgv-hatch-demo/pyproject.toml" }
+        contracts {
+            ["lib"] = "public"
+            ["app"] = "public"
+        }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

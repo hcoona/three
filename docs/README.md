@@ -12,6 +12,7 @@
 | Attribute a claim or check its evidence | [Traceability](01-governance/traceability.md), including a [mixed conversation example](01-governance/traceability.md#a-mixed-conversation) |
 | Identify a component or determine which consumer commitments apply | [Component classification](01-governance/component-classification.md) |
 | Review ownership of shared requirements, models and tests | [Groups](03-requirements/groups.md), [acceptance scenarios](06-acceptance/groups.md) and [verification coverage](../verification/README.md) |
+| Migrate an existing component | [Source and acceptance checks](02-architecture/repository-layout.md#bringing-in-an-existing-component) |
 | Register a project with its component or group | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
 | Place code, tests, specifications or documentation | [Architecture](02-architecture/README.md) |
 | Look up a design choice or propose a new one | [Architecture decision records](02-architecture/adr/README.md) |

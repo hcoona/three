@@ -28,5 +28,7 @@ apm_modules/
 /libraries/**/bin/
 /libraries/**/obj/
 /libraries/**/TestResults/
+/nbgv-python/library/dist/
+/nbgv-python/samples/nbgv-hatch-demo/dist/
 /libraries/WebHdfs.Extensions.FileProviders/tests/WebHdfs.Extensions.FileProviders.UnitTest/config.dev.ini
 /libraries/WebHdfs.Extensions.FileProviders/tests/WebHdfs.Extensions.FileProviders.UnitTest/config.ini

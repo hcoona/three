@@ -19,6 +19,7 @@ SKILL.md text eol=lf
 *.tbx text eol=lf
 *.pkl text eol=lf
 *.py text eol=lf
+*.pyi text eol=lf
 *.tla text eol=lf
 *.toml text eol=lf
 *.yaml text eol=lf
