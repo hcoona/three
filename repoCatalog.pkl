@@ -83,6 +83,11 @@ components {
             ["app"] = "public"
         }
     }
+    ["libraries/MicrosoftExtensions.Options.DedupChangeExtensions"] {
+        primaryProject = "src/MicrosoftExtensions.Options.DedupChangeExtensions.csproj"
+        additionalProjects { "tests/OptionsSubscriber/OptionsSubscriber.csproj" }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

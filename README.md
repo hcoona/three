@@ -14,6 +14,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 ## Projects
 
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
+- [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
 - [nbgv-python](nbgv-python/README.md) — Python library, CLI and Hatch sample.
 - [PNGCS](libraries/Hjg.Pngcs/README.md) — public .NET PNG library.
 - [WebHDFS file provider](libraries/WebHdfs.Extensions.FileProviders/README.md) — public .NET library.

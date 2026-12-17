@@ -130,3 +130,7 @@ csharp_style_prefer_top_level_statements = true:silent
 file_header_template = Copyright (c) 2022 Zhang Shuai<zhangshuai.ustc@gmail.com>.\nAll rights reserved.\n\nSPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 # IDE0073 checks the full header against the scoped template.
 dotnet_diagnostic.IDE0073.severity = warning
+
+# The subscriber came from the 2026 harness, not the 2022 library sources.
+[MicrosoftExtensions.Options.DedupChangeExtensions/tests/OptionsSubscriber/*.cs]
+file_header_template = SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
