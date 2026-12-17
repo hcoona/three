@@ -1,6 +1,10 @@
 amends "verification/catalog/Catalog.pkl"
 
 components {
+    ["html-sm-processor"] {
+        primaryProject = "pyproject.toml"
+        contracts { ["app"] = "private" }
+    }
     ["eng"] {
         primaryProject = "src/eng.csproj"
         additionalProjects { "tests/Eng.Tests/Eng.Tests.csproj" }

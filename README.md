@@ -11,6 +11,10 @@ component's own terms. Nothing here publishes a package or replaces a release.
 The template's original notes and discussion remain upstream. Citations in
 the inherited guidance point to that revision, not to new Three requirements.
 
+## Projects
+
+- [HTML for SuperMemo](html-sm-processor/README.md) — private Python application.
+
 ## Overview
 
 Start from human requirements and constraints. Refine them into contracts,
