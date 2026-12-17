@@ -18,6 +18,7 @@ Start with:
 - [Project record index](docs/README.md)
 - [Human contribution workflow](../../../../CONTRIBUTING.md)
 - [Security reporting](docs/project.md#security-reporting)
+- [Privacy notice](docs/privacy.md)
 
 ## Windows Portable Package
 
