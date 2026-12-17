@@ -25,7 +25,12 @@ for when a grant is needed and how it ends.
   on `main`, qualify the exact candidate on owner-designated Windows sessions
   and accounts. Allow ordinary WAM session/cache updates and candidate-only
   install, launch and removal; constrain attempts, time, redaction and cleanup
-  in the protocol. After the applicable release and storefront gates, allow one
+  in the protocol. The owner authorizes one repair of the designated user's
+  Windows PATH: remove only the single verified entry added by this attempt's
+  scratch .NET SDK, following an independently reviewed, accepted procedure.
+  Preserve the type, text and order of all other entries; retain only a
+  sanitized disposition and stop on ambiguity or concurrent change.
+  After the applicable release and storefront gates, allow one
   Official GitHub Release for 1.0.0, then one manual community manifest PR for
   that asset. Release dispatch, environment approval and external submission
   remain separately owner-controlled. The release disposition must not mark
