@@ -9,6 +9,13 @@ authorize a workflow dispatch, or substitute for the
 and [experiment safety policy](../research/experiment-safety.md). Stop if either
 no longer admits a planned effect.
 
+The [1.0.0 release disposition](first-release-disposition.md) records the
+later decision not to repeat host qualification for the README-corrected
+replacement. The executed protocol and its reported observations still apply
+only to the original archive. WinGet checks remain required and must be bound
+to the replacement and its public download before execution. The original
+attempt ledger must not be reset.
+
 ## Bind the candidate before execution
 
 Use the first-release Windows x64 portable Native AOT ZIP produced by the
@@ -23,15 +30,22 @@ record. The bundled `visual-studio-legacy-wam.json` must have SHA-256
 `b7b26fb3bcedeca62087dc3818e858dd9184ca37dbc9eb0abcbd310a839a2c75`.
 Record a digest of the sanitized run manifest and use it in each result.
 
-Qualify the preparation artifact retained by the intended Official run while
-its write job awaits owner approval. Record that pending run and attempt in the
-manifest. Before approving publication, compare the prepared inputs for that
-same run to the qualified inputs. If the selected commit or application ZIP bytes differ, stop;
-do not transfer runtime evidence to the new bytes. A new eligible candidate
-requires a new bound manifest and remaining attempt capacity. Both local-manifest
-and community-source WinGet testing accept only the publicly served GitHub asset
-whose bytes match the qualified application ZIP. This protocol does not authorize
-replacing a published asset.
+For a candidate requiring host qualification, qualify the preparation artifact
+retained by the intended Official run while its write job awaits owner approval.
+Record that run and attempt in the manifest and compare its waiting prepared
+inputs to the qualified inputs before approval. For replacement run
+`50127191025`, attempt 1 only, the applicable approval baseline is instead the
+revision, preparation artifact, and application ZIP digest in the accepted
+[exact replacement disposition](first-release-disposition.md#exact-replacement-subject).
+Before owner approval, compare the waiting run and its retained preparation to
+that baseline, without repeating host qualification. Do not use the canceled
+run's archive or host evidence as the replacement's baseline.
+
+If the selected commit, run, attempt, or application ZIP bytes do not match the
+applicable baseline, stop. A different eligible candidate needs a new binding;
+prior host evidence does not transfer and prior consumption does not reset.
+WinGet use of the public GitHub asset is subject to the digest rules below.
+This protocol does not authorize replacing a published asset.
 
 ## Host and effect bounds
 
@@ -99,9 +113,12 @@ Before each install bind the x64 manifest files to the run manifest by SHA-256,
 including the accepted `winget-pkgs` commit for the community cycle. Check exact
 ID `hcoona.EntraAuthUnofficial`, version `1.0.0`, per-user scope, and the selected
 installer's HTTPS URL against the verified public asset. For both cycles the
-selected installer SHA-256 must equal the qualified application ZIP SHA-256
-recorded before host qualification and the independently downloaded public asset
-SHA-256. For the local cycle use only the bound local manifest files after
+selected installer SHA-256 must equal the independently downloaded public asset
+SHA-256 and the applicable pre-publication baseline: for replacement run
+`50127191025`, attempt 1, use the accepted disposition's replacement application
+ZIP SHA-256; otherwise use the ZIP digest bound before host qualification.
+Keep the installed-file checks, the installed silent request, and the original
+cumulative attempt ledger for the replacement. For the local cycle use only the bound local manifest files after
 `winget validate`.
 For the community cycle confirm the selected entry from source `winget`, then
 request that exact package ID, version, source, architecture and user scope;

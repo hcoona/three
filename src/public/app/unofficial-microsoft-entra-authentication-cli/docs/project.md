@@ -48,11 +48,14 @@ and published on `hcoona/microsoft-authentication-cli` after a release review. T
 monorepo also has historical Buddy prereleases. The 1.0.0 unit is admitted to
 the Official workflow; publication remains gated by the product release
 requirements and the repository owner's approval.
-These prereleases carry no support, production-readiness or compatibility claim, and
-the repository provides no supported v2 release or service-level objective.
-
-A future support claim must identify the exact release, platform, account state, client
-application, mechanism, dependency set, and validation evidence to which it applies.
+These historical prereleases carry no support, production-readiness or
+compatibility claim. Beginning with the published `1.0.0`, the repository owner
+supports the Windows 11 x64 CLI under the existing product contract, including
+Protocol 1 and the explicit opt-in Profile. This is a project commitment, not
+support for the Microsoft-owned registration or a service-level objective.
+The [release disposition](validation/first-release-disposition.md) identifies
+specific tested conditions and other evidence limits independently of that
+commitment.
 
 Current compatibility and migration commitments are defined only in
 [`compatibility-and-migration.md`](product/compatibility-and-migration.md).
