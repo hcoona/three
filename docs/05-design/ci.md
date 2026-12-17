@@ -43,7 +43,7 @@ share a filename.
 | Files | Run the candidate's `hk check --all` once. |
 | Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
 | Repository and models | Collect pytest node IDs before execution. Partition by the `tlc` marker and run both selections. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
-| Native | Use the [locked test build](../../eng/tests/README.md). Match the IDs from `--list-tests json` against `testId` in the [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx). Check this mapping again when changing MSTest. |
+| Native | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. For each selected project use its own MSBuild `TargetPath` and report. Match the IDs from `--list-tests json` against `testId` in the [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx). Check this mapping again when changing MSTest. |
 
 Finish independent checks even after a failure. For example, shallow
 history leaves message coverage open while file checks and tests can run.

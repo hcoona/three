@@ -91,7 +91,8 @@ can use the same layout. In the [nested scenario](../06-acceptance/groups.md#gro
 | [APM](apm-packages.md#source-and-consumer) | Put a skill bundle in `src/<skill-name>/`. | Keep the owner's tests and child components outside the directory locked by consumers. |
 
 When adding a suite, check its selection in CI separately from its
-registration. See [adding a pytest suite](../../tests/README.md#adding-a-pytest-suite).
+registration. See [adding a pytest suite](../../tests/README.md#adding-a-pytest-suite)
+and [native .NET suites](../../tests/README.md#native-net-suites).
 
 For a single suite, run the native test command against its test project
 or directory. A group test can reference several members while keeping

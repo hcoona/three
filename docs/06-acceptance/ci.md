@@ -16,6 +16,7 @@ that the reported observations are accurate.
 | Reorder or repeat the same reports | Preserve the verdict and the identity of each missing check. Count only distinct items actually reported, not missing ones. |
 | Establish that no commits need message checks, then make the history unavailable | Only the known empty set can satisfy message coverage without reports. The file and test checks still apply in both cases. |
 | Truncate just the head history with the full base available, then truncate the base too | Both leave message coverage open. Only the first can establish that visible head-only commits are new. Keep any failures from those messages. |
+| Build [two test projects](../../tests/test_ci.py) with identical assembly names and case IDs, and a helper | Run both suites independently. Fail just one and identify that project and case. Building the helper supplies no additional test results. |
 | Omit the native suite while the packaged CLI tests pass | Report the missing suite even if all reported tests passed. |
 | Run just the ordinary CI model with passing results | The other required TLC cases remain uncovered. Verify against the candidate's full selection. |
 | Select zero tests for a required suite and supply a successful exit | Report the coverage gap. Repeat with a known empty commit range and a full suite to check the distinction. |

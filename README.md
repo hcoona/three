@@ -64,8 +64,9 @@ Run `mise exec -- uv run --locked pytest -m "not tlc"` for the script,
 [catalog and CLI](verification/catalog/README.md#checking-the-current-repository),
 [component layout](verification/component-layout.md) and APM tests.
 Install the [TLC tools](verification/README.md) to include the model checks
-with `mise exec -- uv run --locked pytest`. Run the [native .NET tests](eng/tests/README.md)
-separately. The [PR workflow](.github/workflows/ci.yml) runs the
+with `mise exec -- uv run --locked pytest`. Run the
+[native .NET suites](tests/README.md#native-net-suites) separately with
+`mise exec -- uv run --locked -m scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
 [combined checks](docs/05-design/ci.md) on a Linux merge checkout.
 
 ## Agent setup

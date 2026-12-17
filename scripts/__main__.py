@@ -3,6 +3,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from scripts import adr_index, ci, commit_title, policy, protect_inputs
 
@@ -15,6 +16,7 @@ def main() -> int:
     checks.add_parser("protect-inputs", help="Inspect a pre-tool event from stdin.")
     title = checks.add_parser("commit-title", help="Check APA title case.")
     title.add_argument("message_file", type=Path, help="Git commit message file")
+    checks.add_parser("test-dotnet", help="Build and verify all native .NET suites.")
     run = checks.add_parser("ci", help="Verify a clean pull request merge checkout.")
     run.add_argument("--base", required=True, help="Full target commit ID")
     run.add_argument("--head", required=True, help="Full source commit ID")
@@ -37,6 +39,11 @@ def main() -> int:
                     print(json.dumps(decision))
             case "commit-title":
                 commit_title.check(args.message_file.read_text(encoding="utf-8"))
+            case "test-dotnet":
+                verdict = ci.Verdict()
+                with TemporaryDirectory() as work:
+                    ci.native(root, Path(work), verdict)
+                return verdict.finish()
             case "ci":
                 return ci.check(
                     root, args.base, args.head, args.candidate, args.attempt

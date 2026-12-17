@@ -1,5 +1,6 @@
 """Exercise CI-001 to CI-003 on local merges and native runner observations."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -113,6 +114,49 @@ def test_partial_message_scope(
     # proves that a visible source commit is new.
     expected = [] if truncate_base else [head]
     assert ci.incoming(shallow, base, head) == (expected, False)
+
+
+def test_no_native_suite_is_a_gap(git_worktree: Path, tmp_path: Path) -> None:
+    verdict = ci.Verdict()
+    ci.native(git_worktree, tmp_path, verdict)
+    assert verdict.gaps == {"native eng/tests/Eng.Tests/Eng.Tests.csproj"}
+
+
+def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> None:
+    """Identical assembly names and test IDs must not hide a second suite."""
+    root = git_worktree
+    # Use the real locked test build with small, independent scenario inputs.
+    copy_working_files(
+        ROOT,
+        root,
+        "global.json",
+        "eng/src",
+        "eng/tests/Eng.Tests/*.csproj",
+        "eng/tests/Eng.Tests/packages.lock.json",
+    )
+    second = root / "other group/eng"
+    shutil.copytree(root / "eng", second)
+    for owner, works in ((root / "eng", "true"), (second, "false")):
+        (owner / "tests/Eng.Tests/Case.cs").write_text(
+            "using Microsoft.VisualStudio.TestTools.UnitTesting;\n"
+            "[TestClass] public sealed class Case {\n"
+            f"    [TestMethod] public void Check() => Assert.IsTrue({works});\n"
+            "}\n"
+        )
+    helper = root / "tests/Support"
+    helper.mkdir(parents=True)
+    (helper / "Support.csproj").write_text(
+        '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+        "<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>\n"
+    )
+    verdict = ci.Verdict()
+    ci.native(root, tmp_path / "native", verdict)
+    assert not verdict.gaps
+    assert len(verdict.failures) == 2  # Failed case and process exit.
+    assert all(
+        name.startswith("native other group/eng/tests/Eng.Tests/Eng.Tests.csproj")
+        for name in verdict.failures
+    )
 
 
 def test_build_info_identifies_dependencies_by_relative_path(tmp_path: Path) -> None:

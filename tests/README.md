@@ -28,3 +28,22 @@ modules that contribute at least one collected case. CI reports each missing
 module, including tracked files and non-ignored additions. Put support
 code in differently named files and store fixture templates as data.
 Manual suites and helpers do not need placeholder tests.
+
+## Native .NET suites
+
+Run `mise exec -- uv run --locked -m scripts test-dotnet` at the root
+of a trusted checkout. This is the same native check as in CI. It builds
+each tracked or non-ignored `*.csproj` below a `tests/` directory in
+Release with locked restore, including helpers. Use templates such as
+[Project.csproj.in](fixtures/Project.csproj.in) for fixture data.
+
+MSBuild identifies test projects through `IsTestProject`,
+`IsTestingPlatformApplication` or `UsingMSTestSdk`. Helpers without
+any positive flag are built but not run. The [eng suite](../eng/tests/README.md)
+is required even if other tests pass. Review the project list and test IDs
+when moving or adding a suite; removing a declaration can change the selection.
+
+Each selected project must produce one runnable Microsoft.Testing.Platform
+assembly with JSON discovery and TRX reporting. Unsupported runners or
+missing reports leave a gap. The command executes build logic and tests;
+[eng catalog verification](../eng/docs/README.md) does neither.

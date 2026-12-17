@@ -119,6 +119,16 @@ def messages(root: Path, path: Path, commits: list[str], verdict: Verdict) -> No
             verdict.exit(label, hook.returncode)
 
 
+def report_object(data: bytes, source: str) -> dict:
+    try:
+        value = json.loads(data)
+    except ValueError as error:
+        raise ValueError(f"Invalid {source} JSON: {error}") from error
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a JSON object from {source}.")
+    return value
+
+
 def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     command = [sys.executable, "-m", "pytest", "-p", "tests.ci_pytest", "-q"]
@@ -132,7 +142,7 @@ def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
     verdict.exit("pytest selection", collection.returncode)
     if collection.returncode:
         verdict.gaps.add("pytest selection")
-    discovery = json.loads(selection.read_bytes())
+    discovery = report_object(selection.read_bytes(), "pytest discovery")
     verdict.gaps.update(f"pytest selection {node}" for node in discovery["gaps"])
     if collection.returncode:
         # A failed discovery can identify omissions but not a complete plan.
@@ -175,28 +185,80 @@ def build_info(assembly: Path) -> str:
     return "\n".join(lines)
 
 
+ENG_TESTS = "eng/tests/Eng.Tests/Eng.Tests.csproj"
+
+
 def native(root: Path, work: Path, verdict: Verdict) -> None:
+    # Test roots may also contain helpers. MSBuild decides which outputs
+    # are test applications. Ownership is checked separately by eng.
+    listing = git(
+        root,
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ":(glob,icase)**/tests/**/*.csproj",
+    )
+    projects = {os.fsdecode(p) for p in listing.split(b"\0") if p}
+    if ENG_TESTS not in projects:
+        verdict.gaps.add(f"native {ENG_TESTS}")
+    for index, project in enumerate(sorted(projects)):
+        name = f"native {project}"
+        with verdict.checking(name):
+            directory = work / str(index)
+            directory.mkdir(parents=True)
+            assembly = native_build(root, project, directory)
+            if assembly is not None:
+                native_suite(root, directory, verdict, name, assembly)
+            elif project == ENG_TESTS:
+                verdict.gaps.add(name)
+
+
+def native_build(root: Path, project: str, work: Path) -> Path | None:
+    report = work / "build.json"
     subprocess.run(
         [
             "dotnet",
-            "build",
-            "eng/tests/Eng.Tests/Eng.Tests.csproj",
-            "-c",
-            "Release",
+            "msbuild",
+            root / project,
+            "-restore",
+            "-target:Build",
+            "-p:Configuration=Release",
             "-p:RestoreLockedMode=true",
-            "--artifacts-path",
-            work,
+            f"-p:ArtifactsPath={work}",
+            "-getProperty:TargetPath,IsTestProject,IsTestingPlatformApplication,UsingMSTestSdk",
+            f"-getResultOutputFile:{report}",
         ],
         cwd=root,
         check=True,
     )
-    assembly = work / "bin/Eng.Tests/release/Eng.Tests.dll"
+    props = report_object(report.read_bytes(), "MSBuild").get("Properties")
+    flags = ("IsTestProject", "IsTestingPlatformApplication", "UsingMSTestSdk")
+    if not isinstance(props, dict) or not all(
+        isinstance(props.get(key), str) for key in (*flags, "TargetPath")
+    ):
+        raise ValueError(f"Missing MSBuild properties for {project}.")
+    if not any(props[key].lower() == "true" for key in flags):
+        print(f"Build only: {project}", flush=True)
+        return None
+    assembly = Path(props["TargetPath"]).resolve()
+    if not assembly.is_relative_to(work.resolve()) or not assembly.is_file():
+        raise ValueError(f"No single test executable in this build for {project}.")
+    return assembly
+
+
+def native_suite(
+    root: Path, work: Path, verdict: Verdict, name: str, assembly: Path
+) -> None:
     print(build_info(assembly), flush=True)
     command = ["dotnet", assembly]
-    discovery = json.loads(
-        subprocess.check_output([*command, "--list-tests", "json"], cwd=root)
+    discovery = report_object(
+        subprocess.check_output([*command, "--list-tests", "json"], cwd=root),
+        "test discovery",
     )
-    if not isinstance(discovery, dict) or discovery.get("schemaVersion") != 1:
+    if discovery.get("schemaVersion") != 1:
         raise ValueError("Unsupported MSTest discovery schema.")
     cases = discovery.get("tests")
     if not isinstance(cases, list) or not all(
@@ -217,12 +279,12 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
         ],
         cwd=root,
     )
-    verdict.exit("native", tests.returncode)
+    verdict.exit(name, tests.returncode)
     results = ElementTree.parse(work / "tests.trx").iterfind(
         "./{*}Results/{*}UnitTestResult"
     )
     verdict.coverage(
-        "native",
+        name,
         expected,
         ((case.get("testId", ""), case.get("outcome", "").lower()) for case in results),
     )
