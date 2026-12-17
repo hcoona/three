@@ -209,8 +209,11 @@ development-machine dependencies.
 
 Nerdbank.GitVersioning, a build-only package, computes the version from
 `version.json` and Git history: `1.0.0` in SemVer 2.0 on `main`, the only
-public-release ref, and `1.0.0-g<commit>` on a non-public ref. This is separate
-from the historical `0.1.0-alpha.{height}` sequence. The product uses two forms:
+public-release ref, and `1.0.0-g<commit>` on a non-public ref. That suffix comes
+from the version projection and can remain unchanged when a commit touches only
+files outside the path filters. The `+<commit>` metadata from `GitCommitId`
+still identifies the actual source revision. The older `0.1.0-alpha.{height}`
+sequence remains historical. The product uses two forms:
 
 - the version without build metadata for the archive name, the managed User-Agent
   product token and the `ActivitySource` version;
@@ -251,9 +254,14 @@ live Official publication or close the Profile and release gates. The former
 Buddy prereleases and their tags are historical. See the
 [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
 
-This integration permits controlled local qualification; it does not authorize
-real-account authentication, live dispatch or publication. Test evidence applies
-to the tested source and does not establish deployed behavior.
+This dry-run-only revision qualifies preparation, not the eventual publication
+subject. A follow-up that admits the live channel selects a different revision;
+qualify that revision and its exact prepared ZIP under the accepted
+[first-release protocol](../validation/first-release-qualification.md), without
+carrying over exact-candidate evidence from this revision. Keep the protected
+publication step unapproved until all gates for the bound inputs are met. This
+integration does not authorize real-account authentication, live dispatch or
+publication. Test evidence does not establish deployed behavior.
 
 In the former standalone repository (`hcoona/microsoft-authentication-cli` at
 [`f509276c`](https://github.com/hcoona/microsoft-authentication-cli/blob/f509276cad32c49b5764af906e8374f3f9b182ae/.github/workflows/release.yml)),

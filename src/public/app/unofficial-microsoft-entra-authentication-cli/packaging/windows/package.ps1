@@ -130,8 +130,9 @@ try {
     }
     $version = $build.NuGetPackageVersion
     $commitShort = $build.GitCommitId.Substring(0, 10)
-    $expectedVersion = if ($publicRelease) { '1.0.0' } else { "1.0.0-g$commitShort" }
-    if ($version -cne $expectedVersion) { Fail "unexpected version '$version'; expected '$expectedVersion'." }
+    # The non-public package suffix may identify a path-filtered commit rather than HEAD.
+    $versionPattern = if ($publicRelease) { '\A1\.0\.0\z' } else { '\A1\.0\.0-g[0-9a-f]{10}\z' }
+    if ($version -cnotmatch $versionPattern) { Fail "unexpected version '$version'." }
     $full = "$version+$commitShort"
     Write-Information "Packaging $CommandName $full (public release: $publicRelease)"
 

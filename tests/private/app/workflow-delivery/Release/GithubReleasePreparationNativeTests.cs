@@ -235,6 +235,45 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 new(live, checkout, officialScratch), token);
             Assert.IsNotEmpty(rejected.Errors);
             Assert.IsEmpty(rejected.Prepared.Files);
+
+            // A path-filtered commit can change HEAD without changing the package suffix.
+            string nonPublicCheckout = Path.Combine(root, "n");
+            await Git(source, "clone", "-c", "core.longpaths=true", "--shared", "--no-checkout",
+                "--", source, nonPublicCheckout);
+            await Git(nonPublicCheckout, "checkout", "--detach", revision);
+            string documentation = Path.Combine(unit.ProductDirectory, "docs", "project.md");
+            await File.AppendAllTextAsync(Path.Combine(nonPublicCheckout, documentation),
+                "\n<!-- Synthetic version-projection fixture. -->\n", token);
+            await Git(nonPublicCheckout, "add", "--", documentation);
+            await Git(nonPublicCheckout, "-c", "user.name=Validation",
+                "-c", "user.email=validation@example.invalid", "-c", "commit.gpgSign=false",
+                "commit", "-m", "Change a file outside Entra version filters");
+            string nonPublicRevision = (await Git(nonPublicCheckout, "rev-parse", "HEAD")).Trim();
+            string nonPublicScratch = Directory.CreateDirectory(Path.Combine(root, "ns"))
+                .FullName;
+            var nonPublicSubject = subject with
+            {
+                Revision = nonPublicRevision,
+                SelectedRef = "refs/heads/development",
+            };
+            ReleasePreparationResult nonPublic = await GithubReleasePreparation.PrepareAsync(
+                new(nonPublicSubject, nonPublicCheckout, nonPublicScratch), token);
+            await File.WriteAllTextAsync(Path.Combine(evidence, "nonpublic-preparation.json"),
+                JsonSerializer.Serialize(nonPublic, TransferJson.Default.ReleasePreparationResult),
+                token);
+            Assert.IsEmpty(nonPublic.Errors, JsonSerializer.Serialize(nonPublic.Errors));
+            ReleaseAdapters.GithubRelease.ValidatePreparation(nonPublic);
+            ReleaseEngine.VerifyOriginals(nonPublic.Prepared, nonPublicScratch);
+            Assert.AreEqual("false", nonPublic.Native["public-release"]);
+            Assert.AreEqual(nonPublicRevision, nonPublic.Native["commit"]);
+            string packageVersion = nonPublic.Native["version"];
+            Assert.StartsWith("1.0.0-g", packageVersion);
+            Assert.AreNotEqual("1.0.0-g" + nonPublicRevision[..10], packageVersion);
+            var versionCheck = Assert.ContainsSingle(nonPublic.Commands.Where(command =>
+                command.Check == "portable-consumer" &&
+                command.Command.Arguments is ["--version"]));
+            Assert.AreEqual($"entra-auth-unofficial {packageVersion}+{nonPublicRevision[..10]}",
+                versionCheck.Result.Stdout.TrimEnd('\r', '\n'));
         }
         finally
         {
