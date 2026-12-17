@@ -26,14 +26,15 @@ for when a grant is needed and how it ends.
 - **Permitted effects:** After an independently reviewed protocol is accepted
   on `main`, qualify the exact candidate on owner-designated Windows sessions
   and accounts. Allow ordinary WAM session/cache updates and candidate-only
-  install, launch and removal; constrain attempts, time, redaction and cleanup
-  in the protocol. The owner authorizes one repair of the designated user's
-  Windows PATH: remove only the single verified entry added by this attempt's
-  scratch .NET SDK, following an independently reviewed, accepted procedure.
-  Verify after the write that the target entry is gone and the user PATH value's
-  registry type and every remaining entry's exact text and order are unchanged.
-  Retain only a sanitized disposition and stop on ambiguity or concurrent change.
-  After the applicable release and storefront gates, allow one
+  install, launch and removal; preserve the [protocol's cumulative limits](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/first-release-qualification.md#sequential-execution).
+  The [one PATH repair](https://github.com/hcoona/three/issues/2523#issuecomment-7816617416)
+  is spent. After a separately reviewed protocol amendment is accepted on
+  `main`, the owner permits one attended administrator window on that host
+  for `LocalManifestFiles` only, from verified off to on for one non-elevated
+  local-manifest install of the bound 1.0.0 ZIP. Require immediate restoration
+  to off and verified readback on success, failure or interruption. Stop on
+  ambiguity or managed restrictions. Preserve hash and malware checks and
+  retain sanitized evidence only. After the applicable gates, allow one
   Official GitHub Release for 1.0.0, then one manual community manifest PR for
   that asset. Release dispatch, environment approval and external submission
   remain separately owner-controlled. Bind the replacement to its own revision,
@@ -41,8 +42,8 @@ for when a grant is needed and how it ends.
   native build checks, storefront checks, byte binding,
   or any technical or publication control.
 - **Exclusions and closure:** No implicit Profile, other registrations or
-  targets, account/tenant setup or consent changes, cache clearing, security
-  policy changes, replacement of published bytes, or WinGet automation. Retire
+  targets, account/tenant setup or consent changes, cache clearing, other
+  security policy changes, replacement of published bytes, or WinGet automation. Retire
   after both destinations and the scoped validation evidence are verified and
   recorded, or on owner stop.
 
