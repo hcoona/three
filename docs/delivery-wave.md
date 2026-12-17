@@ -28,9 +28,9 @@ for when a grant is needed and how it ends.
   in the protocol. The owner authorizes one repair of the designated user's
   Windows PATH: remove only the single verified entry added by this attempt's
   scratch .NET SDK, following an independently reviewed, accepted procedure.
-  Preserve the user PATH value's registry type and the exact text and order of
-  every remaining entry. Retain only a sanitized disposition and stop on
-  ambiguity or concurrent change.
+  Verify after the write that the target entry is gone and the user PATH value's
+  registry type and every remaining entry's exact text and order are unchanged.
+  Retain only a sanitized disposition and stop on ambiguity or concurrent change.
   After the applicable release and storefront gates, allow one
   Official GitHub Release for 1.0.0, then one manual community manifest PR for
   that asset. Release dispatch, environment approval and external submission
