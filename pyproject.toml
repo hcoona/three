@@ -32,6 +32,7 @@ dev = [
 
 [tool.ruff]
 include = [
+    "scholarly-publication/**/*.py",
     "hexo-renderer-asciidoc/tests/**/*.py",
     "nbgv-python/**/*.py",
     "nbgv-python/**/*.pyi",

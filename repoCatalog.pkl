@@ -103,6 +103,11 @@ components {
         additionalProjects { "tests/OptionsSubscriber/OptionsSubscriber.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["scholarly-publication"] {
+        primaryProject = "src/scholarly-publication/apm.yml"
+        additionalProjects { "tests/pyproject.toml" }
+        contracts { ["apm"] = "private" }
+    }
     ["steam-account-history-to-csv"] {
         primaryProject = "package.json"
         contracts { ["app"] = "public" }

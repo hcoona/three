@@ -17,6 +17,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 - [Hexo AsciiDoc renderer](hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Qidian Novel Downloader](apps/qidian-novel-downloader/README.md) — private .NET application.
 - [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
+- [Scholarly Publication](scholarly-publication/README.md) — private PDF and print workflow plugin.
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
 - [nbgv-python](nbgv-python/README.md) — Python library, CLI and Hatch sample.
@@ -91,7 +92,8 @@ Run `mise exec -- uv run --locked pytest -m "not tlc"` for the script,
 Install the [TLC tools](verification/README.md) to include the model checks
 with `mise exec -- uv run --locked pytest`. For CI's complete Python
 selection, including [isolated suites](tests/README.md#isolated-python-projects),
-use `mise exec -- uv run --locked -m scripts test-python`. Run the
+use `mise exec -- uv run --locked -m scripts test-python` with a
+[local Chromium browser](scholarly-publication/tests/README.md) available. Run the
 [native .NET suites](tests/README.md#native-net-suites) separately with
 `mise exec -- uv run --locked -m scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
 [combined checks](docs/05-design/ci.md) on a Linux merge checkout.

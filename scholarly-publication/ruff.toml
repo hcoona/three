@@ -1,0 +1,60 @@
+# Preserve the upstream skill and fixture rules on Python 3.12.
+target-version = "py312"
+line-length = 80
+
+[lint]
+select = [
+  "A", "ANN", "ARG", "B", "BLE", "C4", "C90", "COM", "D", "DTZ", "E",
+  "EM", "ERA", "EXE", "F", "FA", "FBT", "G", "I", "ICN", "ISC", "N",
+  "PGH", "PIE", "PL", "PT", "PTH", "PYI", "Q", "RET", "RUF", "S", "SIM", "SLF",
+  "T10", "T20", "TCH", "TRY", "UP", "W", "YTT",
+]
+ignore = ["COM812"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/scripts/**/*.py" = [
+  "S603", # Scripts are subprocess wrappers by design.
+  "S607", # They invoke tools by name that must be on PATH.
+  "T201", # Allow print statements in scripts for simplicity.
+]
+"src/scholarly-publication/skills/**/scripts/*.py" = [
+  "ANN401",  # Contract records intentionally use open JSON value types.
+  "C901",    # CLI contract validators keep related checks together.
+  "D100",    # The skills document the script entry points.
+  "D101",    # Small CLI exception classes are self-explanatory.
+  "D102",    # HTMLParser callbacks follow the standard library protocol.
+  "D103",    # Command helpers are named descriptively.
+  "D107",    # Parser constructors only initialize audit state.
+  "E501",    # Contract messages and selectors are more readable intact.
+  "EM101",   # CLI errors deliberately use direct actionable messages.
+  "EM102",   # CLI errors include the rejected value.
+  "FBT001",  # Internal validation helpers use explicit boolean state.
+  "PLC0415", # Heavy optional runtime dependencies are imported on demand.
+  "PLR0912", # Validators branch across independent contract fields.
+  "PLR0913", # Artifact helpers receive the complete binding context.
+  "PLR0915", # CLI stages keep one auditable transaction boundary.
+  "PLR0917", # Artifact helpers receive the complete binding context.
+  "PLR2004", # Numeric values encode documented format and safety limits.
+  "TRY003",  # Direct validation errors preserve precise failure context.
+]
+"**/evals/files/*.py" = [
+  "D100",    # Synthetic fixtures are described by their eval manifests.
+  "D103",    # Fixture entry points and builders are named descriptively.
+  "PLR2004", # Fixture geometry uses explicit documented dimensions.
+  "RUF001",  # Mixed-script fixtures intentionally contain CJK punctuation.
+]
+"**/tests/*.py" = [
+  "ANN",     # Same test annotations policy as the original suite.
+  "S101",    # pytest assertions.
+  "D100",    # Test modules are scoped by their filenames.
+  "D101",    # Test classes are scoped by descriptive names.
+  "D102",    # Test method names state the behavior under test.
+  "D107",    # Test setup is conventional.
+  "PLR2004", # Synthetic geometry and counts are test expectations.
+  "PT009",   # These unittest cases use unittest intentionally.
+  "PT018",   # Import-loader assertions are intentionally compact.
+  "RUF001",  # Mixed-script fixtures intentionally contain CJK punctuation.
+]

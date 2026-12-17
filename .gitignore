@@ -15,6 +15,9 @@ apm_modules/
 /.agents/skills/review-adr/
 /.agents/skills/review-docs/
 /.agents/skills/enterprise-translation-team/
+/.agents/skills/scholarly-pdf-reconstruction/
+/.agents/skills/scholarly-print-assembly/
+/.agents/skills/scholarly-render-qa/
 /.github/agents/translation-linguist.agent.md
 /.github/agents/translation-negative-reviewer.agent.md
 /.github/agents/translation-positive-reviewer.agent.md

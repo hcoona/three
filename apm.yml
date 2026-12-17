@@ -7,3 +7,4 @@ dependencies:
         - path: ./protect-inputs/src/protect-inputs
         - path: ./review-adr/src/review-adr
         - path: ./review-docs/src/review-docs
+        - path: ./scholarly-publication/src/scholarly-publication
