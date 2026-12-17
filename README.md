@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [PhiFailureDetector](libraries/PhiFailureDetector/README.md) — public .NET library.
 - [CircularList](libraries/CircularList/README.md) — public .NET library.
 - [HTML for SuperMemo](html-sm-processor/README.md) — private Python application.
 

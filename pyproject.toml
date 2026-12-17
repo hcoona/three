@@ -37,7 +37,7 @@ project-includes = ["libraries/**/*.py", "html-sm-processor/**/*.py", "scripts/*
 [tool.pytest]
 pythonpath = ["."]
 tmp_path_retention_policy = "failed"
-testpaths = ["tests", "eng/tests", "review-adr/tests", "html-sm-processor/tests", "libraries/CircularList/tests"]
+testpaths = ["tests", "eng/tests", "review-adr/tests", "html-sm-processor/tests", "libraries/*/tests"]
 addopts = ["-p", "tests.worktrees", "--strict-markers", "--strict-config", "--import-mode=importlib"]
 markers = [
     "apm: exercise APM installation in temporary Git repositories",

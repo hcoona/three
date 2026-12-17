@@ -1,11 +1,14 @@
 <Project>
   <!-- Preserve consumer floors separately from the versions used by tests. -->
   <ItemGroup Condition="'$(_InTests)' != 'true'">
+    <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="[8.0.0,)" />
     <PackageVersion Include="System.Memory" Version="[4.6.3,)" />
     <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="[6.1.2,)" />
+    <PackageVersion Include="System.ValueTuple" Version="[4.4.0,)" />
   </ItemGroup>
   <ItemGroup Condition="'$(_InTests)' == 'true'">
     <PackageVersion Include="CsCheck" Version="5.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
   </ItemGroup>
 </Project>

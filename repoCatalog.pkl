@@ -15,6 +15,11 @@ components {
         additionalProjects { "tests/CircularList.UnitTest/CircularList.UnitTest.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["libraries/PhiFailureDetector"] {
+        primaryProject = "src/PhiFailureDetector.csproj"
+        additionalProjects { "tests/PhiFailureDetector.UnitTest/PhiFailureDetector.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }
