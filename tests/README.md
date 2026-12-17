@@ -47,14 +47,18 @@ each tracked or non-ignored `*.csproj` below a `tests/` directory in
 Release with locked restore, including helpers. Use templates such as
 [Project.csproj.in](fixtures/Project.csproj.in) for fixture data.
 
-MSBuild identifies test projects through `IsTestProject`,
+For each target framework, MSBuild identifies test projects through
+`IsTestProject`,
 `IsTestingPlatformApplication` or `UsingMSTestSdk`. Helpers without
 any positive flag are built but not run. The [eng suite](../eng/tests/README.md)
 is required even if other tests pass. Review the project list and test IDs
 when moving or adding a suite; removing a declaration can change the selection.
 
-Each selected project must produce one runnable Microsoft.Testing.Platform
-assembly with JSON discovery and TRX reporting. Unsupported runners or
+Install the runtimes for **all** selected frameworks. Each target needs
+its own executable and TRX report. The default is Microsoft.Testing.Platform
+with JSON discovery. For xUnit projects referencing `xunit.runner.visualstudio`,
+use VSTest and require one distinct, fully qualified name per test that
+matches its TRX name. Duplicate selections, unsupported runner formats and
 missing reports leave a gap. The command executes build logic and tests;
 [eng catalog verification](../eng/docs/README.md) does neither.
 

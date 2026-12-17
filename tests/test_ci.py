@@ -136,6 +136,14 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
     )
     second = root / "other group/eng"
     shutil.copytree(root / "eng", second)
+    # Even with a single member, TargetFrameworks creates an outer build.
+    # Its empty flags cannot identify the test runner in the inner build.
+    project = second / "tests/Eng.Tests/Eng.Tests.csproj"
+    content = project.read_text().replace("TargetFramework>", "TargetFrameworks>")
+    content = content.replace(
+        "<IsTestProject>", """<IsTestProject Condition="'$(TargetFramework)' != ''">"""
+    )
+    project.write_text(content)
     for owner, works in ((root / "eng", "true"), (second, "false")):
         (owner / "tests/Eng.Tests/Case.cs").write_text(
             "using Microsoft.VisualStudio.TestTools.UnitTesting;\n"
@@ -157,6 +165,31 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
         name.startswith("native other group/eng/tests/Eng.Tests/Eng.Tests.csproj")
         for name in verdict.failures
     )
+
+
+@pytest.mark.parametrize(("xunit", "key"), [(True, "testName"), (False, "testId")])
+def test_native_result_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, xunit: bool, key: str
+) -> None:
+    assembly = tmp_path / "test.dll"
+    assembly.touch()
+    names = ["Cases.First", "Cases.Second"]
+
+    def run(root: Path, work: Path, executable: Path) -> tuple[list[str], int]:
+        # The other TRX field cannot supply a missing identity.
+        other = "testId" if xunit else "testName"
+        (work / "tests.trx").write_text(
+            "<TestRun><Results>"
+            f'<UnitTestResult {key}="Cases.First" {other}="Cases.Second" outcome="Passed"/>'
+            "</Results></TestRun>"
+        )
+        return names, 0
+
+    monkeypatch.setattr(ci, "vstest" if xunit else "mtp", run)
+    verdict = ci.Verdict()
+    ci.native_suite(tmp_path, tmp_path, verdict, "suite [net11.0]", assembly, xunit)
+    assert not verdict.failures
+    assert verdict.gaps == {"suite [net11.0] Cases.Second"}
 
 
 def test_build_info_identifies_dependencies_by_relative_path(tmp_path: Path) -> None:

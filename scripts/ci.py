@@ -209,50 +209,145 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
         with verdict.checking(name):
             directory = work / str(index)
             directory.mkdir(parents=True)
-            assembly = native_build(root, project, directory)
-            if assembly is not None:
-                native_suite(root, directory, verdict, name, assembly)
-            elif project == ENG_TESTS:
-                verdict.gaps.add(name)
+            build = [
+                "dotnet",
+                "msbuild",
+                str(root / project),
+                "-p:Configuration=Release",
+                "-p:RestoreLockedMode=true",
+                f"-p:ArtifactsPath={directory}",
+            ]
+            # The outer build may have none of the test properties.
+            frameworks = restore_frameworks(root, build, directory)
+            for number, framework in enumerate(frameworks):
+                target = f"{name} [{framework}]"
+                with verdict.checking(target):
+                    output = directory / str(number)
+                    output.mkdir()
+                    suite = native_build(root, build, output, framework)
+                    if suite is not None:
+                        native_suite(root, output, verdict, target, *suite)
+                    elif project == ENG_TESTS:
+                        verdict.gaps.add(target)
+                    else:
+                        print(f"Build only: {target}", flush=True)
 
 
-def native_build(root: Path, project: str, work: Path) -> Path | None:
-    report = work / "build.json"
+def restore_frameworks(root: Path, build: list[str], work: Path) -> list[str]:
+    report = work / "restore.json"
     subprocess.run(
         [
-            "dotnet",
-            "msbuild",
-            root / project,
-            "-restore",
-            "-target:Build",
-            "-p:Configuration=Release",
-            "-p:RestoreLockedMode=true",
-            f"-p:ArtifactsPath={work}",
-            "-getProperty:TargetPath,IsTestProject,IsTestingPlatformApplication,UsingMSTestSdk",
+            *build,
+            "-target:Restore",
+            "-getProperty:TargetFramework,TargetFrameworks",
             f"-getResultOutputFile:{report}",
         ],
         cwd=root,
         check=True,
     )
     props = report_object(report.read_bytes(), "MSBuild").get("Properties")
-    flags = ("IsTestProject", "IsTestingPlatformApplication", "UsingMSTestSdk")
+    keys = ("TargetFramework", "TargetFrameworks")
     if not isinstance(props, dict) or not all(
-        isinstance(props.get(key), str) for key in (*flags, "TargetPath")
+        isinstance(props.get(key), str) for key in keys
     ):
-        raise ValueError(f"Missing MSBuild properties for {project}.")
-    if not any(props[key].lower() == "true" for key in flags):
-        print(f"Build only: {project}", flush=True)
+        raise ValueError("Missing target framework properties.")
+    declared = props["TargetFrameworks"] or props["TargetFramework"]
+    frameworks = [item.strip() for item in declared.split(";")]
+    if not all(frameworks) or len(set(frameworks)) != len(frameworks):
+        raise ValueError("Expected distinct, nonempty target frameworks.")
+    return frameworks
+
+
+def native_build(
+    root: Path, build: list[str], work: Path, framework: str
+) -> tuple[Path, bool] | None:
+    report = work / "build.json"
+    flags = ("IsTestProject", "IsTestingPlatformApplication", "UsingMSTestSdk")
+    subprocess.run(
+        [
+            *build,
+            "-target:Build",
+            f"-p:TargetFramework={framework}",
+            "-getProperty:TargetPath,TargetFramework," + ",".join(flags),
+            "-getItem:PackageReference",
+            f"-getResultOutputFile:{report}",
+        ],
+        cwd=root,
+        check=True,
+    )
+    result = report_object(report.read_bytes(), "MSBuild")
+    props = result.get("Properties")
+    if (
+        not isinstance(props, dict)
+        or props.get("TargetFramework") != framework
+        or not isinstance(props.get("TargetPath"), str)
+        or not all(isinstance(props.get(key), str) for key in flags)
+    ):
+        raise ValueError("Invalid MSBuild test properties.")
+    values = {props[key].lower() for key in flags}
+    if not values <= {"", "true", "false"}:
+        raise ValueError(f"Invalid test flags: {values}")
+    if "true" not in values:
         return None
     assembly = Path(props["TargetPath"]).resolve()
-    if not assembly.is_relative_to(work.resolve()) or not assembly.is_file():
-        raise ValueError(f"No single test executable in this build for {project}.")
-    return assembly
+    if not assembly.is_relative_to(work.parent.resolve()) or not assembly.is_file():
+        raise ValueError(f"Missing test executable for {framework}.")
+    items = result.get("Items")
+    references = items.get("PackageReference") if isinstance(items, dict) else None
+    if not isinstance(references, list) or not all(
+        isinstance(ref, dict) and isinstance(ref.get("Identity"), str)
+        for ref in references
+    ):
+        raise ValueError("Missing MSBuild package reference list.")
+    # Select before discovery. The xUnit v3 MTP UID is not its TRX GUID.
+    packages = {ref["Identity"].lower() for ref in references}
+    return assembly, "xunit.runner.visualstudio" in packages
 
 
 def native_suite(
-    root: Path, work: Path, verdict: Verdict, name: str, assembly: Path
+    root: Path, work: Path, verdict: Verdict, name: str, assembly: Path, xunit: bool
 ) -> None:
     print(build_info(assembly), flush=True)
+    if xunit:
+        expected, code = vstest(root, work, assembly)
+        key = "testName"
+    else:
+        expected, code = mtp(root, work, assembly)
+        key = "testId"
+    verdict.exit(name, code)
+    results = ElementTree.parse(work / "tests.trx").iterfind(
+        "./{*}Results/{*}UnitTestResult"
+    )
+    verdict.coverage(
+        name,
+        expected,
+        ((case.get(key, ""), case.get("outcome", "").lower()) for case in results),
+    )
+
+
+def vstest(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
+    command = ["dotnet", "vstest", assembly]
+    selection = work / "names.txt"
+    subprocess.run(
+        [
+            *command,
+            "--ListFullyQualifiedTests",
+            f"--ListTestsTargetPath:{selection}",
+        ],
+        cwd=root,
+        check=True,
+    )
+    expected = selection.read_text(encoding="utf-8-sig").splitlines()
+    for case in expected:
+        print("Native test", case)
+    tests = subprocess.run(
+        [*command, "--Logger:trx;LogFileName=tests.trx", f"--ResultsDirectory:{work}"],
+        cwd=root,
+    )
+    return expected, tests.returncode
+
+
+def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
     command = ["dotnet", assembly]
     discovery = report_object(
         subprocess.check_output([*command, "--list-tests", "json"], cwd=root),
@@ -279,15 +374,7 @@ def native_suite(
         ],
         cwd=root,
     )
-    verdict.exit(name, tests.returncode)
-    results = ElementTree.parse(work / "tests.trx").iterfind(
-        "./{*}Results/{*}UnitTestResult"
-    )
-    verdict.coverage(
-        name,
-        expected,
-        ((case.get("testId", ""), case.get("outcome", "").lower()) for case in results),
-    )
+    return expected, tests.returncode
 
 
 def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int:
