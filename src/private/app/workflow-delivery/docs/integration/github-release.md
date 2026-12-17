@@ -25,8 +25,10 @@ identifies the supported and build-only targets.
 
 [`entra-auth-unofficial`](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/workflow-delivery.release-unit.yml)
 uses `dotnet/github-release-windows-zip-v1` for Windows x64. The 1.0.0
-candidate is admitted only to Official dry-run preparation. The existing
-product and Profile gates continue to block live Official publication.
+candidate is admitted only to Official dry-run preparation. Its conditional
+Profile selection is governed by
+[Decision 0003](../../../../../public/app/unofficial-microsoft-entra-authentication-cli/docs/decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution).
+The existing product and Profile gates continue to block live Official publication.
 
 [`dev-credential-bridge`](../../../../../public/app/dev-credential-bridge/workflow-delivery.release-unit.yml)
 uses the [portable bundle recipe](#portable-bundle-preparation) for paired

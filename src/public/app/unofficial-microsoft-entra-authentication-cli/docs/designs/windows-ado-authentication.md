@@ -244,11 +244,12 @@ application ZIP, symbols ZIP and each ZIP's `.sha256` sidecar. Preparation
 binds their sizes and digests, the selected ref and the exact revision. It
 projects `release/entra-auth-unofficial/v<SemVer2>` without creating a tag or
 uploading a release. A dry run from `refs/heads/main` projects `1.0.0`;
-a non-public ref projects a commit-qualified candidate. Live Official remains
-blocked by the existing Profile and release gates. Keeping the opt-in Visual
-Studio Profile in a qualification build does not authorize its Official
-distribution. The former Buddy prereleases and their tags are historical.
-See the [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
+a non-public ref projects a commit-qualified candidate.
+[Decision 0003](../decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution)
+owns the conditional 1.0.0 Profile selection. That selection does not admit
+live Official publication or close the Profile and release gates. The former
+Buddy prereleases and their tags are historical. See the
+[integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
 
 This integration permits controlled local qualification; it does not authorize
 real-account authentication, live dispatch or publication. Test evidence applies
