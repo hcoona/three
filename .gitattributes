@@ -1,6 +1,7 @@
 *.md text eol=auto
 *.txt text eol=auto
 LICENSE text eol=lf
+NOTICE text eol=lf
 COPYING* text eol=lf
 SKILL.md text eol=lf
 *.cfg text eol=lf

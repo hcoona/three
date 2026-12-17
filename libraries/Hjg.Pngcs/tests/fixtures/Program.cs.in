@@ -1,0 +1,36 @@
+using System;
+using System.IO;
+using System.Linq;
+using Hjg.Pngcs;
+
+var info = new ImageInfo(cols: 2, rows: 2, bitdepth: 8, alpha: false);
+const string path = "colors.png";
+using (PngWriter writer = FileHelper.CreatePngWriter(path, info, allowOverwrite: false))
+{
+    var line = new ImageLine(info);
+    for (int row = 0; row < info.Rows; row++)
+    {
+        ImageLineHelper.SetPixel(line, 0, 255, row, 0);
+        ImageLineHelper.SetPixel(line, 1, 0, row, 127);
+        writer.WriteRow(line, row);
+    }
+
+    writer.End();
+}
+
+using PngReader reader = FileHelper.CreatePngReader(path);
+if (reader.ImgInfo.Cols != 2 || reader.ImgInfo.Rows != 2 || reader.ImgInfo.Channels != 3)
+{
+    throw new InvalidDataException("Unexpected RGB image shape.");
+}
+
+for (int row = 0; row < 2; row++)
+{
+    int[] expected = [255, row, 0, 0, row, 127];
+    if (!reader.ReadRow(row).Scanline.SequenceEqual(expected))
+    {
+        throw new InvalidDataException($"Unexpected samples on row {row}.");
+    }
+}
+
+reader.End();
