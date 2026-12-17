@@ -768,6 +768,16 @@ A platform or mechanism is supported only when:
   including any accepted target-specific exception;
 - installation and update behavior cannot collide with upstream AzureAuth.
 
+For the first `1.0.0` Windows 11 x64 release only, the repository owner selected
+[host-only package qualification](first-release-qualification.md#host-and-effect-bounds)
+under [Issue #2523](https://github.com/hcoona/three/issues/2523). Do not require a
+separate Windows installation without developer tools for this release. Carry
+that deployment evidence as unmeasured and do not claim clean-machine support
+from the designated host's result. Native AOT packaging and import checks, the
+primary-journey gate, Profile acceptance, and validation of the exact ZIP on
+the designated host remain required for GitHub Release. Per-user WinGet
+installation on that host remains required before the WinGet submission.
+
 Recording a release's exact versions identifies the shipped artifact; it does not,
 by itself, require rerunning real-environment tests for every dependency update.
 Reuse earlier observations within their documented scope and select any additional
