@@ -1,0 +1,39 @@
+<Project>
+  <!-- Private CLI builds and their local test projects share the repo version. -->
+  <PropertyGroup>
+    <CurrentTargetFramework>net11.0</CurrentTargetFramework>
+    <GitVersionBaseDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)../'))</GitVersionBaseDirectory>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ProduceReferenceAssembly>true</ProduceReferenceAssembly>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' And '$(CI)' == 'true'">true</RestoreLockedMode>
+    <RestoreUseStaticGraphEvaluation>true</RestoreUseStaticGraphEvaluation>
+    <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
+    <AllowMissingPrunePackageData>true</AllowMissingPrunePackageData>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>
+    <EnablePackageVersionOverride>false</EnablePackageVersionOverride>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <RepositoryUrl>https://github.com/hcoona/three.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <Authors>Shuai Zhang</Authors>
+    <Company>Shuai Zhang</Company>
+    <Copyright>Copyright (c) Shuai Zhang 2025</Copyright>
+    <DeterministicSourcePaths Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</DeterministicSourcePaths>
+  </PropertyGroup>
+  <Sdk Name="DotNet.ReproducibleBuilds.Isolated" />
+  <Sdk Name="Microsoft.Build.CopyOnWrite" />
+  <ItemGroup>
+    <GlobalPackageReference Include="DotNet.ReproducibleBuilds" Version="2.0.5" />
+    <GlobalPackageReference Include="Nerdbank.GitVersioning" Version="3.11.202-beta" />
+    <GlobalPackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
+  </ItemGroup>
+</Project>

@@ -21,6 +21,11 @@ groups {
 }
 
 components {
+    ["apps/document-translator-cli"] {
+        primaryProject = "src/DocumentTranslatorCli.csproj"
+        additionalProjects { "tests/Hcoona.DocumentTranslatorCli.Tests/Hcoona.DocumentTranslatorCli.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
     ["html-sm-processor"] {
         primaryProject = "pyproject.toml"
         contracts { ["app"] = "private" }

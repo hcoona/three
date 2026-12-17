@@ -25,6 +25,9 @@ apm_modules/
 /eng/tests/*/bin/
 /eng/tests/*/obj/
 /eng/tests/*/TestResults/
+/apps/**/bin/
+/apps/**/obj/
+/apps/**/TestResults/
 /libraries/**/bin/
 /libraries/**/obj/
 /libraries/**/TestResults/

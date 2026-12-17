@@ -3,7 +3,7 @@
 This worktree migrates Three's projects to the
 [component catalog](repoCatalog.pkl) and checks from
 [template_default](https://github.com/hcoona/template_default/tree/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2).
-The [source snapshot](https://github.com/hcoona/three/tree/f6c0c76bfba5959ada275fc7b359405ee0a29e2e)
+The [first source snapshot](https://github.com/hcoona/three/tree/f6c0c76bfba5959ada275fc7b359405ee0a29e2e)
 owns the pre-migration code, licenses and history. The two histories are
 intentionally independent. See the [license notice](LICENSE) and each
 component's own terms. Nothing here publishes a package or replaces a release.
@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
 - [nbgv-python](nbgv-python/README.md) — Python library, CLI and Hatch sample.
