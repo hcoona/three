@@ -4,9 +4,14 @@
 independent, unofficial authentication engine originally started as a clean-room
 `main-v2` line in a fork of
 [Microsoft Authentication CLI](https://github.com/AzureAD/microsoft-authentication-cli).
-It is not a Microsoft product, is not supported by Microsoft, and makes no support,
-production-readiness, or compatibility commitment. Source and license:
+It is not a Microsoft product and is not supported by Microsoft. Source and license:
 <https://github.com/hcoona/three/tree/main/src/public/app/unofficial-microsoft-entra-authentication-cli>.
+
+For the published `1.0.0` release, the project maintainers support the Windows 11
+x64 CLI under the existing product contract, including Protocol 1 and explicit
+opt-in to the bundled Profile. This does not make the Microsoft-owned registration
+part of our support commitment. See the [product support policy](https://github.com/hcoona/three/blob/main/src/public/app/unofficial-microsoft-entra-authentication-cli/docs/project.md#support-and-release)
+for the commitment and the release record for what was actually tested.
 
 This package requires Windows 11 x64 in an interactive user session with Web Account
 Manager (WAM) available. Qualification builds are not supported releases.
