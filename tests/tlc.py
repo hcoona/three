@@ -23,7 +23,12 @@ def run_tlc(
     *,
     timeout: int | None = None,
     fingerprint: int | None = None,
+    trace: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
+    if trace is not None and (
+        trace.parent != tmp_path or trace.exists() or trace.is_symlink()
+    ):
+        raise ValueError("Use a fresh trace file directly under tmp_path.")
     return subprocess.run(
         [
             "java",
@@ -35,6 +40,7 @@ def run_tlc(
             str(tla_jar()),
             "tlc2.TLC",
             *(["-fp", str(fingerprint)] if fingerprint is not None else []),
+            *(["-workers", "1", "-userFile", str(trace)] if trace else []),
             "-metadir",
             str(tmp_path / "states"),
             "-config",

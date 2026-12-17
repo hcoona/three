@@ -190,6 +190,27 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
     ]
 
 
+@pytest.mark.tlc
+def test_tlc_records_a_fresh_oracle(tmp_path: Path) -> None:
+    """Check PrintT output separately from successful state exploration."""
+    owner = tmp_path / "Example"
+    (owner / "specs").mkdir(parents=True)
+    (owner / "verification").mkdir()
+    (owner / "specs/Example.tla").write_text(
+        "---- MODULE Example ----\nEXTENDS Naturals, TLC\nVARIABLE x\n"
+        "Init == x = 1\nNext == x' = 3 - x\nEmit == PrintT(x)\n====\n"
+    )
+    (owner / "verification/Example.cfg").write_text(
+        "INIT Init\nNEXT Next\nINVARIANT Emit\n"
+    )
+    trace = tmp_path / "expected.txt"
+    result = run_tlc(owner, tmp_path, "Example", "Example", trace=trace)
+    expect_states(result, 2)
+    assert sorted(trace.read_text().splitlines()) == ["1", "2"]
+    with pytest.raises(ValueError, match="fresh"):
+        run_tlc(owner, tmp_path, "Example", "Example", trace=trace)
+
+
 def test_model_inventory() -> None:
     cases = tlc_cases()
     selected = [(scope, config) for scope, _, config, _ in cases]

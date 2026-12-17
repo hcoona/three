@@ -39,7 +39,9 @@ Compare selected cases with the configuration files. Use `expect_states`
 for complete runs. For negative cases assert both the exit and the exact
 violation, not just a nonzero exit. Use `expect_invariant` to distinguish
 initial-state violations from later ones. A generated oracle can use a
-temporary owner and supply `timeout` and `fingerprint` explicitly.
+temporary owner and supply `timeout` and `fingerprint` explicitly. For
+`PrintT` output, pass `trace=tmp_path / "expected.txt"` and compare the
+observed rows as well as the model verdict. Never reuse a previous run's file.
 
 ## Native .NET suites
 
