@@ -1,0 +1,195 @@
+"""Verify pnpm members and the Vitest cases selected before execution."""
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from scripts.ci import Verdict
+
+TEST = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$")
+
+
+def decode(data: bytes, source: str) -> object:
+    try:
+        return json.loads(data)
+    except ValueError as exc:
+        raise ValueError(f"Invalid JSON in {source}: {exc}") from exc
+
+
+def read_json(path: Path) -> object:
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"Cannot read {path}: {exc}") from exc
+    return decode(data, str(path))
+
+
+def test_files(root: Path) -> set[Path]:
+    names = subprocess.check_output(
+        [
+            "git",
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            "*.test.*",
+            "*.spec.*",
+        ],
+        cwd=root,
+    )
+    return {
+        root / os.fsdecode(name)
+        for name in names.split(b"\0")
+        if TEST.search(os.fsdecode(name))
+    }
+
+
+def required(root: Path) -> bool:
+    return (root / "pnpm-workspace.yaml").exists() or bool(test_files(root))
+
+
+def members(root: Path, listing: object) -> list[Path]:
+    """Use pnpm's own resolution; never treat the workspace as a member."""
+    if not isinstance(listing, list):
+        raise ValueError("Expected pnpm workspace list.")
+    found: set[Path] = set()
+    for entry in listing:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise ValueError("Missing pnpm project path.")
+        path = Path(entry["path"]).resolve()
+        if path in found or not path.is_relative_to(root):
+            raise ValueError(f"Unexpected pnpm project: {path}")
+        found.add(path)
+    found.discard(root)
+    if not found:
+        raise ValueError("No pnpm members selected.")
+    return sorted(found)
+
+
+def compare(
+    owner: Path, listing: object, report: object, verdict: Verdict, name: str
+) -> set[Path]:
+    """Join the dynamic list to reporter output by file and nested case name."""
+    selected: set[Path] = set()
+    expected = []
+    if not isinstance(listing, list):
+        raise ValueError("Expected a Vitest list.")
+    for item in listing:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("file"), str)
+            or not isinstance(item.get("name"), str)
+            or not item["name"]
+        ):
+            raise ValueError("Invalid Vitest discovery entry.")
+        path = Path(item["file"])
+        relative = path.relative_to(owner / "tests")
+        if ".." in relative.parts:
+            raise ValueError("Test outside the owner's test directory.")
+        selected.add(path)
+        expected.append(f"{relative.as_posix()}::{item['name']}")
+
+    if not isinstance(report, dict) or not isinstance(report.get("testResults"), list):
+        raise ValueError("Missing Vitest results.")
+    if report.get("success") is False:
+        verdict.failures.add(name)
+    elif report.get("success") is not True:
+        verdict.gaps.add(name)
+    observed = []
+    for file in report["testResults"]:
+        if (
+            not isinstance(file, dict)
+            or not isinstance(file.get("name"), str)
+            or not isinstance(file.get("assertionResults"), list)
+        ):
+            raise ValueError("Invalid Vitest file result.")
+        relative = Path(file["name"]).relative_to(owner / "tests")
+        if file.get("status") == "failed":
+            verdict.failures.add(f"{name} {relative}")
+        elif file.get("status") != "passed":
+            verdict.gaps.add(f"{name} {relative}")
+        for case in file["assertionResults"]:
+            if (
+                not isinstance(case, dict)
+                or not isinstance(case.get("title"), str)
+                or not isinstance(case.get("ancestorTitles"), list)
+                or not all(isinstance(part, str) for part in case["ancestorTitles"])
+                or not isinstance(case.get("status"), str)
+            ):
+                raise ValueError("Invalid Vitest assertion result.")
+            title = " > ".join([*case["ancestorTitles"], case["title"]])
+            observed.append((f"{relative.as_posix()}::{title}", case["status"]))
+    verdict.coverage(name, expected, observed)
+    return selected
+
+
+def verify(root: Path, work: Path, verdict: Verdict) -> None:
+    """Run only inside a disposable checkout."""
+    if not (root / "pnpm-workspace.yaml").is_file():
+        raise ValueError("Node tests require pnpm-workspace.yaml.")
+    missing = test_files(root)
+    for command in (["node", "--version"], ["pnpm", "--version"]):
+        subprocess.run(command, cwd=root, check=True)
+    subprocess.run(["pnpm", "install", "--frozen-lockfile"], cwd=root, check=True)
+    projects = subprocess.check_output(
+        ["pnpm", "-r", "list", "--depth", "-1", "--json"], cwd=root
+    )
+    for index, owner in enumerate(members(root, decode(projects, "pnpm list"))):
+        name = f"node {owner.relative_to(root).as_posix()}"
+        with verdict.checking(name):
+            manifest = read_json(owner / "package.json")
+            if not isinstance(manifest, dict) or not isinstance(
+                scripts := manifest.get("scripts", {}), dict
+            ):
+                raise ValueError("Invalid package scripts.")
+            for step in ("lint", "typecheck", "test", "build"):
+                if step not in scripts:
+                    continue
+                label = f"{name} {step}"
+                with verdict.checking(label):
+                    if step == "test":
+                        if scripts[step] != "vitest run":
+                            raise ValueError("Expected test script: vitest run")
+                        missing.difference_update(
+                            vitest(owner, work / str(index), verdict, label)
+                        )
+                    else:
+                        run = subprocess.run(["pnpm", "run", step], cwd=owner)
+                        verdict.exit(label, run.returncode)
+    for path in missing:
+        verdict.gaps.add(f"node selection {path.relative_to(root).as_posix()}")
+
+
+def vitest(owner: Path, work: Path, verdict: Verdict, label: str) -> set[Path]:
+    work.mkdir(parents=True)
+    selection = work / "cases.json"
+    report = work / "results.json"
+    env = {**os.environ, "CI": "true"}
+    # Static parsing misses tests registered by helpers, including doctests.
+    subprocess.run(
+        [
+            "pnpm",
+            "exec",
+            "vitest",
+            "list",
+            "--no-static-parse",
+            f"--json={selection}",
+        ],
+        cwd=owner,
+        env=env,
+        check=True,
+    )
+    listing = read_json(selection)
+    result = subprocess.run(
+        ["pnpm", "run", "test", "--reporter=json", f"--outputFile={report}"],
+        cwd=owner,
+        env=env,
+    )
+    verdict.exit(label, result.returncode)
+    return compare(owner, listing, read_json(report), verdict, label)

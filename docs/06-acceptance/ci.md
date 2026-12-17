@@ -21,6 +21,8 @@ that the reported observations are accurate.
 | Give two xUnit inputs the same truncated display name | Report an ambiguous selection and identify the affected method. A method that expands only during execution leaves a gap even if every reported row passed. |
 | List one xUnit theory with two argument rows, then omit the second result | Identify the missing row, not just its method. Treat an [ambiguous or partial listing](../../tests/test_ci.py) as incomplete. |
 | Give a TRX result the right name but a different ID, then reverse the mismatch | Use only the [identity for the selected runner](../../tests/test_ci.py); the other field cannot fill a gap. |
+| Register two Vitest cases through a helper | [Collect dynamically](../../tests/README.md#nodejs-workspaces) and compare each file and case with its report. Remove one test file from the configuration or lose a pnpm member; the missing path must remain visible. |
+| Fail a type check and pass a partial Vitest run | Keep the [failure and the selection gap](../../tests/test_node.py). Running the first case twice cannot cover the second. |
 | Omit the native suite while the packaged CLI tests pass | Report the missing suite even if all reported tests passed. |
 | Run just the ordinary CI model with passing results | The other required TLC cases remain uncovered. Verify against the candidate's full selection. |
 | Select zero tests for a required suite and supply a successful exit | Report the coverage gap. Repeat with a known empty commit range and a full suite to check the distinction. |

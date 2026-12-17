@@ -92,7 +92,8 @@ can use the same layout. In the [nested scenario](../06-acceptance/groups.md#gro
 
 When adding a suite, check its selection in CI separately from its
 registration. See [adding a pytest suite](../../tests/README.md#adding-a-pytest-suite)
-and [native .NET suites](../../tests/README.md#native-net-suites).
+and the native [.NET](../../tests/README.md#native-net-suites) and
+[Node.js](../../tests/README.md#nodejs-workspaces) checks.
 
 For a single suite, run the native test command against its test project
 or directory. A group test can reference several members while keeping

@@ -1,5 +1,6 @@
 AGENTS.local.md
 /.venv/
+node_modules/
 __pycache__/
 *.pyc
 .pytest_cache/

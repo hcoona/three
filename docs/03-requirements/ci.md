@@ -44,6 +44,7 @@ run may supply evidence for several checks.
 | Each commit introduced by the change | Run the same [message hook](../01-governance/repository-checks.md#commit-messages) on its complete message, with the same exemptions. |
 | Repository tests | The [non-TLC suite](../../README.md#local-checks), including frozen APM deployment, [catalog verification](../../verification/catalog/README.md#checking-the-current-repository) and the [installed CLI](../../eng/verification/README.md#execution-probe). |
 | Behavioral models | The [TLC suite](../../verification/README.md#run-from-the-repository-root), including the expected violations in deliberately faulty variants. |
+| Native Node.js checks (when applicable) | Verify the [pnpm workspace](../../tests/README.md#nodejs-workspaces), its member checks and every selected Vitest case. Unselected test files leave a gap even when no workspace remains. |
 | Native .NET tests | The [locked builds and selected native suites](../../tests/README.md#native-net-suites), including the [CLI suite](../../eng/tests/README.md). Account for every selected test target separately. |
 
 For a PR, check the messages of commits reachable from the proposed head

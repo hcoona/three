@@ -13,6 +13,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 
+from scripts import node
+
 
 @dataclass
 class Verdict:
@@ -417,6 +419,29 @@ def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
     return expected, tests.returncode
 
 
+def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
+    """Keep package builds and pack/unpack hooks away from the user's checkout."""
+    with verdict.checking("node selection"):
+        revision = git(root, "rev-parse", "HEAD").decode().strip()
+        check_checkout(root, revision)
+        checkout = work / "checkout"
+        git(
+            root,
+            "clone",
+            "-q",
+            "--no-local",
+            "--no-checkout",
+            "--single-branch",
+            ".",
+            str(checkout),
+        )
+        git(checkout, "checkout", "-q", "--detach", revision)
+        check_checkout(checkout, revision)
+        node.verify(checkout, work / "reports", verdict)
+        check_checkout(checkout, revision)
+        check_checkout(root, revision)
+
+
 def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int:
     if not attempt.strip():
         raise ValueError("Missing run and attempt reference.")
@@ -453,6 +478,9 @@ def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int
             print(build, flush=True)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
+        with verdict.checking("node workspace"):
+            if node.required(root):
+                node_suites(root, work / "node", verdict)
         with verdict.checking("final checkout"):
             check_checkout(root, candidate)
     return verdict.finish()

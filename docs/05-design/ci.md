@@ -43,9 +43,20 @@ share a filename.
 | Files | Run the candidate's `hk check --all` once. |
 | Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
 | Repository and models | Collect pytest node IDs before execution. Partition by the `tlc` marker and run both selections. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
-| Native | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
+| Native: Node.js | For a root pnpm workspace or conventional Node test files, [check the exact committed tree](../../scripts/node.py) in a fresh clone. Include the locked install, selected member commands and any discovered Vitest cases. |
+| Native: .NET | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
 
-Select the runner before discovery. For Microsoft.Testing.Platform,
+The two native ecosystems contribute to the same native check in
+[the model](../../specs/CIEvidence.tla). In a pnpm workspace use
+`pnpm -r list --depth -1 --json` for membership, not the subset that
+produced results. For Vitest 5 run `list --no-static-parse` to include
+tests registered through helpers. Compare paths under the member's
+`tests/` and the full name joined with ` > `. Independently check for
+[missing files](../../tests/test_node.py) against Git. A build or test
+failure in one package does not cancel independent steps. A clean tree
+afterward cannot establish that a package hook never wrote to a file.
+
+For .NET, select the runner before discovery. For Microsoft.Testing.Platform,
 match the IDs from `--list-tests json` against `testId` in the
 [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx).
 The xUnit v3 runner can report a UID different from the TRX GUID. For

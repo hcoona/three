@@ -43,6 +43,32 @@ temporary owner and supply `timeout` and `fingerprint` explicitly. For
 `PrintT` output, pass `trace=tmp_path / "expected.txt"` and compare the
 observed rows as well as the model verdict. Never reuse a previous run's file.
 
+## Node.js workspaces
+
+When adopting Node, pin Node and pnpm in the repository's mise configuration
+and lock. Select packages in the root `pnpm-workspace.yaml` and commit
+`pnpm-lock.yaml`. Keep generated output out of Git. A private workspace
+manifest for shared development tooling is not a component. Register the
+actual packages, including example consumers, in the owner catalog.
+
+From a **clean, trusted checkout** use
+`mise exec -- uv run --locked -m scripts test-node`. This checks committed
+HEAD in a fresh clone, not uncommitted edits. It runs a frozen install and
+each pnpm member's declared `lint`, `typecheck`, `test` and `build` scripts.
+Installation and builds may execute native package hooks. Use the package's
+own commands for edits before committing. Keep lifecycle code in the
+package's `build/` and checks in `tests/`; repository commands remain
+in the [shared Python CLI](../scripts/__main__.py).
+
+Use `"test": "vitest run"` and Vitest 5 with tests under the member's
+`tests/`. CI collects dynamic cases, matches their relative files and
+nested names to the JSON report and requires each conventional
+`*.test.*` or `*.spec.*` JavaScript or TypeScript file to contribute.
+A missing workspace, an excluded file, a duplicate case identifier or
+a skipped case cannot pass. Use non-test suffixes for fixture data.
+A workspace member without tests need not declare a dummy test command.
+Verify examples outside the root workspace separately.
+
 ## Native .NET suites
 
 Run `mise exec -- uv run --locked -m scripts test-dotnet` at the root
