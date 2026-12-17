@@ -201,6 +201,46 @@ attending administrator. The owner must confirm readiness before elevation.
    If the installation failed, reconcile the actual installed state before
    any cleanup; an attempted installation spends the one local cycle.
 
+### Resume the installed-consumer validator build once
+
+[The local install checkpoint](https://github.com/hcoona/three/issues/2523#issuecomment-7818249503)
+records the consumed administrator window and local cycle, verified restoration,
+and startup of the installed 1.0.0. The subsequent noncredentialed validator
+preparation wrote files but its worker group did not exit within five minutes.
+The supervisor stopped owned workers and confirmed exit. Discard that build
+as evidence; never run its outputs. Do not assume which worker stalled.
+
+Under the owner's one-retry decision, after independent review and acceptance
+of this amendment on `main`, resume only that preparation in fresh, owned
+scratch. Verify the existing qualification record, confirmed worker exit,
+unchanged off settings, unique user installation and exact installed bytes
+again. Preserve the original run ledger and the [local window](#attended-local-manifest-window)
+ledger. The original archive consumed one extraction, one interactive-capable
+request and two silent-only requests. The local cycle has consumed the sole
+window and local install; no installed silent call has started. Check for
+additional consumption across all roots and stop if the balance is uncertain.
+Do not elevate, re-enable local manifests, repeat the install, or reset limits.
+
+Before the one allowed rebuild start, write an exclusive, sanitized start
+record under the existing campaign root, including this accepted revision,
+replacement source `f6c0c76bfba5959ada275fc7b359405ee0a29e2e`, preparation
+artifact `17148604350`, and the local binding and ledger digests. Count failed
+or interrupted starts. Use a fresh detached checkout at that exact revision,
+the isolated SDK 11.0.101, locked Release restore and build, and the existing
+public-source package cache. Disable SDK PATH registration before any SDK
+operation. Keep build servers, node reuse and Git background maintenance off;
+retain the dedicated worker containment and five-minute total deadline with
+15-second exit confirmation below. Require successful exits and a drained
+worker group. On any failure preserve uncertain state and stop, with no further
+attempt under this amendment. Do not claim clean public restore from cache.
+
+Only after successful preparation, bind the new validator and reviewed
+installed-only caller, run the synthetic preflight, then resume the already
+admitted single silent-only installed check and package-specific uninstall.
+Require the same binding, privacy, timing, cleanup, and stop conditions below.
+The community cycle and submission remain separate; no additional real
+request is granted. Record only sanitized outcomes in [#2523](https://github.com/hcoona/three/issues/2523).
+
 ### Broker observation and validation
 
 Expect only an identifiable Microsoft WAM sign-in or account-selection surface
