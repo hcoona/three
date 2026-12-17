@@ -13,17 +13,17 @@ Delivery callers support a narrower set, which this table owns. The retired v1
 Official stack ([retired records](../validation/historical-readers.md#retired-records))
 is not an Official route.
 
-| Ecosystem       | Official destination | Implemented Official scope                                                                                             |
-| --------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Python          | PyPI                 | Smoke unit and `nbgv-python`; live publication only from `refs/heads/main`                                             |
-| Ruby            | RubyGems.org         | Smoke unit and `asciidoctor-latexmath`; live publication only from `refs/heads/main`                                   |
-| npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                                                        |
-| NuGet           | nuget.org            | Only [NuGet libraries](dotnet.md#concrete-nuget-release-integration). Live from `refs/heads/main`.                     |
-| GitHub Releases | GitHub release       | `image-occlusion-editor`, `cf-ddns-updater`, and `coding-agent-notifier`; live publication only from `refs/heads/main` |
-| Debian packages | R2 APT               | [`cf-ddns-updater` only](r2-apt-plan.md#release-journey); live publication only from `refs/heads/main`                 |
-| Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |
-| Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |
-| Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                           |
+| Ecosystem       | Official destination | Implemented Official scope                                                                                                                |
+| --------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Python          | PyPI                 | Smoke unit and `nbgv-python`; live publication only from `refs/heads/main`                                                                |
+| Ruby            | RubyGems.org         | Smoke unit and `asciidoctor-latexmath`; live publication only from `refs/heads/main`                                                      |
+| npm             | npmjs                | `hexo-renderer-asciidoc` only; live only from `refs/heads/main`                                                                           |
+| NuGet           | nuget.org            | Only [NuGet libraries](dotnet.md#concrete-nuget-release-integration). Live from `refs/heads/main`.                                        |
+| GitHub Releases | GitHub release       | `image-occlusion-editor`, `cf-ddns-updater`, `coding-agent-notifier`, and `entra-auth-unofficial` 1.0.0; live only from `refs/heads/main` |
+| Debian packages | R2 APT               | [`cf-ddns-updater` only](r2-apt-plan.md#release-journey); live publication only from `refs/heads/main`                                    |
+| Browser         | Chrome Web Store     | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                              |
+| Browser         | Firefox AMO          | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                              |
+| Browser         | Edge Add-ons         | `steam-account-history-to-csv` only; live only from `refs/heads/main`; Buddy is dry run only                                              |
 
 `ReleasePolicy.RequireEligible` is the one application ref check. Python, Ruby,
 GitHub Releases and the [browser stores](browser-store.md#caller-and-channel)
@@ -42,11 +42,9 @@ only the library units [registered for the product
 recipe](dotnet.md#concrete-nuget-release-integration) (rejecting Buddy-only
 `hcoona-release-smoke-github-packages`), GitHub Releases admits
 `dev-credential-bridge` for Buddy only, with live Bridge bundle requests
-restricted to `refs/heads/main`. It admits `entra-auth-unofficial` for Official
-dry runs only, and
-`image-occlusion-editor`, `cf-ddns-updater`, and `coding-agent-notifier`
-for Official ([GitHub Release integration](github-release.md)), and
-browser stores accept Buddy only as `buddy-dry-run`. Adding another Official ref
+restricted to `refs/heads/main`. It admits the Official units in the table; the
+Entra CLI first release has an [exact-archive approval handoff](github-release.md#entra-cli-first-release-handoff).
+Browser stores accept Buddy only as `buddy-dry-run`. Adding another Official ref
 or Ruby, Python, npm, NuGet or GitHub Releases Official unit, another NuGet
 Official destination, or another browser-extension product or store updates the
 unit's `workflow-delivery.release-unit.yml` declaration, this table and its

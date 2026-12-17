@@ -46,8 +46,7 @@ enforces two deterministic invariants:
    verified at build time by native Ruby CI—and `--check-inventory` checks only
    that the declared `.gemspec` exists as non-empty UTF-8 text without parsing
    or executing Ruby). Units whose declared `channels` omit `official` (such as
-   dry-run-only `entra-auth-unofficial` using
-   `dotnet/github-release-windows-zip-v1`) are validated by `--check-inventory`
+   Buddy-only `dev-credential-bridge`) are validated by `--check-inventory`
    and excluded from Official triage reports. Unknown build definitions or
    unreadable manifests fail validation at pull-request time.
 

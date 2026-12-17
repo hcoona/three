@@ -240,8 +240,8 @@ with `fetch-depth: 0`.
 
 ### Release Workflow
 
-Workflow Delivery v3 admits the `entra-auth-unofficial` 1.0.0 candidate only
-for Official dry runs, using `dotnet/github-release-windows-zip-v1` and the
+Workflow Delivery v3 admits `entra-auth-unofficial` 1.0.0 to the Official
+workflow, using `dotnet/github-release-windows-zip-v1` and the
 product's `packaging/windows/package.ps1`. The four originals are the
 application ZIP, symbols ZIP and each ZIP's `.sha256` sidecar. Preparation
 binds their sizes and digests, the selected ref and the exact revision. It
@@ -249,19 +249,17 @@ projects `release/entra-auth-unofficial/v<SemVer2>` without creating a tag or
 uploading a release. A dry run from `refs/heads/main` projects `1.0.0`;
 a non-public ref projects a commit-qualified candidate.
 [Decision 0003](../decisions/0003-treat-client-registration-as-an-external-dependency.md#conditional-100-distribution)
-owns the conditional 1.0.0 Profile selection. That selection does not admit
-live Official publication or close the Profile and release gates. The former
+owns the conditional 1.0.0 Profile selection. Neither that selection nor workflow
+admission closes the Profile and release gates. The former
 Buddy prereleases and their tags are historical. See the
 [integration contract](../../../../../private/app/workflow-delivery/docs/integration/github-release.md).
 
-This dry-run-only revision qualifies preparation, not the eventual publication
-subject. A follow-up that admits the live channel selects a different revision;
-qualify that revision and its exact prepared ZIP under the accepted
-[first-release protocol](../validation/first-release-qualification.md), without
-carrying over exact-candidate evidence from this revision. Keep the protected
-publication step unapproved until all gates for the bound inputs are met. This
-integration does not authorize real-account authentication, live dispatch or
-publication. Test evidence does not establish deployed behavior.
+Use the exact preparation artifact from the intended Official run under the
+[first-release protocol](../validation/first-release-qualification.md). Do not
+carry over exact-candidate evidence from the earlier dry-run-only revision or
+another run. The owner keeps publication unapproved until the gates for the
+bound inputs are met. The accepted Wave separately governs real-account
+qualification and each external publication action.
 
 In the former standalone repository (`hcoona/microsoft-authentication-cli` at
 [`f509276c`](https://github.com/hcoona/microsoft-authentication-cli/blob/f509276cad32c49b5764af906e8374f3f9b182ae/.github/workflows/release.yml)),

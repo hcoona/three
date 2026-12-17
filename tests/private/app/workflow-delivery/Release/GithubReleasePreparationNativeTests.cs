@@ -228,13 +228,21 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             Assert.AreEqual("1.0.0", result.Native["version"]);
             Assert.AreEqual("release/entra-auth-unofficial/v1.0.0", result.Native["tag"]);
 
-            string officialScratch = Directory.CreateDirectory(
-                Path.Combine(root, "official-live")).FullName;
-            var live = subject with { SelectedRef = "refs/heads/main", DryRun = false };
-            ReleasePreparationResult rejected = await GithubReleasePreparation.PrepareAsync(
-                new(live, checkout, officialScratch), token);
-            Assert.IsNotEmpty(rejected.Errors);
-            Assert.IsEmpty(rejected.Prepared.Files);
+            // Evaluate receipt admission only; this test never calls a publisher.
+            PreparedRelease qualified = result.Prepared;
+            var live = qualified.Subject with { DryRun = false };
+            ReleaseAdapters.GithubRelease.ValidatePreparation(result with
+            {
+                Prepared = qualified with { Subject = live },
+            });
+            var wrongRef = live with { SelectedRef = "refs/heads/development" };
+            Assert.ThrowsExactly<InvalidDataException>(() =>
+                ReleaseAdapters.GithubRelease.ValidatePreparation(result with
+                {
+                    Prepared = qualified with { Subject = wrongRef },
+                }));
+            Assert.Contains("Windows 11 x64 portable Native AOT package",
+                qualified.ReleaseNotes!);
 
             // A path-filtered commit can change HEAD without changing the package suffix.
             string nonPublicCheckout = Path.Combine(root, "n");
@@ -266,6 +274,8 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             ReleaseEngine.VerifyOriginals(nonPublic.Prepared, nonPublicScratch);
             Assert.AreEqual("false", nonPublic.Native["public-release"]);
             Assert.AreEqual(nonPublicRevision, nonPublic.Native["commit"]);
+            Assert.Contains("Windows 11 x64 portable Native AOT package",
+                nonPublic.Prepared.ReleaseNotes!);
             string packageVersion = nonPublic.Native["version"];
             Assert.StartsWith("1.0.0-g", packageVersion);
             Assert.AreNotEqual("1.0.0-g" + nonPublicRevision[..10], packageVersion);

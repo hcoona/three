@@ -1,6 +1,6 @@
 schema: workflow-delivery/v3/release-unit
 release-unit: entra-auth-unofficial
-channels: [official-dry-run]
+channels: [official]
 builds:
   - id: portable
     definition: dotnet/github-release-windows-zip-v1
@@ -41,6 +41,7 @@ builds:
         - COPYING
         - COPYING.LESSER
         - LICENSES/LGPL-3.0-linking-exception.txt
+        - src/public/app/unofficial-microsoft-entra-authentication-cli/CHANGELOG.md
         - src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/README.md
         - src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/THIRD-PARTY-NOTICES.header.txt
         - src/public/app/unofficial-microsoft-entra-authentication-cli/packaging/windows/profiles/visual-studio-legacy-wam.json
