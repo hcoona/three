@@ -1,0 +1,96 @@
+{
+  "name": "hexo-renderer-asciidoc",
+  "version": "0.0.0-placeholder",
+  "description": "Asciidoc renderer plugin for hexo",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "COPYING",
+    "COPYING.LESSER",
+    "LICENSES"
+  ],
+  "scripts": {
+    "prepack": "pnpm run version:stamp && node build/sync-licenses.mjs prepack && node build/npm-readme.cjs prepack",
+    "postpack": "node build/npm-readme.cjs postpack && node build/sync-licenses.mjs postpack && pnpm run version:reset",
+    "lint": "pnpm run lint:biome && pnpm run lint:md",
+    "lint:biome": "pnpm exec biome lint --reporter summary .",
+    "lint:md": "pnpm exec prettier --check \"**/*.{md,mdx,markdown}\"",
+    "format": "pnpm run format:biome && pnpm run format:md",
+    "format:biome": "pnpm exec biome format .",
+    "format:md": "pnpm exec prettier --write \"**/*.{md,mdx,markdown}\"",
+    "typecheck": "tsgo --noEmit",
+    "build": "tsdown && node ./build/normalize-dist.mjs",
+    "validate:packed-artifact": "node ./tests/validate-packed-artifact.mjs",
+    "validate:release-pack": "node ./tests/validate-release-pack.mjs",
+    "validate:linked-example": "node ./tests/validate-linked-example.mjs",
+    "prepublishOnly": "pnpm run build",
+    "version:stamp": "node ./build/nbgv-version.mjs stamp",
+    "version:reset": "node ./build/nbgv-version.mjs reset",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test-cov": "vitest run --coverage"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hcoona/three.git",
+    "directory": "hexo-renderer-asciidoc"
+  },
+  "keywords": [
+    "hexo",
+    "hexo-plugin",
+    "renderer",
+    "hexo-renderer",
+    "asciidoc",
+    "asciidoctor"
+  ],
+  "author": "Zhang Shuai",
+  "license": "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception",
+  "bugs": {
+    "url": "https://github.com/hcoona/three/issues"
+  },
+  "homepage": "https://github.com/hcoona/three/tree/main/src/public/lib/hexo-renderer-asciidoc#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "peerDependencies": {
+    "hexo": ">=8.0.0"
+  },
+  "dependencies": {
+    "@asciidoctor/core": "4.3.0",
+    "cheerio": "^1.2.0",
+    "entities": "^9.0.0",
+    "hexo-util": "^4.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "@vitest/coverage-v8": "^5.0.0",
+    "hexo": "8.1.2",
+    "markdownlint-cli2": "catalog:",
+    "nerdbank-gitversioning": "catalog:",
+    "prettier": "catalog:",
+    "tsdown": "^0.23.0",
+    "unrun": "0.3.1",
+    "typescript": "catalog:",
+    "vitest": "^5.0.0"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      },
+      "default": "./dist/index.js"
+    }
+  }
+}

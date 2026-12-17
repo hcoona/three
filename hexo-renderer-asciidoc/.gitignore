@@ -1,0 +1,13 @@
+# Package build and test outputs
+/coverage/
+/dist/
+*.tgz
+
+# Temporary artifacts created during prepack and restored in postpack
+/COPYING
+/COPYING.LESSER
+/LICENSES/
+/.README.md.npm-backup
+/.README.npm.md.npm-backup
+/.sync-licenses-state.json
+/.sync-licenses-backups/

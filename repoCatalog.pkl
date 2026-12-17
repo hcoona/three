@@ -26,6 +26,11 @@ components {
         additionalProjects { "tests/Hcoona.DocumentTranslatorCli.Tests/Hcoona.DocumentTranslatorCli.Tests.csproj" }
         contracts { ["app"] = "private" }
     }
+    ["hexo-renderer-asciidoc"] {
+        primaryProject = "package.json"
+        additionalProjects { "examples/hexo-site/package.json" }
+        contracts { ["lib"] = "public" }
+    }
     ["html-sm-processor"] {
         primaryProject = "pyproject.toml"
         contracts { ["app"] = "private" }

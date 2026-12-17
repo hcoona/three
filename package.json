@@ -1,0 +1,12 @@
+{
+  "name": "@hcoona/three-monorepo",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "prettier": "catalog:"
+  }
+}

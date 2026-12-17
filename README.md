@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Hexo AsciiDoc renderer](hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
@@ -62,7 +63,7 @@ supplies .NET 10 for the xUnit minimum-dependency suite.
 
 ```sh
 mise trust mise.toml
-mise install --locked apm dotnet hk pkl python shfmt uv
+mise install --locked apm dotnet hk node pkl pnpm python shfmt uv
 mise -C verification/dotnet-frameworks trust mise.toml
 mise -C verification/dotnet-frameworks install --locked dotnet
 mise exec -- dotnet --list-runtimes
@@ -90,6 +91,12 @@ with `mise exec -- uv run --locked pytest`. Run the
 [native .NET suites](tests/README.md#native-net-suites) separately with
 `mise exec -- uv run --locked -m scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
 [combined checks](docs/05-design/ci.md) on a Linux merge checkout.
+
+For the [Node checks](tests/README.md#nodejs-workspaces) use
+`mise exec -- uv run --locked -m scripts test-node` on a clean revision.
+This installs the frozen workspace in temporary clones for all three
+Node lines. Run `mise exec -- pnpm install --frozen-lockfile` in your
+working directory only for direct package development.
 
 ## Agent setup
 

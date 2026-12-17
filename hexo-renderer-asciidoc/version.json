@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "4.1.0",
+  "release": {
+    "tagName": "release/hexo-renderer-asciidoc/v{version}"
+  },
+  "pathFilters": [
+    "version.json",
+    "package.json",
+    "src",
+    "tsconfig.json",
+    "tsdown.config.ts",
+    "build/nbgv-version.mjs",
+    "build/normalize-dist.mjs",
+    "build/npm-readme.cjs",
+    "build/sync-licenses.mjs",
+    "README.npm.md",
+    "CHANGELOG.md",
+    ":/package.json",
+    ":/pnpm-lock.yaml",
+    ":/pnpm-workspace.yaml",
+    ":/mise.toml",
+    ":/mise.lock",
+    ":/LICENSE",
+    ":/COPYING",
+    ":/COPYING.LESSER",
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/version.json"
+  ],
+  "inherit": true
+}
