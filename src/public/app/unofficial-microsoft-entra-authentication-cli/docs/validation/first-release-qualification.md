@@ -40,11 +40,11 @@ replacing a published asset.
   the role relation and known or unknown starting state. Do not create an account,
   alter consent, reset WAM state, or acquire as the corporate default. If these
   roles are not available, stop rather than choosing a substitute.
-- **Clean consumer:** one owner-designated Windows 11 x64 installation without
-  development tools, using a non-elevated user and a preconfigured WinGet client
-  for the manifest phase. If local manifests are blocked by host policy, stop;
-  do not change OS or WinGet policy in this protocol. No WSL, ARM64, or first-use
-  account claim follows from this run.
+- **Package consumer:** use the same designated Windows host for fresh
+  extraction and per-user WinGet installation. Use a non-elevated user and a
+  preconfigured WinGet client. If local manifests are blocked by host policy,
+  stop; do not change OS or WinGet policy. Do not claim clean-machine deployment,
+  first-use account behavior, WSL, or ARM64 from this run.
 - **Network:** explicit bundled Profile, `--tenant common` as the caller's
   selector, and Azure DevOps scope `499b84ac-1321-427f-aa17-267ca6975798/.default`.
   This Profile uses the public `https://login.microsoftonline.com/organizations`
@@ -68,9 +68,8 @@ replacing a published asset.
 Use one operator and a local attempt ledger. Before each attempt, record its
 start against the bound manifest, including starts that later fail or abort.
 Across this protocol allow at most **two attended interactive-capable requests**,
-**four silent-only requests**, **two clean extraction checks**, and **three WinGet
-install/uninstall cycles** (up to two local manifest cycles and one public
-community source cycle).
+**four silent-only requests**, **two fresh extraction checks**, and **two WinGet
+install/uninstall cycles** (one local manifest and one public community source).
 Do not run concurrently, retry after an unexpected effect, or start if remaining
 capacity cannot be established. Revising a manifest or switching hosts does not
 reset the ledger. Each CLI request uses a 60-second request deadline and a
@@ -81,15 +80,16 @@ place and stop.
 
 | Case               | Procedure                                                                                                                                                                                                                             | Passing observation                                                                                                                                                                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Clean extract      | Verify ZIP hash, extract into a fresh root, run `--help` and `--version` from a different working directory with a minimal System32 `PATH`.                                                                                           | Both exit zero, display the unofficial identity and bound version, and the package includes the EXE, adjacent `msalruntime.dll`, exact Profile, notices, and licenses. No launch block.                                                                                                |
+| Fresh extract      | Verify ZIP hash, extract into a fresh root, run `--help` and `--version` from a different working directory with a minimal System32 `PATH`.                                                                                           | Both exit zero, display the unofficial identity and bound version, and the package includes the EXE, adjacent `msalruntime.dll`, exact Profile, notices, and licenses. No launch block.                                                                                                |
 | Personal selection | A separate local caller runs the exact `authenticate --protocol 1` command with the bundled Profile, selected personal email and admitted scope. Use `interactive-if-needed` only with fresh operator readiness and existing consent. | A complete success frame and exit 0 with validated personal result metadata, not corporate-default identity. Record whether the route was silent or interactive and whether any prompt appeared; do not relabel a silent success as interactive evidence.                              |
 | Silent reuse       | Invoke the same request in two fresh child processes with `non-interactive-only` after the selected account succeeds.                                                                                                                 | Both return complete, valid personal success with no interaction, no fallback, and no reported persistence failure. An unconfirmed persistence warning is reported as such, not proof of persistence.                                                                                  |
 | Installed consumer | After GitHub publication and digest readback, follow the manifest and payload checks below, then run from an unrelated working directory. Check the community source only after the manifest PR is accepted.                          | Per-user install, exact version, verified installed payload, then uninstall that package only with no owned entry or command remaining. The pre-submission installed package must also pass one admitted silent request on the broker host. No upgrade claim without a second version. |
 
-The clean-consumer and broker checks may use the same host only if it satisfies
-both roles; a developer machine with a working broker cannot stand in for clean
-consumer evidence. Use separate local-manifest cycles if the two roles require
-separate hosts. No publication or community submission is performed by this protocol.
+The repository owner selected host-only qualification for 1.0.0 in
+[Issue #2523](https://github.com/hcoona/three/issues/2523). Do not provision or
+use a second machine or VM for clean-install acceptance. Fresh extraction does
+not make this host a clean machine. No publication or community submission is
+performed by this protocol.
 
 ### WinGet identity and installed bytes
 
@@ -174,8 +174,9 @@ prompt categories, known starting state, host/runtime versions, timing and exit
 observations, ledger including failed starts, and cleanup status in reviewed
 release evidence linked from #2523. Do not retain account/tenant/machine IDs,
 private paths, raw results, tokens, consent screenshots, or broker logs. State
-whether each observation is from source, synthetic CI, an existing-state host,
-or a clean installation. If the required interactive path, consent and audit
+whether each observation is from source, synthetic CI, or the existing-state
+host. Record clean-machine deployment as not measured. If the required
+interactive path, consent and audit
 attribution, broker failures, or another applicable release gate lacks evidence,
 retain that as an open gate; this protocol neither waives it nor treats a
 successful silent call as its substitute.
