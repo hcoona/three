@@ -24,6 +24,8 @@ internal static class ReleasePreparationContext
         {
             home = Directory.CreateDirectory(home).FullName;
             values["HOME"] = values["USERPROFILE"] = values["DOTNET_CLI_HOME"] = home;
+            // First run under a fresh CLI home otherwise persists its tools path to the user PATH.
+            values["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false";
             values["XDG_CONFIG_HOME"] = HomeDirectory("config");
             values["XDG_CACHE_HOME"] = HomeDirectory("cache");
             values["XDG_DATA_HOME"] = HomeDirectory("data");

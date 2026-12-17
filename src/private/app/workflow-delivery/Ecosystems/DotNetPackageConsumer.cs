@@ -42,6 +42,8 @@ internal static class DotNetPackageConsumer
             ["NUGET_PLUGINS_CACHE_PATH"] =
                 Directory.CreateDirectory(Path.Combine(root, "plugins")).FullName,
             ["DOTNET_CLI_HOME"] = Directory.CreateDirectory(Path.Combine(root, "cli")).FullName,
+            // First run under a fresh CLI home otherwise persists its tools path to the user PATH.
+            ["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false",
             ["HOME"] = profile,
             ["USERPROFILE"] = profile,
             ["APPDATA"] = Directory.CreateDirectory(Path.Combine(profile, "appdata")).FullName,
