@@ -69,7 +69,12 @@ obligations under the [validation strategy](../validation/strategy.md#primary-jo
 Decision [0003](../decisions/0003-treat-client-registration-as-an-external-dependency.md)
 records the historical prerelease exception and the separate, conditional 1.0.0
 selection of the same opt-in Visual Studio Profile. The 1.0.0 selection does not
-waive any part of this gate, approve a default Profile, or admit publication.
+itself waive any part of this gate, approve a default Profile, or admit
+publication. For the bound `1.0.0` archive only, the
+[reviewed release disposition](../validation/first-release-disposition.md#evidence-exception-and-remaining-risks)
+accepts the listed unobserved Profile evidence as residual risk in place of
+additional pre-release observations. All unchanged ownership, opt-in and
+applicability limits continue to apply.
 
 ## Compatibility Adapter Gate
 

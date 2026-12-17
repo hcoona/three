@@ -759,7 +759,10 @@ evaluation nor rollback and matrix replay is a prerequisite for every update. Th
 
 ## Release Gates
 
-A platform or mechanism is supported only when:
+The product's support commitment is a release decision. Validation records
+what was tested; it does not define the commitment. Except for an explicit,
+independently reviewed release-specific disposition, the following are required
+before publishing a supported platform or mechanism:
 
 - the first-release primary journey gate is satisfied for the release;
 - its required contract, policy, and real-environment tests pass;
@@ -785,6 +788,14 @@ from the designated host's result. Native AOT packaging and import checks, the
 primary-journey gate, Profile acceptance, and validation of the exact ZIP on
 the designated host remain required for GitHub Release. Per-user WinGet
 installation on that host remains required before the WinGet submission.
+
+For this `1.0.0` only, the [exact-archive disposition](first-release-disposition.md)
+records the actual qualification results and the owner-accepted gaps for
+selected-personal-state recovery, interaction and native resilience, and
+external Profile attribution evidence. Do not require additional observations
+for those listed pre-release evidence items on the bound archive; do not mark
+them verified or narrow the product support commitment. The disposition lists
+other release requirements that remain binding and is not permission to deploy.
 
 Recording a release's exact versions identifies the shipped artifact; it does not,
 by itself, require rerunning real-environment tests for every dependency update.

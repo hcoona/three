@@ -62,6 +62,10 @@ before admitting the supported package. The
 [1.0.0 qualification protocol](../validation/first-release-qualification.md)
 binds host observations to the candidate bytes. The current evidence limits and
 remaining [release gates](../validation/strategy.md#release-gates) still apply.
+The [exact-archive release disposition](../validation/first-release-disposition.md#evidence-exception-and-remaining-risks)
+records the owner's scoped decision on what evidence is sufficient to proceed
+with this unchanged Profile. It does not claim Microsoft-authorized reuse,
+verify unobserved behavior, or extend selection to another release.
 If the WinGet community does not accept the unchanged Profile, stop that
 submission and record the reason; do not silently omit or replace the Profile.
 
