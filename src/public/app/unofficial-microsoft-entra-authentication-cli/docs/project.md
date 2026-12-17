@@ -45,8 +45,9 @@ Historical unsupported `0.1.0-alpha` prereleases of the Windows `azureauth-unoff
 package through `0.1.0-alpha.37` were built by the
 [former standalone release workflow](https://github.com/hcoona/microsoft-authentication-cli/blob/f509276cad32c49b5764af906e8374f3f9b182ae/.github/workflows/release.yml)
 and published on `hcoona/microsoft-authentication-cli` after a release review. The
-monorepo Workflow Delivery v3 integration admits the Windows package for Buddy
-prereleases; Official admission remains gated by the product release requirements.
+monorepo also has historical Buddy prereleases. The 1.0.0 candidate is admitted
+only for Official dry-run preparation; live Official admission remains gated by
+the product release requirements.
 These prereleases carry no support, production-readiness or compatibility claim, and
 the repository provides no supported v2 release or service-level objective.
 

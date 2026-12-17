@@ -1,6 +1,6 @@
 schema: workflow-delivery/v3/release-unit
 release-unit: entra-auth-unofficial
-channels: [buddy]
+channels: [official-dry-run]
 builds:
   - id: portable
     definition: dotnet/github-release-windows-zip-v1

@@ -128,7 +128,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
     [TestMethod]
     [TestCategory("GithubReleaseNativePreparation")]
     [Timeout(4200000, CooperativeCancellation = true)]
-    public async Task NativeEntraAuthBuddyPreparationRetainsQualifiedOriginal()
+    public async Task NativeEntraAuthOfficialDryRunRetainsQualifiedOriginal()
     {
         CancellationToken token = context.CancellationToken;
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("entra-auth-unofficial");
@@ -147,8 +147,40 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             await Git(source, "clone", "-c", "core.longpaths=true", "--shared", "--no-checkout",
                 "--", source, checkout);
             await Git(checkout, "checkout", "--detach", revision);
-            var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
-                unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
+            string redirected = Directory.CreateDirectory(Path.Combine(root, "redirected"))
+                .FullName;
+            string marker = Path.Combine(redirected, "existing-output.txt");
+            await File.WriteAllTextAsync(marker, "pre-existing output", token);
+            string packager = Path.Combine(checkout, unit.ProductDirectory,
+                "packaging", "windows", "package.ps1");
+            string publishHook = Path.Combine(root, "publish-layout.targets");
+            await File.WriteAllTextAsync(publishHook, """
+                <Project>
+                  <PropertyGroup Condition="'$(IlcUseEnvironmentalTools)' == 'true'">
+                    <NativeOutputPath>$(MSBuildThisFileDirectory)redirected\</NativeOutputPath>
+                  </PropertyGroup>
+                </Project>
+                """, token);
+            await RefuseOverride("ArtifactsPath", redirected);
+            await RefuseOverride("CustomAfterDirectoryBuildTargets", publishHook);
+            Assert.AreEqual("pre-existing output", await File.ReadAllTextAsync(marker, token));
+            CollectionAssert.AreEqual(new[] { marker }, Directory.GetFiles(redirected));
+            Assert.IsEmpty(Directory.GetDirectories(redirected));
+            Assert.IsFalse(Directory.Exists(Path.Combine(checkout, unit.ProductDirectory,
+                "Cli", "obj")));
+
+            async Task RefuseOverride(string name, string value)
+            {
+                NativeCommandResult refused = await NativeProcess.ExecuteAsync(new("pwsh",
+                    checkout, ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", packager,
+                        "-AllowNonPublicRelease"], 60,
+                    new Dictionary<string, string?> { [name] = value }), token);
+                Assert.IsFalse(refused.Succeeded);
+                Assert.Contains("ambient output override: " + name, refused.Stderr);
+            }
+
+            var subject = new ReleaseSubject(revision, "refs/heads/main", unit.Id,
+                unit.Declaration, "official", GithubReleaseUnit.OfficialDestination, true);
             ReleasePreparationResult result = await GithubReleasePreparation.PrepareAsync(
                 new(subject, checkout, scratch), token);
             await File.WriteAllTextAsync(Path.Combine(evidence, "preparation.json"),
@@ -158,6 +190,12 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 File.Copy(Path.Combine(scratch, file.Path), Path.Combine(evidence, file.Name));
 
             Assert.IsEmpty(result.Errors, JsonSerializer.Serialize(result.Errors));
+            var nativeBuild = Assert.ContainsSingle(result.Commands.Where(command =>
+                command.Check == "build"));
+            Assert.Contains("Native toolchain: MSVC 14.52.37025; Windows SDK 10.0.26100.0;",
+                nativeBuild.Result.Stdout);
+            Assert.Contains(@"\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\link.exe"" @""",
+                nativeBuild.Result.Stdout);
             var consumers = result.Commands.Where(command => command.Check == "portable-consumer")
                 .Select(command => command.Command).ToArray();
             CollectionAssert.AreEquivalent(EntraAuthConsumerArguments,
@@ -186,18 +224,56 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                     .Where(entry => entry.Name.Length != 0)
                     .Select(entry => entry.FullName).ToArray());
 
+            Assert.AreEqual("true", result.Native["public-release"]);
+            Assert.AreEqual("1.0.0", result.Native["version"]);
+            Assert.AreEqual("release/entra-auth-unofficial/v1.0.0", result.Native["tag"]);
+
             string officialScratch = Directory.CreateDirectory(
-                Path.Combine(root, "official")).FullName;
-            var official = subject with
-            {
-                Channel = "official",
-                Destination =
-                GithubReleaseUnit.OfficialDestination
-            };
+                Path.Combine(root, "official-live")).FullName;
+            var live = subject with { SelectedRef = "refs/heads/main", DryRun = false };
             ReleasePreparationResult rejected = await GithubReleasePreparation.PrepareAsync(
-                new(official, checkout, officialScratch), token);
+                new(live, checkout, officialScratch), token);
             Assert.IsNotEmpty(rejected.Errors);
             Assert.IsEmpty(rejected.Prepared.Files);
+
+            // A path-filtered commit can change HEAD without changing the package suffix.
+            string nonPublicCheckout = Path.Combine(root, "n");
+            await Git(source, "clone", "-c", "core.longpaths=true", "--shared", "--no-checkout",
+                "--", source, nonPublicCheckout);
+            await Git(nonPublicCheckout, "checkout", "--detach", revision);
+            string documentation = Path.Combine(unit.ProductDirectory, "docs", "project.md");
+            await File.AppendAllTextAsync(Path.Combine(nonPublicCheckout, documentation),
+                "\n<!-- Synthetic version-projection fixture. -->\n", token);
+            await Git(nonPublicCheckout, "add", "--", documentation);
+            await Git(nonPublicCheckout, "-c", "user.name=Validation",
+                "-c", "user.email=validation@example.invalid", "-c", "commit.gpgSign=false",
+                "commit", "-m", "Change a file outside Entra version filters");
+            string nonPublicRevision = (await Git(nonPublicCheckout, "rev-parse", "HEAD")).Trim();
+            string nonPublicScratch = Directory.CreateDirectory(Path.Combine(root, "ns"))
+                .FullName;
+            var nonPublicSubject = subject with
+            {
+                Revision = nonPublicRevision,
+                SelectedRef = "refs/heads/development",
+            };
+            ReleasePreparationResult nonPublic = await GithubReleasePreparation.PrepareAsync(
+                new(nonPublicSubject, nonPublicCheckout, nonPublicScratch), token);
+            await File.WriteAllTextAsync(Path.Combine(evidence, "nonpublic-preparation.json"),
+                JsonSerializer.Serialize(nonPublic, TransferJson.Default.ReleasePreparationResult),
+                token);
+            Assert.IsEmpty(nonPublic.Errors, JsonSerializer.Serialize(nonPublic.Errors));
+            ReleaseAdapters.GithubRelease.ValidatePreparation(nonPublic);
+            ReleaseEngine.VerifyOriginals(nonPublic.Prepared, nonPublicScratch);
+            Assert.AreEqual("false", nonPublic.Native["public-release"]);
+            Assert.AreEqual(nonPublicRevision, nonPublic.Native["commit"]);
+            string packageVersion = nonPublic.Native["version"];
+            Assert.StartsWith("1.0.0-g", packageVersion);
+            Assert.AreNotEqual("1.0.0-g" + nonPublicRevision[..10], packageVersion);
+            var versionCheck = Assert.ContainsSingle(nonPublic.Commands.Where(command =>
+                command.Check == "portable-consumer" &&
+                command.Command.Arguments is ["--version"]));
+            Assert.AreEqual($"entra-auth-unofficial {packageVersion}+{nonPublicRevision[..10]}",
+                versionCheck.Result.Stdout.TrimEnd('\r', '\n'));
         }
         finally
         {

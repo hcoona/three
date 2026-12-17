@@ -43,12 +43,15 @@ public sealed class WindowsProductZipRecipeTests
         Assert.Contains("$configuration = 'Release'", script);
         Assert.Contains(
             "$configurationProperty = \"-property:Configuration=$configuration\"", script);
-        Assert.Contains("'restore', $Project, $configurationProperty, '--locked-mode'", script);
-        Assert.Contains("'--configfile', (Join-Path $Repository 'nuget.config')", script);
-        Assert.Contains("dotnet msbuild $Project $configurationProperty -nologo " +
-            "-target:GetBuildVersion", script);
-        Assert.Contains(
-            "dotnet publish $Project -c $configuration --no-restore -o $publish", script);
+        Assert.Contains("$buildProperties = @($configurationProperty,", script);
+        Assert.Contains("'restore', $Project, '--locked-mode', '--configfile', " +
+            "(Join-Path $Repository 'nuget.config')", script);
+        Assert.Contains("dotnet @restore @buildProperties", script);
+        Assert.Contains("dotnet msbuild $Project @buildProperties -nologo -target:GetBuildVersion",
+            script);
+        Assert.Contains("$publishProperties = $buildProperties + @(", script);
+        Assert.Contains("dotnet msbuild $Project @publishProperties -nologo -nodeReuse:false " +
+            "-target:Publish", script);
     }
 
     [TestMethod]

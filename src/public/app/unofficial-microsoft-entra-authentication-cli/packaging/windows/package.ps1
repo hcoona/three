@@ -5,8 +5,8 @@ Builds the entra-auth-unofficial Windows x64 portable zip from a clean Git check
 
 .DESCRIPTION
 Run on Windows x64 from a full Git clone (Nerdbank.GitVersioning needs the history)
-with the .NET SDK that global.json selects and the Visual Studio C++ tools that Native
-AOT requires. The script refuses a dirty worktree, restores in locked mode from the
+with the .NET SDK that global.json selects and the pinned x64 MSVC toolset and Windows
+SDK below. The script refuses a dirty worktree, restores in locked mode from the
 repository's nuget.org-only configuration, publishes Native AOT, enforces the archive
 content allowlist, checks that native imports resolve only to inbox System32 DLLs and
 API sets, checks the executable's version resource, runs the packaged --version, and
@@ -44,6 +44,8 @@ $InformationPreference = 'Continue'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $CommandName = 'entra-auth-unofficial'
+$MsvcVersion = '14.52.37025'
+$WindowsSdkVersion = '10.0.26100.0'
 $ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $Repository = (Resolve-Path (Join-Path $ProjectRoot '..\..\..\..')).Path
 # Keep the source subdirectory short for the Native AOT linker in nested checkouts.
@@ -61,6 +63,11 @@ try {
     $status = git status --porcelain --untracked-files=normal
     if ($status) { Fail "the worktree is not clean:`n$($status -join "`n")" }
     if ((git rev-parse --is-shallow-repository) -eq 'true') { Fail 'the clone is shallow; version height needs full history.' }
+    foreach ($directory in @('Cli\bin', 'Cli\obj', 'Core\bin', 'Core\obj', 'Windows\bin', 'Windows\obj')) {
+        if (Test-Path -LiteralPath (Join-Path $ProjectRoot $directory)) {
+            Fail "build output already exists at '$directory'; use a fresh checkout."
+        }
+    }
 
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
     $env:DOTNET_NOLOGO = '1'
@@ -68,11 +75,52 @@ try {
     # The entry project owns win-x64. A command-line RID would propagate to library locks.
     $configuration = 'Release'
     $configurationProperty = "-property:Configuration=$configuration"
-    $restore = @('restore', $Project, $configurationProperty, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
-    if ($DisableNuGetAudit) { $restore += '-p:NuGetAudit=false' }
-    dotnet @restore
+    # Redirects can reuse previous linker output while the final publish directory is empty.
+    # These names are MSBuild environment properties; Windows environment names ignore case.
+    $outputOverrides = @('ArtifactsPath', 'UseArtifactsOutput', 'BaseOutputPath',
+        'BaseIntermediateOutputPath', 'OutputPath', 'IntermediateOutputPath', 'OutDir',
+        'MSBuildProjectExtensionsPath', 'NativeOutputPath', 'NativeIntermediateOutputPath',
+        'NativeBinary', 'PublishDir', 'CustomBeforeMicrosoftCommonProps',
+        'CustomAfterMicrosoftCommonProps', 'CustomBeforeMicrosoftCommonTargets',
+        'CustomAfterMicrosoftCommonTargets', 'DirectoryBuildPropsPath', 'DirectoryBuildTargetsPath',
+        'CustomBeforeDirectoryBuildProps', 'CustomAfterDirectoryBuildProps',
+        'CustomBeforeDirectoryBuildTargets', 'CustomAfterDirectoryBuildTargets')
+    foreach ($name in $outputOverrides) {
+        if ([Environment]::GetEnvironmentVariable($name)) { Fail "ambient output override: $name" }
+    }
+    $buildProperties = @($configurationProperty,
+        '-p:ImportUserLocationsByWildcardBeforeMicrosoftCommonProps=false',
+        '-p:ImportUserLocationsByWildcardAfterMicrosoftCommonProps=false',
+        '-p:ImportUserLocationsByWildcardBeforeMicrosoftCommonTargets=false',
+        '-p:ImportUserLocationsByWildcardAfterMicrosoftCommonTargets=false')
 
-    $versionJson = dotnet msbuild $Project $configurationProperty -nologo -target:GetBuildVersion `
+    # Confirm evaluated paths are within the initially empty project-owned roots.
+    # The package-imported Native AOT properties are available only after restore.
+    function Assert-OutputLayout([string] $Part, [string[]] $Names, [string[]] $Properties) {
+        $directory = Join-Path $ProjectRoot $Part
+        $projectFile = Join-Path $directory "Hcoona.EntraAuthUnofficial.$Part.csproj"
+        $pathsJson = dotnet msbuild $projectFile @Properties -nologo "-getProperty:$($Names -join ',')"
+        $paths = ($pathsJson -join "`n" | ConvertFrom-Json).Properties
+        foreach ($name in $Names) {
+            $value = $paths.$name
+            if (-not $value) { Fail "missing evaluated path '$Part/$name'." }
+            $kind = if ($name -in @('OutputPath', 'NativeOutputPath')) { 'bin' } else { 'obj' }
+            $root = (Join-Path $directory $kind) + '\'
+            $path = [IO.Path]::GetFullPath($value, $directory).TrimEnd('\', '/') + '\'
+            if (-not $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
+                Fail "redirected evaluated path '$Part/$name'."
+            }
+        }
+    }
+    $managedPaths = @('OutputPath', 'IntermediateOutputPath', 'MSBuildProjectExtensionsPath')
+    foreach ($part in @('Cli', 'Core', 'Windows')) {
+        Assert-OutputLayout -Part $part -Names $managedPaths -Properties $buildProperties
+    }
+    $restore = @('restore', $Project, '--locked-mode', '--configfile', (Join-Path $Repository 'nuget.config'))
+    if ($DisableNuGetAudit) { $restore += '-p:NuGetAudit=false' }
+    dotnet @restore @buildProperties
+
+    $versionJson = dotnet msbuild $Project @buildProperties -nologo -target:GetBuildVersion `
         -getProperty:NuGetPackageVersion -getProperty:GitCommitId -getProperty:PublicRelease `
         -getProperty:AssemblyInformationalVersion -getProperty:AssemblyFileVersion
     $build = ($versionJson -join "`n" | ConvertFrom-Json).Properties
@@ -81,9 +129,45 @@ try {
         Fail 'not a public-release build; check out main, or pass -AllowNonPublicRelease for a non-public build.'
     }
     $version = $build.NuGetPackageVersion
-    if ($version -notmatch '^0\.1\.0-alpha\.(0|[1-9][0-9]*)(\.g[0-9a-f]{10})?$') { Fail "unexpected version '$version'." }
-    $full = "$version+$($build.GitCommitId.Substring(0, 10))"
+    $commitShort = $build.GitCommitId.Substring(0, 10)
+    # The non-public package suffix may identify a path-filtered commit rather than HEAD.
+    $versionPattern = if ($publicRelease) { '\A1\.0\.0\z' } else { '\A1\.0\.0-g[0-9a-f]{10}\z' }
+    if ($version -cnotmatch $versionPattern) { Fail "unexpected version '$version'." }
+    $full = "$version+$commitShort"
     Write-Information "Packaging $CommandName $full (public release: $publicRelease)"
+
+    # Resolve the committed versions, not the runner's currently selected defaults.
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $installations = @(& $vswhere -all -prerelease -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)
+    $toolsets = @($installations | ForEach-Object { Join-Path $_ "VC\Tools\MSVC\$MsvcVersion" } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+    if ($toolsets.Count -ne 1) { Fail "expected one installation of MSVC $MsvcVersion." }
+    $toolset = $toolsets[0]
+    $compiler = Join-Path $toolset 'bin\Hostx64\x64\cl.exe'
+    $linker = Join-Path $toolset 'bin\Hostx64\x64\link.exe'
+    $dumpbin = Join-Path $toolset 'bin\Hostx64\x64\dumpbin.exe'
+    $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+    $libraries = @(
+        (Join-Path $toolset 'lib\x64')
+        (Join-Path $sdk "Lib\$WindowsSdkVersion\ucrt\x64")
+        (Join-Path $sdk "Lib\$WindowsSdkVersion\um\x64")
+    )
+    $headers = @(
+        (Join-Path $toolset 'include')
+        (Join-Path $sdk "Include\$WindowsSdkVersion\ucrt")
+        (Join-Path $sdk "Include\$WindowsSdkVersion\shared")
+        (Join-Path $sdk "Include\$WindowsSdkVersion\um")
+    )
+    foreach ($tool in @($compiler, $linker, $dumpbin)) {
+        if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { Fail "missing pinned tool: $tool" }
+    }
+    foreach ($directory in ($libraries + $headers)) {
+        if (-not (Test-Path -LiteralPath $directory -PathType Container)) { Fail "missing pinned input: $directory" }
+    }
+    $linkerVersion = (Get-Item -LiteralPath $linker).VersionInfo.FileVersion
+    $linkerHash = (Get-FileHash -LiteralPath $linker -Algorithm SHA256).Hash
+    Write-Information "Native toolchain: MSVC $MsvcVersion; Windows SDK $WindowsSdkVersion; link.exe $linkerVersion SHA-256 $linkerHash."
 
     if (-not $OutputDirectory) { $OutputDirectory = Join-Path $Repository 'artifacts\package' }
     $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
@@ -98,7 +182,38 @@ try {
     $stage = Join-Path $work 'stage'
     New-Item -ItemType Directory -Path $publish, $stage | Out-Null
 
-    dotnet publish $Project -c $configuration --no-restore -o $publish
+    # Native AOT uses the supplied tools and LIB; do not inherit developer-shell
+    # flags or permit its discovery step to select a different compiler or linker.
+    $savedNativeEnvironment = @{}
+    $nativeEnvironment = @{
+        LIB     = ($libraries -join ';')
+        INCLUDE = ($headers -join ';')
+        LIBPATH = $null
+        LINK    = $null
+        _LINK_  = $null
+        CL      = $null
+        _CL_    = $null
+    }
+    try {
+        foreach ($name in $nativeEnvironment.Keys) {
+            $savedNativeEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, $nativeEnvironment[$name])
+        }
+        $publishProperties = $buildProperties + @("-p:PublishDir=$publish", '-p:_IsPublishing=true',
+            '-p:UseSharedCompilation=false', '-p:IlcUseEnvironmentalTools=true',
+            "-p:CppCompiler=$compiler", "-p:CppLinker=$linker")
+        foreach ($part in @('Cli', 'Core', 'Windows')) {
+            Assert-OutputLayout -Part $part -Names $managedPaths -Properties $publishProperties
+        }
+        Assert-OutputLayout -Part 'Cli' -Names @('NativeOutputPath', 'NativeIntermediateOutputPath') `
+            -Properties $publishProperties
+        dotnet msbuild $Project @publishProperties -nologo -nodeReuse:false -target:Publish -verbosity:normal
+    }
+    finally {
+        foreach ($name in $savedNativeEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $savedNativeEnvironment[$name])
+        }
+    }
 
     # Archive content allowlist. The publish output may add only symbol files: the
     # native one and the managed ones of the project's own assemblies. They go into the
@@ -121,11 +236,6 @@ try {
     # Visual C++ redistributable also installs into System32 on development hosts but is
     # not part of Windows, so its DLLs are rejected by name.
     $redistributable = '^(vcruntime|msvcp|concrt|vccorlib|vcomp|ucrtbased)[0-9_a-z]*\.dll$'
-    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-    $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    if (-not $vs) { Fail 'Visual Studio C++ tools were not found.' }
-    $msvc = Get-Content -LiteralPath (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt')
-    $dumpbin = Join-Path $vs "VC\Tools\MSVC\$($msvc.Trim())\bin\Hostx64\x64\dumpbin.exe"
     $system32 = [Environment]::GetFolderPath('System')
     foreach ($name in $expected) {
         $lines = & $dumpbin /nologo /dependents (Join-Path $stage $name)

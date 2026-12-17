@@ -1,15 +1,15 @@
 # entra-auth-unofficial
 
 **entra-auth-unofficial** is the Windows x64 command of **Unofficial Microsoft Entra Authentication CLI**, an
-independent, unofficial, pre-release authentication engine originally started as a clean-room
+independent, unofficial authentication engine originally started as a clean-room
 `main-v2` line in a fork of
 [Microsoft Authentication CLI](https://github.com/AzureAD/microsoft-authentication-cli).
 It is not a Microsoft product, is not supported by Microsoft, and makes no support,
 production-readiness, or compatibility commitment. Source and license:
 <https://github.com/hcoona/three/tree/main/src/public/app/unofficial-microsoft-entra-authentication-cli>.
 
-This package is an alpha prerelease. It requires Windows 11 x64 in an interactive user
-session with Web Account Manager (WAM) available.
+This package requires Windows 11 x64 in an interactive user session with Web Account
+Manager (WAM) available. Qualification builds are not supported releases.
 
 ## Contents
 
