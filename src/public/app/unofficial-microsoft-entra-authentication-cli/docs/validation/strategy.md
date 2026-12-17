@@ -707,7 +707,10 @@ an accepted non-AOT exception as well. For later changes, select additional chec
 the [dependency upgrade matrix](#dependency-upgrade-matrix); a version change alone does
 not require repeating the published-artifact or real-host matrix. Retain the provenance
 and limits of earlier observations. Do not weaken the primary-journey, Profile,
-security, and release gates.
+security, and release gates. The [first-release disposition](first-release-disposition.md)
+identifies only the listed host evidence not required before publication for the
+exact 1.0.0 replacement. This does not change the required Native AOT build,
+diagnostic or import checks and is not evidence that an unobserved case passed.
 
 Before a performance comparison runs, define a representative workload, host and
 account-state assumptions, the selected non-AOT baseline, sample/attempt limits, and
@@ -760,9 +763,8 @@ evaluation nor rollback and matrix replay is a prerequisite for every update. Th
 ## Release Gates
 
 The product's support commitment is a release decision. Validation records
-what was tested; it does not define the commitment. Except for an explicit,
-independently reviewed release-specific disposition, the following are required
-before publishing a supported platform or mechanism:
+what was tested; it does not define the commitment. The following gates govern
+publication of a supported platform or mechanism:
 
 - the first-release primary journey gate is satisfied for the release;
 - its required contract, policy, and real-environment tests pass;
@@ -789,13 +791,17 @@ primary-journey gate, Profile acceptance, and validation of the exact ZIP on
 the designated host remain required for GitHub Release. Per-user WinGet
 installation on that host remains required before the WinGet submission.
 
-For this `1.0.0` only, the [exact-archive disposition](first-release-disposition.md)
-records the actual qualification results and the owner-accepted gaps for
-selected-personal-state recovery, interaction and native resilience, and
-external Profile attribution evidence. Do not require additional observations
-for those listed pre-release evidence items on the bound archive; do not mark
-them verified or narrow the product support commitment. The disposition lists
-other release requirements that remain binding and is not permission to deploy.
+For `1.0.0` replacement run `50127191025`, attempt 1 only, the
+[exact-archive disposition](first-release-disposition.md) accepts the listed
+runtime evidence gaps for the original host journey, interaction and native
+resilience, and external Profile attribution. Do not repeat host validation
+on that README-corrected archive as a publication prerequisite. The Native AOT
+validation basis still applies except for its listed unobserved interactive
+and other host runtime cases. The original host observations do not count as
+replacement observations, and no technical, safety or publication control is
+waived. In particular, keep the contract tests, diagnostics containment,
+Native AOT build and package checks, exact-byte binding, installation identity,
+owner approval and distinct WinGet installed-consumer checks.
 
 Recording a release's exact versions identifies the shipped artifact; it does not,
 by itself, require rerunning real-environment tests for every dependency update.

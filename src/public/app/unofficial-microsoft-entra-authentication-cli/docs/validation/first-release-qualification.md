@@ -9,6 +9,13 @@ authorize a workflow dispatch, or substitute for the
 and [experiment safety policy](../research/experiment-safety.md). Stop if either
 no longer admits a planned effect.
 
+The [1.0.0 release disposition](first-release-disposition.md) records the
+later decision not to repeat host qualification for the README-corrected
+replacement. The executed protocol and its reported observations still apply
+only to the original archive. WinGet checks remain required and must be bound
+to the replacement and its public download before execution. The original
+attempt ledger must not be reset.
+
 ## Bind the candidate before execution
 
 Use the first-release Windows x64 portable Native AOT ZIP produced by the

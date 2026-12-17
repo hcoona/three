@@ -11,9 +11,48 @@ the listed evidence gaps instead of requiring additional broker or Profile
 attribution observations before publication. This is not a statement that
 unobserved tests passed or that Microsoft endorses the implementation.
 
-## Exact subject
+## Exact replacement subject
 
-- Selected source and executed protocol revision:
+- Selected source `f6c0c76bfba5959ada275fc7b359405ee0a29e2e`, `refs/heads/main`.
+- [Official run 50127191025](https://github.com/hcoona/three/actions/runs/50127191025),
+  attempt 1; retained preparation artifact `17148604350` and observation
+  artifact `17150137288`. Tag `release/entra-auth-unofficial/v1.0.0` was absent
+  during observation; the run awaits owner approval.
+- Application ZIP `entra-auth-unofficial-1.0.0-win-x64.zip`, size 5684126,
+  SHA-256 `803d798930a1abb7e504c002887a87ad966fac1aef66b853aba8cc9f63b10510`.
+- Symbols ZIP, size 8359682, SHA-256
+  `04153f16ebc1123d9acd02e9d961d49e353b7b760e682cbd2c3b1ddf3fd5e690`.
+  Both ZIP digests and sidecars matched the preparation. Both transferred
+  artifact envelopes matched GitHub's digests.
+
+The packaged README matches the [accepted source correction](https://github.com/hcoona/three/pull/2536)
+and no longer disclaims maintainer support. It still disclaims Microsoft support
+and excludes the Microsoft-owned registration from the maintainer's commitment.
+The two archives retain their entry rosters. Profile, `msalruntime.dll`, notices
+and licenses are byte-identical across the two packages. Product source changes
+are limited to that README and a non-packaged PATH repair procedure. The shared
+release control also received [the isolated SDK PATH fix](https://github.com/hcoona/three/pull/2530).
+
+The EXE and all three PDBs differ. Both runs selected MSVC directory `14.52.37025`,
+Windows SDK target `10.0.26100.0` and .NET SDK `11.0.101`; do not infer identical
+linker bytes. The recorded `link.exe` file build changed from `14.52.37029.0`
+(`6089fbb8ca5d7beb5a69e625bf614ef23ebe07100a987c8a32b121f906e3fb51`)
+to `14.52.37032.0`
+(`5aaf9365fabd86eb2a7f3fccd85c835e1453c462a93d44270058ba583414c276`).
+The PE version resources and embedded source revision changed as expected.
+Static comparison found the same 17 DLL names and instruction addresses/opcodes.
+Of 6533 changed disassembly rows, 6532 reference identical data prefixes moved
+104 bytes earlier, and one points to the relocated source revision string.
+The shifted contiguous data interior also matches byte-for-byte; relocation,
+PE build metadata and symbol bytes are not identical. These observations account
+for a provenance and layout change, not a byte-equivalence or semantic proof.
+The replacement passed governed Native AOT packaging and startup checks;
+no additional host authentication or installation qualification was performed.
+See the [artifact comparison checkpoint](https://github.com/hcoona/three/issues/2523#issuecomment-7816715004).
+
+## Original host evidence (not transferred)
+
+- Original source and executed protocol revision:
   `8520e1dc9b044d6bf2f620be1a158f2e19d3eba1`, `refs/heads/main`.
 - [Official run 49973755321](https://github.com/hcoona/three/actions/runs/49973755321),
   attempt 1; retained preparation artifact `17078674498`.
@@ -27,12 +66,12 @@ unobserved tests passed or that Microsoft endorses the implementation.
 - Designated Windows 11 x64 build 26300; native WAM, MSAL and Broker 4.93.0,
   NativeInterop 0.20.8, .NET SDK 11.0.101 and Windows validator runtime 11.0.1.
 
-If the run is canceled, expires, or has different bytes or an attempt other than
-1, stop. A different candidate cannot inherit this disposition. These pages
-are a separate release decision; they do not amend the saved archive, its
-changelog, or the protocol under which the observations already ran.
+The original run was canceled before publication. Its evidence is historical
+for the replacement and remains bound to the original archive. If the replacement
+run is canceled, expires, or has different bytes or an attempt other than 1,
+stop. A different candidate cannot inherit this disposition.
 
-## What was observed
+### What was observed on the original archive
 
 The [credential-free host checkpoint](https://github.com/hcoona/three/issues/2523#issuecomment-7795437439)
 verified the exact ZIP, extracted payload, Profile digest, and `--help` and
@@ -71,8 +110,9 @@ spent; no WinGet cycle ran. Do not reset the ledger.
 
 ## Evidence exception and remaining risks
 
-The [primary-journey gate](strategy.md#primary-journey-gate) has exact-subject
-evidence for the different-default-account case and fresh-process silent reuse.
+For the [primary-journey gate](strategy.md#primary-journey-gate), evidence on the
+original archive covers the different-default-account case and fresh-process
+silent reuse. It is not exact-subject host evidence for the replacement.
 The [earlier account-type probe](../research/experiments/windows-msal-account-metadata.md#observed-msa-token-git-discovery-and-silent-reuse)
 supports the legacy client's narrow Azure DevOps resource association and Git
 discovery without a PAT on its documented setup. It is not a 1.0.0 Git result.
@@ -83,10 +123,12 @@ no window and some provider windows outlived CLI termination. The
 [Profile recheck](../decisions/0003-treat-client-registration-as-an-external-dependency.md#client-profile-recheck-for-the-100-proposal)
 supports qualifying this path, not Microsoft permission or lifecycle guarantees.
 
-For this exact archive and run only, the owner accepts the following residual
-release risks in place of further pre-release runtime evidence. Untested cases
-remain unverified, requirements are not relaxed, and none of these exceptions
-carry forward to another release.
+For the exact replacement and run only, the owner accepts these residual
+risks and does not require repeating host authentication or installation
+qualification for the bundled README correction. The skipped evidence includes
+exact-replacement selected-account, reuse and host-startup evidence. Untested
+cases remain unverified; product requirements and support are unchanged. The
+exception does not carry forward to another candidate or release.
 
 | Affected prerequisite                                                    | Unobserved coverage and remaining risk                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,12 +150,12 @@ pending upload. A published asset must not be overwritten. Report the measured
 coverage and remaining gaps when announcing the release; do not describe the
 whole support commitment as independently verified.
 
-The user PATH side effect recorded in
-[Issue #2523](https://github.com/hcoona/three/issues/2523#issuecomment-7797274421)
-is separate from the QA evidence exception. Before continuing host-dependent
-work or approving the release, complete the separately authorized exact-entry
-repair and record its sanitized result. Keep the candidate scratch while still
-needed for bound WinGet checks, then record its safe cleanup or retention.
+The unrelated user PATH side effect was repaired under the accepted
+[one-entry procedure](first-release-path-repair.md). The
+[sanitized readback](https://github.com/hcoona/three/issues/2523#issuecomment-7816617416)
+confirmed one entry removed, original registry type and exact remaining text
+and order unchanged. No repeat repair is authorized. Keep owned scratch while
+needed for evidence or WinGet checks, then record its safe cleanup or retention.
 
 WinGet requirements are not waived and are not a GitHub Release prerequisite.
 After GitHub publication and public digest readback, validate and perform the
