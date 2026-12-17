@@ -187,6 +187,28 @@ def test_vstest_selection_preserves_theory_rows() -> None:
     assert verdict.gaps == {f"xunit {cases[2]}"}
 
 
+def test_ambiguous_vstest_display_names_identify_the_method() -> None:
+    header = "VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n"
+    row = '    Cases.Endpoint(value: "truncated"···)\n'
+    with pytest.raises(ValueError, match=r"Duplicate .*Cases\.Endpoint"):
+        ci.vstest_cases(["Cases.Endpoint"], header + row + row)
+
+
+def test_deferred_vstest_rows_do_not_replace_discovery() -> None:
+    verdict = ci.Verdict()
+    verdict.coverage(
+        "suite",
+        ["Cases.Read"],
+        [("Cases.Read(a)", "passed"), ("Cases.Read(b)", "failed")],
+    )
+    assert verdict.gaps == {
+        "suite Cases.Read",
+        "suite Cases.Read(a)",
+        "suite Cases.Read(b)",
+    }
+    assert verdict.failures == {"suite Cases.Read(b)"}
+
+
 @pytest.mark.parametrize(("xunit", "key"), [(True, "testName"), (False, "testId")])
 def test_native_result_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, xunit: bool, key: str

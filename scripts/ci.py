@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -340,13 +340,21 @@ def vstest_cases(methods: list[str], listing: str) -> list[str]:
             raise ValueError(f"Unexpected VSTest discovery line: {line!r}")
         names.append(line[4:])
     owners = {name.partition("(")[0] for name in names}
-    if (
-        not methods
-        or len(set(methods)) != len(methods)
-        or len(set(names)) != len(names)
-        or owners != set(methods)
-    ):
-        raise ValueError("Incomplete or ambiguous VSTest case selection.")
+    if not methods or len(set(methods)) != len(methods):
+        raise ValueError("Expected distinct, nonempty VSTest method selection.")
+    duplicates = {
+        n.partition("(")[0] for n, count in Counter(names).items() if count > 1
+    }
+    if duplicates:
+        raise ValueError(
+            f"Duplicate VSTest display names in {sorted(duplicates)}. "
+            "Use distinct, serializable theory arguments; long names may be truncated."
+        )
+    if owners != set(methods):
+        raise ValueError(
+            f"VSTest method mismatch: missing={sorted(set(methods) - owners)}, "
+            f"unexpected={sorted(owners - set(methods))}"
+        )
     return names
 
 

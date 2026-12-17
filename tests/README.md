@@ -62,8 +62,14 @@ Install the runtimes for **all** selected frameworks. Each target needs
 its own executable and TRX report. The default is Microsoft.Testing.Platform
 with JSON discovery. For xUnit projects referencing `xunit.runner.visualstudio`,
 use VSTest and require a distinct fully qualified display name per case,
-including the argument suffix for each theory row. Match it to its TRX name. Duplicate selections, unsupported runner formats and
-missing reports leave a gap. The command executes build logic and tests;
+including the argument suffix for each theory row. Match it to its TRX name.
+Duplicate selections, unsupported runner formats and missing reports leave a gap.
+
+For example, passing exception objects to a theory can defer enumeration
+until execution. Long values can also collapse to the same displayed name.
+Use short, distinct, serializable keys and construct the original fixture
+inside the test. Compare the old and new scenarios, not just their counts.
+Don't use the reported TRX rows to define which rows were expected. The command executes build logic and tests;
 [eng catalog verification](../eng/docs/README.md) does neither.
 
 NuGet can generate a lockfile without a final newline. If the file check
