@@ -12,9 +12,15 @@ for when a grant is needed and how it ends.
 - **Accepted inputs and scope:** Apply the Entra CLI [release gates](../src/public/app/unofficial-microsoft-entra-authentication-cli/docs/validation/strategy.md#release-gates)
   and [GitHub Release integration](../src/private/app/workflow-delivery/docs/integration/github-release.md).
   Prepare Official `entra-auth-unofficial` 1.0.0 for Windows 11 x64 and a first
-  manual WinGet listing. Amend the prerelease-only Profile decision through
-  review: retain only the existing Visual Studio Profile as an explicit opt-in,
-  with no change to Protocol 1 or claim of Microsoft endorsement.
+  manual WinGet listing. Retain the existing explicit opt-in Visual Studio
+  Profile, without changing Protocol 1 or implying Microsoft endorsement.
+  For [run 49973755321](https://github.com/hcoona/three/actions/runs/49973755321)
+  attempt 1 only, prepare the owner's evidence exception without narrowing the
+  support commitment. This entry does not satisfy or waive a gate. Before
+  publication, accept on `main` an independently reviewed disposition for the
+  exact archive that resolves the affected prerequisites in the owning product
+  records. Identify which evidence is observed, which gaps the owner accepts as
+  residual risk, and which requirements remain binding.
 - **Permitted effects:** After an independently reviewed protocol is accepted
   on `main`, qualify the exact candidate on owner-designated Windows sessions
   and accounts. Allow ordinary WAM session/cache updates and candidate-only
@@ -22,7 +28,9 @@ for when a grant is needed and how it ends.
   in the protocol. After the applicable release and storefront gates, allow one
   Official GitHub Release for 1.0.0, then one manual community manifest PR for
   that asset. Release dispatch, environment approval and external submission
-  remain separately owner-controlled; do not bypass applicable checks.
+  remain separately owner-controlled. The release disposition must not mark
+  untested behavior as verified or bypass storefront checks, byte binding,
+  or any technical or publication control.
 - **Exclusions and closure:** No implicit Profile, other registrations or
   targets, account/tenant setup or consent changes, cache clearing, security
   policy changes, replacement of published bytes, or WinGet automation. Retire
