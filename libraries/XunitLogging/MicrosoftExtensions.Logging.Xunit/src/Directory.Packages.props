@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Packages.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net11.0'">
+    <PackageVersion Update="Microsoft.Extensions.Logging" Version="[2.1.0,)" />
+  </ItemGroup>
+</Project>

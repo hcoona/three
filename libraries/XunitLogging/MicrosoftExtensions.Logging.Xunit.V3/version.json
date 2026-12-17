@@ -1,0 +1,27 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/Nerdbank.GitVersioning/main/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "1.0.0",
+  "pathFilters": [
+    "version.json",
+    "src/**/*",
+    ":/libraries/XunitLogging/shared/*.cs",
+    "README.md",
+    "CHANGELOG.md",
+    ":/global.json",
+    ":/nuget.config",
+    ":/libraries/Directory.Build.props",
+    ":/libraries/Directory.Build.targets",
+    ":/libraries/Directory.Packages.props",
+    ":/libraries/.editorconfig",
+    ":/libraries/stylecop.json",
+    ":/COPYING",
+    ":/COPYING.LESSER",
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/version.json"
+  ],
+  "release": {
+    "tagName": "release/microsoft-extensions-logging-xunit-v3/v{version}",
+    "firstUnstableTag": "beta"
+  },
+  "inherit": true
+}

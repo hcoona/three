@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [xUnit logging](libraries/XunitLogging/README.md) — companion .NET packages for xUnit v2 and v3.
 - [Hcoona.Nanopass](libraries/Nanopass/README.md) — public .NET compiler framework.
 - [Memoization.Net](libraries/Memoization/README.md) — public .NET library.
 - [MSTest logging](libraries/MicrosoftExtensions.Logging.MSTest/README.md) — public .NET library.

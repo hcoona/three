@@ -1,5 +1,25 @@
 amends "verification/catalog/Catalog.pkl"
 
+groups {
+    ["libraries/XunitLogging"] {
+        components {
+            ["MicrosoftExtensions.Logging.Xunit"] {
+                primaryProject = "src/MicrosoftExtensions.Logging.Xunit.csproj"
+                additionalProjects { "tests/MicrosoftExtensions.Logging.Xunit.v2.Tests/MicrosoftExtensions.Logging.Xunit.v2.Tests.csproj" }
+                contracts { ["lib"] = "public" }
+            }
+            ["MicrosoftExtensions.Logging.Xunit.V3"] {
+                primaryProject = "src/MicrosoftExtensions.Logging.Xunit.V3.csproj"
+                additionalProjects {
+                    "tests/MicrosoftExtensions.Logging.Xunit.v3.Tests/MicrosoftExtensions.Logging.Xunit.v3.Tests.csproj"
+                    "tests/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests.csproj"
+                }
+                contracts { ["lib"] = "public" }
+            }
+        }
+    }
+}
+
 components {
     ["html-sm-processor"] {
         primaryProject = "pyproject.toml"

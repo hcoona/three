@@ -2,6 +2,7 @@
   <ItemGroup>
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
   </ItemGroup>
   <!-- Preserve consumer floors separately from the versions used by tests. -->
   <ItemGroup Condition="'$(_InTests)' != 'true'">
@@ -16,12 +17,21 @@
     <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="[6.1.2,)" />
     <PackageVersion Include="System.Text.RegularExpressions" Version="[4.3.1,)" />
     <PackageVersion Include="System.ValueTuple" Version="[4.4.0,)" />
+    <PackageVersion Include="xunit.abstractions" Version="[2.0.1,)" />
+    <PackageVersion Include="xunit.v3.extensibility.core" Version="[1.0.0,)" />
   </ItemGroup>
   <ItemGroup Condition="'$(_InTests)' == 'true'">
+    <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" Condition="'$(UsingMSTestSdk)' != 'true'" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.3.3" Condition="'$(UsingMSTestSdk)' != 'true'" />
     <PackageVersion Include="System.IO.Hashing" Version="11.0.1" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3.mtp-v2" Version="4.0.4" />
   </ItemGroup>
 </Project>
