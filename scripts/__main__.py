@@ -17,6 +17,7 @@ def main() -> int:
     title = checks.add_parser("commit-title", help="Check APA title case.")
     title.add_argument("message_file", type=Path, help="Git commit message file")
     checks.add_parser("test-dotnet", help="Build and verify all native .NET suites.")
+    checks.add_parser("test-python", help="Check shared and owner-local pytest suites.")
     checks.add_parser("test-node", help="Check the committed pnpm workspace.")
     run = checks.add_parser("ci", help="Verify a clean pull request merge checkout.")
     run.add_argument("--base", required=True, help="Full target commit ID")
@@ -40,6 +41,11 @@ def main() -> int:
                     print(json.dumps(decision))
             case "commit-title":
                 commit_title.check(args.message_file.read_text(encoding="utf-8"))
+            case "test-python":
+                verdict = ci.Verdict()
+                with TemporaryDirectory() as work:
+                    ci.pytest_suites(root, Path(work), verdict)
+                return verdict.finish()
             case "test-node":
                 verdict = ci.Verdict()
                 with TemporaryDirectory() as work:

@@ -95,6 +95,10 @@ registration. See [adding a pytest suite](../../tests/README.md#adding-a-pytest-
 and the native [.NET](../../tests/README.md#native-net-suites) and
 [Node.js](../../tests/README.md#nodejs-workspaces) checks.
 
+A Python test project with incompatible interpreter or dependency requirements
+can use [its own lock and pytest selection](../../tests/README.md#isolated-python-projects).
+Keep application builds and the shared script environment independent of it.
+
 For a single suite, run the native test command against its test project
 or directory. A group test can reference several members while keeping
 its own inputs in the group's `tests/`. If the owner has no suite, leave

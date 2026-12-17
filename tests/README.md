@@ -17,7 +17,8 @@ across suites. The [CI command](../scripts/ci.py) also loads
 
 ## Adding a pytest suite
 
-Add the owner's test root to `tool.pytest.testpaths` in
+For a suite sharing the root environment, add the owner's test root
+to `tool.pytest.testpaths` in
 [pyproject.toml](../pyproject.toml). Include the sources in the environment
 and update the lint and type-check selections. Registration alone doesn't
 run tests. Compare the expected IDs with
@@ -28,6 +29,29 @@ modules that contribute at least one collected case. CI reports each missing
 module, including tracked files and non-ignored additions. Put support
 code in differently named files and store fixture templates as data.
 Manual suites and helpers do not need placeholder tests.
+
+## Isolated Python projects
+
+If a product needs a different Python version or dependency set, keep
+its native tests in an independently locked project at
+`<owner>/tests/pyproject.toml`. Declare `[project]`, its interpreter and
+test dependencies, and `[tool.pytest]` with the test paths. Register this
+manifest under the owner. Commit an adjacent `uv.lock`. Keep it out of
+the shared uv workspace and out of the root pytest selection. The project
+is for native tests, not a second environment for repository automation.
+
+Run `mise exec -- uv run --locked -m scripts test-python` at the repository
+root for all environments, or use
+`mise exec -- uv run --locked --project <owner>/tests -m pytest <owner>/tests`
+for one. Check the component's documented prerequisites. CI discovers
+cases **before** execution in a fresh environment for each isolated project
+and checks modules against Git independently of pytest configuration.
+A missing lock, an empty suite or collection in the wrong environment
+leaves a gap. The root suite still requires both regular and TLC cases.
+
+Select OS-specific cases for their actual platform. Document the platform
+and limits alongside the tests. A missing prerequisite on a supported host
+is not an OS boundary. Never count a skipped case as covered.
 
 ## Component models
 

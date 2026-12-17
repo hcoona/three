@@ -2,6 +2,7 @@
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -329,6 +330,99 @@ def test_missing_test_root_with_two_passing_suites(
     ci.pytest_suites(tmp_path, tmp_path, verdict)
     assert not verdict.failures
     assert verdict.gaps == {"pytest selection testpaths missing"}
+
+
+def test_python_suite_ownership(git_worktree: Path) -> None:
+    root = git_worktree
+    own = root / "Shop/Renderer/tests"
+    sibling = root / "Shop/Reader/tests"
+    for folder in (own, sibling):
+        folder.mkdir(parents=True)
+        (folder / "test_read.py").touch()
+    (sibling / "pyproject.toml").write_text("[tool.ruff]\nline-length = 80\n")
+    manifest = own / "pyproject.toml"
+    manifest.write_text(
+        '[project]\nname = "renderer-tests"\n[tool.pytest]\ntestpaths = ["."]\n'
+    )
+    ci.git(root, "add", ".")
+    assert ci.pytest_plan(root) == {
+        root: {sibling / "test_read.py"},
+        own: {own / "test_read.py"},
+    }
+    # Removing the declaration cannot erase the suite from the expected work.
+    manifest.unlink()
+    assert ci.pytest_plan(root) == {
+        root: {sibling / "test_read.py", own / "test_read.py"}
+    }
+
+
+def test_native_pytest_needs_its_own_lock(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (root / "pytest.ini").write_text("[pytest]\nmarkers = tlc\ntestpaths = tests\n")
+    (root / "tests").mkdir()
+    (root / "tests/test_shared.py").write_text(
+        "import pytest\ndef test_basic(): pass\n@pytest.mark.tlc\ndef test_model(): pass\n"
+    )
+    native = root / "Renderer/tests"
+    native.mkdir(parents=True)
+    (native / "pyproject.toml").write_text(
+        '[project]\nname = "renderer-tests"\n[tool.pytest]\ntestpaths = ["."]\n'
+    )
+    (native / "test_render.py").write_text("def test_render(): pass\n")
+    verdict = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, verdict)
+    assert not verdict.failures
+    assert verdict.gaps == {"pytest selection Renderer/tests"}
+
+
+def test_independent_selection_respects_phase_and_directory(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    directory = root / "Renderer/tests"
+    directory.mkdir(parents=True)
+    (directory / "pyproject.toml").write_text(
+        '[project]\nname = "renderer-tests"\n[tool.pytest]\ntestpaths = ["."]\n'
+    )
+    (directory / "uv.lock").touch()
+    (directory / "test_render.py").write_text(
+        'import pytest\ndef test_ok(): pass\ndef test_skip(): pytest.skip("no result")\n'
+    )
+    (root / "pytest.ini").write_text(
+        "[pytest]\nmarkers = tlc\ntestpaths = tests Renderer/tests\n"
+    )
+    (root / "tests").mkdir()
+    (root / "tests/test_shared.py").write_text(
+        "import pytest\ndef test_basic(): pass\n@pytest.mark.tlc\ndef test_model(): pass\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    run = subprocess.run
+    calls = []
+
+    def execute(command, **kwargs):
+        if command[0] == "uv":
+            assert command[:6] == ["uv", "run", "--locked", "--project", ".", "python"]
+            assert kwargs["cwd"] == directory
+            assert "VIRTUAL_ENV" not in kwargs["env"]
+            calls.append(kwargs["env"]["UV_PROJECT_ENVIRONMENT"])
+            # Exercise both actual pytest phases without resolving a second
+            # interpreter or downloading packages for this protocol fixture.
+            command = [sys.executable, *command[6:]]
+        return run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", execute)
+    verdict = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, verdict)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert not verdict.failures
+    assert verdict.gaps == {
+        f"pytest selection unexpected module {directory / 'test_render.py'}",
+        "repository Renderer/tests/test_render.py::test_skip call",
+        "python Renderer/tests test_render.py::test_skip call",
+    }
 
 
 def test_uncollected_owner_tests(

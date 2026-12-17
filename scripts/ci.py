@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import tomllib
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
@@ -131,31 +132,111 @@ def report_object(data: bytes, source: str) -> dict:
     return value
 
 
+def pytest_plan(root: Path) -> dict[Path, set[Path]]:
+    """Assign conventional test modules before any environment is collected."""
+    plan: dict[Path, set[Path]] = {root: set()}
+    if not (root / ".git").exists():
+        return plan
+    listing = git(
+        root,
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        ":(glob)**/tests/pyproject.toml",
+        ":(glob)**/tests/**/test_*.py",
+        ":(glob)**/tests/**/*_test.py",
+    )
+    files = {root / os.fsdecode(name) for name in listing.split(b"\0") if name}
+    modules = set()
+    for path in sorted(files):
+        if path.name != "pyproject.toml":
+            modules.add(path)
+        elif path.is_file():
+            with path.open("rb") as stream:
+                data = tomllib.load(stream)
+            if (
+                "project" in data
+                and isinstance(data.get("tool"), dict)
+                and "pytest" in data["tool"]
+            ):
+                plan[path.parent] = set()
+    for module in modules:
+        owner = next(parent for parent in module.parents if parent in plan)
+        plan[owner].add(module)
+    return plan
+
+
 def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
+    plan = pytest_plan(root)
+    for index, (project, modules) in enumerate(plan.items()):
+        label = "" if project == root else project.relative_to(root).as_posix()
+        selection = f"pytest selection {label}".rstrip()
+        with verdict.checking(selection):
+            directory = work / f"python-{index}"
+            directory.mkdir()
+            pytest_project(project, directory, verdict, label, modules, set(plan))
+
+
+def pytest_project(
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    label: str,
+    modules: set[Path],
+    roots: set[Path],
+) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
-    command = [sys.executable, "-m", "pytest", "-p", "tests.ci_pytest", "-q"]
-    env = {**os.environ, "PYTEST_ADDOPTS": "", "CI_ENG_LOG": str(work / "eng.log")}
+    env = {**os.environ, "PYTEST_ADDOPTS": ""}
+    suites = [("repository", "not tlc"), ("models", "tlc")]
+    if label:
+        if not (root / "uv.lock").is_file():
+            raise ValueError(f"Missing test lockfile: {label}/uv.lock")
+        command = ["uv", "run", "--locked", "--project", ".", "python"]
+        env.pop("VIRTUAL_ENV", None)
+        env["UV_PROJECT_ENVIRONMENT"] = str(work / "venv")
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+        suites = [(f"python {label}", "")]
+    else:
+        command = [sys.executable]
+        env["CI_ENG_LOG"] = str(work.parent / "eng.log")
+    command.extend(["-m", "pytest", "-p", "tests.ci_pytest", "-q"])
     selection = work / "selection.json"
+    check = f"pytest selection {label}".rstrip()
     collection = subprocess.run(
         [*command, "--collect-only"],
         cwd=root,
         env={**env, "CI_PYTEST_REPORT": str(selection)},
     )
-    verdict.exit("pytest selection", collection.returncode)
+    verdict.exit(check, collection.returncode)
     if collection.returncode:
-        verdict.gaps.add("pytest selection")
+        verdict.gaps.add(check)
     discovery = report_object(selection.read_bytes(), "pytest discovery")
-    verdict.gaps.update(f"pytest selection {node}" for node in discovery["gaps"])
+    print(f"{check}: {discovery['python']}", flush=True)
+    verdict.gaps.update(f"{check} {item}" for item in discovery["gaps"])
+    collected = {Path(path) for path in discovery["modules"]}
+    for file in modules - collected:
+        verdict.gaps.add(f"{check} {file.relative_to(root).as_posix()}")
+    for file in collected:
+        boundary = next((p for p in file.parents if p in roots), None)
+        if boundary != root:
+            verdict.gaps.add(f"{check} unexpected module {file}")
     if collection.returncode:
         # A failed discovery can identify omissions but not a complete plan.
         return
-    for name, marker in (("repository", "not tlc"), ("models", "tlc")):
+    for index, (name, marker) in enumerate(suites):
         with verdict.checking(name):
-            expected = [node for node, suite in discovery["cases"] if suite == name]
+            expected = [
+                case
+                for case, suite in discovery["cases"]
+                if not marker or suite == name
+            ]
             print(f"{name}: {len(expected)} tests selected", flush=True)
-            report = work / f"{name}.jsonl"
+            report = work / f"{index}.jsonl"
             tests = subprocess.run(
-                [*command, "-m", marker],
+                [*command, *(["-m", marker] if marker else [])],
                 cwd=root,
                 env={**env, "CI_PYTEST_REPORT": str(report)},
             )

@@ -3,11 +3,10 @@
 import glob
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
-
-from scripts.ci import git
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -40,31 +39,18 @@ class Discovery:
             if not any(root / path in collected for path in paths):
                 self.gaps.add(f"testpaths {pattern}")
 
-        # testpaths alone cannot tell us about a newly added suite. Compare
-        # conventional test modules against pytest's actual collection, not
-        # just the configured roots. Standalone plugin fixtures have no Git.
-        if (root / ".git").exists():
-            modules = git(
-                root,
-                "ls-files",
-                "-z",
-                "--cached",
-                "--others",
-                "--exclude-standard",
-                "--",
-                ":(glob)**/tests/**/test_*.py",
-                ":(glob)**/tests/**/*_test.py",
-            )
-            for raw in modules.split(b"\0"):
-                if raw and root / os.fsdecode(raw) not in collected:
-                    self.gaps.add(os.fsdecode(raw))
-
         cases = [
             (item.nodeid, "models" if item.get_closest_marker("tlc") else "repository")
             for item in session.items
         ]
+        selection = {
+            "cases": cases,
+            "gaps": sorted(self.gaps),
+            "modules": sorted({str(item.path) for item in session.items}),
+            "python": sys.version,
+        }
         Path(os.environ["CI_PYTEST_REPORT"]).write_text(
-            json.dumps({"cases": cases, "gaps": sorted(self.gaps)}), encoding="utf-8"
+            json.dumps(selection), encoding="utf-8"
         )
 
 

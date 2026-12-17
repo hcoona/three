@@ -48,6 +48,7 @@ that the reported observations are accurate.
 | --- | --- |
 | Every required result passes, including the expected counterexamples | Automated verification passes. Review and any additional Windows checks retain their own status. |
 | A required test is skipped, cancelled or inconclusive | Report its gap in each case. A successful surrounding process cannot fill it. |
+| Give an owner a locked pytest project under `tests/` and remove the lock | Mark the isolated selection incomplete. A [duplicate collection by the root](../../tests/test_ci.py) cannot supply the missing scoped results. |
 | Add a member test and a group test without updating pytest configuration | [Identify both missing modules](../../tests/test_ci.py) even if all configured roots pass. Include both suites and check that both gaps close. |
 | Misspell one configured test root while another supplies passing repository and model tests | Report the missing root. Neither suite can compensate. |
 | Filter out every test during discovery | Record the failed selection and preserve the known omitted IDs. |

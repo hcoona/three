@@ -42,7 +42,7 @@ share a filename.
 | --- | --- |
 | Files | Run the candidate's `hk check --all` once. |
 | Messages | Enumerate `git rev-list head ^base` over complete history. For each ID, read the bytes after the first blank line of the commit object and run the candidate's `hk run commit-msg` on a temporary file. Keep going after a bad message. |
-| Repository and models | Collect pytest node IDs before execution. Partition by the `tlc` marker and run both selections. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
+| Repository and models | Collect pytest node IDs before execution. In the shared environment, partition by the `tlc` marker and run both selections. A separately locked test project has its own unfiltered selection. The [pytest plugin](../../tests/ci_pytest.py) records [reports](https://docs.pytest.org/en/stable/reference/reference.html#pytest.hookspec.pytest_runtest_logreport) for setup, call and teardown separately, preserving parameter IDs and skipped cases. |
 | Native: Node.js | For a root pnpm workspace or conventional Node test files, [check the exact committed tree](../../scripts/node.py) in a fresh clone. Include the locked install, selected member commands and any discovered Vitest cases. |
 | Native: .NET | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
 
@@ -78,6 +78,14 @@ history leaves message coverage open while file checks and tests can run.
 When the visible roots of the base history are true parentless commits,
 check the visible incoming messages even if the head history is truncated.
 Otherwise a missing base ancestor could already contain those commits.
+
+[Plan](../../scripts/ci.py) pytest environments from the Git snapshot.
+For a project with pytest settings directly under an owner's `tests/`,
+require a separate lock and run collection and execution with the same
+temporary uv environment. Keep the shared test runner and scripts on
+the repository Python version. Match module paths to the nearest test
+project, and use the shared environment for the remaining modules.
+A failed collection doesn't cancel other environments.
 
 A configured pytest `testpaths` pattern with no collected tests leaves
 a gap even if another root supplies both suites. Also compare the
