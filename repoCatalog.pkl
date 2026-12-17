@@ -98,6 +98,10 @@ components {
         additionalProjects { "tests/OptionsSubscriber/OptionsSubscriber.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["steam-account-history-to-csv"] {
+        primaryProject = "package.json"
+        contracts { ["app"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

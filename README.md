@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Steam Account History to CSV](steam-account-history-to-csv/README.md) — browser extension.
 - [Hexo AsciiDoc renderer](hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
 - [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.

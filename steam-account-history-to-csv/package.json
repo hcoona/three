@@ -1,0 +1,42 @@
+{
+  "name": "steam-account-history-to-csv",
+  "version": "0.0.0-placeholder",
+  "description": "Convert Steam account history table into csv file for further edits in Excel",
+  "displayName": "Steam Account History to CSV",
+  "type": "module",
+  "private": true,
+  "author": "Shuai Zhang <zhangshuai.ustc@gmail.com>",
+  "license": "LGPL-3.0-or-later WITH LGPL-3.0-linking-exception",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "clean": "wxt clean",
+    "typecheck": "wxt prepare && tsgo --noEmit",
+    "test": "vitest run",
+    "lint": "biome lint src tests build wxt.config.ts",
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "dev:edge": "wxt -b edge",
+    "build": "node ./build/nbgv-version.mjs run wxt build",
+    "build:firefox": "node ./build/nbgv-version.mjs run wxt build -b firefox",
+    "build:edge": "node ./build/nbgv-version.mjs run wxt build -b edge",
+    "zip": "node ./build/nbgv-version.mjs run wxt zip",
+    "zip:firefox": "node ./build/nbgv-version.mjs run wxt zip -b firefox",
+    "zip:edge": "node ./build/nbgv-version.mjs run wxt zip -b edge",
+    "version:stamp": "node ./build/nbgv-version.mjs stamp",
+    "version:reset": "node ./build/nbgv-version.mjs reset",
+    "version:preview": "node ./build/nbgv-version.mjs preview"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@typescript/native-preview": "catalog:",
+    "@wxt-dev/auto-icons": "^2.0.0",
+    "nerdbank-gitversioning": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "^5.0.0",
+    "jsdom": "^31.0.0",
+    "wxt": "^0.21.0"
+  }
+}

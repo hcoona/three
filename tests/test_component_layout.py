@@ -19,6 +19,30 @@ def put(path: Path, contents: str) -> None:
     path.write_text(contents + "\n", encoding="utf-8")
 
 
+def test_patch_context_preserves_tab_indentation(git_worktree: Path) -> None:
+    root = git_worktree
+    shutil.copyfile(ROOT / ".gitattributes", root / ".gitattributes")
+    patch = root / "App/patches/dependency.patch"
+    patch.parent.mkdir(parents=True)
+    context = b"@@ -1,2 +1,2 @@\n \tkeep();\n-\tstart();\n+\tawait start();\n"
+    patch.write_bytes(context)
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    check = ["git", "diff", "--cached", "--check"]
+    subprocess.run(check, cwd=root, check=True)
+    indexed = subprocess.check_output(
+        ["git", "show", ":App/patches/dependency.patch"], cwd=root
+    )
+    assert indexed == context
+
+    # The exception doesn't permit trailing spaces or cover product code.
+    patch.write_bytes(context + b" context with trailing space \n")
+    put(root / "App/example.js", " \tstart();")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    failed = subprocess.run(check, cwd=root, capture_output=True)
+    assert failed.returncode != 0
+    assert b"dependency.patch" in failed.stdout and b"example.js" in failed.stdout
+
+
 def evaluate(project: Path) -> tuple[set[str], bool, str]:
     output = subprocess.check_output(
         [

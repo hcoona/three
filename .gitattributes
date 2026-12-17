@@ -20,6 +20,9 @@ SKILL.md text eol=lf
 *.cjs text eol=lf
 *.adoc text eol=lf
 *.snap text eol=lf
+# Unified diff context prefixes a tab-indented line with a space.
+**/patches/*.patch text eol=lf whitespace=-space-before-tab
+*.png binary
 *.agent.md text eol=lf
 *.jsonl text eol=lf
 *.tsv text eol=lf

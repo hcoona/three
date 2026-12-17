@@ -113,6 +113,12 @@ and missing or extra final newlines in text files. Authors make any
 corrections, including changes to
 [original inputs](document-governance.md#original-input).
 
+Preserve unified diffs in `patches/*.patch` exactly. The
+[Git attributes](../../.gitattributes) disable only the space-before-tab
+diagnostic for those files because the leading space marks context and
+the tab belongs to the original source. [The regression check](../../tests/test_component_layout.py)
+also verifies that trailing whitespace and ordinary code remain checked.
+
 The pre-commit hook uses Git stashing. Even without fixes, it can
 [temporarily replace unstaged files](../../verification/README.md#temporary-writes)
 outside the commit. If this could affect an original, agents must use
