@@ -25,6 +25,14 @@ components {
         additionalProjects { "tests/MicrosoftExtensions.Logging.MSTest.Tests/MicrosoftExtensions.Logging.MSTest.Tests.csproj" }
         contracts { ["lib"] = "public" }
     }
+    ["libraries/Memoization"] {
+        primaryProject = "src/Memoization.csproj"
+        additionalProjects {
+            "generators/Memoization.Generators.csproj"
+            "tests/Memoization.Tests/Memoization.Tests.csproj"
+        }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

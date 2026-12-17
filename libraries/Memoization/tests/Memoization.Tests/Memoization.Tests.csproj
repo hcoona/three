@@ -1,0 +1,23 @@
+<Project Sdk="MSTest.Sdk">
+
+  <PropertyGroup>
+    <!-- Test names use underscores to separate the scenario and expected behavior. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <TargetFramework>$(CurrentTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CsCheck" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Memoization.csproj" />
+    <ProjectReference Include="../../generators/Memoization.Generators.csproj" />
+  </ItemGroup>
+
+</Project>

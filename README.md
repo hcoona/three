@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Memoization.Net](libraries/Memoization/README.md) — public .NET library.
 - [MSTest logging](libraries/MicrosoftExtensions.Logging.MSTest/README.md) — public .NET library.
 - [PhiFailureDetector](libraries/PhiFailureDetector/README.md) — public .NET library.
 - [CircularList](libraries/CircularList/README.md) — public .NET library.
