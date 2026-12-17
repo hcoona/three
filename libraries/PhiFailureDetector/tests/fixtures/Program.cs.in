@@ -1,0 +1,3 @@
+// PHI-001: exercise the installed package, not a project reference.
+var actual = typeof(global::PhiFailureDetector.PhiAccrualFailureDetector).Assembly.GetName().Name;
+if (actual != "PhiFailureDetector") throw new System.Exception(actual);

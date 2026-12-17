@@ -32,6 +32,7 @@
     "version:stamp": "node ./build/nbgv-version.mjs stamp",
     "version:reset": "node ./build/nbgv-version.mjs reset",
     "test": "vitest run",
+    "test:delivery": "pnpm run validate:linked-example",
     "test:watch": "vitest",
     "test-cov": "vitest run --coverage"
   },

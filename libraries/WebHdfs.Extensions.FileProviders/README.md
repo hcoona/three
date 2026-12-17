@@ -108,14 +108,7 @@ directory segment, traversal in glob patterns, and a nonpositive interval yield
 - Use a new positive interval to create another active watch. The provider's
   default is five seconds. Existing watches retain their configured interval.
 
-See the [provider semantics](docs/05-design/provider-semantics.md) for the HTTP
-and polling boundaries and the [changelog](CHANGELOG.md) for version history.
-
-## Verification
-
-See the [test guide](tests/README.md) for the offline suites, bounded models
-and separate live scenarios. A passing default run does not exercise a
-cluster.
+See the [changelog](CHANGELOG.md) for version history.
 
 ## License
 

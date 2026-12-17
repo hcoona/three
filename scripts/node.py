@@ -107,10 +107,7 @@ def members(root: Path, listing: object) -> list[Path]:
     return sorted(found)
 
 
-def compare(
-    owner: Path, listing: object, report: object, verdict: Verdict, name: str
-) -> set[Path]:
-    """Join the dynamic list to reporter output by file and nested case name."""
+def selected_cases(owner: Path, listing: object) -> tuple[set[Path], list[str]]:
     selected: set[Path] = set()
     expected = []
     if not isinstance(listing, list):
@@ -130,6 +127,14 @@ def compare(
         selected.add(path)
         expected.append(f"{relative.as_posix()}::{item['name']}")
 
+    return selected, expected
+
+
+def compare(
+    owner: Path, listing: object, report: object, verdict: Verdict, name: str
+) -> set[Path]:
+    """Join the dynamic list to reporter output by file and nested case name."""
+    selected, expected = selected_cases(owner, listing)
     if not isinstance(report, dict) or not isinstance(report.get("testResults"), list):
         raise ValueError("Missing Vitest results.")
     if report.get("success") is False:
@@ -164,6 +169,38 @@ def compare(
     return selected
 
 
+def check_types(
+    owner: Path, files: set[Path], verdict: Verdict, label: str, env: dict[str, str]
+) -> None:
+    """Only the type checker knows its effective input set after extends/imports."""
+    result = subprocess.run(
+        ["pnpm", "run", "typecheck", "--listFiles", "--pretty", "false"],
+        cwd=owner,
+        env=env,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    verdict.exit(label, result.returncode)
+    listed = set()
+    for line in result.stdout.splitlines():
+        if Path(line).is_absolute():
+            listed.add(Path(line))
+        else:
+            print(line)
+    verdict.inputs[label] = sorted(path.relative_to(owner).as_posix() for path in files)
+    for path in files:
+        relative = path.relative_to(owner).as_posix()
+        if path not in listed:
+            verdict.gaps.add(f"{label} {relative}")
+            continue
+        source = path.read_text(encoding="utf-8-sig")
+        if re.search(r"(?m)^\s*//\s*@ts-nocheck\b", source) or (
+            path.suffix in {".js", ".jsx", ".mjs", ".cjs"}
+            and not source.startswith("// @ts-check\n")
+        ):
+            verdict.gaps.add(f"{label} unchecked {relative}")
+
+
 def verify(
     root: Path, work: Path, verdict: Verdict, version: str, env: dict[str, str]
 ) -> None:
@@ -187,7 +224,10 @@ def verify(
                 scripts := manifest.get("scripts", {}), dict
             ):
                 raise ValueError("Invalid package scripts.")
-            for step in ("lint", "typecheck", "test", "build"):
+            tests = {file for file in missing if file.is_relative_to(owner / "tests")}
+            if tests and "typecheck" not in scripts:
+                verdict.gaps.add(f"{name} typecheck")
+            for step in ("lint", "typecheck", "test", "build", "test:delivery"):
                 if step not in scripts:
                     continue
                 label = f"{name} {step}"
@@ -198,6 +238,8 @@ def verify(
                         missing.difference_update(
                             vitest(owner, work / str(index), verdict, label, env)
                         )
+                    elif step == "typecheck" and tests:
+                        check_types(owner, tests, verdict, label, env)
                     else:
                         run = subprocess.run(["pnpm", "run", step], cwd=owner, env=env)
                         verdict.exit(label, run.returncode)
@@ -228,6 +270,7 @@ def vitest(
         check=True,
     )
     listing = read_json(selection)
+    verdict.selections[label] = selected_cases(owner, listing)[1]
     result = subprocess.run(
         ["pnpm", "run", "test", "--reporter=json", f"--outputFile={report}"],
         cwd=owner,

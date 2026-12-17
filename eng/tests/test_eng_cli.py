@@ -102,6 +102,11 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
     for source, name, primary in (
         ("review-adr/src/review-adr/apm.yml", "review-adr", True),
         ("review-docs/src/review-docs/apm.yml", "review-docs", True),
+        (
+            "review-verification/src/review-verification/apm.yml",
+            "review-verification",
+            True,
+        ),
         ("protect-inputs/src/protect-inputs/apm.yml", "protect-inputs", True),
         ("eng/src/eng.csproj", "eng", True),
         ("eng/tests/Eng.Tests/Eng.Tests.csproj", "eng", False),
@@ -125,6 +130,7 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
         (".agents/skills/review-adr/SKILL.md", "deployment"),
         (".agents/skills/review-docs/apm.yml", "deployment"),
         (".agents/skills/review-docs/SKILL.md", "deployment"),
+        (".agents/skills/review-verification/SKILL.md", "deployment"),
         (".github/hooks/protect-inputs-originals.json", "deployment"),
     ):
         context = run_eng(assembly, root, "context", path)["context"]

@@ -4,6 +4,6 @@
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="IO.Github.Hcoona.Pngcs" Version="[PACKAGE_VERSION]" />
+    <PackageReference Include="PACKAGE_ID" Version="[PACKAGE_VERSION]" />
   </ItemGroup>
 </Project>

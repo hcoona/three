@@ -95,11 +95,6 @@ public class ServiceTests
 }
 ```
 
-## Verification
-
-See the [xUnit logging agreement](../README.md#xlog-001) for the shared
-source, package checks and [native suite](tests/).
-
 ## Links
 
 - [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit)

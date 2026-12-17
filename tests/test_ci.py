@@ -1,5 +1,6 @@
 """Exercise CI-001 to CI-003 on local merges and native runner observations."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -152,20 +153,49 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
             f"    [TestMethod] public void Check() => Assert.IsTrue({works});\n"
             "}\n"
         )
+    # The same failing file moved beside its project must not go unnoticed.
+    orphan = second / "tests/Uncompiled.cs"
+    orphan.write_text("class Uncompiled {}")
     helper = root / "tests/Support"
     helper.mkdir(parents=True)
+    (helper / "Shared.cs").write_text("public class Shared {}")
     (helper / "Support.csproj").write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
         "<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>\n"
     )
     verdict = ci.Verdict()
     ci.native(root, tmp_path / "native", verdict)
-    assert not verdict.gaps
+    assert verdict.gaps == {"C# test input other group/eng/tests/Uncompiled.cs"}
     assert len(verdict.failures) == 2  # Failed case and process exit.
     assert all(
         name.startswith("native other group/eng/tests/Eng.Tests/Eng.Tests.csproj")
         for name in verdict.failures
     )
+
+
+def test_tlc_coverage_uses_owner_paths(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (root / "pytest.ini").write_text("[pytest]\nmarkers = tlc\n")
+    for owner in ("A", "B"):
+        directory = root / owner / "verification"
+        directory.mkdir(parents=True)
+        (directory / "Same.cfg").touch()
+    # A repeated run and a generated copy do not cover the other owner.
+    (root / "test_suite.py").write_text(
+        "import pytest, os, json\nfrom pathlib import Path\n"
+        "def test_regular(): pass\n"
+        "@pytest.mark.tlc\ndef test_model(tmp_path):\n"
+        "    with Path(os.environ['CI_TLC_REPORT']).open('a') as f:\n"
+        "        for base in (Path.cwd()/'A', Path.cwd()/'A', tmp_path):\n"
+        "            print(json.dumps(str(base/'verification/Same.cfg')),file=f)\n"
+    )
+    verdict = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, verdict)
+    assert verdict.gaps == {"TLC configuration B/verification/Same.cfg"}
+    assert not verdict.failures
 
 
 def test_vstest_selection_preserves_theory_rows() -> None:
@@ -274,6 +304,42 @@ def test_coverage(
     assert verdict.failures == {f"suite {item}" for item in failures}
     assert verdict.gaps == {f"suite {item}" for item in gaps}
     assert verdict.finish() == int(bool(failures or gaps))
+
+
+def test_attempt_evidence_is_fresh(tmp_path: Path) -> None:
+    report = tmp_path / "result.json"
+    verdict = ci.Verdict()
+    verdict.exit("app", 1)
+    verdict.coverage("app", ["open", "save"], [("open", "failed"), ("open", "passed")])
+    request = {"candidate": "current", "attempt": "2", "base": "A", "head": "B"}
+    assert verdict.save(report, request) == report
+    result = json.loads(report.read_bytes())
+    assert result["request"] == request
+    assert result["gaps"] == ["app open", "app save"]
+    assert result["failures"] == ["app", "app open"]
+    assert result["selected"]["app"] == ["open", "save"]
+    assert result["outcomes"]["app"] == {"open": ["failed", "passed"]}
+    assert result["exits"]["app"] == 1
+    with pytest.raises(FileExistsError):
+        ci.Verdict().save(report, {"attempt": "3"})
+    assert json.loads(report.read_bytes()) == result
+
+
+def test_review_includes_the_old_path_and_new_gate(git_worktree: Path) -> None:
+    root = git_worktree
+    (root / "tests").mkdir()
+    old = root / "tests/test_outcome.py"
+    old.write_text("def test_save(): pass")
+    ci.git(root, "add", ".")
+    original = commit(root, ci.git(root, "write-tree").decode().strip(), b"base")
+    ci.git(root, "update-ref", "HEAD", original)
+    old.rename(root / "helper.py")
+    (root / "hk.pkl").touch()
+    review = ci.review_scope(root, "HEAD")
+    assert review["deleted"] == ["tests/test_outcome.py"]
+    assert review["criteria"] == ["tests/test_outcome.py"]
+    assert review["automation"] == ["hk.pkl"]
+    assert not any(ci.review_scope(root, original, original).values())
 
 
 def test_exit_and_required_work_are_separate() -> None:

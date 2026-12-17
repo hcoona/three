@@ -1,0 +1,3 @@
+// OPTIONS-001: exercise the installed package, not a project reference.
+var actual = typeof(Microsoft.Extensions.Options.OptionsDedupChangeExtensions).Assembly.GetName().Name;
+if (actual != "MicrosoftExtensions.Options.DedupChangeExtensions") throw new System.Exception(actual);

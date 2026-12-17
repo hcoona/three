@@ -39,6 +39,32 @@ the host to require approval is a separate enforcement choice.
 The [Git hooks](#before-a-commit) run at commit time. The
 [agent hook](#agent-write-checks) runs before supported tool calls.
 
+## Feedback during development
+
+Follow the [same steps](../02-architecture/repository-layout.md#developing-a-component)
+for every change. At the start and after a handoff use `eng context` for
+registered scopes. For repository automation, inspect the root and
+ancestor instructions directly. Read the relevant `docs/README.md`;
+clients need not load nested instructions automatically. If the owner or
+impact is unclear, resolve it or widen the checks. Do not silently narrow
+the suite.
+
+- **While editing:** use the existing write hook for immediate protection
+  of original inputs. Use compiler and test diagnostics for ordinary edits.
+  Do not make a host event or a model's judgment a prerequisite for basic
+  correctness, or run a package matrix on every write.
+- **Before committing:** the same fast file checks run through hk locally
+  and in CI. For quick feedback use
+  `mise exec -- uv run --locked -m scripts check-acceptance`.
+- **Before claiming completion:** rerun the affected consumer and negative
+  cases on the final inputs. Give the revision, checks, observations and
+  unavailable work. A local subset cannot attest to a merge candidate.
+- **At review:** use [review-verification](../../review-verification/src/review-verification/SKILL.md)
+  on the full diff and the current attempt, especially when the author
+  also changed the checks. Independent review must use the previous
+  criteria or other trusted requirements, not only the proposed rubric.
+  Neither a hook nor a passing workflow grants permission to merge.
+
 ## Agent write checks
 
 Follow [agent setup](../02-architecture/apm-packages.md#agent-setup)
@@ -145,6 +171,10 @@ The [index check](../../scripts/adr_index.py) compares the
 [repository ADR index](../02-architecture/adr/README.md#index) with the
 number, filename, title and status of each record. It skips the template.
 
+The `acceptance` step uses the same typed catalog export to check the
+[documentation layout and delivery links](../02-architecture/documentation-layout.md#acceptance-index).
+It does not run tests or establish that the linked check is adequate.
+
 The `catalog-schema` step renders the [typed export](../../verification/catalog/Export.pkl).
 It imports [repoCatalog.pkl](../../repoCatalog.pkl) as a
 [Catalog](../../verification/catalog/Catalog.pkl) so custom output cannot
@@ -190,6 +220,8 @@ hook separately for each message under review. The full file check has
 no commit message to inspect.
 
 ## Sources
+
+- **Agent summary of the 2026-12-17 review.** The maintainer asked for proportionate mechanisms that prevent repeat mistakes across development. The feedback stages above apply the earlier division of responsibilities; they do not assume that a client implements every lifecycle event.
 
 - **Agent summary of the 2026-12-16 review.** The maintainer agreed to run checks with the changes they evaluate and use independent review of the full diff to assess changes in verification strength. The maintainer expects review on every PR.
 - **Agent summary of the 2026-12-15 review.** The maintainer asked to distinguish the roles of hooks, skills and review. In the [workflow export](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_01_tla-to-csharp-workflow.json), user message `04177807-d15f-4750-838d-92e44720bd23` asks how to distribute constraints. Final assistant response `9a09e9e8-9c75-5ff8-b220-8851a753db17`, sections 1–2, 7–10 and 13, proposes the division used here.

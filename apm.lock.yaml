@@ -109,6 +109,20 @@ dependencies:
   source: local
   local_path: ./review-docs/src/review-docs
   content_hash: sha256:9433f0fcd468bf87c8f81a49e11c50a86818b9bc031fcea7c3e5aaa80c7de7d0
+- repo_url: _local/review-verification
+  name: review-verification
+  version: 0.1.0
+  package_type: hybrid
+  deployed_files:
+  - .agents/skills/review-verification
+  - .agents/skills/review-verification/SKILL.md
+  - .agents/skills/review-verification/apm.yml
+  deployed_file_hashes:
+    .agents/skills/review-verification/SKILL.md: sha256:861ef0d519d82c70a8eb0a259bffbc1ff5554426ca89404050abbffe4eda7ae1
+    .agents/skills/review-verification/apm.yml: sha256:869cf35f3eb9a7bfac2c2615ce59beb4a7a0970cddc993f3c45b9fd56e39cdf3
+  source: local
+  local_path: ./review-verification/src/review-verification
+  content_hash: sha256:32556487929937ed8e34d0afa492fdae5245b239f24ee4fa76d56002a4804b4e
 - repo_url: _local/scholarly-publication
   name: scholarly-publication
   version: 0.1.0
@@ -417,6 +431,33 @@ deployments:
   - ./review-docs/src/review-docs
   active_owner: ./review-docs/src/review-docs
   content_hash: sha256:d2815592b8c9a7ff3526506c18b168b5533052f735b27c36cd63b436cc0caba0
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-verification
+  runtime: null
+  scope: project
+  owners:
+  - ./review-verification/src/review-verification
+  active_owner: ./review-verification/src/review-verification
+  content_hash: null
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-verification/SKILL.md
+  runtime: null
+  scope: project
+  owners:
+  - ./review-verification/src/review-verification
+  active_owner: ./review-verification/src/review-verification
+  content_hash: sha256:861ef0d519d82c70a8eb0a259bffbc1ff5554426ca89404050abbffe4eda7ae1
+- kind: project-relative
+  target: antigravity
+  value: .agents/skills/review-verification/apm.yml
+  runtime: null
+  scope: project
+  owners:
+  - ./review-verification/src/review-verification
+  active_owner: ./review-verification/src/review-verification
+  content_hash: sha256:869cf35f3eb9a7bfac2c2615ce59beb4a7a0970cddc993f3c45b9fd56e39cdf3
 - kind: project-relative
   target: antigravity
   value: .agents/skills/scholarly-pdf-reconstruction

@@ -15,6 +15,7 @@
     "clean": "wxt clean",
     "typecheck": "wxt prepare && tsgo --noEmit",
     "test": "vitest run",
+    "test:delivery": "node tests/verify-archives.mjs",
     "lint": "biome lint src tests build wxt.config.ts",
     "dev": "wxt",
     "dev:firefox": "wxt -b firefox",
@@ -30,13 +31,14 @@
     "version:preview": "node ./build/nbgv-version.mjs preview"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "catalog:",
     "@typescript/native-preview": "catalog:",
     "@wxt-dev/auto-icons": "^2.0.0",
+    "jsdom": "^31.0.0",
     "nerdbank-gitversioning": "catalog:",
     "typescript": "catalog:",
     "vitest": "^5.0.0",
-    "jsdom": "^31.0.0",
     "wxt": "^0.21.0"
   }
 }

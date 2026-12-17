@@ -1,0 +1,3 @@
+// XLOG-V2-001: exercise the installed package, not a project reference.
+var actual = typeof(Microsoft.Extensions.Logging.Xunit.XunitLoggerProvider).Assembly.GetName().Name;
+if (actual != "MicrosoftExtensions.Logging.Xunit") throw new System.Exception(actual);

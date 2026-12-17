@@ -20,6 +20,13 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
+
+const PLUGIN_LOAD_FAILURE =
+  /No renderer found for file:.*\.adoc|Plugin load failed:\s*hexo-renderer-asciidoc|(?:failed|unable) to load.*hexo-renderer-asciidoc|Cannot find module.*dist\/index/isu;
+
+/** @param {string} output */
+export const hasRendererFailure = (output) => PLUGIN_LOAD_FAILURE.test(stripVTControlCharacters(output));
 
 export const PACKAGE_ROOT = path.resolve(
   process.env.HEXO_RENDERER_ASCIIDOC_PACKAGE_ROOT ?? path.resolve(import.meta.dirname, '..'),
@@ -363,6 +370,12 @@ const formatCommandFailure = ({ command, args, cwd, result, stderr }) =>
 
 const isSpawnFailure = (result) => result.error !== undefined || result.signal !== null || result.status === null;
 
+/**
+ * @param {string} [evidenceDirectory]
+ * @param {(command: string, args: string[], options: import('node:child_process').SpawnSyncOptions) =>
+ *   Pick<import('node:child_process').SpawnSyncReturns<string | Buffer>, 'status' | 'signal' | 'stdout' | 'stderr' | 'error'>} [spawn]
+ * @param {{ repositoryRoot?: string, sessionRoot?: string, additionalRoots?: string[] }} [pathOptions]
+ */
 export const createCommandRunner = (evidenceDirectory, spawn = spawnSync, pathOptions = {}) => {
   const logsDirectory = evidenceDirectory ? path.join(evidenceDirectory, 'logs') : undefined;
   const commands = [];
@@ -580,6 +593,11 @@ export const verifyDeclarationMapContents = (declarationBytes, mapBytes, declara
   assert(declaration.includes(`//# sourceMappingURL=${mapName}`), `${declarationName} must reference ${mapName}.`);
 };
 
+/**
+ * @param {{ expectedLifecycleState?: ReturnType<typeof capturePathStates>,
+ *   expectedPackageJson?: Buffer, expectedReadme?: Buffer, expectedReadmeNpm?: Buffer,
+ *   packageRoot?: string }} [options]
+ */
 export const verifyPackCleanup = ({
   expectedLifecycleState,
   expectedPackageJson,

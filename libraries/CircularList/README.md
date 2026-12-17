@@ -60,10 +60,6 @@ var (first, second) = list.GetSegments();
 - `void Clear()`: Reset count and release element references in cleared slots
 - `CircularList<T>.Enumerator GetEnumerator()`: Value-type enumerator that throws `InvalidOperationException` if the collection is mutated during enumeration
 
-## Verification
-
-Contract and invariant verification coverage is recorded in [validation and formal verification](docs/06-acceptance/validation.md).
-
 ## Multi-target Framework Support
 
 | Target Framework | Compatible Platforms  | Notes                |

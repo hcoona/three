@@ -139,7 +139,10 @@ def test_unlisted_file_survives_duplicate_pass(
             }
             data = {"success": True, "testResults": [file]}
             Path(command[-1].split("=", 1)[1]).write_text(json.dumps(data))
-        return subprocess.CompletedProcess(command, int("typecheck" in command))
+        if "typecheck" in command:
+            assert "--listFiles" in command
+            return subprocess.CompletedProcess(command, 1, stdout=str(included))
+        return subprocess.CompletedProcess(command, 0)
 
     def output(command: list[str], **kwargs) -> bytes:
         assert command[:3] == ["pnpm", "-r", "list"]
@@ -153,7 +156,32 @@ def test_unlisted_file_survives_duplicate_pass(
     node.verify(root, tmp_path / "reports", verdict, "26.0.0", {})
     assert ["pnpm", "install", "--frozen-lockfile"] in calls
     assert verdict.failures == {"node 26.0.0 reader typecheck"}
-    assert verdict.gaps == {"node 26.0.0 selection reader/tests/excluded.test.ts"}
+    assert verdict.gaps == {
+        "node 26.0.0 selection reader/tests/excluded.test.ts",
+        "node 26.0.0 reader typecheck tests/excluded.test.ts",
+    }
+
+
+def test_types_require_actual_compiler_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    regular = tmp_path / "regular.test.ts"
+    script = tmp_path / "dynamic.test.mjs"
+    regular.write_text("export {}")
+    script.write_text("export {}")
+    files = {regular, script}
+
+    def run(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0, stdout=str(script))
+
+    monkeypatch.setattr(subprocess, "run", run)
+    verdict = ci.Verdict()
+    node.check_types(tmp_path, files, verdict, "types", {})
+    assert verdict.gaps == {"types regular.test.ts", "types unchecked dynamic.test.mjs"}
+    script.write_text("// @ts-check\nexport {}")
+    clean = ci.Verdict()
+    node.check_types(tmp_path, {script}, clean, "types", {})
+    assert clean.finish() == 0
 
 
 def test_node_checks_keep_the_selected_revision(

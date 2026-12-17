@@ -32,6 +32,7 @@ dev = [
 
 [tool.ruff]
 include = [
+    "apps/*/tests/**/*.py",
     "scholarly-publication/**/*.py",
     "hexo-renderer-asciidoc/tests/**/*.py",
     "nbgv-python/**/*.py",
@@ -57,6 +58,7 @@ search-path = [
 ]
 disable-search-path-heuristics = true
 project-includes = [
+    "apps/*/tests/**/*.py",
     "hexo-renderer-asciidoc/tests/**/*.py",
     "nbgv-python/**/*.py",
     "nbgv-python/**/*.pyi",
@@ -77,6 +79,7 @@ testpaths = [
     "eng/tests",
     "review-adr/tests",
     "html-sm-processor/tests",
+    "apps/*/tests",
     "libraries/*/tests",
     "enterprise-translation-team/tests",
     "nbgv-python/tests",

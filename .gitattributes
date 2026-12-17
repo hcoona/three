@@ -41,3 +41,4 @@ uv.lock text eol=lf
 .gitignore text eol=lf
 .gitkeep text eol=lf
 .editorconfig text eol=lf
+.yamllint text eol=lf

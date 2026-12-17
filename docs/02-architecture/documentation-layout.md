@@ -40,6 +40,42 @@ by [stable ID](../01-governance/traceability.md#identifiers-and-references).
 When a group promises a shared behavior, keep the criteria and combined
 model with the group and link to them from each participant.
 
+## Acceptance index
+
+Use this layout at the repository root and for **every** registered group
+and component, regardless of size, audience or age. Projects with the same
+owner share that owner's documentation. A product README is for users;
+it does not replace the documentation index or acceptance criteria.
+Do not invent empty sections, requirements or human input.
+
+In each `docs/README.md`, link the inherited rules and index a concrete
+acceptance case for each declared delivery contract. Use a separate line
+for each kind. For example, from the engineering tool's index:
+
+```markdown
+- app: [ENG-003](06-acceptance/first-version.md#eng-003) — [installed tool](../tests/test_eng_delivery.py)
+```
+
+Use `app`, `lib` or `apm` as declared, `group` for a group, `repository`
+at the root and `component` for a component without a delivery commitment.
+The first link names a unique local `## ID` heading in an acceptance
+document. Use uppercase letters, digits and hyphens with a numeric suffix.
+The second link points to an actual test file, not a directory. A shared
+test may live at an enclosing scope. Where there is **only** a manual
+check, use `manual: <reason>` instead of the second link and give the
+procedure and expected observations under the ID. This is a review
+obligation, not an automated pass or permission to retire an existing check.
+
+The [fast check](../01-governance/repository-checks.md#before-a-commit)
+checks structure and references, not test semantics or manual completion.
+Keep the success, counterexample, observable result and limitations with
+the criterion. Link to the rest of the scope's documents as needed.
+
+**Agent summary of the 2026-12-17 maintainer discussion.** The maintainer
+requires one documentation layout for every project and treats bringing
+in existing work as development, not a distinct process. The index format
+is an engineering implementation of that requirement.
+
 ## Template ownership
 
 | Template | Authoritative location | How to reuse it |

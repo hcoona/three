@@ -1,0 +1,3 @@
+// WEBHDFS-001: exercise the installed package, not a project reference.
+var actual = typeof(WebHdfs.Extensions.FileProviders.WebHdfsFileProvider).Assembly.GetName().Name;
+if (actual != "WebHdfs.Extensions.FileProviders") throw new System.Exception(actual);

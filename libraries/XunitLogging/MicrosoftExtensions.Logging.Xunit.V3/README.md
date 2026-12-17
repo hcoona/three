@@ -41,11 +41,6 @@ When configuring an `ILoggingBuilder`, call `builder.AddXunit(output)`. Use
 `XunitLoggerOptions` to include scopes, set a minimum level, or filter by
 category and level.
 
-## Verification
-
-See the [xUnit logging agreement](../README.md#xlog-001) for the shared
-source, package checks and [native suite](tests/).
-
 ## Links
 
 - [Source](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.Xunit.V3)

@@ -14,6 +14,6 @@
     "noFallthroughCasesInSwitch": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "build/**/*.ts", "wxt.config.ts", "build/**/*.d.ts", "**/*.d.ts"],
+  "include": ["src/**/*.ts", "build/**/*.ts", "wxt.config.ts", "vitest.config.ts", "build/**/*.d.ts", "**/*.d.ts", "tests/**/*.mjs"],
   "exclude": ["dist", ".output", ".wxt", "node_modules"]
 }

@@ -39,3 +39,12 @@ jobs:
           mise exec -- uv run --locked -m scripts ci
           --base "$PR_BASE" --head "$PR_HEAD" --candidate "$GITHUB_SHA"
           --attempt "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          --report "$RUNNER_TEMP/ci-evidence.json"
+      - name: Retain case evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ci-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-evidence.json
+          if-no-files-found: error
+          retention-days: 14

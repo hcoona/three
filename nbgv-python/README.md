@@ -9,13 +9,14 @@ and [sample](https://github.com/hcoona/three/tree/f6c0c76bfba5959ada275fc7b35940
 supply the migration baseline.
 
 - [Architecture](docs/02-architecture/overview.md), [3.0 design](docs/05-design/version-3.md)
-  and [upgrade guidance](docs/migration-3.md). Links to the old release
+  and [upgrade guidance](docs/07-operations/migration-3.md). Links to the old release
   infrastructure describe integration constraints there, not a release
   workflow for this checkout.
 - [Bounded properties](tests/test_specifications.py) and the
   [implementation comparison](tests/test_projection_oracle.py). The
   comparison covers selected standalone SemVer2 cases, not every
   consumer or runtime.
+- [Installed CLI and plugin](docs/06-acceptance/distribution.md) for both distribution formats.
 - [Consumer check](tests/test_sample.py) for a real Git commit and the
   local nbgv tool. The test uses a disposable repository so generating
   the sample version does not touch the caller's source tree.

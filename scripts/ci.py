@@ -11,7 +11,7 @@ from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
 from scripts import node
@@ -21,6 +21,11 @@ from scripts import node
 class Verdict:
     failures: set[str] = field(default_factory=set)
     gaps: set[str] = field(default_factory=set)
+    selections: dict[str, list[str]] = field(default_factory=dict)
+    outcomes: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    exits: dict[str, int] = field(default_factory=dict)
+    inputs: dict[str, list[str]] = field(default_factory=dict)
+    tools: dict[str, str] = field(default_factory=dict)
 
     @contextmanager
     def checking(self, name: str) -> Generator[None]:
@@ -38,8 +43,10 @@ class Verdict:
             self.gaps.add(name)
             if isinstance(error, subprocess.CalledProcessError):
                 self.failures.add(name)
+                self.exits[name] = error.returncode
 
     def exit(self, name: str, code: int) -> None:
+        self.exits[name] = code
         print(f"{name} exited {code}", flush=True)
         if code:
             self.failures.add(name)
@@ -50,6 +57,7 @@ class Verdict:
         self, name: str, expected: list[str], observations: Iterable[tuple[str, str]]
     ) -> None:
         """CIProtocol.Summary for reports generated inside this attempt."""
+        self.selections[name] = expected
         wanted = set(expected)
         if not wanted or len(wanted) != len(expected) or "" in wanted:
             self.gaps.add(f"{name} selection")
@@ -58,6 +66,7 @@ class Verdict:
             outcomes[item].add(status)
             if status == "failed":
                 self.failures.add(f"{name} {item}")
+        self.outcomes[name] = {key: sorted(states) for key, states in outcomes.items()}
         for item in wanted | outcomes.keys():
             if item not in wanted or outcomes.get(item) not in ({"passed"}, {"failed"}):
                 self.gaps.add(f"{name} {item}")
@@ -65,6 +74,33 @@ class Verdict:
             f"{name}: {len(wanted)} expected items, {len(outcomes)} reported",
             flush=True,
         )
+
+    def save(self, path: Path | None, request: dict[str, str]) -> Path:
+        """Only export normalized observations. Reports never supply runner inputs."""
+        result = {
+            "request": request,
+            "tools": self.tools,
+            "inputs": self.inputs,
+            "selected": self.selections,
+            "outcomes": self.outcomes,
+            "exits": self.exits,
+            "failures": sorted(self.failures),
+            "gaps": sorted(self.gaps),
+        }
+        with (
+            path.open("x", encoding="utf-8")
+            if path is not None
+            else NamedTemporaryFile(
+                "w",
+                prefix="ci-evidence-",
+                suffix=".json",
+                encoding="utf-8",
+                delete=False,
+            )
+        ) as stream:
+            json.dump(result, stream, sort_keys=True)
+            stream.write("\n")
+            return Path(stream.name)
 
     def finish(self) -> int:
         for label, items in (("Failures", self.failures), ("Gaps", self.gaps)):
@@ -74,6 +110,57 @@ class Verdict:
 
 def git(root: Path, *args: str) -> bytes:
     return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=root)
+
+
+def review_scope(
+    root: Path, base: str, candidate: str | None = None
+) -> dict[str, list[str]]:
+    """Show both sides of moves. These are review prompts, not test filters."""
+    old = (
+        git(root, "rev-parse", "--verify", "--end-of-options", base + "^{commit}")
+        .decode()
+        .strip()
+    )
+    end = [candidate] if candidate is not None else []
+    fields = git(
+        root, "diff", "--no-renames", "--name-status", "-z", old, *end, "--"
+    ).split(b"\0")[:-1]
+    changes = {
+        os.fsdecode(file): status.decode()
+        for status, file in zip(fields[::2], fields[1::2], strict=True)
+    }
+    if candidate is None:
+        for raw in git(root, "ls-files", "-z", "--others", "--exclude-standard").split(
+            b"\0"
+        ):
+            if raw:
+                changes[os.fsdecode(raw)] = "A"
+    review: dict[str, list[str]] = {"deleted": [], "criteria": [], "automation": []}
+    for name, status in sorted(changes.items()):
+        file = Path(name)
+        if status == "D":
+            review["deleted"].append(name)
+        if {"tests", "specs", "verification", "docs"} & set(file.parts):
+            review["criteria"].append(name)
+        if (
+            file.parts[0] in {"scripts", ".github"}
+            or file.name
+            in {
+                "hk.pkl",
+                "repoCatalog.pkl",
+                "AGENTS.md",
+                "SKILL.md",
+                "pyproject.toml",
+                "package.json",
+                "mise.toml",
+                "apm.yml",
+                "global.json",
+            }
+            or file.name.startswith(("tsconfig", "vitest.config"))
+            or file.suffix in {".csproj", ".props", ".targets"}
+        ):
+            review["automation"].append(name)
+    return review
 
 
 def check_checkout(root: Path, candidate: str) -> None:
@@ -169,7 +256,37 @@ def pytest_plan(root: Path) -> dict[Path, set[Path]]:
     return plan
 
 
+def sources(root: Path, pattern: str) -> set[Path]:
+    if not (root / ".git").exists():
+        return set()
+    names = git(
+        root,
+        "ls-files",
+        "-z",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        pattern,
+    )
+    return {root / os.fsdecode(raw) for raw in names.split(b"\0") if raw}
+
+
+def check_inputs(
+    root: Path, verdict: Verdict, name: str, expected: set[Path], seen: set[Path]
+) -> None:
+    verdict.inputs[name] = sorted(
+        path.relative_to(root).as_posix() for path in expected
+    )
+    verdict.inputs[f"{name} observed"] = sorted(
+        path.relative_to(root).as_posix() for path in seen & expected
+    )
+    for path in expected - seen:
+        verdict.gaps.add(f"{name} {path.relative_to(root).as_posix()}")
+
+
 def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
+    configs = sources(root, ":(glob)**/verification/*.cfg")
     plan = pytest_plan(root)
     for index, (project, modules) in enumerate(plan.items()):
         label = "" if project == root else project.relative_to(root).as_posix()
@@ -178,6 +295,18 @@ def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
             directory = work / f"python-{index}"
             directory.mkdir()
             pytest_project(project, directory, verdict, label, modules, set(plan))
+    used: set[Path] = set()
+    for report in work.glob("python-*/tlc.jsonl"):
+        try:
+            for row in report.read_text(encoding="utf-8").splitlines():
+                path = json.loads(row)
+                if not isinstance(path, str) or not Path(path).is_absolute():
+                    raise ValueError("Expected an absolute TLC configuration path")
+                used.add(Path(path))
+        except (OSError, ValueError) as error:
+            print(f"Invalid TLC report: {error}", flush=True)
+            verdict.gaps.add("TLC configuration report")
+    check_inputs(root, verdict, "TLC configuration", configs, used)
 
 
 def pytest_project(
@@ -190,6 +319,7 @@ def pytest_project(
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     env = {**os.environ, "PYTEST_ADDOPTS": ""}
+    env.pop("CI_TLC_REPORT", None)
     suites = [("repository", "not tlc"), ("models", "tlc")]
     if label:
         if not (root / "uv.lock").is_file():
@@ -214,6 +344,7 @@ def pytest_project(
     if collection.returncode:
         verdict.gaps.add(check)
     discovery = report_object(selection.read_bytes(), "pytest discovery")
+    verdict.tools[check] = discovery["python"]
     print(f"{check}: {discovery['python']}", flush=True)
     verdict.gaps.update(f"{check} {item}" for item in discovery["gaps"])
     collected = {Path(path) for path in discovery["modules"]}
@@ -234,6 +365,14 @@ def pytest_project(
                 if not marker or suite == name
             ]
             print(f"{name}: {len(expected)} tests selected", flush=True)
+            phases = [
+                f"{node} {phase}"
+                for node in expected
+                for phase in ("setup", "call", "teardown")
+            ]
+            verdict.selections[name] = phases
+            if name == "models" or label:
+                env["CI_TLC_REPORT"] = str(work / "tlc.jsonl")
             report = work / f"{index}.jsonl"
             tests = subprocess.run(
                 [*command, *(["-m", marker] if marker else [])],
@@ -244,11 +383,7 @@ def pytest_project(
             with report.open(encoding="utf-8") as stream:
                 verdict.coverage(
                     name,
-                    [
-                        f"{node} {phase}"
-                        for node in expected
-                        for phase in ("setup", "call", "teardown")
-                    ],
+                    phases,
                     (
                         (f"{node} {phase}", status)
                         for node, phase, status in map(json.loads, stream)
@@ -274,17 +409,12 @@ ENG_TESTS = "eng/tests/Eng.Tests/Eng.Tests.csproj"
 def native(root: Path, work: Path, verdict: Verdict) -> None:
     # Test roots may also contain helpers. MSBuild decides which outputs
     # are test applications. Ownership is checked separately by eng.
-    listing = git(
-        root,
-        "ls-files",
-        "-z",
-        "--cached",
-        "--others",
-        "--exclude-standard",
-        "--",
-        ":(glob,icase)**/tests/**/*.csproj",
-    )
-    projects = {os.fsdecode(p) for p in listing.split(b"\0") if p}
+    projects = {
+        path.relative_to(root).as_posix()
+        for path in sources(root, ":(glob,icase)**/tests/**/*.csproj")
+    }
+    required = sources(root, ":(glob,icase)**/tests/**/*.cs")
+    compiled: set[Path] = set()
     if ENG_TESTS not in projects:
         verdict.gaps.add(f"native {ENG_TESTS}")
     for index, project in enumerate(sorted(projects)):
@@ -307,13 +437,14 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
                 with verdict.checking(target):
                     output = directory / str(number)
                     output.mkdir()
-                    suite = native_build(root, build, output, framework)
+                    suite = native_build(root, build, output, framework, compiled)
                     if suite is not None:
                         native_suite(root, output, verdict, target, *suite)
                     elif project == ENG_TESTS:
                         verdict.gaps.add(target)
                     else:
                         print(f"Build only: {target}", flush=True)
+    check_inputs(root, verdict, "C# test input", required, compiled)
 
 
 def restore_frameworks(root: Path, build: list[str], work: Path) -> list[str]:
@@ -342,7 +473,7 @@ def restore_frameworks(root: Path, build: list[str], work: Path) -> list[str]:
 
 
 def native_build(
-    root: Path, build: list[str], work: Path, framework: str
+    root: Path, build: list[str], work: Path, framework: str, compiled: set[Path]
 ) -> tuple[Path, bool] | None:
     report = work / "build.json"
     flags = ("IsTestProject", "IsTestingPlatformApplication", "UsingMSTestSdk")
@@ -352,7 +483,7 @@ def native_build(
             "-target:Build",
             f"-p:TargetFramework={framework}",
             "-getProperty:TargetPath,TargetFramework," + ",".join(flags),
-            "-getItem:PackageReference",
+            "-getItem:PackageReference,Compile",
             f"-getResultOutputFile:{report}",
         ],
         cwd=root,
@@ -370,12 +501,21 @@ def native_build(
     values = {props[key].lower() for key in flags}
     if not values <= {"", "true", "false"}:
         raise ValueError(f"Invalid test flags: {values}")
+    items = result.get("Items")
+    files = items.get("Compile") if isinstance(items, dict) else None
+    if not isinstance(files, list) or not all(
+        isinstance(file, dict)
+        and isinstance(file.get("FullPath"), str)
+        and Path(file["FullPath"]).is_absolute()
+        for file in files
+    ):
+        raise ValueError("Missing MSBuild compile inputs.")
+    compiled.update(Path(file["FullPath"]) for file in files)
     if "true" not in values:
         return None
     assembly = Path(props["TargetPath"]).resolve()
     if not assembly.is_relative_to(work.parent.resolve()) or not assembly.is_file():
         raise ValueError(f"Missing test executable for {framework}.")
-    items = result.get("Items")
     references = items.get("PackageReference") if isinstance(items, dict) else None
     if not isinstance(references, list) or not all(
         isinstance(ref, dict) and isinstance(ref.get("Identity"), str)
@@ -398,6 +538,7 @@ def native_suite(
         expected, code = mtp(root, work, assembly)
         key = "testId"
     verdict.exit(name, code)
+    verdict.selections[name] = expected
     results = ElementTree.parse(work / "tests.trx").iterfind(
         "./{*}Results/{*}UnitTestResult"
     )
@@ -527,23 +668,54 @@ def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
         check_checkout(root, revision)
 
 
-def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int:
+def check(
+    root: Path,
+    base: str,
+    head: str,
+    candidate: str,
+    attempt: str,
+    report: Path | None = None,
+) -> int:
     if not attempt.strip():
         raise ValueError("Missing run and attempt reference.")
     print(
         f"Attempt {attempt}\nBase {base}\nHead {head}\nCandidate {candidate}",
         flush=True,
     )
+    if report is not None and (
+        report.resolve().is_relative_to(root.resolve())
+        or report.exists()
+        or report.is_symlink()
+    ):
+        raise ValueError("Use a fresh report path outside the checkout.")
     check_checkout(root, candidate)
     verdict = Verdict()
     with TemporaryDirectory() as directory:
         work = Path(directory)
         with verdict.checking("tools"):
-            subprocess.run(
-                ["mise", "ls", "--project", "--no-truncate"], cwd=root, check=True
+            inventory = subprocess.check_output(
+                ["mise", "ls", "--project", "--json"], cwd=root
             )
-            subprocess.run(["dotnet", "--version"], cwd=root, check=True)
-            subprocess.run(["dotnet", "--list-runtimes"], cwd=root, check=True)
+            for name, entries in report_object(inventory, "mise").items():
+                if (
+                    not isinstance(entries, list)
+                    or not entries
+                    or not all(
+                        isinstance(entry, dict)
+                        and isinstance(entry.get("version"), str)
+                        for entry in entries
+                    )
+                ):
+                    raise ValueError(f"Invalid tool identity: {name}")
+                verdict.tools[name] = ", ".join(entry["version"] for entry in entries)
+            for option in ("--version", "--list-runtimes"):
+                output = subprocess.check_output(
+                    ["dotnet", option], cwd=root, text=True
+                )
+                verdict.tools["dotnet " + option] = "\n".join(
+                    line.partition(" [")[0] for line in output.splitlines()
+                )
+            print(json.dumps(verdict.tools), flush=True)
         with verdict.checking("files"):
             verdict.exit(
                 "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
@@ -554,6 +726,10 @@ def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int
                 print("Full history is required for message coverage.", flush=True)
                 verdict.gaps.add("message scope")
             messages(root, work / "message", commits, verdict)
+        with verdict.checking("review scope"):
+            changes = review_scope(root, base, candidate)
+            verdict.inputs.update(changes)
+            print("Independent review:", json.dumps(changes), flush=True)
         with verdict.checking("pytest selection"):
             pytest_suites(root, work, verdict)
         with verdict.checking("eng build"):
@@ -568,4 +744,8 @@ def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int
                 node_suites(root, work / "node", verdict)
         with verdict.checking("final checkout"):
             check_checkout(root, candidate)
+    result = verdict.save(
+        report, {"base": base, "head": head, "candidate": candidate, "attempt": attempt}
+    )
+    print(f"Evidence: {result}")
     return verdict.finish()

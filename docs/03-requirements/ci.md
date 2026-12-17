@@ -57,6 +57,11 @@ Establish the full, nonempty selection for each required suite before
 using its results. A new pytest module under a test root must not
 disappear simply because the root was omitted from the runner configuration.
 Check both case outcomes and process completion.
+Check tracked inputs against what tools actually consume. A passing
+assembly does not cover a test source outside its compile items; a green
+model suite does not cover an unused configuration. Exercise the supported
+[consumer path](../02-architecture/repository-layout.md#developing-a-component)
+and retain a distinguishing check when behavior changes.
 A successful subset cannot speak for the whole suite. When checking in
 parts, account for each expected case. Duplicates cannot fill omissions.
 
@@ -98,5 +103,5 @@ the specified violation.
 
 This verdict covers the automated baseline. Keep risk-specific checks,
 [PR review](../01-governance/repository-checks.md#where-a-rule-belongs) and
-permission to merge separate. Host enforcement, scheduling and evidence
-storage remain open.
+permission to merge separate. Host enforcement and scheduling remain open. The
+[run report](../05-design/ci.md#case-evidence) is scoped to one attempt.

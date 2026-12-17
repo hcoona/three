@@ -123,25 +123,36 @@ Nested components [inherit enclosing rules](../01-governance/document-governance
 An invalid child registration leaves its ownership unresolved. Do not assign its
 tests to a parent.
 
-## Bringing in an existing component
+## Developing a component
 
-1. Pin the source commit, not the name of an open worktree. Find the
-   consumer entry points, licenses, version inputs, dependencies, helpers,
-   tests and model configurations. Run the original selection first.
-2. Move one independently testable change at a time. Register projects
-   with their owner and update the native workspace, package inputs and
-   test selection together. A sample without its own support commitment
-   can be an additional project. Check [Git-derived metadata](../../verification/component-layout.md#git-derived-metadata)
-   before relying on a generated version.
-3. Compare the selected case identities and outcomes, not just the totals.
-   Include each framework and any expected counterexamples. Check the
-   built artifact from a consumer, not just a project reference. Make
-   sure removing a case or breaking a new suite would change the verdict.
-4. Reproduce a suspected defect on the source commit. Track existing
-   defects against that project. For a missed check, stop, add a
-   distinguishing case to the shared checks and retry the same change.
-   Call out any [coverage loss](../01-governance/repository-checks.md#reviewing-changes-to-checks)
-   and keep offline observations separate from live acceptance.
+Use the same workflow for new behavior, maintenance, a move, a replacement
+or a change to the checks themselves. The unit of review is a guarantee,
+not a file or a test count.
+
+1. Resolve the owner, inherited guidance and affected consumers with
+   [eng context](../../eng/docs/README.md) and the catalog. Identify the
+   requirement, observable success and a failure that must be distinguishable.
+   For existing behavior pin the prior revision and compare its *checks*
+   as well as its code. Reproduce an existing defect there and track it
+   with the product. For new behavior use the stated acceptance cases.
+2. Update the [owner's documentation](documentation-layout.md#components-and-tests),
+   registration, dependency locks and test selection in the same change.
+   Check [Git-derived metadata](../../verification/component-layout.md#git-derived-metadata)
+   with the intended history. Keep helpers with their owner.
+3. Exercise each [declared use](../01-governance/component-classification.md#delivery-contract)
+   through its real boundary. Run a built command, install a distribution
+   outside the source tree, rebuild a reviewer archive or load a frozen
+   deployment as appropriate. Test a representative failure too. Keep the
+   distinguishing check in the suite; a one-time experiment is not regression
+   protection. Keep live, billable and manual checks separate.
+4. Compare expected inputs with actual selection and results, including
+   target variants and counterexamples. If the check misses the failure,
+   stop and fix it, repeat the failure, then confirm the working case.
+   For each changed guarantee identify the previous check, its replacement,
+   what would now pass incorrectly and any remaining gap. Report every
+   [coverage reduction](../01-governance/repository-checks.md#reviewing-changes-to-checks)
+   for independent review and a maintainer decision. A change of tooling
+   does not authorize dropping a guarantee.
 
 ## Checking the catalog
 

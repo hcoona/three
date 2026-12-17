@@ -1,0 +1,3 @@
+// RING-001: exercise the installed package, not a project reference.
+var actual = typeof(IO.Github.Hcoona.Collections.CircularList<int>).Assembly.GetName().Name;
+if (actual != "CircularList") throw new System.Exception(actual);

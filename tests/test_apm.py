@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.mark.apm
 def test_workspace_install(apm_workspace: Path) -> None:
     workspace = apm_workspace
-    for name in ("review-adr", "review-docs"):
+    for name in ("review-adr", "review-docs", "review-verification"):
         source = ROOT / name / "src" / name
         deployed = workspace / ".agents/skills" / name
         expected = {p.relative_to(source) for p in source.rglob("*") if p.is_file()}

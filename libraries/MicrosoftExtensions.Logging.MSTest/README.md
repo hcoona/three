@@ -59,15 +59,6 @@ logger.LogWarning("Something unexpected happened");
 - Requires MSTest.TestFramework 4.3.3 or later and Microsoft.Extensions.Logging 10.0.14 or later.
 - Log output includes the level, category, event ID, message, and any exception. It omits scopes.
 
-## Verification
-
-Run the [native suite](tests/MicrosoftExtensions.Logging.MSTest.Tests/UnitTest1.cs)
-with [the repository's test command](../../tests/README.md#native-net-suites).
-Compare the level, category, event ID, message and exception with the
-requested output. The [package test](tests/test_contract.py) builds every
-target and retains the [nullable compatibility exception](src/CompatibilitySuppressions.xml)
-for `BeginScope`. This is not a release step.
-
 ## Links
 
 - [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Logging.MSTest)

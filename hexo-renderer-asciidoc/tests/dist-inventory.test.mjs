@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Copyright 2015 Shuai Zhang
  * SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
@@ -16,6 +17,7 @@ import {
   verifyExactTarInventory,
 } from './validation-utils.mjs';
 
+/** @type {string} */
 let dist;
 
 const populateRequired = () => {

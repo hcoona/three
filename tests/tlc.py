@@ -1,5 +1,7 @@
 """Isolate TLC runs for owner-local pytest suites and repository models."""
 
+import json
+import os
 import subprocess
 from functools import cache
 from pathlib import Path
@@ -29,7 +31,7 @@ def run_tlc(
         trace.parent != tmp_path or trace.exists() or trace.is_symlink()
     ):
         raise ValueError("Use a fresh trace file directly under tmp_path.")
-    return subprocess.run(
+    result = subprocess.run(
         [
             "java",
             "-XX:+UseParallelGC",
@@ -53,6 +55,11 @@ def run_tlc(
         timeout=timeout,
         text=True,
     )
+    if report := os.environ.get("CI_TLC_REPORT"):
+        path = owner / "verification" / f"{config}.cfg"
+        with Path(report).open("a", encoding="utf-8") as stream:
+            print(json.dumps(str(path.absolute())), file=stream)
+    return result
 
 
 def expect_states(result: subprocess.CompletedProcess[str], expected: int) -> None:

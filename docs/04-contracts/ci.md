@@ -46,6 +46,11 @@ a gap even when the runner exits successfully.
 
 ## Observations
 
+The durable report for a completed merge check must bind the revision
+tuple and attempt to the selected items, their outcomes, process exits,
+failures and gaps. A deleted scratch path is not a reusable reference.
+Do not feed old reports into a new attempt.
+
 Each observation identifies its [subject](../03-requirements/ci.md#ci-002),
 the item it covers, the outcome and a reference to the run or artifact.
 Include the effective selection in the check inputs. Record unavailable

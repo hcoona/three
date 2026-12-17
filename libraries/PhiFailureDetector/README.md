@@ -38,9 +38,7 @@ $10^{-12.2}$):
   seconds avoids subtracting squared sums, preventing 64-bit integer tick-squaring
   overflow, low-jitter cancellation, and post-outlier variance collapse upon eviction.
 - **Formal Specification & Verification**: Backed by Z3 real-arithmetic / IEEE-754
-  `Float64` proofs ([arithmetic specification](specs/arithmetic.py)), a
-  TLC-checked TLA+ state-machine & concurrency model
-  ([lifecycle specification](specs/PhiAccrualFailureDetector.tla)),
+  `Float64` proofs, a TLC-checked TLA+ state-machine and concurrency model,
   and `CsCheck` property-based tests.
 - **Multi-Framework & AOT Ready**: Targets `netstandard2.0`, `netstandard2.1`, `net462`,
   `net10.0`, and `net11.0` with zero reflection and native AOT compatibility on modern .NET.
@@ -114,25 +112,6 @@ states observable via `PhiSnapshot snapshot = detector.Evaluate()`:
    monotonically without `0 / 0 = NaN` degeneracy.
 3. **Active** (`snapshot.IsMonitoring == true`, `snapshot.Statistics.SampleCount >= 1`):
    Suspicion is evaluated from the empirical sliding window of inter-arrival intervals.
-
-## Formal Verification
-
-From the repository root with [mise](https://mise.jdx.dev/) configured:
-
-```sh
-mise exec -- uv run --locked pytest libraries/PhiFailureDetector/tests
-mise exec -- uv run --locked -m scripts test-dotnet
-```
-
-[Acceptance tests](tests/test_contract.py) check the package, Z3 arithmetic
-and the finite TLC configurations. The [snapshot model](specs/PhiSnapshotHistory.tla)
-checks that each returned snapshot matches a legal state between invocation
-and return. It models monitoring, elapsed time and sample count for one
-reader. Both negative configurations (split state/clock capture and
-retained samples across reset) must violate `LegalSnapshot`.
-Compare the model with the
-[implementation scenarios](tests/PhiFailureDetector.UnitTest/PhiAccrualFailureDetectorScenarioTests.cs);
-a passing model alone does not validate the runtime.
 
 ## Algorithm Reference
 

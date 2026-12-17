@@ -120,6 +120,10 @@ components {
         primaryProject = "src/review-adr/apm.yml"
         contracts { ["apm"] = "private" }
     }
+    ["review-verification"] {
+        primaryProject = "src/review-verification/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
     ["review-docs"] {
         primaryProject = "src/review-docs/apm.yml"
         contracts { ["apm"] = "private" }

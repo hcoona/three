@@ -15,6 +15,9 @@ local fileChecks = new Mapping<String, Step> {
     ["script-policy"] {
         check = new Command { argv = script + List("script-policy") }
     }
+    ["acceptance"] {
+        check = new Command { argv = script + List("check-acceptance") }
+    }
     ["adr-index"] {
         check = new Command { argv = script + List("adr-index") }
     }

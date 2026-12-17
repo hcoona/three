@@ -1,0 +1,6 @@
+// NANO-001: exercise the installed package, not a project reference.
+var actual = ProbeLang.Descriptor.Name.Name == "ProbeLang"
+            ? typeof(Hcoona.Nanopass.SExpr).Assembly.GetName().Name : "";
+if (actual != "Hcoona.Nanopass") throw new System.Exception(actual);
+[Hcoona.Nanopass.Language, Hcoona.Nanopass.NonTerminalDef("Expr", ["e"], "(unit)")]
+internal static partial class ProbeLang;

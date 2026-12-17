@@ -1,7 +1,9 @@
+// @ts-check
 // SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { afterEach, test, vi } from 'vitest';
+import { ContentScriptContext } from 'wxt/utils/content-script-context';
 
 import script from '../src/entrypoints/account-history.content.ts';
 
@@ -24,33 +26,45 @@ test('export writes one local UTF-8 CSV with quotes and two-level headers', asyn
         </tr>
       </tbody></table></div>`);
   const page = window.document;
+  /** @type {string[][]} */
   const downloads = [];
+  /** @type {Blob[]} */
   const urls = [];
   vi.stubGlobal('document', page);
   vi.stubGlobal('window', window);
   vi.stubGlobal('HTMLElement', window.HTMLElement);
   window.URL.createObjectURL = (blob) => {
+    assert.ok(blob instanceof Blob);
     urls.push(blob);
     return 'blob:fixture';
   };
   window.URL.revokeObjectURL = vi.fn();
-  vi.spyOn(window.HTMLAnchorElement.prototype, 'click').mockImplementation(function save() {
+  /** @this {HTMLAnchorElement} */
+  function save() {
     downloads.push([this.download, this.href]);
-  });
+  }
+  vi.spyOn(window.HTMLAnchorElement.prototype, 'click').mockImplementation(save);
+  vi.stubGlobal('CustomEvent', window.CustomEvent);
+  vi.stubGlobal('AbortController', window.AbortController);
 
   try {
-    script.main();
-    script.main();
+    const context = new ContentScriptContext('account-history');
+    script.main(context);
+    script.main(context);
     const buttons = page.querySelectorAll('[role=button]');
     assert.equal(buttons.length, 1);
     assert.equal(urls.length, 0);
-    buttons[0].click();
+    const button = buttons[0];
+    assert.ok(button instanceof window.HTMLElement);
+    button.click();
     assert.deepEqual(downloads, [['wallet_history.csv', 'blob:fixture']]);
     assert.equal(page.querySelector('a'), null);
     const expected =
       '\ufeff"Date","Items","Type","Total","Wallet:Change","Wallet:Balance"\r\n' +
       '"2026-12-01","Demo, ""A""|示例","Purchase","5.00","-5.00","1.00"';
-    assert.equal(Buffer.from(await urls[0].arrayBuffer()).toString('utf8'), expected);
+    const csv = urls[0];
+    assert.ok(csv);
+    assert.equal(Buffer.from(await csv.arrayBuffer()).toString('utf8'), expected);
   } finally {
     window.close();
   }

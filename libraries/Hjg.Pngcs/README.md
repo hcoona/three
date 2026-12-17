@@ -99,13 +99,6 @@ using (PngReader reader = FileHelper.CreatePngReader("meta.png"))
 }
 ```
 
-## Verification
-
-[The package test](tests/test_package.py) installs the locally packed
-library into a fresh .NET 11 consumer and checks two distinct RGB scanlines.
-See the [manual suite](tests/README.md) for the separate image corpus and
-the limits of the automated check.
-
 ## Links
 
 - [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/Hjg.Pngcs)

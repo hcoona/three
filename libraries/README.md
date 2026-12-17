@@ -19,5 +19,11 @@ for the [native suites](../tests/README.md#native-net-suites). Run
 `mise exec -- uv run --locked pytest libraries/CircularList/tests`
 for one library's package and formal checks. The
 [package check](../tests/library.py) builds all declared targets, checks
-the assembly set and compares the shipped documentation and licenses.
+the assembly set, checks shipped README targets against the archive and
+compares the shipped documentation and licenses. Each library provides a
+`tests/fixtures/Program.cs.in` for an independent .NET 11 consumer.
+The shared check resolves the exact local package in a fresh package
+directory, compares the installed assembly bytes and runs that consumer.
+Run the two xUnit adapters from the [group suite](XunitLogging/docs/README.md).
+Use the component's `docs/README.md` for other guarantees and limitations.
 The native test build alone might only build the referenced target.

@@ -110,6 +110,32 @@ install all tools with `mise install --locked` and run
 Substitute full object IDs and a distinct local run label. Keep the log.
 This exercises the command independently of [host acceptance](../06-acceptance/ci.md#github-integration).
 
+## Case evidence
+
+For a local replay append `--report /fresh/external/path.json` in an existing
+directory. The command refuses an existing path or a path in the checkout.
+Without it, keep the new temporary file named by `Evidence:`. An interrupted
+run without a complete report is not a pass. Keep the run log too; it
+identifies the built executables and other diagnostics.
+
+The workflow requests one JSON file and uploads it even after a failed
+verdict, under a name containing the run ID and attempt (14 days).
+Compare `request` with the live parents, candidate and attempt. Check
+`tools`, the `inputs` inventories, `selected` IDs, `outcomes`, `exits`,
+`failures` and `gaps`. The project and target or Node runtime are in the
+suite key. Python case IDs include the phase. Do not count phases as
+separate tests. Raw logs, work directories and unrelated environment
+variables are not part of the artifact. Keep private data out of test IDs.
+A missing upload requires investigation; a candidate-produced artifact
+cannot certify the integrity of its own checker.
+
+For a local change, run `mise exec -- uv run --locked -m scripts review-scope --base BASE`.
+It compares the working tree (including non-ignored additions) with the
+prior commit, showing deletions, criteria and automation changes. CI
+records these hints for the exact base and candidate instead. Renames
+expose both paths. This is not a dependency graph, a substitute for the
+full diff or grounds to omit tests. Use the [independent review procedure](../../review-verification/src/review-verification/SKILL.md).
+
 ## Using a run
 
 Keep the result attached to its request. A [rerun](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)

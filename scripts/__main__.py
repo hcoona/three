@@ -5,13 +5,16 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts import adr_index, ci, commit_title, policy, protect_inputs
+from scripts import acceptance, adr_index, ci, commit_title, policy, protect_inputs
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check repository conventions.")
     checks = parser.add_subparsers(dest="command", required=True)
     checks.add_parser("adr-index", help="Compare the ADR index to the records.")
+    checks.add_parser(
+        "check-acceptance", help="Check the acceptance index of each owner."
+    )
     checks.add_parser("script-policy", help="Check repository script formats.")
     checks.add_parser("protect-inputs", help="Inspect a pre-tool event from stdin.")
     title = checks.add_parser("commit-title", help="Check APA title case.")
@@ -19,7 +22,16 @@ def main() -> int:
     checks.add_parser("test-dotnet", help="Build and verify all native .NET suites.")
     checks.add_parser("test-python", help="Check shared and owner-local pytest suites.")
     checks.add_parser("test-node", help="Check the committed pnpm workspace.")
+    review = checks.add_parser(
+        "review-scope", help="List changes needing scrutiny, including deletions."
+    )
+    review.add_argument(
+        "--base", required=True, help="Prior commit to compare with the working tree"
+    )
     run = checks.add_parser("ci", help="Verify a clean pull request merge checkout.")
+    run.add_argument(
+        "--report", type=Path, help="New JSON evidence file outside the checkout"
+    )
     run.add_argument("--base", required=True, help="Full target commit ID")
     run.add_argument("--head", required=True, help="Full source commit ID")
     run.add_argument("--candidate", required=True, help="Full merge commit ID")
@@ -33,6 +45,8 @@ def main() -> int:
         match args.command:
             case "adr-index":
                 adr_index.check(root / "docs/02-architecture/adr")
+            case "check-acceptance":
+                acceptance.check(root)
             case "script-policy":
                 policy.check(root)
             case "protect-inputs":
@@ -56,9 +70,16 @@ def main() -> int:
                 with TemporaryDirectory() as work:
                     ci.native(root, Path(work), verdict)
                 return verdict.finish()
+            case "review-scope":
+                print(json.dumps(ci.review_scope(root, args.base), indent=2))
             case "ci":
                 return ci.check(
-                    root, args.base, args.head, args.candidate, args.attempt
+                    root,
+                    args.base,
+                    args.head,
+                    args.candidate,
+                    args.attempt,
+                    args.report,
                 )
             case _:
                 parser.error("Unknown repository command")

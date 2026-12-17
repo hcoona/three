@@ -74,7 +74,7 @@ The sdist carries the generated file and canonical version.
   higher release core or a later admissible phase and number.
 - Use the default `SemVer2` field for prereleases and mixed public/local
   builds. If you selected a different field, check the
-  [supported selectors](05-design/version-3.md#selecting-a-package-version)
+  [supported selectors](../05-design/version-3.md#selecting-a-package-version)
   and their constraints. A missing or incompatible selection now fails.
   Keep producer-specific fields in templates or read them through the raw
   Python API.

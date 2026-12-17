@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Copyright 2015 Shuai Zhang
  * SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
@@ -17,7 +18,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -25,6 +26,7 @@ import {
   capturePathStates,
   createCommandRunner,
   createEvidenceRecorder,
+  hasRendererFailure,
   PACK_LIFECYCLE_PATHS,
   restorePathStates,
   runPlain,
@@ -38,6 +40,11 @@ const releasePackScript = path.join(packageRoot, 'tests', 'validate-release-pack
 const packedArtifactScript = path.join(packageRoot, 'tests', 'validate-packed-artifact.mjs');
 const linkedExampleScript = path.join(packageRoot, 'tests', 'validate-linked-example.mjs');
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ */
 const run = (command, args, cwd) => {
   const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
   if (result.status !== 0) {
@@ -64,7 +71,14 @@ const createReleaseFixture = () => {
   return { fixturePackageRoot, root };
 };
 
+/** @param {string} prefix */
 const listValidationTemps = (prefix) => new Set(readdirSync(tmpdir()).filter((entry) => entry.startsWith(prefix)));
+
+it('matches the linked renderer diagnostic with or without terminal colors', () => {
+  expect(hasRendererFailure('Plugin load failed: hexo-renderer-asciidoc')).toBe(true);
+  expect(hasRendererFailure('Plugin load failed: \x1b[35mhexo-renderer-asciidoc\x1b[39m')).toBe(true);
+  expect(hasRendererFailure('Plugin load failed: another-plugin')).toBe(false);
+});
 
 describe('validator cleanup failure handling', () => {
   it.each([
@@ -89,7 +103,6 @@ describe('validator cleanup failure handling', () => {
 
   it('rejects a null status even when no signal or spawn error is supplied', () => {
     const spawnWithNullStatus = () => ({
-      error: undefined,
       signal: null,
       status: null,
       stderr: 'injected stderr',
@@ -120,7 +133,7 @@ describe('validator cleanup failure handling', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(AggregateError);
+    expect.assert(thrown instanceof AggregateError);
     expect(thrown.errors).toEqual([primary, cleanup]);
     expect(thrown.cause).toBe(primary);
     expect(thrown.errors[0]).toBe(primary);
@@ -132,19 +145,24 @@ describe('validator cleanup failure handling', () => {
     try {
       throwValidationFailures(undefined, [cleanup], 'cleanup failed');
     } catch (error) {
+      expect.assert(error instanceof AggregateError);
       expect(error.errors).toEqual([cleanup]);
       expect(error.cause).toBeUndefined();
     }
   });
 
   it('captures every cleanup operation after earlier failures', () => {
+    /** @type {Error[]} */
     const errors = [];
+    /** @type {string[]} */
     const attempted = [];
-    for (const [name, fails] of [
+    /** @type {[string, boolean][]} */
+    const operations = [
       ['restore', true],
       ['remove-temp', false],
       ['verify', true],
-    ]) {
+    ];
+    for (const [name, fails] of operations) {
       captureCleanupFailure(errors, () => {
         attempted.push(name);
         if (fails) {
@@ -197,14 +215,14 @@ describe('validator cleanup failure handling', () => {
     try {
       const recorder = createEvidenceRecorder(root, { repositoryRoot, sessionRoot });
       recorder.writeJson('result.json', {
-        homePath: path.join(process.env.HOME, 'candidate'),
+        homePath: path.join(homedir(), 'candidate'),
         repositoryPath: path.join(repositoryRoot, 'candidate'),
         sessionPath: path.join(sessionRoot, 'candidate'),
         temporaryPath: path.join(tmpdir(), 'candidate'),
       });
 
       const evidence = readFileSync(path.join(root, 'result.json'), 'utf8');
-      expect(evidence).not.toContain(process.env.HOME);
+      expect(evidence).not.toContain(homedir());
       expect(evidence).not.toContain(repositoryRoot);
       expect(evidence).not.toContain(sessionRoot);
       expect(evidence).not.toContain(`${tmpdir()}/candidate`);
@@ -224,11 +242,10 @@ describe('validator cleanup failure handling', () => {
     const output = [
       path.join(repositoryRoot, 'file'),
       path.join(sessionRoot, 'file'),
-      path.join(process.env.HOME, 'file'),
+      path.join(homedir(), 'file'),
       path.join(tmpdir(), 'file'),
     ].join('\n');
     const spawn = () => ({
-      error: undefined,
       signal: null,
       status: 0,
       stderr: Buffer.from(output),
@@ -243,7 +260,7 @@ describe('validator cleanup failure handling', () => {
         const log = readFileSync(path.join(root, 'logs', `path-output.${stream}.log`), 'utf8');
         expect(log).not.toContain(repositoryRoot);
         expect(log).not.toContain(sessionRoot);
-        expect(log).not.toContain(process.env.HOME);
+        expect(log).not.toContain(homedir());
         expect(log).not.toContain(tmpdir());
         expect(log).toContain('<repo>/file');
         expect(log).toContain('<session>/file');
@@ -255,7 +272,8 @@ describe('validator cleanup failure handling', () => {
     }
   });
 
-  it.each([
+  /** @type {[string, string, (root: string) => void][]} */
+  const leakCases = [
     ['LICENSES', 'LICENSES', (root) => mkdirSync(path.join(root, 'LICENSES'))],
     [
       'sync state',
@@ -267,7 +285,8 @@ describe('validator cleanup failure handling', () => {
       '.README.md.npm-backup',
       (root) => writeFileSync(path.join(root, '.README.md.npm-backup'), 'leak\n'),
     ],
-  ])('reports leaked %s without deleting or repairing it', (_label, leakPath, createLeak) => {
+  ];
+  it.each(leakCases)('reports leaked %s without deleting or repairing it', (_label, leakPath, createLeak) => {
     const root = mkdtempSync(path.join(tmpdir(), 'verify-pack-cleanup-test-'));
     try {
       writeFileSync(path.join(root, 'package.json'), '{"name":"fixture","version":"0.0.0-placeholder"}\n');

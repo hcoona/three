@@ -1,0 +1,6 @@
+# Enterprise translation
+
+See the [agent roles](../README.md) and [evaluation contract](../src/enterprise-translation-team/skills/enterprise-translation-team/references/evaluation.md).
+Follow the [repository rules](../../docs/README.md).
+
+- apm: [TRANS-001](06-acceptance/package.md#trans-001) — [bundle and dry run](../tests/test_package.py)

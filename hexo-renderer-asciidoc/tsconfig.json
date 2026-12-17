@@ -25,12 +25,14 @@
     "noUnusedParameters": true,
     "types": ["node", "vitest"],
     "rootDir": ".",
+    "allowJs": true,
     "noEmit": true
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.d.ts",
     "tests/**/*.ts",
+    "tests/**/*.test.mjs",
     "tsdown.config.ts",
     "vitest.asciidoctor-runtime.config.ts",
     "vitest.coldstart.config.ts",

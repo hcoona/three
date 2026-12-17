@@ -59,7 +59,10 @@ Keep a component's cases in its own pytest suite and mark model runs
 `@pytest.mark.tlc`. Call [run_tlc](tlc.py) with the owner's root, a fresh
 `tmp_path`, module name and configuration name without extensions. Place
 the specification in `specs/` and the configuration in `verification/`.
-Compare selected cases with the configuration files. Use `expect_states`
+The [Python runner](../scripts/ci.py) compares Git's `verification/*.cfg`
+inventory with the paths actually supplied to TLC through this helper.
+Keep local inventory tests too: they give faster feedback. A temporary
+oracle cannot cover a committed configuration. Use `expect_states`
 for complete runs. For negative cases assert both the exit and the exact
 violation, not just a nonzero exit. Use `expect_invariant` to distinguish
 initial-state violations from later ones. A generated oracle can use a
@@ -82,7 +85,16 @@ listed by `mise ls --project --json node`, use a fresh clone, verify
 `node --version`, and keep independent results. Declare multiple Node
 lines with a mise array and lock and install each before running checks.
 Each checkout runs a frozen install and
-each pnpm member's declared `lint`, `typecheck`, `test` and `build` scripts.
+each pnpm member's declared `lint`, `typecheck`, `test`, `build` and
+`test:delivery` scripts, in that order. Keep delivery checks local; they
+may consume a packed archive but must not publish it.
+
+Members with tests must type-check them. End the `typecheck` script with
+the TypeScript compiler, forwarding `--listFiles --pretty false`. Keep
+conventional test files in that compilation. For JS tests use `allowJs`
+and start the file with `// @ts-check` so the opt-in travels with the file.
+The runner checks both compiler inputs and runtime discovery. Review
+compiler settings and any suppressed diagnostics separately.
 Installation and builds may execute native package hooks. Use the package's
 own commands for edits before committing. Keep lifecycle code in the
 package's `build/` and checks in `tests/`; repository commands remain
@@ -104,6 +116,12 @@ of a trusted checkout. This is the same native check as in CI. It builds
 each tracked or non-ignored `*.csproj` below a `tests/` directory in
 Release with locked restore, including helpers. Use templates such as
 [Project.csproj.in](fixtures/Project.csproj.in) for fixture data.
+
+The runner compares Git's C# sources under `tests/` with the union of
+the test and helper builds' MSBuild `Compile` inputs across frameworks.
+A loose test beside its project is a gap even when all discovered cases
+pass. Keep non-compiling fixture templates as `.cs.in`. Compilation
+does not prove a test was discovered or asserted the right result.
 
 For each target framework, MSBuild identifies test projects through
 `IsTestProject`,

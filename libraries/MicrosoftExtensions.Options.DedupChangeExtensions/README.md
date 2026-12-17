@@ -107,13 +107,6 @@ public sealed class NamedOptionsConsumer(IOptionsMonitor<MyOptions> monitor) : I
 - `net10.0`
 - `net11.0`
 
-## Verification
-
-See the [callback observations](docs/06-acceptance/callbacks.md) for the
-difference between candidate policies and a serial comparison against this
-library. Moving the package does not implement the proposed replacement
-in [#1793](https://github.com/hcoona/three/issues/1793).
-
 ## Links
 
 - [Source & Documentation](https://github.com/hcoona/three/tree/main/src/public/lib/MicrosoftExtensions.Options.DedupChangeExtensions)

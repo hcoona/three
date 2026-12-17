@@ -1,0 +1,9 @@
+---
+extends: default
+rules:
+  # APM emits indentless block sequences and indivisible content digests.
+  indentation:
+    indent-sequences: consistent
+  line-length:
+    max: 120
+    allow-non-breakable-inline-mappings: true

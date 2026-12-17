@@ -111,6 +111,9 @@ from the repository root. [Review and enable the hooks](docs/02-architecture/apm
 for your CLI before relying on [original input protection](docs/01-governance/repository-checks.md#agent-write-checks).
 Use `$review-docs` to check whether readers can follow the current guidance
 and `$review-adr` to examine an architectural decision and its tradeoffs.
+Use [`$review-verification`](review-verification/docs/README.md) for
+independent review of a change's guarantees and coverage. Start with
+[local review and completion checks](docs/01-governance/repository-checks.md#feedback-during-development).
 
 ## Engineering CLI
 

@@ -1,6 +1,6 @@
 # nbgv-python Architecture Overview
 
-See the [3.0 design](../05-design/version-3.md) and the [migration guide](../migration-3.md).
+See the [3.0 design](../05-design/version-3.md) and the [migration guide](../07-operations/migration-3.md).
 
 This record owns the library's component boundaries and CLI-delegation rationale.
 Library contributors produce and maintain it when those boundaries change;

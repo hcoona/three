@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Copyright 2015 Shuai Zhang
  * SPDX-License-Identifier: LGPL-3.0-or-later WITH LGPL-3.0-linking-exception
@@ -22,21 +23,25 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const sourceScript = path.resolve(import.meta.dirname, '../build/sync-licenses.mjs');
 const backupSuffix = '.sync-licenses-backup';
+/** @param {string} entryPath */
 const lexistsSync = (entryPath) => {
   try {
     lstatSync(entryPath);
     return true;
   } catch (error) {
-    if (error?.code === 'ENOENT') {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return false;
     }
     throw error;
   }
 };
 
+/** @type {string} */
 let fixtureRoot;
+/** @type {string} */
 let packageRoot;
 
+/** @param {string} mode */
 const run = (mode) => {
   try {
     execFileSync(process.execPath, ['build/sync-licenses.mjs', mode], {
@@ -46,6 +51,7 @@ const run = (mode) => {
     });
     return { succeeded: true, stderr: '' };
   } catch (error) {
+    if (!(error instanceof Error) || !('stderr' in error)) throw error;
     return { succeeded: false, stderr: String(error.stderr) };
   }
 };

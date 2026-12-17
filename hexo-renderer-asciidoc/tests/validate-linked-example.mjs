@@ -11,6 +11,7 @@ import {
   capturePathStates,
   createCommandRunner,
   createEvidenceRecorder,
+  hasRendererFailure,
   injectValidationFault,
   MONOREPO_ROOT,
   PACKAGE_ROOT,
@@ -43,8 +44,6 @@ const DOCUMENTED_COMMAND_ARGUMENTS = [
   ['mise', ['exec', '--', 'pnpm', '--dir', EXAMPLE_RELATIVE_PATH, 'install', '--frozen-lockfile']],
   ['mise', ['exec', '--', 'pnpm', '--dir', EXAMPLE_RELATIVE_PATH, 'run', 'generate']],
 ];
-const PLUGIN_LOAD_FAILURE =
-  /No renderer found for file:.*\.adoc|Plugin load failed:\s*hexo-renderer-asciidoc|(?:failed|unable) to load.*hexo-renderer-asciidoc|Cannot find module.*dist\/index/isu;
 const RAW_ASCIIDOC = /= Meet `hexo-renderer-asciidoc`|= About this demo site|:toc: macro|== Goals/u;
 
 const readDocumentedCommands = () => {
@@ -132,7 +131,7 @@ const main = () => {
     const negativeIndex = readOutputIfPresent(path.join(EXAMPLE_ROOT, 'public', 'index.html'));
     const negativeAbout = readOutputIfPresent(path.join(EXAMPLE_ROOT, 'public', 'about', 'index.html'));
     const negativeOutput = `${negativeGenerate.stdout}\n${negativeGenerate.stderr}`;
-    const negativePluginLoadFailure = PLUGIN_LOAD_FAILURE.test(negativeOutput);
+    const negativePluginLoadFailure = hasRendererFailure(negativeOutput);
     const negativeRawAsciidoc = RAW_ASCIIDOC.test(`${negativeIndex}\n${negativeAbout}`);
     const negativeMissingRenderedOutput =
       !negativeIndex.includes('Meet hexo-renderer-asciidoc') ||
@@ -182,7 +181,7 @@ const main = () => {
     assert(!indexHtml.includes('[object Promise]'), 'Example home page leaked [object Promise].');
     assert(!aboutHtml.includes('[object Promise]'), 'Example about page leaked [object Promise].');
     assert(
-      !PLUGIN_LOAD_FAILURE.test(`${exampleGenerate.stdout}\n${exampleGenerate.stderr}`),
+      !hasRendererFailure(`${exampleGenerate.stdout}\n${exampleGenerate.stderr}`),
       'Documented example generation reported a renderer plugin-load failure.',
     );
     assert(!RAW_ASCIIDOC.test(indexHtml), 'Example home page contains raw AsciiDoc.');

@@ -38,7 +38,10 @@ defines the build baseline. The current workspace does not publish to stores.
 From the repository root run `mise exec -- uv run --locked -m scripts test-node`
 on a clean commit. [Version and WXT checks](tests/wxt-build.test.mjs) verify
 manifest versions and Firefox declarations. [The export check](tests/export.test.mjs)
-uses a synthetic table without opening a real account. These checks do not
+uses a synthetic table without opening a real account. The
+[archive check](docs/06-acceptance/extension.md#csv-002) runs after
+the build in each disposable checkout. It uses Python's standard ZIP
+reader and the locked Node tools. These checks do not
 qualify a store submission or a live browser session.
 
 ## Build & package

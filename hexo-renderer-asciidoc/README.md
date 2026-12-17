@@ -178,9 +178,10 @@ mise exec -- pnpm --dir hexo-renderer-asciidoc pack
   Build again before a manual pack; the suite cleans up its output.
 - [Semantic models](docs/05-design/semantic-models.md) describe bounded
   properties and counterexamples, not guarantees about every input.
-- Use `pnpm run validate:linked-example` in this package to exercise
-  the separate example workspace, or `pnpm run validate:release-pack`
-  for the local clean-checkout package probe. Neither command publishes.
+- The [delivery check](docs/06-acceptance/renderer.md#hexo-001) runs
+  `pnpm run validate:linked-example` in this package to exercise the
+  separate example workspace. Use `pnpm run validate:release-pack` for
+  the local clean-checkout package probe. Neither command publishes.
 
 The [original project](https://github.com/hcoona/three/tree/bcfb0ca9d6bf7b82bc472216e605daabc3ad721c/src/public/lib/hexo-renderer-asciidoc)
 includes the pre-migration configuration. The current workspace does not

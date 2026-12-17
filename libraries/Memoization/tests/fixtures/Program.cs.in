@@ -1,0 +1,3 @@
+// MEMO-001: exercise the installed package, not a project reference.
+var actual = new System.Func<System.Func<int, int>, System.Func<int, int>>(Memoization.Memoization.Create<int, int>).Method.DeclaringType!.Assembly.GetName().Name;
+if (actual != "Memoization") throw new System.Exception(actual);

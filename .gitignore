@@ -14,6 +14,7 @@ apm_modules/
 /.github/hooks/protect-inputs-originals.json
 /.agents/skills/review-adr/
 /.agents/skills/review-docs/
+/.agents/skills/review-verification/
 /.agents/skills/enterprise-translation-team/
 /.agents/skills/scholarly-pdf-reconstruction/
 /.agents/skills/scholarly-print-assembly/

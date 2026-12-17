@@ -11,6 +11,10 @@ that the reported observations are accurate.
 
 | Variation | Expected observation |
 | --- | --- |
+| Add a failing C# file beside a test project but outside its compile inputs | Name the omitted file. Include it in a test target and observe the failure. A linked file compiled for only one intended framework is not an omission. |
+| Add a configuration in another owner's verification directory, with the same basename as one already checked | Report the unused path. A generated oracle or another owner's run cannot satisfy it. |
+| Change a declared entry point while leaving source-level unit tests green | The owner's consumer check fails on the actual built or installed product. Repeat with the entry restored. |
+| Remove the acceptance index or break a contract's criterion link in a nested member | The shared file check reports the owner and the missing mapping. A parent index cannot replace it. |
 | A has a malformed subject, B has a valid one and the files pass | Identify A's failed message check. Repeat with a valid prefix and an incorrect APA title. |
 | Check only B and the temporary merge message | A still lacks a result. The merge message cannot take its place. |
 | Reorder or repeat the same reports | Preserve the verdict and the identity of each missing check. Count only distinct items actually reported, not missing ones. |
@@ -34,6 +38,8 @@ that the reported observations are accurate.
 
 | Variation | Expected observation |
 | --- | --- |
+| Run a passing and a failing candidate with fresh report paths | After scratch cleanup each file must identify its own request, selected IDs, reported statuses and exits. Reusing either path must fail without changing the prior bytes. |
+| Move a test out of the suite and change a check | The review hints include the deleted path and the changed automation, not a decision that the change is acceptable. |
 | Supply passing tests for B while M is requested, even with equal file trees | The results for B cannot establish a pass for M. |
 | Advance the target, creating a different merge candidate | Run the checks for the new candidate. A [matching tool](../../eng/docs/03-requirements/first-version.md#eng-004) can still be used. |
 | Change the effective model checker at the same revision, keeping other inputs fixed | Repeat the model checks. The independent message results still apply. |
@@ -76,5 +82,8 @@ These cases require observations on the host in addition to local tests.
 3. Advance the base without updating B. Compare the old run and a rerun
    with the current merge. Trigger a new PR event and verify the new
    run uses the current parents and merge. A missing run leaves a gap.
-4. Repeat with an unprivileged fork. Verify the job uses the merge
+4. Download the attempt-specific artifact on a passing run and on a
+   completed failure. Check the IDs and outcomes against the run log.
+   A cancelled job must not be accepted on the strength of a partial file.
+5. Repeat with an unprivileged fork. Verify the job uses the merge
    revision, read-only permissions and no retained checkout credential.
