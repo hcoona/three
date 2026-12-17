@@ -11,18 +11,28 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      MISE_DOTNET_ISOLATED: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
         with:
           version: 2026.11.14
           cache: false
           install_args: --locked
+      - name: Add the locked .NET 10 consumer runtime
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/verification/dotnet-frameworks
+        run: mise -C verification/dotnet-frameworks install --locked dotnet
       - name: Verify the merge
         env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: >-

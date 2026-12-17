@@ -47,13 +47,23 @@ current rules and decisions behind the design.
 From the repository root, review the configuration and run these commands
 with [mise](https://mise.jdx.dev/) installed.
 
+For a fresh installation, use a shared .NET root for both installs (set
+`MISE_DOTNET_ISOLATED=false` before setup). Do not point `DOTNET_ROOT`
+into a version-specific mise installation. The [framework profile](verification/dotnet-frameworks/mise.toml)
+supplies .NET 10 for the xUnit minimum-dependency suite.
+[global.json](global.json) still selects the .NET 11 compiler.
+
 ```sh
 mise trust mise.toml
 mise install --locked apm dotnet hk pkl python shfmt uv
+mise -C verification/dotnet-frameworks trust mise.toml
+mise -C verification/dotnet-frameworks install --locked dotnet
+mise exec -- dotnet --list-runtimes
 mise exec -- uv sync --locked
 mise exec -- hk check --all
 ```
 
+Check for both .NET 10 and 11 in the runtime list.
 In a dedicated clone, install the commit hooks with `mise exec -- hk install --mise`.
 Linked worktrees normally share a hooks directory. Inspect
 `git rev-parse --git-path hooks` and any `core.hooksPath` setting first.

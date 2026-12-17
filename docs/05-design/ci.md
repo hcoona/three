@@ -33,7 +33,7 @@ Keep control flow in Python. Pass the following values as data.
 Start with empty temporary storage outside the checkout. Keep the
 selection separate from the results for [CI-001](../03-requirements/ci.md#ci-001).
 The revision identifies the checked-in inputs. Record the resolved
-tools and [actual CLI build](../../eng/docs/04-contracts/execution.md#building-on-demand)
+tools, selected .NET SDK, installed runtimes and [actual CLI build](../../eng/docs/04-contracts/execution.md#building-on-demand)
 in the same attempt. Identify runtime-specific dependencies by their
 relative paths, since a portable and a platform-specific assembly can
 share a filename.

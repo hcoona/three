@@ -392,6 +392,8 @@ def check(root: Path, base: str, head: str, candidate: str, attempt: str) -> int
             subprocess.run(
                 ["mise", "ls", "--project", "--no-truncate"], cwd=root, check=True
             )
+            subprocess.run(["dotnet", "--version"], cwd=root, check=True)
+            subprocess.run(["dotnet", "--list-runtimes"], cwd=root, check=True)
         with verdict.checking("files"):
             verdict.exit(
                 "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
