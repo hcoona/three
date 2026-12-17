@@ -46,6 +46,10 @@ share a filename.
 | Native: Node.js | For a root pnpm workspace or conventional Node test files, [check the exact committed tree](../../scripts/node.py) in a fresh clone. Include the locked install, selected member commands and any discovered Vitest cases. |
 | Native: .NET | [Build the test projects](../../tests/README.md#native-net-suites) in separate temporary directories. Get target frameworks at locked restore. For each framework build the inner project, inspect its MSBuild test flags and run the selected `TargetPath` with a separate report. |
 
+Keep the Node version in each result. Select and verify the project's
+runtimes before the member commands, not just the first one on PATH.
+One missing runtime must not suppress checking the rest.
+
 The two native ecosystems contribute to the same native check in
 [the model](../../specs/CIEvidence.tla). In a pnpm workspace use
 `pnpm -r list --depth -1 --json` for membership, not the subset that

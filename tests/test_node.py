@@ -19,7 +19,7 @@ def test_workspace_required_for_unselected_tests(git_worktree: Path) -> None:
     (suite / "order.test.ts").touch()
     assert node.required(root)
     with pytest.raises(ValueError, match="pnpm-workspace"):
-        node.verify(root, root.parent, ci.Verdict())
+        node.verify(root, root.parent, ci.Verdict(), "26.0.0", {})
 
 
 def test_missing_and_corrupt_node_evidence(tmp_path: Path) -> None:
@@ -31,6 +31,23 @@ def test_missing_and_corrupt_node_evidence(tmp_path: Path) -> None:
         node.read_json(report)
     with pytest.raises(ValueError, match="pnpm list"):
         node.decode(b"not json", "pnpm list")
+
+
+def test_mise_node_targets(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def inventory(versions: list[str]) -> bytes:
+        return json.dumps([{"version": v} for v in versions]).encode()
+
+    matrix = ["22.22.2", "24.22.1", "26.15.0"]
+    for values in ([], ["26"], ["26.15.0", "26.15.0"], matrix):
+        data = inventory(values)
+        monkeypatch.setattr(
+            subprocess, "check_output", lambda *_, data=data, **kw: data
+        )
+        if values == matrix:
+            assert node.versions(tmp_path) == matrix
+        else:
+            with pytest.raises(ValueError):
+                node.versions(tmp_path)
 
 
 def test_node_members(tmp_path: Path) -> None:
@@ -133,10 +150,10 @@ def test_unlisted_file_survives_duplicate_pass(
     monkeypatch.setattr(subprocess, "run", fake)
     monkeypatch.setattr(subprocess, "check_output", output)
     verdict = ci.Verdict()
-    node.verify(root, tmp_path / "reports", verdict)
+    node.verify(root, tmp_path / "reports", verdict, "26.0.0", {})
     assert ["pnpm", "install", "--frozen-lockfile"] in calls
-    assert verdict.failures == {"node reader typecheck"}
-    assert verdict.gaps == {"node selection reader/tests/excluded.test.ts"}
+    assert verdict.failures == {"node 26.0.0 reader typecheck"}
+    assert verdict.gaps == {"node 26.0.0 selection reader/tests/excluded.test.ts"}
 
 
 def test_node_checks_keep_the_selected_revision(
@@ -157,15 +174,24 @@ def test_node_checks_keep_the_selected_revision(
     )
     revision = ci.git(root, "rev-parse", "HEAD")
 
-    def mutate(checkout: Path, work: Path, verdict: ci.Verdict) -> None:
+    attempts = []
+
+    def mutate(checkout: Path, work: Path, verdict: ci.Verdict, version, env) -> None:
+        assert env["VERSION"] == version
+        attempts.append(version)
         assert not checkout.samefile(root)
         assert ci.git(checkout, "rev-parse", "HEAD") == revision
-        (checkout / "input").write_text("changed by a pack hook")
+        assert (checkout / "input").read_text() == "committed"
+        if version == "22.0.0":
+            (checkout / "input").write_text("changed by a pack hook")
 
+    monkeypatch.setattr(node, "versions", lambda _: ["22.0.0", "26.0.0"])
+    monkeypatch.setattr(node, "environment", lambda _, v: {"VERSION": v})
     monkeypatch.setattr(node, "verify", mutate)
     verdict = ci.Verdict()
     ci.node_suites(root, tmp_path / "work", verdict)
-    assert verdict.gaps == {"node selection"}
+    assert attempts == ["22.0.0", "26.0.0"]
+    assert verdict.gaps == {"node 22.0.0"}
     assert (root / "input").read_text() == "committed"
 
 

@@ -50,6 +50,41 @@ def test_files(root: Path) -> set[Path]:
     }
 
 
+def versions(root: Path) -> list[str]:
+    """All Node versions selected by the project must be available."""
+    data = subprocess.check_output(
+        ["mise", "ls", "--project", "--json", "node"], cwd=root
+    )
+    items = decode(data, "mise ls node")
+    if not isinstance(items, list) or not items:
+        raise ValueError("Declare Node runtimes in mise.toml and lock them.")
+    selected = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("version"), str):
+            raise ValueError("Invalid Node runtime inventory.")
+        version = item["version"]
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or version in selected:
+            raise ValueError(f"Missing or duplicate Node version: {version}")
+        selected.append(version)
+    return selected
+
+
+def environment(root: Path, version: str) -> dict[str, str]:
+    binary = subprocess.check_output(
+        ["mise", "which", f"--tool=node@{version}", "node"], cwd=root, text=True
+    ).strip()
+    if not Path(binary).is_file():
+        raise ValueError(f"Missing Node {version}.")
+    path = os.pathsep.join([str(Path(binary).parent), os.environ["PATH"]])
+    env = {**os.environ, "CI": "true", "PATH": path}
+    actual = subprocess.check_output(
+        ["node", "--version"], cwd=root, env=env, text=True
+    ).strip()
+    if actual != f"v{version}":
+        raise ValueError(f"Expected Node {version}, got {actual}.")
+    return env
+
+
 def required(root: Path) -> bool:
     return (root / "pnpm-workspace.yaml").exists() or bool(test_files(root))
 
@@ -129,19 +164,23 @@ def compare(
     return selected
 
 
-def verify(root: Path, work: Path, verdict: Verdict) -> None:
+def verify(
+    root: Path, work: Path, verdict: Verdict, version: str, env: dict[str, str]
+) -> None:
     """Run only inside a disposable checkout."""
     if not (root / "pnpm-workspace.yaml").is_file():
         raise ValueError("Node tests require pnpm-workspace.yaml.")
     missing = test_files(root)
     for command in (["node", "--version"], ["pnpm", "--version"]):
-        subprocess.run(command, cwd=root, check=True)
-    subprocess.run(["pnpm", "install", "--frozen-lockfile"], cwd=root, check=True)
+        subprocess.run(command, cwd=root, env=env, check=True)
+    subprocess.run(
+        ["pnpm", "install", "--frozen-lockfile"], cwd=root, env=env, check=True
+    )
     projects = subprocess.check_output(
-        ["pnpm", "-r", "list", "--depth", "-1", "--json"], cwd=root
+        ["pnpm", "-r", "list", "--depth", "-1", "--json"], cwd=root, env=env
     )
     for index, owner in enumerate(members(root, decode(projects, "pnpm list"))):
-        name = f"node {owner.relative_to(root).as_posix()}"
+        name = f"node {version} {owner.relative_to(root).as_posix()}"
         with verdict.checking(name):
             manifest = read_json(owner / "package.json")
             if not isinstance(manifest, dict) or not isinstance(
@@ -157,20 +196,23 @@ def verify(root: Path, work: Path, verdict: Verdict) -> None:
                         if scripts[step] != "vitest run":
                             raise ValueError("Expected test script: vitest run")
                         missing.difference_update(
-                            vitest(owner, work / str(index), verdict, label)
+                            vitest(owner, work / str(index), verdict, label, env)
                         )
                     else:
-                        run = subprocess.run(["pnpm", "run", step], cwd=owner)
+                        run = subprocess.run(["pnpm", "run", step], cwd=owner, env=env)
                         verdict.exit(label, run.returncode)
     for path in missing:
-        verdict.gaps.add(f"node selection {path.relative_to(root).as_posix()}")
+        verdict.gaps.add(
+            f"node {version} selection {path.relative_to(root).as_posix()}"
+        )
 
 
-def vitest(owner: Path, work: Path, verdict: Verdict, label: str) -> set[Path]:
+def vitest(
+    owner: Path, work: Path, verdict: Verdict, label: str, env: dict[str, str]
+) -> set[Path]:
     work.mkdir(parents=True)
     selection = work / "cases.json"
     report = work / "results.json"
-    env = {**os.environ, "CI": "true"}
     # Static parsing misses tests registered by helpers, including doctests.
     subprocess.run(
         [

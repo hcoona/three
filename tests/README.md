@@ -53,7 +53,11 @@ actual packages, including example consumers, in the owner catalog.
 
 From a **clean, trusted checkout** use
 `mise exec -- uv run --locked -m scripts test-node`. This checks committed
-HEAD in a fresh clone, not uncommitted edits. It runs a frozen install and
+HEAD, not uncommitted edits. For each project-selected Node version
+listed by `mise ls --project --json node`, use a fresh clone, verify
+`node --version`, and keep independent results. Declare multiple Node
+lines with a mise array and lock and install each before running checks.
+Each checkout runs a frozen install and
 each pnpm member's declared `lint`, `typecheck`, `test` and `build` scripts.
 Installation and builds may execute native package hooks. Use the package's
 own commands for edits before committing. Keep lifecycle code in the

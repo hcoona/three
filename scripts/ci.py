@@ -424,21 +424,25 @@ def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
     with verdict.checking("node selection"):
         revision = git(root, "rev-parse", "HEAD").decode().strip()
         check_checkout(root, revision)
-        checkout = work / "checkout"
-        git(
-            root,
-            "clone",
-            "-q",
-            "--no-local",
-            "--no-checkout",
-            "--single-branch",
-            ".",
-            str(checkout),
-        )
-        git(checkout, "checkout", "-q", "--detach", revision)
-        check_checkout(checkout, revision)
-        node.verify(checkout, work / "reports", verdict)
-        check_checkout(checkout, revision)
+        for index, version in enumerate(node.versions(root)):
+            with verdict.checking(f"node {version}"):
+                env = node.environment(root, version)
+                directory = work / str(index)
+                checkout = directory / "checkout"
+                git(
+                    root,
+                    "clone",
+                    "-q",
+                    "--no-local",
+                    "--no-checkout",
+                    "--single-branch",
+                    ".",
+                    str(checkout),
+                )
+                git(checkout, "checkout", "-q", "--detach", revision)
+                check_checkout(checkout, revision)
+                node.verify(checkout, directory / "reports", verdict, version, env)
+                check_checkout(checkout, revision)
         check_checkout(root, revision)
 
 
