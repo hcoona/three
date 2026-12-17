@@ -173,8 +173,9 @@ attending administrator. The owner must confirm readiness before elevation.
    or any trust override. No other local manifest operation may run during the
    window. Bound the window to five minutes from the enable attempt; reserve
    time for restoration. End the install attempt by three minutes from the
-   enable attempt or earlier on interruption. Cancel only owned work, verify termination within 15 seconds,
-   and do not alter an installation whose ownership is uncertain.
+   enable attempt or earlier on interruption. Cancel only owned work, verify
+   termination within 15 seconds, and do not alter an installation whose
+   ownership is uncertain.
 4. On return, timeout, interruption, or failure, immediately run
    `winget settings --disable LocalManifestFiles` under the administrator,
    independently of whether the install succeeded. Use a bounded `finally`
@@ -182,10 +183,15 @@ attending administrator. The owner must confirm readiness before elevation.
    administrator must check and restore the setting directly, including after
    any host interruption. Use at most 15 seconds per settings operation and
    stop all qualification if restoration or readback cannot be confirmed.
-   Do not re-enable. Verify both contexts read `LocalManifestFiles=false` and
-   the remaining administrator settings match the original snapshot. Never
-   repair an unrelated change. Report any uncertain restoration to the owner
-   immediately; do not proceed to a launch or submission.
+   Do not re-enable. In both normal and fallback cleanup, confirm the owned
+   enable operation and its writers have exited before accepting final readback.
+   A timeout or controller exit alone is not proof. If an outstanding enable
+   could finish after an initial disable, treat that readback as provisional:
+   after confirming writer exit, immediately disable again and repeat both
+   readbacks. Require `LocalManifestFiles=false` in both contexts and the other
+   administrator settings unchanged. Never repair an unrelated change. If
+   writer termination or restoration is uncertain, report unconfirmed
+   restoration to the owner immediately; do not proceed to launch or submission.
 5. Only after verified restoration, follow the installed-byte, silent-only and
    package-specific removal checks above. Bind the installed caller and
    validator to this release and its remaining ledger, not the zero-start
