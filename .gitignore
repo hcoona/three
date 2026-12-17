@@ -12,6 +12,14 @@ apm_modules/
 /.github/hooks/protect-inputs-originals.json
 /.agents/skills/review-adr/
 /.agents/skills/review-docs/
+/.agents/skills/enterprise-translation-team/
+/.github/agents/translation-linguist.agent.md
+/.github/agents/translation-negative-reviewer.agent.md
+/.github/agents/translation-positive-reviewer.agent.md
+/.github/agents/translation-qa-engineer.agent.md
+/.github/agents/translation-reviser.agent.md
+/.github/agents/translation-terminologist.agent.md
+/.github/agents/translation-workflow-lead.agent.md
 /eng/src/bin/
 /eng/src/obj/
 /eng/tests/*/bin/

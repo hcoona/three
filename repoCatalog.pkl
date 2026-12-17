@@ -25,6 +25,10 @@ components {
         primaryProject = "pyproject.toml"
         contracts { ["app"] = "private" }
     }
+    ["enterprise-translation-team"] {
+        primaryProject = "src/enterprise-translation-team/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
     ["eng"] {
         primaryProject = "src/eng.csproj"
         additionalProjects { "tests/Eng.Tests/Eng.Tests.csproj" }

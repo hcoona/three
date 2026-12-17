@@ -1,0 +1,38 @@
+# Retain the skill's lint rules for its shipped commands.
+target-version = "py312"
+line-length = 80
+
+[lint]
+select = [
+  "A", "ANN", "ARG", "B", "BLE", "C4", "C90", "COM", "D", "DTZ", "E",
+  "EM", "ERA", "EXE", "F", "FA", "FBT", "G", "I", "ICN", "ISC", "N",
+  "PGH", "PIE", "PL", "PT", "PTH", "PYI", "Q", "RET", "RUF", "S", "SIM", "SLF",
+  "T10", "T20", "TCH", "TRY", "UP", "W", "YTT",
+]
+ignore = ["COM812"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/scripts/**/*.py" = [
+  "S603", # Scripts are subprocess wrappers by design.
+  "S607", # They invoke tools by name that must be on PATH.
+  "T201", # Allow print statements in scripts for simplicity.
+]
+"*/skills/*/scripts/*.py" = [
+  "C901",    # Schema validators intentionally keep checks together.
+  "D103",    # Small command helpers are named descriptively.
+  "E501",    # Contract strings and namespaced agent IDs are not wrapped.
+  "EM101",   # CLI validators report direct, user-facing failure messages.
+  "EM102",   # CLI validators include failed values in their messages.
+  "FBT001",  # Internal eval orchestration uses a boolean review-gate switch.
+  "PLR0912", # Schema validators branch across independent contract fields.
+  "PLR0913", # Eval orchestration passes the complete run configuration.
+  "PLR0915", # Schema validators keep related contract checks together.
+  "PLR0917", # Eval orchestration passes the complete run configuration.
+  "PLR2004", # Numeric values encode documented package contract limits.
+  "TRY003",  # Direct validation errors preserve precise failure context.
+  "TRY004",  # Contract violations are uniformly surfaced as validation errors.
+  "TRY301",  # CLI boundaries convert validation failures to exit status.
+]

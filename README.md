@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [PNGCS](libraries/Hjg.Pngcs/README.md) — public .NET PNG library.
 - [WebHDFS file provider](libraries/WebHdfs.Extensions.FileProviders/README.md) — public .NET library.
 - [xUnit logging](libraries/XunitLogging/README.md) — companion .NET packages for xUnit v2 and v3.
