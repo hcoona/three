@@ -61,6 +61,11 @@ components {
         }
         contracts { ["lib"] = "public" }
     }
+    ["libraries/WebHdfs.Extensions.FileProviders"] {
+        primaryProject = "src/WebHdfs.Extensions.FileProviders.csproj"
+        additionalProjects { "tests/WebHdfs.Extensions.FileProviders.UnitTest/WebHdfs.Extensions.FileProviders.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

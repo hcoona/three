@@ -13,6 +13,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
+- [WebHDFS file provider](libraries/WebHdfs.Extensions.FileProviders/README.md) — public .NET library.
 - [xUnit logging](libraries/XunitLogging/README.md) — companion .NET packages for xUnit v2 and v3.
 - [Hcoona.Nanopass](libraries/Nanopass/README.md) — public .NET compiler framework.
 - [Memoization.Net](libraries/Memoization/README.md) — public .NET library.

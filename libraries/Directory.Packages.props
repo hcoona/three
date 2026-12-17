@@ -8,6 +8,7 @@
   <ItemGroup Condition="'$(_InTests)' != 'true'">
     <PackageVersion Include="Microsoft.Bcl.TimeProvider" Version="[8.0.0,)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Abstractions" Version="[2.1.0,)" />
+    <PackageVersion Include="Microsoft.Extensions.FileProviders.Abstractions" Version="[2.1.0,)" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="[10.0.14,)" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="[2.1.0,)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="[2.1.0,)" />
@@ -15,6 +16,7 @@
     <PackageVersion Include="System.Memory" Version="[4.6.3,)" />
     <PackageVersion Include="System.Net.Http" Version="[4.3.4,)" />
     <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="[6.1.2,)" />
+    <PackageVersion Include="System.Text.Json" Version="[10.0.16,)" />
     <PackageVersion Include="System.Text.RegularExpressions" Version="[4.3.1,)" />
     <PackageVersion Include="System.ValueTuple" Version="[4.4.0,)" />
     <PackageVersion Include="xunit.abstractions" Version="[2.0.1,)" />
@@ -24,6 +26,9 @@
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <PackageVersion Include="CsCheck" Version="5.0.2" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Ini" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
