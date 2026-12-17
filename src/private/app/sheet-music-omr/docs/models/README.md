@@ -1,5 +1,9 @@
 # OMR: paper, readings and editable meaning
 
+For how these guarantees inform the choice between re-reading, changing
+training data and helping a pianist check an existing draft, see the
+[recognition design](../recognition-design.md).
+
 ## Layer 0: what can a reading establish about the paper?
 
 [ScoreKnowledge](ScoreKnowledge.tla) relates three **values**, not three

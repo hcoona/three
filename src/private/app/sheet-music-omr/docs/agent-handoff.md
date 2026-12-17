@@ -45,6 +45,14 @@ for architecture, abstraction, security/recovery, or test-strategy decisions:
 | W8 CUDA flywheel, salvage, implicit tuplets, or `W8-pilot-final`     | [OMR-REQ-033](requirements.md#omr-req-033-w8-cuda-flywheel-silver-gating-grpo-and-single-test-pass), [W8 GPU protocol](training-protocol.md#w8-cuda-flywheel-learning-curve-silver-gating-and-grpo-protocol); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/training/decoding.py`, `src/sheet_music_omr/training/slice_b_worker.py`, `src/sheet_music_omr/training/w8_ledgers.py`, `src/sheet_music_omr/training/w8_worker.py`, `src/sheet_music_omr/training/w8_runner.py`, `tests/test_w8_flywheel_grpo.py`                                              |
 | Project records or navigation only                                   | [Project portal](../README.md), [record policy](../../../../../docs/governance/record-system.md), [record bindings](../../../../../docs/governance/record-families.yaml), [record-system review](../../../../../.github/skills/record-system-review/SKILL.md)                                                                                                                                                                                                                                                                                                       |
 
+Before expanding a diagnostic or planning a recognition comparison, use the
+[experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
+Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
+[W9 protocol](training-protocol.md#w9-recognition-and-model-evaluation-protocol)
+and, for paired data, the [W9c qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
+and [comparison](training-protocol.md#w9c-matched-data-comparisons) together.
+The historical handoff below does not authorize another run.
+
 Run local package checks from the repository root (always include `--group dev`
 when invoking `sheet_music_omr.harness preflight` or `pilot`, which execute
 `pytest` via `sys.executable`):

@@ -434,6 +434,11 @@ selection and training pilot in
 [Issue #1499](https://github.com/hcoona/three/issues/1499) and W8
 [Issue #1500](https://github.com/hcoona/three/issues/1500)).
 
+For a new recognition experiment, start with the
+[correction-centered design](docs/recognition-design.md). It separates
+making a draft from checking one, traces failures back to the printed page
+and asks which observable change would justify more work.
+
 Text Score 2 is derived from the owner's as-printed text convention but is
 specified anew, with a versioned normative grammar. It is the pilot baseline
 representation. It is not a finding that it outperforms ABC, MusicXML or
@@ -473,6 +478,14 @@ against the tool that produced it. The requirements need their own carrier
 because the Delivery Wave authorizes work only for a bounded time and is
 deleted when accepted, and Issues carry progress rather than durable
 obligations.
+
+Project authors and the owner maintain the
+[recognition design](docs/recognition-design.md) for implementers and
+reviewers choosing between data, decoding and review interventions. The
+format defines readings and the protocols define measurements; neither
+explains when a better intermediate count can leave the pianist worse off.
+Keep those cross-cutting trade-offs with the design as the alternatives
+evolve, not in a new acceptance rule or a chronological work log.
 
 The same implementers and reviewers consume the format as the single
 definition of a valid document. Without it the validator, the converters and any
