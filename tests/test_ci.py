@@ -1,6 +1,7 @@
 """Exercise CI-001 to CI-003 on local merges and native runner observations."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -306,9 +307,7 @@ def test_coverage(
     assert verdict.finish() == int(bool(failures or gaps))
 
 
-def test_one_eng_build_serves_both_workers(
-    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_one_eng_build_serves_both_workers(git_worktree: Path, tmp_path: Path) -> None:
     """ENG-004 / CI-002: one attempt, two real pytest processes."""
     root = git_worktree
     copy_working_files(
@@ -366,14 +365,18 @@ def test_independent():
     Path("independent").touch()
 """
     )
+    # Only the child gets stale destinations. The parent still needs its
+    # own report path for the call phase, before fixture teardown.
     stale = tmp_path / "other-job"
+    env = os.environ.copy()
     for name in ("CI_TLC_REPORT", "CI_ENG_LOG", "CI_PYTEST_REPORT"):
-        monkeypatch.setenv(name, str(stale))
+        env[name] = str(stale)
 
     def run(code: int, reason: str = "") -> list[str]:
         result = subprocess.run(
             [sys.executable, "-m", "scripts", "test-python"],
             cwd=root,
+            env=env,
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
