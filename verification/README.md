@@ -11,9 +11,10 @@ mise install --locked python uv java github:tlaplus/tlaplus
 mise exec -- uv run --locked pytest -m tlc
 ```
 
-The [shared TLC tests](../tests/test_ownership.py) and the [owner-local guidance oracle](../eng/verification/README.md#guidance-oracle) record the expected state count or
-violation for each configuration. Ordinary runs must exhaust the state
-space. Faulty variants must violate the specified invariant, action
+The [shared TLC tests](../tests/test_ownership.py), [joint reload suite](../tests/test_reload.py)
+and [owner-local guidance oracle](../eng/verification/README.md#guidance-oracle)
+record the expected state count or violation for each configuration.
+Ordinary runs must exhaust the state space. Faulty variants must violate the specified invariant, action
 property or temporal property. The [command protocol](../eng/verification/README.md#command-protocol)
 checks both the result and eventual completion.
 
@@ -29,6 +30,14 @@ The pytest runner gives each JVM its own temporary directory. In
 standard modules such as `Sequences.tla` can be [deleted by another process](https://github.com/tlaplus/tlaplus/issues/378)
 even with a separate state directory. For parallel manual runs, set
 `-Djava.io.tmpdir` to a different existing directory for each JVM.
+
+## Configuration reload
+
+[RELOAD-001](../docs/06-acceptance/reload.md#reload-001) checks a shared
+service view against two [component models](../docs/05-design/reload.md#refinement).
+The suite runs the system, the composed protocol, two order faults and
+a bounded replay against packaged implementations. Run the full suite
+for those cases; local contracts alone cannot identify both faults.
 
 ## CI evidence
 

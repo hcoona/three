@@ -34,3 +34,4 @@
 - repository: [INPUT-003](06-acceptance/original-inputs.md#input-003) — manual: independent review and any necessary maintainer confirmation
 - repository: [INPUT-004](06-acceptance/original-inputs.md#input-004) — manual: confirm the live revision pair before relying on a review
 - repository: [INPUT-005](06-acceptance/original-inputs.md#input-005) — [test_preserve_selection_and_reject_overwrite](../tests/test_protect_inputs.py)
+- repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

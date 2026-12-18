@@ -1,0 +1,209 @@
+// RELOAD-001. A real monitor and real packages. Only the file server and
+// the consumer's two-value configuration are fixtures. No network access.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+using WebHdfs.Extensions.FileProviders;
+
+foreach (var plan in JsonSerializer.Deserialize<string[][]>(Console.In.ReadToEnd())!)
+{
+    using var file = new WatchedFile(plan[2], plan[3]);
+    var events = await file.Observe(plan[0], plan[1]);
+    Console.WriteLine(JsonSerializer.Serialize(new { plan, events }));
+}
+
+// Only this fixed, local graph reaches the legacy options serializer.
+[Serializable]
+sealed record Setting(string Value);
+
+// The consumer has no access to the writer's schedule or expected values.
+sealed class FileOptions(WebHdfsFileProvider provider) :
+    IOptionsChangeTokenSource<Setting>, IOptionsFactory<Setting>
+{
+    private static readonly AsyncLocal<string?> operation = new();
+    public static string Request => operation.Value ?? "poll";
+
+    // Tag ordinary requests by their public call site. A timer poll has
+    // no tag. Never examine the token's private fields or force a poll.
+    private static T During<T>(string label, Func<T> action)
+    {
+        var previous = operation.Value;
+        operation.Value = label;
+        try { return action(); }
+        finally { operation.Value = previous; }
+    }
+
+    public string Name => Options.DefaultName;
+
+    public IChangeToken GetChangeToken() => During("arm", () => provider.Watch("a"));
+
+    public Setting Create(string name)
+    {
+        var info = During("lookup", () => provider.GetFileInfo("a"));
+        using var stream = During("open", info.CreateReadStream);
+        using var body = new MemoryStream();
+        stream.CopyTo(body);
+        var payload = body.ToArray();
+        return new Setting(payload[^1] switch
+        {
+            8 or 5 => "A",
+            9 => "B",
+            _ => throw new InvalidDataException(),
+        });
+    }
+}
+
+sealed class WatchedFile(string cut, string outage) : HttpMessageHandler
+{
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+    private readonly List<string> events = [];
+    private readonly HashSet<string> faults = [];
+    private readonly TaskCompletionSource captured =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource resume =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<string[]> fence =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private byte[] bytes = [7, 8];
+    private int fileId = 3;
+    private int nextId = 5;
+    private int modified = 30;
+    private int revision;
+    private int polls;
+
+    public async Task<string[]> Observe(string first, string second)
+    {
+        using var mount = new WebHdfsFileProvider(
+            new Uri("https://namenode.test"), "/app", TimeSpan.FromMilliseconds(10),
+            this, disposeHandler: false);
+        var source = new FileOptions(mount);
+        using var monitor = new OptionsMonitor<Setting>(
+            source, [source], new OptionsCache<Setting>());
+        using var raw = monitor.OnChange((value, _) => Record("sample:" + value.Value));
+        using var subscription = monitor.OnChangeDedup(value => Record("notify:" + value.Value));
+        if (monitor.CurrentValue.Value != "A") throw new InvalidDataException();
+
+        try
+        {
+            lock (events)
+            {
+                Publish(first);
+                if (cut == "before") Publish(second);
+            }
+
+            if (cut != "before")
+            {
+                // The timer thread holds a response, not the file lock.
+                var reached = await Task.WhenAny(captured.Task, fence.Task).WaitAsync(Limit);
+                // A missed signal can make the requested cut unreachable.
+                // Return the short trace so the caller sees the first difference.
+                if (reached == fence.Task) return await fence.Task;
+                lock (events) Publish(second);
+                resume.SetResult();
+            }
+            return await fence.Task.WaitAsync(Limit);
+        }
+        catch (TimeoutException error)
+        {
+            lock (events)
+                throw new TimeoutException(
+                    $"{first},{second},{cut},{outage}: {string.Join(", ", events)}", error);
+        }
+        finally
+        {
+            resume.TrySetResult();
+        }
+    }
+
+    private void Record(string entry)
+    {
+        lock (events) events.Add(entry);
+    }
+
+    private void Publish(string value)
+    {
+        if (value == "A")
+        {
+            bytes = [.. bytes, 5];
+            modified += 10;
+        }
+        else
+        {
+            fileId = nextId++;
+            bytes = Enumerable.Repeat((byte)9, bytes.Length).ToArray();
+        }
+        revision++;
+        events.Add("write:" + value);
+    }
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellation)
+    {
+        string kind = FileOptions.Request;
+        string op = kind == "open" ? "OPEN" : "GETFILESTATUS";
+        if (request.Method != HttpMethod.Get ||
+            request.RequestUri?.PathAndQuery != $"/webhdfs/v1/app/a?op={op}")
+        {
+            Record("unexpected:" + request.RequestUri);
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
+        }
+
+        HttpResponseMessage reply;
+        bool pause;
+        lock (events)
+        {
+            // Start after registration. The next request after two good
+            // polls fences their synchronous deliveries; it isn't a third sample.
+            if (kind == "poll" && polls == 2)
+            {
+                fence.TrySetResult(events.ToArray());
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
+            if (revision != 0)
+            {
+                if ((kind == "poll" || kind == "arm") &&
+                    (outage == kind || outage == "both") && faults.Add(kind))
+                {
+                    events.Add(kind + ":error");
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                }
+                if (kind == "poll") polls++;
+                events.Add($"{kind}:{revision}");
+            }
+
+            // Capture immutable bytes or metadata before releasing the writer.
+            reply = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = kind == "open"
+                    ? new ByteArrayContent(bytes)
+                    : new StringContent(JsonSerializer.Serialize(new
+                    {
+                        FileStatus = new
+                        {
+                            type = "FILE", pathSuffix = "", fileId,
+                            length = bytes.Length, modificationTime = modified,
+                        },
+                    }), Encoding.UTF8, "application/json"),
+            };
+            pause = revision == 1 && kind == cut;
+        }
+
+        if (pause)
+        {
+            captured.SetResult();
+            await resume.Task.WaitAsync(Limit, cancellation);
+        }
+        return reply;
+    }
+}

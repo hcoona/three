@@ -256,6 +256,18 @@ def test_model_inventory() -> None:
     selected = [(scope, config) for scope, _, config, _ in cases]
     # ENG-001 consumes its own fresh TLC rows in test_eng_cli.py, not here.
     selected.append(("eng", "GuidanceOracle"))
+    # RELOAD-001 imports the two participants explicitly in test_reload.py.
+    selected.extend(
+        (".", name)
+        for name in (
+            "ConfigReload",
+            "ReloadProtocol",
+            "LocalReload",
+            "StaleOpen",
+            "LateWatch",
+            "ReloadOracle",
+        )
+    )
     assert len(selected) == len(set(selected))
     assert set(selected) == {
         (scope, path.stem)

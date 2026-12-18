@@ -4,6 +4,6 @@
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="PACKAGE_ID" Version="[PACKAGE_VERSION]" />
+    PACKAGE_REFERENCES
   </ItemGroup>
 </Project>

@@ -8,6 +8,7 @@ Omit `tests/` to include the component suites listed in
 | --- | --- |
 | Repository commands and CI reporting | [Hook commands](test_scripts.py) and [CI evidence](test_ci.py) |
 | Original input protection | [Hook decisions](test_protect_inputs.py) and [APM installation](test_apm.py) |
+| Live file to options subscriber | [Joint models and two-package client](test_reload.py) for [RELOAD-001](../docs/06-acceptance/reload.md#reload-001) |
 | Project registration and test isolation | [Catalog schema](test_catalog.py) and [component layout](test_component_layout.py) |
 | Finite models and expected counterexamples | [TLC runner](tlc.py) and [cases](test_ownership.py) for both [repository](../verification/README.md) and [eng](../eng/verification/README.md) configurations |
 
