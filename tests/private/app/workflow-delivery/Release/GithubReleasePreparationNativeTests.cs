@@ -344,7 +344,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                     release: GithubReleasePreparationScope.Variant(unit, rid))
                     .ReadEndpointAsync(token);
                 Assert.IsTrue(evaluated.Nodes.Any(node => node.Project == entry &&
-                    node.Native.Dimension.RuntimeIdentifier == ""));
+                    node.Native.Dimension.RuntimeIdentifier == rid));
             }
             var subject = new ReleaseSubject(revision, "refs/heads/development", unit.Id,
                 unit.Declaration, "buddy", GithubReleaseUnit.BuddyDestination, true);
@@ -387,7 +387,10 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
                 using var gzip = new GZipStream(tar, CompressionMode.Decompress);
                 TarFile.ExtractToDirectory(gzip, extracted, overwriteFiles: false);
                 WslPortableBundle.RequireInstalledLayout(extracted);
-                File.SetUnixFileMode(Path.Combine(extracted, WslPortableBundle.Executables[0]),
+                string plugin = Path.Combine(extracted,
+                    "libexec/nuget/nuget-plugin-dev-credential-bridge");
+                Assert.IsTrue(File.Exists(plugin));
+                File.SetUnixFileMode(plugin,
                     UnixFileMode.UserRead);
                 Assert.ThrowsExactly<InvalidDataException>(() =>
                     WslPortableBundle.RequireInstalledLayout(extracted));
@@ -400,7 +403,7 @@ public sealed class GithubReleasePreparationNativeTests(TestContext context)
             foreach (string required in new[]
             {
                 "bin/dev-credential-bridge.exe", "bin/git-credential-devcred-bridge.exe",
-                "libexec/nuget/CredentialProvider.DevCredentialBridge.dll",
+                "libexec/nuget/nuget-plugin-dev-credential-bridge.exe",
                 "libexec/keyring/keyring.exe", "share/python/dev_credential_bridge_keyring.py",
                 "README.md", "share/licenses/COPYING",
             })

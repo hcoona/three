@@ -56,14 +56,16 @@ internal static class GithubReleasePreparationScope
 
     internal static DotNetReleaseVariant Variant(GithubReleaseUnit unit, string rid)
     {
-        bool windowsBundle = unit.Bundle is not null && rid == "win-x64";
-        // The WSL producer uses the Linux SDK's default apphost with a RID-less locked graph.
-        string graphRuntime = unit.Bundle is not null && rid == "linux-x64" ? "" : rid;
-        return new(graphRuntime, unit.Portable is null ? null : unit.ProductDirectory,
-            UseExplicitRuntime: windowsBundle ||
+        // The basis may predate Native AOT and have no linux-x64 lock target.
+        if (unit.Bundle?.Consumer == "dev-credential-bridge-v1" && rid == "linux-x64")
+            return new("", null, RestoreConfigFile: "nuget.config");
+
+        bool bundle = unit.Bundle is not null;
+        return new(rid, unit.Portable is null ? null : unit.ProductDirectory,
+            UseExplicitRuntime: bundle ||
                 unit.Build.Definition == GithubReleaseUnit.BuildDefinition,
             RestoreConfigFile: unit.WindowsZip is null && unit.Bundle is null
-                ? null : "nuget.config", SelfContained: windowsBundle);
+                ? null : "nuget.config", SelfContained: bundle);
     }
 
     internal static GithubReleaseUnit[] Units(DotNetRevisionInputs inputs)

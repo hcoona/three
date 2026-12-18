@@ -2,10 +2,8 @@
 
 Use this Buddy bundle inside a trusted WSL 2 x64 distribution on Windows
 11 x64. Enable Windows interop and use the default drive mounts under
-`/mnt`. Install the [.NET 11 x64 runtime](https://dotnet.microsoft.com/download/dotnet/11.0)
-in the Linux distribution and make it discoverable by Linux .NET apphosts.
-For NuGet operations install the .NET 11 Linux x64 SDK. From WSL, run
-`dotnet --list-runtimes` and look for `Microsoft.NETCore.App 11.0.x`.
+`/mnt`. All four adapters are Native AOT executables; no separate .NET
+runtime is required. For NuGet operations install the Linux x64 .NET 11 SDK.
 
 Separately install the compatible Windows x64 Entra CLI on the Windows host
 and configure the appropriate Windows Client Profile. Follow the source
@@ -46,9 +44,12 @@ Use the exact account, tenant and source required by each binding.
 
 - **Git** selects the `devcred-bridge` helper using the installed `bin`
   directory on PATH. Enable `credential.useHttpPath` for the Azure Repos URL.
-- **NuGet** sets `NUGET_NETCORE_PLUGIN_PATHS` to
-  `$bundle/libexec/nuget/CredentialProvider.DevCredentialBridge.dll`.
-  Use a fresh restore for each selected account.
+- **NuGet** uses a native plugin. In a fresh shell, remove the previous
+  managed DLL setting with `unset NUGET_NETCORE_PLUGIN_PATHS`; it takes
+  precedence over the new setting. Run
+  `export NUGET_PLUGIN_PATHS="$bundle/libexec/nuget/nuget-plugin-dev-credential-bridge"`.
+  Preserve its name and execute permission. Include other required trusted
+  plugins using colon-separated paths. Use a fresh restore for each account.
 - **pip and uv** use subprocess keyring with `$bundle/libexec/keyring` on
   PATH for the invocation and the configured Python index. For Twine, use a
   Python environment with keyring, put `$bundle/share/python` on PYTHONPATH,

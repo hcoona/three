@@ -169,7 +169,8 @@ resource acquisition. The Bridge treats the token as opaque.
 
 ## Configure a local restore
 
-Build the Windows x64 plugin and keep its publish directory together. Use a
+Build with the .NET 11 SDK and the Visual Studio C++ desktop workload.
+Keep the native plugin's `nuget-plugin-` prefix for direct discovery. Use a
 separately prepared Windows x64 Unofficial Entra CLI and Client Profile for
 the intended tenant, client registration and WAM redirect URI. The CLI must
 include the result-confirmation behavior from
@@ -177,7 +178,11 @@ include the result-confirmation behavior from
 
 ```powershell
 $project = 'src/public/app/dev-credential-bridge/CredentialProvider.DevCredentialBridge'
-dotnet publish "$project/CredentialProvider.DevCredentialBridge.csproj" -c Release -r win-x64 --self-contained -p:RestoreLockedMode=true
+dotnet publish "$project/CredentialProvider.DevCredentialBridge.csproj" -c Release -r win-x64 `
+    --self-contained -p:RestoreLockedMode=true -o "$project/publish"
+if ($LASTEXITCODE) { throw 'Publish failed' }
+$plugin = Join-Path (Resolve-Path "$project/publish") 'nuget-plugin-dev-credential-bridge.exe'
+Move-Item "$project/publish/CredentialProvider.DevCredentialBridge.exe" $plugin
 ```
 
 In `%LOCALAPPDATA%\DevCredentialBridge\config.json`, add the exact feed URL
@@ -214,14 +219,16 @@ for account selection. Include each active view when checking which identities
 can share a restore process.
 [Microsoft's NuGet source examples](https://learn.microsoft.com/en-us/azure/devops/pipelines/tasks/reference/nuget-authenticate-v1?view=azure-pipelines#nugetconfig).
 
-For a local restore, select the published managed plugin DLL in a fresh
+For a local restore, select the published executable in a fresh
 PowerShell session. Include any other required plugins when using explicit
 discovery. The environment applies to scripts launched by that shell. Global
 plugin discovery also makes it available to unrelated projects in future runs.
 [NuGet plugin discovery](https://learn.microsoft.com/en-us/nuget/reference/extensibility/nuget-cross-platform-plugins#plugin-installation-and-discovery).
 
 ```powershell
-$env:NUGET_NETCORE_PLUGIN_PATHS = 'C:\Tools\DevCredentialBridge\libexec\nuget\CredentialProvider.DevCredentialBridge.dll'
+# The old DLL setting takes precedence; remove it in this shell.
+Remove-Item Env:NUGET_NETCORE_PLUGIN_PATHS -ErrorAction SilentlyContinue
+$env:NUGET_PLUGIN_PATHS = $plugin
 $env:DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT = 'developer@example.com'
 $feed = 'https://pkgs.dev.azure.com/example-team/sample-project/_packaging/dev/nuget/v3/index.json'
 dotnet restore --source $feed
