@@ -1,9 +1,10 @@
-# Designing piano recognition around correction
+# Reading staff notation for an editable score
 
-The pianist wants an editable copy of **this edition**, not the most likely
-performance of the piece. The design question is which intervention leaves
-less music to find, check and repair, without hiding new mistakes. It is not
-how many discrepancies we can eliminate in an intermediate file.
+The task is to read printed staff notation. Our first end-to-end use case is
+piano music: the pianist wants an editable copy of **this edition**, not the
+most likely performance of the piece. Which intervention leaves less music
+to find, check and repair without hiding new mistakes? Eliminating
+discrepancies in an intermediate file is not the goal.
 
 This is design guidance for contributors choosing a comparison under
 [#686](https://github.com/hcoona/three/issues/686), not a new scorer, release
@@ -101,12 +102,13 @@ would build or measure.
 
 ## Choose the reference for the image
 
-**Decision:** Prefer synthetic examples made by re-engraving real piano
-works. Start with eligible structured scores, such as MusicXML from
-public-domain or permissively licensed collections, rather than inventing
-the music or transcribing an image first. Real works supply musical context,
-voicing and editorial choices. The frozen variant supplies the intended
-answer **for its own rendering**, not for another edition.
+**Decision:** Prefer re-engraving eligible structured editions of real music
+over inventing the music or transcribing an image first. Choose sources by
+the notation to be read, not by a piano label, a particular website or a
+single file format. Start with public-domain or permissively licensed
+editions. Real works supply musical context, voicing and editorial choices.
+The frozen variant supplies the intended answer **for its own rendering**,
+not for another edition.
 
 Use these pairs as the primary source for building training data and
 testing recognition mechanisms with known answers. Use real images to
@@ -128,10 +130,51 @@ representative or a generated label automatically trustworthy.
 
 ### Choose sources by the question
 
-- **Musical coverage.** Look first for eligible structured editions of
-  real works with the desired combinations of marks. A public catalog is
-  a place to look, not a license for every file. Check the edition, rights,
-  provenance, exclusions and [work grouping](synthetic-protocol.md#identify-works-before-generating-variants)
+Separate three questions:
+
+1. **Can the example teach this notation?** A violin part and a piano staff
+   can show the same beamed eighth notes. Changing a catalog tag or moving
+   the file to another archive does not change where the heads lie or which
+   notes the beam joins. A single staff cannot demonstrate a beam crossing
+   to the other staff. For a pitch question, specify written or sounding
+   pitch and check the required clef, key, accidentals and transposition.
+2. **Can we represent the answer?** A verified single staff could support
+   a separate staff-level task. It is not a complete
+   [Text Score 2](text-format.md) piano system. Do not invent a lower staff,
+   silently drop parts or treat unlabelled marks as absent. An extracted
+   part, verified after re-engraving, can label its new image, not the
+   original ensemble page.
+3. **Does it help the intended reader?** Test shared skills separately from
+   complete systems. Compare adding diverse notation with a matched control
+   at the same training budget. Check for gains and regressions on independent
+   target pages, including dense chords, voices, cross-staff relations and
+   pedal marks. A gain on isolated notes does not establish better drafts
+   or less correction work.
+
+When choosing the next corpus, compare alternatives before investing in
+another recovery rule for the current one. Count distinct works that add
+needed notation, not files or renders. Compare the cost of verifying rights,
+recovering full notation and checking the actual images. Examples to assess,
+not a list of approved inputs:
+
+- [Mutopia](https://github.com/MutopiaProject/MutopiaProject/blob/f0ea248460277d69abe497f962c492d35886b1d4/README.md#L1-L9)
+  provides LilyPond sources. Check the [license of each edition](https://www.mutopiaproject.org/legal.html).
+  Compare a supplied engraving with a verified source rendering; do not
+  assume a different typesetter, version or line break preserves the pair.
+- [OpenScore Lieder](comparison-protocol.md#openscore-lieder-sample) illustrates
+  the distinction between a song and a newly engraved accompaniment extract.
+  [OpenScore String Quartets](https://github.com/OpenScore/StringQuartets/blob/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f/README.md#L8-L15)
+  offers another MuseScore source with a [CC0 statement](https://github.com/OpenScore/StringQuartets/blob/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f/README.md#L91-L94).
+  It could supply part-reading examples without being piano repertoire.
+- [PDMX](synthetic-protocol.md#w4a-symbolic-source-intake-rights-partitioning-and-test-exclusion)
+  offers a MusicXML route. Its existing filters apply to that intake, not
+  to the definition of staff notation.
+
+### Check the proposed comparison
+
+- **Musical coverage.** A public catalog is a place to look, not a license
+  for every file. Check the edition, rights, provenance, exclusions and
+  [work grouping](synthetic-protocol.md#identify-works-before-generating-variants)
   before use. Keep related sources, arrangements, corrections, transpositions,
   layouts and scans together. Do not turn another view into a new work or
   move a held-out work into fitting by re-engraving it.
@@ -151,13 +194,17 @@ representative or a generated label automatically trustworthy.
   and human effort separately. Synthetic agreement is not evidence of a
   particular degree of realism, real accuracy or time saved.
 
-For W9c, use only the sources and effects allowed by the
-[accepted Wave](../../../../../docs/delivery-wave.md#qualify-local-synthetic-piano-scores-for-w9c).
-For example, screen individual members of the staged PDMX archive;
-do not fetch a new collection. This design grants no acquisition,
-private-source reuse or `TEST` access. The
-[matched comparison rules](training-protocol.md#w9c-matched-data-comparisons)
-still govern training and evaluation.
+**Current boundary.** The [complete-system target](requirements.md#omr-req-001-recognition-target)
+and [synthetic intake](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
+still require two-staff piano music. The [W9c Wave](../../../../../docs/delivery-wave.md#qualify-local-synthetic-piano-scores-for-w9c)
+and [source rules](synthetic-protocol.md#identify-works-before-generating-variants)
+limit fresh intake to staged PDMX and reserve eligible local Mutopia editions
+for layout checks outside fitting and selection. Do not run LilyPond input,
+fetch another collection, reuse private sources or open `TEST` on the
+strength of this design. A new source or task needs its own applicable
+scope, representation and evaluation rules in place before use. Keep the
+[matched comparisons](training-protocol.md#w9c-matched-data-comparisons)
+unchanged; adding a corpus is not a scan-only experiment.
 
 ### Resolve a real-page disagreement
 

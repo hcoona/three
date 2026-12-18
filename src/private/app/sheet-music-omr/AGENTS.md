@@ -5,6 +5,11 @@ Follow the [root instructions](../../../../AGENTS.md) and the applicable
 [handoff routes](docs/agent-handoff.md#change-routing). Check the accepted
 scope on `main` before acting on an old plan, Issue or run directory.
 
+When choosing data, [name the notation task](docs/recognition-design.md#choose-sources-by-the-question).
+Explain why the proposed material fits it and compare another source before
+expanding a corpus-specific workaround. Distinguish shared notation skills
+from the current piano input and evaluation requirements.
+
 Before choosing data, pairing an image with a target or attributing a
 recognition error, apply [the reference decision](docs/recognition-design.md#choose-the-reference-for-the-image).
 In the plan or review, identify **which image**, **what establishes its
