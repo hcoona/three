@@ -219,7 +219,7 @@ importers:
         specifier: 'catalog:'
         version: 3.10.2
 
-  hexo-renderer-asciidoc:
+  scopes/hexo-renderer-asciidoc:
     dependencies:
       '@asciidoctor/core':
         specifier: 4.3.0
@@ -271,7 +271,7 @@ importers:
         specifier: ^5.0.0
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0)(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
 
-  steam-account-history-to-csv:
+  scopes/steam-account-history-to-csv:
     devDependencies:
       '@types/jsdom':
         specifier: ^30.0.0

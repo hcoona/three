@@ -2,7 +2,7 @@ amends "hk:/Config.pkl"
 
 import "hk:/Builtins.pkl"
 
-local script = List("uv", "run", "--locked", "--no-dev", "-m", "scripts")
+local script = List("uv", "run", "--locked", "--no-dev", "-m", "repo.scripts")
 local pythonFiles = List("**/*.py", "**/*.pyi", "**/pyproject.toml",
     "**/ruff.toml", "**/.ruff.toml", "pyproject.toml", "uv.lock")
 
@@ -37,7 +37,7 @@ local fileChecks = new Mapping<String, Step> {
         check = new Command {
             argv = List("pkl", "eval", "--no-project", "--root-dir", ".",
                 "--allowed-modules", "pkl:,file:", "--allowed-resources", "^$",
-                "verification/catalog/Export.pkl")
+                "repo/verification/catalog/Export.pkl")
         }
     }
 }

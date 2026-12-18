@@ -10,9 +10,9 @@ exclude-newer = "3 days"
 
 [tool.uv.workspace]
 members = [
-    "html-sm-processor",
-    "nbgv-python/library",
-    "nbgv-python/samples/nbgv-hatch-demo",
+    "scopes/html-sm-processor",
+    "scopes/nbgv-python/library",
+    "scopes/nbgv-python/samples/nbgv-hatch-demo",
 ]
 
 [tool.uv.sources]
@@ -32,19 +32,15 @@ dev = [
 
 [tool.ruff]
 include = [
-    "steam-account-history-to-csv/tests/**/*.py",
-    "apps/*/tests/**/*.py",
-    "scholarly-publication/**/*.py",
-    "hexo-renderer-asciidoc/tests/**/*.py",
-    "nbgv-python/**/*.py",
-    "nbgv-python/**/*.pyi",
-    "enterprise-translation-team/**/*.py",
-    "libraries/**/*.py",
-    "html-sm-processor/**/*.py",
-    "scripts/**/*.py",
-    "tests/**/*.py",
-    "eng/tests/**/*.py",
-    "review-adr/tests/**/*.py",
+    "scopes/**/tests/**/*.py",
+    "scopes/scholarly-publication/**/*.py",
+    "scopes/nbgv-python/**/*.py",
+    "scopes/nbgv-python/**/*.pyi",
+    "scopes/enterprise-translation-team/**/*.py",
+    "scopes/**/specs/**/*.py",
+    "scopes/html-sm-processor/**/*.py",
+    "repo/scripts/**/*.py",
+    "repo/tests/**/*.py",
 ]
 
 [tool.ruff.lint]
@@ -53,44 +49,63 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 [tool.pyrefly]
 search-path = [
     ".",
-    "html-sm-processor/src",
-    "nbgv-python/library/src",
-    "nbgv-python/samples/nbgv-hatch-demo/src",
+    "scopes/html-sm-processor/src",
+    "scopes/nbgv-python/library/src",
+    "scopes/nbgv-python/samples/nbgv-hatch-demo/src",
 ]
 disable-search-path-heuristics = true
 project-includes = [
-    "steam-account-history-to-csv/tests/**/*.py",
-    "apps/*/tests/**/*.py",
-    "hexo-renderer-asciidoc/tests/**/*.py",
-    "nbgv-python/**/*.py",
-    "nbgv-python/**/*.pyi",
-    "enterprise-translation-team/**/*.py",
-    "libraries/**/*.py",
-    "html-sm-processor/**/*.py",
-    "scripts/**/*.py",
-    "tests/**/*.py",
-    "eng/tests/**/*.py",
-    "review-adr/tests/**/*.py",
+    "scopes/CircularList/tests/**/*.py",
+    "scopes/Hjg.Pngcs/tests/**/*.py",
+    "scopes/Memoization/tests/**/*.py",
+    "scopes/MicrosoftExtensions.Logging.MSTest/tests/**/*.py",
+    "scopes/MicrosoftExtensions.Options.DedupChangeExtensions/tests/**/*.py",
+    "scopes/Nanopass/tests/**/*.py",
+    "scopes/PhiFailureDetector/tests/**/*.py",
+    "scopes/WebHdfs.Extensions.FileProviders/tests/**/*.py",
+    "scopes/XunitLogging/tests/**/*.py",
+    "scopes/document-translator-cli/tests/**/*.py",
+    "scopes/eng/tests/**/*.py",
+    "scopes/hexo-renderer-asciidoc/tests/**/*.py",
+    "scopes/qidian-novel-downloader/tests/**/*.py",
+    "scopes/review-adr/tests/**/*.py",
+    "scopes/steam-account-history-to-csv/tests/**/*.py",
+    "scopes/nbgv-python/**/*.py",
+    "scopes/nbgv-python/**/*.pyi",
+    "scopes/enterprise-translation-team/**/*.py",
+    "scopes/**/specs/**/*.py",
+    "scopes/html-sm-processor/**/*.py",
+    "repo/scripts/**/*.py",
+    "repo/tests/**/*.py",
 ]
 
 [tool.pytest]
 pythonpath = ["."]
 tmp_path_retention_policy = "failed"
 testpaths = [
-    "tests",
-    "eng/tests",
-    "review-adr/tests",
-    "html-sm-processor/tests",
-    "apps/*/tests",
-    "libraries/*/tests",
-    "enterprise-translation-team/tests",
-    "nbgv-python/tests",
-    "hexo-renderer-asciidoc/tests",
-    "steam-account-history-to-csv/tests",
+    "repo/tests",
+    "scopes/CircularList/tests",
+    "scopes/Hjg.Pngcs/tests",
+    "scopes/Memoization/tests",
+    "scopes/MicrosoftExtensions.Logging.MSTest/tests",
+    "scopes/MicrosoftExtensions.Options.DedupChangeExtensions/tests",
+    "scopes/Nanopass/tests",
+    "scopes/PhiFailureDetector/tests",
+    "scopes/WebHdfs.Extensions.FileProviders/tests",
+    "scopes/XunitLogging/tests",
+    "scopes/document-translator-cli/tests",
+    "scopes/eng/tests",
+    "scopes/enterprise-translation-team/tests",
+    "scopes/hexo-renderer-asciidoc/tests",
+    "scopes/html-sm-processor/tests",
+    "scopes/nbgv-python/tests",
+    "scopes/qidian-novel-downloader/tests",
+    "scopes/review-adr/tests",
+    "scopes/steam-account-history-to-csv/tests",
 ]
 addopts = [
     "-p",
-    "tests.worktrees",
+    "repo.tests.worktrees",
     "--strict-markers",
     "--strict-config",
     "--import-mode=importlib",

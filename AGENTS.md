@@ -1,43 +1,44 @@
 # Working in this repository
 
-Use the [documentation guide](docs/README.md) to find the owning rules.
+Use the [documentation guide](repo/docs/README.md) to find the owning rules.
 Before choosing an approach or asking for a decision, follow the
-[existing rule and its checks](docs/01-governance/document-governance.md#before-asking-for-a-decision).
-Changes to criteria and checkers stop at [independent review](docs/02-architecture/adr/0012-review-verification-changes-independently.md).
+[existing rule and its checks](repo/docs/01-governance/document-governance.md#before-asking-for-a-decision).
+Changes to criteria and checkers stop at [independent review](repo/docs/02-architecture/adr/0012-review-verification-changes-independently.md).
 Missing execution or review is not an open policy question.
-For [component changes](docs/02-architecture/repository-layout.md#developing-a-component),
+For [component changes](repo/docs/02-architecture/repository-layout.md#developing-a-component),
 use `eng context` and read the owner's `docs/README.md`. For repository
-paths outside a registered owner, check ancestor instructions directly,
-including [the script guidance](scripts/AGENTS.md).
-Use [develop-behavior](develop-behavior/src/develop-behavior/SKILL.md)
+assets start at `repo/docs/README.md`. For a new owner or a move check
+[placement](repo/docs/02-architecture/repository-layout.md#physical-layout)
+with `eng verify layout`. See [script guidance](repo/scripts/AGENTS.md).
+Use [develop-behavior](scopes/develop-behavior/src/develop-behavior/SKILL.md)
 for behavioral work. Before coding, trace the request to a stable ID and
-[model and refine its behavior](docs/01-governance/traceability.md#what-is-required).
+[model and refine its behavior](repo/docs/01-governance/traceability.md#what-is-required).
 Check a distinguishing failure. Report gaps rather than treating a
 passing test suite as proof of the mapping.
 When adding, moving or removing a project or changing a registered owner,
-update its [registration](docs/02-architecture/repository-layout.md#registration)
+update its [registration](repo/docs/02-architecture/repository-layout.md#registration)
 in the same change. Include helpers and test projects.
-Keep [original input](docs/01-governance/document-governance.md#original-input) content read-only.
-Follow the [move rules](docs/03-requirements/original-inputs.md#input-005) when relocating originals.
+Keep [original input](repo/docs/01-governance/document-governance.md#original-input) content read-only.
+Follow the [move rules](repo/docs/03-requirements/original-inputs.md#input-005) when relocating originals.
 Write interpretations in derived documents and preserve authorship. When changing behavior,
-trace the requirement to its [acceptance checks](docs/01-governance/traceability.md#from-intent-to-acceptance).
+trace the requirement to its [acceptance checks](repo/docs/01-governance/traceability.md#from-intent-to-acceptance).
 Compare with the agreed base using
-`mise exec -- uv run --locked -m scripts review-scope --base <commit>`.
+`mise exec -- uv run --locked -m repo.scripts review-scope --base <commit>`.
 Review the full diff, report any coverage loss and rerun affected checks
 on the final inputs. Separate observed results from unverified claims.
 
-Choose the [review skill](docs/02-architecture/apm-packages.md#source-and-consumer)
+Choose the [review skill](repo/docs/02-architecture/apm-packages.md#source-and-consumer)
 for the task. Use `review-docs` for current guidance and `review-adr` for
 architecture decisions and `review-verification` for coverage and evidence.
 Before adding instructions, check
-[where the rule belongs](docs/01-governance/repository-checks.md#where-a-rule-belongs).
+[where the rule belongs](repo/docs/01-governance/repository-checks.md#where-a-rule-belongs).
 
 ## Repository automation
 
-Follow the [script rules](docs/01-governance/repository-checks.md#repository-scripts).
-Check [who owns the operation](docs/02-architecture/engineering-platform.md#where-to-add-behavior)
+Follow the [script rules](repo/docs/01-governance/repository-checks.md#repository-scripts).
+Check [who owns the operation](repo/docs/02-architecture/engineering-platform.md#where-to-add-behavior)
 before extending automation. Keep existing repository scripts on the single
-Python 3.15 `argparse` entry point, `mise exec -- uv run --locked -m scripts`.
+Python 3.15 `argparse` entry point, `mise exec -- uv run --locked -m repo.scripts`.
 Use pytest for checks with fixtures. Do not add a second script runner,
 another CLI framework, inline shell programs or standalone Pkl checks.
 Keep Pkl for configuration, schemas and generation. Project source and

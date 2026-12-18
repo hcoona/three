@@ -1,0 +1,79 @@
+# Engineering authority and rollout
+
+[ADR-0014](adr/0014-engineering-authority.md) separates the owner of a
+promise from the software implementing it. This is the target architecture;
+see the [audit](../../verification/engineering-boundaries.md) for what
+runs now. For physical placement see [ADR-0015](adr/0015-use-recursive-scope-slots.md).
+
+## Where to add behavior
+
+| Question | Authority | Boundary |
+| --- | --- | --- |
+| What must be true? | The scope making the promise | Repository policy, component contract, group membership or joint guarantee. Do not copy policy into a caller. |
+| What does this checkout declare? | Typed Pkl export | Configuration and generation; declarations do not establish native identity or coverage. |
+| Who owns a path? What can be checked? | [eng](../../../scopes/eng/docs/02-architecture/platform.md) | Resolve facts from declarations and native observations. Only a complete catalog verdict can supply a verified inventory. |
+| What actually ran? | Native tools, through adapters | Preserve the native selection, environment, per-case outcomes, output identity and exit. Do not reimplement a compiler or runner. |
+| Did that cover the request? | Engineering verification, moving to eng | Apply [CI-001 through CI-003](../03-requirements/ci.md) to an independently established plan. Today the Python CI driver still performs this step. |
+| When and with what permissions? | Hook or workflow host | Pass event identity, start the chosen operation, retain reports even on failure. No parallel decision policy in YAML or an inline program. |
+| Is the change acceptable? | Independent reviewer and maintainer | Compare the previous commitment with the candidate, including checks changed together. A pass never grants permission. |
+
+Repository is a first-class policy and evidence scope, not a product,
+a group with implicit members or a fallback for unregistered paths. Its
+own checks and original inputs remain repository assets. `eng`, authored
+skills and hook packages remain normal components. A shared rule need not
+be a new component. Participation does not transfer ownership.
+
+## Bootstrap
+
+The launcher must be usable before the catalog is valid and before an
+installation exists. Resolve the checkout, preserve the caller's working
+directory and choose the tool by [ENG-004](../../../scopes/eng/docs/04-contracts/execution.md).
+Reuse a known match or explicitly build the checked-out project with its
+locked dependencies in fresh private storage. A version, timestamp or
+commit alone cannot establish a match. Never install on a branch switch.
+Missing tools, failed builds and missing outputs are visible failures;
+do not retry with whatever `eng` is on PATH. Retain independent findings.
+
+A launcher has no knowledge of the catalog schema, owners, check selection
+or verdict rules. Direct project build is the recovery path; it must not
+require `eng verify` or a successful catalog check. A build can diagnose
+a broken reader without running it. Automatic local selection and cache
+invalidation remain open. Until that is proven, the fast hook must not
+silently acquire a build dependency. Host-only checks such as cancelling a
+run remain outside the CLI.
+
+## Cutover
+
+Replace an observable capability, not a source file. Keep only one
+authoritative answer per capability. A shadow comparison supplies
+diagnostics, not another way to pass.
+
+1. **Ownership first.** Compare the current document declarations with
+   [verified scopes](../../../scopes/eng/docs/04-contracts/scopes.md). Preserve
+   catalog failure diagnostics, empty inventories, shared suites, parent
+   isolation and the default CLI wire format. Do not let the fast hook's
+   declared paths stand in for resolved identities.
+2. **Selection and bootstrap.** Demonstrate a fresh checkout, changed
+   shared imports, same-version stale installations, an invalid catalog
+   and a failed build with no fallback. Record the actual tool identity
+   and compare local and CI callers before changing a hook.
+3. **Guidance and traceability.** Move decision discovery, ADR and
+   acceptance checks as one owner-aware workflow. Replay manual and
+   automated routes, stale links, inherited rules and the same obligation
+   under two owners. Keep language-specific symbol inspection native.
+4. **Planning and execution.** Establish inputs, runtimes and cases
+   before accepting outcomes. Compare the full existing matrix first;
+   an impact hint cannot narrow it. Move one adapter at a time with the
+   [native and delivery checks](../../tests/README.md).
+5. **Evidence and retirement.** Compare checks, gaps, failures, attempt,
+   artifact identities and exit codes on good and adverse candidates.
+   Exercise broken processes, skipped cases, retries and stale inputs.
+   Switch callers atomically, remove the old decision path and update
+   scripts, hooks, workflows, docs and skills together. Roll back the
+   whole change if needed, never by falling back during a failing run.
+
+Keep the existing [script entry point](../01-governance/repository-checks.md#repository-scripts)
+for compatibility and bootstrap needs while this work proceeds. Do not
+create another runner, command framework, plugin system or catalog.
+Before adding a new host operation, expose its need and failure case in
+an architectural review. Record why an existing operation cannot serve it.

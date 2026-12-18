@@ -1,0 +1,3 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Build.props" />
+</Project>

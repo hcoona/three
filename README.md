@@ -1,7 +1,7 @@
 # Three
 
 This worktree migrates Three's projects to the
-[component catalog](repoCatalog.pkl) and checks from
+[component catalog](repo/repoCatalog.pkl) and checks from
 [template_default](https://github.com/hcoona/template_default/tree/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2).
 The [first source snapshot](https://github.com/hcoona/three/tree/f6c0c76bfba5959ada275fc7b359405ee0a29e2e)
 owns the pre-migration code, licenses and history. The two histories are
@@ -13,23 +13,23 @@ the inherited guidance point to that revision, not to new Three requirements.
 
 ## Projects
 
-- [Steam Account History to CSV](steam-account-history-to-csv/README.md) — browser extension.
-- [Hexo AsciiDoc renderer](hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
-- [Qidian Novel Downloader](apps/qidian-novel-downloader/README.md) — private .NET application.
-- [Document Translator CLI](apps/document-translator-cli/README.md) — private .NET application.
-- [Scholarly Publication](scholarly-publication/README.md) — private PDF and print workflow plugin.
-- [Enterprise Translation Team](enterprise-translation-team/README.md) — private Copilot CLI plugin.
-- [Options change deduplication](libraries/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
-- [nbgv-python](nbgv-python/README.md) — Python library, CLI and Hatch sample.
-- [PNGCS](libraries/Hjg.Pngcs/README.md) — public .NET PNG library.
-- [WebHDFS file provider](libraries/WebHdfs.Extensions.FileProviders/README.md) — public .NET library.
-- [xUnit logging](libraries/XunitLogging/README.md) — companion .NET packages for xUnit v2 and v3.
-- [Hcoona.Nanopass](libraries/Nanopass/README.md) — public .NET compiler framework.
-- [Memoization.Net](libraries/Memoization/README.md) — public .NET library.
-- [MSTest logging](libraries/MicrosoftExtensions.Logging.MSTest/README.md) — public .NET library.
-- [PhiFailureDetector](libraries/PhiFailureDetector/README.md) — public .NET library.
-- [CircularList](libraries/CircularList/README.md) — public .NET library.
-- [HTML for SuperMemo](html-sm-processor/README.md) — private Python application.
+- [Steam Account History to CSV](scopes/steam-account-history-to-csv/README.md) — browser extension.
+- [Hexo AsciiDoc renderer](scopes/hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
+- [Qidian Novel Downloader](scopes/qidian-novel-downloader/README.md) — private .NET application.
+- [Document Translator CLI](scopes/document-translator-cli/README.md) — private .NET application.
+- [Scholarly Publication](scopes/scholarly-publication/README.md) — private PDF and print workflow plugin.
+- [Enterprise Translation Team](scopes/enterprise-translation-team/README.md) — private Copilot CLI plugin.
+- [Options change deduplication](scopes/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
+- [nbgv-python](scopes/nbgv-python/README.md) — Python library, CLI and Hatch sample.
+- [PNGCS](scopes/Hjg.Pngcs/README.md) — public .NET PNG library.
+- [WebHDFS file provider](scopes/WebHdfs.Extensions.FileProviders/README.md) — public .NET library.
+- [xUnit logging](scopes/XunitLogging/README.md) — companion .NET packages for xUnit v2 and v3.
+- [Hcoona.Nanopass](scopes/Nanopass/README.md) — public .NET compiler framework.
+- [Memoization.Net](scopes/Memoization/README.md) — public .NET library.
+- [MSTest logging](scopes/MicrosoftExtensions.Logging.MSTest/README.md) — public .NET library.
+- [PhiFailureDetector](scopes/PhiFailureDetector/README.md) — public .NET library.
+- [CircularList](scopes/CircularList/README.md) — public .NET library.
+- [HTML for SuperMemo](scopes/html-sm-processor/README.md) — private Python application.
 
 ## Overview
 
@@ -39,18 +39,20 @@ Trace each guarantee through testing, acceptance and maintenance.
 
 ## Key Ideas
 
-For any rule, a reviewer should be able to find [who proposed it](docs/01-governance/traceability.md#a-mixed-conversation),
-[why it was adopted](docs/02-architecture/adr/README.md) and
-[which revision was verified](docs/01-governance/traceability.md#following-a-change).
+For any rule, a reviewer should be able to find [who proposed it](repo/docs/01-governance/traceability.md#a-mixed-conversation),
+[why it was adopted](repo/docs/02-architecture/adr/README.md) and
+[which revision was verified](repo/docs/01-governance/traceability.md#following-a-change).
 
 ## Repository design
 
-A [component](docs/01-governance/component-classification.md) owns its
+A [component](repo/docs/01-governance/component-classification.md) owns its
 requirements and support commitments. It can use several projects to
 build and test them. A group can own tests shared by several components.
-[Register each project](docs/02-architecture/repository-layout.md#registration)
-with its owner in [repoCatalog.pkl](repoCatalog.pkl).
-Use the [documentation guide](docs/README.md) to find the original inputs,
+[Register each project](repo/docs/02-architecture/repository-layout.md#registration)
+with its owner in [repo/repoCatalog.pkl](repo/repoCatalog.pkl).
+Keep repository assets under `repo/` and independent children
+in their parent's [scopes/ slot](repo/docs/02-architecture/repository-layout.md#physical-layout).
+Use the [documentation guide](repo/docs/README.md) to find the original inputs,
 current rules and decisions behind the design.
 
 ## Local checks
@@ -60,15 +62,15 @@ with [mise](https://mise.jdx.dev/) installed.
 
 For a fresh installation, use a shared .NET root for both installs (set
 `MISE_DOTNET_ISOLATED=false` before setup). Do not point `DOTNET_ROOT`
-into a version-specific mise installation. The [framework profile](verification/dotnet-frameworks/mise.toml)
+into a version-specific mise installation. The [framework profile](repo/verification/dotnet-frameworks/mise.toml)
 supplies .NET 10 for the xUnit minimum-dependency suite.
 [global.json](global.json) still selects the .NET 11 compiler.
 
 ```sh
 mise trust mise.toml
 mise install --locked apm dotnet hk node pkl pnpm python shfmt uv
-mise -C verification/dotnet-frameworks trust mise.toml
-mise -C verification/dotnet-frameworks install --locked dotnet
+mise -C repo/verification/dotnet-frameworks trust mise.toml
+mise -C repo/verification/dotnet-frameworks install --locked dotnet
 mise exec -- dotnet --list-runtimes
 mise exec -- uv sync --locked
 mise exec -- hk check --all
@@ -81,25 +83,25 @@ Linked worktrees normally share a hooks directory. Inspect
 Don't replace another checkout's hooks. To run the checks without installing
 them, use `mise exec -- hk run pre-commit` on a fully staged selection and
 `mise exec -- hk run commit-msg <file>` on the proposed message. See
-[repository checks](docs/01-governance/repository-checks.md) for coverage
+[repository checks](repo/docs/01-governance/repository-checks.md) for coverage
 and the parts that still need review.
 
-Use `mise exec -- uv run --locked -m scripts --help` for
-[repository commands](docs/01-governance/repository-checks.md#repository-scripts).
+Use `mise exec -- uv run --locked -m repo.scripts --help` for
+[repository commands](repo/docs/01-governance/repository-checks.md#repository-scripts).
 Run `mise exec -- uv run --locked pytest -m "not tlc"` for the script,
-[catalog and CLI](verification/catalog/README.md#checking-the-current-repository),
-[component layout](verification/component-layout.md) and APM tests.
-Install the [TLC tools](verification/README.md) to include the model checks
+[catalog and CLI](repo/verification/catalog/README.md#checking-the-current-repository),
+[component layout](repo/verification/component-layout.md) and APM tests.
+Install the [TLC tools](repo/verification/README.md) to include the model checks
 with `mise exec -- uv run --locked pytest`. For CI's complete Python
-selection, including [isolated suites](tests/README.md#isolated-python-projects),
-use `mise exec -- uv run --locked -m scripts test-python` with a
-[local Chromium browser](scholarly-publication/tests/README.md) available. Run the
-[native .NET suites](tests/README.md#native-net-suites) separately with
-`mise exec -- uv run --locked -m scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
-[combined checks](docs/05-design/ci.md) on a Linux merge checkout.
+selection, including [isolated suites](repo/tests/README.md#isolated-python-projects),
+use `mise exec -- uv run --locked -m repo.scripts test-python` with a
+[local Chromium browser](scopes/scholarly-publication/tests/README.md) available. Run the
+[native .NET suites](repo/tests/README.md#native-net-suites) separately with
+`mise exec -- uv run --locked -m repo.scripts test-dotnet`. The [PR workflow](.github/workflows/ci.yml) runs the
+[combined checks](repo/docs/05-design/ci.md) on a Linux merge checkout.
 
-For the [Node checks](tests/README.md#nodejs-workspaces) use
-`mise exec -- uv run --locked -m scripts test-node` on a clean revision.
+For the [Node checks](repo/tests/README.md#nodejs-workspaces) use
+`mise exec -- uv run --locked -m repo.scripts test-node` on a clean revision.
 This installs the frozen workspace in temporary clones for all three
 Node lines. Run `mise exec -- pnpm install --frozen-lockfile` in your
 working directory only for direct package development.
@@ -107,22 +109,23 @@ working directory only for direct package development.
 ## Agent setup
 
 After [local setup](#local-checks), run `mise exec -- apm install --frozen`
-from the repository root. [Review and enable the hooks](docs/02-architecture/apm-packages.md#agent-setup)
-for your CLI before relying on [original input protection](docs/01-governance/repository-checks.md#agent-write-checks).
-Start a behavior change with [`$develop-behavior`](develop-behavior/docs/README.md).
-Follow the [example from ENG-001 to the C# command](eng/verification/README.md#guidance-oracle).
-Use `mise exec -- uv run --locked -m scripts check-acceptance --json`
+from the repository root. [Review and enable the hooks](repo/docs/02-architecture/apm-packages.md#agent-setup)
+for your CLI before relying on [original input protection](repo/docs/01-governance/repository-checks.md#agent-write-checks).
+Start a behavior change with [`$develop-behavior`](scopes/develop-behavior/docs/README.md).
+Follow the [example from ENG-001 to the C# command](scopes/eng/verification/README.md#guidance-oracle).
+Use `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
 to inspect what is mapped, not what actually passed.
 
 Use `$review-docs` to check whether readers can follow the current guidance
 and `$review-adr` to examine an architectural decision and its tradeoffs.
-Use [`$review-verification`](review-verification/docs/README.md) for
+Use [`$review-verification`](scopes/review-verification/docs/README.md) for
 independent review of a change's guarantees and coverage. Start with
-[local review and completion checks](docs/01-governance/repository-checks.md#feedback-during-development).
+[local review and completion checks](repo/docs/01-governance/repository-checks.md#feedback-during-development).
 
 ## Engineering CLI
 
-Use [eng](eng/docs/README.md) to look up a path's owner and guidance or
-[verify the catalog](docs/02-architecture/repository-layout.md#checking-the-catalog).
-Both commands run locally. See [building and installation](eng/docs/04-contracts/execution.md)
-and [tests](eng/tests/README.md).
+Use [eng](scopes/eng/docs/README.md) to look up a path's owner and guidance or
+[verify the catalog](repo/docs/02-architecture/repository-layout.md#checking-the-catalog).
+Use `eng verify layout` to check placement as well as registration.
+These commands run locally. See [building and installation](scopes/eng/docs/04-contracts/execution.md)
+and [tests](scopes/eng/tests/README.md).

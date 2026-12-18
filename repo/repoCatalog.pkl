@@ -1,0 +1,135 @@
+amends "verification/catalog/Catalog.pkl"
+
+groups {
+    ["scopes/XunitLogging"] {
+        components {
+            ["scopes/MicrosoftExtensions.Logging.Xunit"] {
+                primaryProject = "src/MicrosoftExtensions.Logging.Xunit.csproj"
+                additionalProjects { "tests/MicrosoftExtensions.Logging.Xunit.v2.Tests/MicrosoftExtensions.Logging.Xunit.v2.Tests.csproj" }
+                contracts { ["lib"] = "public" }
+            }
+            ["scopes/MicrosoftExtensions.Logging.Xunit.V3"] {
+                primaryProject = "src/MicrosoftExtensions.Logging.Xunit.V3.csproj"
+                additionalProjects {
+                    "tests/MicrosoftExtensions.Logging.Xunit.v3.Tests/MicrosoftExtensions.Logging.Xunit.v3.Tests.csproj"
+                    "tests/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests/MicrosoftExtensions.Logging.Xunit.v3.Minimum.Tests.csproj"
+                }
+                contracts { ["lib"] = "public" }
+            }
+        }
+    }
+}
+
+components {
+    ["scopes/document-translator-cli"] {
+        primaryProject = "src/DocumentTranslatorCli.csproj"
+        additionalProjects { "tests/Hcoona.DocumentTranslatorCli.Tests/Hcoona.DocumentTranslatorCli.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
+    ["scopes/hexo-renderer-asciidoc"] {
+        primaryProject = "package.json"
+        additionalProjects { "examples/hexo-site/package.json" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/qidian-novel-downloader"] {
+        primaryProject = "src/QidianNovelDownloader.csproj"
+        additionalProjects { "tests/Hcoona.QidianNovelDownloader.Tests/Hcoona.QidianNovelDownloader.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
+    ["scopes/html-sm-processor"] {
+        primaryProject = "pyproject.toml"
+        contracts { ["app"] = "private" }
+    }
+    ["scopes/enterprise-translation-team"] {
+        primaryProject = "src/enterprise-translation-team/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/eng"] {
+        primaryProject = "src/eng.csproj"
+        additionalProjects { "tests/Eng.Tests/Eng.Tests.csproj" }
+        contracts { ["app"] = "private" }
+    }
+    ["scopes/CircularList"] {
+        primaryProject = "src/CircularList.csproj"
+        additionalProjects { "tests/CircularList.UnitTest/CircularList.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/PhiFailureDetector"] {
+        primaryProject = "src/PhiFailureDetector.csproj"
+        additionalProjects { "tests/PhiFailureDetector.UnitTest/PhiFailureDetector.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/MicrosoftExtensions.Logging.MSTest"] {
+        primaryProject = "src/MicrosoftExtensions.Logging.MSTest.csproj"
+        additionalProjects { "tests/MicrosoftExtensions.Logging.MSTest.Tests/MicrosoftExtensions.Logging.MSTest.Tests.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/Memoization"] {
+        primaryProject = "src/Memoization.csproj"
+        additionalProjects {
+            "generators/Memoization.Generators.csproj"
+            "tests/Memoization.Tests/Memoization.Tests.csproj"
+        }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/Nanopass"] {
+        primaryProject = "src/Hcoona.Nanopass.csproj"
+        additionalProjects {
+            "generators/Hcoona.Nanopass.Generators.csproj"
+            "tests/Nanopass.Tests/Hcoona.Nanopass.Tests.csproj"
+        }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/WebHdfs.Extensions.FileProviders"] {
+        primaryProject = "src/WebHdfs.Extensions.FileProviders.csproj"
+        additionalProjects { "tests/WebHdfs.Extensions.FileProviders.UnitTest/WebHdfs.Extensions.FileProviders.UnitTest.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/Hjg.Pngcs"] {
+        primaryProject = "src/Hjg.Pngcs.csproj"
+        additionalProjects { "tests/Hjg.Pngcs.ManualTests/Hjg.Pngcs.ManualTests.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/nbgv-python"] {
+        primaryProject = "library/pyproject.toml"
+        additionalProjects { "samples/nbgv-hatch-demo/pyproject.toml" }
+        contracts {
+            ["lib"] = "public"
+            ["app"] = "public"
+        }
+    }
+    ["scopes/MicrosoftExtensions.Options.DedupChangeExtensions"] {
+        primaryProject = "src/MicrosoftExtensions.Options.DedupChangeExtensions.csproj"
+        additionalProjects { "tests/OptionsSubscriber/OptionsSubscriber.csproj" }
+        contracts { ["lib"] = "public" }
+    }
+    ["scopes/scholarly-publication"] {
+        primaryProject = "src/scholarly-publication/apm.yml"
+        additionalProjects { "tests/pyproject.toml" }
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/steam-account-history-to-csv"] {
+        primaryProject = "package.json"
+        contracts { ["app"] = "public" }
+    }
+    ["scopes/develop-behavior"] {
+        primaryProject = "src/develop-behavior/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/protect-inputs"] {
+        primaryProject = "src/protect-inputs/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/review-adr"] {
+        primaryProject = "src/review-adr/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/review-verification"] {
+        primaryProject = "src/review-verification/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+    ["scopes/review-docs"] {
+        primaryProject = "src/review-docs/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
+}

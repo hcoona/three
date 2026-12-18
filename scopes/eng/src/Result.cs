@@ -1,0 +1,40 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Eng;
+
+internal sealed record Diagnostic(string Code, string Message, string? Path = null, string[]? RelatedPaths = null)
+{
+    [JsonIgnore]
+    public bool Incomplete => Code is "checkout-unavailable" or "catalog-evaluation" or "incomplete-scan"
+        or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
+        or "test-root-unavailable" or "guidance-unavailable";
+}
+
+internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
+    string[]? Participants = null);
+internal sealed record ProjectInfo(string Path, bool Primary);
+internal sealed record ContextInfo(string Path, string Role, string[] Guidance,
+    OwnerInfo? Owner = null, ProjectInfo? Project = null, string? Tests = null);
+
+internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Tests, string[] EligibleTests,
+    string? ParentRoot, string? DirectGroup, ProjectInfo[] Projects, IReadOnlyDictionary<string, string>? Contracts);
+
+internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null)
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public string Status => Diagnostics.Length == 0 ? "ok"
+        : Diagnostics.Any(d => d.Incomplete) ? "incomplete" : "failed";
+
+    [JsonIgnore]
+    public int ExitCode => Diagnostics.Length == 0 ? 0 : 1;
+
+    public static Result Error(Diagnostic diagnostic) => new([diagnostic]);
+
+    public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
+}

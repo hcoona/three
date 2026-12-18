@@ -1,6 +1,6 @@
 packages:
-  - hexo-renderer-asciidoc
-  - steam-account-history-to-csv
+  - scopes/hexo-renderer-asciidoc
+  - scopes/steam-account-history-to-csv
 
 allowBuilds:
   esbuild: true
@@ -23,7 +23,7 @@ linkWorkspacePackages: true
 minimumReleaseAge: 4320
 
 patchedDependencies:
-  '@wxt-dev/auto-icons@2.0.0': steam-account-history-to-csv/patches/@wxt-dev__auto-icons@2.0.0.patch
+  '@wxt-dev/auto-icons@2.0.0': scopes/steam-account-history-to-csv/patches/@wxt-dev__auto-icons@2.0.0.patch
 
 saveWorkspaceProtocol: true
 sharedWorkspaceLockfile: true

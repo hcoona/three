@@ -1,0 +1,36 @@
+{
+  "$schema": "https://raw.githubusercontent.com/AArnott/Nerdbank.GitVersioning/master/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "1.5.0-beta.{height}",
+  "pathFilters": [
+    "version.json",
+    "src/**/*",
+    "LICENSE.APACHE.txt",
+    "NOTICE",
+    "README.md",
+    "CHANGELOG.md",
+    "Directory.Build.props",
+    "Directory.Build.targets",
+    "Directory.Packages.props",
+    ":/global.json",
+    ":/nuget.config",
+    ":/repo/build/dotnet/package/Directory.Build.props",
+    ":/repo/build/dotnet/package/Directory.Build.targets",
+    ":/repo/build/dotnet/package/Directory.Packages.props",
+    ":/.editorconfig",
+    ":/repo/build/dotnet/package/stylecop.json",
+    ":/COPYING",
+    ":/COPYING.LESSER",
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/version.json"
+  ],
+  "publicReleaseRefSpec": [
+    "^refs/heads/main$",
+    "^refs/heads/release/Hjg.Pngcs/v\\d+\\.\\d+\\.x$",
+    "^refs/tags/release/hjg-pngcs/v.+$"
+  ],
+  "release": {
+    "tagName": "release/hjg-pngcs/v{version}",
+    "firstUnstableTag": "beta"
+  },
+  "inherit": true
+}

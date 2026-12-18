@@ -3,10 +3,10 @@ version: 0.1.0
 targets: [copilot, codex, antigravity]
 dependencies:
     apm:
-        - path: ./enterprise-translation-team/src/enterprise-translation-team
-        - path: ./develop-behavior/src/develop-behavior
-        - path: ./protect-inputs/src/protect-inputs
-        - path: ./review-adr/src/review-adr
-        - path: ./review-docs/src/review-docs
-        - path: ./review-verification/src/review-verification
-        - path: ./scholarly-publication/src/scholarly-publication
+        - path: ./scopes/enterprise-translation-team/src/enterprise-translation-team
+        - path: ./scopes/develop-behavior/src/develop-behavior
+        - path: ./scopes/protect-inputs/src/protect-inputs
+        - path: ./scopes/review-adr/src/review-adr
+        - path: ./scopes/review-docs/src/review-docs
+        - path: ./scopes/review-verification/src/review-verification
+        - path: ./scopes/scholarly-publication/src/scholarly-publication

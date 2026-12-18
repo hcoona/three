@@ -1,0 +1,31 @@
+{
+  "$schema": "https://raw.githubusercontent.com/AArnott/Nerdbank.GitVersioning/master/src/NerdBank.GitVersioning/version.schema.json",
+  "version": "1.4.0-beta.{height}",
+  "pathFilters": [
+    "version.json",
+    "src/**/*",
+    "generators/**/*",
+    "README.md",
+    "CHANGELOG.md",
+    "Directory.Build.props",
+    "Directory.Build.targets",
+    "Directory.Packages.props",
+    ":/global.json",
+    ":/nuget.config",
+    ":/repo/build/dotnet/package/Directory.Build.props",
+    ":/repo/build/dotnet/package/Directory.Build.targets",
+    ":/repo/build/dotnet/package/Directory.Packages.props",
+    ":/.editorconfig",
+    ":/repo/build/dotnet/package/stylecop.json",
+    ":/COPYING",
+    ":/COPYING.LESSER",
+    ":/LICENSES/LGPL-3.0-linking-exception.txt",
+    ":/version.json"
+  ],
+  "publicReleaseRefSpec": ["^refs/heads/main$", "^refs/heads/release/Memoization/v\\d+\\.\\d+\\.x$"],
+  "release": {
+    "tagName": "release/memoization/v{version}",
+    "firstUnstableTag": "beta"
+  },
+  "inherit": true
+}

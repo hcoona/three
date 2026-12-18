@@ -401,7 +401,7 @@ wheels = [
 [[package]]
 name = "html-sm-processor"
 version = "0.0.0.dev0"
-source = { editable = "html-sm-processor" }
+source = { editable = "scopes/html-sm-processor" }
 dependencies = [
     { name = "beautifulsoup4" },
     { name = "cairosvg" },
@@ -729,7 +729,7 @@ wheels = [
 
 [[package]]
 name = "nbgv-hatch-demo"
-source = { editable = "nbgv-python/samples/nbgv-hatch-demo" }
+source = { editable = "scopes/nbgv-python/samples/nbgv-hatch-demo" }
 dependencies = [
     { name = "nbgv-python" },
 ]
@@ -740,7 +740,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "nbgv-python", editable = "nbgv-python/library" }]
+requires-dist = [{ name = "nbgv-python", editable = "scopes/nbgv-python/library" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "hatch", specifier = ">=1.9.1" }]
@@ -748,7 +748,7 @@ dev = [{ name = "hatch", specifier = ">=1.9.1" }]
 [[package]]
 name = "nbgv-python"
 version = "3.0.0"
-source = { editable = "nbgv-python/library" }
+source = { editable = "scopes/nbgv-python/library" }
 dependencies = [
     { name = "packaging" },
 ]
@@ -1066,8 +1066,8 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "hatchling", specifier = ">=1.33,<2" },
-    { name = "html-sm-processor", editable = "html-sm-processor" },
-    { name = "nbgv-python", editable = "nbgv-python/library" },
+    { name = "html-sm-processor", editable = "scopes/html-sm-processor" },
+    { name = "nbgv-python", editable = "scopes/nbgv-python/library" },
     { name = "pyrefly", specifier = ">=1,<2" },
     { name = "pytest", specifier = ">=9,<10" },
     { name = "ruff", specifier = ">=0.17,<0.18" },

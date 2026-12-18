@@ -1,0 +1,43 @@
+amends "Catalog.pkl"
+
+components {
+    ["scopes/eng"] {
+        primaryProject = "src/eng.csproj"
+        contracts { ["app"] = "private" }
+    }
+}
+
+jointContracts {
+    ["scopes/OrderAudit"] {
+        participants { "eng"; "Orders" }
+        projects { "tests/Audit/Audit.csproj" }
+    }
+}
+
+groups {
+    ["scopes/Checkout"] {
+        components {
+            ["scopes/Orders"] {
+                primaryProject = "src/Orders.csproj"
+                additionalProjects {
+                    "Rules/Orders.Rules.csproj"
+                    "tests/Orders.UnitTests/Orders.UnitTests.csproj"
+                    "tests/Orders.IntegrationTests/Orders.IntegrationTests.csproj"
+                    "tests/Orders.TestUtilities/Orders.TestUtilities.csproj"
+                }
+            }
+            ["scopes/Client"] {
+                primaryProject = "package.json"
+                contracts {
+                    ["lib"] = "public"
+                    ["app"] = "private"
+                }
+            }
+            ["scopes/Parser"] { primaryProject = "pyproject.toml" }
+            ["scopes/Worker"] { primaryProject = "src/Checkout.csproj" }
+        }
+        projects {
+            "tests/Checkout.EndToEndTests/Checkout.EndToEndTests.csproj"
+        }
+    }
+}

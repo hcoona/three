@@ -1,7 +1,0 @@
-# MicrosoftExtensions.Logging.Xunit
-
-See the [public API](../README.md) and [library checks](../../../README.md).
-Follow the [repository rules](../../../../docs/README.md).
-The [group guarantee](../../docs/06-acceptance/dependencies.md#xlog-001) covers both adapters.
-
-- lib: [XLOG-V2-001](06-acceptance/package.md#xlog-v2-001) — [test_adapter_dependencies](../../tests/test_packages.py)

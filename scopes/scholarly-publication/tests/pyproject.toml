@@ -1,0 +1,43 @@
+[project]
+name = "scholarly-publication-tests"
+version = "0.0.0"
+requires-python = "==3.12.11"
+dependencies = [
+    "defusedxml==0.7.1",
+    "fonttools==4.60.1",
+    "html5lib==1.1",
+    "jsonschema==4.25.1",
+    "playwright==1.56.0",
+    "pymupdf==1.26.6",
+    "pytest>=9,<10",
+    "PyYAML==6.0.2",
+    "tinycss2==1.4.0",
+]
+
+[dependency-groups]
+dev = ["pyrefly>=1,<2", "skills-ref"]
+
+[tool.uv.sources]
+skills-ref = { git = "https://github.com/agentskills/agentskills.git", rev = "69ef37e9424c0a7ea9dd2293b559e43ec8176379", subdirectory = "skills-ref" }
+
+[tool.uv]
+package = false
+python-preference = "managed"
+exclude-newer = "3 days"
+
+# Resolve the shared repo.tests.tlc module in editors as well as pytest.
+[tool.pyright]
+extraPaths = ["../../.."]
+
+[tool.pyrefly]
+project-includes = ["*.py", "evals/**/*.py", "../src/**/*.py"]
+search-path = [".", "../../.."]
+
+[tool.pytest]
+testpaths = ["."]
+pythonpath = [".", "../../.."]
+markers = [
+    "apm: compare a frozen plugin with the source",
+    "tlc: check finite publication decisions and deliberate counterexamples",
+]
+addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]

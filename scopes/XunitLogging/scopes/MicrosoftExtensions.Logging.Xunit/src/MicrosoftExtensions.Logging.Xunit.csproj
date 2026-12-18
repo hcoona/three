@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;netstandard2.1;net462;net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>Microsoft.Extensions.Logging.Xunit</RootNamespace>
+
+    <Nullable Condition="'$(TargetFramework)' != 'netstandard2.0' AND '$(TargetFramework)' != 'net462'">enable</Nullable>
+
+    <PackageId>MicrosoftExtensions.Logging.Xunit</PackageId>
+    <PackageDescription>xUnit v2 (xunit.abstractions) integration for Microsoft.Extensions.Logging. Provides an ILoggerProvider and ILogger implementation that forward log messages to Xunit.Abstractions.ITestOutputHelper for test output visibility.</PackageDescription>
+    <PackageTags>logging xunit testing microsoft-extensions test-output debugging</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <!-- Keep package timestamps stable unless the caller supplies an explicit epoch. -->
+    <DeterministicTimestamp Condition="'$(Deterministic)' == 'true' and '$(DeterministicTimestamp)' == '' and '$(SOURCE_DATE_EPOCH)' != ''">$(SOURCE_DATE_EPOCH)</DeterministicTimestamp>
+    <DeterministicTimestamp Condition="'$(Deterministic)' == 'true' and '$(DeterministicTimestamp)' == ''">315532800</DeterministicTimestamp>
+
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageValidationBaselineVersion>1.2.1</PackageValidationBaselineVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <None Include="../README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>

@@ -17,7 +17,7 @@ dependencies:
     .agents/skills/develop-behavior/SKILL.md: sha256:ed7e6cfcba6c7cce9ee859109d58de477eb6ab2a9b09ee9c0b9a8bda41322b80
     .agents/skills/develop-behavior/apm.yml: sha256:fe105ed514d35002063b7e46c0a84256577bd7a18918c6745ec8b1681808a265
   source: local
-  local_path: ./develop-behavior/src/develop-behavior
+  local_path: ./scopes/develop-behavior/src/develop-behavior
   content_hash: sha256:906a64d2248a49470193e66a58a3087017229807130928d55b536718dc4759b1
 - repo_url: _local/enterprise-translation-team
   name: enterprise-translation-team
@@ -79,7 +79,7 @@ dependencies:
     .github/agents/translation-terminologist.agent.md: sha256:e890c27396d02f93e46769422b08a27b7b7c5ab7841a929592f4d74f090da7e9
     .github/agents/translation-workflow-lead.agent.md: sha256:8c5db425cf379279b85ad4f13cccb82943650a12491a36eff86f59d9da515a52
   source: local
-  local_path: ./enterprise-translation-team/src/enterprise-translation-team
+  local_path: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:a4a7b546744d2228d257f6a9e2bf2eeb26ea62c07de9e987abd95440601e62ac
   package_targets:
   - copilot
@@ -93,7 +93,7 @@ dependencies:
   deployed_file_hashes:
     .github/hooks/protect-inputs-originals.json: sha256:fc0adbdf00982f68932fd3bf6ec5def8afb40397e17d2ddc9f8fbf0022bfa828
   source: local
-  local_path: ./protect-inputs/src/protect-inputs
+  local_path: ./scopes/protect-inputs/src/protect-inputs
   content_hash: sha256:63967b746475f06293c9b9cb9bb87c61b83e970c447208afae37a255f2781539
 - repo_url: _local/review-adr
   name: review-adr
@@ -107,7 +107,7 @@ dependencies:
     .agents/skills/review-adr/SKILL.md: sha256:4366ce7045870208e4257e00fede4aa6303a0f6ae866f16dc78b20f0f5bcf6b4
     .agents/skills/review-adr/apm.yml: sha256:4a7e0ce41006bee668ca1efd79525b1f41f8a5bd0ce3bd68f5fe6d8afd5fff20
   source: local
-  local_path: ./review-adr/src/review-adr
+  local_path: ./scopes/review-adr/src/review-adr
   content_hash: sha256:a8b2ca3b5e9a1891dedc2caf0bba59835d14f8263856a604046a90eb1841e678
 - repo_url: _local/review-docs
   name: review-docs
@@ -121,7 +121,7 @@ dependencies:
     .agents/skills/review-docs/SKILL.md: sha256:9e9b17a5073ae4b2e81fd0288be36dc7b49d35d45abd8b2e684941a860021521
     .agents/skills/review-docs/apm.yml: sha256:d2815592b8c9a7ff3526506c18b168b5533052f735b27c36cd63b436cc0caba0
   source: local
-  local_path: ./review-docs/src/review-docs
+  local_path: ./scopes/review-docs/src/review-docs
   content_hash: sha256:9433f0fcd468bf87c8f81a49e11c50a86818b9bc031fcea7c3e5aaa80c7de7d0
 - repo_url: _local/review-verification
   name: review-verification
@@ -135,7 +135,7 @@ dependencies:
     .agents/skills/review-verification/SKILL.md: sha256:d9ec4f71f3e11a78264e03883c510a9d8bd432378bfdccbe190d4ac4849a6868
     .agents/skills/review-verification/apm.yml: sha256:869cf35f3eb9a7bfac2c2615ce59beb4a7a0970cddc993f3c45b9fd56e39cdf3
   source: local
-  local_path: ./review-verification/src/review-verification
+  local_path: ./scopes/review-verification/src/review-verification
   content_hash: sha256:4852f4fa69c2df3620ed941d39bb012d1ac55753ad4433e6fd3422783b3b5558
 - repo_url: _local/scholarly-publication
   name: scholarly-publication
@@ -205,7 +205,7 @@ dependencies:
     .agents/skills/scholarly-render-qa/references/qa-contract.md: sha256:deb2c93e1aa173a6ef5b3e36f2735ee58ee70a0d7522574f9b0f16fd154b5070
     .agents/skills/scholarly-render-qa/scripts/audit_publication.py: sha256:3572300c31e8456a8268162c4b8692150ba82e33aac29bba7cbc3756a2df2c84
   source: local
-  local_path: ./scholarly-publication/src/scholarly-publication
+  local_path: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:e871df8f08e21e0948fc549939a45da52da7e682d7831038e4a099dc7e073ae4
   package_targets:
   - copilot
@@ -217,8 +217,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./develop-behavior/src/develop-behavior
-  active_owner: ./develop-behavior/src/develop-behavior
+  - ./scopes/develop-behavior/src/develop-behavior
+  active_owner: ./scopes/develop-behavior/src/develop-behavior
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -226,8 +226,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./develop-behavior/src/develop-behavior
-  active_owner: ./develop-behavior/src/develop-behavior
+  - ./scopes/develop-behavior/src/develop-behavior
+  active_owner: ./scopes/develop-behavior/src/develop-behavior
   content_hash: sha256:ed7e6cfcba6c7cce9ee859109d58de477eb6ab2a9b09ee9c0b9a8bda41322b80
 - kind: project-relative
   target: antigravity
@@ -235,8 +235,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./develop-behavior/src/develop-behavior
-  active_owner: ./develop-behavior/src/develop-behavior
+  - ./scopes/develop-behavior/src/develop-behavior
+  active_owner: ./scopes/develop-behavior/src/develop-behavior
   content_hash: sha256:fe105ed514d35002063b7e46c0a84256577bd7a18918c6745ec8b1681808a265
 - kind: project-relative
   target: antigravity
@@ -244,8 +244,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -253,8 +253,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:e2d5f82f3534d64ffa524ecb2f8a491c640afc52068efd20547813ea19195afd
 - kind: project-relative
   target: antigravity
@@ -262,8 +262,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:5db7b0a3be6ea7b2635fae7039249e387351c72d57e1f5c0cc2686945c453679
 - kind: project-relative
   target: antigravity
@@ -271,8 +271,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:866b2a4297a6a237dee6fd75279b3d5558f88e3b8bb6d84a46497486f3adb5e6
 - kind: project-relative
   target: antigravity
@@ -280,8 +280,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:5310c987db20360b72afe7369c292e883b37f8465be0692fbec3c0696d78be07
 - kind: project-relative
   target: antigravity
@@ -289,8 +289,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:545907ad3afa123728c88ff98751a415e83fcefd7725edf6f36e6542d511152f
 - kind: project-relative
   target: antigravity
@@ -298,8 +298,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:422d928f6377eb303ff0aa1310b18cdba85f099bf4ad2829a92600e0992ffa61
 - kind: project-relative
   target: antigravity
@@ -307,8 +307,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:9b755785571f5925fbf05f29960fc1ae73d59b95ca88d1819f9f83bc9fdea615
 - kind: project-relative
   target: antigravity
@@ -316,8 +316,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:7173cfc90c067080fd55e099cc9fe49b8b7cccfe404f9751acd54df42256f729
 - kind: project-relative
   target: antigravity
@@ -325,8 +325,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:28aee96bbfa2079233f49bc87c82a22dba0a4962b5e5b8a3320ef5ad925cd6c1
 - kind: project-relative
   target: antigravity
@@ -334,8 +334,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:46880505b731e3c68289e038b87d9d00f48455659ec74fbfb34f2f5d2532b8fb
 - kind: project-relative
   target: antigravity
@@ -343,8 +343,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:936f99f0cb58e083d4fc1ed6747f46574d627091e9009957fa3285b6471cbe1f
 - kind: project-relative
   target: antigravity
@@ -352,8 +352,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:a3a0214e32623676be8cded6e55d81858e80b7f39c892fa4a4e3d2a134d796e8
 - kind: project-relative
   target: antigravity
@@ -361,8 +361,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:685d05c98849d4bf00e0b4a91468f8b3037247f609ed651647a47bcdd062c259
 - kind: project-relative
   target: antigravity
@@ -370,8 +370,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:4b3f7b51bbd3cb57665a1f922f08607bc9a3322f1e61e7ffc6bb24e7af44a9a8
 - kind: project-relative
   target: antigravity
@@ -379,8 +379,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:0651dc868db9166baf8d220992cd5729deee960c5c4501765e303c1917beaa13
 - kind: project-relative
   target: antigravity
@@ -388,8 +388,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:10b1895bdcc6dbc02ebed174d0510b3eb78a3e6c97cbf8036777dd80fe3b2647
 - kind: project-relative
   target: antigravity
@@ -397,8 +397,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:a48b9a02e8e68ef59cac3a6fec2450f9170b56b53261fa640ce54e7d607c76ef
 - kind: project-relative
   target: antigravity
@@ -406,8 +406,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:a3408a572ce1a8455183bb3088d71ed4f805619403ebce4a46bb62c6581c71e8
 - kind: project-relative
   target: antigravity
@@ -415,8 +415,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:4f57dbb993b125209b22819b6ae9363ddb03dd18dbe484aa52172edb794c41ea
 - kind: project-relative
   target: antigravity
@@ -424,8 +424,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-adr/src/review-adr
-  active_owner: ./review-adr/src/review-adr
+  - ./scopes/review-adr/src/review-adr
+  active_owner: ./scopes/review-adr/src/review-adr
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -433,8 +433,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-adr/src/review-adr
-  active_owner: ./review-adr/src/review-adr
+  - ./scopes/review-adr/src/review-adr
+  active_owner: ./scopes/review-adr/src/review-adr
   content_hash: sha256:4366ce7045870208e4257e00fede4aa6303a0f6ae866f16dc78b20f0f5bcf6b4
 - kind: project-relative
   target: antigravity
@@ -442,8 +442,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-adr/src/review-adr
-  active_owner: ./review-adr/src/review-adr
+  - ./scopes/review-adr/src/review-adr
+  active_owner: ./scopes/review-adr/src/review-adr
   content_hash: sha256:4a7e0ce41006bee668ca1efd79525b1f41f8a5bd0ce3bd68f5fe6d8afd5fff20
 - kind: project-relative
   target: antigravity
@@ -451,8 +451,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-docs/src/review-docs
-  active_owner: ./review-docs/src/review-docs
+  - ./scopes/review-docs/src/review-docs
+  active_owner: ./scopes/review-docs/src/review-docs
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -460,8 +460,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-docs/src/review-docs
-  active_owner: ./review-docs/src/review-docs
+  - ./scopes/review-docs/src/review-docs
+  active_owner: ./scopes/review-docs/src/review-docs
   content_hash: sha256:9e9b17a5073ae4b2e81fd0288be36dc7b49d35d45abd8b2e684941a860021521
 - kind: project-relative
   target: antigravity
@@ -469,8 +469,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-docs/src/review-docs
-  active_owner: ./review-docs/src/review-docs
+  - ./scopes/review-docs/src/review-docs
+  active_owner: ./scopes/review-docs/src/review-docs
   content_hash: sha256:d2815592b8c9a7ff3526506c18b168b5533052f735b27c36cd63b436cc0caba0
 - kind: project-relative
   target: antigravity
@@ -478,8 +478,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-verification/src/review-verification
-  active_owner: ./review-verification/src/review-verification
+  - ./scopes/review-verification/src/review-verification
+  active_owner: ./scopes/review-verification/src/review-verification
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -487,8 +487,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-verification/src/review-verification
-  active_owner: ./review-verification/src/review-verification
+  - ./scopes/review-verification/src/review-verification
+  active_owner: ./scopes/review-verification/src/review-verification
   content_hash: sha256:d9ec4f71f3e11a78264e03883c510a9d8bd432378bfdccbe190d4ac4849a6868
 - kind: project-relative
   target: antigravity
@@ -496,8 +496,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./review-verification/src/review-verification
-  active_owner: ./review-verification/src/review-verification
+  - ./scopes/review-verification/src/review-verification
+  active_owner: ./scopes/review-verification/src/review-verification
   content_hash: sha256:869cf35f3eb9a7bfac2c2615ce59beb4a7a0970cddc993f3c45b9fd56e39cdf3
 - kind: project-relative
   target: antigravity
@@ -505,8 +505,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -514,8 +514,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:d4eebd60d385a654bb10e04050f6082546774f81cc80b3d33d77167342896431
 - kind: project-relative
   target: antigravity
@@ -523,8 +523,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:91fd4a94dc55a383c409dc1247565af76db619330574328406700d893de956f6
 - kind: project-relative
   target: antigravity
@@ -532,8 +532,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:b70abbb9c21b530040ea5363f5b73deebc67836b4cfbff60e6ffca0eb0644620
 - kind: project-relative
   target: antigravity
@@ -541,8 +541,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:c9f8901bdba9faa4484d4c77f115ed648397295a809b644fc712345a7bff0199
 - kind: project-relative
   target: antigravity
@@ -550,8 +550,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:0fbb3f8c229a20c39d86ceecf37cfd702f3760ea06e5f0d0798e68581efbe795
 - kind: project-relative
   target: antigravity
@@ -559,8 +559,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:0340ba9d0935cf66a77915b323cfc3417b8d28c8e240d5152d3e18e35d7094ed
 - kind: project-relative
   target: antigravity
@@ -568,8 +568,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:108b8661a7d5842ae793b4f1f2c9eca0c776ec8e6a6db9e175db1ea16ca0d49e
 - kind: project-relative
   target: antigravity
@@ -577,8 +577,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:4ce6addc0f785368515ead1413f4bbd6fc93ef75475b4fbd9981f31d14951a46
 - kind: project-relative
   target: antigravity
@@ -586,8 +586,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -595,8 +595,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:7af2a72415f389cf400c6793be105453d755ce2720ac73d97b3402505e097244
 - kind: project-relative
   target: antigravity
@@ -604,8 +604,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:80528b0368071f409cba2244ffb6932cf4f368e6ae4659054f5699f7325debdf
 - kind: project-relative
   target: antigravity
@@ -613,8 +613,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:482628af62f50d64b058a3334fb51e455a170343572223178fbf7a7bb4260a4a
 - kind: project-relative
   target: antigravity
@@ -622,8 +622,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:91fd4a94dc55a383c409dc1247565af76db619330574328406700d893de956f6
 - kind: project-relative
   target: antigravity
@@ -631,8 +631,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:13a1aceeaa34580523345c61237d5ac333ae61b417139dd665710da9b3a2d158
 - kind: project-relative
   target: antigravity
@@ -640,8 +640,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:ba56046efd78fe5b8589ea429e20e777de06f7e759fba23bc3ef446ba4d2312c
 - kind: project-relative
   target: antigravity
@@ -649,8 +649,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:c9f8901bdba9faa4484d4c77f115ed648397295a809b644fc712345a7bff0199
 - kind: project-relative
   target: antigravity
@@ -658,8 +658,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:0fbb3f8c229a20c39d86ceecf37cfd702f3760ea06e5f0d0798e68581efbe795
 - kind: project-relative
   target: antigravity
@@ -667,8 +667,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:a981b4e3e183970817dbd60ad8a4876557aaaab765b226afb4de58ab70ce640b
 - kind: project-relative
   target: antigravity
@@ -676,8 +676,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:f123b7ddb57be91a7e77d75a4204a83b041322c631d894135eaa2cb89cd2528e
 - kind: project-relative
   target: antigravity
@@ -685,8 +685,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:9bad50264392685eb970c2d3fd01c037c2854cef40c78eabd87a3e844cf885ff
 - kind: project-relative
   target: antigravity
@@ -694,8 +694,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:795558edf5480734ca3e0964f5e2c591ffcc22e687ab8e2611f58d357541d44f
 - kind: project-relative
   target: antigravity
@@ -703,8 +703,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:b4e740ca36d5570df476ba9e7852d98f0befe6ff7035531df7b4311759168931
 - kind: project-relative
   target: antigravity
@@ -712,8 +712,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: null
 - kind: project-relative
   target: antigravity
@@ -721,8 +721,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:775ebf5550c00a3bb13d605a907861daf87bfa312651ce41b8a4d076f7f28c2d
 - kind: project-relative
   target: antigravity
@@ -730,8 +730,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:80528b0368071f409cba2244ffb6932cf4f368e6ae4659054f5699f7325debdf
 - kind: project-relative
   target: antigravity
@@ -739,8 +739,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:ba56046efd78fe5b8589ea429e20e777de06f7e759fba23bc3ef446ba4d2312c
 - kind: project-relative
   target: antigravity
@@ -748,8 +748,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:502da511978a349c637a0ace80876dc05c38890f56f6f32524aaafcf5c144ab1
 - kind: project-relative
   target: antigravity
@@ -757,8 +757,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:5da0c709cc91cd77faef793f4fdafc56b02bdb1cdd318b6d79f215224441dbc4
 - kind: project-relative
   target: antigravity
@@ -766,8 +766,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:e5075da84ed0c01d83132aeb4b84db6d3031fe7e0cacbd9da2cf259c77ba2b28
 - kind: project-relative
   target: antigravity
@@ -775,8 +775,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:deb2c93e1aa173a6ef5b3e36f2735ee58ee70a0d7522574f9b0f16fd154b5070
 - kind: project-relative
   target: antigravity
@@ -784,8 +784,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./scholarly-publication/src/scholarly-publication
-  active_owner: ./scholarly-publication/src/scholarly-publication
+  - ./scopes/scholarly-publication/src/scholarly-publication
+  active_owner: ./scopes/scholarly-publication/src/scholarly-publication
   content_hash: sha256:3572300c31e8456a8268162c4b8692150ba82e33aac29bba7cbc3756a2df2c84
 - kind: project-relative
   target: copilot
@@ -793,8 +793,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:c3e2c94fcd8a116873bdddd5239cef4b06882a89f6b4f27e2d2d0807d762d8c2
 - kind: project-relative
   target: copilot
@@ -802,8 +802,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:fba1f4a5b364f46399f245c88ba2689eac9ff21ab3499d7d09cac058ab73c869
 - kind: project-relative
   target: copilot
@@ -811,8 +811,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:15c729dff2445fad704e7a569742ed13e79c5f23a3d9242aa0b89be9c181f22a
 - kind: project-relative
   target: copilot
@@ -820,8 +820,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:9df275cd4b239f8a796a29f035374dda213372d6d553734c4228cfed15301a34
 - kind: project-relative
   target: copilot
@@ -829,8 +829,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:0bb017b3ce6b541185308971d1e2273e5199e86c3114952b64e2a4d8465c399f
 - kind: project-relative
   target: copilot
@@ -838,8 +838,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:e890c27396d02f93e46769422b08a27b7b7c5ab7841a929592f4d74f090da7e9
 - kind: project-relative
   target: copilot
@@ -847,8 +847,8 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./enterprise-translation-team/src/enterprise-translation-team
-  active_owner: ./enterprise-translation-team/src/enterprise-translation-team
+  - ./scopes/enterprise-translation-team/src/enterprise-translation-team
+  active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:8c5db425cf379279b85ad4f13cccb82943650a12491a36eff86f59d9da515a52
 - kind: project-relative
   target: copilot
@@ -856,6 +856,6 @@ deployments:
   runtime: null
   scope: project
   owners:
-  - ./protect-inputs/src/protect-inputs
-  active_owner: ./protect-inputs/src/protect-inputs
+  - ./scopes/protect-inputs/src/protect-inputs
+  active_owner: ./scopes/protect-inputs/src/protect-inputs
   content_hash: sha256:fc0adbdf00982f68932fd3bf6ec5def8afb40397e17d2ddc9f8fbf0022bfa828
