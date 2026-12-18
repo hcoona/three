@@ -438,6 +438,97 @@ def test_exit_and_required_work_are_separate() -> None:
     assert verdict.failures == {"failed"}
 
 
+def test_subtest_failures_are_not_conflicting_parent_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CI-003: mixed siblings are different observations of one invocation."""
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers = tlc\n")
+    (tmp_path / "test_reviews.py").write_text(
+        """import unittest
+
+import pytest
+
+
+class Reviews(unittest.TestCase):
+    def test_publication(self):
+        for complete in (True, False, True):
+            with self.subTest(complete=complete):
+                self.assertTrue(complete)
+
+
+@pytest.mark.tlc
+def test_unavailable(subtests):
+    with subtests.test():
+        pass
+    with subtests.test():
+        pytest.skip("missing render")
+""",
+        encoding="utf-8",
+    )
+    verdict = ci.Verdict()
+    ci.pytest_suites(tmp_path, tmp_path, verdict)
+    call = "test_reviews.py::Reviews::test_publication call"
+    unavailable = "test_reviews.py::test_unavailable call"
+    assert verdict.failures == {"repository", f"repository {call}"}
+    assert verdict.gaps == {f"models {unavailable}"}
+    assert verdict.outcomes["repository"][call] == ["failed"]
+    assert verdict.subtests["repository"][call] == {"passed": 2, "failed": 1}
+    assert verdict.subtests["models"][unavailable] == {"passed": 1, "skipped": 1}
+    assert len(verdict.selections["repository"]) == 3
+    report = verdict.save(tmp_path / "result.json", {"attempt": "mixed"})
+    assert json.loads(report.read_bytes())["subtests"] == verdict.subtests
+
+
+@pytest.mark.parametrize(
+    ("parents", "children", "failed", "gap"),
+    [
+        (["passed"], ["passed", "passed"], False, False),
+        (["passed"], ["passed", "failed"], True, False),
+        (["failed"], ["passed", "failed"], True, False),
+        (["passed"], ["failed", "skipped"], True, True),
+        (["passed"], ["inconclusive"], False, True),
+        ([], ["passed"], False, True),
+        ([], ["failed"], True, True),
+        (["passed", "failed"], ["failed"], True, True),
+    ],
+)
+def test_parent_phase_requires_its_own_completion(
+    parents: list[str], children: list[str], failed: bool, gap: bool
+) -> None:
+    rows = [
+        json.dumps(["review", "call", status, child])
+        for child, statuses in ((False, parents), (True, children))
+        for status in statuses
+    ]
+    for reports in (rows, reversed(rows)):
+        verdict = ci.Verdict()
+        verdict.pytest_coverage("suite", ["review call"], reports)
+        assert verdict.failures == ({"suite review call"} if failed else set())
+        assert verdict.gaps == ({"suite review call"} if gap else set())
+        assert ("review call" in verdict.outcomes["suite"]) == bool(parents)
+
+
+def test_broken_pytest_rows_leave_other_observations_intact() -> None:
+    verdict = ci.Verdict()
+    verdict.pytest_coverage(
+        "suite",
+        ["review call"],
+        [
+            '["review", "call", "failed", true]',
+            '["review", "call", "passed"]',
+            '["review", "call", "passed", false]',
+            '["truncated',
+        ],
+    )
+    assert verdict.gaps == {
+        "suite invalid pytest report line 2",
+        "suite invalid pytest report line 4",
+    }
+    assert verdict.failures == {"suite review call"}
+    assert verdict.outcomes["suite"]["review call"] == ["failed"]
+
+
 def test_pytest_reports(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
 ) -> None:

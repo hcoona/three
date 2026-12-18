@@ -87,6 +87,16 @@ the repository Python version. Match module paths to the nearest test
 project, and use the shared environment for the remaining modules.
 A failed collection doesn't cancel other environments.
 
+Pytest emits a `SubtestReport` with the same node ID and phase as its
+parent. At process exit, [pytest_coverage](../../scripts/ci.py) maps the
+reports to the phase outcomes used by [Summary](../../specs/CIProtocol.tla).
+A lone parent pass establishes completion. Replace that pass with any
+non-passing child outcomes. Keep conflicting parent outcomes and report
+missing parents even when every child passed. This projection depends
+on the sets of outcomes, not their order. It cannot detect an omitted
+iteration inside a completed test; use collected parameters or check
+the expected scenario set in that test.
+
 A configured pytest `testpaths` pattern with no collected tests leaves
 a gap even if another root supplies both suites. Also compare the
 [conventional test files](../../tests/README.md#adding-a-pytest-suite)
@@ -131,8 +141,10 @@ verdict, under a name containing the run ID and attempt (14 days).
 Compare `request` with the live parents, candidate and attempt. Check
 `tools`, the `inputs` inventories, `selected` IDs, `outcomes`, `exits`,
 `failures` and `gaps`. The project and target or Node runtime are in the
-suite key. Python case IDs include the phase. Do not count phases as
-separate tests. Raw logs, work directories and unrelated environment
+suite key. Python case IDs include the phase. Do not count phases or
+runtime subtests as additional selected cases. `subtests` records counts
+of child reports by suite, parent phase and outcome, not parameter values.
+Raw logs, work directories and unrelated environment
 variables are not part of the artifact. Keep private data out of test IDs.
 A missing upload requires investigation; a candidate-produced artifact
 cannot certify the integrity of its own checker.

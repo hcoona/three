@@ -97,9 +97,11 @@ Report [success](../06-acceptance/ci.md#ci-003) exactly when the required
 scope is known and every required check has a conclusive current pass.
 Identify failures and gaps separately, even when both occur. A missing,
 skipped, cancelled, inconclusive or conflicting result leaves a gap.
-This also applies within a suite. Keep verified failures when coverage
-is partial. An untraceable report for the current attempt leaves a gap
-even alongside a pass.
+This also applies within a suite. A failed subtest fails the enclosing
+phase. A different subtest passing does not contradict that failure.
+Missing parent completion or a skipped subtest still leaves a gap.
+Keep verified failures when coverage is partial. An untraceable report
+for the current attempt leaves a gap even alongside a pass.
 An expected counterexample counts as a pass only when its test observes
 the specified violation.
 

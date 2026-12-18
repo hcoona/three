@@ -66,6 +66,10 @@ observations explicitly when known. The order of reports has no meaning.
   for one item count once. An item outside the selected work and process
   exits for this subject indicates a coverage gap, even if every expected
   item passed. Retain any verifiable failure on the extra item too.
+- A dynamic subtest belongs to its collected parent phase. Distinct
+  siblings may differ. Their failures and incomplete observations
+  contribute to the result but cannot supply a missing parent report.
+  Conflicting reports for the parent itself remain a gap.
 - A part that did not report by the end of collection leaves a gap.
   Reassess if new evidence changes a previously closed observation set.
 

@@ -23,6 +23,7 @@ class Verdict:
     gaps: set[str] = field(default_factory=set)
     selections: dict[str, list[str]] = field(default_factory=dict)
     outcomes: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    subtests: dict[str, dict[str, Counter[str]]] = field(default_factory=dict)
     exits: dict[str, int] = field(default_factory=dict)
     inputs: dict[str, list[str]] = field(default_factory=dict)
     tools: dict[str, str] = field(default_factory=dict)
@@ -78,6 +79,49 @@ class Verdict:
         print(
             f"{name}: {len(wanted)} expected items, {len(outcomes)} reported",
             flush=True,
+        )
+
+    def pytest_coverage(
+        self, name: str, phases: list[str], rows: Iterable[str]
+    ) -> None:
+        """CI-003: project dynamic children onto their actual parent phase."""
+        parents: dict[str, set[str]] = defaultdict(set)
+        children: dict[str, Counter[str]] = defaultdict(Counter)
+        for number, row in enumerate(rows, 1):
+            try:
+                data = json.loads(row)
+            except json.JSONDecodeError:
+                data = None
+            match data:
+                case [str(node), str(phase), str(status), bool(child)]:
+                    item = f"{node} {phase}"
+                case _:
+                    self.gaps.add(f"{name} invalid pytest report line {number}")
+                    continue
+            if child:
+                children[item][status] += 1
+            else:
+                parents[item].add(status)
+
+        if children:
+            self.subtests[name] = dict(children)
+        for item, counts in children.items():
+            if item not in parents:
+                self.gaps.add(f"{name} {item}")
+                if "failed" in counts:
+                    self.failures.add(f"{name} {item}")
+                continue
+            # One passed child never cancels a sibling failure. A top-level
+            # pass means the method finished, not that every child passed.
+            problems = counts.keys() - {"passed"}
+            if problems:
+                if parents[item] == {"passed"}:
+                    parents[item].clear()
+                parents[item].update(problems)
+        self.coverage(
+            name,
+            phases,
+            ((item, status) for item, states in parents.items() for status in states),
         )
 
     def cases_for(self, file: str, name: str, missing: str) -> dict[str, list[str]]:
@@ -169,6 +213,7 @@ class Verdict:
             "requirements": self.requirements,
             "selected": self.selections,
             "outcomes": self.outcomes,
+            "subtests": self.subtests,
             "exits": self.exits,
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
@@ -489,14 +534,7 @@ def pytest_project(
             )
             verdict.exit(name, tests.returncode)
             with report.open(encoding="utf-8") as stream:
-                verdict.coverage(
-                    name,
-                    phases,
-                    (
-                        (f"{node} {phase}", status)
-                        for node, phase, status in map(json.loads, stream)
-                    ),
-                )
+                verdict.pytest_coverage(name, phases, stream)
 
 
 def build_info(assembly: Path) -> str:

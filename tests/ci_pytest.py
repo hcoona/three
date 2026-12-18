@@ -58,4 +58,5 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     # Preserve observations already made even if the process stops mid-suite.
     status = "inconclusive" if hasattr(report, "wasxfail") else report.outcome
     with Path(os.environ["CI_PYTEST_REPORT"]).open("a", encoding="utf-8") as stream:
-        print(json.dumps([report.nodeid, report.when, status]), file=stream)
+        child = isinstance(report, pytest.SubtestReport)
+        print(json.dumps([report.nodeid, report.when, status, child]), file=stream)
