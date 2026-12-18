@@ -8,12 +8,17 @@ description: Independently review a change for missed consumer failures, reduced
 Review only. Use the full diff including deleted and renamed files. If you
 authored the change, report a self-check, not an independent approval.
 Establish the trusted prior criteria and the exact candidate first. If
-either is missing, say what cannot be concluded.
+either is missing, say what cannot be concluded. Read the applicable
+decisions before reopening a question. Review changes to both a criterion
+and its checker together. Missing review is not an undecided policy.
 
 1. Identify the owner and every consumer commitment affected, including
    shared dependencies. Follow the owner's acceptance IDs to the observable
    behavior. For new behavior start from the request; distinguish an
-   author's proposal from an accepted requirement.
+   author's proposal from an accepted requirement. Check the user request
+   for obligations missing from the index. Trace the stable ID in reverse
+   from a failing case. Test whether the mapping preserves the operation,
+   order, failure boundary and progress; a matched name is not a proof.
 2. Compare each prior check with its replacement. Inspect changed selection,
    assertions, model bounds, assumptions, skips, tooling, hooks and workflows.
    Which bad product or lost check could now pass? An unchanged test count

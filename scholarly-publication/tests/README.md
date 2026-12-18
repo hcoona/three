@@ -3,7 +3,8 @@
 The [test project](pyproject.toml) pins Python 3.12.11 and the plugin's
 dependency versions separately from the repository environment. It
 requires uv access to that interpreter, the locked dependencies, the
-pinned Agent Skills validator and a working local Chromium-family browser.
+pinned Agent Skills validator, [TLC tools](../../verification/README.md#run-from-the-repository-root)
+and a working local Chromium-family browser.
 Tests use synthetic publications and temporary working directories; no
 source documents, model access or remote rendering service are required.
 

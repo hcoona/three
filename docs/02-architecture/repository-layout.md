@@ -135,7 +135,9 @@ not a file or a test count.
    For existing behavior pin the prior revision and compare its *checks*
    as well as its code. Reproduce an existing defect there and track it
    with the product. For new behavior use the stated acceptance cases.
-2. Update the [owner's documentation](documentation-layout.md#components-and-tests),
+2. Before implementation, [model and refine the behavior](../01-governance/traceability.md#what-is-required).
+   Name the concrete step and the abstract guarantee it implements.
+   Update the [owner's documentation](documentation-layout.md#components-and-tests),
    registration, dependency locks and test selection in the same change.
    Check [Git-derived metadata](../../verification/component-layout.md#git-derived-metadata)
    with the intended history. Keep helpers with their owner.

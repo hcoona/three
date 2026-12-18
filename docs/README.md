@@ -1,7 +1,5 @@
 # Documentation guide
 
-- repository: [CI-001](06-acceptance/ci.md#ci-001) — [coverage checks](../tests/test_ci.py)
-
 | Task | Start here |
 | --- | --- |
 | Check a prior decision before asking again | [Decision lookup](01-governance/document-governance.md#before-asking-for-a-decision) and [verification review boundary](02-architecture/adr/0012-review-verification-changes-independently.md) |
@@ -19,3 +17,20 @@
 | Register a project with its component or group | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
 | Place code, tests, specifications or documentation | [Architecture](02-architecture/README.md) |
 | Look up a design choice or propose a new one | [Architecture decision records](02-architecture/adr/README.md) |
+
+## Repository guarantees
+
+- repository: [CI-001](06-acceptance/ci.md#ci-001) — [test_missing_test_root_with_two_passing_suites](../tests/test_ci.py)
+- repository: [CI-002](06-acceptance/ci.md#ci-002) — [test_attempt_evidence_is_fresh](../tests/test_ci.py)
+- repository: [CI-003](06-acceptance/ci.md#ci-003) — [test_coverage](../tests/test_ci.py)
+- repository: [DEV-001](06-acceptance/development.md#dev-001) — [test_incomplete_guarantee](../tests/test_acceptance.py)
+- repository: [GROUP-001](06-acceptance/groups.md#group-001) — [test_component_and_group_registrations](../tests/test_catalog.py)
+- repository: [GROUP-002](06-acceptance/groups.md#group-002) — manual: follow the participants and shared property
+- repository: [GROUP-003](06-acceptance/groups.md#group-003) — manual: compare the guarantee with the actual participants
+- repository: [GROUP-004](06-acceptance/groups.md#group-004) — [test_nested_owner_inside_suite_expands_pytest_collection](../tests/test_component_layout.py)
+- repository: [GROUP-005](06-acceptance/groups.md#group-005) — [test_component_and_group_registrations](../tests/test_catalog.py)
+- repository: [INPUT-001](06-acceptance/original-inputs.md#input-001) — [test_whole_codex_patch](../tests/test_protect_inputs.py)
+- repository: [INPUT-002](06-acceptance/original-inputs.md#input-002) — manual: inspect original content on both sides of the full diff
+- repository: [INPUT-003](06-acceptance/original-inputs.md#input-003) — manual: independent review and any necessary maintainer confirmation
+- repository: [INPUT-004](06-acceptance/original-inputs.md#input-004) — manual: confirm the live revision pair before relying on a review
+- repository: [INPUT-005](06-acceptance/original-inputs.md#input-005) — [test_preserve_selection_and_reject_overwrite](../tests/test_protect_inputs.py)

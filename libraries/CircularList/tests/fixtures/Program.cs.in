@@ -1,3 +1,26 @@
 // RING-001: exercise the installed package, not a project reference.
-var actual = typeof(IO.Github.Hcoona.Collections.CircularList<int>).Assembly.GetName().Name;
-if (actual != "CircularList") throw new System.Exception(actual);
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using IO.Github.Hcoona.Collections;
+
+var actual = typeof(CircularList<int>).Assembly.GetName().Name;
+if (actual != "CircularList") throw new Exception(actual);
+if (args.Length == 0) return;
+if (args is not ["--observe"]) throw new ArgumentException();
+
+foreach (int[] input in JsonSerializer.Deserialize<int[][]>(Console.In.ReadToEnd()))
+{
+    var ring = new CircularList<int>(input[0]);
+    var evictions = new List<int>();
+    int[] callbackView = [];
+    ring.OnOverflow += (sender, item) =>
+    {
+        if (!ReferenceEquals(sender, ring)) throw new InvalidOperationException();
+        evictions.Add(item);
+        callbackView = ring.ToArray();
+    };
+    foreach (int value in input.Skip(1)) ring.Add(value);
+    Console.WriteLine(JsonSerializer.Serialize(new[] { ring.ToArray(), evictions.ToArray(), callbackView }));
+}

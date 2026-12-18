@@ -1,5 +1,7 @@
 # Groups
 
+Basis: [Group requirements](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_04_directory-structure-project-group.md#2026-12-14-wave-1) and the membership decisions below.
+
 A group gives related components a scope in which to state and
 verify shared behavior. A reviewer should be able to identify whose
 promise is under test even if the implementation moves between components.

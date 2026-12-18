@@ -115,6 +115,25 @@ on NUL bytes, retaining whitespace, newlines and complete names before
 a truncated record. Report [scan gaps](../04-contracts/checkout-access.md#completeness)
 without discarding findings.
 
+## ENG-001 guidance refinement
+
+The [user-facing result](../04-contracts/command-results.md#context)
+comes from one stable checkout. In [ContextPaths](../../specs/ContextPaths.tla)
+a directory is a sequence of path segments. Map a successfully resolved
+query to its final directory and the visited directories to `via`. In
+`Checkout.ReadLocal`, reading a file or testing a prefix has no externally
+visible effect. Ancestor collection corresponds to `Instructions`; a suite
+README corresponds to `SuiteGuidance`. `Ownership.Context` retains the
+ordered paths and selected owner. [Publication](../02-architecture/command-protocol.md#mapping-to-a-single-result)
+is the abstract commit. Reads before publication stutter. Failure to
+resolve the owner must not yield a parent answer.
+
+[GuidanceOracle](../../verification/GuidanceOracle.tla) exercises successful
+snapshots only. It does not model a changing filesystem or guarantee
+completion of a hung evaluator. The [protocol model](../../verification/CheckProtocol.tla)
+treats publication separately; `Refines` does not by itself prove guidance
+order or that the C# implementation conforms.
+
 ## From collection to publication
 
 | [Protocol step](../02-architecture/command-protocol.md#mapping-to-a-single-result) | Implementation boundary |

@@ -190,7 +190,7 @@ def test_tlc_coverage_uses_owner_paths(
         "@pytest.mark.tlc\ndef test_model(tmp_path):\n"
         "    with Path(os.environ['CI_TLC_REPORT']).open('a') as f:\n"
         "        for base in (Path.cwd()/'A', Path.cwd()/'A', tmp_path):\n"
-        "            print(json.dumps(str(base/'verification/Same.cfg')),file=f)\n"
+        "            print(json.dumps([str(base/'verification/Same.cfg'),'test_suite.py::test_model']),file=f)\n"
     )
     verdict = ci.Verdict()
     ci.pytest_suites(root, tmp_path, verdict)
@@ -340,6 +340,90 @@ def test_review_includes_the_old_path_and_new_gate(git_worktree: Path) -> None:
     assert review["criteria"] == ["tests/test_outcome.py"]
     assert review["automation"] == ["hk.pkl"]
     assert not any(ci.review_scope(root, original, original).values())
+
+
+def test_route_binds_exact_case_and_model_observation() -> None:
+    verdict = ci.Verdict()
+    route = {
+        "id": "RULE-001",
+        "owner": "Shop",
+        "test": "Shop/tests/test_match.py",
+        "witness": "test_price",
+        "config": "Shop/verification/Same.cfg",
+    }
+    verdict.routes = [
+        route,
+        {"owner": "Shop", "id": "RULE-002", "manual": "review wording"},
+    ]
+    correct = "test_match.py::Suite::test_price[2] call"
+    other = "test_match.py::Suite::test_price_in_dollars call"
+    suite = "python Shop/tests"
+    verdict.coverage(suite, [other], [(other, "passed")])
+    verdict.coverage(
+        "repository", ["Else/tests/" + correct], [("Else/tests/" + correct, "passed")]
+    )
+    verdict.bind()
+    assert verdict.gaps == {
+        "Shop RULE-001 test Shop/tests/test_match.py::test_price",
+        "Shop RULE-001 model Shop/verification/Same.cfg",
+    }
+    assert not verdict.requirements[1]["checks"]
+
+    ready = ci.Verdict(routes=[route])
+    ready.coverage(suite, [other, correct], [(other, "passed"), (correct, "failed")])
+    ready.model_cases[route["config"]] = [("models", "test_model.py::test_tlc call")]
+    ready.coverage(
+        "models",
+        ["test_model.py::test_tlc call"],
+        [("test_model.py::test_tlc call", "passed")],
+    )
+    ready.bind()
+    assert ready.requirements[0]["checks"] == {suite: [correct]}
+    assert ready.requirements[0]["modelChecks"] == {
+        "models": ["test_model.py::test_tlc call"]
+    }
+    assert ready.failures == {f"{suite} {correct}"}
+    assert not ready.gaps
+
+
+def test_route_requires_each_node_runtime() -> None:
+    route = {
+        "id": "APP-001",
+        "owner": "Store",
+        "test": "Store/tests/api.test.ts",
+        "witness": "reads",
+    }
+    verdict = ci.Verdict(routes=[route])
+    verdict.node_versions = ["22.0.0", "24.0.0"]
+    for version, title in zip(verdict.node_versions, ["reads", "writes"], strict=True):
+        name = f"node {version} Store test"
+        case = f"api.test.ts::API > {title}"
+        verdict.coverage(name, [case], [(case, "passed")])
+    verdict.bind()
+    assert verdict.gaps == {
+        "Store APP-001 test Store/tests/api.test.ts::reads [24.0.0]"
+    }
+
+
+def test_route_does_not_use_another_assembly_or_an_unobserved_model() -> None:
+    file = "Shop/tests/Prices/Case.cs"
+    route = {
+        "owner": "Shop",
+        "id": "SHOP-001",
+        "test": file,
+        "witness": "Read",
+        "config": "Shop/verification/One.cfg",
+    }
+    verdict = ci.Verdict(routes=[route])
+    verdict.inputs["native Prices [net11.0]"] = [file]
+    verdict.inputs["native Other [net11.0]"] = ["Other/tests/Case.cs"]
+    for suite, case in (("Prices", "Write"), ("Other", "Read")):
+        item = f"Sample.{case}(1)"
+        verdict.coverage(f"native {suite} [net11.0]", [item], [(item, "passed")])
+    verdict.model_cases[route["config"]] = [("models", "not-reported call")]
+    verdict.bind()
+    assert len(verdict.gaps) == 2
+    assert not verdict.requirements[0]["checks"]
 
 
 def test_exit_and_required_work_are_separate() -> None:

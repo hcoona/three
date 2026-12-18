@@ -2,6 +2,10 @@
 
 ## XLOG-001
 
+Refines [XLOG-001](../03-requirements/dependencies.md#xlog-001) via [XunitLoggerProvider](../../shared/XunitLoggerProvider.cs): shared implementation files do not merge the two package identities or dependency closures.
+
+Predicate: Compare dependency groups per framework in both NuGet files; these declarations are static.
+
 An application selecting one adapter must not need the other xUnit
 generation. Check each target in the actual NuGet archives against
 the original [v2](../../MicrosoftExtensions.Logging.Xunit/src/Directory.Packages.props)

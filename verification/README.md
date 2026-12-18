@@ -11,15 +11,17 @@ mise install --locked python uv java github:tlaplus/tlaplus
 mise exec -- uv run --locked pytest -m tlc
 ```
 
-The [TLC tests](../tests/test_ownership.py) record the expected state count or
+The [shared TLC tests](../tests/test_ownership.py) and the [owner-local guidance oracle](../eng/verification/README.md#guidance-oracle) record the expected state count or
 violation for each configuration. Ordinary runs must exhaust the state
 space. Faulty variants must violate the specified invariant, action
 property or temporal property. The [command protocol](../eng/verification/README.md#command-protocol)
 checks both the result and eventual completion.
 
 `test_model_inventory` in the non-TLC suite checks that the two verification
-directories have one pytest case per `.cfg` and a normal configuration for
-each `Check*.tla`. Removing a configuration and its test together can still
+directories have one inventory entry per `.cfg` and a normal configuration for
+each `Check*.tla`. The [full command](../docs/05-design/ci.md#case-evidence)
+also checks actual configuration use by the running tests.
+Removing a configuration and its test together can still
 reduce coverage. Review the [full change](../docs/01-governance/repository-checks.md#reviewing-changes-to-checks).
 
 The pytest runner gives each JVM its own temporary directory. In

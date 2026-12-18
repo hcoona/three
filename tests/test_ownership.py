@@ -214,6 +214,8 @@ def test_tlc_records_a_fresh_oracle(tmp_path: Path) -> None:
 def test_model_inventory() -> None:
     cases = tlc_cases()
     selected = [(scope, config) for scope, _, config, _ in cases]
+    # ENG-001 consumes its own fresh TLC rows in test_eng_cli.py, not here.
+    selected.append(("eng", "GuidanceOracle"))
     assert len(selected) == len(set(selected))
     assert set(selected) == {
         (scope, path.stem)

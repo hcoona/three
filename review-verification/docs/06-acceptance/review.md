@@ -2,11 +2,19 @@
 
 ## REVIEW-VERIFICATION-001
 
+Refines [REVIEW-VERIFICATION-001](../03-requirements/review.md#review-verification-001) via [review-verification](../../src/review-verification/apm.yml): resolve and deploy the authored bundle through the frozen lock.
+
+Predicate: Compare the installed files with their source; bundle identity is a snapshot property.
+
 Install the locked bundle in a fresh workspace. The manifest and skill
 must match the source byte for byte. An omitted or edited resource must
 not satisfy [the shared test](../../../tests/test_apm.py).
 
 ## REVIEW-VERIFICATION-002
+
+Refines [REVIEW-VERIFICATION-002](../03-requirements/review.md#review-verification-002) via [Review a change against its guarantees](../../src/review-verification/SKILL.md): compare the reviewer's observations with the decisions and evidence available for this revision.
+
+Predicate: Judge the response against the supplied cases; file installation alone cannot establish semantic quality.
 
 Ask an independent reviewer to compare a CLI change and its tests with
 the previous requirement. A library call still succeeds but the packaged

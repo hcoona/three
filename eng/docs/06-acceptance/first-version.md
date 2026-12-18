@@ -30,6 +30,10 @@ Include [both orders of evaluator completion](#catalog-evaluation).
 
 ## ENG-001
 
+Refines [ENG-001](../03-requirements/first-version.md#eng-001) via [ReadLocal](../../src/Checkout.cs): ancestor visits yield ordered instruction paths. See the [mapping and limits](../05-design/first-version.md#eng-001-guidance-refinement).
+
+TLA+: [Lookup](../../specs/ContextPaths.tla) → [InheritedGuidance](../../verification/GuidanceOracle.cfg)
+
 Compare `eng context review-adr/src/review-adr/apm.yml` with
 `eng context review-adr/tests/test_install.py` for [owner lookup](../03-requirements/first-version.md#eng-001).
 
@@ -134,6 +138,10 @@ gap, not retry the file and return a role. A fresh invocation can
 establish the configuration role.
 
 ## ENG-002
+
+Refines [ENG-002](../03-requirements/first-version.md#eng-002) via [ReadInventoryAsync](../../src/Checkout.cs): record incomplete enumeration even when known files can still be verified.
+
+TLA+: [Inventory](../../specs/CheckoutInventory.tla) → [ScanCoverage](../../verification/CheckInventory.cfg)
 
 Run `eng verify catalog` for [repository verification](../03-requirements/first-version.md#eng-002).
 
@@ -363,6 +371,10 @@ and reset the checkout between cases.
 
 ## ENG-003
 
+Refines [ENG-003](../03-requirements/first-version.md#eng-003) via [Main](../../src/Program.cs): the packaged command must invoke the intended executable rather than the source tree.
+
+TLA+: [Usable](../../specs/CheckoutExecution.tla) → [ExactBuild](../../verification/CheckExecution.cfg)
+
 For [tool delivery](../03-requirements/first-version.md#eng-003),
 start with a compatible .NET SDK, the tool package, the original example
 and no existing `eng` installation. Install the package as a .NET tool.
@@ -385,6 +397,10 @@ with the actual package. Also run A again by its original path. Expect A.
 The [delivery tests](../../verification/README.md#execution-probe) cover both a disposable tool and `eng`.
 
 ## ENG-004
+
+Refines [ENG-004](../03-requirements/first-version.md#eng-004) via [RunAsync](../../src/Program.cs): read the selected checkout for each invocation even if the caller can reuse a matching executable.
+
+TLA+: [SameCheckout](../../specs/CheckoutExecution.tla) → [OneCheckout](../../verification/CheckExecution.cfg)
 
 Check [repository execution](../03-requirements/first-version.md#eng-004)
 with both commands. Install A once and keep it on the search path.

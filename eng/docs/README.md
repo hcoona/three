@@ -13,7 +13,10 @@ The second checks registrations against the whole checkout. Both return
 one [JSON result](04-contracts/command-results.md). A nonzero exit can
 still carry useful findings.
 
-- app: [ENG-003](06-acceptance/first-version.md#eng-003) — [installed tool](../tests/test_eng_delivery.py)
+- app: [ENG-001](06-acceptance/first-version.md#eng-001) — [test_guidance_oracle](../tests/test_eng_cli.py)
+- app: [ENG-002](06-acceptance/first-version.md#eng-002) — [test_partial_inventory](../tests/test_eng_cli.py)
+- app: [ENG-003](06-acceptance/first-version.md#eng-003) — [test_installed_eng](../tests/test_eng_delivery.py)
+- app: [ENG-004](06-acceptance/first-version.md#eng-004) — [test_revision_and_worktree_selection](../tests/test_eng_delivery.py)
 
 ## Intent and constraints
 

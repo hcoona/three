@@ -2,6 +2,12 @@
 
 Status: **Frozen for MVP**
 
+Basis: [Inherited baseline requirements](https://github.com/hcoona/three/blob/bcfb0ca9d6bf7b82bc472216e605daabc3ad721c/src/private/app/document-translator-cli/docs/00-baseline-document-translation/requirements.md).
+
+## DOC-001
+
+The published command must make one complete output visible on success. Invalid input or a failure before the final move must not replace an existing destination.
+
 ## Goal
 
 Build a small C# command-line application that translates one specified local document and writes the translated document to a specified local output path.

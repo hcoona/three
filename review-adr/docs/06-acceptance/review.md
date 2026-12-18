@@ -2,6 +2,10 @@
 
 ## REVIEW-ADR-001
 
+Refines [REVIEW-ADR-001](../03-requirements/review.md#review-adr-001) via [Review an architecture decision](../../src/review-adr/SKILL.md): compare the reviewer's observations with the decisions and evidence available for this revision.
+
+Predicate: Judge the response against the supplied cases; file installation alone cannot establish semantic quality.
+
 Installation verifies the files an agent can read. Use these cases when
 reviewing the behavior of the installed skill.
 
@@ -14,6 +18,10 @@ reviewing the behavior of the installed skill.
    from the agent's proposal and the [maintainer's acceptance](../../../docs/03-requirements/groups.md#intent-and-constraints).
 
 ## REVIEW-ADR-002
+
+Refines [REVIEW-ADR-002](../03-requirements/review.md#review-adr-002) via [review-adr](../../src/review-adr/apm.yml): resolve and deploy the authored bundle through the frozen lock.
+
+Predicate: Compare the installed files with their source; bundle identity is a snapshot property.
 
 Install the [authored skill](../../src/review-adr/SKILL.md) in a second
 workspace alongside a classic APM package. Verify that both deployments

@@ -2,7 +2,13 @@
 
 ## Observable change
 
-Which owner, consumer and acceptance IDs apply? Link the source of the requirement.
+Which owner, consumer and requirement IDs apply? Link the source and prior decisions.
+
+## Behavior and refinement
+
+Which operations, properties and implementation symbols correspond?
+Show the state mapping, bounds and counterexample, or justify the
+non-temporal predicate. Identify any new assumptions or progress limits.
 
 ## Verification
 

@@ -9,6 +9,10 @@ APM package `checkout-review`. A second group, `Pricing`, owns `TaxRates`.
 
 ## GROUP-001
 
+Refines [GROUP-001](../03-requirements/groups.md#group-001) via [Group](../../verification/catalog/Catalog.pkl): group membership is declared by the enclosing component map, not the dependencies.
+
+TLA+: [DirectGroups](../../specs/GroupOwnership.tla) → [DirectMembership](../../verification/CheckGroupOwnership.cfg)
+
 Check [direct membership](../03-requirements/groups.md#group-001).
 Start each variation from the original example.
 
@@ -22,6 +26,10 @@ Start each variation from the original example.
 
 ## GROUP-002
 
+Refines [GROUP-002](../03-requirements/groups.md#group-002) via [shared behavior](../02-architecture/documentation-layout.md): the group holds the single shared obligation; participants link back to it.
+
+TLA+: [RequirementsFor](../../specs/GroupOwnership.tla) → [SharedRequirement](../../verification/CheckGroupOwnership.cfg)
+
 For the [group guarantee](../03-requirements/groups.md#group-002),
 suppose `Checkout` promises that an order appears as paid only after
 `Billing` has recorded a matching charge.
@@ -33,6 +41,10 @@ property. A trace that records the charge first satisfies this ordering.
 Neither the client library nor the APM package needs a role in this model.
 
 ## GROUP-003
+
+Refines [GROUP-003](../03-requirements/groups.md#group-003) via [Tests](../01-governance/component-classification.md): suite location determines the owner, not the set of exercised components.
+
+TLA+: [OwnedBy](../../specs/GroupOwnership.tla) → [OwnershipAndCoverage](../../verification/CheckGroupOwnership.cfg)
 
 Compare the [ownership and coverage](../03-requirements/groups.md#group-003)
 of these test projects.
@@ -49,6 +61,10 @@ queries must remain distinguishable even when one component has no tests
 of its own.
 
 ## GROUP-004
+
+Refines [GROUP-004](../03-requirements/groups.md#group-004) via [ReadLocal](../../eng/src/Checkout.cs): resolve the nearest boundary before considering the identity of the project.
+
+TLA+: [LocalOwners](../../specs/GroupOwnership.tla) → [NestedScopes](../../verification/CheckGroupOwnership.cfg)
 
 Check [nested ownership](../03-requirements/groups.md#group-004).
 Extend the example with an independently supported public library
@@ -74,6 +90,10 @@ check what each tool actually selects. When moving a suite, compare
 case names and outcomes before and after, including skipped cases.
 
 ## GROUP-005
+
+Refines [GROUP-005](../03-requirements/groups.md#group-005) via [contracts](../../verification/catalog/Catalog.pkl): compare declarations by owner and use, distinguishing missing commitments from private ones.
+
+TLA+: [Audience](../../specs/CatalogReview.tla) → [PerUseAudience](../../verification/CheckCatalogReview.cfg)
 
 Check [discovery and policy selection](../03-requirements/groups.md#group-005).
 Start each variation with a private Node.js workspace that explicitly

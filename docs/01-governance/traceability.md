@@ -77,6 +77,62 @@ and output pairs for a deterministic mapping. A counterexample can change
 an earlier requirement. Keep unresolved choices visible when checking
 the parts that are already understood.
 
+### What is required
+
+[DEV-001](../03-requirements/development.md#dev-001) applies to behavior,
+not project size. Work one guarantee at a time. Before writing production
+code, identify the request, prior decisions, assumptions, success, forbidden
+outcome and a distinguishing case. For unchanged behavior reuse its chain
+and compare the old and new observations. Do not manufacture a new
+requirement for a formatting change.
+
+1. **State the contract.** Name the actor, operation, visible result and
+   failure boundary. Record the basis in the owner's requirements. Trace
+   inherited promises as such. A suggestion, a deployed behavior and an
+   explicit human decision have different authority.
+2. **Model before implementation.** For ordering, interleavings, retry,
+   ownership transfer, failure recovery or progress, specify the external
+   states and actions in TLA+. Check a reachable success and a forbidden
+   history. Record the checked bounds, assumptions and a negative control.
+   A predicate is not a substitute for a temporal obligation. For a pure
+   transformation, fixed artifact shape or review criterion, state the
+   input/output predicate and why that observation is sufficient. Use the
+   appropriate executable check or explicit review. A mixed feature can
+   have both kinds of guarantee. Do not silently narrow the problem when
+   a model, input or host is unavailable.
+3. **Refine across real boundaries.** Map initial and concrete state to the
+   abstract state. For each concrete step give the abstract operation or
+   explain why the step is unobservable (stuttering). Identify the commit
+   point, failures, new assumptions and safety and progress consequences.
+   A loop can preserve safety while never finishing. Describe the
+   interface in the owner's contracts and the realization in design;
+   link existing definitions instead of duplicating them. Check important
+   intermediate refinements, not an arbitrary number of models.
+4. **Bind names and observations.** Keep one owner-local ID from requirement
+   through [acceptance](../02-architecture/documentation-layout.md#acceptance-index).
+   Use the actual operation, TLA+ operator, enabled property, implementation
+   symbol and test identity. They need not be spelled alike. For example
+   [ENG-001](../../eng/docs/06-acceptance/first-version.md#eng-001) relates
+   `Lookup` and `InheritedGuidance` to `Checkout.ReadLocal`, not to a C#
+   method guessed from the model's name. A refactor updates the mapping
+   without renumbering the guarantee. Check the real implementation against
+   independently derived observations, not only another copy of its logic.
+5. **Close the loop.** Inspect the [current evidence](../05-design/ci.md#case-evidence).
+   Report what was modeled, what ran, what still needs review and which
+   assumptions remain untested. A new counterexample, incident or operational
+   constraint goes back to the same ID, or to a new ID if the promise
+   changes. Preserve the failure as a regression and rerun affected checks.
+
+The file and CI checks enforce references and observed selection. They
+cannot establish authorship, whether the chosen abstraction is adequate,
+whether the model was written first, or arbitrary code equivalence. These
+are required [review questions](repository-checks.md#reviewing-changes-to-checks),
+not optional work or a reason to recursively check the reviewer.
+
+The distinction between modeling and verification methods draws on
+sections 2.1, 4.3, 7, 13 and 19 of the [assistant proposal](#a-mixed-conversation).
+The human request sets the lifecycle goal; the mapping format is local.
+
 ## Following a change
 
 Start from the requirement or decision. Follow links to the current rule,

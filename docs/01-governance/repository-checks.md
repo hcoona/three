@@ -104,6 +104,7 @@ would have failed before. Use a concrete example to check the answer.
 | Change in the diff | What to examine |
 | --- | --- |
 | Requirement or acceptance criterion | Trace changed wording and exceptions to the source and the maintainer's decisions. |
+| Behavioral change | Check [the chain](traceability.md#what-is-required) from the request, not only from IDs the author recorded. Would a missing interleaving or wrong operation still pass? |
 | Checker, model or test | Look for omitted paths, weaker assertions, narrower inputs, removed invariants and skipped cases. |
 | Hooks, CI or review instructions | Check which actions the hooks can see, what still runs and which changes a reviewer might miss. |
 
@@ -175,6 +176,8 @@ number, filename, title and status of each record. It skips the template.
 
 The `acceptance` step uses the same typed catalog export to check the
 [documentation layout and delivery links](../02-architecture/documentation-layout.md#acceptance-index).
+It checks owner-local ID coverage and links from the requirement basis
+through the model or predicate to a named implementation and check.
 It does not run tests or establish that the linked check is adequate.
 
 The `catalog-schema` step renders the [typed export](../../verification/catalog/Export.pkl).

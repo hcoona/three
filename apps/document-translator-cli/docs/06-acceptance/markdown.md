@@ -2,6 +2,10 @@
 
 ## DOC-002
 
+Refines [DOC-002](../03-requirements/markdown.md#doc-002) via [Patch](../../src/MarkdownSourcePatcher.cs): apply validated source ranges to the original bytes; publication is a separate DOC-001 step.
+
+Predicate: Compare complete bytes and diagnostics for a fixed input and deterministic translation. No service ordering is implied.
+
 Follow the [requirements](../03-requirements/markdown.md) and
 [offline suite](../../tests/Hcoona.DocumentTranslatorCli.Tests/MarkdownGoldenFixtureTests.cs).
 Use the [command cases](cli.md#doc-001) for whole-document behavior.

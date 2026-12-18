@@ -9,6 +9,10 @@ that the reported observations are accurate.
 
 ## CI-001
 
+Refines [CI-001](../03-requirements/ci.md#ci-001) via [pytest_plan](../../scripts/ci.py): Git inputs establish required modules before pytest reports are available.
+
+TLA+: [Required](../../specs/CIEvidence.tla) → [FullScope](../../verification/CheckCIEvidence.cfg)
+
 | Variation | Expected observation |
 | --- | --- |
 | Add a failing C# file beside a test project but outside its compile inputs | Name the omitted file. Include it in a test target and observe the failure. A linked file compiled for only one intended framework is not an omission. |
@@ -36,6 +40,10 @@ that the reported observations are accurate.
 
 ## CI-002
 
+Refines [CI-002](../03-requirements/ci.md#ci-002) via [save](../../scripts/ci.py): record the fixed request with a fresh report; consumers must still compare the live attempt.
+
+TLA+: [Subject](../../specs/CIEvidence.tla) → [CurrentEvidence](../../verification/CheckCIEvidence.cfg)
+
 | Variation | Expected observation |
 | --- | --- |
 | Run a passing and a failing candidate with fresh report paths | After scratch cleanup each file must identify its own request, selected IDs, reported statuses and exits. Reusing either path must fail without changing the prior bytes. |
@@ -49,6 +57,10 @@ that the reported observations are accurate.
 | Start a retry, change the candidate or add a newly identified commit after assessment and just before [use](../02-architecture/ci.md#from-observations-to-a-verdict) | Reassess against the live request. Expect a gap for the retried suite, all checks on the new revision or the additional message respectively, until matching evidence arrives. |
 
 ## CI-003
+
+Refines [CI-003](../03-requirements/ci.md#ci-003) via [coverage](../../scripts/ci.py): the set of outcomes for each selected item determines failures and gaps independently; the process exit is checked separately.
+
+TLA+: [Summary](../../specs/CIProtocol.tla) → [ExactResult](../../verification/CheckCIProtocol.cfg)
 
 | Variation | Expected observation |
 | --- | --- |

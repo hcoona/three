@@ -13,6 +13,7 @@ mise exec -- uv run --locked pytest eng/tests
 
 | [Acceptance area](../docs/06-acceptance/first-version.md) | Automated evidence |
 | --- | --- |
+| ENG-001 | [test_guidance_oracle](test_eng_cli.py) compares fresh [TLC observations](../verification/README.md#guidance-oracle) with direct C# CLI output for six queries under four guidance layouts. |
 | ENG-001 and ENG-002 | [ProtocolTests](Eng.Tests/ProtocolTests.cs) checks the [command matrix](../verification/CheckProtocol.tla) and [local cases](../verification/CheckLocal.tla). It uses an authored skill beside a deployed manifest. Independent use of an ordinary copy is modeled only. |
 | Ownership and inspection | [BoundaryTests](Eng.Tests/BoundaryTests.cs) covers nested scopes, same-name group and member projects, suites and guidance. [ReaderTests](Eng.Tests/ReaderTests.cs) exercises invalid exports, declarations and configuration. |
 | Checkout inventory | [InventoryTests](Eng.Tests/InventoryTests.cs) covers the [inventory matrix](../verification/CheckInventory.tla), distinguishing path resolution failures from unreadable file contents. |

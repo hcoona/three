@@ -112,6 +112,10 @@ components {
         primaryProject = "package.json"
         contracts { ["app"] = "public" }
     }
+    ["develop-behavior"] {
+        primaryProject = "src/develop-behavior/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
     ["protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

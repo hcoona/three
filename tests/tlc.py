@@ -58,7 +58,8 @@ def run_tlc(
     if report := os.environ.get("CI_TLC_REPORT"):
         path = owner / "verification" / f"{config}.cfg"
         with Path(report).open("a", encoding="utf-8") as stream:
-            print(json.dumps(str(path.absolute())), file=stream)
+            node = os.environ["PYTEST_CURRENT_TEST"].removesuffix(" (call)")
+            print(json.dumps([str(path.absolute()), node]), file=stream)
     return result
 
 

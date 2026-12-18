@@ -6,4 +6,4 @@ own the input rules. This package delivers the
 See [host setup](../../docs/02-architecture/apm-packages.md#agent-setup)
 before relying on it.
 
-- apm: [HOOK-001](06-acceptance/deployment.md#hook-001) — [consumer installation](../../tests/test_apm.py)
+- apm: [HOOK-001](06-acceptance/deployment.md#hook-001) — [test_workspace_install](../../tests/test_apm.py)

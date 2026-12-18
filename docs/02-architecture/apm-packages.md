@@ -7,15 +7,16 @@ from its authored package's `apm.yml`. A consuming workspace selects
 dependencies and deployment targets in its own `apm.yml`. The root manifest configures this workspace.
 Its required name and version describe the consumer.
 
-Each review skill is an independently installable
+Each standalone skill is an independently installable
 [HYBRID bundle](https://microsoft.github.io/apm/reference/package-types/#skill-bundle-skillmd-at-root).
 Put `SKILL.md` beside `apm.yml` in `src/<skill-name>/`. The directory
 name must match the [skill name](https://agentskills.io/specification#name-field).
 APM deploys the whole bundle, including its manifest. Keep tests outside
 the bundle so edits to tests leave the consumer's locked snapshot intact.
 
-| Skill | Review focus | Acceptance cases |
+| Skill | Task | Acceptance cases |
 | --- | --- | --- |
+| [develop-behavior](../../develop-behavior/src/develop-behavior/SKILL.md) | Author a guarantee and check its refinement | [Authoring and delivery](../../develop-behavior/docs/06-acceptance/workflow.md) |
 | [review-docs](../../review-docs/src/review-docs/SKILL.md) | Current guidance, duplicated rules, attribution and evidence | [Documentation review](../../review-docs/docs/06-acceptance/review.md) |
 | [review-verification](../../review-verification/src/review-verification/SKILL.md) | Missing consumer failures, coverage loss and stale evidence | [Verification review](../../review-verification/docs/06-acceptance/review.md) |
 | [review-adr](../../review-adr/src/review-adr/SKILL.md) | Decision scope, alternatives, consequences and supersession | [ADR review](../../review-adr/docs/06-acceptance/review.md) |

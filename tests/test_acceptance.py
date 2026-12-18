@@ -1,5 +1,6 @@
 """CI-001: a real owner needs its own route to an acceptance case."""
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -13,9 +14,37 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_workspace_routes() -> None:
-    subprocess.run(
-        [sys.executable, "-m", "scripts", "check-acceptance"], cwd=ROOT, check=True
+    result = subprocess.check_output(
+        [sys.executable, "-m", "scripts", "check-acceptance", "--json"], cwd=ROOT
     )
+    routes = json.loads(result)
+    assert any(
+        r["owner"] == "eng" and r["id"] == "ENG-001" and r["operator"] == "Lookup"
+        for r in routes
+    )
+    assert len(routes) == len({(r["owner"], r["id"]) for r in routes})
+
+
+def document(docs: Path, key: str) -> None:
+    """Populate the two independently inventoried sides of an obligation."""
+    source = docs / "03-requirements"
+    source.mkdir(parents=True, exist_ok=True)
+    target = docs / "06-acceptance"
+    target.mkdir(exist_ok=True)
+    (docs.parent / "decision.md").write_text("# Decision\n")
+    (docs.parent / "quote.py").write_text("def price(): pass\n")
+    requirement = source / "rules.md"
+    if not requirement.is_file():
+        requirement.write_text("Basis: [Decision](../../decision.md)\n")
+    with requirement.open("a") as stream:
+        stream.write(f"## {key}\nReturn one quote.\n")
+    with (target / "rules.md").open("a", encoding="utf-8") as stream:
+        stream.write(
+            f"## {key}\n\n"
+            f"Refines [{key}](../03-requirements/rules.md#{key.lower()}) "
+            "via [price](../../quote.py): return the quoted amount.\n"
+            "Predicate: compare the returned amount; no shared state.\n"
+        )
 
 
 def test_group_and_member_routes(git_worktree: Path) -> None:
@@ -35,8 +64,7 @@ def test_group_and_member_routes(git_worktree: Path) -> None:
         ("Billing/Tax", "lib"),
     ):
         docs = root / name / "docs"
-        (docs / "06-acceptance").mkdir(parents=True)
-        (docs / "06-acceptance/rules.md").write_text("## PRICE-001\n")
+        document(docs, "PRICE-001")
         (docs / "README.md").write_text(
             f"- {kind}: [PRICE-001](06-acceptance/rules.md#price-001) — manual: compare quotes\n",
             encoding="utf-8",
@@ -45,17 +73,22 @@ def test_group_and_member_routes(git_worktree: Path) -> None:
         acceptance.check(root)
     with (docs / "README.md").open("a", encoding="utf-8") as index:
         index.write(
-            "- app: [CLI-001](06-acceptance/rules.md#cli-001) — [CLI](../tests/test_cli.py)\n"
+            "- app: [CLI-001](06-acceptance/rules.md#cli-001) — [test_price](../tests/test_cli.py)\n"
         )
     with pytest.raises(ValueError, match="## CLI-001"):
         acceptance.check(root)
-    (docs / "06-acceptance/rules.md").write_text("## PRICE-001\n## CLI-001\n")
+    document(docs, "CLI-001")
     with pytest.raises(ValueError, match="test_cli.py"):
         acceptance.check(root)
     test = root / "Billing/Tax/tests/test_cli.py"
     test.parent.mkdir()
-    test.touch()
-    acceptance.check(root)
+    test.write_text("def test_unrelated(): pass\n")
+    with pytest.raises(ValueError, match="missing test name test_price"):
+        acceptance.check(root)
+    test.write_text("def test_price(): pass\n")
+    routes = acceptance.check(root)
+    assert len(routes) == 4
+    assert sum("manual" in route for route in routes) == 3
     (docs / "orphan.md").touch()
     with pytest.raises(ValueError, match="orphan.md"):
         acceptance.check(root)
@@ -66,20 +99,78 @@ def test_group_and_member_routes(git_worktree: Path) -> None:
 )
 def test_invalid_index(tmp_path: Path, fault: str) -> None:
     docs = tmp_path / "docs"
-    (docs / "06-acceptance").mkdir(parents=True)
-    record = docs / "06-acceptance/cases.md"
-    record.write_text("## SAMPLE-001\n")
-    line = "- app: [SAMPLE-001](06-acceptance/cases.md#sample-001) — manual: device required"
+    document(docs, "SAMPLE-001")
+    record = docs / "06-acceptance/rules.md"
+    line = "- app: [SAMPLE-001](06-acceptance/rules.md#sample-001) — manual: device required"
     index = docs / "README.md"
+    index.write_text(line + "\n", encoding="utf-8")
+    files = {p.relative_to(tmp_path) for p in tmp_path.rglob("*") if p.is_file()}
+    assert not list(acceptance.inspect(tmp_path, files, Path(), {"app"}))
     if fault == "fenced":
         line = "~~~markdown\n" + line + "\n~~~"
     elif fault == "fragment":
         line = line.replace("#sample", "#other")
     elif fault == "duplicate":
-        record.write_text("## SAMPLE-001\n## SAMPLE-001\n")
+        record.write_text(
+            record.read_text() + "\n## SAMPLE-001\nDuplicate.\n", encoding="utf-8"
+        )
     elif fault == "outside":
         line = line.split("manual:")[0] + "[test](../../tests/test_foreign.py)"
-    if fault != "missing":
+    if fault == "missing":
+        index.unlink()
+    else:
         index.write_text(line + "\n", encoding="utf-8")
-    files = {record.relative_to(tmp_path), index.relative_to(tmp_path)}
+    assert list(acceptance.inspect(tmp_path, files, Path(), {"app"}))
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "basis",
+        "orphan",
+        "duplicate",
+        "symbol",
+        "method",
+        "operator",
+        "property",
+        "conflict",
+    ],
+)
+def test_incomplete_guarantee(tmp_path: Path, fault: str) -> None:
+    docs = tmp_path / "docs"
+    document(docs, "SALE-001")
+    (docs / "README.md").write_text(
+        "- app: [SALE-001](06-acceptance/rules.md#sale-001) — manual: inspect display\n",
+        encoding="utf-8",
+    )
+    case = docs / "06-acceptance/rules.md"
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "verification").mkdir()
+    spec = tmp_path / "specs/Quote.tla"
+    spec.write_text("Quote(x) == x\n")
+    cfg = tmp_path / "verification/Quote.cfg"
+    cfg.write_text("INVARIANT Preserved\n")
+    predicate = "Predicate: compare the returned amount; no shared state."
+    model = "TLA+: [Quote](../../specs/Quote.tla) → [Preserved](../../verification/Quote.cfg)"
+    case.write_text(case.read_text().replace(predicate, model), encoding="utf-8")
+    files = {
+        path.relative_to(tmp_path) for path in tmp_path.rglob("*") if path.is_file()
+    }
+    assert not list(acceptance.inspect(tmp_path, files, Path(), {"app"}))
+    if fault == "basis":
+        (tmp_path / "decision.md").unlink()
+    elif fault == "orphan":
+        document(docs, "SALE-002")
+    elif fault == "duplicate":
+        document(docs, "SALE-001")
+    elif fault == "symbol":
+        (tmp_path / "quote.py").write_text("def other(): pass\n")
+    elif fault == "method":
+        case.write_text(case.read_text().replace(model, ""))
+    elif fault == "operator":
+        spec.write_text("\\* Quote(x) == x\nOther == TRUE\n")
+    elif fault == "property":
+        cfg.write_text("INVARIANT Other \\* Preserved\nCONSTANT Preserved = TRUE\n")
+    else:
+        case.write_text(case.read_text() + predicate + "\n")
     assert list(acceptance.inspect(tmp_path, files, Path(), {"app"}))

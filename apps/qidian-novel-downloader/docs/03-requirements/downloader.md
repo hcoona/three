@@ -8,6 +8,12 @@
 
 ---
 
+Basis: [Inherited downloader requirements](https://github.com/hcoona/three/blob/bcfb0ca9d6bf7b82bc472216e605daabc3ad721c/src/private/app/qidian-novel-downloader/docs/requirements.md).
+
+## QIDIAN-001
+
+The published CLI must expose its documented command names without starting a browser when asked for help. It must reject unknown options. The wider requirements below retain their draft status.
+
 ## 1. Purpose and Scope
 
 This document defines the user-visible and externally verifiable requirements

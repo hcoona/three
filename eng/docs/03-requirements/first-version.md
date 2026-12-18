@@ -1,5 +1,7 @@
 # First-version requirements
 
+Basis: [Maintainer CLI decision](../../../docs/02-architecture/adr/0004-package-eng-as-a-dotnet-tool.md#cli-review) and [catalog responsibilities](../../../docs/02-architecture/adr/0009-distinguish-groups-components-and-projects.md#decision).
+
 The [agreed scope](../README.md#intent-and-constraints)
 sets the two commands and the delivery format. The guarantees
 below translate existing repository rules into observable outcomes.

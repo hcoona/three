@@ -5,6 +5,21 @@ verification and lookups on one stable checkout. [ContextPaths](../specs/Context
 applies ownership to path queries. See the [pytest parameters](../../tests/test_ownership.py)
 for each configuration's expected state count or violation.
 
+## Guidance oracle
+
+[ENG-001](../docs/03-requirements/first-version.md#guidance) names
+`Lookup` as the observation. [The fixture](GuidanceOracle.tla) selects six
+queries in a group, parent and nested child, with local rules and suite
+readmes independently present or absent. The [configuration](GuidanceOracle.cfg)
+checks the original owner and guidance laws before recording observations.
+Rows encode the 1-based query, two flags, owner location, README bit and
+ordered instruction locations. Compare the complete 24-row input product
+with the [real CLI](../tests/test_eng_cli.py), including the detour through
+`docs/..` and the non-suite `tests-old`. Missing or repeated rows cannot
+satisfy the comparison. Reversing either the modeled chain or the C#
+ancestor enumeration must fail. These snapshots supplement rather than
+replace the failure and ambiguity cases below.
+
 ## Path queries
 
 [CheckPaths](CheckPaths.tla) applies [ENG-001](../docs/03-requirements/first-version.md#path-boundaries)

@@ -2,6 +2,24 @@
 
 ## DOC-001
 
+Refines [DOC-001](../03-requirements/baseline.md#doc-001) via [WriteAsync](../../src/AtomicOutputWriter.cs): file preparation stutters; the successful move is the commit. The launch test covers the entry point; the linked native cases cover error paths.
+
+TLA+: [Commit](../../specs/OutputCommit.tla) → [NoPartialOutput](../../verification/OutputCommit.cfg)
+
+Assume one writer, an unchanged destination until commit and a same-directory
+move with atomic visibility. Initially the file is absent or holds prior
+bytes. Creating, copying and flushing a private temporary file leave the
+destination unchanged. Model preflight failure, observed cancellation and
+a failed move as rejection; no cancellation after commit can turn success
+into failure. This does not promise crash durability or cleanup under
+filesystem failure. Compare [the native cases](../../tests/Hcoona.DocumentTranslatorCli.Tests/ProgramTests.cs)
+for cancellation on either side of the commit.
+
+The [finite tests](../../tests/test_model.py) require 17 distinct states and
+the [negative control](../../verification/ExposePartial.cfg) must violate
+`NoPartialOutput`. Completion assumes weak fairness of the finite steps;
+it is not a timing guarantee about the environment.
+
 Follow the [requirements](../03-requirements/baseline.md) and
 [offline suite](../../tests/Hcoona.DocumentTranslatorCli.Tests/ProgramTests.cs).
 The [published command](../../tests/test_launch.py) must return help

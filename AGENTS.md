@@ -8,7 +8,11 @@ For [component changes](docs/02-architecture/repository-layout.md#developing-a-c
 use `eng context` and read the owner's `docs/README.md`. For repository
 paths outside a registered owner, check ancestor instructions directly,
 including [the script guidance](scripts/AGENTS.md).
-Identify the consumer and the failure a check must catch before coding.
+Use [develop-behavior](develop-behavior/src/develop-behavior/SKILL.md)
+for behavioral work. Before coding, trace the request to a stable ID and
+[model and refine its behavior](docs/01-governance/traceability.md#what-is-required).
+Check a distinguishing failure. Report gaps rather than treating a
+passing test suite as proof of the mapping.
 When adding, moving or removing a project or changing its component or group owner,
 update its [registration](docs/02-architecture/repository-layout.md#registration)
 in the same change. Include helpers and test projects.

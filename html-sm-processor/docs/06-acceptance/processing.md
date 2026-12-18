@@ -7,9 +7,17 @@ the migration baseline. Keep the application private and retain the
 
 ## HTML-001
 
+Refines [HTML-001](../03-requirements/processing.md#html-001) via [d2l_ai_filter_mdl_tab](../../src/html_sm_processor/specialized_processor.py): retain only the selected framework panel within the lesson.
+
+Predicate: Compare DOM content before and after one deterministic filter pass.
+
 The d2l.ai filter keeps the lesson and selected PyTorch
 panel without the other frameworks or site navigation.
 ## HTML-002
+
+Refines [HTML-002](../03-requirements/processing.md#html-002) via [main](../../main.py): local math and inline diagrams become embedded or referenced PNGs without requesting a remote fallback.
+
+Predicate: Check image signatures, local references and equation labels in one output document; this does not model remote availability.
 
 Local inline math produces a PNG. The
 [document test](../../tests/test_document.py) also checks the output HTML:

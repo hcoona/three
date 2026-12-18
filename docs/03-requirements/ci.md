@@ -1,5 +1,7 @@
 # CI verification evidence
 
+Basis: [Shared checks and local tools](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_02_initial-tools-choices.md#2026-12-14-wave-1), Wave 1. The evidence protocol below is an engineering interpretation.
+
 A contributor sees that the files passed their checks. Did the first
 commit message pass too? Did the tests run against the proposed merge
 or only the branch tip? A reviewer needs to answer both questions

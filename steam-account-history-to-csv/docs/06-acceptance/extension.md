@@ -5,12 +5,31 @@ standalone clone. No account or extension store is needed.
 
 ## CSV-001
 
+Refines [CSV-001](../03-requirements/extension.md#csv-001) via [insertExportButton](../../src/entrypoints/account-history.content.ts): the element ID guards repeat installation; each click on the sole button triggers one local download.
+
+TLA+: [Install](../../specs/ExportButton.tla) → [OneControl](../../verification/ExportButton.cfg)
+
+Start without a control. Interleave up to two activations and two clicks
+on a stable page. Further activations leave the visible control unchanged.
+Clicks count local downloads, not browser confirmation or writes to disk.
+The [DOM case](../../tests/export.test.mjs) checks two activations before
+a click; the model also allows a click between activations.
+
+The [finite tests](../../tests/test_model.py) require 7 distinct states and
+the [negative control](../../verification/DuplicateControl.cfg) must violate
+`OneControl`. Completion assumes weak fairness of the finite steps;
+it is not a timing guarantee about the environment.
+
 The [DOM test](../../tests/export.test.mjs) invokes the installed content
 script definition on synthetic markup twice. Expect one button, no early
 download, then one UTF-8 CSV with the correct two-level headings, escaped
 quotes and non-ASCII text. This is not a browser installation test.
 
 ## CSV-002
+
+Refines [CSV-002](../03-requirements/extension.md#csv-002) via [includeSources](../../wxt.config.ts): the reviewer gets the workspace lock and build inputs needed to recreate the submitted Firefox extension.
+
+Predicate: Compare extracted files byte for byte for fixed build inputs and version. Store publication is not tested.
 
 [Check the archives](../../tests/verify-archives.mjs) in a disposable
 build with no old ZIPs. Require one archive per browser with the expected

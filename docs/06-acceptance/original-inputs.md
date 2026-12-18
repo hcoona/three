@@ -8,6 +8,10 @@ dropping them. Keep both message IDs. Vary one condition at a time.
 
 ## INPUT-001
 
+Refines [INPUT-001](../03-requirements/original-inputs.md#input-001) via [check](../../scripts/protect_inputs.py): reject the entire observed tool call if any target would alter protected material.
+
+TLA+: [CanAct](../../specs/OriginalInputs.tla) → [AgentBoundary](../../verification/CheckOriginalInputs.cfg)
+
 For [agent actions](../03-requirements/original-inputs.md#input-001),
 inspect both the attempted operation and its effects. For each supported
 tool, verify that the hook refuses a prohibited action before it writes.
@@ -38,6 +42,10 @@ the live selection did not change.
 
 ## INPUT-002
 
+Refines [INPUT-002](../03-requirements/original-inputs.md#input-002) via [Comparison](../04-contracts/original-inputs.md): classify the actual paths and bytes, including deletions; CI cannot infer authorship.
+
+TLA+: [Changes](../../specs/OriginalInputs.tla) → [ExactChanges](../../verification/CheckOriginalInputs.cfg)
+
 Run the [Git diff commands](../04-contracts/original-inputs.md#comparison)
 on the base and candidate for [INPUT-002](../03-requirements/original-inputs.md#input-002).
 
@@ -51,6 +59,10 @@ on the base and candidate for [INPUT-002](../03-requirements/original-inputs.md#
 | Make one side unavailable or hide a subtree from comparison | The comparison is incomplete, even if the visible entries match. |
 
 ## INPUT-003
+
+Refines [INPUT-003](../03-requirements/original-inputs.md#input-003) via [Review evidence](../04-contracts/original-inputs.md): only the independent review and required decisions on this pair count.
+
+TLA+: [Reviewed](../../specs/OriginalInputs.tla) → [ReviewOutcome](../../verification/CheckOriginalInputs.cfg)
 
 Assume a complete comparison and an independent reviewer of the current
 change. Check the [meaning and attribution rules](../03-requirements/original-inputs.md#input-003)
@@ -67,6 +79,10 @@ against the old and new passages together.
 | An independent reviewer questions a genuine append | Keep review open until the maintainer resolves the concern. A supported clarification can clear it without editing the original. |
 
 ## INPUT-004
+
+Refines [INPUT-004](../03-requirements/original-inputs.md#input-004) via [Using a result](../04-contracts/original-inputs.md): an outdated comparison or decision leaves the current review unresolved.
+
+TLA+: [Use](../../specs/InputProtocol.tla) → [ExactUse](../../verification/CheckInputProtocol.cfg)
 
 For [review evidence](../03-requirements/original-inputs.md#input-004),
 start with an append to the note and a meaning-preserving correction
@@ -90,6 +106,10 @@ confirmation of the correction. The input review can now complete.
 | Advance the base or candidate after checks complete but before the result is used | Withhold clearance for the new pair even when the changed input bytes match. |
 
 ## INPUT-005
+
+Refines [INPUT-005](../03-requirements/original-inputs.md#input-005) via [unsafe_rename](../../scripts/protect_inputs.py): the local hook checks the proposed destination; the reviewer checks byte identity and the verified move correspondence.
+
+TLA+: [ValidMoves](../../specs/OriginalInputs.tla) → [ReviewedMove](../../verification/CheckInputMoves.cfg)
 
 For a [pure move](../03-requirements/original-inputs.md#input-005),
 relocate the export with its component. Retain the repository reference

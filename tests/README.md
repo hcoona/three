@@ -15,6 +15,16 @@ Pytest loads [worktrees.py](worktrees.py) for isolated Git and APM fixtures
 across suites. The [CI command](../scripts/ci.py) also loads
 [ci_pytest.py](ci_pytest.py) to record test discovery and execution.
 
+## Checking a guarantee
+
+Run `mise exec -- uv run --locked -m scripts check-acceptance --json`.
+The [route tests](test_acceptance.py) cover incomplete mappings, owners,
+naming and model selection. For a merge, inspect `requirements` in the
+[attempt report](../docs/05-design/ci.md#case-evidence). Look up each
+`checks` and `modelChecks` entry in `selected`, `outcomes` and `exits`.
+A delivery script has a process exit rather than case IDs. A manual
+obligation has a reason and still needs separate review.
+
 ## Adding a pytest suite
 
 For a suite sharing the root environment, add the owner's test root

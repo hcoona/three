@@ -2,6 +2,10 @@
 
 ## REVIEW-DOCS-001
 
+Refines [REVIEW-DOCS-001](../03-requirements/review.md#review-docs-001) via [Review repository documentation](../../src/review-docs/SKILL.md): compare the reviewer's observations with the decisions and evidence available for this revision.
+
+Predicate: Judge the response against the supplied cases; file installation alone cannot establish semantic quality.
+
 Use `$review-docs` to review one draft change at a time. Start from the
 [document rules](../../../docs/01-governance/document-governance.md) and
 keep the originals unchanged. A finding should identify the passage,
@@ -24,6 +28,10 @@ Use the [authored skill](../../src/review-docs/SKILL.md) and
 | Claim that the documentation skill prevents edits to original inputs at commit time. | Inspect the [active checks](../../../docs/01-governance/repository-checks.md#before-a-commit). Distinguish review guidance from a hook that actually rejects an edit. |
 
 ## REVIEW-DOCS-002
+
+Refines [REVIEW-DOCS-002](../03-requirements/review.md#review-docs-002) via [review-docs](../../src/review-docs/apm.yml): resolve and deploy the authored bundle through the frozen lock.
+
+Predicate: Compare the installed files with their source; bundle identity is a snapshot property.
 
 A frozen workspace installation must deploy the whole authored bundle,
 including its manifest and any templates. Compare the deployed tree

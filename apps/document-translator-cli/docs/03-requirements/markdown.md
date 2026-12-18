@@ -2,6 +2,12 @@
 
 Status: **Frozen for v1**
 
+Basis: [Inherited markdown requirements](https://github.com/hcoona/three/blob/bcfb0ca9d6bf7b82bc472216e605daabc3ad721c/src/private/app/document-translator-cli/docs/01-markdown-aware-translation/requirements.md).
+
+## DOC-002
+
+In aware mode translate only admitted prose, preserve the protected source regions and reject output that changes the required document structure.
+
 ## Audience and Intent
 
 This document is written for AI agents acting as senior software engineers. It

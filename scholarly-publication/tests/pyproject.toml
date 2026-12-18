@@ -25,6 +25,10 @@ package = false
 python-preference = "managed"
 exclude-newer = "3 days"
 
+# Resolve the shared tests.tlc module in editors as well as pytest.
+[tool.pyright]
+extraPaths = ["../.."]
+
 [tool.pyrefly]
 project-includes = ["*.py", "evals/**/*.py", "../src/**/*.py"]
 search-path = [".", "../.."]
@@ -32,5 +36,8 @@ search-path = [".", "../.."]
 [tool.pytest]
 testpaths = ["."]
 pythonpath = [".", "../.."]
-markers = ["apm: compare a frozen plugin with the source"]
+markers = [
+    "apm: compare a frozen plugin with the source",
+    "tlc: check finite publication decisions and deliberate counterexamples",
+]
 addopts = ["--strict-config", "--strict-markers", "--import-mode=importlib"]

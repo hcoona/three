@@ -12,9 +12,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Check repository conventions.")
     checks = parser.add_subparsers(dest="command", required=True)
     checks.add_parser("adr-index", help="Compare the ADR index to the records.")
-    checks.add_parser(
-        "check-acceptance", help="Check the acceptance index of each owner."
+    routes = checks.add_parser(
+        "check-acceptance",
+        help="Check each owner's requirements and acceptance routes.",
     )
+    routes.add_argument("--json", action="store_true", help="Show resolved routes.")
     checks.add_parser("script-policy", help="Check repository script formats.")
     checks.add_parser("protect-inputs", help="Inspect a pre-tool event from stdin.")
     title = checks.add_parser("commit-title", help="Check APA title case.")
@@ -46,7 +48,9 @@ def main() -> int:
             case "adr-index":
                 adr_index.check(root / "docs/02-architecture/adr")
             case "check-acceptance":
-                acceptance.check(root)
+                inventory = acceptance.check(root)
+                if args.json:
+                    print(json.dumps(inventory, indent=2))
             case "script-policy":
                 policy.check(root)
             case "protect-inputs":

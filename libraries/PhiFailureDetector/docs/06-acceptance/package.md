@@ -2,6 +2,10 @@
 
 ## PHI-001
 
+Refines [PHI-001](../03-requirements/package.md#phi-001) via [Evaluate](../../src/PhiAccrualFailureDetector.cs): AcquireSnapshot must return a coherent sample between invocation and return, even if a writer advances the clock.
+
+TLA+: [Capture](../../specs/PhiSnapshotHistory.tla) → [LegalSnapshot](../../verification/PhiSnapshotHistory.cfg)
+
 Use the packaged detector. A snapshot must reflect a single legal observation, not a mixture of state and clock values from different operations.
 
 From the repository root with [mise](https://mise.jdx.dev/) configured:

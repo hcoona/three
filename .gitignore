@@ -12,6 +12,7 @@ apm_modules/
 /.codex/apm-hooks.json
 /.codex/hooks.json
 /.github/hooks/protect-inputs-originals.json
+/.agents/skills/develop-behavior/
 /.agents/skills/review-adr/
 /.agents/skills/review-docs/
 /.agents/skills/review-verification/

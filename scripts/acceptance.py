@@ -1,5 +1,6 @@
 """Check the documentation routes for each scope of the typed catalog."""
 
+import ast
 import json
 import os
 import re
@@ -17,11 +18,29 @@ SECTIONS = {
     "06-acceptance",
     "07-operations",
 }
+IDENTIFIER = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+")
 ENTRY = re.compile(
-    r"- (\w+): \[([A-Z][A-Z0-9-]*-\d+)\]"
+    rf"- (\w+): \[({IDENTIFIER.pattern})\]"
     r"\((06-acceptance/[\w.-]+\.md)#([\w-]+)\) — "
-    r"(?:\[[^\]]+\]\(([^)]+)\)|manual: \S.*)"
+    r"(?:\[([^\]]+)\]\(([^)]+)\)|manual: (\S.*))"
 )
+BASIS = re.compile(r"Basis: \[[^\]]+\]\(([^)\s]+)\)")
+REFINES = re.compile(
+    r"Refines \[([^]]+)\]\(([^)]+)\) via \[([^]]+)\]\(([^)]+)\): (\S.*)"
+)
+MODEL = re.compile(r"TLA\+: \[(\w+)\]\(([^)]+\.tla)\) → \[(\w+)\]\(([^)]+\.cfg)\)")
+TEST_SUFFIXES = {
+    ".py",
+    ".cs",
+    ".ts",
+    ".js",
+    ".mjs",
+    ".mts",
+    ".cts",
+    ".cjs",
+    ".tsx",
+    ".jsx",
+}
 
 
 def scopes(catalog: dict) -> Iterator[tuple[Path, set[str]]]:
@@ -48,7 +67,7 @@ def lines(file: Path) -> Iterator[str]:
             yield line.rstrip()
 
 
-def check(root: Path) -> None:
+def check(root: Path) -> list[dict[str, str]]:
     exported = subprocess.check_output(
         [
             "pkl",
@@ -70,75 +89,277 @@ def check(root: Path) -> None:
     )
     files = {Path(os.fsdecode(raw)) for raw in names.split(b"\0") if raw}
     issues = []
+    routes: list[dict[str, str]] = []
     try:
         catalog = json.loads(exported)
         for owner, kinds in scopes(catalog):
-            issues.extend(inspect(root, files, owner, kinds))
+            issues.extend(inspect(root, files, owner, kinds, routes))
     except (json.JSONDecodeError, KeyError, AttributeError, TypeError) as error:
         raise ValueError("Invalid typed catalog export") from error
     if issues:
         raise ValueError("\n".join(issues))
+    return routes
+
+
+def local(base: Path, link: str) -> Path:
+    return Path(os.path.normpath(base / link))
+
+
+def present(root: Path, files: set[Path], path: Path) -> bool:
+    file = root / path
+    return path in files and file.resolve() == file and file.is_file()
+
+
+def sections(file: Path) -> Iterator[tuple[str, list[str]]]:
+    """Only unfenced level-two IDs declare obligations, never prose references."""
+    key = ""
+    body: list[str] = []
+    for line in lines(file):
+        if line.startswith("## "):
+            if key:
+                yield key, body
+            heading = line[3:]
+            key = heading if IDENTIFIER.fullmatch(heading) else ""
+            body = []
+        elif key:
+            body.append(line)
+    if key:
+        yield key, body
+
+
+def declarations(root: Path, files: set[Path], directory: Path) -> dict[str, Path]:
+    result: dict[str, Path] = {}
+    for file in sorted(files):
+        if (
+            file.parent != directory
+            or file.suffix != ".md"
+            or not present(root, files, file)
+        ):
+            continue
+        headings = list(sections(root / file))
+        if (
+            directory.name == "03-requirements"
+            and file.name != "README.md"
+            and not headings
+        ):
+            raise ValueError(f"{file}: declare at least one '## ID' requirement")
+        for key, body in headings:
+            if key in result:
+                raise ValueError(
+                    f"{file}: duplicate '## {key}' (also in {result[key]})"
+                )
+            if not any(line.strip() for line in body):
+                raise ValueError(f"{file}: empty '## {key}'")
+            result[key] = file
+    return result
+
+
+def basis(root: Path, files: set[Path], file: Path) -> str:
+    for line in lines(root / file):
+        if line.startswith("## ") and IDENTIFIER.fullmatch(line[3:]):
+            break
+        if match := BASIS.match(line):
+            url = match[1]
+            if url.startswith("https://"):
+                if not re.search(r"/[a-f0-9]{40}(?:[a-f0-9]{24})?(?:/|#|$)", url):
+                    raise ValueError(
+                        f"{file}: pin the external basis or cite a local decision"
+                    )
+                return url
+            target, _, anchor = url.partition("#")
+            path = local(file.parent, target)
+            if path != file and present(root, files, path):
+                if (
+                    anchor
+                    and path.suffix == ".md"
+                    and not any(
+                        re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(
+                            " ", "-"
+                        )
+                        == anchor
+                        for line in lines(root / path)
+                        if re.match(r"^#{1,6} ", line)
+                    )
+                ):
+                    raise ValueError(f"{file}: missing basis heading {url}")
+                return path.as_posix() + (f"#{anchor}" if anchor else "")
+    raise ValueError(f"{file}: missing or unresolved Basis: link before requirements")
+
+
+def enabled(config: Path, prop: str) -> bool:
+    # Only count enabled invariants/properties, never a comment or a constant.
+    text = re.sub(r"\(\*.*?\*\)", "", config.read_text(encoding="utf-8"), flags=re.S)
+    active = False
+    for row in text.splitlines():
+        words = row.partition("\\*")[0].split()
+        if not words:
+            continue
+        if words[0] in {"INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES"}:
+            active = True
+            words = words[1:]
+        elif words[0] in {
+            "SPECIFICATION",
+            "INIT",
+            "NEXT",
+            "CONSTANT",
+            "CONSTANTS",
+            "CONSTRAINT",
+            "CONSTRAINTS",
+            "SYMMETRY",
+            "VIEW",
+            "CHECK_DEADLOCK",
+            "ACTION_CONSTRAINT",
+            "ACTION_CONSTRAINTS",
+            "ALIAS",
+            "POSTCONDITION",
+        }:
+            active = False
+        if active and prop in words:
+            return True
+    return False
+
+
+def mapping(
+    root: Path, files: set[Path], owner: Path, key: str, requirement: Path, record: Path
+) -> dict[str, str]:
+    body = dict(sections(root / record))[key]
+    links = [m for line in body if (m := REFINES.fullmatch(line))]
+    if len(links) != 1:
+        raise ValueError("expected one 'Refines' link and implementation name")
+    name, reference, symbol, destination, meaning = links[0].groups()
+    target, _, fragment = reference.partition("#")
+    if (
+        name != key
+        or fragment != key.lower()
+        or local(record.parent, target) != requirement
+    ):
+        raise ValueError(f"link to {requirement}#{key.lower()}")
+    code = local(record.parent, destination)
+    if not present(root, files, code) or not re.search(
+        rf"(?<!\w){re.escape(symbol)}(?!\w)",
+        (root / code).read_text(encoding="utf-8-sig"),
+    ):
+        raise ValueError(f"missing implementation reference {code}: {symbol}")
+    route = {
+        "basis": basis(root, files, requirement),
+        "requirement": f"{requirement.as_posix()}#{key.lower()}",
+        "acceptance": f"{record.as_posix()}#{key.lower()}",
+        "implementation": code.as_posix(),
+        "symbol": symbol,
+        "refinement": meaning,
+    }
+    methods = [line for line in body if line.startswith(("Predicate:", "TLA+:"))]
+    if len(methods) != 1:
+        raise ValueError("expected one TLA+ mapping or a justified Predicate")
+    method = methods[0]
+    if method.startswith("Predicate:") and method[10:].strip():
+        return {**route, "predicate": method[10:].strip()}
+    model = MODEL.fullmatch(method)
+    if not model:
+        raise ValueError("expected TLA+ operator and enabled property")
+    operator, module, prop, config = model.groups()
+    spec, cfg = local(record.parent, module), local(record.parent, config)
+    if spec.parent != owner / "specs" or not present(root, files, spec):
+        raise ValueError(f"missing owner model {spec}")
+    source = re.sub(
+        r"\(\*.*?\*\)", "", (root / spec).read_text(encoding="utf-8"), flags=re.S
+    )
+    if not re.search(rf"(?m)^{operator}\s*(?:\([^=\n]*\))?\s*==", source):
+        raise ValueError(f"missing TLA+ operator {operator} in {spec}")
+    if (
+        cfg.parent != owner / "verification"
+        or not present(root, files, cfg)
+        or not enabled(root / cfg, prop)
+    ):
+        raise ValueError(f"missing enabled property {prop} in {cfg}")
+    return {
+        **route,
+        "spec": spec.as_posix(),
+        "operator": operator,
+        "property": prop,
+        "config": cfg.as_posix(),
+    }
 
 
 def inspect(
-    root: Path, files: set[Path], owner: Path, kinds: set[str]
+    root: Path,
+    files: set[Path],
+    owner: Path,
+    kinds: set[str],
+    routes: list[dict[str, str]] | None = None,
 ) -> Iterator[str]:
     docs = owner / "docs"
     index = docs / "README.md"
-
-    def present(path: Path) -> bool:
-        file = root / path
-        return path in files and file.resolve() == file and file.is_file()
-
     for path in sorted(files):
         if path.is_relative_to(docs) and path != index:
             parts = path.relative_to(docs).parts
             if len(parts) < 2 or parts[0] not in SECTIONS:
                 yield f"{path}: use a standard documentation section"
-    if not present(index):
+    if not present(root, files, index):
         yield f"{index}: missing documentation index"
+        return
+    try:
+        requirements = declarations(root, files, docs / "03-requirements")
+        criteria = declarations(root, files, docs / "06-acceptance")
+    except ValueError as error:
+        yield str(error)
         return
     found: set[str] = set()
     identifiers: set[str] = set()
     for line in lines(root / index):
         if not (match := ENTRY.fullmatch(line)):
+            if re.match(r"^- (?:app|lib|apm|component|group|repository):", line):
+                yield f"{index}: malformed acceptance route: {line}"
             continue
-        kind, key, filename, fragment, target = match.groups()
+        kind, key, filename, fragment, witness, target, manual = match.groups()
         if kind not in kinds or key in identifiers:
             yield f"{index}: unexpected kind or repeated ID: {kind} {key}"
         found.add(kind)
         identifiers.add(key)
         record = docs / filename
-        if (
-            fragment != key.lower()
-            or not present(record)
-            or sum(row == f"## {key}" for row in lines(root / record)) != 1
-        ):
+        if fragment != key.lower() or criteria.get(key) != record:
             yield f"{index}: expected one '## {key}' in {record} and #{key.lower()}"
+            continue
+        if key not in requirements:
+            yield f"{index}: missing requirement {key} under {docs}/03-requirements"
+            continue
+        method = {"manual": manual} if manual else {}
         if target:
-            path = Path(os.path.normpath(docs / target))
+            path = local(docs, target)
             if (
-                path.is_absolute()
-                or ".." in path.parts
-                or not any(
+                not any(
                     path.is_relative_to(scope / "tests")
                     for scope in (owner, *owner.parents)
                 )
-                or path.suffix
-                not in {
-                    ".py",
-                    ".cs",
-                    ".ts",
-                    ".js",
-                    ".mjs",
-                    ".mts",
-                    ".cts",
-                    ".cjs",
-                    ".tsx",
-                    ".jsx",
-                }
-                or not present(path)
+                or path.suffix not in TEST_SUFFIXES
+                or not present(root, files, path)
             ):
                 yield f"{index}: {key} needs a test file, not {target}"
+                continue
+            if path.suffix == ".py":
+                try:
+                    module = ast.parse((root / path).read_text(encoding="utf-8-sig"))
+                except SyntaxError as error:
+                    yield f"{path}: {error}"
+                    continue
+                if not any(
+                    isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and node.name == witness
+                    for node in ast.walk(module)
+                ):
+                    yield f"{index}: {key} missing test name {witness} in {path}"
+                    continue
+            method = {"test": path.as_posix(), "witness": witness}
+        try:
+            links = mapping(root, files, owner, key, requirements[key], record)
+        except ValueError as error:
+            yield f"{record}: {key}: {error}"
+            continue
+        if routes is not None:
+            routes.append(
+                {"owner": owner.as_posix(), "kind": kind, "id": key, **links, **method}
+            )
+    for key in sorted((requirements.keys() | criteria.keys()) - identifiers):
+        yield f"{index}: unindexed {key} in {requirements.get(key) or criteria[key]}"
     for kind in sorted(kinds - found):
         yield f"{index}: missing '{kind}' acceptance route; see docs/02-architecture/documentation-layout.md#acceptance-index"

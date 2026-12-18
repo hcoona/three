@@ -6,5 +6,5 @@ See the [library](../library/README.md), [sample](../samples/nbgv-hatch-demo/REA
 and [upgrade guide](07-operations/migration-3.md).
 Follow the [repository rules](../../docs/README.md).
 
-- lib: [NBGV-001](06-acceptance/distribution.md#nbgv-001) — [installed plugin](../tests/test_distribution.py)
-- app: [NBGV-002](06-acceptance/distribution.md#nbgv-002) — [command launcher](../tests/test_distribution.py)
+- lib: [NBGV-001](06-acceptance/distribution.md#nbgv-001) — [test_distribution](../tests/test_distribution.py)
+- app: [NBGV-002](06-acceptance/distribution.md#nbgv-002) — [test_distribution](../tests/test_distribution.py)

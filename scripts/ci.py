@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from scripts import node
+from scripts import acceptance, node
 
 
 @dataclass
@@ -26,6 +26,11 @@ class Verdict:
     exits: dict[str, int] = field(default_factory=dict)
     inputs: dict[str, list[str]] = field(default_factory=dict)
     tools: dict[str, str] = field(default_factory=dict)
+    routes: list[dict[str, str]] = field(default_factory=list)
+    requirements: list[dict] = field(default_factory=list)
+    model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    node_versions: list[str] = field(default_factory=list)
+    display_names: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @contextmanager
     def checking(self, name: str) -> Generator[None]:
@@ -75,12 +80,93 @@ class Verdict:
             flush=True,
         )
 
+    def cases_for(self, file: str, name: str, missing: str) -> dict[str, list[str]]:
+        checks: dict[str, list[str]] = {}
+        if not file.endswith((".py", ".cs")):
+            package, _, test = file.partition("/tests/")
+            for version in self.node_versions:
+                suite = f"node {version} {package} test"
+                if name == "test:delivery":
+                    suite += ":delivery"
+                    if suite in self.exits and file in self.inputs.get(suite, []):
+                        checks[suite] = []
+                else:
+                    matches = [
+                        case
+                        for case in self.selections.get(suite, [])
+                        if case.partition("::")[0] == test
+                        and case.partition("::")[2].split(" > ")[-1] == name
+                    ]
+                    if matches:
+                        checks[suite] = matches
+                if suite not in checks:
+                    self.gaps.add(f"{missing} [{version}]")
+            return checks
+
+        for suite, items in self.selections.items():
+            if file.endswith(".cs"):
+                # Join through this target's compile inputs. Keep the runner's
+                # actual discovery ID for the TRX comparison, not a method count.
+                if not suite.startswith("native ") or file not in self.inputs.get(
+                    suite, []
+                ):
+                    continue
+                display = self.display_names.get(suite, {})
+                matches = [
+                    item
+                    for item in items
+                    if display.get(item, item).partition("(")[0].split(".")[-1] == name
+                ]
+            else:
+                if suite not in {"repository", "models"} and not suite.startswith(
+                    "python "
+                ):
+                    continue
+                scope = (
+                    suite.removeprefix("python ")
+                    if suite.startswith("python ")
+                    else "."
+                )
+                matches = [
+                    item
+                    for item in items
+                    if item.endswith(" call")
+                    and (Path(scope) / item.partition("::")[0]).as_posix() == file
+                    and item.removesuffix(" call").partition("[")[0].split("::")[-1]
+                    == name
+                ]
+            if matches:
+                checks[suite] = matches
+        return checks
+
+    def bind(self) -> None:
+        """Cross-reference the plan with this attempt, never infer a pass here."""
+        for route in self.routes:
+            label = f"{route['owner']} {route['id']}"
+            models: dict[str, list[str]] = {}
+            checks: dict[str, list[str]] = {}
+            if config := route.get("config"):
+                for suite, item in self.model_cases.get(config, []):
+                    selected = self.selections.get(suite, [])
+                    if item in selected and item in self.outcomes.get(suite, {}):
+                        models.setdefault(suite, []).append(item)
+                if not models:
+                    self.gaps.add(f"{label} model {config}")
+            if "manual" not in route:
+                file, name = route["test"], route["witness"]
+                missing = f"{label} test {file}::{name}"
+                checks = self.cases_for(file, name, missing)
+                if not checks:
+                    self.gaps.add(missing)
+            self.requirements.append({**route, "checks": checks, "modelChecks": models})
+
     def save(self, path: Path | None, request: dict[str, str]) -> Path:
         """Only export normalized observations. Reports never supply runner inputs."""
         result = {
             "request": request,
             "tools": self.tools,
             "inputs": self.inputs,
+            "requirements": self.requirements,
             "selected": self.selections,
             "outcomes": self.outcomes,
             "exits": self.exits,
@@ -296,13 +382,33 @@ def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
             directory.mkdir()
             pytest_project(project, directory, verdict, label, modules, set(plan))
     used: set[Path] = set()
-    for report in work.glob("python-*/tlc.jsonl"):
+    for index, project in enumerate(plan):
+        report = work / f"python-{index}/tlc.jsonl"
+        if not report.exists():
+            continue
+        suite = (
+            "models"
+            if project == root
+            else f"python {project.relative_to(root).as_posix()}"
+        )
         try:
             for row in report.read_text(encoding="utf-8").splitlines():
-                path = json.loads(row)
-                if not isinstance(path, str) or not Path(path).is_absolute():
-                    raise ValueError("Expected an absolute TLC configuration path")
-                used.add(Path(path))
+                data = json.loads(row)
+                if (
+                    not isinstance(data, list)
+                    or len(data) != 2
+                    or not all(isinstance(v, str) for v in data)
+                ):
+                    raise ValueError("Expected TLC configuration and case")
+                path, case = Path(data[0]), data[1] + " call"
+                if not path.is_absolute() or case not in verdict.selections.get(
+                    suite, []
+                ):
+                    raise ValueError(f"Unselected TLC observation: {case}")
+                used.add(path)
+                if path in configs:
+                    key = path.relative_to(root).as_posix()
+                    verdict.model_cases.setdefault(key, []).append((suite, case))
         except (OSError, ValueError) as error:
             print(f"Invalid TLC report: {error}", flush=True)
             verdict.gaps.add("TLC configuration report")
@@ -331,7 +437,7 @@ def pytest_project(
         suites = [(f"python {label}", "")]
     else:
         command = [sys.executable]
-        env["CI_ENG_LOG"] = str(work.parent / "eng.log")
+        env.pop("CI_ENG_LOG", None)
     command.extend(["-m", "pytest", "-p", "tests.ci_pytest", "-q"])
     selection = work / "selection.json"
     check = f"pytest selection {label}".rstrip()
@@ -371,6 +477,8 @@ def pytest_project(
                 for phase in ("setup", "call", "teardown")
             ]
             verdict.selections[name] = phases
+            if not label:
+                env["CI_ENG_LOG"] = str(work.parent / f"eng-{name}.log")
             if name == "models" or label:
                 env["CI_TLC_REPORT"] = str(work / "tlc.jsonl")
             report = work / f"{index}.jsonl"
@@ -437,8 +545,13 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
                 with verdict.checking(target):
                     output = directory / str(number)
                     output.mkdir()
-                    suite = native_build(root, build, output, framework, compiled)
+                    inputs: set[Path] = set()
+                    suite = native_build(root, build, output, framework, inputs)
+                    compiled.update(inputs)
                     if suite is not None:
+                        verdict.inputs[target] = sorted(
+                            p.relative_to(root).as_posix() for p in inputs & required
+                        )
                         native_suite(root, output, verdict, target, *suite)
                     elif project == ENG_TESTS:
                         verdict.gaps.add(target)
@@ -536,6 +649,11 @@ def native_suite(
         key = "testName"
     else:
         expected, code = mtp(root, work, assembly)
+        names = work / "display.json"
+        if names.is_file():
+            verdict.display_names[name] = report_object(
+                names.read_bytes(), "MTP display names"
+            )
         key = "testId"
     verdict.exit(name, code)
     verdict.selections[name] = expected
@@ -625,6 +743,16 @@ def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
     ):
         raise ValueError("Missing MSTest discovery IDs.")
     expected = [case["uid"] for case in cases]
+    (work / "display.json").write_text(
+        json.dumps(
+            {
+                case["uid"]: case["displayName"]
+                for case in cases
+                if isinstance(case.get("displayName"), str)
+            }
+        ),
+        encoding="utf-8",
+    )
     for case in cases:
         print("Native test", case["uid"], case.get("displayName", ""))
     tests = subprocess.run(
@@ -646,7 +774,8 @@ def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
     with verdict.checking("node selection"):
         revision = git(root, "rev-parse", "HEAD").decode().strip()
         check_checkout(root, revision)
-        for index, version in enumerate(node.versions(root)):
+        verdict.node_versions = node.versions(root)
+        for index, version in enumerate(verdict.node_versions):
             with verdict.checking(f"node {version}"):
                 env = node.environment(root, version)
                 directory = work / str(index)
@@ -720,6 +849,8 @@ def check(
             verdict.exit(
                 "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
             )
+        with verdict.checking("requirements"):
+            verdict.routes = acceptance.check(root)
         with verdict.checking("message scope"):
             commits, full = incoming(root, base, head)
             if not full:
@@ -732,16 +863,19 @@ def check(
             print("Independent review:", json.dumps(changes), flush=True)
         with verdict.checking("pytest selection"):
             pytest_suites(root, work, verdict)
-        with verdict.checking("eng build"):
-            build = (work / "eng.log").read_text(encoding="utf-8").strip()
-            if not build:
-                raise ValueError("Missing CLI build details.")
-            print(build, flush=True)
+        for suite in ("repository", "models"):
+            with verdict.checking(f"eng build {suite}"):
+                build = (work / f"eng-{suite}.log").read_text(encoding="utf-8").strip()
+                if not build:
+                    raise ValueError("Missing CLI build details.")
+                print(build, flush=True)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):
             if node.required(root):
                 node_suites(root, work / "node", verdict)
+        with verdict.checking("requirement evidence"):
+            verdict.bind()
         with verdict.checking("final checkout"):
             check_checkout(root, candidate)
     result = verdict.save(

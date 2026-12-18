@@ -241,6 +241,12 @@ def verify(
                     elif step == "typecheck" and tests:
                         check_types(owner, tests, verdict, label, env)
                     else:
+                        if step == "test:delivery":
+                            verdict.inputs[label] = [
+                                (owner / arg).relative_to(root).as_posix()
+                                for arg in scripts[step].split()
+                                if arg.removeprefix("./").startswith("tests/")
+                            ]
                         run = subprocess.run(["pnpm", "run", step], cwd=owner, env=env)
                         verdict.exit(label, run.returncode)
     for path in missing:

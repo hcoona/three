@@ -109,6 +109,11 @@ working directory only for direct package development.
 After [local setup](#local-checks), run `mise exec -- apm install --frozen`
 from the repository root. [Review and enable the hooks](docs/02-architecture/apm-packages.md#agent-setup)
 for your CLI before relying on [original input protection](docs/01-governance/repository-checks.md#agent-write-checks).
+Start a behavior change with [`$develop-behavior`](develop-behavior/docs/README.md).
+Follow the [example from ENG-001 to the C# command](eng/verification/README.md#guidance-oracle).
+Use `mise exec -- uv run --locked -m scripts check-acceptance --json`
+to inspect what is mapped, not what actually passed.
+
 Use `$review-docs` to check whether readers can follow the current guidance
 and `$review-adr` to examine an architectural decision and its tradeoffs.
 Use [`$review-verification`](review-verification/docs/README.md) for

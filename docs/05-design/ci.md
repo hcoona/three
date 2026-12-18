@@ -118,6 +118,14 @@ Without it, keep the new temporary file named by `Evidence:`. An interrupted
 run without a complete report is not a pass. Keep the run log too; it
 identifies the built executables and other diagnostics.
 
+Use the report's `requirements` to locate a guarantee by owner and ID.
+The candidate's acceptance index defines representative checks before the
+run. Link them to actual selected cases or delivery exits and, for a TLA+
+route, an observed configuration. A missing binding leaves a gap even if
+another test in that module passed. A manual route has no automatic
+verdict. Follow the linked outcomes and process exits; selection alone is
+not success. Scope, attribution, model fit and refinement still need review.
+
 The workflow requests one JSON file and uploads it even after a failed
 verdict, under a name containing the run ID and attempt (14 days).
 Compare `request` with the live parents, candidate and attempt. Check

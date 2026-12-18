@@ -32,6 +32,7 @@ dev = [
 
 [tool.ruff]
 include = [
+    "steam-account-history-to-csv/tests/**/*.py",
     "apps/*/tests/**/*.py",
     "scholarly-publication/**/*.py",
     "hexo-renderer-asciidoc/tests/**/*.py",
@@ -58,6 +59,7 @@ search-path = [
 ]
 disable-search-path-heuristics = true
 project-includes = [
+    "steam-account-history-to-csv/tests/**/*.py",
     "apps/*/tests/**/*.py",
     "hexo-renderer-asciidoc/tests/**/*.py",
     "nbgv-python/**/*.py",
@@ -84,6 +86,7 @@ testpaths = [
     "enterprise-translation-team/tests",
     "nbgv-python/tests",
     "hexo-renderer-asciidoc/tests",
+    "steam-account-history-to-csv/tests",
 ]
 addopts = [
     "-p",

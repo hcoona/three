@@ -1,5 +1,7 @@
 # Original input protection
 
+Basis: [Initial idea](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_01_initial-idea.md#2026-12-14-wave-1), items 2 and 4, with the maintainer clarifications below.
+
 An agent can help a human submit a source document without acquiring
 permission to edit it. A reviewer needs to see what changed, who said
 what and which decisions still require a human.

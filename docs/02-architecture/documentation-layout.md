@@ -48,28 +48,52 @@ owner share that owner's documentation. A product README is for users;
 it does not replace the documentation index or acceptance criteria.
 Do not invent empty sections, requirements or human input.
 
-In each `docs/README.md`, link the inherited rules and index a concrete
-acceptance case for each declared delivery contract. Use a separate line
-for each kind. For example, from the engineering tool's index:
+The owner declares a guarantee with an exact `## ID` heading in a Markdown
+file directly under `docs/03-requirements/`. Give that file a `Basis:`
+line with a descriptive source link before its first guarantee. Include
+the author or decision, relevant passage and any limits in the text.
+Use a local source, a recorded decision or a pinned external record.
+An inherited contract is not a substitute for human approval of new intent.
+
+For each ID use the same heading in `docs/06-acceptance/` and one route
+in `docs/README.md`. Index every declared delivery kind. Use `group` for a
+group, `repository` at the root or `component` when no kind is declared.
+IDs are uppercase words and digits separated by hyphens, ending in a
+number. They are local to one owner. Here is an example index entry:
 
 ```markdown
-- app: [ENG-003](06-acceptance/first-version.md#eng-003) — [installed tool](../tests/test_eng_delivery.py)
+- app: [ENG-001](06-acceptance/first-version.md#eng-001) — [test_guidance_oracle](../tests/test_eng_cli.py)
 ```
 
-Use `app`, `lib` or `apm` as declared, `group` for a group, `repository`
-at the root and `component` for a component without a delivery commitment.
-The first link names a unique local `## ID` heading in an acceptance
-document. Use uppercase letters, digits and hyphens with a numeric suffix.
-The second link points to an actual test file, not a directory. A shared
-test may live at an enclosing scope. Where there is **only** a manual
-check, use `manual: <reason>` instead of the second link and give the
-procedure and expected observations under the ID. This is a review
-obligation, not an automated pass or permission to retire an existing check.
+Use the representative test name and file, not a suite directory or
+a count. A shared test can belong to an enclosing scope. For Vitest
+use the case title, for a package delivery script use `test:delivery`.
+For a genuinely manual observation use `manual: <reason>` instead of the
+second link. Supply the procedure and expected result in the acceptance
+case. This cannot retire an automated obligation without review.
 
-The [fast check](../01-governance/repository-checks.md#before-a-commit)
-checks structure and references, not test semantics or manual completion.
-Keep the success, counterexample, observable result and limitations with
-the criterion. Link to the rest of the scope's documents as needed.
+Inside the acceptance section link the requirement, name the concrete
+symbol or procedural step, and explain the correspondence. Name the
+model operator and the property in its verification configuration:
+
+```markdown
+## ENG-001
+
+Refines [ENG-001](../03-requirements/first-version.md#eng-001) via [ReadLocal](../../src/Checkout.cs): ancestor visits yield ordered instruction paths.
+TLA+: [Lookup](../../specs/ContextPaths.tla) → [InheritedGuidance](../../verification/GuidanceOracle.cfg)
+```
+
+Keep each mapping on one line. For a [non-temporal guarantee](../01-governance/traceability.md#what-is-required)
+replace the TLA+ line with `Predicate:` and the specific relation and
+reason. Keep assumptions, boundary cases and links to richer contracts
+and refinements alongside the mapping. These are representative links,
+not an assertion that one example exhausts a requirement.
+
+Use `mise exec -- uv run --locked -m scripts check-acceptance --json`
+for the resolved paths. The quick check reads local files and simple
+name references, not remote content or compiled symbol tables. The
+[CI check](../05-design/ci.md#case-evidence) adds run identities. Neither
+check decides whether two linked operations actually mean the same thing.
 
 **Agent summary of the 2026-12-17 maintainer discussion.** The maintainer
 requires one documentation layout for every project and treats bringing

@@ -2,6 +2,10 @@
 
 ## NANO-001
 
+Refines [NANO-001](../03-requirements/package.md#nano-001) via [NanopassGenerator](../../generators/NanopassGenerator.cs): a package reference activates the analyzer; the consumer compiles against the generated language descriptor.
+
+Predicate: Compare a fixed grammar declaration with the generated type and name. The compiler and relational checks observe the mapping directly.
+
 Compile a consumer grammar with only the package reference. The generated descriptor must carry the declared language name; omitting the analyzer must fail the build.
 
 [The package check](../../tests/test_contract.py) builds

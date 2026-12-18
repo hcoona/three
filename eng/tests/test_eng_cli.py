@@ -4,11 +4,13 @@ import json
 import os
 import shutil
 import subprocess
+from itertools import product
 from pathlib import Path
 
 import pytest
 
 from scripts.ci import build_info
+from tests.tlc import expect_states, run_tlc
 from tests.worktrees import copy_catalog_modules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +80,92 @@ def run_eng(assembly: Path, caller: Path, *args: str, status: str = "ok"):
     return body
 
 
+@pytest.mark.tlc
+def test_guidance_oracle(assembly: Path, git_worktree: Path, tmp_path: Path) -> None:
+    """ENG-001: compare real JSON replies with every modeled successful lookup."""
+    trace = tmp_path / "guidance.txt"
+    result = run_tlc(
+        ROOT / "eng", tmp_path, "GuidanceOracle", "GuidanceOracle", trace=trace
+    )
+    expect_states(result, 24)
+    # Codes are the finite input vocabulary in GuidanceOracle, not a
+    # second implementation of prefix choice, inheritance or suite lookup.
+    group = Path("Checkout")
+    parent = group / "Orders"
+    child = parent / "Rules"
+    directories = [
+        Path(),
+        group,
+        parent,
+        child,
+        child / "tests",
+        group / "tests",
+        child / "docs",
+    ]
+    owners = {group: "Checkout", parent: "Orders", child: "Orders.Rules"}
+    queries = [
+        parent / "src/Order.cs",
+        child / "src/Rule.cs",
+        child / "docs/../src/Rule.cs",
+        child / "tests/case",
+        group / "tests/case",
+        parent / "tests-old/note.md",
+    ]
+    root = git_worktree
+    copy_catalog_modules(root)
+    (root / "repoCatalog.pkl").write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+        'groups { ["Checkout"] { components {\n'
+        '  ["Orders"] { primaryProject = "Orders.csproj" }\n'
+        '  ["Orders/Rules"] { primaryProject = "Orders.Rules.csproj" }\n'
+        "} } }\n"
+    )
+    for path in [*directories, *(owner / "tests" for owner in owners)]:
+        (root / path).mkdir(parents=True, exist_ok=True)
+    for path in queries:
+        (root / path.parent).mkdir(parents=True, exist_ok=True)
+        (root / path).touch()
+    for owner in (parent, child):
+        (root / owner / f"{owners[owner]}.csproj").write_text("<Project />")
+    (root / "AGENTS.md").touch()
+
+    remaining = set(product(range(1, len(queries) + 1), range(2), range(2)))
+    for row in trace.read_text().splitlines():
+        assert row.startswith("<<") and row.endswith(">>")
+        number, local, readmes, selected, include, *order = map(
+            int, row[2:-2].split(", ")
+        )
+        remaining.remove((number, local, readmes))
+        assert include in (0, 1) and all(
+            1 <= i <= len(directories) for i in [selected, *order]
+        )
+        for path in directories[1:]:
+            file = root / path / "AGENTS.md"
+            if local:
+                file.touch()
+            else:
+                file.unlink(missing_ok=True)
+        for owner in owners:
+            file = root / owner / "tests/README.md"
+            if readmes:
+                file.touch()
+            else:
+                file.unlink(missing_ok=True)
+        boundary = directories[selected - 1]
+        expected = [(directories[i - 1] / "AGENTS.md").as_posix() for i in order]
+        if include:
+            expected.append((boundary / "tests/README.md").as_posix())
+        actual = run_eng(assembly, root, "context", queries[number - 1].as_posix())[
+            "context"
+        ]
+        assert actual["owner"]["root"] == boundary.as_posix(), row
+        if boundary != group:
+            assert actual["owner"]["id"] == owners[boundary], row
+        assert actual["tests"] == (boundary / "tests").as_posix(), row
+        assert actual["guidance"] == expected, row
+    assert not remaining
+
+
 def test_repository_catalog(assembly: Path) -> None:
     assert run_eng(assembly, ROOT, *VERIFY) == {"status": "ok", "diagnostics": []}
     for test in Path(__file__).parent.glob("test_*.py"):
@@ -108,6 +196,7 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
             True,
         ),
         ("protect-inputs/src/protect-inputs/apm.yml", "protect-inputs", True),
+        ("develop-behavior/src/develop-behavior/apm.yml", "develop-behavior", True),
         ("eng/src/eng.csproj", "eng", True),
         ("eng/tests/Eng.Tests/Eng.Tests.csproj", "eng", False),
     ):
@@ -130,6 +219,7 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
         (".agents/skills/review-adr/SKILL.md", "deployment"),
         (".agents/skills/review-docs/apm.yml", "deployment"),
         (".agents/skills/review-docs/SKILL.md", "deployment"),
+        (".agents/skills/develop-behavior/SKILL.md", "deployment"),
         (".agents/skills/review-verification/SKILL.md", "deployment"),
         (".github/hooks/protect-inputs-originals.json", "deployment"),
     ):
