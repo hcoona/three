@@ -145,32 +145,6 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
-### Stage Mutopia for a shared staff check
-
-- **Work carrier:** [#2558](https://github.com/hcoona/three/issues/2558)
-  under [#686 privacy bounds](#design-and-plan-sheet-music-recognition).
-- **Accepted inputs and scope:** implement and run a Mutopia-only follow-up
-  to [#2554](https://github.com/hcoona/three/issues/2554) for non-training
-  staff evidence. Require independent review and acceptance of the
-  [OMR synthetic protocol](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md)
-  for #2558 on `main` before implementation, acquisition or execution.
-- **Permitted effects:** anonymous HTTPS GET of the pinned MutopiaProject
-  tree from `api.github.com` and commit ZIP from `codeload.github.com` only.
-  Across all attempts reserve at most two requests per target and 1 GiB
-  total response bodies in a persistent ledger. Quarantine the snapshot.
-  Offline, use only verified public-domain contributions. For this intake
-  only, allow isolated read-only exclusion using the pinned digest manifest
-  and existing batch's non-notation identities. Check rights and exclusions
-  per item before deriving passages. Use installed isolated Verovio on
-  local CPU only. Stop on unknown balance, identity, provenance, leakage,
-  isolation failure or input drift.
-- **Exclusions and closure:** no other acquisition, credentials for
-  downloads, uploads of data, installation, LilyPond execution, training,
-  inference, model selection, private music, `TRAIN_DEV`, other `TEST`
-  access, cloud or paid work, private repository writes or changes to settled
-  ledgers. Preserve W9c and its partitions. Retire after reviewed aggregate
-  disposition in #2558 or owner stop.
-
 ### Retain two private W9c reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
