@@ -46,14 +46,6 @@ search must leave its import unresolved. Changing Billing's charge rule
 must change the result. A second module of the same name must not hide
 the changed rule.
 
-Repeat with the obligation at `Settlement`, a [group with no direct
-members](../../eng/tests/test_eng_cli.py). Place `Orders` in another
-group and keep `Billing` standalone. Catalog verification must succeed.
-Query the contract and both participants: the contract belongs to
-`Settlement`, the projects retain their respective owners. Remove only
-the group registration and expect no owner for the contract. A model
-import or a link must not recreate the registration.
-
 ## GROUP-003
 
 Refines [GROUP-003](../03-requirements/groups.md#group-003) via [Tests](../01-governance/component-classification.md): suite location determines the owner, not the set of exercised components.

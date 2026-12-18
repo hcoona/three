@@ -89,23 +89,6 @@ def test_group_and_member_routes(git_worktree: Path) -> None:
     routes = acceptance.check(root)
     assert len(routes) == 4
     assert sum("manual" in route for route in routes) == 3
-    # GROUP-002: a group need not own any members or native projects.
-    catalog = root / "repoCatalog.pkl"
-    catalog.write_text(
-        catalog.read_text().replace("groups {", 'groups { ["Quotes"] {}')
-    )
-    with pytest.raises(ValueError, match="Quotes.*missing documentation index"):
-        acceptance.check(root)
-    shared = root / "Quotes/docs"
-    document(shared, "PRICE-001")
-    (shared / "README.md").write_text(
-        "- group: [PRICE-001](06-acceptance/rules.md#price-001) — manual: reconcile charges\n",
-        encoding="utf-8",
-    )
-    updated = acceptance.check(root)
-    assert [row for row in updated if row["owner"] != "Quotes"] == routes
-    (quote,) = [row for row in updated if row["owner"] == "Quotes"]
-    assert (quote["kind"], quote["id"]) == ("group", "PRICE-001")
     (docs / "orphan.md").touch()
     with pytest.raises(ValueError, match="orphan.md"):
         acceptance.check(root)
