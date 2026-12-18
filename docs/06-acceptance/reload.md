@@ -13,6 +13,7 @@ all of the following, not just a matching final value.
 | Configuration | Expected result |
 | --- | --- |
 | [ConfigReload](../../verification/ConfigReload.cfg) | 32 system states. Each notification prefix is exact, allowing an owed call. The service catches up. |
+| [ReloadEdges](../../verification/ReloadEdges.cfg) | 65 allowed edges, including 32 stutters. The observed service history must follow them and be caught up at the polling boundary. |
 | [ReloadProtocol](../../verification/ReloadProtocol.cfg) | 498 states. The live composition starts in the system's initial view, refines its steps and settles. |
 | [LocalReload](../../verification/LocalReload.cfg) | 1,510 states across live, stale and late strategies. All three preserve the checked local safety, steps and progress obligations. |
 | [StaleOpen](../../verification/StaleOpen.cfg) | Using the earlier lookup at open violates the action property `Refines`. |
@@ -34,7 +35,7 @@ ends observation, before its response. No sleep selects the interleaving.
 
 Compare the entire ordered trace, including errors, rearming, reads,
 unfiltered samples and deduplicated notifications. For B then A with
-the second write between lookup and open, both samples are A and the listener stays
-silent. Move the same write just after open: expect B then A. See the
+the second write between lookup and open, both samples are A and the
+listener stays silent. Move the same write just after open: expect B then A. See the
 [diagnostic procedure](../07-operations/reload.md) and
 [limitations](../04-contracts/reload.md). No live service is contacted.

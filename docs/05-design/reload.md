@@ -58,3 +58,19 @@ transition eventually to advance. `Settles` checks that the last revision
 is sampled and no call stays owed. `Converges` checks what the subscriber
 sees. A real timeout signals a failed experiment; it is not a proof of
 fairness or a bound on production latency.
+
+## Replay in both directions
+
+[ReloadOracle](../../verification/ReloadOracle.tla) predicts a full
+component trace for each input. Separately, [ReloadEdges](../../verification/ReloadEdges.tla)
+records allowed transitions directly from the service specification.
+The client receives neither set of outputs. Replay its events from empty
+histories: keep each write and notification, and pair each open with its
+subsequent raw monitor argument. Place the pair at the open, even if the
+writer intervened. Do not infer a sample from a write or a file length.
+
+The first view detects an unexpected rearm or request. The second asks
+whether the observed service steps were legal and whether the monitor
+and subscriber had caught up at the observation boundary. Both must pass.
+A late baseline can violate the protocol without changing the visible
+value in that particular schedule.

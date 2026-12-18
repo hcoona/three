@@ -265,6 +265,7 @@ def test_model_inventory() -> None:
         (".", name)
         for name in (
             "ConfigReload",
+            "ReloadEdges",
             "ReloadProtocol",
             "LocalReload",
             "StaleOpen",

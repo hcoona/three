@@ -82,6 +82,79 @@ def reload_client(tmp_path: Path) -> Path:
     return output / "Consumer.dll"
 
 
+type View = tuple[tuple[str, ...], tuple[tuple[int, str], ...], tuple[str, ...]]
+type Edges = dict[tuple[View, View], str]
+
+
+def system_edges(work: Path) -> Edges:
+    """Observe ConfigReload directly, independently of the concrete schedule."""
+    work.mkdir()
+    trace = work / "edges.txt"
+    result = run_tlc(ROOT, work, "ReloadEdges", "ReloadEdges", trace=trace)
+    expect_states(result, 32)
+
+    def view(row: list) -> View:
+        writes, reads, notices = row
+        return tuple(writes), tuple((i, v) for i, v in reads), tuple(notices)
+
+    edges: Edges = {}
+    for line in trace.read_text(encoding="utf-8").splitlines():
+        # These finite rows contain only tuples, integers and simple labels.
+        before, after, position = json.loads(line.replace("<<", "[").replace(">>", "]"))
+        edge = view(before), view(after)
+        assert edge not in edges, line
+        edges[edge] = position
+    assert len(edges) == 65  # 33 steps and the 32 stutters
+    return edges
+
+
+def service_position(updates: tuple[str, ...], events: list[str], edges: Edges) -> str:
+    """Replay only the public view. Do not infer a sample from the plan."""
+    actions = [event.split(":", 1) for event in events]
+    if tuple(v for op, v in actions if op == "write") != updates:
+        return "incomplete schedule"
+    samples = [v for op, v in actions if op == "sample"]
+    pairing = [op for op, _ in actions if op in ("open", "sample")]
+    if pairing != ["open", "sample"] * len(samples):
+        return "unpaired open"
+
+    state: View = ((), (), ())
+    position = "initial"
+    for op, value in actions:
+        writes, reads, notices = state
+        if op == "write":
+            following = (*writes, value), reads, notices
+        elif op == "open":
+            # The immutable argument arrives later. Place it at capture,
+            # even if a second write intervened before the raw callback.
+            read = int(value), samples[len(reads)]
+            following = writes, (*reads, read), notices
+        elif op == "notify":
+            following = writes, reads, (*notices, value)
+        else:
+            continue
+        if (state, following) not in edges:
+            return f"illegal {op}"
+        position = edges[state, following]
+        state = following
+    return position
+
+
+def test_missed_update_at_the_fence(tmp_path: Path) -> None:
+    """A correct last value does not establish that revision two was read."""
+    edges = system_edges(tmp_path / "system")
+    first = ["write:B", "open:1"]
+    entry = ["sample:B", "notify:B"]
+    lost = first + ["write:A"] + entry
+    assert service_position(("B", "A"), lost, edges) == "behind, wrong value"
+    equal = first + ["write:B"] + entry
+    assert service_position(("B", "B"), equal, edges) == "behind, same value"
+    refreshed = equal + ["open:2", "sample:B"]
+    assert service_position(("B", "B"), refreshed, edges) == "caught up"
+    duplicate = refreshed + ["notify:B"]
+    assert service_position(("B", "B"), duplicate, edges) == "illegal notify"
+
+
 def test_watched_options(tmp_path: Path, subtests: pytest.Subtests) -> None:
     """Compare every transport and subscriber event, not just the final value."""
     trace = tmp_path / "expected.txt"
@@ -109,6 +182,7 @@ def test_watched_options(tmp_path: Path, subtests: pytest.Subtests) -> None:
         assert key not in expected, key
         expected[key] = row[4:]
     assert set(expected) == set(plans)
+    edges = system_edges(tmp_path / "system")
 
     # Send only the independently enumerated inputs, never the oracle.
     client = reload_client(tmp_path)
@@ -128,6 +202,8 @@ def test_watched_options(tmp_path: Path, subtests: pytest.Subtests) -> None:
         key = tuple(record["plan"])
         assert key in expected, key
         events = expected.pop(key)
-        with subtests.test(plan=key):
+        position = service_position(key[:2], record["events"], edges)
+        with subtests.test(plan=key, system=position):
             assert record["events"] == events, key
+            assert position == "caught up", key
     assert not expected
