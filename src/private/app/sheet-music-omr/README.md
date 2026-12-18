@@ -6,6 +6,10 @@ into text, and deterministic tools validate, assemble and convert that text to
 MusicXML. The records here define the text representation and the evidence its
 tools must meet.
 
+For experiment design, start with [making vs. checking a draft](docs/recognition-design.md#start-with-two-different-jobs)
+and [choosing a reference for an image](docs/recognition-design.md#choose-the-reference-for-the-image).
+Agents starting or resuming work: follow the [project instructions](AGENTS.md).
+
 **Current state:** experimental; W1 text representation
 ([Issue #1488](https://github.com/hcoona/three/issues/1488)) is accepted and
 closed on `formal-5` (`main` commit `9171f870684a37e0ca5a526387ea69d92e740882`;
@@ -434,11 +438,6 @@ selection and training pilot in
 [Issue #1499](https://github.com/hcoona/three/issues/1499) and W8
 [Issue #1500](https://github.com/hcoona/three/issues/1500)).
 
-For a new recognition experiment, start with the
-[correction-centered design](docs/recognition-design.md). It separates
-making a draft from checking one, traces failures back to the printed page
-and asks which observable change would justify more work.
-
 Text Score 2 is derived from the owner's as-printed text convention but is
 specified anew, with a versioned normative grammar. It is the pilot baseline
 representation. It is not a finding that it outperforms ABC, MusicXML or
@@ -455,6 +454,7 @@ does not yet produce.
 | How are real-data splits, system crops and recognizer baselines evaluated?      | [Evaluation and real-data alignment protocol](docs/evaluation-protocol.md)       |
 | How are synthetic training pairs, Stage S3 gates and W5 detectors evaluated?    | [Synthetic data and system-detection protocol](docs/synthetic-protocol.md)       |
 | How are W6 bulk crop datasets, clean model stacks and per-system runs governed? | [Training, bulk-packaging and page-detector protocol](docs/training-protocol.md) |
+| How do we choose data, references and recognition experiments?                  | [Recognition design](docs/recognition-design.md)                                 |
 | What does a valid reading guarantee about the paper and the editable score?     | [OMR models and checked design findings](docs/models/README.md)                  |
 | How do I route a change or operate formal/baseline runs safely?                 | [Agent handoff](docs/agent-handoff.md)                                           |
 | What work is currently authorized?                                              | Repository [Delivery Wave](../../../../docs/delivery-wave.md)                    |

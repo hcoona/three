@@ -99,6 +99,84 @@ would build or measure.
   but legible readings and use changed-mark controls before attributing a
   result to vision.
 
+## Choose the reference for the image
+
+**Decision:** Prefer synthetic examples made by re-engraving real piano
+works. Start with eligible structured scores, such as MusicXML from
+public-domain or permissively licensed collections, rather than inventing
+the music or transcribing an image first. Real works supply musical context,
+voicing and editorial choices. The frozen variant supplies the intended
+answer **for its own rendering**, not for another edition.
+
+Use these pairs as the primary source for building training data and
+testing recognition mechanisms with known answers. Use real images to
+test transfer. These are different questions, not a target data ratio.
+
+For example, suppose a transcription omits a printed fingering:
+
+| Image being read                                                    | What follows from the omission?                                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Original scan with the digit                                        | Check the transcription against the page. A reader reporting the digit may be right.                                           |
+| New engraving of the transcription, intentionally without the digit | The absence can be a correct target for this new image, even if the file is a poor copy of the original.                       |
+| A version that includes the digit, but the renderer or crop lost it | Hold the affected pair. Do not erase the label or score the missing evidence as a recognition failure in a known-answer study. |
+
+The last two crops can look identical. The [paper model](models/README.md#layer-0-what-can-a-reading-establish-about-the-paper)
+explains why checking only the output or a symbolic round trip cannot tell
+them apart. A wrong note can likewise be the right transcription of a new
+print. That does not make a corrupt file usable, a contrived variant
+representative or a generated label automatically trustworthy.
+
+### Choose sources by the question
+
+- **Musical coverage.** Look first for eligible structured editions of
+  real works with the desired combinations of marks. A public catalog is
+  a place to look, not a license for every file. Check the edition, rights,
+  provenance, exclusions and [work grouping](synthetic-protocol.md#identify-works-before-generating-variants)
+  before use. Keep related sources, arrangements, corrections, transpositions,
+  layouts and scans together. Do not turn another view into a new work or
+  move a held-out work into fitting by re-engraving it.
+- **Mechanism.** Preserve native markings. For a missing contrast, change
+  one decision in a real phrase and keep its unchanged counterpart. Use
+  self-authored examples for isolated boundaries. Check both directions
+  and neighboring material: a reader can follow the changed note while
+  losing another. Separate content changes from engraving and scan effects.
+- **Image fidelity.** Freeze the exact score after any deliberate edits and
+  derive targets at the actual breaks with their incoming state. Check
+  [the image and target together](synthetic-protocol.md#qualify-the-actual-image-and-target-together),
+  including attachment, cropping, degradation and the reader's final input.
+  Do not label from a prediction or a renderer's altered export. Keep
+  failures and unknowns visible; distinguish them from valid hard examples.
+- **Transfer.** Use authorized real pages to check what carries over to
+  capture conditions and actual correction work. Report coverage, ambiguity
+  and human effort separately. Synthetic agreement is not evidence of a
+  particular degree of realism, real accuracy or time saved.
+
+For W9c, use only the sources and effects allowed by the
+[accepted Wave](../../../../../docs/delivery-wave.md#qualify-local-synthetic-piano-scores-for-w9c).
+For example, screen individual members of the staged PDMX archive;
+do not fetch a new collection. This design grants no acquisition,
+private-source reuse or `TEST` access. The
+[matched comparison rules](training-protocol.md#w9c-matched-data-comparisons)
+still govern training and evaluation.
+
+### Resolve a real-page disagreement
+
+Keep the frozen score as the **comparison baseline**, not an infallible
+reading. Report disagreement under its masks separately from adjudicated
+reader errors. For a case already authorized for inspection, check prior
+decisions, edition and measure mapping. Read the page and surrounding music
+before comparing with the disputed answer where possible; disclose prior
+exposure. Distinguish lost input, notation conventions, ambiguous print,
+reference defects and reader mistakes. Agreement between models cannot
+decide what was on paper.
+
+Propose supported fixes in the [separate versioned review queue](training-protocol.md#w9c-matched-data-comparisons).
+Keep the original, evidence, proposed change and its effects on the whole
+edition. Ask the pianist only about the unresolved musical choice, with
+enough local context and an “unclear” option. Record whether the answer
+came from visible ink or contextual judgment. Preserve frozen labels,
+masks, splits and scores. A dispute is not permission to open a sealed case.
+
 ## Proposed division of work
 
 Keep one blind system reader and the existing symbolic toolchain as the
@@ -265,7 +343,8 @@ matters for feasibility but does not compensate for worse transcription.
   measure lost correct bars and newly hidden errors, including neighbors.
   Prefer a targeted reread to global scaling only if its measured trade-off
   warrants it. Validating a repair is necessary, not evidence it is correct.
-- **Training data (#2283).** Before spending on training, check whether the
+- **Training data (#2283).** [Choose the reference for the image](#choose-the-reference-for-the-image).
+  Before spending on training, check whether the
   [paired inputs](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
   and independent evaluation can support the intended claim. More scans of
   one work do not add independent works. A third engine cannot repair a split.
