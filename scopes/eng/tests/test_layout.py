@@ -30,6 +30,9 @@ EXTRAS = {
     "loose": "notes.txt",
     "unclaimed": "scopes/A/scopes/Other/data",
     "atSlot": "scopes/loose",
+    "caseSlot": "scopes/A/Scopes/data",
+    "data": "scopes/A/src/scopes/data",
+    "ignoredHelper": None,
     "orphan": "scopes/Other/data",
 }
 
@@ -74,7 +77,7 @@ def sample(root: Path, layout: str) -> None:
 def test_layout_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -> None:
     trace = tmp_path / "layout.txt"
     result = run_tlc(REPO, tmp_path, "LayoutOracle", "LayoutOracle", trace=trace)
-    expect_states(result, 70)
+    expect_states(result, 100)
     remaining = set(product(ROOTS, EXTRAS))
     for i, line in enumerate(trace.read_text().splitlines()):
         placement, extra, ok = json.loads("[" + line[2:-2] + "]")
@@ -85,6 +88,17 @@ def test_layout_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -
         sample(root, placement)
         if path := EXTRAS[extra]:
             put(root, path)
+        if extra == "ignoredHelper":
+            helper = ROOTS[placement] + "/scopes/Loose/Helper.csproj"
+            put(root, helper, "<Project />")
+            put(root, ".gitignore", "/" + helper + "\n")
+            catalog = root / "repo/repoCatalog.pkl"
+            catalog.write_text(
+                catalog.read_text().replace(
+                    'primaryProject = "B.csproj"',
+                    'primaryProject = "B.csproj"; additionalProjects { "scopes/Loose/Helper.csproj" }',
+                )
+            )
         if i % 2:
             subprocess.run(["git", "add", "."], cwd=root, check=True)
         answer = invoke(eng_assembly, root, "verify", "layout")
@@ -97,7 +111,10 @@ def test_layout_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -
 
 
 @pytest.mark.tlc
-@pytest.mark.parametrize("config", ["TrustMappedPaths", "SkipLooseFiles"])
+@pytest.mark.parametrize(
+    "config",
+    ["TrustMappedPaths", "SkipLooseFiles", "SkipRegistered", "LiteralSlotOnly"],
+)
 def test_layout_controls(config: str, tmp_path: Path) -> None:
     result = run_tlc(REPO, tmp_path, "LayoutOracle", config)
     expect_invariant(result, "ExactLayout", initial=True)
@@ -112,6 +129,44 @@ def test_layout_is_not_a_catalog_alias(eng_assembly: Path, git_worktree: Path) -
     put(root, "repo/repoCatalog.pkl", "invalid catalog")
     gap = invoke(eng_assembly, root, "verify", "layout")
     assert gap["status"] == "incomplete" and "scopes" not in gap
+
+
+@pytest.mark.parametrize("ignored", [False, True])
+def test_registered_helper_in_child_slot(
+    eng_assembly: Path, git_worktree: Path, ignored: bool
+) -> None:
+    """An explicit project stays in scope even outside Git discovery."""
+    root = git_worktree
+    copy_catalog_modules(root)
+    helper = "scopes/A/scopes/Loose/Helper.csproj"
+    put(root, "scopes/A/A.csproj", "<Project />")
+    put(root, helper, "<Project />")
+    put(root, ".gitignore", "/" + helper + "\n" if ignored else "")
+    put(
+        root,
+        "repo/repoCatalog.pkl",
+        'amends "verification/catalog/Catalog.pkl"\n'
+        'components { ["scopes/A"] { primaryProject = "A.csproj"; '
+        'additionalProjects { "scopes/Loose/Helper.csproj" } } }\n',
+    )
+    listed = subprocess.check_output(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=root
+    )
+    assert (helper.encode() not in listed.splitlines()) == ignored
+    bad = invoke(eng_assembly, root, "verify", "layout")
+    assert bad["status"] == "failed" and "scopes" not in bad
+    assert [d["path"] for d in bad["diagnostics"] if d["code"] == "invalid-layout"] == [
+        helper
+    ]
+    catalog = invoke(eng_assembly, root, "verify", "catalog", "--include-scopes")
+    assert "scopes" not in catalog
+    assert "misplaced-project" in {d["code"] for d in catalog["diagnostics"]}
+    assert "context" not in invoke(eng_assembly, root, "context", helper)
+    (root / helper).unlink()
+    missing = invoke(eng_assembly, root, "verify", "layout")
+    assert {"invalid-layout", "missing-path"} <= {
+        d["code"] for d in missing["diagnostics"]
+    }
 
 
 def test_repository_suite_conflict(eng_assembly: Path, git_worktree: Path) -> None:

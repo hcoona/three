@@ -30,7 +30,8 @@ Here Checkout can be a group, Orders and Rules two direct members,
 and Settlement a joint contract. Use one directory segment for each
 child, independent of the type of owner. No unregistered intermediate
 layers, owners inside asset directories or files in the child slot
-itself. A native project declaration is not a new scope. Do not add
+itself. Reserve the slot name case-insensitively and spell it `scopes`.
+A native project declaration is not a new scope. Do not add
 a child to a joint contract. Existing project and test placement rules
 still apply. Do not use a directory for a delivery kind or audience.
 

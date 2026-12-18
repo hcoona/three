@@ -9,12 +9,19 @@ Child(roots, r) ==
     IF Len(r) < 2 THEN FALSE
     ELSE r[Len(r)-1] = "scopes" /\ Parent(r) \in roots \cup {<<>>}
 
+\* Finite representatives of exact, case-equivalent and ordinary
+\* spellings. The reader maps the whole case-insensitive equivalence
+\* class other than "scopes" to the representative "Scopes".
+Slot(s) == s \in {"scopes", "Scopes"}
+PlacementInputs(git, projects) == git \cup projects
+
 \* Walk only the child slots at the boundary of a scope. Native content
 \* can contain unrelated names such as src/scopes or tests/fixtures.
 RECURSIVE Located(_, _, _)
 Located(roots, owner, suffix) ==
     IF suffix = <<>> THEN FALSE
-    ELSE IF Head(suffix) # "scopes" THEN owner # <<>>
+    ELSE IF ~Slot(Head(suffix)) THEN owner # <<>>
+    ELSE IF Head(suffix) # "scopes" THEN FALSE
     ELSE IF Len(suffix) < 3 THEN FALSE
     ELSE LET child == owner \o SubSeq(suffix, 1, 2)
          IN child \in roots /\ Located(roots, child, SubSeq(suffix, 3, Len(suffix)))

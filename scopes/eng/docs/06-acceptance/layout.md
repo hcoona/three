@@ -11,5 +11,8 @@ and on an additional unregistered file. Keep a loose root file, a project
 under repository assets, a group member and an unrelated scope distinct.
 Query the repository suite itself and require the repository owner back.
 A malformed catalog and a partial scan must not publish a view.
+An explicitly registered helper under an unclaimed child slot must
+fail even if ignored. Verify that catalog and layout both reject its
+placement and that deleting it preserves the missing-file diagnostic.
 The installed tool must agree on repository ownership and reject a
 misplaced checkout, not fall back to the older reader.

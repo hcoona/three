@@ -25,8 +25,13 @@ a missing observation makes the verdict incomplete, not successful.
   entry documents, licenses, Git and workflow files, editor configuration
   and native tool configuration, manifests and locks. Changes to it need
   a discovery reason, negative example and review, not a broad wildcard.
-- Git supplies tracked and non-ignored local paths. A direct child slot
-  contains only registered directories, not files or category folders.
-  The check does not inspect ignored output, detect a new commitment
+- Combine Git's tracked and non-ignored local paths with every
+  [registered project path](checkout-access.md#candidate-inventory),
+  even when ignored or absent. A direct child slot contains only
+  registered directories, not files or category folders. Reserve
+  `scopes` without regard to case at a scope boundary but require the
+  exact lowercase spelling for placement. An ordinary directory such
+  as `src/scopes/` is not a slot.
+  The check does not inventory unrelated ignored output, detect a new commitment
   without a declaration, infer native package contents or certify Git
   history. Review those separately.

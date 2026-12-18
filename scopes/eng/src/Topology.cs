@@ -34,7 +34,7 @@ internal static class Topology
             or ".github/workflows" or "LICENSES");
     }
 
-    private static bool InChildSlot(RepoPath root, RepoPath path) =>
+    public static bool InChildSlot(RepoPath root, RepoPath path) =>
         path.Ancestors().Any(p => p.Parent == root && p.Name.Equals("scopes", StringComparison.OrdinalIgnoreCase));
 
     public static RepoPath? LocalRoot(Registrations catalog, Location query, FileRole role)
@@ -61,7 +61,9 @@ internal static class Topology
             }
         }
 
-        foreach (var path in files)
+        // Explicit claims remain inputs even when ignored, untracked or
+        // missing. Do not use the deduplicated paths to count claims.
+        foreach (var path in files.Union(catalog.Projects.Select(group => group.Key)))
         {
             if (catalog.Boundary(path.Parent) is { } owner)
             {

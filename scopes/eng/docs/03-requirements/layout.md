@@ -11,7 +11,8 @@ outside known areas creates an owner. Do not register an arbitrary
 project, reinterpret a configuration or follow a link to assign a file.
 
 A reviewer can request placement verification over the catalog and
-the candidate path inventory. Check both directions. Even a synchronized
+the candidate path inventory, including explicit project registrations
+that Git does not list. Check both directions. Even a synchronized
 move and registration edit can violate the child-slot rule. Only a
 complete successful check can publish a verified view. A catalog check
 alone is not a layout check. Preserve local lookup without a Git scan.

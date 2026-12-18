@@ -11,7 +11,11 @@ and registered owners in both directions. The [model comparison](../../../scopes
 must reject inserting a classification layer even with a consistent
 catalog. Also reject a missing intermediate parent, stray file in a
 child slot and child under `tests/`. A neutral container alone is
-not a scope. Keep a sibling owner's own data and test fixtures legal.
+not a scope. Reject case variants of the reserved slot at a scope
+boundary. Keep non-boundary paths such as `src/scopes/data` legal.
+Register a helper inside an unclaimed child slot, then change only the
+ignore rule: neither version can pass. Missing registered files still
+need their own diagnostic.
 
 For a move, compare with the [prior obligations](../01-governance/repository-checks.md#reviewing-changes-to-checks):
 

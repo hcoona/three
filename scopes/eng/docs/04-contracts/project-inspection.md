@@ -1,6 +1,10 @@
 # Project inspection
 
-The two [commands](../02-architecture/ownership.md)
+[Child slots](layout.md) are not project folders. A registration cannot
+claim a file in the owner's direct `scopes/` tree, even when ignored
+by Git. A child project needs its own owner's registration.
+
+The [commands](../02-architecture/ownership.md)
 interpret a file the same way. They differ in which files they need to
 inspect. This contract assumes one stable checkout.
 

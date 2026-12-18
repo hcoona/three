@@ -21,7 +21,9 @@ PUBLICATION_ROOT = validate_package.PACKAGE_ROOT
 @pytest.mark.apm
 def test_frozen_deployment(apm_workspace: Path) -> None:
     """Check the three installed skills, all file hashes and lock ownership."""
-    package = apm_workspace / "scholarly-publication/src/scholarly-publication"
+    package = (
+        apm_workspace / "scopes/scholarly-publication/src/scholarly-publication"
+    )
     with mock.patch.object(validate_package, "PACKAGE_ROOT", package):
         report = validate_package.inventory(deployed=True)
     assert report["canonical_runtime_files"] == 29

@@ -89,10 +89,12 @@ identify missing Git history or prove a test ran. Exercise the
 ## Physical scope layout
 
 [LAYOUT-001](../docs/06-acceptance/layout.md#layout-001) compares
-[70 inputs](LayoutOracle.tla) against the real CLI. The model treats
+[100 inputs](LayoutOracle.tla) against the real CLI. The model treats
 host entries and repository files as explicit observations. Require
-`ExactLayout` to fail on [trusting registration alone](TrustMappedPaths.cfg)
-and [skipping file placement](SkipLooseFiles.cfg). It does not model
+`ExactLayout` to fail on [trusting registration alone](TrustMappedPaths.cfg),
+[skipping file placement](SkipLooseFiles.cfg),
+[dropping ignored claims](SkipRegistered.cfg) and
+[matching only one spelling](LiteralSlotOnly.cfg). It does not model
 arbitrary native tool discovery, filesystem aliases or every host file.
 
 ## Original input protection

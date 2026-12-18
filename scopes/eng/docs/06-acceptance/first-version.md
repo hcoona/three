@@ -40,7 +40,7 @@ Compare `eng context scopes/review-adr/src/review-adr/apm.yml` with
 | Case | Expected observation |
 | --- | --- |
 | Source and test | Both identify component `review-adr` and `scopes/review-adr/tests/`. The test lookup points to the suite's `README.md`. |
-| Add `AGENTS.md` in `scopes/review-adr/`, its `tests/` and `scopes/review-docs/` | Both queries list the root and `review-adr/` instructions in order. Only the test query adds the suite instructions. Neither lists the sibling's instructions. |
+| Add `AGENTS.md` in `scopes/review-adr/`, its `tests/` and `scopes/review-docs/` | Both queries list the root and `scopes/review-adr/` instructions in order. Only the test query adds the suite instructions. Neither lists the sibling's instructions. |
 | Query the workspace `apm.yml` directly | Identify the workspace manifest and root guidance. Return no registered owner. |
 | Query `.agents/skills/review-adr/apm.yml` and `.agents/skills/review-adr/SKILL.md` after installation | Both are deployed copies. Return no source owner. Exclude any instructions bundled in that copy. |
 | Remove the suite | The package still has an owner and no existing suite. |
@@ -123,7 +123,7 @@ containing no registered claims. The local answers must agree.
 | Remove the registered `review-docs` manifest, keeping its registration | Unchanged. | Fail and identify the missing primary project. |
 | Keep the `review-docs` manifest readable but remove its required name | Unchanged. | Fail and identify the missing name. |
 | Add `Unowned/tests/test_example.py` | Unchanged. Querying the file itself finds no registered owner. | Pass. Review any actual suite against its requirement. |
-| Add an unregistered named package at `review-adr/Client/package.json` | Unchanged. A direct lookup of the new manifest reports the gap without naming an owner. | Fail and identify the nested manifest. |
+| Add an unregistered named package at `scopes/review-adr/Client/package.json` | Unchanged. A direct lookup of the new manifest reports the gap without naming an owner. | Fail and identify the nested manifest. |
 | Give `review-docs` the Component ID `review-adr` | Fail without an owner because the ID is ambiguous. | Fail and identify both claims. |
 | Make the other primary a readable workspace manifest of uncertain role with no name, then add a possible competing name | Only the second case can hide a claim. | Both are incomplete because the role is unresolved. |
 | A read error hides the Component ID of `review-docs` | Fail without an owner because the second claim cannot be ruled out. | Fail and identify the unreadable input. |

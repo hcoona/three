@@ -133,7 +133,12 @@ internal sealed class Ownership
                     path.Value, [claim.Owner.Root.Value]);
             }
 
-            if (boundary is { } root && claim.Owner.Root != root)
+            if (Topology.InChildSlot(claim.Owner.Root, path))
+            {
+                yield return new("misplaced-project", $"Claim by {claim.Owner} enters a reserved child slot.",
+                    path.Value, [claim.Owner.Root.Value]);
+            }
+            else if (boundary is { } root && claim.Owner.Root != root)
             {
                 var names = string.Join(", ", catalog.Roots[root]);
                 yield return new("misplaced-project", $"Claim by {claim.Owner} crosses the boundary of {names}.",

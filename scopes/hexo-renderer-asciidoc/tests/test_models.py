@@ -77,7 +77,7 @@ def test_model_inventory() -> None:
 
 
 def test_package_manager_matches_tool_lock() -> None:
-    root = OWNER.parent
+    root = OWNER.parents[1]
     with (root / "mise.lock").open("rb") as stream:
         (pnpm,) = tomllib.load(stream)["tools"]["pnpm"]
     manifest = json.loads((root / "package.json").read_bytes())

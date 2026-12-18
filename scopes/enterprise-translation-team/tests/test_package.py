@@ -179,11 +179,10 @@ def test_cache_hygiene() -> None:
     )
     if cache_paths:
         fail(f"Package source must not contain Python bytecode: {cache_paths}")
-    repository_lock = OWNER.parent / "apm.lock.yaml"
-    if repository_lock.is_file():
-        lock_content = repository_lock.read_text(encoding="utf-8")
-        if "__pycache__" in lock_content or ".pyc" in lock_content:
-            fail("apm.lock.yaml must not deploy Python bytecode")
+    repository_lock = OWNER.parents[1] / "apm.lock.yaml"
+    lock_content = repository_lock.read_text(encoding="utf-8")
+    if "__pycache__" in lock_content or ".pyc" in lock_content:
+        fail("apm.lock.yaml must not deploy Python bytecode")
 
 
 def test_evals() -> None:
@@ -292,7 +291,7 @@ def test_frozen_eval_inputs(apm_workspace: Path, tmp_path: Path) -> None:
         assert target.is_file()
         subprocess.run(
             ["git", "check-ignore", "-q", target.relative_to(apm_workspace)],
-            cwd=OWNER.parent,
+            cwd=apm_workspace,
             check=True,
         )
     fixtures = json.loads((SKILL / "evals/evals.json").read_bytes())["evals"]

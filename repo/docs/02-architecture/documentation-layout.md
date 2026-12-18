@@ -85,7 +85,7 @@ model operator and the property in its verification configuration:
 ```markdown
 ## ENG-001
 
-Refines [ENG-001](../03-requirements/first-version.md#eng-001) via [ReadLocal](../../../src/Checkout.cs): ancestor visits yield ordered instruction paths.
+Refines [ENG-001](../03-requirements/first-version.md#eng-001) via [ReadLocal](../../src/Checkout.cs): ancestor visits yield ordered instruction paths.
 TLA+: [Lookup](../../specs/ContextPaths.tla) → [InheritedGuidance](../../verification/GuidanceOracle.cfg)
 ```
 

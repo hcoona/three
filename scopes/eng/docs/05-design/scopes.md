@@ -53,7 +53,9 @@ requires another verification.
 
 [ENG-007](../03-requirements/layout.md) uses the same checkout and
 publication boundary. `ReadInventoryAsync` collects all Git names during
-layout verification, not only those that look like native projects.
+layout verification and includes every explicitly registered project
+path regardless of Git enumeration. The placement input is a set of
+paths; the registration index separately retains competing claims.
 [Topology](../../src/Topology.cs) checks each registration against
 its immediate physical parent, independently of files. With that
 condition established, the model's recursive path check is equivalent

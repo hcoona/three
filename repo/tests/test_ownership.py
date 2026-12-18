@@ -273,7 +273,14 @@ def test_model_inventory() -> None:
         for name in ("ScopeTreeOracle", "FlattenMembers", "CountDescendants")
     )
     selected.extend(
-        (".", name) for name in ("LayoutOracle", "TrustMappedPaths", "SkipLooseFiles")
+        (".", name)
+        for name in (
+            "LayoutOracle",
+            "TrustMappedPaths",
+            "SkipLooseFiles",
+            "SkipRegistered",
+            "LiteralSlotOnly",
+        )
     )
     # JOINT-001 compares the model with both real commands in test_eng_cli.py.
     selected.extend(
