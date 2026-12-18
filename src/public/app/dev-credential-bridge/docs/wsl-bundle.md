@@ -44,12 +44,18 @@ Use the exact account, tenant and source required by each binding.
 
 - **Git** selects the `devcred-bridge` helper using the installed `bin`
   directory on PATH. Enable `credential.useHttpPath` for the Azure Repos URL.
-- **NuGet** uses a native plugin. In a fresh shell, remove the previous
-  managed DLL setting with `unset NUGET_NETCORE_PLUGIN_PATHS`; it takes
-  precedence over the new setting. Run
-  `export NUGET_PLUGIN_PATHS="$bundle/libexec/nuget/nuget-plugin-dev-credential-bridge"`.
-  Preserve its name and execute permission. Include other required trusted
-  plugins using colon-separated paths. Use a fresh restore for each account.
+- **NuGet** uses a native plugin. In a fresh shell, replace `<version>`
+  with the installed version. Remove the previous managed DLL setting
+  because it takes precedence. Preserve the plugin name and execute permission.
+  Include other required trusted plugins using colon-separated paths. Use a
+  fresh restore for each account.
+
+    ```bash
+    bundle="$HOME/.local/opt/dev-credential-bridge/<version>"
+    unset NUGET_NETCORE_PLUGIN_PATHS
+    export NUGET_PLUGIN_PATHS="$bundle/libexec/nuget/nuget-plugin-dev-credential-bridge"
+    ```
+
 - **pip and uv** use subprocess keyring with `$bundle/libexec/keyring` on
   PATH for the invocation and the configured Python index. For Twine, use a
   Python environment with keyring, put `$bundle/share/python` on PYTHONPATH,

@@ -178,11 +178,12 @@ include the result-confirmation behavior from
 
 ```powershell
 $project = 'src/public/app/dev-credential-bridge/CredentialProvider.DevCredentialBridge'
+$out = Join-Path $env:LOCALAPPDATA 'DevCredentialBridge\libexec\nuget'
 dotnet publish "$project/CredentialProvider.DevCredentialBridge.csproj" -c Release -r win-x64 `
-    --self-contained -p:RestoreLockedMode=true -o "$project/publish"
+    --self-contained -p:RestoreLockedMode=true -o $out
 if ($LASTEXITCODE) { throw 'Publish failed' }
-$plugin = Join-Path (Resolve-Path "$project/publish") 'nuget-plugin-dev-credential-bridge.exe'
-Move-Item "$project/publish/CredentialProvider.DevCredentialBridge.exe" $plugin
+$plugin = Join-Path $out 'nuget-plugin-dev-credential-bridge.exe'
+Move-Item -LiteralPath "$out\CredentialProvider.DevCredentialBridge.exe" -Destination $plugin -Force -ErrorAction Stop
 ```
 
 In `%LOCALAPPDATA%\DevCredentialBridge\config.json`, add the exact feed URL
@@ -228,7 +229,8 @@ plugin discovery also makes it available to unrelated projects in future runs.
 ```powershell
 # The old DLL setting takes precedence; remove it in this shell.
 Remove-Item Env:NUGET_NETCORE_PLUGIN_PATHS -ErrorAction SilentlyContinue
-$env:NUGET_PLUGIN_PATHS = $plugin
+$plugin = Join-Path $env:LOCALAPPDATA 'DevCredentialBridge\libexec\nuget\nuget-plugin-dev-credential-bridge.exe'
+$env:NUGET_PLUGIN_PATHS = (Resolve-Path -LiteralPath $plugin -ErrorAction Stop).Path
 $env:DEV_CREDENTIAL_BRIDGE_NUGET_ACCOUNT = 'developer@example.com'
 $feed = 'https://pkgs.dev.azure.com/example-team/sample-project/_packaging/dev/nuget/v3/index.json'
 dotnet restore --source $feed

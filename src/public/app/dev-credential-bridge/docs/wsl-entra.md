@@ -50,7 +50,15 @@ route requests silent acquisition only. It never switches providers.
 ## Select a client
 
 Run each example in a fresh trusted session with only the intended sources.
-Keep other credential helpers, tracing and fallback sources disabled.
+Keep other credential helpers, tracing and fallback sources disabled. From
+the repository root, set these paths in each new shell before running the
+client from its working directory:
+
+```bash
+bridge="$PWD/src/public/app/dev-credential-bridge"
+bin="$PWD/artifacts/wsl-bridge"
+export DEV_CREDENTIAL_BRIDGE_CONFIG="$HOME/.config/DevCredentialBridge/config.json"
+```
 
 - **Git** uses the [Azure Repos binding](git-entra-windows.md). Git must
   support the authtype capability and include the repository path.
