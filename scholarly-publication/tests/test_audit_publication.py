@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import pytest
 from jsonschema import Draft202012Validator
+from tests.tlc import expect_states, run_tlc
 
 sys.dont_write_bytecode = True
 PUBLICATION_ROOT = (
@@ -2108,6 +2110,128 @@ class AuditPublicationScenarioTests(unittest.TestCase):
             self.assertTrue(
                 (physical_parent / "review" / "release-manifest.json").is_file()
             )
+
+    @pytest.mark.tlc
+    def test_publication_oracle(self) -> None:
+        """PRINT-002: distinguish blocked publication and an aborted review."""
+        trace = self.case_root / "observations.txt"
+        model = "ReviewOracle"
+        result = run_tlc(
+            PUBLICATION_ROOT.parents[1],
+            self.case_root,
+            model,
+            model,
+            trace=trace,
+        )
+        expect_states(result, 29)
+        remaining = {
+            ("pass", "none"),
+            ("pass", "first"),
+            ("pass", "second"),
+            ("pass", "assess"),
+            ("pass", "rename"),
+            ("blocked", "none"),
+            ("blocked", "rename"),
+        }
+        for row in trace.read_text(encoding="utf-8").splitlines():
+            self.assertTrue(row.startswith("<<") and row.endswith(">>"))
+            finding, fault, *expected = json.loads("[" + row[2:-2] + "]")
+            remaining.remove((finding, fault))
+            with self.subTest(finding=finding, fault=fault):
+                actual = self.observe_publication(finding, fault)
+                self.assertEqual(expected, actual, row)
+        self.assertFalse(remaining)
+
+    def observe_publication(self, finding: str, fault: str) -> list[Any]:
+        """Inject at one boundary; let the real renderer and auditor decide."""
+        name = f"{finding}-{fault}"
+        publication = self.fresh_publication(name)
+        review = self.case_root / f"review-{name}"
+        if finding == "blocked":
+            scale_pdf_user_unit(publication / "publication.pdf")
+            self.refresh_asset(publication, "publication.pdf")
+        before = tree_snapshot(publication)
+
+        render = audit_publication.render_once
+        assess = audit_publication.build_evidence
+        rename = Path.rename
+        completed: list[Path] = []
+        offers: list[str] = []
+        interrupted: list[str] = []
+
+        def interrupt(point: str) -> None:
+            if fault == point:
+                interrupted.append(point)
+                message = f"Injected failure at {point}"
+                raise OSError(message)
+
+        async def render_once(
+            browser: Any, context: Any, output: Path, evidence_root: Path
+        ) -> Any:
+            self.assertFalse(review.exists())
+            interrupt("second" if completed else "first")
+            rendered = await render(browser, context, output, evidence_root)
+            self.assertTrue(output.is_file())
+            self.assertNotIn(output, completed)
+            self.assertFalse(review.exists())
+            completed.append(output)
+            return rendered
+
+        def build_evidence(*args: Any, **kwargs: Any) -> Any:
+            self.assertFalse(review.exists())
+            interrupt("assess")
+            return assess(*args, **kwargs)
+
+        def publish(source: Path, target: Path) -> Path:
+            self.assertEqual(review, target)
+            self.assertFalse(review.exists())
+            self.assertEqual(2, len(completed))
+            offers.append(self.review_contents(source, publication, finding))
+            interrupt("rename")
+            return rename(source, target)
+
+        with (
+            mock.patch.object(audit_publication, "render_once", render_once),
+            mock.patch.object(
+                audit_publication, "build_evidence", build_evidence
+            ),
+            mock.patch.object(Path, "rename", publish),
+        ):
+            result = _invoke(self.arguments(publication, review))
+        self.assertEqual([] if fault == "none" else [fault], interrupted)
+        self.assertEqual(before, tree_snapshot(publication))
+        self.assertEqual([], self.candidates(review))
+        self.assertLessEqual(len(offers), 1)
+        self.assertEqual(result.exit_code == 0, bool(result.report))
+        return [
+            len(completed),
+            offers[0] if offers else "absent",
+            self.review_contents(review, publication, finding),
+            result.exit_code,
+        ]
+
+    def review_contents(
+        self, directory: Path, publication: Path, finding: str
+    ) -> str:
+        """Observe files and verify their bindings, not just an exit code."""
+        if not directory.exists():
+            return "absent"
+        evidence = read_json(directory / "qa-evidence.json")
+        self.assert_schema_valid(evidence, "qa-evidence.schema.json")
+        self.assert_evidence_assets(evidence, publication, directory)
+        self.assertEqual("required", evidence["human_review"]["status"])
+        status = "pass" if finding == "pass" else "fail"
+        self.assertEqual(status, evidence["mechanical_status"])
+        if finding == "blocked":
+            geometry = self.check_by_id(evidence, "render.geometry-overflow")
+            self.assertFalse(geometry["passed"])
+        release = directory / "release-manifest.json"
+        if not release.exists():
+            return "evidence"
+        self.assert_schema_valid(
+            read_json(release), "release-manifest.schema.json"
+        )
+        return "evidence+index"
 
     def test_completed_review_uses_one_final_rename(self) -> None:
         publication = self.fresh_publication("single-rename")
