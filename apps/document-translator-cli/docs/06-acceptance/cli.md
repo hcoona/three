@@ -2,9 +2,9 @@
 
 ## DOC-001
 
-Refines [DOC-001](../03-requirements/baseline.md#doc-001) via [WriteAsync](../../src/AtomicOutputWriter.cs): file preparation stutters; the successful move is the commit. The launch test covers the entry point; the linked native cases cover error paths.
+Refines [DOC-001](../03-requirements/baseline.md#doc-001) via [WriteAsync](../../src/AtomicOutputWriter.cs): file preparation stutters; the successful move is the commit. The [observation contract](../04-contracts/output.md) maps the published CLI's exit and visible files to the model.
 
-TLA+: [Commit](../../specs/OutputCommit.tla) → [NoPartialOutput](../../verification/OutputCommit.cfg)
+TLA+: [Commit](../../specs/OutputCommit.tla) → [NoPartialOutput](../../verification/OutputOracle.cfg)
 
 Assume one writer, an unchanged destination until commit and a same-directory
 move with atomic visibility. Initially the file is absent or holds prior
@@ -22,7 +22,11 @@ it is not a timing guarantee about the environment.
 
 Follow the [requirements](../03-requirements/baseline.md) and
 [offline suite](../../tests/Hcoona.DocumentTranslatorCli.Tests/ProgramTests.cs).
-The [published command](../../tests/test_launch.py) must return help
+The [published command](../../tests/test_launch.py) must match the ten
+terminal observations from [OutputOracle](../../verification/OutputOracle.tla)
+(26 states). This requires a temporary filesystem supporting hard links.
+The comparison uses synthetic local inputs and does not claim to observe
+every intermediate write or a real translation. The command must return help
 and reject an unknown option with exit code 2 without calling a service.
 A class library is not a working CLI. Live success with each authentication
 method requires separate authorization and evidence.

@@ -1,6 +1,6 @@
 # Document Translator CLI
 
-- app: [DOC-001](06-acceptance/cli.md#doc-001) — [test_cli](../tests/test_launch.py)
+- app: [DOC-001](06-acceptance/cli.md#doc-001) — [test_published_output](../tests/test_launch.py)
 - app: [DOC-002](06-acceptance/markdown.md#doc-002) — [MarkdownAwarePipelineProducesGoldenOutput](../tests/Hcoona.DocumentTranslatorCli.Tests/MarkdownGoldenFixtureTests.cs)
 
 Start with the [CLI and offline checks](../README.md). Both capabilities
