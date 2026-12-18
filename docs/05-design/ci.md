@@ -137,6 +137,12 @@ another test in that module passed. A manual route has no automatic
 verdict. Follow the linked outcomes and process exits; selection alone is
 not success. Scope, attribution, model fit and refinement still need review.
 
+For the two shared pytest workers, `inputs` includes the relative file
+digests of the matching CLI builds as `eng build repository` and
+`eng build models`. Compare with the invocation in the log. A missing
+assembly digest leaves a gap. These are output identities, not an
+automatic match for another checkout or a new attempt.
+
 The workflow requests one JSON file and uploads it even after a failed
 verdict, under a name containing the run ID and attempt (14 days).
 Compare `request` with the live parents, candidate and attempt. Check

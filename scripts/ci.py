@@ -564,6 +564,26 @@ def build_info(assembly: Path) -> str:
     return "\n".join(lines)
 
 
+def eng_payload(build: str) -> list[str]:
+    lines = build.splitlines()
+    if not lines or not lines[0].startswith("Running dotnet "):
+        raise ValueError("Missing CLI build details.")
+    seen = set()
+    for row in lines[1:]:
+        digest, _, name = row.partition("  ")
+        if (
+            not name
+            or name in seen
+            or len(digest) != 64
+            or any(c not in "0123456789abcdef" for c in digest)
+        ):
+            raise ValueError("Invalid CLI payload record.")
+        seen.add(name)
+    if "eng.dll" not in seen:
+        raise ValueError("Missing CLI assembly digest.")
+    return lines[1:]
+
+
 ENG_TESTS = "eng/tests/Eng.Tests/Eng.Tests.csproj"
 
 
@@ -919,9 +939,9 @@ def check(
         for suite in ("repository", "models"):
             with verdict.checking(f"eng build {suite}"):
                 build = (work / f"eng-{suite}.log").read_text(encoding="utf-8").strip()
-                if not build:
-                    raise ValueError("Missing CLI build details.")
                 print(build, flush=True)
+                # Keep relative file identities, not a deleted scratch path.
+                verdict.inputs[f"eng build {suite}"] = eng_payload(build)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):

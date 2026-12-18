@@ -306,6 +306,25 @@ def test_coverage(
     assert verdict.finish() == int(bool(failures or gaps))
 
 
+def test_eng_payload_survives_cleanup(tmp_path: Path) -> None:
+    assembly = tmp_path / "eng.dll"
+    assembly.write_bytes(b"reader")
+    build = ci.build_info(assembly)
+    payload = ci.eng_payload(build)
+    assert len(payload) == 1 and payload[0].endswith("  eng.dll")
+    assembly.write_bytes(b"changed rule")
+    assert ci.eng_payload(ci.build_info(assembly)) != payload
+    with pytest.raises(ValueError, match="digest"):
+        ci.eng_payload(build.splitlines()[0])
+    with pytest.raises(ValueError, match="payload"):
+        ci.eng_payload(build + "\n" + payload[0])
+    verdict = ci.Verdict()
+    verdict.inputs["eng build repository"] = payload
+    assembly.unlink()
+    report = verdict.save(tmp_path / "evidence.json", {"attempt": "local"})
+    assert json.loads(report.read_bytes())["inputs"]["eng build repository"] == payload
+
+
 def test_attempt_evidence_is_fresh(tmp_path: Path) -> None:
     report = tmp_path / "result.json"
     verdict = ci.Verdict()

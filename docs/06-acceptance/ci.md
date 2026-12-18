@@ -48,6 +48,7 @@ TLA+: [Subject](../../specs/CIEvidence.tla) → [CurrentEvidence](../../verifica
 | Variation | Expected observation |
 | --- | --- |
 | Run a passing and a failing candidate with fresh report paths | After scratch cleanup each file must identify its own request, selected IDs, reported statuses and exits. Reusing either path must fail without changing the prior bytes. |
+| Change only the CLI assembly, then remove the temporary build directory | Keep each worker's relative payload digests in the report. A missing entry assembly digest leaves a gap. A matching package version is not equivalent to matching bytes. |
 | Move a test out of the suite and change a check | The review hints include the deleted path and the changed automation, not a decision that the change is acceptable. |
 | Supply passing tests for B while M is requested, even with equal file trees | The results for B cannot establish a pass for M. |
 | Advance the target, creating a different merge candidate | Run the checks for the new candidate. A [matching tool](../../eng/docs/03-requirements/first-version.md#eng-004) can still be used. |
