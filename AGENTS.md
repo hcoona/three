@@ -1,6 +1,9 @@
 # Working in this repository
 
 Use the [documentation guide](docs/README.md) to find the owning rules.
+Before asking for a decision, check the [existing disposition](docs/01-governance/document-governance.md#before-asking-for-a-decision).
+Changes to criteria and checkers stop at [independent review](docs/02-architecture/adr/0012-review-verification-changes-independently.md).
+Missing execution or review is not an open policy question.
 For [component changes](docs/02-architecture/repository-layout.md#developing-a-component),
 use `eng context` and read the owner's `docs/README.md`. For repository
 paths outside a registered owner, check ancestor instructions directly,

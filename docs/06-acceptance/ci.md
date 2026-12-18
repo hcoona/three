@@ -32,7 +32,7 @@ that the reported observations are accurate.
 | Run just the ordinary CI model with passing results | The other required TLC cases remain uncovered. Verify against the candidate's full selection. |
 | Select zero tests for a required suite and supply a successful exit | Report the coverage gap. Repeat with a known empty commit range and a full suite to check the distinction. |
 | Split a suite into two parts. Run the first part twice and lose the second | Report the omitted cases even if the total count matches. With both parts present the order and repeated report have no effect. |
-| Remove an expected counterexample from the suite and change the criteria in the same PR | Run the candidate's suite. Independent review must examine the lost coverage even if CI reports success. |
+| Remove an expected counterexample and change both its criterion and checker in the same PR | Run the candidate's suite. [Independent review](../02-architecture/adr/0012-review-verification-changes-independently.md) names the old guarantee, the failure now missed and any equivalent replacement. A green result cannot close that review. Do not require a checker of the checker. |
 
 ## CI-002
 

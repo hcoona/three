@@ -15,6 +15,7 @@ details with the code or the relevant design.
 | [ADR-0009](0009-distinguish-groups-components-and-projects.md) | Distinguish groups, components and projects | Accepted |
 | [ADR-0010](0010-evolve-the-catalog-and-eng-together.md) | Evolve the catalog and eng together | Accepted |
 | [ADR-0011](0011-compare-original-inputs-from-a-trusted-revision.md) | Compare original inputs from a trusted revision | Proposed |
+| [ADR-0012](0012-review-verification-changes-independently.md) | Review verification changes independently | Accepted |
 
 <details>
 <summary>Superseded decisions</summary>

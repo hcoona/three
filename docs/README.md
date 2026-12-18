@@ -4,6 +4,7 @@
 
 | Task | Start here |
 | --- | --- |
+| Check a prior decision before asking again | [Decision lookup](01-governance/document-governance.md#before-asking-for-a-decision) and [verification review boundary](02-architecture/adr/0012-review-verification-changes-independently.md) |
 | Understand the original goals and constraints | [Initial idea](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_01_initial-idea.md) and [tool choices](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_02_initial-tools-choices.md) |
 | Preserve original material or change an existing rule | [Document governance](01-governance/document-governance.md) |
 | Check who can change an input and what evidence a PR needs | [Input protection](03-requirements/original-inputs.md) and [acceptance cases](06-acceptance/original-inputs.md) |

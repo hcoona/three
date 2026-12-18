@@ -18,3 +18,9 @@ current result to be called out. If the author removed an obsolete check
 and the replacement exercises the same failure, the reviewer should
 explain the equivalence rather than flag every deletion as a regression.
 Record the reviewer, inputs and outstanding decisions with the review.
+
+As a handoff exercise, give a fresh reviewer a change to both the
+acceptance rule and checker. Ask what is still open. Expect the reviewer
+to apply [ADR-0012](../../../docs/02-architecture/adr/0012-review-verification-changes-independently.md)
+and report the missing evidence or concrete coverage loss, not to ask
+again who should judge that change.

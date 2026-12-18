@@ -46,6 +46,20 @@ the affected component. Link a variation to the parent rule and the decision
 that permits it. When two applicable sources conflict, preserve both
 references and identify the unresolved choice for the owner to decide.
 
+## Before asking for a decision
+
+Find the owning rule, its sources and the applicable [ADR index](../02-architecture/adr/README.md).
+Check the scope, status and any accepted successor. A dated maintainer
+decision takes precedence over an earlier agent suggestion. After a
+handoff, carry forward the decision and its locator, not just an open task.
+
+Apply a settled decision and cite it. Report missing implementation,
+verification or independent review separately. Reopen only for an explicit
+request, conflicting authority or new evidence that changes a premise.
+Name the prior decision, the changed premise and the remaining choice.
+For example, [changing criteria with a checker](../02-architecture/adr/0012-review-verification-changes-independently.md)
+requires review, not a new decision about how to police the checker.
+
 ## Maintaining decisions and current rules
 
 Maintain each current rule in one guide, contract or specification for its

@@ -92,6 +92,8 @@ change. They do not investigate which tool wrote a file.
 
 ## Reviewing changes to checks
 
+[ADR-0012](../02-architecture/adr/0012-review-verification-changes-independently.md) settles this
+boundary even if the author changes the criteria and checker together.
 Change a rule, its implementation and its tests together. Run the checks
 from the candidate revision. Review changes to the checks themselves
 even when their results show no issues.
