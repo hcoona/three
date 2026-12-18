@@ -45,9 +45,17 @@ participating components, the property being checked and its evidence.
 Each participant can refer back to the same requirement. The group
 needs no executable or package of its own.
 
-The participants in a particular interaction can be a subset of the group
-and can include external dependencies. Review the [shared guarantee](../06-acceptance/groups.md#group-002)
-by tracing one scenario across the participating components.
+The participants in a particular interaction may be direct members,
+components elsewhere in the repository or external dependencies.
+Participation does not grant membership. A group may own only a joint
+contract, with no direct members or native projects. Review the
+[shared guarantee](../06-acceptance/groups.md#group-002) by tracing one
+scenario across the participants.
+
+**Agent summary of the 2026-12-18 layout discussion.** The maintainer
+agreed to allow contract-only groups without requiring participants to
+be direct members. This does not change the single direct group limit
+or decide the physical layout.
 
 ## GROUP-003
 

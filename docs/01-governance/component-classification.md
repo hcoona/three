@@ -4,13 +4,15 @@ Use the [catalog](../../repoCatalog.pkl) to answer three different questions.
 
 | Term | Question | Example |
 | --- | --- | --- |
-| Group | Which components share a requirement or suite? | `Checkout` brings together `Orders` and `Billing`. |
+| Group | Who owns a shared guarantee or a set of direct members? | `Checkout` can own the paid-order contract without owning either participant. |
 | Component | Who makes an independent support commitment? | `Orders` owns order validation and the tests for that guarantee. |
 | Project | What does an ecosystem build, package or test? | `Orders.csproj`, `Orders.Rules.csproj` and `Orders.UnitTests.csproj` are three projects owned by `Orders`. |
 
 A component can stand alone or belong to one group. Every project has
 [one owner](../02-architecture/repository-layout.md#registration). A group
-can own its shared test projects directly.
+can own its shared test projects directly. Identify the participants
+per [shared guarantee](../03-requirements/groups.md#group-002), not by
+enumerating direct members.
 
 Check what the file declares. The root [apm.yml](../../apm.yml) consumes
 skills and [pyproject.toml](../../pyproject.toml) configures the shared

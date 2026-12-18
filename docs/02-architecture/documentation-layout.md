@@ -2,8 +2,9 @@
 
 Choose the scope that owns the behavior. Put shared policy and system-wide
 decisions at the repository root. Keep component requirements, models and
-implementation design beside the source. Put a shared protocol at the
-common scope of its participants and link to it from each component.
+implementation design beside the source. Put a shared protocol with the scope
+that promises it, not necessarily a common ancestor of the participants.
+Link to it from each participating component.
 
 ## Directories by purpose
 
@@ -37,8 +38,10 @@ design can identify the transaction that makes the outcome final.
 Keep acceptance criteria in the owner's `docs/06-acceptance/`. A local
 [test suite](repository-layout.md#registration) references a criterion
 by [stable ID](../01-governance/traceability.md#identifiers-and-references).
-When a group promises a shared behavior, keep the criteria and combined
-model with the group and link to them from each participant.
+When a [group promises a shared behavior](../03-requirements/groups.md#group-002),
+keep the criteria and combined model with the group, even if every
+participant is elsewhere. Name the participants in the contract. A
+reference to another scope does not transfer its projects or guidance.
 
 ## Acceptance index
 

@@ -1,10 +1,12 @@
 # Configuration reload boundaries
 
-[RELOAD-001](../03-requirements/reload.md#reload-001) belongs here because
-the [file provider](../../libraries/WebHdfs.Extensions.FileProviders/docs/README.md)
+The repository owns [RELOAD-001](../03-requirements/reload.md#reload-001).
+The [file provider](../../libraries/WebHdfs.Extensions.FileProviders/docs/README.md)
 and [options subscriber](../../libraries/MicrosoftExtensions.Options.DedupChangeExtensions/docs/README.md)
-have no common group. Neither package gains a production dependency on
-the other.
+participate without a production dependency on each other. A
+[contract-only group](../03-requirements/groups.md#group-002) could own such
+a guarantee without acquiring either component. Participation alone does
+not assign an owner.
 
 | Boundary | Assumption and obligation |
 | --- | --- |

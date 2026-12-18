@@ -67,6 +67,11 @@ library, both test projects and their shared utilities together.
 project outside `tests/` and [test suites](../01-governance/component-classification.md#tests)
 inside the owner's `tests/`.
 
+A [contract-only group](../03-requirements/groups.md#group-002) can
+register an empty entry in `groups`. Its root and acceptance route still
+exist. Do not repeat a participant's registration to make a joint
+contract discoverable.
+
 A test file such as `review-adr/tests/test_install.py`
 has no project declaration of its own. It belongs to the local
 suite without a separate registration. The [discovery rule](../03-requirements/groups.md#discovery)

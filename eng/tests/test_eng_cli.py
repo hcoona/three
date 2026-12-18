@@ -166,6 +166,42 @@ def test_guidance_oracle(assembly: Path, git_worktree: Path, tmp_path: Path) -> 
     assert not remaining
 
 
+def test_contract_only_group(assembly: Path, git_worktree: Path) -> None:
+    """GROUP-002: participation in a contract never transfers ownership."""
+    root = git_worktree
+    copy_catalog_modules(root)
+    catalog = root / "repoCatalog.pkl"
+    catalog.write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+        "groups {\n"
+        '  ["Settlement"] {}\n'
+        '  ["Store"] { components { ["Orders"] { primaryProject = "Orders.csproj" } } }\n'
+        "}\n"
+        'components { ["Billing"] { primaryProject = "Billing.csproj" } }\n'
+    )
+    contract = Path("Settlement/docs/04-contracts/paid.md")
+    (root / contract.parent).mkdir(parents=True)
+    (root / contract).write_text("Orders and Billing participate in settlement.\n")
+    for path in ("Store/Orders/Orders.csproj", "Billing/Billing.csproj"):
+        (root / path).parent.mkdir(parents=True)
+        (root / path).write_text("<Project />")
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    run_eng(assembly, root, *VERIFY)
+
+    def owner(path: Path) -> dict:
+        return run_eng(assembly, root, "context", path.as_posix())["context"]["owner"]
+
+    assert owner(contract) == {"kind": "group", "root": "Settlement"}
+    for path in ("Store/Orders", "Billing"):
+        participant = owner(Path(path))
+        assert (participant["kind"], participant["root"]) == ("component", path)
+
+    # An existing catalog entry is still required even without projects.
+    catalog.write_text(catalog.read_text().replace('  ["Settlement"] {}\n', ""))
+    missing = run_eng(assembly, root, "context", contract.as_posix(), status="failed")
+    assert "no-owner" in {issue["code"] for issue in missing["diagnostics"]}
+
+
 def test_repository_catalog(assembly: Path) -> None:
     assert run_eng(assembly, ROOT, *VERIFY) == {"status": "ok", "diagnostics": []}
     for test in Path(__file__).parent.glob("test_*.py"):
