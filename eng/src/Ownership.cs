@@ -87,7 +87,8 @@ internal sealed class Ownership
         }
     }
 
-    private string? Id(Scope scope) => scope.PrimaryFile is { } path ? declarations[path].Name : null;
+    private string? Id(Scope scope) =>
+        scope is ComponentScope component ? declarations[component.PrimaryFile].Name : null;
 
     private void IndexCollisions(IEnumerable<IGrouping<string, Scope>> groups, string code)
     {
@@ -180,15 +181,15 @@ internal sealed class Ownership
         foreach (var candidate in owners)
         {
             problems.AddRange(conflicts[candidate]);
-            if (candidate.PrimaryFile is { } primary
-                && declarations[primary] is { Name: null, HidesIdentity: false } declaration)
+            if (candidate is ComponentScope component
+                && declarations[component.PrimaryFile] is { Name: null, HidesIdentity: false } declaration)
             {
                 // A conclusive lack of ID rejects an ownership lookup even
                 // when the declaration's role remains uncertain.
                 var cause = declaration.Error;
                 problems.Add(cause is { Incomplete: true }
                     ? cause with { Code = "missing-identity" }
-                    : cause ?? MissingIdentity(candidate, primary));
+                    : cause ?? MissingIdentity(component));
             }
         }
 
@@ -218,34 +219,37 @@ internal sealed class Ownership
         var project = local.File.Role == FileRole.Project ? catalog.Projects[path].Single() : null;
         var context = new ContextInfo(path.Value, "owned", local.Guidance,
             Describe(owner),
-            project == null ? null : new(project.ProjectPath, project.Primary), tests);
+            project == null ? null : Describe(project), tests);
         return new(problems.ToArray(), context);
     }
 
-    private static Diagnostic MissingIdentity(Scope owner, RepoPath primary) =>
-        new("missing-identity", $"The primary project of {owner} supplies no Component ID.", primary.Value);
+    private static Diagnostic MissingIdentity(ComponentScope owner) =>
+        new("missing-identity", $"The primary project of {owner} supplies no Component ID.", owner.PrimaryFile.Value);
 
     private OwnerInfo Describe(Scope owner) =>
-        new(owner.Kind, owner.Root.Value, Id(owner), owner.Primary,
+        new(owner.Kind, owner.Root.Value, Id(owner), (owner as ComponentScope)?.Primary,
             (owner as JointContractScope)?.Participants);
 
-    // ENG-005: only verified directory observations qualify, never all
-    // the physical ancestors or all the participants of a contract.
+    private static ProjectInfo Describe(Registration project) => new(project.ProjectPath, project.Primary);
+
+    // ENG-005/006: use the same verified chain for navigation and suite
+    // eligibility. Only the actual owner supplies projects and commitments.
     private ScopeInfo[] VerifiedScopes(Inventory inventory)
     {
-        ScopeInfo Row(RepoPath root, OwnerInfo owner)
+        ScopeInfo Row(Scope scope)
         {
-            var eligible = root.Ancestors().Where(inventory.Suites.ContainsKey)
-                .Select(path => inventory.Suites[path].Value).ToArray();
-            var direct = inventory.Suites.TryGetValue(root, out var suite) ? suite.Value : null;
-            return new(owner, direct, eligible);
+            var chain = catalog.Parents(scope).Prepend(scope).ToArray();
+            var eligible = chain.Where(s => inventory.Suites.ContainsKey(s.Root))
+                .Select(s => inventory.Suites[s.Root].Value).ToArray();
+            var direct = inventory.Suites.TryGetValue(scope.Root, out var suite) ? suite.Value : null;
+            var projects = scope.Projects.OrderBy(p => p.ProjectPath, StringComparer.Ordinal)
+                .Select(Describe).ToArray();
+            var component = scope as ComponentScope;
+            return new(Describe(scope), direct, eligible, chain.Length > 1 ? chain[1].Root.Value : null,
+                component?.Group?.Root.Value, projects, component?.Contracts);
         }
 
-        return [
-            Row(RepoPath.Root, new("repository", ".", null, null)),
-            .. catalog.Scopes.OrderBy(s => s.Root.Value, StringComparer.Ordinal)
-                .Select(s => Row(s.Root, Describe(s)))
-        ];
+        return catalog.Scopes.OrderBy(s => s.Root.Value, StringComparer.Ordinal).Select(Row).ToArray();
     }
 
     public Result Verify(Inventory inventory, bool includeScopes = false)
@@ -260,9 +264,9 @@ internal sealed class Ownership
                 problems.Add(new("root-conflict", $"{scope} overlaps the repository suite.", scope.Root.Value));
             }
 
-            if (scope.PrimaryFile is { } primary && declarations[primary] is { Error: null, Name: null })
+            if (scope is ComponentScope component && declarations[component.PrimaryFile] is { Error: null, Name: null })
             {
-                problems.Add(MissingIdentity(scope, primary));
+                problems.Add(MissingIdentity(component));
             }
         }
 

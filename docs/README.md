@@ -14,6 +14,7 @@
 | Check files and commit messages | [Repository checks](01-governance/repository-checks.md) |
 | Decide whether CI results cover the current candidate | [Proposed CI baseline](03-requirements/ci.md) and [acceptance cases](06-acceptance/ci.md) |
 | Attribute a claim or check its evidence | [Traceability](01-governance/traceability.md), including a [mixed conversation example](01-governance/traceability.md#a-mixed-conversation) |
+| Identify a guarantee's owner, its enclosing scopes and related parties | [Engineering scopes](02-architecture/engineering-scopes.md) and [verified navigation](../eng/docs/04-contracts/scopes.md#navigation) |
 | Identify a component or determine which consumer commitments apply | [Component classification](01-governance/component-classification.md) |
 | Define a joint guarantee without taking ownership of participants | [Joint contracts](03-requirements/joint-contracts.md#joint-001) and [registration](02-architecture/repository-layout.md#registration) |
 | Review ownership of shared requirements, models and tests | [Groups](03-requirements/groups.md), [acceptance scenarios](06-acceptance/groups.md) and [verification coverage](../verification/README.md) |

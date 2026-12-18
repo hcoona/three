@@ -18,3 +18,20 @@ available to all. No intermediate directory, sibling, participant or
 dependency creates a shared suite. Returning the repository's explicit
 row does not make it a fallback owner for arbitrary files. An eligible
 suite is neither a selected test nor a passing result.
+
+## ENG-006
+
+A caller of the verified view must be able to navigate the
+[scope tree](../../../docs/02-architecture/engineering-scopes.md#common-operations)
+in both directions without inferring membership, projects or commitments
+from physical paths. There is one repository root. Every other verified
+scope has one immediate parent. A component can have a different
+[direct group](../../../docs/03-requirements/groups.md#group-001).
+Participant references never introduce parents or members.
+
+List each registered project once with its own scope, local Project Path
+and primary role. Preserve each component's [declared uses and audiences](../../../docs/03-requirements/groups.md#support-commitments),
+including the absence of a declaration. A scope must not acquire any of
+these from a child or a participant. Keep the publication and failure
+boundary of [ENG-005](#eng-005). This is a navigation contract for one
+stable checkout, not a decision about changing its layout.

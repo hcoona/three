@@ -13,6 +13,7 @@ and relevant heading for navigation. Choose the narrowest useful locator.
 | Human note | Relative link to the file and Wave, plus the item or specific statement |
 | Conversation | File, message `id`, `role` and relevant section or passage. Include `channel` when it distinguishes progress from a final response. |
 | Decision | Owning scope and local record number, with a link to the record |
+| Repository | The unique root of the selected repository at the revision under review, not an implicit group or project |
 | Group | Group Path, the group's repository-relative root in the [catalog](../../repoCatalog.pkl) at the revision under review |
 | Component | [Component ID](component-classification.md#component-identity) from the primary project |
 | Joint contract | Joint Contract Path, its repository-relative root in [the catalog](../../repoCatalog.pkl) |

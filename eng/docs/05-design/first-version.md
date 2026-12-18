@@ -46,8 +46,10 @@ primary observation, including a failed read.
 
 ### Representing the observations
 
-- [Scope](../../src/Registration.cs) gives all registered owners a root,
-  kind and local suite lookup. Only `ComponentScope` has a primary or a
+- [Scope](../../src/Registration.cs) gives every owner a root, kind
+  and direct project list. [RepositoryScope](scopes.md#navigation) is
+  the navigation root, not a project owner. Only a `RegisteredScope`
+  can register projects. Only `ComponentScope` has a primary or a
   direct `GroupScope` reference. `JointContractScope` carries references,
   not members. Keep invalid children visible as boundaries. In
   [CheckParticipants](../../src/Ownership.cs), resolve the canonical IDs

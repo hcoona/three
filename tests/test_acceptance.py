@@ -32,15 +32,22 @@ def test_workspace_routes(eng_assembly: Path) -> None:
         )
     )
     assert report["status"] == "ok" and report["diagnostics"] == []
-    eligible = {row["owner"]["root"]: row["eligibleTests"] for row in report["scopes"]}
-    assert len(eligible) == len(report["scopes"])
-    assert set(eligible) == {route["owner"] for route in routes}
+    scopes = {row["owner"]["root"]: row for row in report["scopes"]}
+    assert len(scopes) == len(report["scopes"])
+    assert set(scopes) == {route["owner"] for route in routes}
+    for root, row in scopes.items():
+        kinds = set(row.get("contracts", {})) or {row["owner"]["kind"]}
+        assert kinds == {route["kind"] for route in routes if route["owner"] == root}
     for route in routes:
         if "test" in route:
+            eligible = scopes[route["owner"]]["eligibleTests"]
             assert any(
-                Path(route["test"]).is_relative_to(suite)
-                for suite in eligible[route["owner"]]
-            ), (route["id"], route["test"], eligible[route["owner"]])
+                Path(route["test"]).is_relative_to(suite) for suite in eligible
+            ), (
+                route["id"],
+                route["test"],
+                eligible,
+            )
 
 
 def document(docs: Path, key: str) -> None:

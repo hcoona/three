@@ -1,9 +1,11 @@
 # Component classification
 
-Use the [catalog](../../repoCatalog.pkl) to distinguish ownership from participation.
+Use the [scope model](../02-architecture/engineering-scopes.md)
+and [catalog](../../repoCatalog.pkl) to distinguish ownership from participation.
 
 | Term | Question | Example |
 | --- | --- | --- |
+| Repository | Which rules and checks apply to the checkout as a whole? | The repository sets the CI evidence requirements. |
 | Group | Which components belong together? | `Checkout` has `Orders` and `Billing` as members. |
 | [Joint contract](../03-requirements/joint-contracts.md#joint-001) | Who promises a specific interaction without owning its participants? | `Settlement` references `Orders` and `Billing`. Neither becomes its member. |
 | Component | Who makes an independent support commitment? | `Orders` owns order validation and the tests for that guarantee. |

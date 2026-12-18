@@ -422,6 +422,11 @@ def test_installed_eng(
     }
     view = run(first, *verify, "--include-scopes")
     rows = {row["owner"]["root"]: row for row in view["scopes"]}
+    assert rows["."]["projects"] == [] and "parentRoot" not in rows["."]
+    assert rows["Orders"]["parentRoot"] == rows["Shared"]["parentRoot"] == "."
+    assert rows["Orders"]["contracts"] == {}
+    assert rows["Orders"]["projects"] == [{"path": "pyproject.toml", "primary": True}]
+    assert "contracts" not in rows["Shared"] and "directGroup" not in rows["Orders"]
     assert rows["Orders"]["eligibleTests"] == ["Orders/tests"]
     assert rows["Shared"]["eligibleTests"] == []
     assert rows["Shared"]["owner"] == run(first, *lookup)["context"]["owner"]

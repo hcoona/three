@@ -36,3 +36,22 @@ member's eligible roots are `Area/Store/App/tests`, `Area/Store/tests`
 and `tests` if the repository has that directory. `Area/tests` is not a
 scope's suite. No root in this list implies that a runner discovered,
 compiled or ran a particular file. Do not cache the view across requests.
+
+## Navigation
+
+[ENG-006](../03-requirements/scopes.md#eng-006) adds fields to each row,
+not to the `owner` identity or to the responses of the default commands.
+
+| Field | Meaning |
+| --- | --- |
+| `parentRoot` | Root of the nearest enclosing scope. Omitted only for the repository. Use `.` for a top-level scope's parent. |
+| `directGroup` | Group Path of a member component. Omit for standalone components and all other kinds. |
+| `projects` | Always an array. Each entry has the same owner-relative `path` and Boolean `primary` as a [project lookup](command-results.md#context). Only direct registrations, including the primary. Empty for the repository. |
+| `contracts` | Only for components: the declared map of delivery kind to audience, including `{}` when none are declared. Do not default missing values. |
+
+Index by `owner.root` in this result. To list children filter by
+`parentRoot`; to list direct members filter by `directGroup`. Resolve
+`owner.participants` by component ID, never by root. Project order is
+not significant. A nested member can have a component parent and a
+different direct group. No physical container or helper adds a row.
+A row locates a scope, not every file at or below that path.

@@ -267,6 +267,10 @@ def test_model_inventory() -> None:
         ("eng", name)
         for name in ("ScopeViewOracle", "PublishPartial", "TrustDirectory")
     )
+    selected.extend(
+        ("eng", name)
+        for name in ("ScopeTreeOracle", "FlattenMembers", "CountDescendants")
+    )
     # JOINT-001 compares the model with both real commands in test_eng_cli.py.
     selected.extend(
         (".", name)

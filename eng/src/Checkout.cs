@@ -225,7 +225,7 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
         // Repository tests can supply shared evidence, but the repository
         // is not a fallback registration for unowned files.
         var roots = catalog.Roots.Select(group => group.Key);
-        foreach (var scope in includeScopes ? roots.Prepend(RepoPath.Root) : roots)
+        foreach (var scope in includeScopes ? roots.Prepend(catalog.Repository.Root) : roots)
         {
             if (scope != RepoPath.Root)
             {

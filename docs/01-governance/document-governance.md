@@ -40,9 +40,10 @@ for what runs today.
 
 ### Scope and inheritance
 
-Repository rules apply to all components. Nested components inherit their
-parents' rules and document local additions or permitted variations beside
-the affected component. Link a variation to the parent rule and the decision
+Repository rules apply to all [engineering scopes](../02-architecture/engineering-scopes.md).
+Follow enclosing scopes for inherited rules, not the participants of a
+joint contract. Document local additions or permitted variations beside
+the affected scope. Link a variation to the parent rule and the decision
 that permits it. When two applicable sources conflict, preserve both
 references and identify the unresolved choice for the owner to decide.
 

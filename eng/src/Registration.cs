@@ -1,87 +1,95 @@
 namespace Eng;
 
-// Keep distinct declarations even when their roots and IDs coincide.
+// Scope identity is by declaration, even when roots or native IDs conflict.
 internal abstract class Scope(RepoPath root)
 {
     public RepoPath Root => root;
     public abstract string Kind { get; }
-    public virtual string? Primary => null;
-    public RepoPath? PrimaryFile => Primary is { } path ? root.Join(path) : null;
+    public virtual IReadOnlyList<Registration> Projects => [];
     public override string ToString() => $"{Kind} '{root.Value}'";
 }
 
-internal sealed class ComponentScope(RepoPath root, GroupScope? group, string primary) : Scope(root)
+internal sealed class RepositoryScope() : Scope(RepoPath.Root)
 {
-    public override string Kind => "component";
-    public override string Primary => primary;
-    public GroupScope? Group => group;
+    public override string Kind => "repository";
 }
 
-internal sealed class GroupScope(RepoPath root) : Scope(root)
+// Only declared owners may receive project registrations.
+internal abstract class RegisteredScope : Scope
+{
+    protected RegisteredScope(RepoPath root, IEnumerable<string> paths) : base(root)
+    {
+        Projects = paths.Select(path => new Registration(this, path)).ToArray();
+    }
+
+    public override IReadOnlyList<Registration> Projects { get; }
+}
+
+internal sealed class ComponentScope(RepoPath root, GroupScope? group, Component component)
+    : RegisteredScope(root, component.AdditionalProjects.Prepend(component.PrimaryProject))
+{
+    public override string Kind => "component";
+    public string Primary => component.PrimaryProject;
+    public RepoPath PrimaryFile => Root.Join(Primary);
+    public GroupScope? Group => group;
+    public IReadOnlyDictionary<string, string> Contracts => component.Contracts;
+}
+
+internal sealed class GroupScope(RepoPath root, Group group) : RegisteredScope(root, group.Projects)
 {
     public override string Kind => "group";
 }
 
-internal sealed class JointContractScope(RepoPath root, string[] participants) : Scope(root)
+internal sealed class JointContractScope(RepoPath root, JointContract contract)
+    : RegisteredScope(root, contract.Projects)
 {
     public override string Kind => "joint-contract";
-    public string[] Participants => participants;
+    public string[] Participants => contract.Participants;
 }
 
-internal sealed record Registration(Scope Owner, string ProjectPath, bool Primary)
+internal sealed record Registration(RegisteredScope Owner, string ProjectPath)
 {
     public RepoPath File => Owner.Root.Join(ProjectPath);
+    public bool Primary => Owner is ComponentScope component && component.Primary == ProjectPath;
 }
 
 internal sealed class Registrations
 {
+    public RepositoryScope Repository { get; } = new();
     public IReadOnlyList<Scope> Scopes { get; }
     public ILookup<RepoPath, Registration> Projects { get; }
-    public ILookup<string, Scope> RootsIgnoringCase { get; }
-    public ILookup<RepoPath, Scope> Roots { get; }
+    public ILookup<string, RegisteredScope> RootsIgnoringCase { get; }
+    public ILookup<RepoPath, RegisteredScope> Roots { get; }
     public IEnumerable<RepoPath> PrimaryFiles => Projects.Where(g => g.Any(p => p.Primary)).Select(g => g.Key);
 
     public Registrations(Catalog catalog)
     {
-        var scopes = new List<Scope>();
-        var projects = new List<Registration>();
-
-        void AddComponent(string path, Component component, GroupScope? group)
-        {
-            var root = (group?.Root ?? RepoPath.Root).Join(path);
-            var owner = new ComponentScope(root, group, component.PrimaryProject);
-            scopes.Add(owner);
-            projects.Add(new(owner, component.PrimaryProject, true));
-            projects.AddRange(component.AdditionalProjects.Select(p => new Registration(owner, p, false)));
-        }
-
+        var registered = new List<RegisteredScope>();
         foreach (var (path, component) in catalog.Components)
         {
-            AddComponent(path, component, null);
+            registered.Add(new ComponentScope(new(path), null, component));
         }
 
         foreach (var (path, declaration) in catalog.Groups)
         {
-            var group = new GroupScope(new(path));
-            scopes.Add(group);
-            projects.AddRange(declaration.Projects.Select(p => new Registration(group, p, false)));
+            var group = new GroupScope(new(path), declaration);
+            registered.Add(group);
             foreach (var (relative, member) in declaration.Components)
             {
-                AddComponent(relative, member, group);
+                registered.Add(new ComponentScope(group.Root.Join(relative), group, member));
             }
         }
 
         foreach (var (path, contract) in catalog.JointContracts)
         {
-            var owner = new JointContractScope(new(path), contract.Participants);
-            scopes.Add(owner);
-            projects.AddRange(contract.Projects.Select(p => new Registration(owner, p, false)));
+            registered.Add(new JointContractScope(new(path), contract));
         }
 
-        Scopes = scopes;
-        Roots = scopes.ToLookup(s => s.Root);
-        RootsIgnoringCase = scopes.ToLookup(s => s.Root.Value, StringComparer.OrdinalIgnoreCase);
-        Projects = projects.ToLookup(p => p.File);
+        // Enclosure has one root. A file lookup has no catch-all registration.
+        Scopes = [Repository, .. registered];
+        Roots = registered.ToLookup(s => s.Root);
+        RootsIgnoringCase = registered.ToLookup(s => s.Root.Value, StringComparer.OrdinalIgnoreCase);
+        Projects = registered.SelectMany(s => s.Projects).ToLookup(p => p.File);
     }
 
     // The deepest root is a location, even when two owners claim it.
@@ -98,6 +106,9 @@ internal sealed class Registrations
         return null;
     }
 
+    // Nearest first. A nested component and its parent can both be
+    // direct members of the same group, so membership is a separate link.
     public IEnumerable<Scope> Parents(Scope child) =>
-        child.Root.Parent.Ancestors().SelectMany(p => Roots[p]);
+        child is RepositoryScope ? [] :
+            child.Root.Parent.Ancestors().SelectMany(p => Roots[p]).Append<Scope>(Repository);
 }

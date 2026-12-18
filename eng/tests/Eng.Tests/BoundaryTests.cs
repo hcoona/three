@@ -221,6 +221,36 @@ public class BoundaryTests
     }
 
     [TestMethod]
+    public async Task NavigationDoesNotRegisterTheRepositoryOrMergeTypedOwners()
+    {
+        var ws = Example();
+        ws.Add("unassigned.txt", "");
+        ws.Add("tests/README.md", "");
+        var result = await ws.Run(null, includeScopes: true);
+        Assert.AreEqual("ok", result.Status);
+        Assert.AreEqual(1, ws.Exports);
+        Assert.AreEqual(1, ws.Scans);
+        var rows = result.Scopes!.ToDictionary(row => row.Owner.Root);
+        Assert.AreEqual(4, rows.Count);
+        Assert.IsNull(rows["."].ParentRoot);
+        Assert.IsEmpty(rows["."].Projects);
+        Assert.AreEqual(".", rows[Group].ParentRoot);
+        Assert.AreEqual(Parent, rows[Child].ParentRoot);
+        Assert.AreEqual("order-rules", rows[Child].Owner.Id);
+        Assert.AreEqual(Group, rows[Parent].Owner.Id);
+        CollectionAssert.AreEquivalent(new[] { Parent, Child },
+            rows.Values.Where(row => row.DirectGroup == Group).Select(row => row.Owner.Root).ToArray());
+        Assert.AreEqual(new ProjectInfo(Test, false), rows[Group].Projects.Single());
+        Assert.AreEqual(2, rows[Parent].Projects.Length);
+        Assert.AreEqual(new ProjectInfo("pyproject.toml", true), rows[Child].Projects.Single());
+
+        var unassigned = await ws.Run("unassigned.txt");
+        Assert.AreEqual("no-owner", unassigned.Diagnostics.Single().Code);
+        Assert.IsNull(unassigned.Context);
+        Assert.AreEqual(1, ws.Scans);
+    }
+
+    [TestMethod]
     public async Task ParticipantsDoNotBecomeMembers()
     {
         var ws = Example();

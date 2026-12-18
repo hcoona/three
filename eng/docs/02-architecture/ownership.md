@@ -30,6 +30,10 @@ registration from identity evidence. For example, the catalog chooses
 the primary file, project inspection supplies its name, and ownership
 resolution establishes whether that name identifies a unique component.
 
+The [verified scope tree](../04-contracts/scopes.md#navigation) uses the
+same claims after verification. The repository encloses top-level scopes
+but is not an entry in the index used to look up a registered owner.
+
 ## Where the commands diverge
 
 Both commands need the complete set of registered identity claims.

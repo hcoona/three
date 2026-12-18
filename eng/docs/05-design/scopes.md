@@ -25,3 +25,26 @@ separate. Only the verification path can request this output.
 Keep `context` local: adding an invalid project elsewhere must still
 permit an unrelated local answer, while suppressing the verified view.
 Do not turn `.` into a registration for arbitrary loose files.
+
+## Navigation
+
+[ENG-006](../03-requirements/scopes.md#eng-006) adds a second observation
+of the same verified state. `RepositoryScope` is the root of navigation
+but is absent from the path index for registered claims. A
+`RegisteredScope` can receive native registrations. Only a
+`ComponentScope` can supply the primary identity and declared uses.
+
+The [scope model](../../specs/ScopeView.tla) represents paths by segment
+sequences. For a non-root row, `Enclosing` applies the existing boundary
+operator to the parent directory. The first enclosing scope in
+[`Parents`](../../src/Registration.cs) is that boundary. The complete
+chain, including the repository, supplies candidate suite roots. Only
+existing direct suites can appear in the eligible list.
+
+A component's group comes from the declaration, not from that first
+enclosing scope. `OwnClaims` corresponds to the direct registrations
+indexed for the owner. Use the same project role in a local lookup.
+Participants are references to verified component IDs, never parent
+links. Projecting these facts requires no new reads or commands.
+The snapshot has no transition across versions: a changed checkout
+requires another verification.

@@ -2,6 +2,7 @@
 
 ## Component paths
 
+Start with the [scope that owns the promise](engineering-scopes.md).
 Use a directory per component, group or joint contract. Keep a group's
 members together; a joint contract has no members.
 [repoCatalog.pkl](../../repoCatalog.pkl) records ownership. Directory names

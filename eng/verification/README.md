@@ -14,6 +14,18 @@ controls](../tests/test_eng_cli.py), require an initial-state violation of
 `ExactView`. See the [projection design](../docs/05-design/scopes.md)
 and [CLI contract](../docs/04-contracts/scopes.md).
 
+## Scope tree
+
+[ENG-006](../docs/06-acceptance/scopes.md#eng-006) uses
+[ScopeTreeOracle](ScopeTreeOracle.tla) to vary grouping, nesting, helper
+presence, audience and participation independently. Require 32 states and
+all 32 distinct inputs in the [CLI comparison](../tests/test_scope_tree.py).
+[FlattenMembers](FlattenMembers.cfg) substitutes the direct group for the
+parent. [CountDescendants](CountDescendants.cfg) gives an ancestor the
+projects of its descendants. Both must violate `ExactRelations` in an
+initial state. This is a projection after successful verification, not
+a rule selecting a physical layout or validating the completeness of Git.
+
 ## Guidance oracle
 
 [ENG-001](../docs/03-requirements/first-version.md#guidance) names

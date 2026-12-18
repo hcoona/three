@@ -2,6 +2,8 @@
 
 ## Current design
 
+- The [scope model](engineering-scopes.md) separates enclosure,
+  membership, participation and project ownership.
 - [Engineering authority](engineering-platform.md) assigns responsibilities to the repository, CLI, host and native tools. See the [transition audit](../../verification/engineering-boundaries.md).
 
 - [Repository layout](repository-layout.md) covers registration, component
