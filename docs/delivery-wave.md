@@ -123,6 +123,30 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
+### Check shared staff notation across local sources
+
+- **Work carrier:** [#2554](https://github.com/hcoona/three/issues/2554)
+  under [#686 privacy bounds](#design-and-plan-sheet-music-recognition).
+- **Accepted inputs and scope:** implement and run a separate, offline
+  feasibility check of staff positions, written durations and beam joins
+  across instruments. Require independently reviewed OMR
+  [requirements](../src/private/app/sheet-music-omr/docs/requirements.md)
+  and [synthetic protocol](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md)
+  for this check on `main` before implementation or execution.
+- **Permitted effects:** inspect only staged OpenScore Lieder v3.0.0 and
+  existing local public-domain Mutopia sources, read-only as data. For
+  this intake only, permit the isolated read-only exclusion check against
+  the pinned digest manifest and existing batch's non-notation identities.
+  Require per-item rights and exclusion checks before deriving excerpts.
+  Use installed, isolated Verovio on the local CPU in fresh private runs.
+  Stop on uncertain provenance, isolation failure, leakage or input drift.
+- **Exclusions and closure:** no other `TEST` access, `TRAIN_DEV` or
+  private music, acquisition, installation, LilyPond execution, data
+  uploads, training, model inference or selection, paid or cloud work,
+  private repository writes or settled ledger changes. Preserve W9c and
+  its partitions. Retire after reviewed aggregate disposition in #2554
+  or owner stop.
+
 ### Retain two private W9c reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
