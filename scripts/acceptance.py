@@ -67,7 +67,8 @@ def lines(file: Path) -> Iterator[str]:
             yield line.rstrip()
 
 
-def check(root: Path) -> list[dict[str, str]]:
+def inventory(root: Path) -> tuple[list[tuple[Path, set[str]]], set[Path]]:
+    """Use the same owner and checkout boundaries for both documentation checks."""
     exported = subprocess.check_output(
         [
             "pkl",
@@ -88,14 +89,18 @@ def check(root: Path) -> list[dict[str, str]]:
         cwd=root,
     )
     files = {Path(os.fsdecode(raw)) for raw in names.split(b"\0") if raw}
-    issues = []
-    routes: list[dict[str, str]] = []
     try:
-        catalog = json.loads(exported)
-        for owner, kinds in scopes(catalog):
-            issues.extend(inspect(root, files, owner, kinds, routes))
+        return list(scopes(json.loads(exported))), files
     except (json.JSONDecodeError, KeyError, AttributeError, TypeError) as error:
         raise ValueError("Invalid typed catalog export") from error
+
+
+def check(root: Path) -> list[dict[str, str]]:
+    owners, files = inventory(root)
+    issues = []
+    routes: list[dict[str, str]] = []
+    for owner, kinds in owners:
+        issues.extend(inspect(root, files, owner, kinds, routes))
     if issues:
         raise ValueError("\n".join(issues))
     return routes
@@ -154,6 +159,14 @@ def declarations(root: Path, files: set[Path], directory: Path) -> dict[str, Pat
     return result
 
 
+def has_heading(file: Path, anchor: str) -> bool:
+    return any(
+        re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(" ", "-") == anchor
+        for line in lines(file)
+        if re.match(r"^#{1,6} ", line)
+    )
+
+
 def basis(root: Path, files: set[Path], file: Path) -> str:
     for line in lines(root / file):
         if line.startswith("## ") and IDENTIFIER.fullmatch(line[3:]):
@@ -172,14 +185,7 @@ def basis(root: Path, files: set[Path], file: Path) -> str:
                 if (
                     anchor
                     and path.suffix == ".md"
-                    and not any(
-                        re.sub(r"[^\w -]", "", line.lstrip("# ").lower()).replace(
-                            " ", "-"
-                        )
-                        == anchor
-                        for line in lines(root / path)
-                        if re.match(r"^#{1,6} ", line)
-                    )
+                    and not has_heading(root / path, anchor)
                 ):
                     raise ValueError(f"{file}: missing basis heading {url}")
                 return path.as_posix() + (f"#{anchor}" if anchor else "")

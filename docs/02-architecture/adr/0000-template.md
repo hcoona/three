@@ -52,8 +52,11 @@ Describe the benefits, costs, remaining risks and any migration work.
 
 ## Confirmation
 
-Describe how to check compliance, what would fail and any assumptions.
-Link to the relevant checks or review evidence when available.
+For each obligation, name the change that triggers it, the constraint,
+the mechanism that enforces it and a failure it must distinguish.
+Identify any missing coverage or judgment left to a reviewer and the
+evidence needed. On acceptance link the current rule and acceptance case
+from the local index. Account for constraints inherited from earlier decisions.
 
 ## Related artifacts
 

@@ -1,16 +1,49 @@
+"""DEV-002: keep an accepted decision connected to its rule and acceptance case."""
+
 import re
 from pathlib import Path
 
+from scripts import acceptance
 
-def check(directory: Path) -> None:
-    expected: dict[str, str] = {}
-    for path in sorted(directory.glob("*.md")):
-        if path.name in {"README.md", "0000-template.md"}:
-            continue
+STATUSES = {"Proposed", "Accepted", "Rejected", "Deprecated", "Superseded"}
+LINK = re.compile(r"\[([^]\n]+)\]\(([^#\s)]+\.md)#([a-z0-9-]+)\)")
+
+
+def check(root: Path) -> None:
+    owners, files = acceptance.inventory(root)
+    docs = {owner / "docs" for owner, _ in owners}
+    directories = {file.parent for file in files if file.suffix == ".md"}
+    for scope in sorted(docs):
+        directory = scope / "02-architecture/adr"
+        if scope == Path("docs") or directory in directories:
+            check_index(root, directory, files, docs)
+
+
+def check_index(root: Path, directory: Path, files: set[Path], docs: set[Path]) -> None:
+    index = directory / "README.md"
+    if not acceptance.present(root, files, index):
+        raise ValueError(f"Missing ADR index: {index}")
+    rows = [
+        line for line in acceptance.lines(root / index) if line.startswith("| [ADR-")
+    ]
+    records = [
+        path
+        for path in sorted((root / directory).glob("*.md"))
+        if path.name not in {"README.md", "0000-template.md"}
+    ]
+    numbers: set[str] = set()
+    for path in records:
+        if path.name[:4] in numbers:
+            raise ValueError(f"Duplicate ADR number {path.name[:4]} in {directory}.")
+        numbers.add(path.name[:4])
+
+    for path in records:
         number = path.name[:4]
         prefix = f"# ADR-{number} — "
-        header = path.read_text(encoding="utf-8").splitlines()
-        fields = [line for line in header if line][:3]
+        if not acceptance.present(root, files, directory / path.name):
+            raise ValueError(f"Unavailable ADR: {path}")
+        body = list(acceptance.lines(path))
+        fields = [line for line in body if line][:3]
         if (
             not re.fullmatch(r"[0-9]{4}-.+\.md", path.name)
             or number == "0000"
@@ -18,18 +51,63 @@ def check(directory: Path) -> None:
             or not fields[0].startswith(prefix)
             or not fields[0].removeprefix(prefix).strip()
             or fields[1] != "## Status"
-            or not fields[2].strip()
+            or fields[2] not in STATUSES
         ):
             raise ValueError(f"Check {path.name} against the ADR template.")
-        if number in expected:
-            raise ValueError(f"Duplicate repository ADR number {number}.")
         title = fields[0].removeprefix(prefix)
-        expected[number] = f"| [ADR-{number}]({path.name}) | {title} | {fields[2]} |"
+        expected = f"| [ADR-{number}]({path.name}) | {title} | {fields[2]} |"
+        matches = [row for row in rows if row.startswith(expected)]
+        if len(matches) != 1:
+            raise ValueError(
+                f"Update ADR index {index}: expected one row for {expected}"
+            )
+        row = matches[0]
+        rows.remove(row)
+        links = row.removeprefix(expected)
+        if fields[2] != "Accepted":
+            if links not in {"", " — | — |"}:
+                raise ValueError(
+                    f"{index}: inactive ADR-{number} has active constraints"
+                )
+            continue
 
-    index = (directory / "README.md").read_text(encoding="utf-8")
-    rows = [line.rstrip() for line in index.splitlines() if line.startswith("| [ADR-")]
-    if sorted(rows) != sorted(expected.values()):
-        raise ValueError(
-            "Update the repository ADR index to match the records.\n"
-            + "\n".join(expected.values())
-        )
+        sections = re.split(r"^## ", "\n".join(body), flags=re.MULTILINE)
+        confirmation = [
+            s.partition("\n")[2] for s in sections if s.startswith("Confirmation\n")
+        ]
+        if len(confirmation) != 1 or not confirmation[0].strip():
+            raise ValueError(
+                f"{directory / path.name}: expected one nonempty Confirmation"
+            )
+        check_links(root, index, number, links, files, docs)
+    if rows:
+        raise ValueError(f"Unmatched ADR index entries in {index}: {rows}")
+
+
+def check_links(
+    root: Path, index: Path, number: str, links: str, files: set[Path], docs: set[Path]
+) -> None:
+    cells = links.split(" |")
+    if len(cells) != 3 or cells[-1]:
+        raise ValueError(f"{index}: ADR-{number} needs a current rule and harness")
+    for field, cell in zip(("rule", "harness"), cells[:2], strict=True):
+        match = LINK.fullmatch(cell.strip())
+        if not match or not match[1].strip():
+            raise ValueError(f"{index}: ADR-{number} needs a {field} link")
+        label, target, anchor = match.groups()
+        file = acceptance.local(index.parent, target)
+        if not acceptance.present(root, files, file):
+            raise ValueError(f"{index}: ADR-{number} missing {field}: {file}")
+        if field == "rule":
+            valid = acceptance.has_heading(root / file, anchor)
+        else:
+            valid = (
+                re.fullmatch(r"(Test|Review): \S.*", label)
+                and file.parent.name == "06-acceptance"
+                and file.parent.parent in docs
+                and any(
+                    key.lower() == anchor for key, _ in acceptance.sections(root / file)
+                )
+            )
+        if not valid:
+            raise ValueError(f"{index}: ADR-{number} invalid {field}: {cell.strip()}")

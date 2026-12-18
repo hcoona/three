@@ -1,5 +1,7 @@
 # Repository checks
 
+## Ecosystem defaults
+
 See [the ecosystem defaults](../02-architecture/adr/0006-select-the-initial-ecosystem-toolchains.md#decision)
 when adding a project.
 
@@ -171,8 +173,12 @@ for the paths covered. Run the [command tests](../../tests/test_scripts.py)
 with `mise exec -- uv run --locked pytest tests/test_scripts.py`.
 
 The [index check](../../scripts/adr_index.py) compares the
-[repository ADR index](../02-architecture/adr/README.md#index) with the
-number, filename, title and status of each record. It skips the template.
+[repository index](../02-architecture/adr/README.md#index) and each
+registered owner's local ADR index, where present, with the number,
+filename, title and status of each record. It skips the template.
+For [accepted decisions](../03-requirements/development.md#dev-002)
+it also requires a confirmation and checks the current rule and acceptance
+links. It cannot tell whether a check is sufficient or a review occurred.
 
 The `acceptance` step uses the same typed catalog export to check the
 [documentation layout and delivery links](../02-architecture/documentation-layout.md#acceptance-index).

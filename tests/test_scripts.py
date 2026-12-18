@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from scripts import adr_index, commit_title, policy
+from tests.worktrees import copy_catalog_modules
 
 
 @pytest.mark.parametrize(
@@ -57,21 +58,87 @@ def test_adr_index(tmp_path: Path) -> None:
     record = tmp_path / "0001-sample.md"
     (tmp_path / "0000-template.md").touch()
     index.write_text(
-        "| [ADR-0001](0001-sample.md) | Example | Accepted |\n", encoding="utf-8"
+        "| [ADR-0001](0001-sample.md) | Example | Proposed |\n", encoding="utf-8"
     )
-    body = "# ADR-0001 — Example\n\n## Status\n\nAccepted\n"
+
+    def check() -> None:
+        files = {path.relative_to(tmp_path) for path in tmp_path.glob("*.md")}
+        adr_index.check_index(tmp_path, Path(), files, set())
+
+    body = "# ADR-0001 — Example\n\n## Status\n\nProposed\n"
     record.write_text(body, encoding="utf-8", newline="\r\n")
-    adr_index.check(tmp_path)
-    record.write_text(body.replace("Accepted", "Rejected"), encoding="utf-8")
+    check()
+    record.write_text(body.replace("Proposed", "Rejected"), encoding="utf-8")
     with pytest.raises(ValueError, match="index"):
-        adr_index.check(tmp_path)
+        check()
     record.write_text(body.replace("Status", "State"), encoding="utf-8")
     with pytest.raises(ValueError, match="template"):
-        adr_index.check(tmp_path)
+        check()
     record.write_text(body, encoding="utf-8")
     (tmp_path / "0001-duplicate.md").write_text(body, encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate"):
-        adr_index.check(tmp_path)
+        check()
+
+
+def test_decision_constraints(git_worktree: Path) -> None:
+    """DEV-002: check the public command, including owner-local ADR numbers."""
+    root = git_worktree
+    copy_catalog_modules(root)
+    (root / "repoCatalog.pkl").write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+        'components { ["App"] { primaryProject = "App.csproj" } }\n'
+        'groups { ["Joint"] {} }\n'
+    )
+    shutil.copytree(Path(__file__).parents[1] / "scripts", root / "scripts")
+    header = "# ADR-0001 — Example\n\n## Status\n\nAccepted\n"
+    body = header + "\n## Confirmation\n\nReject a duplicated item.\n"
+    prefix = "| [ADR-0001](0001-sample.md) | Example | Accepted |"
+    row = (
+        prefix + " [Apply](../rule.md#items) | "
+        "[Test: reject duplicates](../../06-acceptance/items.md#items-001) |\n"
+    )
+    for scope in (root, root / "App", root / "Joint"):
+        folder = scope / "docs/02-architecture/adr"
+        folder.mkdir(parents=True)
+        (folder / "0001-sample.md").write_text(body, encoding="utf-8", newline="\r\n")
+        (folder / "README.md").write_text(row, encoding="utf-8")
+        (folder.parent / "rule.md").write_text("## Items\nOne of each.\n")
+        cases = scope / "docs/06-acceptance"
+        cases.mkdir()
+        (cases / "items.md").write_text("## ITEMS-001\nTry a duplicate.\n")
+
+    def run(problem: str = "") -> None:
+        result = subprocess.run(
+            [sys.executable, "-m", "scripts", "adr-index"],
+            cwd=root,
+            text=True,
+            capture_output=True,
+        )
+        assert result.returncode == int(bool(problem)), result.stderr
+        assert problem in result.stderr
+
+    run()
+    record = root / "App/docs/02-architecture/adr/0001-sample.md"
+    record.write_text(
+        header + "\n~~~\n## Confirmation\nSample\n~~~\n", encoding="utf-8"
+    )
+    run("Confirmation")
+    record.write_text(
+        header + "\n## Confirmation\n\n## Sources\nRule.\n", encoding="utf-8"
+    )
+    run("Confirmation")
+    record.write_text(body, encoding="utf-8")
+    index = root / "Joint/docs/02-architecture/adr/README.md"
+    index.write_text(prefix + "\n")
+    run("current rule")
+    index.write_text(row.replace("items-001", "items-002"))
+    run("invalid harness")
+    index.write_text(row.replace("Test:", "Review:"))
+    rule = root / "docs/02-architecture/rule.md"
+    rule.write_text("## Obsolete\n")
+    run("invalid rule")
+    rule.write_text("## Items\nOne of each.\n")
+    run()
 
 
 @pytest.mark.parametrize(

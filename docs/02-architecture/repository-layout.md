@@ -90,7 +90,7 @@ can use the same layout. In the [nested scenario](../06-acceptance/groups.md#gro
 
 | Ecosystem | Starting point | How to keep the parent independent |
 | --- | --- | --- |
-| [C#](../../verification/component-layout.md#c-compile-inputs) | Put the main project file in `src/`. Give each test project and helper its own directory. | Share build and package defaults at the repository root. Scope library-only overrides to the library project or its `src/` subtree. |
+| [C#](../../verification/component-layout.md#c-compile-inputs) | Put the main project file in `src/`. Give each test project and helper its own directory. | Share build and package defaults at the repository root. Scope library-only overrides to the library project or its `src/` subtree. Check [both import chains](#msbuild-imports). |
 | [Python](../../verification/component-layout.md#python) | For one project use a component-level `pyproject.toml` and `src/`. For a workspace library and dependent example, put the [projects side by side](../../verification/component-layout.md#workspace-dependencies). | Select the suite by path. Inspect both the wheel and source distribution. |
 | [TypeScript and JavaScript](../../verification/component-layout.md#typescript-and-javascript) | Keep `package.json` at the component root. Use `src/` for implementation and a separate output directory for compiled packages. | Select local tests explicitly. Check test types as well as source types. Limit package contents to delivery inputs. |
 | [APM](apm-packages.md#source-and-consumer) | Put a skill bundle in `src/<skill-name>/`. | Keep the owner's tests and child components outside the directory locked by consumers. |
@@ -108,6 +108,23 @@ For a single suite, run the native test command against its test project
 or directory. A group test can reference several members while keeping
 its own inputs in the group's `tests/`. If the owner has no suite, leave
 that selection empty. A recursive search can pick up its children's tests.
+
+### MSBuild imports
+
+When adding or moving a C# project, do not choose a component's
+location to obtain build settings. Apply each exception only to the
+native projects that need it.
+`Directory.Build.props` and `Directory.Packages.props` are separate
+chains. When extending either, explicitly `Import` its enclosing file
+before applying the local override. Use `PackageVersion Update` for an
+inherited version.
+
+Compare the evaluated properties, package versions and compile items of
+the affected projects, tests, helpers and nested components. The
+[six-project fixture](../../verification/component-layout.md#shared-properties-and-package-versions)
+demonstrates both correct scoping and leakage. Repeat the check for the
+real projects and target frameworks; a passing fixture does not validate
+their imports.
 
 ## Nested components
 

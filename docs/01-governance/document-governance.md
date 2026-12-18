@@ -48,7 +48,11 @@ references and identify the unresolved choice for the owner to decide.
 
 ## Before asking for a decision
 
-Find the owning rule, its sources and the applicable [ADR index](../02-architecture/adr/README.md).
+Look up the decision **before choosing an approach**, not only before
+asking. Start from the change in the [guide](../README.md), then follow
+the owning rule, its sources and the applicable [ADR index](../02-architecture/adr/README.md).
+Check linked verification notes and the actual guard. An implementation
+technique may be there rather than in an ADR title.
 Check the scope, status and any accepted successor. A dated maintainer
 decision takes precedence over an earlier agent suggestion. After a
 handoff, carry forward the decision and its locator, not just an open task.
@@ -94,6 +98,22 @@ Track adoption, implementation and verification separately. A team can
 accept a rule before tooling exists to enforce it. When behavior changes,
 [reassess the evidence](traceability.md#following-a-change) independently
 of the decision's status.
+
+### Constraints for accepted decisions
+
+For each architectural decision, identify the affected operation, what
+must not happen and [where to prevent or detect it](repository-checks.md#where-a-rule-belongs).
+Make the constraint findable from the current task, not just from its
+history. Link to a check that distinguishes a good case from a violation.
+Reuse an existing boundary or test. Where judgment remains, specify who
+reviews what observation and what would count as a failure. A missing
+automated guard is a gap, not a completed review.
+
+On acceptance, connect the local [index](../02-architecture/adr/README.md#writing-a-record)
+to the current rule and an [acceptance case](../06-acceptance/development.md#dev-002).
+When replacing a decision or changing terminology, account for the old
+constraints individually: retain them, identify their replacements or
+cite the authority retiring them. An omitted sentence is not a repeal.
 
 ## Templates and automation
 

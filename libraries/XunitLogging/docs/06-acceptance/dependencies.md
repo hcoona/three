@@ -13,6 +13,15 @@ and [v3](../../MicrosoftExtensions.Logging.Xunit.V3/src/Directory.Packages.props
 dependency floors. A v2 dependency in the v3 package, a missing target or
 a higher minimum would break that agreement.
 
+Check the [MSBuild import boundary](../../../../docs/02-architecture/repository-layout.md#msbuild-imports)
+as well as the archives. The ordinary v2 and v3 suites must use the shared
+test setting for `Microsoft.Extensions.Logging`, not a compatibility floor
+intended for consumers. Compare each effective version with an evaluation
+of the same project using the [shared package defaults](../../../Directory.Packages.props)
+explicitly. Moving v3's override from `src/` to its parent must fail this
+comparison even if the package itself is unchanged. The minimum-dependency
+suite deliberately has different settings; keep its native checks.
+
 Run `mise exec -- uv run --locked pytest libraries/XunitLogging/tests` for
 the [group check](../../tests/test_packages.py). Run the
 [native test command](../../../../tests/README.md#native-net-suites) for the

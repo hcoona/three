@@ -1,5 +1,7 @@
 """XLOG-001: prove the two packages retain distinct xUnit dependencies."""
 
+import json
+import subprocess
 from pathlib import Path
 from xml.etree import ElementTree
 from zipfile import ZipFile
@@ -10,6 +12,50 @@ from tests.library import FRAMEWORKS, check_package
 
 GROUP = Path(__file__).resolve().parents[1]
 V2 = "MicrosoftExtensions.Logging.Xunit"
+
+
+def logging_version(project: Path, *settings: str) -> str:
+    data = json.loads(
+        subprocess.check_output(
+            [
+                "dotnet",
+                "msbuild",
+                project,
+                "-nologo",
+                "-p:Configuration=Release",
+                "-getProperty:ManagePackageVersionsCentrally",
+                "-getItem:PackageVersion",
+                *settings,
+            ],
+            cwd=GROUP,
+        )
+    )
+    assert data["Properties"]["ManagePackageVersionsCentrally"] == "true"
+    (version,) = [
+        item["Version"]
+        for item in data["Items"]["PackageVersion"]
+        if item["Identity"] == "Microsoft.Extensions.Logging"
+    ]
+    return version
+
+
+@pytest.mark.parametrize(
+    ("component", "suite"),
+    [
+        (V2, "MicrosoftExtensions.Logging.Xunit.v2.Tests"),
+        (f"{V2}.V3", "MicrosoftExtensions.Logging.Xunit.v3.Tests"),
+    ],
+)
+def test_ordinary_suite_keeps_shared_logging(
+    component: str, suite: str
+) -> None:
+    """XLOG-001: a source-only override must not reach the ordinary suite."""
+    project = GROUP / component / "tests" / suite / f"{suite}.csproj"
+    shared = GROUP.parent / "Directory.Packages.props"
+    expected = logging_version(
+        project, f"-p:DirectoryPackagesPropsPath={shared}"
+    )
+    assert logging_version(project) == expected, project
 
 
 @pytest.mark.parametrize(

@@ -93,6 +93,7 @@ child source in the parent product. Start each case from this example.
 | Change only `Rules` to private | The library keeps its identity, group and test owner. Its tests still use test rules. |
 | Remove the primary project file of `Rules` and keep its tests | Report an unresolved component. Neither `Orders` nor `Checkout` acquires its tests. |
 | Add a component named `Checkout` to the group of the same name | A lookup distinguishes tests owned by the component from those owned by the group. |
+| Change [MSBuild overrides](../02-architecture/repository-layout.md#msbuild-imports) for the parent library | Check both import chains. Only the library should receive its overrides. Moving the same overrides above its source directory must expose unintended inheritance in the test, helper and child evaluations. |
 | Add a file to a test and another to the child implementation | Inspect the parent's compile inputs or package contents. Neither file enters the product through implicit discovery. |
 | Select the tests owned by `Orders`, `Orders/Rules` and `Checkout` separately | Each run collects only its own suites. Compare the collected cases, including cases with identical filenames in different scopes. |
 | Remove only `Orders/tests/` | `Orders` has no local suite. A request for its tests must never count the child's tests as the parent's. |

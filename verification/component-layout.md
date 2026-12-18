@@ -52,9 +52,12 @@ documentation. Move both overrides together and inspect the result.
 
 [Build properties](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-by-directory)
 and [central package versions](https://learn.microsoft.com/en-us/nuget/consume-packages/central-package-management)
-have separate import chains. A local file extending repository settings
-imports the enclosing file of the same name first. Use `Update` to change
-an inherited package version. Inspect both chains after moving a project.
+have separate [import chains](../docs/02-architecture/repository-layout.md#msbuild-imports).
+The fixture uses `GetPathOfFileAbove` for each enclosing file, then
+`Update` for the inherited package. Inspect the actual scope with
+`dotnet msbuild <project> -getProperty:GenerateDocumentationFile,ManagePackageVersionsCentrally -getItem:PackageVersion,Compile`.
+For a multi-targeted project, repeat with `-p:TargetFramework=<framework>`
+for each target.
 
 For an execution check, use MSTest projects for the three suites. Let the
 parent test reference both the parent and a helper library under

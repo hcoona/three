@@ -2,6 +2,8 @@
 
 | Task | Start here |
 | --- | --- |
+| Apply an architectural decision | [Active rules and checks](02-architecture/adr/README.md#index) and [how to carry a constraint forward](01-governance/document-governance.md#constraints-for-accepted-decisions) |
+| Add or move a .NET project or change a build default | [MSBuild imports and override boundaries](02-architecture/repository-layout.md#msbuild-imports) |
 | Check a prior decision before asking again | [Decision lookup](01-governance/document-governance.md#before-asking-for-a-decision) and [verification review boundary](02-architecture/adr/0012-review-verification-changes-independently.md) |
 | Understand the original goals and constraints | [Initial idea](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_01_initial-idea.md) and [tool choices](https://github.com/hcoona/template_default/blob/0d2d963e09fa98895cc54d9ead2a885874ca81c5eb8a71e68dd0e3ff0a6132f2/docs/00-human-input/2026-12-14_02_initial-tools-choices.md) |
 | Preserve original material or change an existing rule | [Document governance](01-governance/document-governance.md) |
@@ -24,6 +26,7 @@
 - repository: [CI-002](06-acceptance/ci.md#ci-002) — [test_attempt_evidence_is_fresh](../tests/test_ci.py)
 - repository: [CI-003](06-acceptance/ci.md#ci-003) — [test_coverage](../tests/test_ci.py)
 - repository: [DEV-001](06-acceptance/development.md#dev-001) — [test_incomplete_guarantee](../tests/test_acceptance.py)
+- repository: [DEV-002](06-acceptance/development.md#dev-002) — [test_decision_constraints](../tests/test_scripts.py)
 - repository: [GROUP-001](06-acceptance/groups.md#group-001) — [test_component_and_group_registrations](../tests/test_catalog.py)
 - repository: [GROUP-002](06-acceptance/groups.md#group-002) — manual: follow the participants and shared property
 - repository: [GROUP-003](06-acceptance/groups.md#group-003) — manual: compare the guarantee with the actual participants

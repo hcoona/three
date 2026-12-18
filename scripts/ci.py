@@ -273,6 +273,13 @@ def review_scope(
             review["deleted"].append(name)
         if {"tests", "specs", "verification", "docs"} & set(file.parts):
             review["criteria"].append(name)
+        build = file.suffix.lower() in {".csproj", ".props", ".targets"}
+        if build or file.name == "repoCatalog.pkl":
+            # A new ancestor can change effective imports without a project edit.
+            review["guidance"] = [
+                "docs/02-architecture/repository-layout.md#msbuild-imports",
+                "verification/component-layout.md#shared-properties-and-package-versions",
+            ]
         if (
             file.parts[0] in {"scripts", ".github"}
             or file.name
@@ -288,7 +295,7 @@ def review_scope(
                 "global.json",
             }
             or file.name.startswith(("tsconfig", "vitest.config"))
-            or file.suffix in {".csproj", ".props", ".targets"}
+            or build
         ):
             review["automation"].append(name)
     return review

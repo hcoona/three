@@ -11,7 +11,7 @@ from scripts import acceptance, adr_index, ci, commit_title, policy, protect_inp
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check repository conventions.")
     checks = parser.add_subparsers(dest="command", required=True)
-    checks.add_parser("adr-index", help="Compare the ADR index to the records.")
+    checks.add_parser("adr-index", help="Check ADR indexes and accepted constraints.")
     routes = checks.add_parser(
         "check-acceptance",
         help="Check each owner's requirements and acceptance routes.",
@@ -46,7 +46,7 @@ def main() -> int:
     try:
         match args.command:
             case "adr-index":
-                adr_index.check(root / "docs/02-architecture/adr")
+                adr_index.check(root)
             case "check-acceptance":
                 inventory = acceptance.check(root)
                 if args.json:

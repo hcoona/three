@@ -25,3 +25,17 @@ the named check with the current attempt. A passing neighboring test is
 not a substitute. Manual obligations remain visible even with a passing
 automated baseline. A reviewer must examine omitted behavior and false
 correspondences; the existence of a route does not prove its truth.
+
+## DEV-002
+
+**Agent summary of the maintainer's 2026-12-18 architecture discussion.**
+The maintainer asked that each architectural decision have corresponding
+engineering constraints and identified a missed, documented MSBuild
+import rule. The index format is a local implementation choice.
+
+A contributor starting from a change must be able to find the applicable
+decision, the current constraint and a way to expose noncompliance. For an
+accepted ADR, require a [confirmation and a route](../01-governance/document-governance.md#constraints-for-accepted-decisions)
+to the current rule and a concrete acceptance case. Distinguish automatic
+enforcement, independent review and outstanding work. A proposal must
+not be presented as an active constraint.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import ci
+from scripts import acceptance, ci
 from tests.worktrees import copy_working_files
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -340,6 +340,35 @@ def test_review_includes_the_old_path_and_new_gate(git_worktree: Path) -> None:
     assert review["criteria"] == ["tests/test_outcome.py"]
     assert review["automation"] == ["hk.pkl"]
     assert not any(ci.review_scope(root, original, original).values())
+
+
+def test_review_recalls_imports_on_a_move(git_worktree: Path) -> None:
+    root = git_worktree
+    prior = root / "Directory.Packages.props"
+    prior.touch()
+    ci.git(root, "add", ".")
+    base = commit(root, ci.git(root, "write-tree").decode().strip(), b"base")
+    ci.git(root, "update-ref", "HEAD", base)
+    expected = [
+        "docs/02-architecture/repository-layout.md#msbuild-imports",
+        "verification/component-layout.md#shared-properties-and-package-versions",
+    ]
+    for link in expected:
+        path, anchor = link.split("#")
+        assert acceptance.has_heading(ROOT / path, anchor)
+    assert "guidance" not in ci.review_scope(root, base)
+    prior.unlink()
+    assert ci.review_scope(root, base)["guidance"] == expected
+    prior.touch()
+    for name in (
+        "Directory.Build.props",
+        "Build.targets",
+        "App.csproj",
+        "repoCatalog.pkl",
+    ):
+        (root / name).touch()
+        assert ci.review_scope(root, base)["guidance"] == expected
+        (root / name).unlink()
 
 
 def test_route_binds_exact_case_and_model_observation() -> None:

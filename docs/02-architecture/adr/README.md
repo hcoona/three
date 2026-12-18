@@ -7,15 +7,15 @@ details with the code or the relevant design.
 
 ## Index
 
-| Record | Decision | Status |
-| --- | --- | --- |
-| [ADR-0004](0004-package-eng-as-a-dotnet-tool.md) | Package eng as a .NET 11 tool | Accepted |
-| [ADR-0005](0005-keep-tests-with-their-owner.md) | Keep tests with their owner | Accepted |
-| [ADR-0006](0006-select-the-initial-ecosystem-toolchains.md) | Select the initial ecosystem toolchains | Accepted |
-| [ADR-0009](0009-distinguish-groups-components-and-projects.md) | Distinguish groups, components and projects | Accepted |
-| [ADR-0010](0010-evolve-the-catalog-and-eng-together.md) | Evolve the catalog and eng together | Accepted |
-| [ADR-0011](0011-compare-original-inputs-from-a-trusted-revision.md) | Compare original inputs from a trusted revision | Proposed |
-| [ADR-0012](0012-review-verification-changes-independently.md) | Review verification changes independently | Accepted |
+| Record | Decision | Status | Current rule | Harness |
+| --- | --- | --- | --- | --- |
+| [ADR-0004](0004-package-eng-as-a-dotnet-tool.md) | Package eng as a .NET 11 tool | Accepted | [Distribute eng as a tool](../../../eng/docs/03-requirements/first-version.md#eng-003) | [Test: distinguish two installed builds](../../../eng/docs/06-acceptance/first-version.md#eng-003) |
+| [ADR-0005](0005-keep-tests-with-their-owner.md) | Keep tests with their owner | Accepted | [Keep tests with the owner](../documentation-layout.md#components-and-tests) | [Test: isolate parent, child and group inputs](../../06-acceptance/groups.md#group-004) |
+| [ADR-0006](0006-select-the-initial-ecosystem-toolchains.md) | Select the initial ecosystem toolchains | Accepted | [Select ecosystem defaults](../../01-governance/repository-checks.md#ecosystem-defaults) | [Review: find a missed role-specific diagnostic](../../06-acceptance/ci.md#ci-001) |
+| [ADR-0009](0009-distinguish-groups-components-and-projects.md) | Distinguish groups, components and projects | Accepted | [Register components, groups and projects](../repository-layout.md#registration) | [Test: reject a missing primary or helper](../../06-acceptance/groups.md#group-005) |
+| [ADR-0010](0010-evolve-the-catalog-and-eng-together.md) | Evolve the catalog and eng together | Accepted | [Change the catalog and reader together](../../../eng/docs/04-contracts/execution.md#repository-checks) | [Test: reject a stale reader](../../../eng/docs/06-acceptance/first-version.md#eng-004) |
+| [ADR-0011](0011-compare-original-inputs-from-a-trusted-revision.md) | Compare original inputs from a trusted revision | Proposed | — | — |
+| [ADR-0012](0012-review-verification-changes-independently.md) | Review verification changes independently | Accepted | [Review changes to criteria and checks](../../01-governance/repository-checks.md#reviewing-changes-to-checks) | [Review: find a removed guarantee despite green CI](../../06-acceptance/ci.md#ci-001) |
 
 <details>
 <summary>Superseded decisions</summary>
@@ -39,7 +39,14 @@ details with the code or the relevant design.
    starting at `0001`. Reserve `0000` for the template. Resolve concurrent
    numbering collisions before merging and keep published numbers stable.
 3. Fill in the template using the [source attribution rules](../../01-governance/traceability.md#recording-the-basis-for-a-decision).
-4. Add the link, title and initial status to the local index.
+4. Add the link, title and initial status to the local index. For an
+   accepted record, add one representative current rule and one harness
+   link in that row. Both are relative Markdown links to headings.
+   Point the second at an acceptance ID. Label it `Test:` or `Review:`
+   and name the discriminating case. Cover all obligations and
+   limits in `Confirmation`. See [accepted constraints](../../01-governance/document-governance.md#constraints-for-accepted-decisions).
+   Leave the two cells as dashes for proposals. Historical entries need
+   no current links.
 
 ## Revisiting a choice
 

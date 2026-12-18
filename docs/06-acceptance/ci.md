@@ -15,6 +15,7 @@ TLA+: [Required](../../specs/CIEvidence.tla) → [FullScope](../../verification/
 
 | Variation | Expected observation |
 | --- | --- |
+| Select or change an ecosystem toolchain | Compare the [defaults](../01-governance/repository-checks.md#ecosystem-defaults) with the actual selection. The reviewer checks that a shared fault is caught in each role and that a role-specific fault is caught only where intended. Identify deviations and untested cases. |
 | Add a failing C# file beside a test project but outside its compile inputs | Name the omitted file. Include it in a test target and observe the failure. A linked file compiled for only one intended framework is not an omission. |
 | Add a configuration in another owner's verification directory, with the same basename as one already checked | Report the unused path. A generated oracle or another owner's run cannot satisfy it. |
 | Change a declared entry point while leaving source-level unit tests green | The owner's consumer check fails on the actual built or installed product. Repeat with the entry restored. |

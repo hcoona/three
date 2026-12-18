@@ -18,3 +18,22 @@ Predicate: this is a relation between finite inventories at one revision; requir
 5. For a behavioral change, have a reviewer start from the human request
    and trace an actual bad execution to the property and the test. A
    green check on an irrelevant predicate is a finding, not approval.
+
+## DEV-002
+
+Refines [DEV-002](../03-requirements/development.md#dev-002) via [check](../../scripts/adr_index.py): each accepted record needs a confirmation and two live links in its own index. An index entry is a route, not a verdict.
+Predicate: compare current records, index entries and local link targets in one checkout. No ordering of these files changes the answer.
+
+1. Keep the title and status but remove the confirmation or the route.
+   Reject each omission, including in a component or group. Leave a
+   proposal unbound and do not advertise it as accepted.
+2. Remove the target heading while leaving the document in place. The
+   check must name the broken reference. Restore it to pass.
+3. Starting with a build change rather than an ADR number, find the
+   [two import chains](../02-architecture/repository-layout.md#msbuild-imports)
+   and the check for unintended inheritance. Reviewing only the catalog
+   or the existence of an XML element misses this risk.
+4. During independent review, compare the previous obligations with the
+   candidate, especially when a decision is replaced. A passing example
+   in a temporary tree is not proof about the actual projects. A valid
+   link to an unrelated test does not meet the requirement.

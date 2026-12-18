@@ -151,7 +151,9 @@ cannot certify the integrity of its own checker.
 
 For a local change, run `mise exec -- uv run --locked -m scripts review-scope --base BASE`.
 It compares the working tree (including non-ignored additions) with the
-prior commit, showing deletions, criteria and automation changes. CI
+prior commit, showing deletions, criteria and automation changes. For
+C# projects, build inputs and catalog changes, follow the MSBuild
+reminder to check the actual scope of inherited overrides. CI
 records these hints for the exact base and candidate instead. Renames
 expose both paths. This is not a dependency graph, a substitute for the
 full diff or grounds to omit tests. Use the [independent review procedure](../../review-verification/src/review-verification/SKILL.md).
