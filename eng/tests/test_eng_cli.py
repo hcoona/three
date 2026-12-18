@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from scripts.ci import build_info
 from tests.tlc import expect_invariant, expect_states, run_tlc
 from tests.worktrees import copy_catalog_modules
 
@@ -28,30 +27,8 @@ SOURCE = ("context", "../Orders.csproj")
 
 
 @pytest.fixture(scope="module")
-def assembly(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    directory = tmp_path_factory.mktemp("direct build")
-    output = directory / "app"
-    subprocess.run(
-        [
-            "dotnet",
-            "build",
-            "eng/src/eng.csproj",
-            "-c",
-            "Release",
-            "-p:RestoreLockedMode=true",
-            "--artifacts-path",
-            directory,
-            "--output",
-            output,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    entry = output / "eng.dll"
-    if log := os.environ.get("CI_ENG_LOG"):
-        with Path(log).open("x", encoding="utf-8") as stream:
-            print(build_info(entry), file=stream)
-    return entry
+def assembly(eng_assembly: Path) -> Path:
+    return eng_assembly
 
 
 @pytest.fixture
@@ -264,6 +241,86 @@ def test_joint_contract_oracle(
             for project, component in zip(projects[:2], pair, strict=True):
                 owner = run_eng(assembly, root, "context", project)["context"]["owner"]
                 assert (owner["kind"], owner["id"]) == ("component", component)
+    assert not remaining
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize("config", ["PublishPartial", "TrustDirectory"])
+def test_scope_counterexamples(tmp_path: Path, config: str) -> None:
+    result = run_tlc(ROOT / "eng", tmp_path, "ScopeViewOracle", config)
+    expect_invariant(result, "ExactView", initial=True)
+
+
+@pytest.mark.tlc
+def test_scope_view(assembly: Path, git_worktree: Path, tmp_path: Path) -> None:
+    """ENG-005: do not confuse directory ancestry with verified scopes."""
+    trace = tmp_path / "scopes.txt"
+    result = run_tlc(
+        ROOT / "eng", tmp_path, "ScopeViewOracle", "ScopeViewOracle", trace=trace
+    )
+    expect_states(result, 48)
+
+    root = git_worktree
+    copy_catalog_modules(root)
+    catalog = root / "repoCatalog.pkl"
+    declaration = (
+        'amends "verification/catalog/Catalog.pkl"\n'
+        'groups { ["Area/Store"] { components { ["App"] { primaryProject = "Shop.csproj" } } } }\n'
+        'components { ["Peer"] { primaryProject = "Peer.csproj" } }\n'
+    )
+    member = "Area/Store/App"
+    for path in ("Area/tests", "Peer/tests", member):
+        (root / path).mkdir(parents=True)
+    (root / member / "Shop.csproj").write_text("<Project />")
+    (root / "Peer/Peer.csproj").write_text("<Project />")
+    roots = [".", "Area/Store", member]
+    suites = [(Path(path) / "tests").as_posix() for path in roots]
+    remaining = set(
+        product(range(2), ("ok", "failed", "incomplete"), range(2), range(2), range(2))
+    )
+    for line in trace.read_text().splitlines():
+        assert line.startswith("<<") and line.endswith(">>")
+        ask, status, repo, group, app, *flags = json.loads("[" + line[2:-2] + "]")
+        remaining.remove((ask, status, repo, group, app))
+        catalog.write_text("invalid catalog" if status == "incomplete" else declaration)
+        unknown = root / "Unregistered.csproj"
+        if status == "failed":
+            unknown.write_text("<Project />")
+        else:
+            unknown.unlink(missing_ok=True)
+        for name, exists in zip(suites, (repo, group, app), strict=True):
+            if exists:
+                (root / name).mkdir(exist_ok=True)
+            elif (root / name).exists():
+                (root / name).rmdir()
+        args = (*VERIFY, "--include-scopes") if ask else VERIFY
+        reply = run_eng(assembly, root, *args, status=status)
+        if not flags:
+            assert "scopes" not in reply, line
+            continue
+        rows = {row["owner"]["root"]: row for row in reply["scopes"]}
+        assert set(rows) == {*roots, "Peer"} and len(reply["scopes"]) == 4
+        assert rows["."]["owner"] == {"kind": "repository", "root": "."}
+        assert rows[member]["owner"]["id"] == "Shop"
+        local = run_eng(assembly, root, "context", member)["context"]
+        assert local["owner"] == rows[member]["owner"]
+        assert local.get("tests") == rows[member].get("tests")
+        for name, suite, exists in zip(roots, suites, (repo, group, app), strict=True):
+            if exists:
+                assert rows[name]["tests"] == suite
+            else:
+                assert "tests" not in rows[name]
+        eligible = [
+            path for path, allowed in zip(suites, flags, strict=True) if allowed
+        ]
+        assert rows[member]["eligibleTests"] == eligible[::-1], line
+        assert rows["."]["eligibleTests"] == (["tests"] if repo else [])
+        assert rows["Area/Store"]["eligibleTests"] == (
+            (["Area/Store/tests"] if group else []) + (["tests"] if repo else [])
+        )
+        assert rows["Peer"]["eligibleTests"] == ["Peer/tests"] + (
+            ["tests"] if repo else []
+        )
     assert not remaining
 
 

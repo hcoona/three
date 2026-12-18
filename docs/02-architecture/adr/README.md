@@ -17,6 +17,7 @@ details with the code or the relevant design.
 | [ADR-0011](0011-compare-original-inputs-from-a-trusted-revision.md) | Compare original inputs from a trusted revision | Proposed | — | — |
 | [ADR-0012](0012-review-verification-changes-independently.md) | Review verification changes independently | Accepted | [Review changes to criteria and checks](../../01-governance/repository-checks.md#reviewing-changes-to-checks) | [Review: find a removed guarantee despite green CI](../../06-acceptance/ci.md#ci-001) |
 | [ADR-0013](0013-separate-joint-contracts-from-groups.md) | Separate joint contracts from membership groups | Accepted | [Reserve membership for groups](../../03-requirements/joint-contracts.md#joint-001) | [Test: reject members and invalid references](../../06-acceptance/joint-contracts.md#joint-001) |
+| [ADR-0014](0014-engineering-authority.md) | Centralize engineering policy interpretation in eng | Accepted | [Separate callers and authority](../engineering-platform.md#where-to-add-behavior) | [Test: block a second script command surface](../../06-acceptance/engineering-platform.md#platform-001) |
 
 <details>
 <summary>Superseded decisions</summary>
@@ -44,8 +45,10 @@ details with the code or the relevant design.
    accepted record, add one representative current rule and one harness
    link in that row. Both are relative Markdown links to headings.
    Point the second at an acceptance ID. Label it `Test:` or `Review:`
-   and name the discriminating case. Cover all obligations and
-   limits in `Confirmation`. See [accepted constraints](../../01-governance/document-governance.md#constraints-for-accepted-decisions).
+   and name the discriminating case. A `Test:` target needs a named
+   automated route in that owner's index, not just a heading or a
+   manual obligation. A `Review:` label never asserts execution.
+   Cover all obligations and limits in `Confirmation`. See [accepted constraints](../../01-governance/document-governance.md#constraints-for-accepted-decisions).
    Leave the two cells as dashes for proposals. Historical entries need
    no current links.
 

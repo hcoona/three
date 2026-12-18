@@ -273,6 +273,9 @@ def review_scope(
             review["deleted"].append(name)
         if {"tests", "specs", "verification", "docs"} & set(file.parts):
             review["criteria"].append(name)
+        reader = file.is_relative_to("eng/src") or file.is_relative_to(
+            "verification/catalog"
+        )
         build = file.suffix.lower() in {".csproj", ".props", ".targets"}
         if build or file.name == "repoCatalog.pkl":
             # A new ancestor can change effective imports without a project edit.
@@ -281,7 +284,8 @@ def review_scope(
                 "verification/component-layout.md#shared-properties-and-package-versions",
             ]
         if (
-            file.parts[0] in {"scripts", ".github"}
+            reader
+            or file.parts[0] in {"scripts", ".github"}
             or file.name
             in {
                 "hk.pkl",
@@ -298,6 +302,10 @@ def review_scope(
             or build
         ):
             review["automation"].append(name)
+    if review["automation"]:
+        review.setdefault("guidance", []).append(
+            "docs/02-architecture/engineering-platform.md#where-to-add-behavior"
+        )
     return review
 
 
@@ -905,7 +913,7 @@ def check(
         with verdict.checking("review scope"):
             changes = review_scope(root, base, candidate)
             verdict.inputs.update(changes)
-            print("Independent review:", json.dumps(changes), flush=True)
+            print("Inputs for independent review:", json.dumps(changes), flush=True)
         with verdict.checking("pytest selection"):
             pytest_suites(root, work, verdict)
         for suite in ("repository", "models"):

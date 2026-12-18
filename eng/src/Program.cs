@@ -6,9 +6,10 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        if (args is not (["context", _] or ["verify", "catalog"]))
+        var includeScopes = args is ["verify", "catalog", "--include-scopes"];
+        if (!includeScopes && args is not (["context", _] or ["verify", "catalog"]))
         {
-            const string usage = "Usage: eng context <path> | eng verify catalog";
+            const string usage = "Usage: eng context <path> | eng verify catalog [--include-scopes]";
             if (args is ["--help"] or ["-h"])
             {
                 Console.WriteLine(usage);
@@ -20,7 +21,7 @@ internal static class Program
         }
 
         var result = await RunAsync(args[0] == "context" ? args[1] : null, Environment.CurrentDirectory,
-            ProcessRunner.RunAsync, new Disk());
+            ProcessRunner.RunAsync, new Disk(), includeScopes);
         var output = Console.OpenStandardOutput();
         await output.WriteAsync(result.Serialize());
         await output.WriteAsync("\n"u8.ToArray());
@@ -28,7 +29,8 @@ internal static class Program
         return result.ExitCode;
     }
 
-    internal static async Task<Result> RunAsync(string? query, string cwd, RunProcess run, IFiles files)
+    internal static async Task<Result> RunAsync(string? query, string cwd, RunProcess run, IFiles files,
+        bool includeScopes = false)
     {
         Checkout checkout;
         try
@@ -60,7 +62,7 @@ internal static class Program
         }
 
         // The inventory supplies the identity claims too, including failed reads.
-        var inventory = await checkout.ReadInventoryAsync(registrations);
-        return new Ownership(registrations, inventory.Files).Verify(inventory);
+        var inventory = await checkout.ReadInventoryAsync(registrations, includeScopes);
+        return new Ownership(registrations, inventory.Files).Verify(inventory, includeScopes);
     }
 }

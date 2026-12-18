@@ -83,7 +83,8 @@ the test's owner, direct test directory and applicable guidance.
 ## Verification
 
 `eng verify catalog` reports the checkout verdict without a context
-object. An incomplete check takes precedence over definite findings.
+object. Only [explicitly requested scope evidence](scopes.md) adds a
+`scopes` field on success. An incomplete check takes precedence over definite findings.
 For example, a scan can find an unregistered client before failing
 to enumerate another directory.
 

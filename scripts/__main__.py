@@ -52,6 +52,7 @@ def main() -> int:
                 if args.json:
                     print(json.dumps(inventory, indent=2))
             case "script-policy":
+                policy.check_commands(set(checks.choices))
                 policy.check(root)
             case "protect-inputs":
                 decision = protect_inputs.check(root, json.load(sys.stdin.buffer))

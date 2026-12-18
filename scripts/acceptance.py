@@ -101,8 +101,11 @@ def check(root: Path) -> list[dict[str, str]]:
     owners, files = inventory(root)
     issues = []
     routes: list[dict[str, str]] = []
+    # This is a structural precheck, not an ownership verdict. The
+    # checkout comparison uses eng's verified suite roots (ENG-005).
+    declared = {owner for owner, _ in owners}
     for owner, kinds in owners:
-        issues.extend(inspect(root, files, owner, kinds, routes))
+        issues.extend(inspect(root, files, owner, kinds, routes, declared))
     if issues:
         raise ValueError("\n".join(issues))
     return routes
@@ -295,6 +298,7 @@ def inspect(
     owner: Path,
     kinds: set[str],
     routes: list[dict[str, str]] | None = None,
+    declared: set[Path] | None = None,
 ) -> Iterator[str]:
     docs = owner / "docs"
     index = docs / "README.md"
@@ -336,14 +340,17 @@ def inspect(
         method = {"manual": manual} if manual else {}
         if target:
             path = local(docs, target)
-            if (
-                not any(
-                    path.is_relative_to(scope / "tests")
-                    for scope in (owner, *owner.parents)
-                )
-                or path.suffix not in TEST_SUFFIXES
-                or not present(root, files, path)
+            if not any(
+                path.is_relative_to(scope / "tests")
+                for scope in (owner, *owner.parents)
+                if scope == owner or (declared is not None and scope in declared)
             ):
+                yield (
+                    f"{index}: {key} test {path} is outside the declared suites; "
+                    "use tests/ of this owner, an enclosing owner or the repository"
+                )
+                continue
+            if path.suffix not in TEST_SUFFIXES or not present(root, files, path):
                 yield f"{index}: {key} needs a test file, not {target}"
                 continue
             if path.suffix == ".py":

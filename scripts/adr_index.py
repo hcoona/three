@@ -111,3 +111,19 @@ def check_links(
             )
         if not valid:
             raise ValueError(f"{index}: ADR-{number} invalid {field}: {cell.strip()}")
+        if field == "harness" and label.startswith("Test:"):
+            # A model may cover part of a manual obligation. It is not a
+            # substitute for the named implementation check in its own scope.
+            owner_docs = file.parent.parent
+            routes = owner_docs / "README.md"
+            if not acceptance.present(root, files, routes) or not any(
+                link[2].lower() == anchor
+                and link[3] == file.relative_to(owner_docs).as_posix()
+                and link[4] == anchor
+                and link[5]
+                for line in acceptance.lines(root / routes)
+                if (link := acceptance.ENTRY.fullmatch(line))
+            ):
+                raise ValueError(
+                    f"{index}: ADR-{number} test needs an automated route, not a missing or manual one: {target}#{anchor}"
+                )

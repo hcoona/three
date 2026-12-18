@@ -26,7 +26,8 @@ Predicate: compare current records, index entries and local link targets in one 
 
 1. Keep the title and status but remove the confirmation or the route.
    Reject each omission, including in a component, group or joint contract. Leave a
-   proposal unbound and do not advertise it as accepted.
+   proposal unbound and do not advertise it as accepted. A `Test:` link
+   to a manual-only route must fail even with the right heading.
 2. Remove the target heading while leaving the document in place. The
    check must name the broken reference. Restore it to pass.
 3. Starting with a build change rather than an ADR number, find the

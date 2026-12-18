@@ -69,7 +69,9 @@ number. They are local to one owner. Here is an example index entry:
 ```
 
 Use the representative test name and file, not a suite directory or
-a count. A shared test can belong to an enclosing scope. For Vitest
+a count. A shared test can belong to an enclosing registered scope or the
+repository's own suite. An intermediate directory alone does not qualify.
+Check the [verified scope view](../../eng/docs/04-contracts/scopes.md). For Vitest
 use the case title, for a package delivery script use `test:delivery`.
 For a genuinely manual observation use `manual: <reason>` instead of the
 second link. Supply the procedure and expected result in the acceptance

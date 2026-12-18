@@ -121,12 +121,12 @@ Keep authoring prompts with the [template](../02-architecture/documentation-layo
 When a rule needs enforcement, [choose the appropriate mechanism](repository-checks.md#where-a-rule-belongs)
 for each part of the rule.
 
-Put checks that depend on catalog ownership in the
-[engineering CLI](../../eng/docs/README.md#intent-and-constraints). Use
-[repository scripts](repository-checks.md#repository-scripts) for checks
-specific to this checkout, such as the ADR index. Changes to acceptance
-criteria, assumptions or verification strength should call out their
-effect on existing guarantees.
+Follow the [engineering authority decision](../02-architecture/adr/0014-engineering-authority.md).
+Keep ownership decisions in the [engineering CLI](../../eng/docs/README.md#intent-and-constraints).
+An existing [repository script](repository-checks.md#repository-scripts)
+may check declaration shape, not establish a competing ownership answer.
+Changes to acceptance criteria, assumptions or verification strength
+should call out their effect on existing guarantees.
 
 ## Sources
 

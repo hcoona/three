@@ -420,7 +420,13 @@ def test_installed_eng(
         "root": "Shared",
         "participants": ["eng", "order-tools"],
     }
+    view = run(first, *verify, "--include-scopes")
+    rows = {row["owner"]["root"]: row for row in view["scopes"]}
+    assert rows["Orders"]["eligibleTests"] == ["Orders/tests"]
+    assert rows["Shared"]["eligibleTests"] == []
+    assert rows["Shared"]["owner"] == run(first, *lookup)["context"]["owner"]
     catalog.write_text(joint.replace('"order-tools"', '"Order.Tools"'))
+    assert "scopes" not in run(first, *verify, "--include-scopes", status="failed")
     for args in (verify, lookup):
         failed = run(first, *args, status="failed")
         assert failed["diagnostics"][0]["code"] == "invalid-participant"

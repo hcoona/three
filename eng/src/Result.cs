@@ -17,7 +17,9 @@ internal sealed record ProjectInfo(string Path, bool Primary);
 internal sealed record ContextInfo(string Path, string Role, string[] Guidance,
     OwnerInfo? Owner = null, ProjectInfo? Project = null, string? Tests = null);
 
-internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null)
+internal sealed record ScopeInfo(OwnerInfo Owner, string? Tests, string[] EligibleTests);
+
+internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {

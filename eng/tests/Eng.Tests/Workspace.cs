@@ -37,8 +37,8 @@ internal sealed class Workspace(bool ignoreCase = false) : IFiles
         }
     }
 
-    public Task<Result> Run(string? query, string caller = ".") =>
-        Eng.Program.RunAsync(query, Path.Join(Root, caller), RunChild, this);
+    public Task<Result> Run(string? query, string caller = ".", bool includeScopes = false) =>
+        Eng.Program.RunAsync(query, Path.Join(Root, caller), RunChild, this, includeScopes);
 
     public static ProcessOutput Output(string text, int code = 0, string stderr = "") =>
         new(code, Encoding.UTF8.GetBytes(text), stderr);

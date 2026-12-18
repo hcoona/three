@@ -14,6 +14,32 @@ OTHER = frozenset(".js .jsx .ts .tsx .mjs .cjs .mts .cts .cs .csx .rb .pl".split
 ENTRY = Path("scripts/__main__.py")
 
 
+# PLATFORM-001: compatibility ceiling, not a menu of new commands.
+RETAINED = frozenset(
+    {
+        "adr-index",
+        "check-acceptance",
+        "script-policy",
+        "protect-inputs",
+        "commit-title",
+        "test-dotnet",
+        "test-python",
+        "test-node",
+        "review-scope",
+        "ci",
+    }
+)
+
+
+def check_commands(registered: set[str]) -> None:
+    extra = registered - RETAINED
+    if extra:
+        raise ValueError(
+            f"Unexpected script commands: {', '.join(sorted(extra))}. "
+            "See docs/02-architecture/engineering-platform.md#where-to-add-behavior"
+        )
+
+
 def python_violation(path: Path, text: str) -> str | None:
     if re.search(r"^# /// script\s*$", text, re.MULTILINE):
         return "declare dependencies in the root pyproject.toml"

@@ -209,7 +209,7 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
         return new(query, file, suite, guidance.ToArray(), gaps.ToArray());
     }
 
-    public async Task<Inventory> ReadInventoryAsync(Registrations catalog)
+    public async Task<Inventory> ReadInventoryAsync(Registrations catalog, bool includeScopes)
     {
         var git = await run(root, "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard");
         var problems = new List<Diagnostic>();
@@ -222,19 +222,25 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
         }
 
         CollectNames(git.Output, candidates, problems);
-        foreach (var group in catalog.Roots)
+        // Repository tests can supply shared evidence, but the repository
+        // is not a fallback registration for unowned files.
+        var roots = catalog.Roots.Select(group => group.Key);
+        foreach (var scope in includeScopes ? roots.Prepend(RepoPath.Root) : roots)
         {
-            var owner = paths.DirectoryAt(group.Key).ForRegistration(group.Key);
-            if (owner.Error != null)
+            if (scope != RepoPath.Root)
             {
-                problems.Add(owner.Error);
-                continue;
+                var owner = paths.DirectoryAt(scope).ForRegistration(scope);
+                if (owner.Error != null)
+                {
+                    problems.Add(owner.Error);
+                    continue;
+                }
             }
 
-            var suite = paths.DirectoryAt(group.Key.Suite);
+            var suite = paths.DirectoryAt(scope.Suite);
             if (suite.Error == null)
             {
-                suites[group.Key] = suite.Path;
+                suites[scope] = suite.Path;
             }
             else if (!suite.Missing)
             {

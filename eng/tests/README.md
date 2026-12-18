@@ -13,6 +13,7 @@ mise exec -- uv run --locked pytest eng/tests
 
 | [Acceptance area](../docs/06-acceptance/first-version.md) | Automated evidence |
 | --- | --- |
+| [ENG-005](../docs/06-acceptance/scopes.md) | [test_scope_view](test_eng_cli.py) checks opt-in, unavailable and failed observations, direct suites and enclosing scopes. The [workspace consumer](../../tests/test_acceptance.py) compares actual routes. |
 | ENG-001 | [test_guidance_oracle](test_eng_cli.py) compares fresh [TLC observations](../verification/README.md#guidance-oracle) with direct C# CLI output for six queries under four guidance layouts. |
 | ENG-001 and ENG-002 | [ProtocolTests](Eng.Tests/ProtocolTests.cs) checks the [command matrix](../verification/CheckProtocol.tla) and [local cases](../verification/CheckLocal.tla). It uses an authored skill beside a deployed manifest. Independent use of an ordinary copy is modeled only. |
 | Joint contracts | [Run a 12-case comparison](test_eng_cli.py) and check the [installed reader](test_eng_delivery.py) against [JOINT-001](../../docs/06-acceptance/joint-contracts.md#joint-001). |

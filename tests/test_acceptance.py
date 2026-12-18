@@ -13,7 +13,7 @@ from tests.worktrees import copy_catalog_modules
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_workspace_routes() -> None:
+def test_workspace_routes(eng_assembly: Path) -> None:
     result = subprocess.check_output(
         [sys.executable, "-m", "scripts", "check-acceptance", "--json"], cwd=ROOT
     )
@@ -23,6 +23,24 @@ def test_workspace_routes() -> None:
         for r in routes
     )
     assert len(routes) == len({(r["owner"], r["id"]) for r in routes})
+
+    # PLATFORM-001: compare declared links with the verified CLI result.
+    # A directory or passing pytest case alone cannot establish a suite.
+    report = json.loads(
+        subprocess.check_output(
+            ["dotnet", eng_assembly, "verify", "catalog", "--include-scopes"], cwd=ROOT
+        )
+    )
+    assert report["status"] == "ok" and report["diagnostics"] == []
+    eligible = {row["owner"]["root"]: row["eligibleTests"] for row in report["scopes"]}
+    assert len(eligible) == len(report["scopes"])
+    assert set(eligible) == {route["owner"] for route in routes}
+    for route in routes:
+        if "test" in route:
+            assert any(
+                Path(route["test"]).is_relative_to(suite)
+                for suite in eligible[route["owner"]]
+            ), (route["id"], route["test"], eligible[route["owner"]])
 
 
 def document(docs: Path, key: str) -> None:
@@ -45,6 +63,46 @@ def document(docs: Path, key: str) -> None:
             "via [price](../../quote.py): return the quoted amount.\n"
             "Predicate: compare the returned amount; no shared state.\n"
         )
+
+
+def test_only_scopes_can_lend_suites(git_worktree: Path) -> None:
+    """DEV-001: keep test bytes fixed, change only the declared boundary."""
+    root = git_worktree
+    copy_catalog_modules(root)
+    catalog = root / "repoCatalog.pkl"
+    start = 'amends "verification/catalog/Catalog.pkl"\n'
+    member = '{ primaryProject = "App.csproj" }'
+    catalog.write_text(start + f'components {{ ["Area/App"] {member} }}\n')
+    for path, kind in ((".", "repository"), ("Area/App", "component")):
+        docs = root / path / "docs"
+        document(docs, "LOCAL-001")
+        (docs / "README.md").write_text(
+            f"- {kind}: [LOCAL-001](06-acceptance/rules.md#local-001) — manual: review\n",
+            encoding="utf-8",
+        )
+    suite = root / "Area/tests"
+    suite.mkdir()
+    (suite / "test_case.py").write_text("def test_case(): pass\n")
+    index = root / "Area/App/docs/README.md"
+    index.write_text(
+        index.read_text().replace(
+            "manual: review", "[test_case](../../tests/test_case.py)"
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="LOCAL-001.*test_case.py.*outside"):
+        acceptance.check(root)
+    catalog.write_text(
+        start + f'groups {{ ["Area"] {{ components {{ ["App"] {member} }} }} }}\n'
+    )
+    document(root / "Area/docs", "SHARED-001")
+    (root / "Area/docs/README.md").write_text(
+        "- group: [SHARED-001](06-acceptance/rules.md#shared-001) — manual: review\n",
+        encoding="utf-8",
+    )
+    assert any(
+        r.get("test") == "Area/tests/test_case.py" for r in acceptance.check(root)
+    )
 
 
 def test_joint_contract_routes(git_worktree: Path) -> None:

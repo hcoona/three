@@ -17,6 +17,11 @@ still carry useful findings.
 - app: [ENG-002](06-acceptance/first-version.md#eng-002) — [test_partial_inventory](../tests/test_eng_cli.py)
 - app: [ENG-003](06-acceptance/first-version.md#eng-003) — [test_installed_eng](../tests/test_eng_delivery.py)
 - app: [ENG-004](06-acceptance/first-version.md#eng-004) — [test_revision_and_worktree_selection](../tests/test_eng_delivery.py)
+- app: [ENG-005](06-acceptance/scopes.md#eng-005) — [test_scope_view](../tests/test_eng_cli.py)
+
+For a [verified scope view](04-contracts/scopes.md) use
+`eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
+for the boundary between current operations and planned capabilities.
 
 ## Intent and constraints
 
@@ -96,3 +101,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-002 · Catalog verification](03-requirements/first-version.md#eng-002) | [Test locations](../verification/README.md#test-locations), [candidate evidence](../verification/README.md#candidate-evidence), [inventory](../verification/README.md#checkout-inventory), [discovery](../verification/README.md#declaration-discovery) and [verification verdict](../verification/README.md#ownership-and-verification) | [`ReadInventoryAsync`](../src/Checkout.cs) → [`Ownership.Verify`](../src/Ownership.cs). [`test_partial_inventory`](../tests/test_eng_cli.py) checks an incomplete scan. | [Classify real files](06-acceptance/first-version.md#candidate-evidence), [resolve registrations and report problems](06-acceptance/first-version.md#eng-002) |
 | [ENG-003 · Installed tool](03-requirements/first-version.md#eng-003) | [Package and launcher observations](../verification/README.md#execution-probe) | [Tool package](../src/eng.csproj) → [`Program.Main`](../src/Program.cs). [`test_installed_eng`](../tests/test_eng_delivery.py) compares both installations on the same input. | [Exercise the packaged CLI](06-acceptance/first-version.md#eng-003) at one version |
 | [ENG-004 · Repository execution](03-requirements/first-version.md#eng-004) | [Tool and checkout selection](../verification/README.md#checkout-execution) and [execution probes](../verification/README.md#execution-probe) | [Caller selection](04-contracts/execution.md#repository-checks) → [`Program.RunAsync`](../src/Program.cs). [`test_installed_eng`](../tests/test_eng_delivery.py) reuses one executable across commits and worktrees. | [Check reuse and failure](06-acceptance/first-version.md#eng-004), including how the caller establishes a match |
+| [ENG-005 · Verified scopes](03-requirements/scopes.md#eng-005) | [Scope projection](../verification/README.md#verified-scope-view) | [`Ownership.VerifiedScopes`](../src/Ownership.cs) → [`test_scope_view`](../tests/test_eng_cli.py) compares eligible suites and suppressed results. | [Check direct and shared suites](06-acceptance/scopes.md#eng-005) |

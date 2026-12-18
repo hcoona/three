@@ -2,6 +2,8 @@
 
 ## Current design
 
+- [Engineering authority](engineering-platform.md) assigns responsibilities to the repository, CLI, host and native tools. See the [transition audit](../../verification/engineering-boundaries.md).
+
 - [Repository layout](repository-layout.md) covers registration, component
   identity, nested components and owner-local tests.
 - [Documentation layout](documentation-layout.md) maps documents, executable

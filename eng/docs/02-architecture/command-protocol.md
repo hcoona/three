@@ -29,6 +29,11 @@ commands must apply the [placement check](../06-acceptance/first-version.md#test
 to the declaration. A lookup of an ordinary file beside it needs no
 inventory and keeps its owner.
 
+When verification requests [scope evidence](../04-contracts/scopes.md),
+include the explicit repository suite in directory observations. Project
+the verified result at publication, not as individual owners are read.
+Neither the local query nor the default verification needs this extra input.
+
 ## Mapping to a single result
 
 The [refinement check](../../verification/README.md#command-protocol)

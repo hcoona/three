@@ -352,6 +352,7 @@ def test_review_recalls_imports_on_a_move(git_worktree: Path) -> None:
     expected = [
         "docs/02-architecture/repository-layout.md#msbuild-imports",
         "verification/component-layout.md#shared-properties-and-package-versions",
+        "docs/02-architecture/engineering-platform.md#where-to-add-behavior",
     ]
     for link in expected:
         path, anchor = link.split("#")
@@ -369,6 +370,24 @@ def test_review_recalls_imports_on_a_move(git_worktree: Path) -> None:
         (root / name).touch()
         assert ci.review_scope(root, base)["guidance"] == expected
         (root / name).unlink()
+
+
+def test_reader_changes_trigger_engineering_review(git_worktree: Path) -> None:
+    root = git_worktree
+    path = root / "eng/src/Ownership.cs"
+    path.parent.mkdir(parents=True)
+    path.touch()
+    ci.git(root, "add", ".")
+    base = commit(root, ci.git(root, "write-tree").decode().strip(), b"reader")
+    ci.git(root, "update-ref", "HEAD", base)
+    path.write_text("// A rule changed without a catalog change.\n")
+    review = ci.review_scope(root, base)
+    assert review["automation"] == ["eng/src/Ownership.cs"]
+    assert review["guidance"] == [
+        "docs/02-architecture/engineering-platform.md#where-to-add-behavior"
+    ]
+    path.unlink()
+    assert ci.review_scope(root, base)["automation"] == ["eng/src/Ownership.cs"]
 
 
 def test_route_binds_exact_case_and_model_observation() -> None:

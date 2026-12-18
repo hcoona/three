@@ -217,8 +217,7 @@ internal sealed class Ownership
 
         var project = local.File.Role == FileRole.Project ? catalog.Projects[path].Single() : null;
         var context = new ContextInfo(path.Value, "owned", local.Guidance,
-            new(owner.Kind, owner.Root.Value, Id(owner), owner.Primary,
-                (owner as JointContractScope)?.Participants),
+            Describe(owner),
             project == null ? null : new(project.ProjectPath, project.Primary), tests);
         return new(problems.ToArray(), context);
     }
@@ -226,12 +225,41 @@ internal sealed class Ownership
     private static Diagnostic MissingIdentity(Scope owner, RepoPath primary) =>
         new("missing-identity", $"The primary project of {owner} supplies no Component ID.", primary.Value);
 
-    public Result Verify(Inventory inventory)
+    private OwnerInfo Describe(Scope owner) =>
+        new(owner.Kind, owner.Root.Value, Id(owner), owner.Primary,
+            (owner as JointContractScope)?.Participants);
+
+    // ENG-005: only verified directory observations qualify, never all
+    // the physical ancestors or all the participants of a contract.
+    private ScopeInfo[] VerifiedScopes(Inventory inventory)
+    {
+        ScopeInfo Row(RepoPath root, OwnerInfo owner)
+        {
+            var eligible = root.Ancestors().Where(inventory.Suites.ContainsKey)
+                .Select(path => inventory.Suites[path].Value).ToArray();
+            var direct = inventory.Suites.TryGetValue(root, out var suite) ? suite.Value : null;
+            return new(owner, direct, eligible);
+        }
+
+        return [
+            Row(RepoPath.Root, new("repository", ".", null, null)),
+            .. catalog.Scopes.OrderBy(s => s.Root.Value, StringComparer.Ordinal)
+                .Select(s => Row(s.Root, Describe(s)))
+        ];
+    }
+
+    public Result Verify(Inventory inventory, bool includeScopes = false)
     {
         var problems = new List<Diagnostic>(inventory.Problems);
         foreach (var scope in catalog.Scopes)
         {
             problems.AddRange(conflicts[scope]);
+            if (includeScopes && scope.Root.Ancestors().Any(p =>
+                p.Value.Equals(RepoPath.Root.Suite.Value, StringComparison.OrdinalIgnoreCase)))
+            {
+                problems.Add(new("root-conflict", $"{scope} overlaps the repository suite.", scope.Root.Value));
+            }
+
             if (scope.PrimaryFile is { } primary && declarations[primary] is { Error: null, Name: null })
             {
                 problems.Add(MissingIdentity(scope, primary));
@@ -251,6 +279,7 @@ internal sealed class Ownership
                 boundary is { } root && inventory.Suites.TryGetValue(root, out var suite) ? suite : null));
         }
 
-        return new(problems.Distinct().ToArray());
+        return new(problems.Distinct().ToArray(),
+            Scopes: includeScopes && problems.Count == 0 ? VerifiedScopes(inventory) : null);
     }
 }

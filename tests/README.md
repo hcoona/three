@@ -18,6 +18,11 @@ across suites. The [CI command](../scripts/ci.py) also loads
 
 ## Checking a guarantee
 
+The [workspace route test](test_acceptance.py) compares the declared
+owners and witness paths with [verified scope evidence](../eng/docs/04-contracts/scopes.md)
+from the same checkout. The hook checks declared paths without launching
+the CLI. A successful precheck is not a whole-checkout ownership verdict.
+
 Run `mise exec -- uv run --locked -m scripts check-acceptance --json`.
 The [route tests](test_acceptance.py) cover incomplete mappings, owners,
 naming and model selection. For a merge, inspect `requirements` in the

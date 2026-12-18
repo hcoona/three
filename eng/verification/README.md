@@ -5,6 +5,15 @@ verification and lookups on one stable checkout. [ContextPaths](../specs/Context
 applies ownership to path queries. See the [pytest parameters](../../tests/test_ownership.py)
 for each configuration's expected state count or violation.
 
+## Verified scope view
+
+[ENG-005](../docs/06-acceptance/scopes.md#eng-005) compares
+[48 projections](ScopeViewOracle.tla) against the real CLI. The cases
+vary status, opt-in and three direct suites. For the two [negative
+controls](../tests/test_eng_cli.py), require an initial-state violation of
+`ExactView`. See the [projection design](../docs/05-design/scopes.md)
+and [CLI contract](../docs/04-contracts/scopes.md).
+
 ## Guidance oracle
 
 [ENG-001](../docs/03-requirements/first-version.md#guidance) names

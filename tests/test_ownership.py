@@ -260,6 +260,10 @@ def test_model_inventory() -> None:
     selected = [(scope, config) for scope, _, config, _ in cases]
     # ENG-001 consumes its own fresh TLC rows in test_eng_cli.py, not here.
     selected.append(("eng", "GuidanceOracle"))
+    selected.extend(
+        ("eng", name)
+        for name in ("ScopeViewOracle", "PublishPartial", "TrustDirectory")
+    )
     # JOINT-001 compares the model with both real commands in test_eng_cli.py.
     selected.extend(
         (".", name)

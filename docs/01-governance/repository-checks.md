@@ -118,10 +118,13 @@ content or an unresolved disagreement leaves the review open.
 ## Repository scripts
 
 Run `mise exec -- uv run --locked -m scripts --help` from the root.
-Add a command to the [argparse entry point](../../scripts/__main__.py)
-and put its logic in a typed Python module beside it. Use argument
-lists for subprocesses and return a nonzero status with a useful
-diagnostic on failure. Put test scenarios and fixtures in pytest.
+Maintain the [existing argparse entry point](../../scripts/__main__.py)
+and its typed modules for the [retained operations](../../verification/engineering-boundaries.md#callers-to-inspect).
+The `script-policy` step checks top-level command names, including aliases.
+Do not grow a parallel engineering CLI. First apply the
+[responsibility boundary](../02-architecture/engineering-platform.md#where-to-add-behavior).
+Use argument lists for subprocesses and return a nonzero status with a
+useful diagnostic on failure. Put test scenarios and fixtures in pytest.
 
 Keep one script environment. [mise](../../mise.toml) selects Python 3.15
 and uv. The root [pyproject.toml](../../pyproject.toml) and [uv.lock](../../uv.lock)
@@ -177,8 +180,9 @@ The [index check](../../scripts/adr_index.py) compares the
 registered owner's local ADR index, where present, with the number,
 filename, title and status of each record. It skips the template.
 For [accepted decisions](../03-requirements/development.md#dev-002)
-it also requires a confirmation and checks the current rule and acceptance
-links. It cannot tell whether a check is sufficient or a review occurred.
+it requires a confirmation and checks the current rule and acceptance
+links. A `Test:` claim must point to an automated route. This does not
+prove that a test is sufficient or a review occurred.
 
 The `acceptance` step uses the same typed catalog export to check the
 [documentation layout and delivery links](../02-architecture/documentation-layout.md#acceptance-index).

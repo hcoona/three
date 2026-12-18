@@ -2,6 +2,7 @@
 
 | Task | Start here |
 | --- | --- |
+| Add an engineering capability or change a runner | [Who decides what](02-architecture/engineering-platform.md#where-to-add-behavior), [CLI design](../eng/docs/02-architecture/platform.md) and [audit cases](../verification/engineering-boundaries.md) |
 | Apply an architectural decision | [Active rules and checks](02-architecture/adr/README.md#index) and [how to carry a constraint forward](01-governance/document-governance.md#constraints-for-accepted-decisions) |
 | Add or move a .NET project or change a build default | [MSBuild imports and override boundaries](02-architecture/repository-layout.md#msbuild-imports) |
 | Check a prior decision before asking again | [Decision lookup](01-governance/document-governance.md#before-asking-for-a-decision) and [verification review boundary](02-architecture/adr/0012-review-verification-changes-independently.md) |
@@ -39,4 +40,5 @@
 - repository: [INPUT-004](06-acceptance/original-inputs.md#input-004) — manual: confirm the live revision pair before relying on a review
 - repository: [INPUT-005](06-acceptance/original-inputs.md#input-005) — [test_preserve_selection_and_reject_overwrite](../tests/test_protect_inputs.py)
 - repository: [JOINT-001](06-acceptance/joint-contracts.md#joint-001) — [test_joint_contract_registration](../tests/test_catalog.py)
+- repository: [PLATFORM-001](06-acceptance/engineering-platform.md#platform-001) — [test_script_command_boundary](../tests/test_scripts.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

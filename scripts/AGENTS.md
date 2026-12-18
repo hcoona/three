@@ -1,5 +1,7 @@
 # Repository checks
 
+Before adding behavior, check the
+[CLI boundary](../docs/02-architecture/engineering-platform.md#where-to-add-behavior).
 When changing a selector, compare the inputs before and after the change.
 Run both a passing control and an omission or failure with the same inputs
 otherwise. Test the public command or hook, not just the parser. Keep

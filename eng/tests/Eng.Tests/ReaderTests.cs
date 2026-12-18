@@ -90,6 +90,39 @@ public class ReaderTests
     }
 
     [TestMethod]
+    public async Task OnlyVerifiedScopesMayBePublished()
+    {
+        var ws = new Workspace();
+        var empty = await ws.Run(null, includeScopes: true);
+        Assert.AreEqual("ok", empty.Status);
+        var repository = empty.Scopes!.Single();
+        Assert.AreEqual("repository", repository.Owner.Kind);
+        Assert.IsEmpty(repository.EligibleTests);
+        Assert.IsNull(repository.Tests);
+        Assert.AreEqual(1, ws.Exports);
+        Assert.AreEqual(1, ws.Scans);
+
+        ws.Denied.Add("tests");
+        var blocked = await ws.Run(null, includeScopes: true);
+        Assert.AreEqual("incomplete", blocked.Status);
+        Assert.IsNull(blocked.Scopes);
+        Assert.IsNull((await ws.Run(null)).Scopes);
+        ws.Denied.Clear();
+
+        ws.Catalog.Components["tests/Child"] = new("Child.csproj", [], []);
+        ws.Add("tests/Child/Child.csproj", "<Project />");
+        var invalid = await ws.Run(null, includeScopes: true);
+        Assert.IsNull(invalid.Scopes);
+        Assert.AreEqual("root-conflict", invalid.Diagnostics.Single().Code);
+
+        ws.Catalog.Components.Clear();
+        ws.Listing = new(0, [0xff, 0], "");
+        var partial = await ws.Run(null, includeScopes: true);
+        Assert.IsNull(partial.Scopes);
+        Assert.AreEqual("incomplete", partial.Status);
+    }
+
+    [TestMethod]
     public async Task EmptyCatalogStillRequiresCompleteCoverage()
     {
         var ws = new Workspace();

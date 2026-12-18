@@ -53,6 +53,40 @@ def test_message_file_with_spaces(tmp_path: Path) -> None:
     assert "title" in failed.stderr and "Title" in failed.stderr
 
 
+def test_script_command_boundary(git_worktree: Path) -> None:
+    """PLATFORM-001: a single parser can still host a second authority."""
+    root = git_worktree
+    shutil.copytree(
+        Path(__file__).parents[1] / "scripts",
+        root / "scripts",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    entry = root / policy.ENTRY
+    original = entry.read_text(encoding="utf-8")
+    command = [sys.executable, "-B", "-m", "scripts", "script-policy"]
+    subprocess.run(command, cwd=root, check=True)
+    for extra in (
+        'checks.add_parser("owner-at")',
+        'checks.add_parser("owner-at", aliases=["other-query"])',
+    ):
+        entry.write_text(
+            original.replace(
+                "    args = parser.parse_args()",
+                f"    {extra}\n    args = parser.parse_args()",
+            ),
+            encoding="utf-8",
+        )
+        result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+        assert result.returncode == 1
+        assert (
+            "owner-at" in result.stderr and "engineering-platform.md" in result.stderr
+        )
+        if "aliases" in extra:
+            assert "other-query" in result.stderr
+    entry.write_text(original, encoding="utf-8")
+    subprocess.run(command, cwd=root, check=True)
+
+
 def test_adr_index(tmp_path: Path) -> None:
     index = tmp_path / "README.md"
     record = tmp_path / "0001-sample.md"
@@ -98,7 +132,12 @@ def test_decision_constraints(git_worktree: Path) -> None:
         prefix + " [Apply](../rule.md#items) | "
         "[Test: reject duplicates](../../06-acceptance/items.md#items-001) |\n"
     )
-    for scope in (root, root / "App", root / "Team", root / "Joint"):
+    for scope, role in (
+        (root, "repository"),
+        (root / "App", "component"),
+        (root / "Team", "group"),
+        (root / "Joint", "joint-contract"),
+    ):
         folder = scope / "docs/02-architecture/adr"
         folder.mkdir(parents=True)
         (folder / "0001-sample.md").write_text(body, encoding="utf-8", newline="\r\n")
@@ -107,6 +146,10 @@ def test_decision_constraints(git_worktree: Path) -> None:
         cases = scope / "docs/06-acceptance"
         cases.mkdir()
         (cases / "items.md").write_text("## ITEMS-001\nTry a duplicate.\n")
+        (scope / "docs/README.md").write_text(
+            f"- {role}: [ITEMS-001](06-acceptance/items.md#items-001) — [test_item](../tests/test_item.py)\n",
+            encoding="utf-8",
+        )
 
     def run(problem: str = "") -> None:
         result = subprocess.run(
@@ -134,7 +177,13 @@ def test_decision_constraints(git_worktree: Path) -> None:
     run("current rule")
     index.write_text(row.replace("items-001", "items-002"))
     run("invalid harness")
-    index.write_text(row.replace("Test:", "Review:"))
+    index.write_text(row, encoding="utf-8")
+    (root / "Joint/docs/README.md").write_text(
+        "- joint-contract: [ITEMS-001](06-acceptance/items.md#items-001) — manual: review quotes\n",
+        encoding="utf-8",
+    )
+    run("manual")
+    index.write_text(row.replace("Test:", "Review:"), encoding="utf-8")
     rule = root / "docs/02-architecture/rule.md"
     rule.write_text("## Obsolete\n")
     run("invalid rule")

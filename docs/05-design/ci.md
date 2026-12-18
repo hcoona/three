@@ -20,7 +20,8 @@ Use [checkout](https://github.com/actions/checkout) with full history
 and without persisted credentials. Keep the event's merge commit as
 the candidate. Use [mise](https://github.com/jdx/mise-action) to install
 the locked tools and run the [CI command](../../scripts/ci.py).
-Keep control flow in Python. Pass the following values as data.
+The [transitional driver](../02-architecture/engineering-platform.md#cutover)
+currently controls the run. Pass the following values as data.
 
 | Value | Source | Use |
 | --- | --- | --- |
@@ -153,8 +154,9 @@ For a local change, run `mise exec -- uv run --locked -m scripts review-scope --
 It compares the working tree (including non-ignored additions) with the
 prior commit, showing deletions, criteria and automation changes. For
 C# projects, build inputs and catalog changes, follow the MSBuild
-reminder to check the actual scope of inherited overrides. CI
-records these hints for the exact base and candidate instead. Renames
+reminder to check the actual scope of inherited overrides. Reader and
+automation changes also point to the [authority boundary](../02-architecture/engineering-platform.md#where-to-add-behavior).
+CI records these hints for the exact base and candidate instead. Renames
 expose both paths. This is not a dependency graph, a substitute for the
 full diff or grounds to omit tests. Use the [independent review procedure](../../review-verification/src/review-verification/SKILL.md).
 
