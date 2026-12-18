@@ -1,0 +1,56 @@
+// MEMO-001: observe only public calls, returned values and cache contents.
+using System;
+using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
+using Factory = Memoization.Memoization;
+
+foreach (var scenario in JsonSerializer.Deserialize<int[][]>(Console.In.ReadToEnd()))
+{
+    Observe(scenario, "explicit", (f, cache) => Factory.Create(f, cache));
+    Observe(scenario, "explicit-options", (f, cache) => Factory.Create(f, cache, new MemoryCacheEntryOptions()));
+    Observe(scenario, "default", (f, _) => Factory.Create(f));
+    Observe(scenario, "default-options", (f, _) => Factory.Create(f, new MemoryCacheEntryOptions()));
+}
+
+static void Observe(int[] inputs, string variant,
+    Func<Func<int, int>, IMemoryCache, Func<int, int>> create)
+{
+    using var cache = new MemoryCache(new MemoryCacheOptions());
+    var previous = Factory.DefaultCache;
+    var failure = new InvalidOperationException("injected factory failure");
+    int calls = 0;
+    bool fail = false;
+    try
+    {
+        Factory.DefaultCache = cache;
+        var invoke = create(_ =>
+        {
+            ++calls;
+            return fail ? throw failure : calls;
+        }, cache);
+
+        for (int index = 0; index < inputs.Length; index++)
+        {
+            fail = inputs[index] == 1;
+            int value = 0;
+            int threw = 0;
+            try
+            {
+                value = invoke(42);
+            }
+            catch (InvalidOperationException error) when (ReferenceEquals(error, failure))
+            {
+                threw = 1;
+            }
+
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                variant, inputs, step = index + 1, observation = new[] { threw, value, calls, cache.Count },
+            }));
+        }
+    }
+    finally
+    {
+        Factory.DefaultCache = previous;
+    }
+}
