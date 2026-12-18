@@ -17,10 +17,12 @@ and Git hooks plus CI source conformance use [HK](https://hk.jdx.dev/)
 (`hk.pkl`). Disable CLI pagers (`--no-pager`), and use **English** for all code,
 comments, commit messages, and repository documentation.
 
-Read any directory-local `AGENTS.md` (such as
-[`src/private/app/workflow-delivery/AGENTS.md`](src/private/app/workflow-delivery/AGENTS.md))
-when working in that subtree, and read root or local `AGENTS.local.md` after
-tracked instructions when present (private, gitignored, never committed). Do not
+Read any directory-local `AGENTS.md` when working in that subtree, including
+[Workflow Delivery](src/private/app/workflow-delivery/AGENTS.md). For
+[sheet music recognition (OMR)](src/private/app/sheet-music-omr/AGENTS.md),
+follow the project instructions even when planning or resuming an experiment
+outside the checkout. Read root or local `AGENTS.local.md` after tracked
+instructions when present (private, gitignored, never committed). Do not
 hand-edit generated `.agents/skills/` or `.github/agents/` outputs.
 
 ## Repository Governance

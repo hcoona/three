@@ -6,6 +6,10 @@ into text, and deterministic tools validate, assemble and convert that text to
 MusicXML. The records here define the text representation and the evidence its
 tools must meet.
 
+For experiment design, start with [making vs. checking a draft](docs/recognition-design.md#start-with-two-different-jobs)
+and [choosing a reference for an image](docs/recognition-design.md#choose-the-reference-for-the-image).
+Agents starting or resuming work: follow the [project instructions](AGENTS.md).
+
 **Current state:** experimental; W1 text representation
 ([Issue #1488](https://github.com/hcoona/three/issues/1488)) is accepted and
 closed on `formal-5` (`main` commit `9171f870684a37e0ca5a526387ea69d92e740882`;
@@ -450,6 +454,7 @@ does not yet produce.
 | How are real-data splits, system crops and recognizer baselines evaluated?      | [Evaluation and real-data alignment protocol](docs/evaluation-protocol.md)       |
 | How are synthetic training pairs, Stage S3 gates and W5 detectors evaluated?    | [Synthetic data and system-detection protocol](docs/synthetic-protocol.md)       |
 | How are W6 bulk crop datasets, clean model stacks and per-system runs governed? | [Training, bulk-packaging and page-detector protocol](docs/training-protocol.md) |
+| How do we choose data, references and recognition experiments?                  | [Recognition design](docs/recognition-design.md)                                 |
 | What does a valid reading guarantee about the paper and the editable score?     | [OMR models and checked design findings](docs/models/README.md)                  |
 | How do I route a change or operate formal/baseline runs safely?                 | [Agent handoff](docs/agent-handoff.md)                                           |
 | What work is currently authorized?                                              | Repository [Delivery Wave](../../../../docs/delivery-wave.md)                    |
@@ -473,6 +478,14 @@ against the tool that produced it. The requirements need their own carrier
 because the Delivery Wave authorizes work only for a bounded time and is
 deleted when accepted, and Issues carry progress rather than durable
 obligations.
+
+Project authors and the owner maintain the
+[recognition design](docs/recognition-design.md) for implementers and
+reviewers choosing between data, decoding and review interventions. The
+format defines readings and the protocols define measurements; neither
+explains when a better intermediate count can leave the pianist worse off.
+Keep those cross-cutting trade-offs with the design as the alternatives
+evolve, not in a new acceptance rule or a chronological work log.
 
 The same implementers and reviewers consume the format as the single
 definition of a valid document. Without it the validator, the converters and any

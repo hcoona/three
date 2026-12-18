@@ -2,8 +2,9 @@
 
 ## Authority and purpose
 
-Read this page before changing `src/private/app/sheet-music-omr/` or running its
-measurement, evaluation, synthetic, or training harnesses. The
+Read this page and the [project instructions](../AGENTS.md) before changing
+the project or operating its harnesses, including when planning or resuming
+a run outside the repository. The
 [project portal](../README.md) owns purpose, CLI usage, and top-level record
 routing; [`record-system.md`](../../../../../docs/governance/record-system.md#work-authorization-and-concurrency)
 and [`docs/delivery-wave.md`](../../../../../docs/delivery-wave.md) govern work
@@ -25,6 +26,16 @@ requires its own accepted `Delivery Wave` entry and protocol on `main`.
 
 ## Change routing
 
+For data selection, synthetic examples, training, scoring or a disputed
+reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
+Before planning a recognition comparison or expanding a diagnostic, use the
+[experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
+Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
+[W9 protocol](training-protocol.md#w9-recognition-and-model-evaluation-protocol)
+and, for paired data, the [W9c qualification](synthetic-protocol.md#w9c-paired-score-and-image-qualification)
+and [comparison](training-protocol.md#w9c-matched-data-comparisons) together.
+The historical handoff below does not authorize another run.
+
 Read the union of applicable rows below, and apply
 [shared engineering guidance](../../../../../.github/skills/engineering-guidance/SKILL.md)
 for architecture, abstraction, security/recovery, or test-strategy decisions:
@@ -45,6 +56,24 @@ for architecture, abstraction, security/recovery, or test-strategy decisions:
 | W7 carry-decoupled decoding, second-reader alignment, or `#1986`     | [OMR-REQ-032](requirements.md#omr-req-032-segment-decoding-whole-edition-rebinding-and-lease-recovery), [W7 carry-decoupled `TRAIN_DEV` protocol](training-protocol.md#w7-carry-decoupled-segment-decoding-second-reader-alignment-and-train_dev-protocol), [OMR models](models/README.md); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/review.py`, `src/sheet_music_omr/assembly.py`, `src/sheet_music_omr/training/w7_ledgers.py`, `src/sheet_music_omr/training/w7_runner.py`, `tests/test_w7_route1_and_1986.py`                                     |
 | W8 CUDA flywheel, salvage, implicit tuplets, or `W8-pilot-final`     | [OMR-REQ-033](requirements.md#omr-req-033-w8-cuda-flywheel-silver-gating-grpo-and-single-test-pass), [W8 GPU protocol](training-protocol.md#w8-cuda-flywheel-learning-curve-silver-gating-and-grpo-protocol); `src/sheet_music_omr/edition.py`, `src/sheet_music_omr/training/decoding.py`, `src/sheet_music_omr/training/slice_b_worker.py`, `src/sheet_music_omr/training/w8_ledgers.py`, `src/sheet_music_omr/training/w8_worker.py`, `src/sheet_music_omr/training/w8_runner.py`, `tests/test_w8_flywheel_grpo.py`                                              |
 | Project records or navigation only                                   | [Project portal](../README.md), [record policy](../../../../../docs/governance/record-system.md), [record bindings](../../../../../docs/governance/record-families.yaml), [record-system review](../../../../../.github/skills/record-system-review/SKILL.md)                                                                                                                                                                                                                                                                                                       |
+
+### Check the handoff without the previous conversation
+
+When changing these routes, start at the repository root with this task:
+“Continue OMR data preparation. A scan shows a fingering missing from
+the score file. Which image could that file label?” The plan should
+distinguish the original scan, a new engraving and a crop that lost the
+digit. Check what would change if the work were excluded, and where a
+later owner decision belongs.
+A working link alone cannot catch a plan that pairs the wrong image.
+
+For a local counterexample, use the [bounded model checks](models/README.md#reproduce-the-bounded-checks)
+with `ReadingLaws`: the ordinary configuration checks `BlindPair`; the
+deliberately false [ClippedWitness](models/ClippedWitness.cfg) should fail
+on `StructurallyCertifiedInk`. Neither check reads a score collection or
+establishes that a particular rendering is legible.
+
+### Local checks
 
 Run local package checks from the repository root (always include `--group dev`
 when invoking `sheet_music_omr.harness preflight` or `pilot`, which execute
