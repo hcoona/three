@@ -48,7 +48,8 @@ entry, this record governs:
   `kobimusic/copisteria`, and isolated external `homr` CLI) and candidate
   carry-state system-assembly validation (W5);
 - a separate [shared staff evidence check](#shared-staff-evidence)
-  outside training and recognition evaluation.
+  outside training and recognition evaluation, including the separately
+  bounded [Mutopia snapshot](#mutopia-snapshot).
 
 It does not re-specify the [Text Score 2 format](text-format.md), the W1
 [comparison protocol](comparison-protocol.md), or the W2/W3
@@ -987,28 +988,122 @@ isolation, reconstruction, supervision and visibility checks still apply.
 
 ## Shared staff evidence
 
-For [#2554](https://github.com/hcoona/three/issues/2554), ask whether a
-non-piano part can supply **both sides of a verifiable reading question**.
+Can a non-piano part supply **both sides of a verifiable reading question**?
 For example, keep four eighth notes in order. Join all four, then join
 them in two pairs. Can we establish the middle connection in one image
 and the break in the other without changing the notes?
 
 This is a source and image feasibility check, not W9c intake or a new
-reader. It needs the separate #2554 [Wave entry](../../../../../docs/delivery-wave.md),
+reader. Require the applicable [Wave entry](../../../../../docs/delivery-wave.md),
 the [limited exception](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
-and this independently reviewed protocol on `main` before implementation
-or execution. Keep W9c's Mutopia layout check separate. No outcome here
-qualifies a source for training, changes a mask or counts as recognition
-or transfer evidence.
+and the independently reviewed protocol on `main` before implementing or
+executing the study, including acquisition. The original #2554 local check
+is closed. Only a separate grant for the [Mutopia follow-up](#mutopia-snapshot)
+can permit the two public transfers below. Keep W9c's Mutopia
+layout check separate. No outcome here qualifies a source for training,
+changes a mask or counts as recognition or transfer evidence.
+
+### Mutopia snapshot
+
+The [local-only study](https://github.com/hcoona/three/issues/2554#issuecomment-7852235596)
+had no staged Mutopia material. For [#2558](https://github.com/hcoona/three/issues/2558),
+separate **public transport** from **offline use**. The question is whether
+verified non-piano passages from this edition can support the same staff
+contrasts. This is not permission to install or run LilyPond, fetch other
+sources, change the music criteria or combine results with OpenScore.
+
+**Fixed inputs.** Bind the [official source repository](https://github.com/MutopiaProject/MutopiaProject/blob/f0ea248460277d69abe497f962c492d35886b1d4/README.md#L1-L9)
+to this [commit and root tree](https://api.github.com/repos/MutopiaProject/MutopiaProject/git/commits/f0ea248460277d69abe497f962c492d35886b1d4).
+The pin identifies source bytes, not the author or license of each file.
+Use exactly these two URLs, tree first:
+
+```text
+https://api.github.com/repos/MutopiaProject/MutopiaProject/git/trees/a6fce688234e7bfaf75144536c6727b8bdcfa614?recursive=1
+https://codeload.github.com/MutopiaProject/MutopiaProject/zip/f0ea248460277d69abe497f962c492d35886b1d4
+```
+
+**Acquisition.** In a fresh private area outside Git, use a dedicated
+downloader with no access to private inputs, score processing or exclusion
+data. Send only unauthenticated HTTPS GETs to those exact targets with
+certificate and host verification. No credentials, cookies, proxy settings,
+redirects, automatic retries, repository checkout or execution. Request
+identity encoding. Require a complete, unencoded 200 response, enforce
+a 300-second wall limit per request, and stop on rate limiting. Never use
+a branch tip, substitute mirror, secondary download or link from a file.
+
+Use one persistent, exclusively locked, append-only ledger for this pin,
+outside individual attempts and separate from all settled ledgers. Freeze
+its location, pin, code and client environment before the first request.
+Start at zero only after verifying there is no earlier attempt. On resume
+reconcile the ledger, live workers, files and receipts before doing anything
+else. Fail closed on a missing history, ambiguous balance or competing writer.
+
+| Target | Maximum requests | Reserve and enforce per request |
+| ------ | ---------------: | ------------------------------: |
+| Tree   |                2 |                          16 MiB |
+| ZIP    |                2 |                         496 MiB |
+
+Before **each** request, including retries, durably reserve a request and
+its full byte allowance. Check both the target and the cumulative 1 GiB
+ceiling. Never refund, even on interruption. Bound the response body while
+streaming, including errors and unknown lengths. Stop rather than exceed
+the reservation to establish completeness. Record status, observed bytes,
+SHA-256, time and disposition. Keep failed or unresolved starts, marking
+unavailable observations explicitly.
+Discard partial data from use. Reuse verified bytes without a request.
+Stop on integrity failure or unexpected behavior; retry only a settled
+transient failure within the remaining allowance.
+
+**Verification.** Verify the complete, non-truncated recursive tree before
+requesting the ZIP. Require its root ID and independently rebuild the Git
+tree IDs bottom-up from immediate names, modes and object IDs in Git order.
+Reject duplicate, unsafe or conflicting paths and malformed records.
+Archive container bytes can vary; preserve the original SHA-256 and verify
+content against the pinned tree, not against a fresh hash alone.
+
+In network isolation, inspect the ZIP as data without unpacking a working
+tree. Require one revision-bound root and unique, safe member paths. Reject
+encrypted entries, traversal, collisions and type or size inconsistencies.
+Never follow links, submodules, includes or external references. Reject
+more than 100,000 entries, over 2 GiB total uncompressed size or a source
+larger than 8 MiB. Enforce limits on both declarations and actual reads.
+Inventory the tree's regular `.ly` files, including missing or unsupported
+ones. Match each candidate by exact path, regular-file mode, size and Git
+blob ID of the uncompressed bytes. Record the member SHA-256. Stop on
+missing candidate bytes, an object mismatch or an unverified revision.
+
+**Offline handoff.** Keep mixed-license bytes in quarantine, not in a
+`permissive` manifest. Do not infer a dedication from a composer's dates,
+a site listing or a free download. Check the [edition terms](https://www.mutopiaproject.org/legal.html)
+against literal, self-contained contribution metadata. Accept only
+unambiguous public-domain dedications. Preserve every credit and rights
+field, including conflicting or unreadable values; reject unresolved
+cases. Do not derive music from an unchecked declaration. Before fetching,
+exercise the ledger and verification path on invented inputs. Require
+rejection of an uncharged retry, exhausted balance, incomplete tree,
+wrong blob at the right path, duplicate member, conflicting dedication
+and a passage that needs an include. A verified archive alone must never
+suffice to admit a passage.
+
+Close the network worker before opening exclusion inputs. Bind the verified
+snapshot read-only in a new run and apply [sources and isolation](#sources-and-isolation)
+to Mutopia alone, then [extract and verify](#what-one-example-means) with
+the same controls and failure accounting. Keep grouping within this
+snapshot; record possible earlier exposure and make no cross-source or
+unseen-work claim. Retain the metering history, private evidence and
+sanitized failure receipts. Verify worker termination and clean only owned
+scratch. Report requests, charged and observed bytes, exclusions and the
+separate source and image outcomes in #2558. Never infer a result from
+a missing source or an unverified pair.
 
 ### Sources and isolation
 
-- Use only the staged [OpenScore Lieder v3.0.0](comparison-protocol.md#openscore-lieder-sample)
-  archive and identifiable, already local public-domain
-  [Mutopia sources](https://github.com/MutopiaProject/MutopiaProject/blob/f0ea248460277d69abe497f962c492d35886b1d4/README.md#L1-L9).
-  For Lieder inspect the score **before** piano extraction, including the
-  sung part. For Mutopia require the exact edition, source revision and
-  explicit public-domain evidence for the contribution, not just the work.
+- Use only locally staged inputs named by the applicable grant. In #2554
+  the [OpenScore Lieder v3.0.0](comparison-protocol.md#openscore-lieder-sample)
+  input was the score **before** piano extraction, including the sung
+  part. This is not an input to #2558. For Mutopia require the exact edition,
+  source revision and explicit public-domain evidence for the contribution,
+  not just the work.
   A PDF or MIDI file alone cannot label a passage. Report missing sources
   as unavailable; never fetch substitutes or pool a one-source result
   into a two-source claim.
@@ -1017,7 +1112,7 @@ or transfer evidence.
   digests, exclusion bindings, sampling and grouping rules, extraction
   rules, rendering settings, controls and stop conditions. At intake bind
   each item, its identity, hashes, rights evidence and rejection or use.
-  Reconcile Lieder with the [archive pin](../src/sheet_music_omr/harness/downloads.py)
+  The original Lieder check required the [archive pin](../src/sheet_music_omr/harness/downloads.py)
   and original download evidence. Reject duplicate or unsafe entries.
   Keep original bytes read-only. Mark each source and derivative
   `rights_variant=permissive` only after verifying its rights. Store
@@ -1047,12 +1142,13 @@ or transfer evidence.
   limit each rendering to one page. On timeout kill the process tree;
   verify termination before removing owned scratch. Log actual
   versions, font and rasterizer digests, settings, times and dispositions.
-  No GPU, model, installation, acquisition or external score transfer.
+  No GPU, model, installation, acquisition or external transfer during
+  any offline phase.
 
 ### What one example means
 
-1. **Group the works.** Inventory both sources separately. Group
-   matching works across collections before selecting; keep duplicates,
+1. **Group the works.** Inventory each authorized source separately.
+   Group matching works across all inputs to the study; keep duplicates,
    alternate editions, arrangements and transpositions together. Use
    identities and note/interval and duration comparisons; record suspected
    overlaps, prior use and unknown exposure. Keep existing partitions
@@ -1140,4 +1236,5 @@ or a contrast has no verified pairs, identify the missing evidence before
 proposing a larger study. Otherwise compare the additional musical contexts
 against the cost of checking them. Keep detailed receipts and pictures
 local. Publish only independently reviewed, [privacy-checked](requirements.md#omr-req-015-privacy-and-fixture-provenance)
-aggregates in #2554. A learning comparison requires a separate decision.
+aggregates in the applicable work carrier. A learning comparison requires
+a separate decision.
