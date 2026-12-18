@@ -63,7 +63,7 @@ def main() -> int:
             case "test-python":
                 verdict = ci.Verdict()
                 with TemporaryDirectory() as work:
-                    ci.pytest_suites(root, Path(work), verdict)
+                    ci.check_python(root, Path(work), verdict)
                 return verdict.finish()
             case "test-node":
                 verdict = ci.Verdict()

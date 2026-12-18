@@ -76,7 +76,9 @@ For each result identify the check, exact candidate revision, effective
 inputs, attempt and run or artifact reference. Include the source commit
 for a message check. Record the
 [actual executable and checkout](../../eng/docs/04-contracts/execution.md#building-on-demand)
-for `eng`.
+for `eng`. Within one job, the shared repository and model workers
+must use one selected verification executable. Two processes completing
+their checks against different builds do not meet this obligation.
 
 [Reassess each result](../06-acceptance/ci.md#ci-002) against the current
 request. A different candidate requires fresh CI results even if a

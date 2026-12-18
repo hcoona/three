@@ -431,6 +431,81 @@ def check_inputs(
         verdict.gaps.add(f"{name} {path.relative_to(root).as_posix()}")
 
 
+# ENG-004: bootstrap the direct CLI once per job, before the workers
+# have different report settings. Never use the catalog to find its reader.
+ENG_ENTRY = Path("eng/app/eng.dll")
+
+
+def worker_environment() -> dict[str, str]:
+    env = {**os.environ, "PYTEST_ADDOPTS": ""}
+    for name in ("CI_TLC_REPORT", "CI_ENG_LOG", "CI_PYTEST_REPORT"):
+        env.pop(name, None)
+    return env
+
+
+def build_eng(root: Path, work: Path) -> Path:
+    entry = work / ENG_ENTRY
+    directory = entry.parent.parent
+    directory.mkdir()
+    subprocess.run(
+        [
+            "dotnet",
+            "build",
+            "eng/src/eng.csproj",
+            "-c",
+            "Release",
+            "-p:RestoreLockedMode=true",
+            "--artifacts-path",
+            directory,
+            "--output",
+            entry.parent,
+        ],
+        cwd=root,
+        env=worker_environment(),
+        check=True,
+    )
+    if not entry.is_file():
+        raise FileNotFoundError(entry)
+    return entry
+
+
+def worker_eng(log: Path) -> Path:
+    """Observe the prepared tool before use. No selection means no launch."""
+    expected = (log.parent / "eng.ready").read_text(encoding="utf-8")
+    entry = log.parent / ENG_ENTRY
+    observed = build_info(entry)
+    with log.open("x", encoding="utf-8") as stream:
+        print(observed, file=stream)
+    if observed != expected:
+        raise ValueError("Selected CLI path or payload changed before use.")
+    return entry
+
+
+def check_python(root: Path, work: Path, verdict: Verdict) -> None:
+    selected = None
+    with verdict.checking("eng build"):
+        entry = build_eng(root, work)
+        verdict.exit("eng build", 0)
+        record = build_info(entry)
+        verdict.inputs["eng build"] = eng_payload(record)
+        print(record, flush=True)
+        with (work / "eng.ready").open("x", encoding="utf-8") as stream:
+            stream.write(record)
+        selected = record
+
+    # A failed build must not suppress tests that don't need the CLI.
+    with verdict.checking("pytest selection"):
+        pytest_suites(root, work, verdict)
+    for suite in ("repository", "models"):
+        with verdict.checking(f"eng build {suite}"):
+            log = work / f"eng-{suite}.log"
+            observed = log.read_text(encoding="utf-8").removesuffix("\n")
+            print(observed, flush=True)
+            verdict.inputs[f"eng build {suite}"] = eng_payload(observed)
+            if observed != selected:
+                raise ValueError("Worker did not use the selected CLI build.")
+
+
 def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
     configs = sources(root, ":(glob)**/verification/*.cfg")
     plan = pytest_plan(root)
@@ -484,8 +559,7 @@ def pytest_project(
     roots: set[Path],
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
-    env = {**os.environ, "PYTEST_ADDOPTS": ""}
-    env.pop("CI_TLC_REPORT", None)
+    env = worker_environment()
     suites = [("repository", "not tlc"), ("models", "tlc")]
     if label:
         if not (root / "uv.lock").is_file():
@@ -497,7 +571,6 @@ def pytest_project(
         suites = [(f"python {label}", "")]
     else:
         command = [sys.executable]
-        env.pop("CI_ENG_LOG", None)
     command.extend(["-m", "pytest", "-p", "tests.ci_pytest", "-q"])
     selection = work / "selection.json"
     check = f"pytest selection {label}".rstrip()
@@ -934,14 +1007,7 @@ def check(
             changes = review_scope(root, base, candidate)
             verdict.inputs.update(changes)
             print("Inputs for independent review:", json.dumps(changes), flush=True)
-        with verdict.checking("pytest selection"):
-            pytest_suites(root, work, verdict)
-        for suite in ("repository", "models"):
-            with verdict.checking(f"eng build {suite}"):
-                build = (work / f"eng-{suite}.log").read_text(encoding="utf-8").strip()
-                print(build, flush=True)
-                # Keep relative file identities, not a deleted scratch path.
-                verdict.inputs[f"eng build {suite}"] = eng_payload(build)
+        check_python(root, work, verdict)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):

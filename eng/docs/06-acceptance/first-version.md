@@ -426,6 +426,8 @@ independently. Keep the package version constant.
 | Supply different uncommitted rule edits in two worktrees at the same commit | Each run follows its own rules. Switching back can reuse an existing matching build. |
 | Fail a requested build, remove its output or prevent launch | Report the failing step without falling back to A on the search path. |
 | Validate a candidate merge with a matching tool available | Record the actual merge revision and executable. Use the merge's files even if the executable came from another revision. Repeat with a changed rule and require the new behavior. |
+| Make the CLI build depend on a worker's trace settings | The shared workers must exercise one build prepared without either worker's settings. A model test of a different executable cannot establish agreement. |
+| Replace a dependency between workers, or drop the selected output | Reject use of the changed or missing build without a second build. Keep findings from other checks. See the [job handoff](../../verification/README.md#one-job-build). |
 | Run a relative context query from a subdirectory containing spaces | Preserve the caller's working directory and arguments. Any build outputs stay outside the checkout. |
 
 Compare these outcomes with the [selection model](../../verification/README.md#checkout-execution).

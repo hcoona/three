@@ -306,6 +306,120 @@ def test_coverage(
     assert verdict.finish() == int(bool(failures or gaps))
 
 
+def test_one_eng_build_serves_both_workers(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ENG-004 / CI-002: one attempt, two real pytest processes."""
+    root = git_worktree
+    copy_working_files(
+        ROOT,
+        root,
+        "scripts",
+        "tests/__init__.py",
+        "tests/worktrees.py",
+        "tests/ci_pytest.py",
+        "global.json",
+        "eng/src",
+    )
+    project = root / "eng/src/eng.csproj"
+    project.write_text(
+        project.read_text().replace(
+            "</Project>",
+            """    <Target Name="RecordBuild" AfterTargets="Build">
+        <WriteLinesToFile File="attempts.txt" Lines="$(TargetPath)" Overwrite="false" />
+        <Error Condition="Exists('stop')" Text="Stopped after producing the CLI." />
+        <Error Condition="'$(CI_TLC_REPORT)$(CI_ENG_LOG)$(CI_PYTEST_REPORT)' != ''"
+               Text="Worker-specific build environment." />
+    </Target>
+</Project>""",
+        )
+    )
+    (root / "pytest.ini").write_text(
+        "[pytest]\naddopts = -p tests.worktrees\nmarkers = tlc\n"
+    )
+    (root / "test_probe.py").write_text(
+        """import subprocess
+from pathlib import Path
+
+import pytest
+
+
+def use(name, entry):
+    assert b"eng verify catalog" in subprocess.check_output(["dotnet", entry, "--help"])
+    Path(name).write_text(str(entry))
+
+
+def test_repository(eng_assembly):
+    use("first", eng_assembly)
+    if Path("change").exists():
+        # Whitespace leaves the file valid but changes the selected payload.
+        deps = eng_assembly.with_suffix(".deps.json")
+        deps.write_bytes(deps.read_bytes() + b" ")
+
+
+@pytest.mark.tlc
+def test_model(eng_assembly):
+    use("second", eng_assembly)
+
+
+def test_independent():
+    Path("independent").touch()
+"""
+    )
+    stale = tmp_path / "other-job"
+    for name in ("CI_TLC_REPORT", "CI_ENG_LOG", "CI_PYTEST_REPORT"):
+        monkeypatch.setenv(name, str(stale))
+
+    def run(code: int, reason: str = "") -> list[str]:
+        result = subprocess.run(
+            [sys.executable, "-m", "scripts", "test-python"],
+            cwd=root,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        assert result.returncode == code, result.stdout
+        assert reason in result.stdout, result.stdout
+        assert not stale.exists()
+        assert (root / "independent").is_file()
+        (root / "independent").unlink()
+        return project.with_name("attempts.txt").read_text().splitlines()
+
+    first, second = root / "first", root / "second"
+    attempts = run(0)
+    assert attempts == [first.read_text()] == [second.read_text()]
+    first.unlink()
+    second.unlink()
+    (root / "change").touch()
+    assert len(run(1, "Selected CLI path or payload changed before use.")) == 2
+    assert first.is_file() and not second.exists()
+    (root / "change").unlink()
+    first.unlink()
+
+    # A successful write followed by a failed build is not a selection.
+    project.with_name("stop").touch()
+    attempts = run(1, "Stopped after producing the CLI.")
+    assert len(set(attempts)) == len(attempts) == 3
+    assert not first.exists() and not second.exists()
+
+
+def test_worker_rejects_unavailable_or_relocated_cli(tmp_path: Path) -> None:
+    entry = tmp_path / ci.ENG_ENTRY
+    entry.parent.mkdir(parents=True)
+    entry.write_bytes(b"tool")
+    log = tmp_path / "worker.log"
+    with pytest.raises(FileNotFoundError):
+        ci.worker_eng(log)
+    ready = tmp_path / "eng.ready"
+    ready.write_text(ci.build_info(entry).replace(str(entry), "another/eng.dll"))
+    with pytest.raises(ValueError, match="path or payload"):
+        ci.worker_eng(log)
+    ready.write_text(ci.build_info(entry))
+    entry.unlink()
+    with pytest.raises(FileNotFoundError):
+        ci.worker_eng(tmp_path / "other.log")
+
+
 def test_eng_payload_survives_cleanup(tmp_path: Path) -> None:
     assembly = tmp_path / "eng.dll"
     assembly.write_bytes(b"reader")

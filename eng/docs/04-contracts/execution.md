@@ -61,6 +61,14 @@ The context argument stays relative to the caller.
 
 In CI, validate the exact candidate, including a merge revision when
 applicable. Use a known matching artifact or build once for the job.
+For the direct verification CLI, the repository and model workers are
+two consumers in one job, not two build jobs. Establish one selection
+outside their runner-specific environments. Before using it, each
+worker must match the entry path and the complete recorded payload.
+A failed or missing selection cannot be repaired by rebuilding in a
+worker. Continue independent checks. Deliberately different test packages
+and builds of the native test project do not provide this selection.
+
 Record the revision under test, launch path and digests of the tool
 files used, including the entry assembly, runtime configuration and
 dependencies. [Two installations](../../verification/README.md#execution-probe)

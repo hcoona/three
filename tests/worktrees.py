@@ -11,33 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(scope="session")
-def eng_assembly(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Build once for this pytest worker, never trust another installation."""
-    directory = tmp_path_factory.mktemp("direct build")
-    output = directory / "app"
-    subprocess.run(
-        [
-            "dotnet",
-            "build",
-            "eng/src/eng.csproj",
-            "-c",
-            "Release",
-            "-p:RestoreLockedMode=true",
-            "--artifacts-path",
-            directory,
-            "--output",
-            output,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    entry = output / "eng.dll"
-    if log := os.environ.get("CI_ENG_LOG"):
-        from scripts.ci import build_info
+def eng_assembly(
+    pytestconfig: pytest.Config, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    """Use the job's selection, or build once for a standalone pytest session."""
+    from scripts import ci
 
-        with Path(log).open("x", encoding="utf-8") as stream:
-            print(build_info(entry), file=stream)
-    return entry
+    if pytestconfig.pluginmanager.hasplugin("tests.ci_pytest"):
+        return ci.worker_eng(Path(os.environ["CI_ENG_LOG"]))
+    return ci.build_eng(ROOT, tmp_path_factory.mktemp("direct build"))
 
 
 @pytest.fixture

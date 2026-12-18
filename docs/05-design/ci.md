@@ -137,11 +137,22 @@ another test in that module passed. A manual route has no automatic
 verdict. Follow the linked outcomes and process exits; selection alone is
 not success. Scope, attribution, model fit and refinement still need review.
 
-For the two shared pytest workers, `inputs` includes the relative file
-digests of the matching CLI builds as `eng build repository` and
-`eng build models`. Compare with the invocation in the log. A missing
-assembly digest leaves a gap. These are output identities, not an
-automatic match for another checkout or a new attempt.
+The [job handoff](../../eng/verification/README.md#one-job-build)
+is the same in `test-python` and `ci`. `check_python` prepares one locked
+direct build in fresh private storage before either worker starts. Strip
+pytest report destinations from its environment. Build without evaluating
+the catalog. Publish the launch path and relative payload digests only
+after success. A partial output is not a selection.
+
+The [session fixture](../../tests/worktrees.py) in each shared worker
+matches its observation against that selection before returning the path.
+A missing or changed build blocks use, not unrelated tests. The driver
+also compares both records with its original in-memory selection. In
+`inputs`, compare `eng build`, `eng build repository` and `eng build models`.
+All three need the same file digests. Check the launch path in the log.
+A missing assembly digest leaves a gap. The two observations need not
+arrive together. They are not an automatic match for another checkout
+or a new attempt.
 
 The workflow requests one JSON file and uploads it even after a failed
 verdict, under a name containing the run ID and attempt (14 days).

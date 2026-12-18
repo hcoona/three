@@ -38,9 +38,11 @@ These are transition obligations, not a template for the public CLI.
 Trace [hk](../hk.pkl), the [agent task](../mise.toml) and the
 [workflow](../.github/workflows/ci.yml) through their actual callees.
 In particular, test the configuration a native tool consumes, not only
-its presence in Git. The current `eng` build is selected in a
-[shared pytest fixture](../tests/worktrees.py); its log is not a reusable
-installation. A quick check can pass while a full check cannot start.
+its presence in Git. For example, vary a build rule with the model
+worker's environment. If a [session fixture](../tests/worktrees.py)
+builds separately per worker, a passing model comparison can describe
+the wrong executable. Check the [single selection and both observations](../docs/05-design/ci.md#case-evidence).
+A quick check can pass while a full check cannot start.
 Do not make original-input protection depend on a successful catalog read.
 
 ## Review at a change boundary

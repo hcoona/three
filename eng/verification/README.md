@@ -328,6 +328,25 @@ The cases assume path, role and guidance observations. They check
 outcomes before serialization. Test JSON, diagnostic details, stream
 separation and actual exit codes with the [CLI cases](../docs/06-acceptance/first-version.md#command-results).
 
+## One job build
+
+[CheckJobTool](CheckJobTool.tla) applies [ENG-004](../docs/06-acceptance/first-version.md#eng-004)
+to the shared workers of a single attempt. `Prepare` fixes the build
+outcome. Each `Observe` tests one worker's path and payload against that
+selection using `SelectBuild` and `MayAnswer`. Only a ready build with
+both observations matching can authorize both consumers. A missing worker
+has no authorization. Check the failure cases even when the build left
+files behind. The two observations may arrive in either order. The 78 states cover
+three build outcomes, each with a pre-build state and 25 pairs of
+pending, matching, changed, relocated or missing observations.
+
+[Rebuilding](RebuildForWorker.cfg) violates `OneBuild`. [Accepting the
+same path after a payload change](TrustJobPath.cfg) violates
+`ExactHandoff`. These are bounded safety checks. The model assumes
+a stable checkout and trusted private storage during each use; it does
+not prove process completion, arbitrary build determinism or matching
+of a preinstalled executable. See the [CI handoff tests](../../tests/test_ci.py).
+
 ## Checkout execution
 
 [CheckoutExecution](../specs/CheckoutExecution.tla) separates the
