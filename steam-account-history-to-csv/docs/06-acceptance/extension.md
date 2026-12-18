@@ -7,21 +7,23 @@ standalone clone. No account or extension store is needed.
 
 Refines [CSV-001](../03-requirements/extension.md#csv-001) via [insertExportButton](../../src/entrypoints/account-history.content.ts): the element ID guards repeat installation; each click on the sole button triggers one local download.
 
-TLA+: [Install](../../specs/ExportButton.tla) → [OneControl](../../verification/ExportButton.cfg)
+TLA+: [Install](../../specs/ExportButton.tla) → [OneControl](../../verification/ActivationOracle.cfg)
 
 Start without a control. Interleave up to two activations and two clicks
 on a stable page. Further activations leave the visible control unchanged.
 Clicks count local downloads, not browser confirmation or writes to disk.
-The [DOM case](../../tests/export.test.mjs) checks two activations before
-a click; the model also allows a click between activations.
+The [activation observer](../../verification/ActivationOracle.tla) retains
+all ten prefixes, including the empty prefix. The [contract](../04-contracts/activation.md)
+binds those observations to a fresh page for each of the three orderings.
+A listener that works only once must fail on the second click.
 
 The [finite tests](../../tests/test_model.py) require 7 distinct states and
 the [negative control](../../verification/DuplicateControl.cfg) must violate
 `OneControl`. Completion assumes weak fairness of the finite steps;
 it is not a timing guarantee about the environment.
 
-The [DOM test](../../tests/export.test.mjs) invokes the installed content
-script definition on synthetic markup twice. Expect one button, no early
+The [DOM test](../../tests/export.test.mjs) runs the actual content script
+on synthetic markup. Expect one button, no early
 download, then one UTF-8 CSV with the correct two-level headings, escaped
 quotes and non-ASCII text. This is not a browser installation test.
 
