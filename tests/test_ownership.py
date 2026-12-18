@@ -1,6 +1,7 @@
 """Run TLC on each finite model and on each intentionally faulty variant."""
 
 from pathlib import Path
+from subprocess import CompletedProcess
 
 import pytest
 
@@ -232,23 +233,26 @@ def test_combined_model_uses_participant_specs(tmp_path: Path) -> None:
     (owner / "verification/Checkout.cfg").write_text(
         "INIT Init\nNEXT Next\nINVARIANT Confirmed\n"
     )
-    missing = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=(orders,))
+
+    def explore(case: str, *members: Path) -> CompletedProcess[str]:
+        work = tmp_path / case
+        work.mkdir()
+        return run_tlc(owner, work, "Checkout", "Checkout", participants=members)
+
+    missing = explore("missing", orders)
     assert missing.returncode != 0
     assert "Cannot find source file for module Billing" in missing.stdout
 
-    members = (orders, billing)
-    run = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
-    expect_states(run, 2)
+    expect_states(explore("normal", orders, billing), 2)
     charge.write_text("---- MODULE Billing ----\nCharged(s) == FALSE\n====\n")
-    adverse = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
-    expect_invariant(adverse, "Confirmed")
+    expect_invariant(explore("adverse", orders, billing), "Confirmed")
 
     # The first directory in the search path could otherwise hide the fault.
     (orders / "specs/Billing.tla").write_text(
         "---- MODULE Billing ----\nCharged(s) == TRUE\n====\n"
     )
     with pytest.raises(ValueError, match="Ambiguous TLC module Billing.tla"):
-        run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
+        explore("ambiguous", orders, billing)
 
 
 def test_model_inventory() -> None:
