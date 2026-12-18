@@ -96,7 +96,11 @@ def test_export_ignores_unrelated_project_settings(checkout: Path) -> None:
     (checkout / "PklProject").write_text("invalid project syntax\n", encoding="utf-8")
     result = export_catalog(checkout)
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"components": {}, "groups": {}}
+    assert json.loads(result.stdout) == {
+        "components": {},
+        "groups": {},
+        "jointContracts": {},
+    }
 
 
 @pytest.mark.parametrize(
@@ -118,12 +122,57 @@ def test_export_is_limited_to_checkout_modules(checkout: Path, expression: str) 
     assert "Refusing" in result.stderr, result.stderr
 
 
+def test_joint_contract_registration(checkout: Path) -> None:
+    """JOINT-001: a participant reference is never a member declaration."""
+    catalog = checkout / "repoCatalog.pkl"
+    base = catalog.read_text()
+    participants = 'participants { "Orders"; "Billing" }'
+    cases = [
+        'groups { ["Empty"] {} }',
+        'groups { ["Empty"] { projects { "tests/Only.csproj" } } }',
+    ]
+    for body in (
+        "",
+        'participants { "Orders" }',
+        'participants { "Orders"; "Orders" }',
+        'participants { "Orders"; " " }',
+        participants + "; components {}",
+        participants + '; components { ["Member"] { primaryProject = "App.csproj" } }',
+        participants + '; primaryProject = "Agent.csproj"',
+        participants + '; projects { "src/Product.csproj" }',
+        participants + '; projects { "tests/../Product.csproj" }',
+        participants + '; projects { "tests/Suite.csproj"; "tests/Suite.csproj" }',
+        participants + '; contracts { ["lib"] = "public" }',
+    ):
+        cases.append('jointContracts { ["Paid"] { ' + body + " } }")
+    for declaration in cases:
+        catalog.write_text(base + declaration + "\n")
+        assert export_catalog(checkout).returncode != 0, declaration
+
+    catalog.write_text(
+        base + 'components { ["Orders"] { primaryProject = "Orders.csproj" }\n'
+        '  ["Billing"] { primaryProject = "Billing.csproj" } }\n'
+        'jointContracts { ["Paid"] { ' + participants + " } }\n"
+    )
+    result = export_catalog(checkout)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["jointContracts"] == {
+        "Paid": {"participants": ["Orders", "Billing"], "projects": []}
+    }
+
+
 def test_component_and_group_registrations() -> None:
     result = render(CATALOG / "example.pkl")
     assert result.returncode == 0, result.stderr
     catalog = json.loads(result.stdout)
     assert set(catalog["components"]) == {"eng"}
     assert set(catalog["groups"]) == {"Checkout"}
+    assert catalog["jointContracts"] == {
+        "OrderAudit": {
+            "participants": ["eng", "Orders"],
+            "projects": ["tests/Audit/Audit.csproj"],
+        }
+    }
     checkout = catalog["groups"]["Checkout"]
     assert set(checkout["components"]) == {"Orders", "Client", "Parser", "Worker"}
     orders = checkout["components"]["Orders"]
@@ -163,7 +212,11 @@ def render_declaration(
 def test_empty_catalog_is_a_complete_result(tmp_path: Path) -> None:
     result = render_declaration(tmp_path, "")
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout) == {"components": {}, "groups": {}}
+    assert json.loads(result.stdout) == {
+        "components": {},
+        "groups": {},
+        "jointContracts": {},
+    }
 
 
 def test_reading_one_component_can_miss_an_invalid_sibling(tmp_path: Path) -> None:
@@ -229,6 +282,12 @@ def test_additional_path_does_not_classify_a_suite(tmp_path: Path, path: str) ->
     ],
 )
 def test_invalid_project_registration(tmp_path: Path, declaration: str) -> None:
+    # Keep project errors independent of the nonempty membership rule.
+    if declaration.startswith("groups"):
+        declaration = declaration.replace(
+            "projects {",
+            'components { ["Client"] { primaryProject = "Client.csproj" } }; projects {',
+        )
     result = render_declaration(tmp_path, declaration)
     assert result.returncode != 0
     assert "type constraint" in result.stderr.lower(), result.stderr

@@ -2,7 +2,8 @@
 
 ## Component paths
 
-Use a directory per component or group. Keep a group's members together.
+Use a directory per component, group or joint contract. Keep a group's
+members together; a joint contract has no members.
 [repoCatalog.pkl](../../repoCatalog.pkl) records ownership. Directory names
 locate files. The primary project supplies the [Component ID](../01-governance/component-classification.md#component-identity).
 
@@ -45,12 +46,17 @@ test projects. Update the registration when a file moves or changes owner.
 
 1. Key standalone components under `components` and groups under `groups`
    by repository-relative directory. A group's key is its Group Path.
-   List its members in the group's `components` map, keyed by directory
-   relative to the group.
+   List at least one direct member in the group's `components` map,
+   keyed by directory relative to the group. Use `jointContracts`
+   for [joint-only scopes](../03-requirements/joint-contracts.md#joint-001),
+   keyed by repository-relative path. Their `participants` reference
+   two or more distinct, canonical Component IDs, not paths or projects.
+   No other owner may start inside a joint contract.
 2. Set each component's `primaryProject` to the declaration that supplies
-   its ID. Put the rest in `additionalProjects`. A group has no primary
-   project. Use its `projects` list only for the group's own projects
-   under `tests/`. Each Project Path is relative to its owner's root.
+   its ID. Put the rest in `additionalProjects`. Groups and joint
+   contracts have no primary project. Use their `projects` lists only
+   for verification projects under their own `tests/`. Each Project
+   Path is relative to its owner's root.
    Omit empty lists.
 3. Record [support commitments](../01-governance/component-classification.md#delivery-contract)
    on the component in `contracts` where applicable. When a helper becomes
@@ -63,7 +69,8 @@ test projects. Update the registration when a file moves or changes owner.
 In the [worked catalog](../../verification/catalog/example.pkl),
 `Orders` selects `src/Orders.csproj` as its primary project. It lists the rules
 library, both test projects and their shared utilities together.
-`Checkout` registers the end-to-end project directly. Keep the primary
+`Checkout` registers the end-to-end project directly. `OrderAudit` references
+`eng` and `Orders` but owns only its verification project. Keep the primary
 project outside `tests/` and [test suites](../01-governance/component-classification.md#tests)
 inside the owner's `tests/`.
 
@@ -185,6 +192,7 @@ when moving or removing components.
 
 ## Sources
 
+- [ADR-0013](adr/0013-separate-joint-contracts-from-groups.md) separates membership from joint contracts.
 - [ADR-0005](adr/0005-keep-tests-with-their-owner.md) places tests with
   the scope promising the behavior.
 - [ADR-0009](adr/0009-distinguish-groups-components-and-projects.md) defines

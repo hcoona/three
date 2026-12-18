@@ -25,7 +25,7 @@ Refines [DEV-002](../03-requirements/development.md#dev-002) via [check](../../s
 Predicate: compare current records, index entries and local link targets in one checkout. No ordering of these files changes the answer.
 
 1. Keep the title and status but remove the confirmation or the route.
-   Reject each omission, including in a component or group. Leave a
+   Reject each omission, including in a component, group or joint contract. Leave a
    proposal unbound and do not advertise it as accepted.
 2. Remove the target heading while leaving the document in place. The
    check must name the broken reference. Restore it to pass.

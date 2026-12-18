@@ -405,6 +405,30 @@ def test_installed_eng(
     }
     assert not git(root, "status", "--porcelain")
 
+    # JOINT-001: use the installed reader, not a freshly built replacement.
+    (root / "Shared").mkdir()
+    (root / "Shared/contract.md").touch()
+    joint = (
+        original
+        + 'jointContracts { ["Shared"] { participants { "eng"; "order-tools" } } }\n'
+    )
+    catalog.write_text(joint)
+    assert run(first, *verify) == baseline[verify]
+    lookup = ("context", "../../../Shared/contract.md")
+    assert run(first, *lookup)["context"]["owner"] == {
+        "kind": "joint-contract",
+        "root": "Shared",
+        "participants": ["eng", "order-tools"],
+    }
+    catalog.write_text(joint.replace('"order-tools"', '"Order.Tools"'))
+    for args in (verify, lookup):
+        failed = run(first, *args, status="failed")
+        assert failed["diagnostics"][0]["code"] == "invalid-participant"
+    assert run(first, *query)["context"] == expected
+    catalog.write_text(original)
+    (root / "Shared/contract.md").unlink()
+    (root / "Shared").rmdir()
+
     malformed = orders / "Malformed.csproj"
     malformed.write_text("<Project><NotAProject /></Project>")
     for args in (("context", "../../Malformed.csproj"), verify):

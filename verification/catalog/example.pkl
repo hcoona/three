@@ -7,6 +7,13 @@ components {
     }
 }
 
+jointContracts {
+    ["OrderAudit"] {
+        participants { "eng"; "Orders" }
+        projects { "tests/Audit/Audit.csproj" }
+    }
+}
+
 groups {
     ["Checkout"] {
         components {

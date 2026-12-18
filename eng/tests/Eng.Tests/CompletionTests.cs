@@ -6,7 +6,7 @@ namespace Eng.Tests;
 [TestClass]
 public class CompletionTests
 {
-    private const string Empty = """{"components":{},"groups":{}}""";
+    private const string Empty = """{"components":{},"groups":{},"jointContracts":{}}""";
 
     private sealed class DelayedStream(string suffix) : MemoryStream
     {

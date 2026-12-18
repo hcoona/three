@@ -87,7 +87,8 @@ def test_decision_constraints(git_worktree: Path) -> None:
     (root / "repoCatalog.pkl").write_text(
         'amends "verification/catalog/Catalog.pkl"\n'
         'components { ["App"] { primaryProject = "App.csproj" } }\n'
-        'groups { ["Joint"] {} }\n'
+        'groups { ["Team"] { components { ["Lib"] { primaryProject = "Lib.csproj" } } } }\n'
+        'jointContracts { ["Joint"] { participants { "App"; "Lib" } } }\n'
     )
     shutil.copytree(Path(__file__).parents[1] / "scripts", root / "scripts")
     header = "# ADR-0001 — Example\n\n## Status\n\nAccepted\n"
@@ -97,7 +98,7 @@ def test_decision_constraints(git_worktree: Path) -> None:
         prefix + " [Apply](../rule.md#items) | "
         "[Test: reject duplicates](../../06-acceptance/items.md#items-001) |\n"
     )
-    for scope in (root, root / "App", root / "Joint"):
+    for scope in (root, root / "App", root / "Team", root / "Joint"):
         folder = scope / "docs/02-architecture/adr"
         folder.mkdir(parents=True)
         (folder / "0001-sample.md").write_text(body, encoding="utf-8", newline="\r\n")

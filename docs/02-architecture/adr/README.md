@@ -16,6 +16,7 @@ details with the code or the relevant design.
 | [ADR-0010](0010-evolve-the-catalog-and-eng-together.md) | Evolve the catalog and eng together | Accepted | [Change the catalog and reader together](../../../eng/docs/04-contracts/execution.md#repository-checks) | [Test: reject a stale reader](../../../eng/docs/06-acceptance/first-version.md#eng-004) |
 | [ADR-0011](0011-compare-original-inputs-from-a-trusted-revision.md) | Compare original inputs from a trusted revision | Proposed | — | — |
 | [ADR-0012](0012-review-verification-changes-independently.md) | Review verification changes independently | Accepted | [Review changes to criteria and checks](../../01-governance/repository-checks.md#reviewing-changes-to-checks) | [Review: find a removed guarantee despite green CI](../../06-acceptance/ci.md#ci-001) |
+| [ADR-0013](0013-separate-joint-contracts-from-groups.md) | Separate joint contracts from membership groups | Accepted | [Reserve membership for groups](../../03-requirements/joint-contracts.md#joint-001) | [Test: reject members and invalid references](../../06-acceptance/joint-contracts.md#joint-001) |
 
 <details>
 <summary>Superseded decisions</summary>

@@ -35,16 +35,53 @@ internal sealed class Ownership
                 }
             }
 
-            if (child.Primary != null)
+            // A separate catalog key must not smuggle members under a contract.
+            foreach (var parent in child.Root.Parent.Ancestors()
+                .SelectMany(p => catalog.RootsIgnoringCase[p.Value]).OfType<JointContractScope>())
+            {
+                var error = new Diagnostic("root-conflict", $"{parent} cannot contain {child}.",
+                    child.Root.Value, [parent.Root.Value]);
+                conflicts[parent].Add(error);
+                conflicts[child].Add(error);
+            }
+
+            if (child is ComponentScope component)
             {
                 var mismatches = catalog.Parents(child)
-                    .Where(parent => (parent.Primary == null ? parent : parent.Group) != child.Group)
+                    .Where(parent => parent switch
+                    {
+                        GroupScope group => group != component.Group,
+                        ComponentScope enclosing => enclosing.Group != component.Group,
+                        _ => false
+                    })
                     .ToArray();
                 if (mismatches.Length > 0)
                 {
                     conflicts[child].Add(new("invalid-membership",
                         $"{child} does not share the membership of {string.Join(", ", mismatches.AsEnumerable())}.",
                         child.Root.Value, mismatches.Select(s => s.Root.Value).ToArray()));
+                }
+            }
+        }
+
+        CheckParticipants();
+    }
+
+    private void CheckParticipants()
+    {
+        // Resolve references after detecting all component conflicts. IDs
+        // come from the checkout, not the directory name or a Group Path.
+        var components = catalog.Scopes.OfType<ComponentScope>()
+            .Where(c => Id(c) != null && conflicts[c].Count == 0)
+            .Select(c => Id(c)!).ToHashSet(StringComparer.Ordinal);
+        foreach (var contract in catalog.Scopes.OfType<JointContractScope>())
+        {
+            foreach (var id in contract.Participants)
+            {
+                if (!components.Contains(id))
+                {
+                    conflicts[contract].Add(new("invalid-participant",
+                        $"{contract} needs a unique registered component with ID '{id}'.", contract.Root.Value));
                 }
             }
         }
@@ -180,7 +217,8 @@ internal sealed class Ownership
 
         var project = local.File.Role == FileRole.Project ? catalog.Projects[path].Single() : null;
         var context = new ContextInfo(path.Value, "owned", local.Guidance,
-            new(owner.Kind, owner.Root.Value, Id(owner), owner.Primary),
+            new(owner.Kind, owner.Root.Value, Id(owner), owner.Primary,
+                (owner as JointContractScope)?.Participants),
             project == null ? null : new(project.ProjectPath, project.Primary), tests);
         return new(problems.ToArray(), context);
     }

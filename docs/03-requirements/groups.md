@@ -27,8 +27,9 @@ components.
 
 ## GROUP-001
 
-A component may stand alone or have one direct group. A reviewer can find
-the group from the component and its members from the group, even across
+A group has at least one direct component. A component may stand alone
+or have one direct group. A reviewer can find the group from the
+component and its members from the group, even across
 different uses and audiences. Competing direct memberships need
 resolution. A dependency, shared test or joint release confers no membership.
 
@@ -45,6 +46,8 @@ participating components, the property being checked and its evidence.
 Each participant can refer back to the same requirement. The group
 needs no executable or package of its own.
 
+A scope solely for an interaction without members is a
+[joint contract](joint-contracts.md#joint-001), not an empty group.
 The participants in a particular interaction can be a subset of the group
 and can include external dependencies. Review the [shared guarantee](../06-acceptance/groups.md#group-002)
 by tracing one scenario across the participating components.
@@ -68,7 +71,7 @@ model, verification input or test at any supported depth. Asking for a
 scope's own artifacts excludes those of its children. An invalid child
 declaration must never cause its tests to be attributed to an ancestor.
 The test root returned for an owner must resolve back to that owner.
-No component or group may start at or below another owner's direct
+No registered owner may start at or below another owner's direct
 `tests/` directory. Test projects and helpers can still belong
 to that owner through [their registrations](#discovery).
 
@@ -85,7 +88,7 @@ by varying one boundary at a time.
 
 Each authored project has exactly one registration and one owner.
 Each component has one primary project that supplies its [Component ID](../01-governance/component-classification.md#component-identity).
-It can own any number of additional projects. A group can own projects
+It can own any number of additional projects. A group or joint contract can own projects
 for its [local suites](#group-003) without a primary project.
 
 Registering a helper or test preserves group membership and Component

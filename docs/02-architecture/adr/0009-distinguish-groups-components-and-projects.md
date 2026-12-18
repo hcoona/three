@@ -108,3 +108,5 @@ reconciliation still requires the [CLI acceptance cases](../../../eng/docs/06-ac
 This supersedes [ADR-0007](0007-register-governed-projects-in-pkl.md)
 and [ADR-0008](0008-register-native-projects-with-their-owners.md).
 The owner-local placement decision remains in force.
+[ADR-0013](0013-separate-joint-contracts-from-groups.md) adds joint
+contracts and requires at least one direct member per group.

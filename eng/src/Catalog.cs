@@ -5,7 +5,9 @@ namespace Eng;
 
 internal sealed record Component(string PrimaryProject, string[] AdditionalProjects, Dictionary<string, string> Contracts);
 internal sealed record Group(Dictionary<string, Component> Components, string[] Projects);
-internal sealed record Catalog(Dictionary<string, Component> Components, Dictionary<string, Group> Groups);
+internal sealed record JointContract(string[] Participants, string[] Projects);
+internal sealed record Catalog(Dictionary<string, Component> Components, Dictionary<string, Group> Groups,
+    Dictionary<string, JointContract> JointContracts);
 
 internal static class CatalogReader
 {
@@ -46,8 +48,26 @@ internal static class CatalogReader
                 throw new JsonException($"Missing group at '{path}'.");
             }
 
+            if (group.Components.Count == 0)
+            {
+                throw new JsonException($"Group '{path}' needs a direct component.");
+            }
+
             ValidateComponents(group.Components);
             ValidateProjects(group.Projects, null);
+        }
+
+        foreach (var (path, contract) in catalog.JointContracts)
+        {
+            ValidatePath(path);
+            if (contract is null || contract.Participants.Length < 2 ||
+                contract.Participants.Any(string.IsNullOrWhiteSpace) ||
+                contract.Participants.Distinct(StringComparer.Ordinal).Count() != contract.Participants.Length)
+            {
+                throw new JsonException($"Joint contract '{path}' needs distinct component references.");
+            }
+
+            ValidateProjects(contract.Projects, null);
         }
 
         return catalog;
@@ -88,7 +108,7 @@ internal static class CatalogReader
             ValidatePath(path);
             if (primary is null && !path.StartsWith("tests/", StringComparison.Ordinal))
             {
-                throw new JsonException($"Group project '{path}' must be under tests/.");
+                throw new JsonException($"Verification project '{path}' must be under tests/.");
             }
 
             if (path == primary || !paths.Add(path))

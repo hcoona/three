@@ -31,16 +31,23 @@ Project names come from [inspection](project-inspection.md).
 ## Exported data
 
 Read the catalog object directly from [the export](../../../verification/catalog/Export.pkl).
-An empty catalog has both required maps.
+An empty catalog has all three required maps.
 
 ```json
-{"components": {}, "groups": {}}
+{"components": {}, "groups": {}, "jointContracts": {}}
 ```
 
 - Require the [catalog schema](../../../verification/catalog/Catalog.pkl)
   throughout the document. All declared maps and lists appear even
   when empty. Preserve names exactly. Map keys such as component paths
   are data. Record field names are case-sensitive and fixed.
+- Each group needs at least one direct component. A `jointContracts`
+  entry has only `participants` (at least two distinct nonblank Component
+  IDs) and `projects` (verification paths under `tests/`). Reject member
+  declarations even when the supplied map is empty. Check actual IDs
+  and [owner boundaries](../03-requirements/first-version.md#eng-002)
+  after evaluation. A syntactically valid name is not proof of membership
+  or even of a registered participant.
 - Reject duplicate keys, missing or unknown fields, nulls, incorrect
   types and values outside the format, including invalid relative paths
   and unknown contract kinds. Reject the whole result if a nested

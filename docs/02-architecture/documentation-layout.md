@@ -2,12 +2,14 @@
 
 Choose the scope that owns the behavior. Put shared policy and system-wide
 decisions at the repository root. Keep component requirements, models and
-implementation design beside the source. Put a shared protocol at the
-common scope of its participants and link to it from each component.
+implementation design beside the source. Put a shared protocol with its owner.
+For a [joint contract](../03-requirements/joint-contracts.md#joint-001)
+this is a separate scope, not an ancestor of its participants. Link to
+the protocol from each participating component.
 
 ## Directories by purpose
 
-The following paths are relative to the repository, group or component.
+The following paths are relative to the repository, group, joint contract or component.
 Create a directory when it has content. The numbers group documents for
 browsing and allow a change to touch several layers together.
 
@@ -42,8 +44,8 @@ model with the group and link to them from each participant.
 
 ## Acceptance index
 
-Use this layout at the repository root and for **every** registered group
-and component, regardless of size, audience or age. Projects with the same
+Use this layout at the repository root and for **every** registered group,
+component and joint contract, regardless of size, audience or age. Projects with the same
 owner share that owner's documentation. A product README is for users;
 it does not replace the documentation index or acceptance criteria.
 Do not invent empty sections, requirements or human input.
@@ -57,7 +59,8 @@ An inherited contract is not a substitute for human approval of new intent.
 
 For each ID use the same heading in `docs/06-acceptance/` and one route
 in `docs/README.md`. Index every declared delivery kind. Use `group` for a
-group, `repository` at the root or `component` when no kind is declared.
+group, `joint-contract` for a joint contract, `repository` at the root or
+`component` for a component with no declared kind.
 IDs are uppercase words and digits separated by hyphens, ending in a
 number. They are local to one owner. Here is an example index entry:
 

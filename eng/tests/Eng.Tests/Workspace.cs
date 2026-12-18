@@ -18,7 +18,7 @@ internal sealed class Workspace(bool ignoreCase = false) : IFiles
     public List<string> Visits { get; } = [];
     public int Exports { get; private set; }
     public int Scans { get; private set; }
-    public Catalog Catalog { get; } = new([], []);
+    public Catalog Catalog { get; } = new([], [], []);
     public Task<ProcessOutput>? PendingExport { get; set; }
     public ProcessOutput? Export { get; set; }
     public ProcessOutput? Listing { get; set; }

@@ -46,6 +46,14 @@ primary observation, including a failed read.
 
 ### Representing the observations
 
+- [Scope](../../src/Registration.cs) gives all registered owners a root,
+  kind and local suite lookup. Only `ComponentScope` has a primary or a
+  direct `GroupScope` reference. `JointContractScope` carries references,
+  not members. Keep invalid children visible as boundaries. In
+  [CheckParticipants](../../src/Ownership.cs), resolve the canonical IDs
+  after indexing conflicting roots, identities and illegal nesting.
+  A reference never contributes another identity or instruction path.
+
 - Keep the raw argument until [segment traversal](../04-contracts/checkout-access.md#checkout-and-path)
   finishes. Represent a resolved `RepoPath` by its slash-separated spelling
   and compare whole segments. Keep owner-relative `ProjectPath` separate.

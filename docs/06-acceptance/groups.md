@@ -20,6 +20,7 @@ Start each variation from the original example.
 | --- | --- |
 | Look up `Checkout` and each of its four members | All four members are discoverable. Each points back to `Checkout`. |
 | Add an independent library | Its identity is valid without a group. |
+| Remove a group's last direct component while retaining a shared suite | Reject the empty group. [Joint contracts](joint-contracts.md#joint-001) are a distinct owner type. |
 | Have `Orders` use `TaxRates` and exercise it in a test | `TaxRates` still belongs only to `Pricing`. |
 | Declare `Orders` a direct member of both groups | The conflict is visible, regardless of which declaration a reviewer encounters first. |
 | Transfer `Checkout.Client` to another group | Its Component ID stays the same. No publishing decision follows from the transfer. |
@@ -90,7 +91,7 @@ child source in the parent product. Start each case from this example.
 | Select the tests owned by `Orders`, `Orders/Rules` and `Checkout` separately | Each run collects only its own suites. Compare the collected cases, including cases with identical filenames in different scopes. |
 | Remove only `Orders/tests/` | `Orders` has no local suite. A request for its tests must never count the child's tests as the parent's. |
 | Move the registration of `Orders/Rules` from the group map to the standalone map without moving the files | Reject the membership mismatch even though each registration is unique. |
-| Register a component or group at or below an owner's direct `tests/` | Reject the conflicting boundary. Check the [directory and file lookups](../../eng/docs/06-acceptance/first-version.md#catalog-boundaries) separately. The [test and helper registrations](#project-registrations) remain valid. |
+| Register any owner at or below another owner's direct `tests/` | Reject the conflicting boundary. Check the [directory and file lookups](../../eng/docs/06-acceptance/first-version.md#catalog-boundaries) separately. The [test and helper registrations](#project-registrations) remain valid. |
 
 Use the [native tool probes](../../verification/component-layout.md) to
 check what each tool actually selects. When moving a suite, compare

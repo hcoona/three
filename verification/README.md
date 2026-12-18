@@ -231,9 +231,20 @@ every weaker rule or that a host enforces review.
 
 ## Groups
 
+For [JOINT-001](../docs/06-acceptance/joint-contracts.md#joint-001), run
+`mise exec -- uv run --locked pytest eng/tests/test_eng_cli.py -k joint`.
+[JointContractOracle](JointContractOracle.tla) uses the existing membership
+operation, then checks contract shape separately from ID resolution.
+The [CLI comparison](../eng/tests/test_eng_cli.py) requires all 12 rows,
+both commands and the exact rejection stage. The two controls must fail
+on `ExactDecision`, not on parsing or an unrelated invariant.
+
 The [group model](../specs/GroupOwnership.tla) separates direct membership,
 the owner of a requirement and the components exercised by a test. It
 assumes that each test project in the example has one governing scope.
+Its membership relation includes incomplete declarations for comparison;
+[JOINT-001](../docs/03-requirements/joint-contracts.md#joint-001) checks
+the nonempty group requirement separately.
 
 | Requirement | Property | Error exposed by the negative case |
 | --- | --- | --- |

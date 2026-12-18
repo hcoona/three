@@ -11,7 +11,8 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
         or "test-root-unavailable" or "guidance-unavailable";
 }
 
-internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject);
+internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
+    string[]? Participants = null);
 internal sealed record ProjectInfo(string Path, bool Primary);
 internal sealed record ContextInfo(string Path, string Role, string[] Guidance,
     OwnerInfo? Owner = null, ProjectInfo? Project = null, string? Tests = null);

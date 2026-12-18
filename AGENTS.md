@@ -14,7 +14,7 @@ for behavioral work. Before coding, trace the request to a stable ID and
 [model and refine its behavior](docs/01-governance/traceability.md#what-is-required).
 Check a distinguishing failure. Report gaps rather than treating a
 passing test suite as proof of the mapping.
-When adding, moving or removing a project or changing its component or group owner,
+When adding, moving or removing a project or changing a registered owner,
 update its [registration](docs/02-architecture/repository-layout.md#registration)
 in the same change. Include helpers and test projects.
 Keep [original input](docs/01-governance/document-governance.md#original-input) content read-only.

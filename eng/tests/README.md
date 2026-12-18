@@ -15,6 +15,7 @@ mise exec -- uv run --locked pytest eng/tests
 | --- | --- |
 | ENG-001 | [test_guidance_oracle](test_eng_cli.py) compares fresh [TLC observations](../verification/README.md#guidance-oracle) with direct C# CLI output for six queries under four guidance layouts. |
 | ENG-001 and ENG-002 | [ProtocolTests](Eng.Tests/ProtocolTests.cs) checks the [command matrix](../verification/CheckProtocol.tla) and [local cases](../verification/CheckLocal.tla). It uses an authored skill beside a deployed manifest. Independent use of an ordinary copy is modeled only. |
+| Joint contracts | [Run a 12-case comparison](test_eng_cli.py) and check the [installed reader](test_eng_delivery.py) against [JOINT-001](../../docs/06-acceptance/joint-contracts.md#joint-001). |
 | Ownership and inspection | [BoundaryTests](Eng.Tests/BoundaryTests.cs) covers nested scopes, same-name group and member projects, suites and guidance. [ReaderTests](Eng.Tests/ReaderTests.cs) exercises invalid exports, declarations and configuration. |
 | Checkout inventory | [InventoryTests](Eng.Tests/InventoryTests.cs) covers the [inventory matrix](../verification/CheckInventory.tla), distinguishing path resolution failures from unreadable file contents. |
 | Repository use | [Checkout checks](../../verification/catalog/README.md#checking-the-current-repository) exercise the real catalog and context example, partial staging and a fresh clone. |

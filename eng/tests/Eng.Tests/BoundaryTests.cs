@@ -68,7 +68,11 @@ public class BoundaryTests
         ws.Denied.Add("Orders/Unrelated");
         if (group)
         {
-            ws.Catalog.Groups["Orders/rules"] = new([], []);
+            ws.Catalog.Groups["Orders/rules"] = new(new()
+            {
+                ["Nested"] = new("Nested.csproj", [], []),
+            }, []);
+            ws.Add("Orders/Rules/Nested/Nested.csproj", "<Project />");
         }
         else
         {
@@ -91,6 +95,11 @@ public class BoundaryTests
         Assert.DoesNotContain("Orders/Unrelated", ws.Visits);
 
         ws.Catalog.Groups.Clear();
+        // Keep the original case-spelling probe independent of the former member.
+        if (group)
+        {
+            ws.Catalog.Components["Orders/Rules/Nested"] = new("Nested.csproj", [], []);
+        }
         ws.Catalog.Components.Remove("Orders/rules");
         ws.Catalog.Components["Orders/Rules"] = new("Rules.csproj", [], []);
         ws.Add("Orders/Rules/Rules.csproj", "<Project />");
@@ -209,6 +218,77 @@ public class BoundaryTests
         Assert.AreEqual("unregistered-project", (await ws.Run(null)).Diagnostics.Single().Code);
         Assert.IsNull((await ws.Run($"{Group}/{Test}")).Context);
         Assert.AreEqual(member.Owner, (await ws.Run($"{Parent}/{Test}")).Context?.Owner);
+    }
+
+    [TestMethod]
+    public async Task ParticipantsDoNotBecomeMembers()
+    {
+        var ws = Example();
+        foreach (var name in new[] { "Paid", "Audit" })
+        {
+            ws.Catalog.JointContracts[name] = new(["Checkout", "order-rules"], [Test]);
+            ws.Add($"{name}/{Test}", "<Project Sdk='MSTest.Sdk'/>");
+            ws.Add($"{name}/tests/README.md", "");
+            ws.Add($"{name}/AGENTS.md", "");
+        }
+
+        Assert.AreEqual("ok", (await ws.Run(null)).Status);
+        var own = (await ws.Run($"Paid/{Test}")).Context!;
+        Assert.AreEqual("joint-contract", own.Owner?.Kind);
+        Assert.AreEqual("Paid", own.Owner?.Root);
+        CollectionAssert.AreEqual(new[] { "Checkout", "order-rules" }, own.Owner!.Participants);
+        Assert.IsNull(own.Owner.PrimaryProject);
+        Assert.AreEqual(new ProjectInfo(Test, false), own.Project);
+        Assert.AreEqual("Paid/tests", own.Tests);
+        CollectionAssert.AreEqual(new[] { "AGENTS.md", "Paid/AGENTS.md", "Paid/tests/README.md" }, own.Guidance);
+        Assert.AreEqual("Audit", (await ws.Run($"Audit/{Test}")).Context?.Owner?.Root);
+        var member = (await ws.Run(Child)).Context!;
+        Assert.AreEqual(Child, member.Owner?.Root);
+        Assert.IsNull(member.Owner?.Participants);
+        Assert.DoesNotContain("Paid/AGENTS.md", member.Guidance);
+
+        ws.Catalog.Components["Another"] = new("Checkout.csproj", [], []);
+        ws.Add("Another/Checkout.csproj", "<Project />");
+        var result = await ws.Run("Paid");
+        Assert.IsNull(result.Context);
+        Assert.IsTrue(result.Diagnostics.Any(d => d.Code == "invalid-participant"));
+        Assert.IsTrue((await ws.Run(null)).Diagnostics.Any(d => d.Code == "identity-conflict"));
+    }
+
+    [TestMethod]
+    [DataRow("Paid/nested", "component")]
+    [DataRow("PAID/Tests/nested", "component")]
+    [DataRow("Paid/nested", "group")]
+    [DataRow("Paid/nested", "joint-contract")]
+    public async Task JointContractCannotAcquireChildren(string path, string kind)
+    {
+        var ws = Example();
+        ws.Catalog.JointContracts["Paid"] = new(["Checkout", "order-rules"], []);
+        ws.Add("Paid/terms", "");
+        if (kind == "component")
+        {
+            ws.Catalog.Components[path] = new("C.csproj", [], []);
+            ws.Add($"{path}/C.csproj", "<Project />");
+        }
+        else if (kind == "group")
+        {
+            ws.Catalog.Groups[path] = new(new() { ["C"] = new("C.csproj", [], []) }, []);
+            ws.Add($"{path}/C/C.csproj", "<Project />");
+        }
+        else
+        {
+            ws.Catalog.JointContracts[path] = new(["Checkout", "order-rules"], []);
+            ws.MakeDirectory(path);
+        }
+
+        foreach (var query in new string?[] { null, "Paid/terms", path })
+        {
+            var result = await ws.Run(query);
+            Assert.AreEqual("failed", result.Status);
+            Assert.IsNull(result.Context);
+            Assert.IsTrue(result.Diagnostics.Any(d => d.Code == "root-conflict"));
+        }
+        Assert.AreEqual("ok", (await ws.Run(Parent)).Status);
     }
 
     [TestMethod]

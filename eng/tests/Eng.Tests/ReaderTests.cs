@@ -17,8 +17,43 @@ public class ReaderTests
     [DataRow("""{"components":{},"groups":{"g":{"components":{},"projects":["other/p.csproj"]}}}""")]
     [DataRow("""{"components":{},"groups":{"g":{"components":{},"projects":[null]}}}""")]
     [DataRow("""{"components":{},"groups":{"g":{"components":{"C":null},"projects":[]}}}""")]
-    public void RejectMalformedDocument(string input) =>
+    public void RejectMalformedDocument(string input)
+    {
+        // Preserve the earlier malformed wire cases. Also exercise the
+        // same faults with the new required map and a nonempty group.
+        Reject(input);
+        if (input.StartsWith('{'))
+        {
+            const string member = """
+                "components":{"A":{"primaryProject":"A.csproj","additionalProjects":[],"contracts":{}}},"projects":
+                """;
+            Reject(input.Insert(1, "\"jointContracts\":{},")
+                .Replace("\"components\":{},\"projects\":", member, StringComparison.Ordinal));
+        }
+    }
+
+    private static void Reject(string input) =>
         Assert.Throws<JsonException>(() => CatalogReader.Decode(Encoding.UTF8.GetBytes(input)));
+
+    [TestMethod]
+    [DataRow("""{"components":{},"groups":{}}""")]
+    [DataRow("""{"components":{},"groups":{},"jointContracts":null}""")]
+    [DataRow("""{"components":{},"groups":{"g":{"components":{},"projects":[]}},"jointContracts":{}}""")]
+    [DataRow("""{"components":{},"groups":{},"jointContracts":{"../bad":{"participants":["A","B"],"projects":[]}}}""")]
+    public void RequiresCurrentOwnerShape(string input) => Reject(input);
+
+    [TestMethod]
+    [DataRow("null")]
+    [DataRow("""{"participants":["A","B"]}""")]
+    [DataRow("""{"participants":["A"],"projects":[]}""")]
+    [DataRow("""{"participants":["A","A"],"projects":[]}""")]
+    [DataRow("""{"participants":["A",null],"projects":[]}""")]
+    [DataRow("""{"participants":["A","B"],"projects":["src/App.csproj"]}""")]
+    [DataRow("""{"participants":["A","B"],"projects":["tests/T.csproj","tests/T.csproj"]}""")]
+    [DataRow("""{"participants":["A","B"],"projects":[],"primaryProject":"a"}""")]
+    [DataRow("""{"participants":["A","B"],"projects":[],"components":{}}""")]
+    public void RejectInvalidJointContract(string contract) =>
+        Reject("""{"components":{},"groups":{},"jointContracts":{"Pair":""" + contract + "}}");
 
     [TestMethod]
     [DataRow("""{"primaryProject":"a","additionalProjects":[]}""")]

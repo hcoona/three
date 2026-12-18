@@ -15,7 +15,8 @@ and relevant heading for navigation. Choose the narrowest useful locator.
 | Decision | Owning scope and local record number, with a link to the record |
 | Group | Group Path, the group's repository-relative root in the [catalog](../../repoCatalog.pkl) at the revision under review |
 | Component | [Component ID](component-classification.md#component-identity) from the primary project |
-| Project | Owner type and identifier (Component ID or Group Path), plus the [Project Path](../02-architecture/repository-layout.md#registration) relative to that owner at this revision |
+| Joint contract | Joint Contract Path, its repository-relative root in [the catalog](../../repoCatalog.pkl) |
+| Project | Owner type and identifier (Component ID, Group Path or Joint Contract Path), plus the [Project Path](../02-architecture/repository-layout.md#registration) relative to that owner at this revision |
 | Requirement, interface, model or test | Owning scope, stable requirement ID, operation, model action, property or test name as applicable |
 | Verification run | Check identifier, run or artifact reference and the inputs covered |
 

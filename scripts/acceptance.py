@@ -20,7 +20,7 @@ SECTIONS = {
 }
 IDENTIFIER = re.compile(r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\d+")
 ENTRY = re.compile(
-    rf"- (\w+): \[({IDENTIFIER.pattern})\]"
+    rf"- ([\w-]+): \[({IDENTIFIER.pattern})\]"
     r"\((06-acceptance/[\w.-]+\.md)#([\w-]+)\) — "
     r"(?:\[([^\]]+)\]\(([^)]+)\)|manual: (\S.*))"
 )
@@ -47,6 +47,8 @@ def scopes(catalog: dict) -> Iterator[tuple[Path, set[str]]]:
     yield Path(), {"repository"}
     for name, item in catalog["components"].items():
         yield Path(name), set(item["contracts"]) or {"component"}
+    for name in catalog["jointContracts"]:
+        yield Path(name), {"joint-contract"}
     for name, group in catalog["groups"].items():
         yield Path(name), {"group"}
         for child, item in group["components"].items():
@@ -314,7 +316,9 @@ def inspect(
     identifiers: set[str] = set()
     for line in lines(root / index):
         if not (match := ENTRY.fullmatch(line)):
-            if re.match(r"^- (?:app|lib|apm|component|group|repository):", line):
+            if re.match(
+                r"^- (?:app|lib|apm|component|group|joint-contract|repository):", line
+            ):
                 yield f"{index}: malformed acceptance route: {line}"
             continue
         kind, key, filename, fragment, witness, target, manual = match.groups()

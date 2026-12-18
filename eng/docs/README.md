@@ -25,7 +25,8 @@ require an installable tool with its own requirements and traceable
 checks. The [agreed scope](../../docs/02-architecture/adr/0004-package-eng-as-a-dotnet-tool.md#cli-review)
 is a C# tool on .NET 11 with context lookup and checkout verification.
 The commands `eng context` and `eng verify catalog` use
-[registered owners](../../docs/02-architecture/adr/0009-distinguish-groups-components-and-projects.md#decision)
+[registered owners](../../docs/02-architecture/adr/0009-distinguish-groups-components-and-projects.md#decision),
+[joint contracts](../../docs/02-architecture/adr/0013-separate-joint-contracts-from-groups.md#decision)
 and [local tests](../../docs/02-architecture/adr/0005-keep-tests-with-their-owner.md#decision).
 
 The [division of responsibilities](../../docs/01-governance/repository-checks.md#where-a-rule-belongs)

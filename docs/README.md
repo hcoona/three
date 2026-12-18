@@ -14,9 +14,10 @@
 | Decide whether CI results cover the current candidate | [Proposed CI baseline](03-requirements/ci.md) and [acceptance cases](06-acceptance/ci.md) |
 | Attribute a claim or check its evidence | [Traceability](01-governance/traceability.md), including a [mixed conversation example](01-governance/traceability.md#a-mixed-conversation) |
 | Identify a component or determine which consumer commitments apply | [Component classification](01-governance/component-classification.md) |
+| Define a joint guarantee without taking ownership of participants | [Joint contracts](03-requirements/joint-contracts.md#joint-001) and [registration](02-architecture/repository-layout.md#registration) |
 | Review ownership of shared requirements, models and tests | [Groups](03-requirements/groups.md), [acceptance scenarios](06-acceptance/groups.md) and [verification coverage](../verification/README.md) |
 | Develop or change a component | [Guarantees and consumer checks](02-architecture/repository-layout.md#developing-a-component) and [acceptance index](02-architecture/documentation-layout.md#acceptance-index) |
-| Register a project with its component or group | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
+| Register a project with its owner | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
 | Place code, tests, specifications or documentation | [Architecture](02-architecture/README.md) |
 | Look up a design choice or propose a new one | [Architecture decision records](02-architecture/adr/README.md) |
 
@@ -37,4 +38,5 @@
 - repository: [INPUT-003](06-acceptance/original-inputs.md#input-003) — manual: independent review and any necessary maintainer confirmation
 - repository: [INPUT-004](06-acceptance/original-inputs.md#input-004) — manual: confirm the live revision pair before relying on a review
 - repository: [INPUT-005](06-acceptance/original-inputs.md#input-005) — [test_preserve_selection_and_reject_overwrite](../tests/test_protect_inputs.py)
+- repository: [JOINT-001](06-acceptance/joint-contracts.md#joint-001) — [test_joint_contract_registration](../tests/test_catalog.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from scripts.ci import build_info
-from tests.tlc import expect_states, run_tlc
+from tests.tlc import expect_invariant, expect_states, run_tlc
 from tests.worktrees import copy_catalog_modules
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -163,6 +163,107 @@ def test_guidance_oracle(assembly: Path, git_worktree: Path, tmp_path: Path) -> 
             assert actual["owner"]["id"] == owners[boundary], row
         assert actual["tests"] == (boundary / "tests").as_posix(), row
         assert actual["guidance"] == expected, row
+    assert not remaining
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize("config", ["AllowContractMembers", "TrustParticipantNames"])
+def test_joint_counterexamples(tmp_path: Path, config: str) -> None:
+    result = run_tlc(ROOT, tmp_path, "JointContractOracle", config)
+    expect_invariant(result, "ExactDecision", initial=True)
+
+
+@pytest.mark.tlc
+def test_joint_contract_oracle(
+    assembly: Path, git_worktree: Path, tmp_path: Path
+) -> None:
+    """JOINT-001: exercise the same cases through typed Pkl and both commands."""
+    trace = tmp_path / "decisions.txt"
+    result = run_tlc(
+        ROOT, tmp_path, "JointContractOracle", "JointContractOracle", trace=trace
+    )
+    expect_states(result, 12)
+
+    pair = ("Orders", "Billing")
+    fields = {
+        "none": "",
+        "member": 'components { ["App"] { primaryProject = "App.csproj" } }',
+        "primary": 'primaryProject = "Service.csproj"',
+        "product": 'projects { "src/Service.csproj" }',
+        "test": 'projects { "tests/Verify.csproj" }',
+        "child": "",
+        "emptyGroup": "",
+    }
+    remaining = {(field, pair) for field in fields} | {
+        ("none", refs)
+        for refs in (
+            ("Orders",),
+            ("Orders", "Orders"),
+            ("Orders", "Unknown"),
+            ("Orders", "Store"),
+            ("Billing", "Orders"),
+        )
+    }
+    for index, line in enumerate(trace.read_text().splitlines()):
+        role, ids, answer = json.loads(line.replace("<<", "[").replace(">>", "]"))
+        remaining.remove((role, tuple(ids)))
+        root = git_worktree / str(index)
+        root.mkdir()
+        subprocess.run(["git", "init", "-q", root], check=True)
+        copy_catalog_modules(root)
+        members = 'components { ["App"] { primaryProject = "Orders.csproj" } }'
+        child = '["Paid/Hidden"] { primaryProject = "Hidden.csproj" }'
+        (root / "repoCatalog.pkl").write_text(
+            'amends "verification/catalog/Catalog.pkl"\n'
+            "components {\n"
+            '  ["Client"] { primaryProject = "Billing.csproj" }\n'
+            + (child if role == "child" else "")
+            + "\n}\n"
+            'groups { ["Store"] { '
+            + ("" if role == "emptyGroup" else members)
+            + " } }\n"
+            'jointContracts { ["Paid"] {\n'
+            "  participants { "
+            + "; ".join(map(json.dumps, ids))
+            + " }\n"
+            + fields[role]
+            + "\n} }\n"
+        )
+        projects = ["Store/App/Orders.csproj", "Client/Billing.csproj"]
+        if role == "test":
+            projects.append("Paid/tests/Verify.csproj")
+        if role == "child":
+            projects.append("Paid/Hidden/Hidden.csproj")
+        for name in projects:
+            (root / name).parent.mkdir(parents=True)
+            (root / name).write_text("<Project />")
+        (root / "Paid").mkdir(exist_ok=True)
+        (root / "Paid/contract.md").touch()
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        status = (
+            "incomplete"
+            if answer == "catalog-evaluation"
+            else ("ok" if answer == "ok" else "failed")
+        )
+        for query in (VERIFY, ("context", "Paid/contract.md")):
+            reply = run_eng(assembly, root, *query, status=status)
+            if status != "ok":
+                assert answer in {item["code"] for item in reply["diagnostics"]}, line
+                assert "context" not in reply
+            elif query != VERIFY:
+                assert reply["context"]["owner"] == {
+                    "kind": "joint-contract",
+                    "root": "Paid",
+                    "participants": ids,
+                }, line
+        if role == "test":
+            owned = run_eng(assembly, root, "context", projects[-1])["context"]
+            assert owned["owner"]["kind"] == "joint-contract"
+            assert owned["project"] == {"path": "tests/Verify.csproj", "primary": False}
+            assert owned["tests"] == "Paid/tests"
+            for project, component in zip(projects[:2], pair, strict=True):
+                owner = run_eng(assembly, root, "context", project)["context"]["owner"]
+                assert (owner["kind"], owner["id"]) == ("component", component)
     assert not remaining
 
 

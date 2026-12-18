@@ -14,10 +14,19 @@ class Component {
     contracts: Mapping<Contract, Audience>
 }
 
+typealias TestProjects = Listing<RelativePath(startsWith("tests/"))>(isDistinct)
+
 class Group {
-    components: Mapping<RelativePath, Component>
-    projects: Listing<RelativePath(startsWith("tests/"))>(isDistinct)
+    components: Mapping<RelativePath, Component>(!isEmpty)
+    projects: TestProjects
+}
+
+class JointContract {
+    // References to canonical Component IDs, never member declarations.
+    participants: Listing<String(!isBlank)>(length >= 2, isDistinct)
+    projects: TestProjects
 }
 
 components: Mapping<RelativePath, Component>
 groups: Mapping<RelativePath, Group>
+jointContracts: Mapping<RelativePath, JointContract>

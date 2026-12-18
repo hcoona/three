@@ -18,7 +18,10 @@ mise exec -- uv run --locked pytest tests/test_catalog.py
 [Export.pkl](Export.pkl) imports the whole catalog with the
 [schema's module type](Catalog.pkl). It renders the catalog itself as one
 JSON object for the [matching reader](../../docs/02-architecture/adr/0010-evolve-the-catalog-and-eng-together.md#decision).
-Authors declare groups and components once in [repoCatalog.pkl](../../repoCatalog.pkl).
+Authors declare groups, components and joint contracts once in
+[repoCatalog.pkl](../../repoCatalog.pkl). A group has at least one member.
+A [joint contract](../../docs/06-acceptance/joint-contracts.md#joint-001)
+has only participant references and optional verification projects.
 
 The [Pkl CLI options](https://pkl-lang.org/main/current/pkl-cli/index.html)
 in the hook disable `PklProject` discovery, limit modules to the standard
@@ -80,7 +83,7 @@ with temporary modules that amend the schema.
 
 | Input | Observed with the repository's Pkl CLI |
 | --- | --- |
-| Only `amends "Catalog.pkl"` | Full rendering succeeds with empty `components` and `groups` maps. |
+| Only `amends "Catalog.pkl"` | Full rendering succeeds with empty `components`, `groups` and `jointContracts` maps. |
 | Valid `Orders` followed by `Client` with an invalid audience | Reading `components["Orders"].primaryProject` succeeds. Rendering the whole module fails. |
 | `Client` registered with `package.json` absent, present with either of two names, or malformed | The four full evaluations give the same registrations. |
 
@@ -148,8 +151,9 @@ Give the five primary projects the following native names.
 | `Checkout/Parser` | `order-parser` from `Order_Parser` |
 | `Checkout/Worker` | `Checkout` from `Checkout.csproj` |
 
-Create the four additional projects and the group project at their
-declared paths. Add a workspace manifest at `Checkout`, a template at
+Create the four additional projects, the group project and the
+`OrderAudit` verification project at their declared paths. The joint
+contract references `eng` and `Orders` by ID, not by path. Add a workspace manifest at `Checkout`, a template at
 `Checkout/tests/Orders.csproj.in` and an installed dependency. The same
 five Component IDs should resolve. The group `Checkout` and the component
 named `Checkout` must keep separate test roots. Use the [review model](../README.md#catalog-review)

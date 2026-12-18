@@ -41,7 +41,7 @@ Compare `eng context review-adr/src/review-adr/apm.yml` with
 | --- | --- |
 | Source and test | Both identify component `review-adr` and `review-adr/tests/`. The test lookup points to the suite's `README.md`. |
 | Add `AGENTS.md` in `review-adr/`, its `tests/` and `review-docs/` | Both queries list the root and `review-adr/` instructions in order. Only the test query adds the suite instructions. Neither lists the sibling's instructions. |
-| Query the workspace `apm.yml` directly | Identify the workspace manifest and root guidance. Return no component or group owner. |
+| Query the workspace `apm.yml` directly | Identify the workspace manifest and root guidance. Return no registered owner. |
 | Query `.agents/skills/review-adr/apm.yml` and `.agents/skills/review-adr/SKILL.md` after installation | Both are deployed copies. Return no source owner. Exclude any instructions bundled in that copy. |
 | Remove the suite | The package still has an owner and no existing suite. |
 | Fail to evaluate the catalog after reading an apparently valid registration | Do not name an owner. A later declaration could invalidate uniqueness. |
@@ -203,6 +203,12 @@ query `Tools` as a control. Its answer must stay unchanged.
 
 ### Catalog boundaries
 
+Run the [joint contract cases](../../../docs/06-acceptance/joint-contracts.md#joint-001)
+through both commands. A malformed registration fails evaluation;
+an unknown participant fails verification and lookup of the contract
+without hiding an unrelated healthy component. The installed tool must
+distinguish a normalized component ID from the manifest spelling.
+
 Start with a standalone `Orders` and `Orders/tests/README.md`.
 Give each added component its own primary project. Run verification, query
 the parent's source, then query its test directory and the README.
@@ -211,7 +217,7 @@ the parent's source, then query its test directory and the README.
 | --- | --- |
 | Register `Orders/Rules`, `Orders/tests-old` or `Orders/src/tests/Nested` | These roots do not collide. Both test lookups return the parent. A query at the new root returns the child. |
 | Register `Orders/tests` itself as a component, then as a group instead | Reject either claim. Parent source retains its owner but reports the conflict without advertising a test root. The directory and README yield no owner. |
-| Register a component or group at `Orders/tests/Nested`, `Orders/tests/Unit/Nested` or `Orders/Tests/Nested` | Reject the registration and withhold the child's owner for a query at or below it. The parent reports the conflict and omits its test root. The existing `Orders/tests/` and its README still belong to the parent and keep their guidance. |
+| Register a component, group or joint contract at `Orders/tests/Nested`, `Orders/tests/Unit/Nested` or `Orders/Tests/Nested` | Reject the registration and withhold the child's owner for a query at or below it. The parent reports the conflict and omits its test root. The existing `Orders/tests/` and its README still belong to the parent and keep their guidance. |
 | Register `Orders/tests/Nested` and remove the entire `Orders/tests/` tree | The conflict still exists in the catalog. Parent source returns `incomplete` with its owner, the conflict and no test root. Verification rejects the child. |
 | Give `Orders` a test project and a helper under `Orders/tests/Unit/` via `additionalProjects` | Verification passes. The directory and both declarations belong to `Orders`. |
 | Put `Orders` in `Checkout` and register a member at `Checkout/tests` | Reject the same conflict at the group's local test root. |

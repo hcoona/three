@@ -55,10 +55,13 @@ the test's owner, direct test directory and applicable guidance.
   [typed owner](../../../docs/01-governance/traceability.md#identifiers-and-references).
   A component has a root, Component ID and owner-relative primary
   project. A group has `kind` set to `group` and its root is the Group Path.
+  A joint contract has `kind` set to `joint-contract`, its root and the
+  `participants` array of canonical Component IDs in declaration order.
+  Neither a group nor a joint contract has an `id` or `primaryProject`.
 - For a registered project file, also include `context.project` with
   the owner-relative `path` and Boolean `primary`. Querying the source
   manifest above gives `{"path":"src/review-adr/apm.yml","primary":true}`.
-  For group projects, `primary` is always false.
+  For group and joint contract projects, `primary` is always false.
 - Supply `tests` only for a usable local test root. List applicable
   [guidance](../03-requirements/first-version.md#guidance) in order,
   with the suite README last when applicable. A gap in either can
@@ -123,6 +126,6 @@ repository location. Consumers need no particular ordering of findings.
 | Worktree, evaluator or scan could not supply the inputs | `checkout-unavailable`, `catalog-evaluation`, `incomplete-scan` |
 | Filesystem observation | `missing-path`, `prohibited-path`, `read-failed` |
 | Declaration or deployment evidence | `invalid-declaration`, `unsupported-format`, `unresolved-evidence` |
-| Identity and boundaries | `no-owner`, `missing-identity`, `identity-conflict`, `root-conflict`, `invalid-membership` |
+| Identity and boundaries | `no-owner`, `missing-identity`, `identity-conflict`, `root-conflict`, `invalid-membership`, `invalid-participant` |
 | Registration and placement | `unregistered-project`, `registration-conflict`, `misplaced-project` |
 | Local test root or guidance cannot be supplied reliably | `test-root-unavailable`, `guidance-unavailable` |

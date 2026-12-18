@@ -36,12 +36,13 @@ itself. Check the [result scenarios](../06-acceptance/first-version.md#command-r
 ## ENG-001
 
 A contributor can use `eng context <path>` on source or a test to locate
-its component or group, the owner's local test root when present and
+its registered owner, the owner's local test root when present and
 relevant guidance. Return a Component ID and its primary project for
-a component, or a Group Path for a group. Preserve the owner type even
-when the identifiers are identical. A component with no tests remains
-discoverable. A test lookup identifies the same owner as its owning
-source or group.
+a component, a Group Path for a group, or the root and participant IDs
+for a [joint contract](../../../docs/03-requirements/joint-contracts.md#joint-001).
+Preserve the owner type even when the identifiers are identical.
+A component with no tests remains discoverable. A test lookup identifies
+the owner of its suite, not the components it exercises.
 
 For a project declaration, identify the [Project Path](../../../docs/01-governance/traceability.md#identifiers-and-references),
 its owner and whether it supplies the Component ID. A group test returns the group,
@@ -90,7 +91,7 @@ unchanged. Use [catalog verification](#eng-002) for checkout-wide findings.
 Exercising another component does not change test ownership. For a
 [configuration-only workspace manifest](#shared-configuration) or a known
 [deployed copy](../../../docs/02-architecture/apm-packages.md#source-and-consumer),
-report its role without a component or group owner. If a workspace manifest
+report its role without an owner. If a workspace manifest
 also declares a project, apply the normal registration and lookup
 rules to that project.
 
@@ -132,7 +133,7 @@ component may share a name at distinct roots. See the
 [collision cases](../06-acceptance/first-version.md#case-collisions).
 
 Check [nested boundaries](../../../docs/03-requirements/groups.md#group-004)
-across the complete catalog. Reject a component or group root at or below
+across the complete catalog. Reject any registered root at or below
 another owner's direct `tests/`, using the same case-insensitive segment
 comparison. Reject a component whose declared direct group disagrees with
 its enclosing group or parent component. Keep the offending boundary visible
@@ -141,8 +142,11 @@ owner and omit that test root from its answer. Paths elsewhere in the
 suite keep their owner and applicable guidance. Check the
 [catalog boundary cases](../06-acceptance/first-version.md#catalog-boundaries).
 
+Check that every joint participant ID identifies one unambiguous component.
+Reject roots nested beneath a joint contract, including owners declared
+through another catalog map. Never infer membership from references.
 Check that each registered root is an existing directory, including a
-group with no projects. An owner's local test directory is optional.
+group or joint contract with no projects. An owner's local test directory is optional.
 Apply the [path boundary check](#path-boundaries) to both and to project
 declarations. A link in any of these paths fails verification. A linked
 primary project cannot supply an ID. A linked test root cannot supply
@@ -218,8 +222,8 @@ settle ownership.
 | `package.json` | A named package, including a private one, unless it only manages workspace members. An entry point such as `exports`, `main` or `bin` also identifies a package. | A `type` setting alone is configuration. A workspace root can also ship its own package. |
 | `apm.yml` | The manifest belongs to an authored bundle with a sibling `SKILL.md` or authored APM primitives. | A workspace that only selects dependencies and deployment targets is a consumer. A bundle can have dependencies too. |
 
-Check the owner against the local boundary, including a group's own
-tests. Reject a claim by a parent across a nested component boundary.
+Check the owner against the local boundary, including suites owned by a
+group or joint contract. Reject a claim by a parent across a nested component boundary.
 Only a primary project must supply a [Component ID](../../../docs/01-governance/component-classification.md#component-identity).
 Registration uses the same list for helpers and test projects. Neither
 command selects tests to run. Discovery must leave the checkout unchanged

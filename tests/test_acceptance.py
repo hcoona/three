@@ -47,6 +47,43 @@ def document(docs: Path, key: str) -> None:
         )
 
 
+def test_joint_contract_routes(git_worktree: Path) -> None:
+    """JOINT-001: no participant may lend a missing decision or delivery kind."""
+    root = git_worktree
+    copy_catalog_modules(root)
+    (root / "repoCatalog.pkl").write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+        'components { ["Orders"] { primaryProject = "Orders.csproj" }\n'
+        '             ["Billing"] { primaryProject = "Billing.csproj" } }\n'
+        'jointContracts { ["Settlement"] { participants { "Orders"; "Billing" } } }\n'
+    )
+    for scope in (".", "Orders", "Billing"):
+        docs = root / scope / "docs"
+        document(docs, "PRICE-001")
+        kind = "repository" if scope == "." else "component"
+        (docs / "README.md").write_text(
+            f"- {kind}: [PRICE-001](06-acceptance/rules.md#price-001) — manual: compare quotes\n",
+            encoding="utf-8",
+        )
+    with pytest.raises(ValueError, match="Settlement.*missing documentation index"):
+        acceptance.check(root)
+    joint = root / "Settlement/docs"
+    document(joint, "PRICE-001")
+    index = joint / "README.md"
+    route = "- joint-contract: [PRICE-001](06-acceptance/rules.md#price-001) — manual: verify settlement\n"
+    for wrong in ("group", "lib"):
+        index.write_text(route.replace("joint-contract", wrong), encoding="utf-8")
+        with pytest.raises(ValueError, match="Settlement.*unexpected kind"):
+            acceptance.check(root)
+    index.write_text(route, encoding="utf-8")
+    assert {(r["owner"], r["kind"]) for r in acceptance.check(root)} == {
+        (".", "repository"),
+        ("Orders", "component"),
+        ("Billing", "component"),
+        ("Settlement", "joint-contract"),
+    }
+
+
 def test_group_and_member_routes(git_worktree: Path) -> None:
     root = git_worktree
     copy_catalog_modules(root)
