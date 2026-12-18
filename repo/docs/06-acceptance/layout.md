@@ -22,6 +22,9 @@ For a move, compare with the [prior obligations](../01-governance/repository-che
 - Compare registered project sets, component IDs, direct memberships,
   uses, participants and each owner-local acceptance link after mapping
   paths. Preserve guidance at its intended use, not on all siblings.
+- Scope ignored outputs to their native projects. Check that a Node
+  package and a test under `bin/` remain visible while a .NET project's
+  generated files do not appear as authored inputs.
 - Compare native workspace membership, build imports, sources and
   selection by target. A library can compile without shared sources:
   drop a shared glob match and check a real dependent consumer.

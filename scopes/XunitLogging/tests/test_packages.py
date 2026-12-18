@@ -129,7 +129,10 @@ def test_ordinary_suite_keeps_shared_logging(
 ) -> None:
     """XLOG-001: a source-only override must not reach the ordinary suite."""
     project = GROUP / "scopes" / component / "tests" / suite / f"{suite}.csproj"
-    shared = GROUP / "Directory.Packages.props"
+    # Do not use the group forwarder as its own expected baseline.
+    shared = (
+        GROUP.parents[1] / "repo/build/dotnet/package/Directory.Packages.props"
+    )
     expected = logging_version(
         project, f"-p:DirectoryPackagesPropsPath={shared}"
     )

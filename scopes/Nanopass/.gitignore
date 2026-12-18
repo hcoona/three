@@ -1,0 +1,7 @@
+/generators/bin/
+/generators/obj/
+/src/bin/
+/src/obj/
+/tests/*/bin/
+/tests/*/obj/
+/tests/*/TestResults/

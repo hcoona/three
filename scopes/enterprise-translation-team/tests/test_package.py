@@ -69,6 +69,15 @@ def read_frontmatter(path: Path) -> tuple[dict[str, str], str]:
     return data, body
 
 
+def test_documented_source_bundle() -> None:
+    """Resolve the local Copilot argument from its documented directory."""
+    readme = (OWNER / "README.md").read_text(encoding="utf-8")
+    (argument,) = re.findall(r"^copilot plugin install (\S+)$", readme, re.M)
+    assert OWNER.parents[1] / argument == ROOT
+    for manifest in ("plugin.json", "apm.yml"):
+        assert (ROOT / manifest).is_file()
+
+
 def test_plugin_json() -> None:
     manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
     name = manifest.get("name", "")

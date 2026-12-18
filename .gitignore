@@ -27,9 +27,6 @@ apm_modules/
 /.github/agents/translation-reviser.agent.md
 /.github/agents/translation-terminologist.agent.md
 /.github/agents/translation-workflow-lead.agent.md
-/scopes/**/bin/
-/scopes/**/obj/
-/scopes/**/TestResults/
 /scopes/nbgv-python/library/dist/
 /scopes/nbgv-python/samples/nbgv-hatch-demo/dist/
 /scopes/WebHdfs.Extensions.FileProviders/tests/WebHdfs.Extensions.FileProviders.UnitTest/config.dev.ini

@@ -13,7 +13,7 @@ From the repository root, use the [workspace installation](../../repo/docs/02-ar
 or install the source bundle locally for Copilot development:
 
 ```sh
-copilot plugin install ./enterprise-translation-team/src/enterprise-translation-team
+copilot plugin install ./scopes/enterprise-translation-team/src/enterprise-translation-team
 ```
 
 Reinstall the local plugin after edits. The [package tests](tests/test_package.py)

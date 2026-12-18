@@ -18,7 +18,8 @@ as well as the archives. The ordinary v2 and v3 suites must use the shared
 test setting for `Microsoft.Extensions.Logging`, not a compatibility floor
 intended for consumers. Compare each effective version with an evaluation
 of the same project using the [shared package defaults](../../../../repo/build/dotnet/package/Directory.Packages.props)
-explicitly. Moving v3's override from `src/` to its parent must fail this
+explicitly, not the group's forwarding file. A test-only override in
+that forwarding file must fail for both ordinary suites. Moving v3's override from `src/` to its parent must fail this
 comparison even if the package itself is unchanged. The minimum-dependency
 suite deliberately has different settings; keep its native checks.
 
