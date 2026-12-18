@@ -1,4 +1,3 @@
-using System.Text.Json;
 using WorkflowDelivery.Platform;
 using WorkflowDelivery.Repository;
 
@@ -9,20 +8,13 @@ internal static class WslPortableBundle
     private const string Git = "bin/git-credential-devcred-bridge";
     private const string Run = "bin/dev-credential-bridge";
     private const string Keyring = "libexec/keyring/keyring";
-    private const string NuGet = "libexec/nuget/CredentialProvider.DevCredentialBridge";
+    private const string NuGet = "libexec/nuget/nuget-plugin-dev-credential-bridge";
 
-    internal static readonly string[] Executables = [Git, Run, Keyring];
+    internal static readonly string[] Executables = [Git, Run, Keyring, NuGet];
 
-    private static readonly string[] Applications = [.. Executables, NuGet];
     private static readonly string[] Required =
     [
         .. Executables,
-        .. Applications.SelectMany(entry => new[]
-        {
-            entry + ".dll", entry + ".deps.json", entry + ".runtimeconfig.json",
-            Path.GetDirectoryName(entry) + "/DevCredentialBridge.Core.dll",
-        }).Distinct(StringComparer.Ordinal),
-        "libexec/nuget/NuGet.Protocol.dll",
         "share/python/dev_credential_bridge_keyring.py",
         "README.md", "share/licenses/COPYING", "share/licenses/COPYING.LESSER",
         "share/licenses/LGPL-3.0-linking-exception.txt", "share/licenses/LICENSE.APACHE.txt",
@@ -68,22 +60,10 @@ internal static class WslPortableBundle
                 name.StartsWith("libhost", StringComparison.Ordinal) ||
                 name.Contains(".so", StringComparison.Ordinal) ||
                 name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
-                name is "dotnet" or "System.Private.CoreLib.dll" ||
+                name == "dotnet" || name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
                 relative.Contains("/runtimes/", StringComparison.Ordinal))
                 throw new InvalidDataException("Unexpected WSL bundle entry: " + relative);
-        }
-
-        foreach (string entry in Applications)
-        {
-            using JsonDocument config = JsonDocument.Parse(File.ReadAllText(
-                Path.Combine(root, entry + ".runtimeconfig.json")));
-            JsonElement options = config.RootElement.GetProperty("runtimeOptions");
-            JsonElement framework = options.GetProperty("framework");
-            if (options.TryGetProperty("includedFrameworks", out _) ||
-                framework.GetProperty("name").GetString() != "Microsoft.NETCore.App" ||
-                !Version.TryParse(framework.GetProperty("version").GetString(),
-                    out Version? version) || version.Major != 11)
-                throw new InvalidDataException("WSL bundle requires an external .NET 11 runtime.");
         }
     }
 
@@ -109,7 +89,7 @@ internal static class WslPortableBundle
         NativeCommandResult keyring = await NativeProcess.ExecuteAsync(
             Probe(Path.Combine(consumer, Keyring), []), token);
         NativeCommandResult nuget = await NativeProcess.ExecuteAsync(
-            Probe("dotnet", [Path.Combine(consumer, NuGet + ".dll")]), token);
+            Probe(Path.Combine(consumer, NuGet), []), token);
         if (keyring is not
             {
                 Termination: NativeTermination.Exited, ExitCode: 1, Error: null,

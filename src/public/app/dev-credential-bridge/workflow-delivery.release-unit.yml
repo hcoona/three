@@ -6,8 +6,12 @@ builds:
     definition: dotnet/github-release-portable-bundle-v1
     entry-point: DevCredentialBridge/DevCredentialBridge.csproj
     outputs:
-      - { id: win-x64, role: portable-package, kind: portable-zip }
-      - { id: linux-x64, role: portable-package, kind: portable-tar-gz }
+      - id: win-x64
+        role: portable-package
+        kind: portable-zip
+      - id: linux-x64
+        role: portable-package
+        kind: portable-tar-gz
     qualification:
       asset-prefix: dev-credential-bridge
       additional-projects:
@@ -16,8 +20,9 @@ builds:
         - DevCredentialBridge.Run/DevCredentialBridge.Run.csproj
       packaging-script: packaging/windows/package.ps1
       wsl-packaging-script: packaging/wsl/stage.ps1
-      consumer: dev-credential-bridge-v1
+      consumer: dev-credential-bridge-v2
       repository-inputs:
+        - src/public/app/dev-credential-bridge/packaging/stage-native.ps1
         - COPYING
         - COPYING.LESSER
         - LICENSES/LGPL-3.0-linking-exception.txt

@@ -303,7 +303,7 @@ internal static class PortableArchivePreparation
             throw new InvalidDataException("Portable producer must execute on its native target.");
     }
 
-    private static void RequireExecutable(string path, string rid)
+    internal static void RequireExecutable(string path, string rid)
     {
         using FileStream stream = File.OpenRead(path);
         if (rid == "win-x64")

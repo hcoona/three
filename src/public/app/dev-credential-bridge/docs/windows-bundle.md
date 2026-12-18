@@ -2,7 +2,8 @@
 
 This portable prerelease bundle contains the Windows x64 Git helper for Azure
 Repos HTTPS, the NuGet plugin, the Python keyring helper and the script
-wrapper for Azure Artifacts.
+wrapper for Azure Artifacts. These four Native AOT executables need no
+separate .NET runtime. Use the .NET 11 SDK for NuGet operations.
 
 ## Scope and prior verification
 
@@ -23,7 +24,8 @@ synthetic provider. Check the selected CLI separately before using an account.
 ## Build from source
 
 Use PowerShell 7.4 or later and the .NET SDK pinned by the checkout's
-`global.json`. Run from the repository root.
+`global.json`. Install the Visual Studio Desktop development with C++ workload
+for Native AOT. Run from the repository root.
 
 ```powershell
 ./src/public/app/dev-credential-bridge/packaging/windows/package.ps1
@@ -150,17 +152,19 @@ An organization name in that field cannot disambiguate accounts. See the
 
 ### NuGet
 
-In a fresh PowerShell session, set the explicit .NET NuGet plugin path to the
-managed DLL in the extracted directory. Include any other plugins required
-for that session in the semicolon-separated list. Set the account selector
+In a fresh PowerShell session, remove the former managed DLL setting:
+`NUGET_NETCORE_PLUGIN_PATHS` takes precedence over `NUGET_PLUGIN_PATHS`.
+Use the new executable name as installed. If other plugins are required,
+include their trusted paths in the semicolon-separated list instead of
+reusing the old Bridge path. Set the account selector
 when the source has multiple account bindings. Use the exact v3 service index
 from the effective NuGet source configuration, including the literal view
 name if applicable.
 
 ```powershell
 $bundle = 'C:\Tools\DevCredentialBridge'
-$plugin = Join-Path $bundle 'libexec\nuget\CredentialProvider.DevCredentialBridge.dll'
-$env:NUGET_NETCORE_PLUGIN_PATHS = (@($plugin, $env:NUGET_NETCORE_PLUGIN_PATHS) | Where-Object { $_ }) -join ';'
+Remove-Item Env:NUGET_NETCORE_PLUGIN_PATHS -ErrorAction SilentlyContinue
+$env:NUGET_PLUGIN_PATHS = Join-Path $bundle 'libexec\nuget\nuget-plugin-dev-credential-bridge.exe'
 dotnet restore
 ```
 

@@ -141,6 +141,24 @@ public sealed class GithubReleasePreparationScopeTests
     }
 
     [TestMethod]
+    public void BridgeWslVariantUsesEachEndpointsDeclaredConsumer()
+    {
+        GithubReleaseUnit current = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
+        var legacy = current.Bundle! with { Consumer = "dev-credential-bridge-v1" };
+        GithubReleaseUnit basis = ReleaseUnitCatalog.ToGithubRelease(current.Source with
+        {
+            Builds = [current.Build with { Qualification = legacy }],
+        });
+
+        Assert.AreEqual(new DotNetReleaseVariant("", null, RestoreConfigFile: "nuget.config"),
+            GithubReleasePreparationScope.Variant(basis, "linux-x64"));
+        Assert.AreEqual(new DotNetReleaseVariant("linux-x64", null, true, "nuget.config", true),
+            GithubReleasePreparationScope.Variant(current, "linux-x64"));
+        Assert.AreEqual(GithubReleasePreparationScope.Variant(basis, "win-x64"),
+            GithubReleasePreparationScope.Variant(current, "win-x64"));
+    }
+
+    [TestMethod]
     public void BridgeSelectionIncludesAllProjectsAndPackageInputs()
     {
         GithubReleaseUnit unit = ReleaseUnitCatalog.GithubRelease("dev-credential-bridge");
@@ -151,7 +169,7 @@ public sealed class GithubReleasePreparationScopeTests
             "DevCredentialBridge.Keyring/DevCredentialBridge.Keyring.csproj",
             "DevCredentialBridge.Run/DevCredentialBridge.Run.csproj",
             "packaging/windows/package.ps1", "python/verify_windows_bundle.py",
-            "packaging/wsl/stage.ps1", "docs/wsl-bundle.md",
+            "packaging/wsl/stage.ps1", "packaging/stage-native.ps1", "docs/wsl-bundle.md",
             "docs/windows-bundle.md", "python/dev_credential_bridge_keyring.py",
         ];
         string[] changes = [.. paths.Select(path => unit.ProductDirectory + "/" + path),

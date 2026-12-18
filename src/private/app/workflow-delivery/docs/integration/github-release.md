@@ -230,7 +230,7 @@ access or publication capability.
 `dotnet/github-release-portable-bundle-v1` uses the portable version plan,
 one native producer per declared RID, archive names, digest-bound Release
 body and complete original join described above. The bundle producer owns
-different publish and clean-consumer checks. The current `dev-credential-bridge-v1`
+different publish and clean-consumer checks. The current `dev-credential-bridge-v2`
 declaration requires a Windows `win-x64` ZIP and a WSL 2 `linux-x64` tarball
 with the same version and revision. The pair uses the Buddy channel and its
 existing protected publish Environment. Earlier Windows-only bundle
@@ -260,11 +260,11 @@ child environment and exit status. Only synthetic identities, a disposable
 provider and isolated configuration are used. A missing entry, failed
 consumer, incomplete producer roster or changed archive fails qualification.
 The [WSL stage script](../../../../../public/app/dev-credential-bridge/packaging/wsl/stage.ps1)
-publishes with the native Linux SDK and an external .NET 11 framework.
-The producer writes a sorted tarball with executable modes on the two
-public apphosts and the private keyring apphost. Its clean consumer
-checks the extracted bytes, modes, runtime references and startup of
-the four installed adapters. The hosted Linux check can run without
+and Windows packager use the [shared Native AOT stage](../../../../../public/app/dev-credential-bridge/packaging/stage-native.ps1).
+Both producers require four native executables without managed sidecars.
+The Linux producer writes a sorted tarball with executable modes on the two
+public commands and the private keyring and NuGet helpers. Its clean consumer
+checks the extracted bytes, modes and startup of all four adapters. The hosted Linux check can run without
 WSL interop. A Windows provider smoke in WSL 2 is separate evidence.
 See the [WSL manual installation guide](../../../../../public/app/dev-credential-bridge/docs/wsl-bundle.md).
 Real accounts, provider compatibility and live publishing require their own evidence.
@@ -350,8 +350,11 @@ Release/RID variants. Each query first checks the native restore graph for
 committed locks and distinct, unlinked restore output directories inside the
 variant's external scratch. It then restores its entry project in locked mode
 with the repository's normal NuGet audit. Bridge evaluates the four projects
-with the explicit Windows RID for the ZIP and the framework-dependent,
-RID-less graph for the WSL tarball, using the repository NuGet configuration.
+using each endpoint's own consumer declaration and repository NuGet
+configuration. Both versions use the explicit Windows RID for the ZIP.
+For WSL, historical `dev-credential-bridge-v1` uses a framework-dependent,
+RID-less graph. The v2 consumer uses an explicit, self-contained
+`linux-x64` graph. The v2 projects enable Native AOT for both RIDs.
 Entra uses its declared Windows
 runtime and the repository NuGet configuration for a Release restore. Its
 version query and publish use the same Release configuration. ImageOcclusionEditor

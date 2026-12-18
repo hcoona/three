@@ -13,6 +13,7 @@ TENANT = "11111111-2222-3333-4444-555555555555"
 ACCOUNT = "probe@example.invalid"
 FEED = "https://pkgs.dev.azure.com/example/project/_packaging/test/"
 INDEX = FEED + "pypi/simple/"
+NUGET = FEED + "nuget/v3/index.json"
 REGISTRY = FEED + "npm/registry/"
 SAMPLE = "synthetic.test.only"
 
@@ -39,6 +40,7 @@ def configure() -> None:
                 "version": 1,
                 "entraExecutable": sys.executable,
                 "bindings": [],
+                "nugetBindings": [dict(identity, source=NUGET)],
                 "pythonBindings": [dict(identity, source=INDEX)],
                 "npmBindings": [
                     dict(identity, name="probe", registry=REGISTRY)
@@ -80,10 +82,10 @@ def configure() -> None:
         )
 
 
-def check_plugin(dotnet: str, plugin: Path) -> None:
+def check_plugin(plugin: Path) -> None:
     """Complete both halves of the NuGet handshake before requesting claims."""
-    with subprocess.Popen(  # noqa: S603 - selected tool and extracted DLL
-        [dotnet, plugin, "-Plugin"],
+    with subprocess.Popen(  # noqa: S603 - extracted native plugin
+        [plugin, "-Plugin"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
@@ -148,6 +150,46 @@ def check_plugin(dotnet: str, plugin: Path) -> None:
                 },
                 "Authentication unavailable",
             )
+            for request_id, uri in (
+                ("unbound", NUGET.replace("/test/", "/sibling/")),
+                ("bound", NUGET),
+            ):
+                send(
+                    RequestId=request_id,
+                    Type="Request",
+                    Method="GetAuthenticationCredentials",
+                    Payload={
+                        "Uri": uri,
+                        "IsRetry": False,
+                        "IsNonInteractive": True,
+                        "CanShowDialog": False,
+                    },
+                )
+                reply = json.loads(incoming.readline())
+                while reply["Type"] == "Progress":
+                    reply = json.loads(incoming.readline())
+                require(
+                    reply["Type"] == "Response"
+                    and reply["RequestId"] == request_id
+                    and reply["Method"] == "GetAuthenticationCredentials",
+                    "Unexpected credential response",
+                )
+                payload = reply["Payload"]
+                if request_id == "bound":
+                    require(
+                        payload["ResponseCode"] == "Success"
+                        and payload["Username"] == "EntraToken"
+                        and payload["Password"] == SAMPLE
+                        and payload["AuthenticationTypes"] == ["Basic"],
+                        "Synthetic feed credential unavailable",
+                    )
+                else:
+                    require(
+                        payload["ResponseCode"] == "NotFound"
+                        and not payload.get("Username")
+                        and not payload.get("Password"),
+                        "Unbound feed not declined",
+                    )
             send(RequestId="close", Type="Request", Method="Close")
             require(process.wait(timeout=15) == 0, "Plugin failed to close")
         finally:
@@ -178,9 +220,9 @@ def check_python(root: Path) -> None:
 def main() -> None:
     """Run each check outside the checkout with only bin on the public PATH."""
     root = Path(sys.argv[1])
-    git, dotnet = shutil.which("git"), shutil.which("dotnet")
-    if not git or not dotnet:
-        message = "Git and dotnet are required"
+    git = shutil.which("git")
+    if not git:
+        message = "Git is required"
         raise RuntimeError(message)
     commands = root / "bin"
     os.environ["PATH"] = os.pathsep.join(
@@ -198,10 +240,7 @@ def main() -> None:
         helper.stdout.splitlines() == ["version 0", "capability authtype"],
         "Git helper discovery failed",
     )
-    check_plugin(
-        dotnet,
-        root / "libexec/nuget/CredentialProvider.DevCredentialBridge.dll",
-    )
+    check_plugin(root / "libexec/nuget/nuget-plugin-dev-credential-bridge.exe")
     check_python(root)
     child = """import os, sys
 scope = sys.argv[1].removeprefix('https:').removesuffix('registry/')

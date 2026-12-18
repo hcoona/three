@@ -1419,21 +1419,24 @@ public sealed partial class GithubReleaseTests(TestContext context)
         PortableBundleQualification bundle = unit.Bundle!;
         Assert.ThrowsExactly<InvalidDataException>(() =>
             ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Channels = ["official"] }));
+        var windowsOnly = bundle with { WslPackagingScript = null };
         var previous = unit.Build with
         {
             Outputs = [unit.Build.Outputs.Single(output => output.Id == "win-x64")],
-            Qualification = bundle with { WslPackagingScript = null },
+            Qualification = windowsOnly with { Consumer = "dev-credential-bridge-v1" },
         };
         Assert.ThrowsExactly<InvalidDataException>(() =>
             ReleaseUnitCatalog.ToGithubRelease(unit.Source with { Builds = [previous] }));
-        GithubReleaseUnit previousDryRun = ReleaseUnitCatalog.ToGithubRelease(unit.Source with
-        {
-            Channels = ["buddy-dry-run"],
-            Builds = [previous],
-        });
+        var dryRun = unit.Source with { Channels = ["buddy-dry-run"], Builds = [previous] };
+        GithubReleaseUnit previousDryRun = ReleaseUnitCatalog.ToGithubRelease(dryRun);
         Assert.AreEqual("win-x64", Assert.ContainsSingle(previousDryRun.DeclaredPortableRids));
+        Assert.ThrowsExactly<InvalidDataException>(() =>
+            ReleaseUnitCatalog.ToGithubRelease(dryRun with
+            {
+                Builds = [previous with { Qualification = windowsOnly }],
+            }));
         Reject(bundle with { Consumer = "unknown" });
-        Reject(bundle with { WslPackagingScript = null });
+        Reject(windowsOnly);
         Reject(bundle with { AdditionalProjects = bundle.AdditionalProjects[..2] });
         Reject(bundle with
         {

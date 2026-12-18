@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using NuGet.Protocol.Plugins;
 
@@ -127,8 +128,7 @@ internal sealed class NuGetPlugin(
             handlers.TryAdd(method, new RequestHandler(
                 async (connection, message, responseHandler, token) =>
                 {
-                    TRequest request = MessageUtilities.DeserializePayload<TRequest>(message)
-                        ?? throw new InvalidDataException();
+                    TRequest request = ReadPayload<TRequest>(message);
                     TResponse response;
                     using (progressInterval is null
                         ? null
@@ -149,6 +149,24 @@ internal sealed class NuGetPlugin(
                 session.Token
             ));
         }
+    }
+
+    // NuGet/Home#15179: in 8.0.1 the trimmed STJ feature switch reduces this helper to
+    // a cast. Keep the exception on this call only; recheck it when upgrading NuGet.
+    [UnconditionalSuppressMessage("Trimming", "IL2026",
+        Justification = "The publish-time STJ switch removes JObject conversion.")]
+    [UnconditionalSuppressMessage("AOT", "IL3050",
+        Justification = "NuGet casts its already typed, source-generated payload.")]
+    private static T ReadPayload<T>(Message message) where T : class
+    {
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported
+            && (!AppContext.TryGetSwitch("NuGet.UseSystemTextJsonDeserialization", out bool enabled)
+                || !enabled))
+        {
+            throw new InvalidDataException();
+        }
+
+        return MessageUtilities.DeserializePayload<T>(message) ?? throw new InvalidDataException();
     }
 
     private async Task<GetAuthenticationCredentialsResponse> AuthenticateAsync(

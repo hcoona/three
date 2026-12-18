@@ -15,18 +15,19 @@ and publish checks used synthetic credentials with loopback receivers.
 ## Build and configure
 
 From the repository root in WSL, use the SDK pinned in `global.json`.
-This builds framework-dependent Linux apphosts. Keep the output directories
-intact and use the matching .NET runtime.
+Install the Native AOT build prerequisites (Clang and the zlib development
+package on Ubuntu). Use a fresh output directory.
 
 ```bash
 bridge="$PWD/src/public/app/dev-credential-bridge"
-out="$PWD/artifacts/wsl-bridge"
+bin="$PWD/artifacts/wsl-bridge"
 for project in DevCredentialBridge CredentialProvider.DevCredentialBridge DevCredentialBridge.Keyring DevCredentialBridge.Run
 do
-    dotnet build "$bridge/$project/$project.csproj" -c Release \
-        -p:RestoreLockedMode=true --artifacts-path "$out" || exit 1
+    dotnet publish "$bridge/$project/$project.csproj" -c Release -r linux-x64 \
+        -p:RestoreLockedMode=true -o "$bin/$project" || exit 1
 done
-bin="$out/bin"
+plugin="$bin/CredentialProvider.DevCredentialBridge"
+mv "$plugin/CredentialProvider.DevCredentialBridge" "$plugin/nuget-plugin-dev-credential-bridge"
 export DEV_CREDENTIAL_BRIDGE_CONFIG="$HOME/.config/DevCredentialBridge/config.json"
 ```
 
@@ -49,25 +50,33 @@ route requests silent acquisition only. It never switches providers.
 ## Select a client
 
 Run each example in a fresh trusted session with only the intended sources.
-Keep other credential helpers, tracing and fallback sources disabled.
+Keep other credential helpers, tracing and fallback sources disabled. From
+the repository root, set these paths in each new shell before running the
+client from its working directory:
+
+```bash
+bridge="$PWD/src/public/app/dev-credential-bridge"
+bin="$PWD/artifacts/wsl-bridge"
+export DEV_CREDENTIAL_BRIDGE_CONFIG="$HOME/.config/DevCredentialBridge/config.json"
+```
 
 - **Git** uses the [Azure Repos binding](git-entra-windows.md). Git must
   support the authtype capability and include the repository path.
 
     ```bash
-    PATH="$bin/DevCredentialBridge/release:$PATH" GIT_TERMINAL_PROMPT=0 \
+    PATH="$bin/DevCredentialBridge:$PATH" GIT_TERMINAL_PROMPT=0 \
         git -c credential.helper= -c credential.helper=devcred-bridge \
         -c credential.useHttpPath=true ls-remote "$origin" HEAD
     ```
 
 - **NuGet** uses the [exact v3 index](nuget-entra-windows.md). Select the
-  plugin assembly for the Linux SDK. Run different accounts on the same host
+  native executable for the Linux SDK. Run different accounts on the same host
   in separate restores. The source-authentication protocol also applies to
   push requests.
 
     ```bash
-    plugin=CredentialProvider.DevCredentialBridge
-    NUGET_NETCORE_PLUGIN_PATHS="$bin/$plugin/release/$plugin.dll" \
+    env -u NUGET_NETCORE_PLUGIN_PATHS \
+        NUGET_PLUGIN_PATHS="$bin/CredentialProvider.DevCredentialBridge/nuget-plugin-dev-credential-bridge" \
         dotnet restore --configfile "$config"
     ```
 
@@ -78,7 +87,7 @@ Keep other credential helpers, tracing and fallback sources disabled.
   in an environment with keyring installed.
 
     ```bash
-    helper="$bin/DevCredentialBridge.Keyring/release"
+    helper="$bin/DevCredentialBridge.Keyring"
     PATH="$helper:$PATH" python -m pip install --no-input --keyring-provider subprocess --index-url "$index" "$package"
     PATH="$helper:$PATH" uv pip install --keyring-provider subprocess --index-url "$uv_index" "$package"
     export DEV_CREDENTIAL_BRIDGE_KEYRING_EXE="$helper/keyring"
@@ -93,7 +102,7 @@ Keep other credential helpers, tracing and fallback sources disabled.
   that discard environment keys containing URL punctuation.
 
     ```bash
-    runner="$bin/DevCredentialBridge.Run/release/dev-credential-bridge"
+    runner="$bin/DevCredentialBridge.Run/dev-credential-bridge"
     "$runner" run --binding team-packages -- "$node" "$npm_cli_js" ci --ignore-scripts
     "$runner" run --binding team-packages -- "$pnpm_binary" install --ignore-scripts
     ```

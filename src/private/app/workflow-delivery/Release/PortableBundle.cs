@@ -18,7 +18,7 @@ internal static class PortableBundle
         ["bin/git-credential-devcred-bridge.exe", "bin/dev-credential-bridge.exe"];
     private static readonly string[] Required =
     [
-        .. Commands, "libexec/nuget/CredentialProvider.DevCredentialBridge.dll",
+        .. Commands, "libexec/nuget/nuget-plugin-dev-credential-bridge.exe",
         "libexec/keyring/keyring.exe", "share/python/dev_credential_bridge_keyring.py",
         "README.md", "share/licenses/COPYING", "share/licenses/COPYING.LESSER",
         "share/licenses/LGPL-3.0-linking-exception.txt", "share/licenses/LICENSE.APACHE.txt",
@@ -27,7 +27,8 @@ internal static class PortableBundle
     ];
 
     internal static bool Supports(string entryPoint, PortableBundleQualification recipe) =>
-        recipe.Consumer == "dev-credential-bridge-v1" &&
+        (recipe.Consumer == "dev-credential-bridge-v1" ||
+            recipe is { Consumer: "dev-credential-bridge-v2", WslPackagingScript: not null }) &&
         entryPoint == "DevCredentialBridge/DevCredentialBridge.csproj" &&
         recipe.AdditionalProjects.Length == AdditionalProjects.Length &&
         recipe.AdditionalProjects.ToHashSet(StringComparer.Ordinal).SetEquals(AdditionalProjects);
@@ -74,6 +75,14 @@ internal static class PortableBundle
             if (!File.Exists(Path.Combine(root, item)) || new FileInfo(Path.Combine(root, item))
                     .Length == 0)
                 throw new InvalidDataException("Missing or empty bundle entry: " + item);
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                PortableArchivePreparation.RequireExecutable(path, "win-x64");
+            else if (path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Unexpected managed bundle file.");
+        }
         if (!Directory.EnumerateFileSystemEntries(Path.Combine(root, "bin"))
                 .Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal)
                 .SetEquals(Commands.Select(Path.GetFileName)))

@@ -91,6 +91,12 @@ The first [TLA+ models](docs/models/README.md) cover binding selection and the
 credential delivery contract. Add the concrete boundary models for each admitted
 journey before implementation.
 
+Current source builds publish all four adapters with Native AOT. For a new
+bundle, follow the [Windows](docs/windows-bundle.md#nuget) or
+[WSL](docs/wsl-bundle.md#client-configuration) migration instructions. The
+older managed plugin uses different discovery settings; follow the README
+inside the archive matching your installation.
+
 The [first Buddy release](https://github.com/hcoona/three/releases/tag/buddy/dev-credential-bridge/v1.0.0-beta.265)
 provides a [Windows x64 ZIP](docs/windows-bundle.md) and a
 [WSL 2 x64 tarball](docs/wsl-bundle.md). The [changelog](CHANGELOG.md)
