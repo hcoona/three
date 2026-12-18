@@ -169,7 +169,8 @@ local yaml_linters = new Mapping<String, Step> {
   ["yaml-prettier"] {
     profiles = List("small")
     exclude = general_exclude_list
-    glob = List("*.yml", "*.yaml")
+    // Keep the CodeRabbit configuration explicit for CI scope ownership.
+    glob = List("*.yml", "*.yaml", ".coderabbit.yaml")
     stage = List("*.yml", "*.yaml")
     check = new Command {
       argv = List("./node_modules/.bin/prettier", "--check", "--", "{{files}}")
