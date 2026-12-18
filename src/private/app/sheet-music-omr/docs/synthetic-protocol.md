@@ -46,7 +46,9 @@ entry, this record governs:
   sim-to-real crop statistics (W4d);
 - blind off-the-shelf system-detection benchmarking (`comb + DP`,
   `kobimusic/copisteria`, and isolated external `homr` CLI) and candidate
-  carry-state system-assembly validation (W5).
+  carry-state system-assembly validation (W5);
+- a separate [shared staff evidence check](#shared-staff-evidence)
+  outside training and recognition evaluation.
 
 It does not re-specify the [Text Score 2 format](text-format.md), the W1
 [comparison protocol](comparison-protocol.md), or the W2/W3
@@ -982,3 +984,160 @@ isolation, reconstruction, supervision and visibility checks still apply.
    selected failures from representative coverage and replays from new
    timings. Retain private inputs, receipts and failed controls under the
    existing W9c rules. Stop on a false acceptance or broken binding.
+
+## Shared staff evidence
+
+For [#2554](https://github.com/hcoona/three/issues/2554), ask whether a
+non-piano part can supply **both sides of a verifiable reading question**.
+For example, keep four eighth notes in order. Join all four, then join
+them in two pairs. Can we establish the middle connection in one image
+and the break in the other without changing the notes?
+
+This is a source and image feasibility check, not W9c intake or a new
+reader. It needs the separate #2554 [Wave entry](../../../../../docs/delivery-wave.md),
+the [limited exception](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
+and this independently reviewed protocol on `main` before implementation
+or execution. Keep W9c's Mutopia layout check separate. No outcome here
+qualifies a source for training, changes a mask or counts as recognition
+or transfer evidence.
+
+### Sources and isolation
+
+- Use only the staged [OpenScore Lieder v3.0.0](comparison-protocol.md#openscore-lieder-sample)
+  archive and identifiable, already local public-domain
+  [Mutopia sources](https://github.com/MutopiaProject/MutopiaProject/blob/f0ea248460277d69abe497f962c492d35886b1d4/README.md#L1-L9).
+  For Lieder inspect the score **before** piano extraction, including the
+  sung part. For Mutopia require the exact edition, source revision and
+  explicit public-domain evidence for the contribution, not just the work.
+  A PDF or MIDI file alone cannot label a passage. Report missing sources
+  as unavailable; never fetch substitutes or pool a one-source result
+  into a two-source claim.
+- Before inspection, freeze a private manifest with the clean code
+  revision and tree, environment and tool hashes, input roots and archive
+  digests, exclusion bindings, sampling and grouping rules, extraction
+  rules, rendering settings, controls and stop conditions. At intake bind
+  each item, its identity, hashes, rights evidence and rejection or use.
+  Reconcile Lieder with the [archive pin](../src/sheet_music_omr/harness/downloads.py)
+  and original download evidence. Reject duplicate or unsafe entries.
+  Keep original bytes read-only. Mark each source and derivative
+  `rights_variant=permissive` only after verifying its rights. Store
+  diagnostic pairs separately, never in a training or evaluation manifest.
+- For this intake only, apply the [metadata-only exclusion procedure](#identify-works-before-generating-variants)
+  of step 2 for fresh PDMX, using the same two frozen inputs and checks.
+  Isolate it from rendering. Never follow status locators. Before passage
+  extraction check per-item rights, batch IDs, raw and extracted hashes,
+  explicit composer and work title, alternate credits, titles, translations
+  and catalogues. Reject matches and unresolved identities. An artist,
+  instrument or repository name is not a composer. No other `TEST`
+  access, `TRAIN_DEV` or use of protected evaluation examples. This
+  exclusion check cannot establish independence from development music.
+- Use a fresh private run outside every checkout, with a network-isolated,
+  time-limited local CPU reader and read-only mounts. Treat source text as
+  data. Parse only a declared subset of MuseScore XML or literal LilyPond
+  notation with fully resolved local context. Reject unsafe paths, entities,
+  external resources and ambiguous dependencies. Do not compile LilyPond,
+  evaluate Scheme, run source macros, follow includes or launch a score
+  editor. If a required value depends on them, keep it unsupported.
+  Feed only newly serialized, allowlisted notes and settings to the
+  installed isolated Verovio worker, never raw files or source strings.
+  Preserve the [W9 safeguards](training-protocol.md#w9-recognition-and-model-evaluation-protocol)
+  for existing ledgers, process cleanup, manifests and retained failures.
+  Check guard digests before invoking helpers, including during cleanup.
+  Time out each source reader and renderer job after 300 seconds and
+  limit each rendering to one page. On timeout kill the process tree;
+  verify termination before removing owned scratch. Log actual
+  versions, font and rasterizer digests, settings, times and dispositions.
+  No GPU, model, installation, acquisition or external score transfer.
+
+### What one example means
+
+1. **Group the works.** Inventory both sources separately. Group
+   matching works across collections before selecting; keep duplicates,
+   alternate editions, arrangements and transpositions together. Use
+   identities and note/interval and duration comparisons; record suspected
+   overlaps, prior use and unknown exposure. Keep existing partitions
+   and holds intact. Exclude uncertain links and known held works; use
+   only permitted provenance, not evaluation data. Never claim an unseen
+   split. Freeze groups, candidate windows and reasons before image checks.
+2. **Choose the staff.** Take a contiguous two-quarter span, on beat
+   boundaries within one bar, of a single non-transposing voice on an
+   ordinary five-line staff. Require an established clef, spelled positions,
+   explicit written values or unambiguous inherited values and no missing
+   context. Take four eighths or two eighths and a quarter at either
+   end. Require undotted notes without alterations, tuplets, grace notes,
+   chords, rests, ties, ottavas or cross-boundary connections. Record the
+   declared part or voice role; an unknown role is not evidence of another
+   instrument. Preserve the source locator, voice, onset, durations, beam
+   instructions and exclusions. Independently check these facts against
+   the bound source; do not derive them from the renderer's export.
+3. **Freeze a new study, not a transcription of the full page.** Set just
+   those notes on one staff in 2/4 with the same clef. Record the deliberate
+   changes: new bar and layout, no other parts, lyrics or expressive marks.
+   Never assert these were absent from the original. Reject an extraction
+   that changes the intended positions, timing or membership. Do not invent
+   a companion staff or submit a partial Text Score 2 document.
+4. **Make the contrast explicit.** For four eighths use one group of four
+   versus two pairs. For a quarter followed by two joined eighths, put
+   the quarter last in the counterpart, keeping the pitches in order;
+   reverse the operation for the opposite source rhythm. Mark the latter
+   as a rhythm **and** grouping change. Retain an applicable original
+   pattern as one side. If the source grouping is automatic or different,
+   label both explicit groupings as controlled variants. Missing beam
+   instructions are not evidence of a printed break. Do not replace a
+   failed variant with an easier one.
+5. **Bind the answer.** Record the ordered attacks. For each, give its
+   integer line/space step from the bottom line (zero, positive upward)
+   and written length in eighths. Name a primary join by the ordered pair
+   of adjacent attack ordinals it connects, not by pitch, x coordinate or
+   beam count. Verify both endpoints and every eligible break. Compare
+   positions, lengths and joins separately and jointly, including attack
+   count and order. [Layer 1](evaluation-protocol.md#normalization-and-mask-layers)
+   intentionally ignores beams. It cannot certify this result. See the
+   [bounded example](models/README.md#staff-evidence-which-notes-are-joined).
+
+### Falsification and reporting
+
+For each source and contrast, select a documented non-piano part. Take
+one eligible window per work group: first by member key, then by written
+bar ordinal, onset, part, staff and voice ordinal. Order groups by SHA-256
+of the concatenated, byte-sorted member keys, breaking ties by the key
+list. Encode each key as collection, version and member path, each a UTF-8
+string prefixed by its four-byte big-endian byte length. Use the first
+twelve groups per source and contrast or all if fewer. This panel checks
+feasibility, not prevalence or a minimum for training.
+Retain the original roster and count a shared work once in any union.
+
+Use identical engraving settings within a pair. Bind each side to its
+own input, page, actual staff and bar geometry, crop and final raster.
+Check event order, values and beam endpoints against native output and
+painted glyphs. On the actual raster, record a separate reading by a local
+reviewer or deterministic pixel check of head positions, written durations
+and joins **before** revealing the intended answer or counterpart.
+Do not supply coordinates, expected groupings, file identity or a choice
+between just two alternatives. Record how the reading was made, any prior
+exposure and unreadable evidence. The intended
+answer and its appearance must agree, including unchanged material. A
+round trip, nonempty box or mark count is insufficient.
+
+Require full coverage and positive evidence of each join or clear separation,
+including the corresponding flag or beam endings. Record a contradiction
+as a failure and incomplete evidence as unknown, never a negative
+target. Hold both sides if either is not verified. Before relying on a check,
+require it to accept a verified break and reject a missing head, obscured
+join, exchanged endpoints with equal counts, swapped reference and identical
+input with conflicting targets. Stop and quarantine dependent results on a
+false acceptance, broken binding, uncertain provenance, isolation failure,
+unexpected overlap after screening or inability to verify cleanup.
+
+Report the funnel by source, part type and contrast: attempted files,
+distinct work groups, failures by reason and pairs with both sides,
+one side or neither side verified. Separately count pairs with unknown
+evidence and report their overlap. Separate source extraction from engraving,
+image evidence and reading disagreements. Include unsupported windows and
+the effects of dropping each contributing work. If only one family supplies
+a result, describe a witness, not general support. If one source is missing
+or a contrast has no verified pairs, identify the missing evidence before
+proposing a larger study. Otherwise compare the additional musical contexts
+against the cost of checking them. Keep detailed receipts and pictures
+local. Publish only independently reviewed, [privacy-checked](requirements.md#omr-req-015-privacy-and-fixture-provenance)
+aggregates in #2554. A learning comparison requires a separate decision.

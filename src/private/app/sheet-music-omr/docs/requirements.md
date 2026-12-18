@@ -304,6 +304,16 @@ raw-file `SHA-256` digests and authorized non-notation work-identity metadata
 batch-ID, `SHA-256` digest or normalized composer/work/catalogue match, without
 parsing `TEST` gold notation).
 
+Only for the separate [shared staff evidence check](synthetic-protocol.md#shared-staff-evidence),
+a non-training study may derive a single-staff example from another
+instrument instead of retaining a two-staff piano source. Apply that
+study's restricted notation and verification rules in place of the
+complete-system screen, conversion and coverage checks above. Keep the
+rights, provenance, separation and exclusion requirements. Do not admit
+these inputs or derivatives to a training or evaluation population.
+This exception changes neither the [piano transcription target](#omr-req-001-recognition-target)
+nor the [format boundary](#unsupported-content).
+
 ### OMR-REQ-022: Labeled annotation injection and unlabeled clutter separation
 
 A deterministic, seeded annotation injector shall augment canonical symbolic
