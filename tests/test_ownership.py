@@ -211,6 +211,46 @@ def test_tlc_records_a_fresh_oracle(tmp_path: Path) -> None:
         run_tlc(owner, tmp_path, "Example", "Example", trace=trace)
 
 
+@pytest.mark.tlc
+def test_combined_model_uses_participant_specs(tmp_path: Path) -> None:
+    """GROUP-002: a shared model reads both contracts at their owners."""
+    owner = tmp_path / "Checkout"
+    orders, billing = owner / "Orders", owner / "Billing"
+    for scope in (owner, orders, billing):
+        (scope / "specs").mkdir(parents=True)
+    (owner / "verification").mkdir()
+    (orders / "specs/Orders.tla").write_text(
+        '---- MODULE Orders ----\nPaid(s) == s = "paid"\n====\n'
+    )
+    charge = billing / "specs/Billing.tla"
+    charge.write_text('---- MODULE Billing ----\nCharged(s) == s = "paid"\n====\n')
+    (owner / "specs/Checkout.tla").write_text(
+        "---- MODULE Checkout ----\nEXTENDS Orders, Billing\nVARIABLE step\n"
+        'Init == step = "open"\nNext == step\' = "paid"\n'
+        "Confirmed == Paid(step) => Charged(step)\n====\n"
+    )
+    (owner / "verification/Checkout.cfg").write_text(
+        "INIT Init\nNEXT Next\nINVARIANT Confirmed\n"
+    )
+    missing = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=(orders,))
+    assert missing.returncode != 0
+    assert "Cannot find source file for module Billing" in missing.stdout
+
+    members = (orders, billing)
+    run = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
+    expect_states(run, 2)
+    charge.write_text("---- MODULE Billing ----\nCharged(s) == FALSE\n====\n")
+    adverse = run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
+    expect_invariant(adverse, "Confirmed")
+
+    # The first directory in the search path could otherwise hide the fault.
+    (orders / "specs/Billing.tla").write_text(
+        "---- MODULE Billing ----\nCharged(s) == TRUE\n====\n"
+    )
+    with pytest.raises(ValueError, match="Ambiguous TLC module Billing.tla"):
+        run_tlc(owner, tmp_path, "Checkout", "Checkout", participants=members)
+
+
 def test_model_inventory() -> None:
     cases = tlc_cases()
     selected = [(scope, config) for scope, _, config, _ in cases]

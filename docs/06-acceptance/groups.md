@@ -40,6 +40,12 @@ model. A trace that exposes a paid order before the charge violates the
 property. A trace that records the charge first satisfies this ordering.
 Neither the client library nor the APM package needs a role in this model.
 
+Run the [joint model fixture](../../tests/test_ownership.py) with the two
+participants' specifications in place. Removing a participant from the
+search must leave its import unresolved. Changing Billing's charge rule
+must change the result. A second module of the same name must not hide
+the changed rule.
+
 ## GROUP-003
 
 Refines [GROUP-003](../03-requirements/groups.md#group-003) via [Tests](../01-governance/component-classification.md): suite location determines the owner, not the set of exercised components.

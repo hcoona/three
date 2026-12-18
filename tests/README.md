@@ -80,6 +80,14 @@ temporary owner and supply `timeout` and `fingerprint` explicitly. For
 `PrintT` output, pass `trace=tmp_path / "expected.txt"` and compare the
 observed rows as well as the model verdict. Never reuse a previous run's file.
 
+For a [shared protocol](../docs/06-acceptance/groups.md#group-002), keep
+the configuration at its owner and pass only the participating roots
+to `run_tlc(..., participants=(orders, billing))`. This adds each
+participant's `specs/` to TLC's search, not its verification wrappers
+or all group members. With this option module filenames must be unique
+across those directories and the owner's `specs/` and `verification/`.
+No catalog or test selection follows from a model import.
+
 ## Node.js workspaces
 
 When adopting Node, pin Node and pnpm in the repository's mise configuration
