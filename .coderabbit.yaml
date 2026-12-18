@@ -1,0 +1,52 @@
+---
+language: en-US
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: true
+    approve_on_skipped_review: false
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  collapse_walkthrough: true
+  review_status: true
+  sequence_diagrams: false
+  poem: false
+  suggested_labels: false
+  suggested_reviewers: false
+  estimate_code_review_effort: false
+  # HK runs these tools in CI with repository-specific settings and exclusions.
+  tools:
+    actionlint:
+      enabled: false
+    biome:
+      enabled: false
+    hadolint:
+      enabled: false
+    markdownlint:
+      enabled: false
+    psscriptanalyzer:
+      enabled: false
+    ruff:
+      enabled: false
+    shellcheck:
+      enabled: false
+  path_instructions:
+    - path: '**/*'
+      instructions: >-
+        Report only concrete issues introduced by the change. Explain the
+        triggering conditions and impact. Do not infer that a local workflow
+        step was skipped just because it is not visible in the pull request.
+  path_filters:
+    - '!docs/delivery-wave.md'
+  auto_review:
+    enabled: true
+    drafts: false
+    # Only the default branch (main); entries here would add other branches.
+    base_branches: []
+    auto_incremental_review: true
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: docs/engineering/engineering-principles.md
+        applyTo: 'src/**,tests/**'
