@@ -298,6 +298,45 @@ and run other work without refunding access. Settlement, reconciliation and
 dispatch have weak fairness; verification does not. This does not change
 the [accepted pilot ceilings](../requirements.md#omr-req-019-test-set-touch-governance-and-stage-s0-baselines).
 
+## Staff evidence: which notes are joined?
+
+The [shared staff study](../synthetic-protocol.md#shared-staff-evidence) asks
+a question that the [normalized comparison](../evaluation-protocol.md#normalization-and-mask-layers)
+intentionally does not answer. Take four eighth notes. A beam across notes
+1–3 followed by a flagged note and a flag followed by a beam across 2–4
+give the same positions, lengths and number of joins. Only the first has a
+join from 1 to 2. Moving a file to another catalog cannot change that fact.
+
+[StaffEvidence](StaffEvidence.tla) models one voice in a 2/4 study. The
+attacks, staff positions and written lengths are known. Each gap between
+consecutive eighths can independently be joined or separate. `checked`
+is the set of gaps with a verified **yes or no**. An unchecked gap hides
+all evidence of that decision, including clues at the stems. This is a
+loss model, not an assertion that a particular crop hides those clues.
+
+`Reversible` reconstructs the edges from both ends of each attack's beam
+state. `Coverage` compares a local check of a proposed spelling with all
+readings consistent with the observation. A contradiction rules it out.
+Otherwise, if two eligible gaps are unknown, four spellings still fit.
+Even three complete options cannot guarantee that the right one is shown.
+
+The [configuration](StaffEvidence.cfg) enumerates 26 invented bars as both
+the print and the proposal. For each of two step patterns it checks eight
+ways to join four eighths and five ways to place one quarter among two
+eighths and join or separate the latter when adjacent. With all subsets of
+checked gaps this gives 3,796 initial valuations. Reproduce with:
+
+```shell
+mise run tla:tlc -- -workers 1 -config src/private/app/sheet-music-omr/docs/models/StaffEvidence.cfg src/private/app/sheet-music-omr/docs/models/StaffEvidence.tla
+```
+
+In a temporary configuration replace `Reversible Coverage` with
+`CountsSuffice`, `SilenceIsABreak` or `ThreeCoverAll` individually. Each
+must fail with an initial counterexample. Only legal spellings are modeled.
+This does not check a parser, infer visibility from pixels or certify a
+source. The [voice-label check](#training-labels-renumber-notes-without-reconnecting-beams)
+instead tests whether renumbering changes endpoints.
+
 ## Training labels: renumber notes without reconnecting beams
 
 [TrainingVoiceLabels](TrainingVoiceLabels.tla) checks one staff, two bars,
