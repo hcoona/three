@@ -48,8 +48,9 @@ entry, this record governs:
   `kobimusic/copisteria`, and isolated external `homr` CLI) and candidate
   carry-state system-assembly validation (W5);
 - a separate [shared staff evidence check](#shared-staff-evidence)
-  outside training and recognition evaluation, including the separately
-  bounded [Mutopia snapshot](#mutopia-snapshot).
+  outside training and recognition evaluation, including separately
+  bounded [Mutopia](#mutopia-snapshot) and
+  [OpenScore quartet](#openscore-quartet-snapshot) snapshots.
 
 It does not re-specify the [Text Score 2 format](text-format.md), the W1
 [comparison protocol](comparison-protocol.md), or the W2/W3
@@ -998,10 +999,10 @@ reader. Require the applicable [Wave entry](../../../../../docs/delivery-wave.md
 the [limited exception](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
 and the independently reviewed protocol on `main` before implementing or
 executing the study, including acquisition. The original #2554 local check
-is closed. Only a separate grant for the [Mutopia follow-up](#mutopia-snapshot)
-can permit the two public transfers below. Keep W9c's Mutopia
-layout check separate. No outcome here qualifies a source for training,
-changes a mask or counts as recognition or transfer evidence.
+and [Mutopia follow-up](#mutopia-snapshot) are closed. Each snapshot needs
+its own grant. Keep W9c's Mutopia layout check separate. No outcome here
+qualifies a source for training, changes a mask or counts as recognition
+or transfer evidence.
 
 ### Mutopia snapshot
 
@@ -1095,6 +1096,93 @@ sanitized failure receipts. Verify worker termination and clean only owned
 scratch. Report requests, charged and observed bytes, exclusions and the
 separate source and image outcomes in #2558. Never infer a result from
 a missing source or an unverified pair.
+
+### OpenScore quartet snapshot
+
+For [#2565](https://github.com/hcoona/three/issues/2565), can the same
+contrasts be verified in first-violin parts from different quartet works?
+The [Mutopia check](https://github.com/hcoona/three/issues/2558#issuecomment-7855183133)
+had only one contributing group. This is a separate replication, not a
+comparison of engines or a pooled result. Credit
+[OpenScore String Quartets](https://github.com/OpenScore/StringQuartets/blob/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f/README.md#license-and-acknowledgement).
+The owner chose [v4.0.0](https://github.com/OpenScore/StringQuartets/releases/tag/v4.0.0)
+to include newer transcriptions as well as legacy scores. It contains
+both MuseScore generations. Do not fetch v3.0.0 to fill gaps.
+
+**Acquisition and verification.** Require the #2565 Wave and this reviewed
+procedure on `main` first. Use only the following two anonymous HTTPS
+GET targets for this [commit and tree](https://api.github.com/repos/OpenScore/StringQuartets/git/commits/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f),
+in order. The [release record](https://zenodo.org/records/23661204) is
+a provenance reference, not another download target.
+
+```text
+https://api.github.com/repos/OpenScore/StringQuartets/git/trees/7c07ae94554f2126c1d61c5f6ac2a85becaf2b2b?recursive=1
+https://codeload.github.com/OpenScore/StringQuartets/zip/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f
+```
+
+Apply the **Acquisition** and **Verification** rules of the
+[Mutopia snapshot](#mutopia-snapshot) with the following substitutions
+for this pin. Do not reuse its targets, files, ledger or balance.
+
+- Use a separate persistent ledger. Reserve and enforce 16 MiB per tree
+  request and 624 MiB per ZIP request, at most two starts each and
+  **1.25 GiB** cumulative. Charge before starting and never refund.
+  Require positive proof of complete framing, including the final blank
+  line for chunked responses. Close the network worker before offline use.
+- Limit the outer ZIP to 100,000 entries and 8 GiB expanded. Instead of
+  LilyPond files, inventory regular `.mscx` and `.mscz` scores under
+  `scores/`, the release README, license and necessary catalogue tables.
+  Limit each of these members to 128 MiB. Verify all against Git, before
+  using any of them. Keep the entire snapshot in quarantine.
+- For `.mscz`, require a safe ZIP with at most 2,048 entries and 256 MiB
+  expanded per container, 8 GiB total inner expansion per inventory.
+  Reject duplicate, encrypted, unsafe, aliased or non-regular payloads.
+  Require one unambiguous native score XML root, consistent with any
+  container declaration. Never choose the first XML file by position.
+  Limit each score XML to 64 MiB for either format. Enforce declared and
+  actual bounds. Allow no further archive nesting, extraction to a working
+  tree, external resources, entity expansion, plugins or score application.
+
+Before fetching, exercise the actual meter and verifier offline on
+invented inputs. Require rejection of missing history, uncharged retries,
+exhausted balances, incomplete responses or trees, wrong blobs, conflicting
+paths, unsafe inner ZIPs, ambiguous roots and contradictory rights.
+Verify the two native paths separately. No transport result admits music.
+
+**Offline intake.** In a new run bind the verified snapshot read-only.
+Apply [sources and isolation](#sources-and-isolation), including the same
+two-input exclusion check, to this snapshot alone. Require the pinned
+score dedication and [CC0 text](https://github.com/OpenScore/StringQuartets/blob/2614b0b2958dd1ce3f52e172a43e5f4d0e29570f/LICENSE.txt),
+and establish coverage for each contribution. Reconcile the score ID,
+location, version, composer, work, set and movement against the bound
+catalogue and native metadata. A missing duplicate field is not a
+contradiction if the exact member and complete work identity are
+unambiguous. Preserve all original credits and notices. Screen alternate
+names, titles and catalogues, raw member and extracted XML digests and
+identifiers. Distinguish a documented transcription credit from an
+arrangement; a prefix alone cannot settle the role. Reject uncertain
+coverage, conflicting evidence and unresolved identities. Propagate
+holds through known work links, including early exclusions.
+
+**Reading and disposition.** Bind the first violin from the written
+instrument and part order. Reject an ambiguous role, transposing part,
+unresolved context or incomplete passage. Do not substitute another part.
+Use the [same two-beat studies](#what-one-example-means), not labels
+for the original ensemble page. Bind each literal reader's supported
+version, defaults and independent source checks before deriving windows.
+Record unsupported measures. Keep all movements of one quartet together:
+two movements with a verified pair each still support only one work.
+Combine matching editions and transpositions across both formats before
+sampling. Check this grouping and hold propagation on invented cases.
+Use collection `OpenScore String Quartets`, full commit ID as version and
+exact repository-relative score path for [selection](#falsification-and-reporting).
+
+Retain private acquisition and verification receipts, including failures
+and prior exposure unknowns. Check termination before cleaning owned
+scratch. In #2565 report requests, charged and observed bytes, file and
+movement losses by format, exclusions, source and image outcomes and
+distinct verified groups per contrast after dropping each group. Do not
+infer broad support, training eligibility or real-page transfer.
 
 ### Sources and isolation
 
