@@ -21,6 +21,7 @@ def sample():
         "id": "SHOW-001",
         "requirement": "repo/docs/03-requirements/quote.md#show-001",
         "test": "repo/tests/test_quote.py",
+        "implementation": "scopes/B/quote.py",
         "witness": "test_quote",
         "acceptance": "repo/docs/06-acceptance/case.md#show-001",
     }
@@ -29,6 +30,7 @@ def sample():
         "id": "SHOW-001",
         "requirement": "scopes/B/docs/03-requirements/quote.md#show-001",
         "manual": "manual check",
+        "implementation": "repo/scripts/prices.py",
         "acceptance": "scopes/B/docs/06-acceptance/case.md#show-001",
     }
     d = {"owner": ".", "id": "ADR-0001", "mode": "Test", "harness": a["acceptance"]}
@@ -38,6 +40,9 @@ def sample():
         "mode": "Review",
         "harness": b["acceptance"],
     }
+    d["record"] = "repo/docs/02-architecture/adr/0001-display.md"
+    e["record"] = "scopes/B/docs/02-architecture/adr/0001-display.md"
+    d["rule"] = e["rule"] = "repo/docs/01-governance/quote.md#prices"
     view: dict = {
         "guides": [
             {
@@ -74,6 +79,30 @@ def sample():
             },
         ],
     }
+    view["observations"] = {
+        "scopes": [
+            {"owner": view["guides"][0]["owner"], "assetRoot": "repo"},
+            {
+                "owner": view["guides"][1]["owner"],
+                "assetRoot": "scopes/B",
+                "parentRoot": ".",
+            },
+        ],
+        "files": {
+            "repo/docs/README.md": ".",
+            "scopes/B/docs/README.md": "scopes/B",
+            d["record"]: ".",
+            e["record"]: "scopes/B",
+            a["requirement"].partition("#")[0]: ".",
+            b["requirement"].partition("#")[0]: "scopes/B",
+            a["implementation"]: "scopes/B",
+            b["implementation"]: ".",
+            a["test"]: ".",
+            d["rule"].partition("#")[0]: ".",
+            a["acceptance"].partition("#")[0]: ".",
+            b["acceptance"].partition("#")[0]: "scopes/B",
+        },
+    }
     for row in view["requirements"]:
         row["bases"] = ["repo/docs/README.md"]
     return [a, b], [d, e], json.loads(json.dumps(view))
@@ -93,7 +122,7 @@ def test_trace_evidence(tmp_path: Path) -> None:
         "TraceEvidenceOracle",
         trace=trace,
     )
-    expect_states(result, 48)
+    expect_states(result, 60)
     shapes = (
         "full",
         "reverse",
@@ -103,6 +132,8 @@ def test_trace_evidence(tmp_path: Path) -> None:
         "different",
         "duplicate",
         "empty",
+        "evidence",
+        "guide",
     )
     remaining = set(product(shapes, (0, 1), ("ok", "failed", "incomplete")))
     for row in trace.read_text().splitlines():
@@ -123,6 +154,10 @@ def test_trace_evidence(tmp_path: Path) -> None:
             links[1]["declaration"]["mode"] = "Test"
         elif shape == "duplicate":
             links.append(links[-1])
+        elif shape == "evidence":
+            requirements[0]["testOwner"] = "scopes/B"
+        elif shape == "guide":
+            view["guides"][1]["parentRoot"] = "scopes/B"
         elif shape == "empty":
             requirements.clear()
             links.clear()
@@ -141,7 +176,9 @@ def test_trace_evidence(tmp_path: Path) -> None:
 
 
 @pytest.mark.tlc
-@pytest.mark.parametrize("fault", ["OnlyTests", "SameSet", "TrustDocument"])
+@pytest.mark.parametrize(
+    "fault", ["OnlyTests", "SameSet", "TrustDocument", "AnyKnownOwner"]
+)
 def test_trace_evidence_fault(tmp_path: Path, fault: str) -> None:
     result = run_tlc(ROOT / "repo", tmp_path, "TraceEvidenceOracle", fault)
     expect_invariant(result, "ExactEvidence", initial=True)
@@ -159,6 +196,14 @@ def test_trace_evidence_fault(tmp_path: Path, fault: str) -> None:
         "exit",
         "parent",
         "deep",
+        "test-owner",
+        "implementation-owner",
+        "rule-owner",
+        "guide-kind",
+        "guide-id",
+        "missing-observation",
+        "missing-both",
+        "source",
     ],
 )
 def test_unavailable_trace(
@@ -184,6 +229,23 @@ def test_unavailable_trace(
         del view["guides"][1]["parentRoot"]
     if fault == "foreign":
         view["decisions"][1]["harnessOwner"] = "."
+    if fault == "test-owner":
+        view["requirements"][0]["testOwner"] = "scopes/B"
+    if fault == "implementation-owner":
+        view["requirements"][0]["implementationOwner"] = "."
+    if fault == "rule-owner":
+        view["decisions"][0]["ruleOwner"] = "scopes/B"
+    if fault == "guide-kind":
+        view["guides"][1]["owner"]["kind"] = "unknown"
+    if fault == "missing-observation":
+        del view["observations"]["files"][routes[0]["requirement"].partition("#")[0]]
+    if fault == "missing-both":
+        del view["guides"][1]["owner"]["id"]
+        del view["observations"]["scopes"][1]["owner"]["id"]
+    if fault == "guide-id":
+        del view["guides"][1]["owner"]["id"]
+    if fault == "source":
+        view["requirements"][0]["bases"].append("repo/README.md")
     code = 13 if fault == "exit" else 0
     data = json.dumps(valid).encode()
     if fault == "deep":
@@ -276,6 +338,16 @@ def test_job_uses_the_verified_trace(eng_assembly: Path, tmp_path: Path) -> None
         verdict.save(tmp_path / "trace.json", {"attempt": "local"}).read_bytes()
     )
     assert saved["trace"] == verdict.trace
+    # Mutate only the emitted projection of a real admitted response.
+    guide = next(
+        g for g in saved["trace"]["guides"] if g["owner"]["root"] == "scopes/eng"
+    )
+    guide["parentRoot"] = "scopes/review-adr"
+    damaged = json.dumps(
+        {"status": "ok", "diagnostics": [], "trace": saved["trace"]}
+    ).encode()
+    with pytest.raises(ValueError, match="guide"):
+        ci.trace_evidence(0, damaged, verdict.routes, verdict.decisions, verdict.bases)
     assert saved["inputs"]["eng build trace"] == ci.eng_payload(
         ci.build_info(eng_assembly)
     )
@@ -291,6 +363,7 @@ def test_verified_owners_match_real_paths(eng_assembly: Path) -> None:
 
     layout = query("verify", "layout")["scopes"]
     trace = query("verify", "trace")["trace"]
+    assert trace["observations"]["scopes"] == layout
     by_scope = {r["owner"]["root"]: r for r in layout}
     assert len(trace["guides"]) == len(by_scope)
     for row in trace["guides"]:
@@ -306,6 +379,7 @@ def test_verified_owners_match_real_paths(eng_assembly: Path) -> None:
             result = query("context", path)["context"]
             assert result["path"] == path and result["role"] == "owned"
             observed[path] = result["owner"]["root"]
+            assert observed[path] == trace["observations"]["files"][path]
         return observed[path]
 
     for row in trace["requirements"]:

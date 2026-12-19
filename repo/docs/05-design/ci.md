@@ -154,7 +154,10 @@ Require the matching process exit and [both sets of declarations](../../verifica
 Inventory requirements and decisions separately. Even when an automatic
 harness points at a manual-only case, retain the structural declarations
 for review. A missing collection cannot supply an empty comparison.
-Reject duplicates or field changes independently of order. Record the
+Compare the actual admitted guide, parent and evidence-owner fields
+with the snapshot's verified scopes and local file observations. Do not
+infer ownership in the driver or qualify this response using a different
+trace. Reject duplicates or field changes independently of order. Record the
 process exit in `exits.trace`, accepted declarations in
 `decisionDeclarations` and a qualified `trace` only on success. Keep
 `requirements` with observed bindings when available even on trace

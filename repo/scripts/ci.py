@@ -512,6 +512,72 @@ def require_rows(
     return seen
 
 
+def trace_observations(
+    observations: dict, owners: set[str], guides: list[dict]
+) -> dict:
+    """Compare the projection to the same request's raw eng observations."""
+    match observations:
+        case {"scopes": list(scopes), "files": dict(files)}:
+            pass
+        case _:
+            raise ValueError("Missing verified trace observations.")
+    expected = {}
+    for scope in scopes:
+        match scope:
+            case {
+                "owner": {"root": str(root), "kind": str(kind)} as owner,
+                "assetRoot": str(base),
+            } if root in owners and root not in expected:
+                # These are wire-shape checks, not a second owner resolver.
+                if (
+                    (kind == "repository") != (root == ".")
+                    or kind
+                    not in {"repository", "component", "group", "joint-contract"}
+                    or (
+                        kind == "component"
+                        and not all(
+                            isinstance(owner.get(key), str) and owner[key].strip()
+                            for key in ("id", "primaryProject")
+                        )
+                    )
+                    or (
+                        kind == "joint-contract"
+                        and not isinstance(owner.get("participants"), list)
+                    )
+                    or base != acceptance.assets(Path(root)).as_posix()
+                ):
+                    raise ValueError(f"Malformed verified owner: {root}.")
+                guide = {"owner": owner, "index": f"{base}/docs/README.md"}
+                if root != ".":
+                    parent = scope.get("parentRoot")
+                    if (
+                        not isinstance(parent, str)
+                        or parent == root
+                        or parent not in owners
+                    ):
+                        raise ValueError(f"Missing verified parent for {root}.")
+                    guide["parentRoot"] = parent
+                if files.get(guide["index"]) != root:
+                    raise ValueError(f"Missing verified document index for {root}.")
+                expected[root] = guide
+            case _:
+                raise ValueError("Invalid trace scope observation.")
+    if owners != expected.keys():
+        raise ValueError("Missing verified trace scopes.")
+    for guide in guides:
+        match guide:
+            case {"owner": {"root": str(root)}} if guide == expected.pop(root, None):
+                continue
+        raise ValueError("Different or repeated trace guide.")
+    if expected:
+        raise ValueError("Missing trace guides.")
+    if any(
+        not isinstance(value, str) or value not in owners for value in files.values()
+    ):
+        raise ValueError("Invalid file observation.")
+    return files
+
+
 def trace_evidence(
     code: int,
     data: bytes,
@@ -534,43 +600,19 @@ def trace_evidence(
                 "guides": list(guides),
                 "requirements": list(requirements),
                 "decisions": list(links),
+                "observations": dict(observations),
             } as trace,
         } if result.keys() == {"status", "diagnostics", "trace"} and trace.keys() == {
             "guides",
             "decisions",
+            "observations",
             "requirements",
         }:
             pass
         case _:
             raise ValueError("Expected one complete checkout trace.")
     owners = {r["owner"] for r in routes}
-    remaining = owners.copy()
-    for guide in guides:
-        match guide:
-            case {"owner": {"root": str(owner)}, "index": str(index)} if (
-                owner in remaining
-            ):
-                parent = guide.get("parentRoot")
-                if (
-                    index
-                    != (acceptance.assets(Path(owner)) / "docs/README.md").as_posix()
-                    or not isinstance(guide["owner"].get("kind"), str)
-                    or (owner == "." and "parentRoot" in guide)
-                    or (
-                        owner != "."
-                        and (
-                            not isinstance(parent, str)
-                            or parent == owner
-                            or parent not in owners
-                        )
-                    )
-                ):
-                    raise ValueError(f"Unexpected guide for {owner}.")
-                remaining.remove(owner)
-            case _:
-                raise ValueError("Unexpected trace guide.")
-    if remaining:
-        raise ValueError(f"Missing trace guides: {sorted(remaining)}.")
+    files = trace_observations(observations, owners, guides)
     promises = require_rows(routes, requirements, "requirement")
     constraints = require_rows(decisions, links, "decision")
     for row in promises.values():
@@ -580,9 +622,22 @@ def trace_evidence(
             raise ValueError(f"Different basis for {actual['requirement']}.")
         if "test" in actual:
             fields.add("testOwner")
-        if row.keys() != fields or any(
-            not isinstance(row[key], str) or row[key] not in owners
-            for key in fields - {"declaration", "bases"}
+        if (
+            row.keys() != fields
+            or any(
+                files.get(actual[key].partition("#")[0]) != actual["owner"]
+                for key in ("requirement", "acceptance", "spec", "config")
+                if key in actual
+            )
+            or row["implementationOwner"] != files.get(actual["implementation"])
+            or row["implementationOwner"] is None
+            or (
+                "test" in actual
+                and (
+                    row["testOwner"] is None
+                    or row["testOwner"] != files.get(actual["test"])
+                )
+            )
         ):
             raise ValueError(
                 f"Invalid evidence owner for {actual['owner']} {actual['id']}."
@@ -598,7 +653,11 @@ def trace_evidence(
                 if (
                     row.keys()
                     == {"declaration", "ruleOwner", "harnessOwner", "requirementId"}
-                    and rule in owners
+                    and files.get(row["declaration"]["record"])
+                    == row["declaration"]["owner"]
+                    and rule == files.get(row["declaration"]["rule"].partition("#")[0])
+                    and owner
+                    == files.get(row["declaration"]["harness"].partition("#")[0])
                     and target
                     and target["declaration"]["acceptance"]
                     == row["declaration"]["harness"]

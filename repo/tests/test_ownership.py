@@ -298,7 +298,13 @@ def test_model_inventory() -> None:
     )
     selected.extend(
         (".", name)
-        for name in ("TraceEvidenceOracle", "OnlyTests", "SameSet", "TrustDocument")
+        for name in (
+            "TraceEvidenceOracle",
+            "OnlyTests",
+            "SameSet",
+            "TrustDocument",
+            "AnyKnownOwner",
+        )
     )
     # PLATFORM-002 uses the eng execution contract in test_bootstrap.py.
     selected.extend(

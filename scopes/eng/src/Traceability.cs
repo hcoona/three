@@ -19,7 +19,9 @@ internal sealed record RecordLink(string Owner, string Id, string Title, string 
 internal sealed record Guide(OwnerInfo Owner, string Index, string? ParentRoot);
 internal sealed record Constraint(RecordLink Declaration, string RuleOwner, string HarnessOwner, string RequirementId);
 internal sealed record Obligation(Route Declaration, string[] Bases, string ImplementationOwner, string? TestOwner, string[]? Reasons = null);
-internal sealed record TraceInfo(Guide[] Guides, Constraint[] Decisions, Obligation[] Requirements);
+internal sealed record TraceObservations(ScopeInfo[] Scopes, IReadOnlyDictionary<string, string> Files);
+internal sealed record TraceInfo(Guide[] Guides, Constraint[] Decisions, Obligation[] Requirements,
+    TraceObservations? Observations = null);
 
 internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> files, Func<string, string> ownerAt)
 {

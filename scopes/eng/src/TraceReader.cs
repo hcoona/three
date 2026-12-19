@@ -79,6 +79,12 @@ internal static class TraceReader
             }
 
             var trace = new Traceability(scopes, files, OwnerAt).Resolve(facts, focus?.Context);
+            // Attach unprojected observations from this invocation, not a later
+            // reconstruction from the guide or evidence-owner fields.
+            if (focus == null)
+            {
+                trace = trace with { Observations = new(scopes, owners) };
+            }
             return new([], focus?.Context, Trace: trace);
         }
         catch (TraceProblem error)

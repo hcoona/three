@@ -8,7 +8,9 @@ Exact(expected, rows) ==
     /\ Values(rows) = expected
     /\ Len(rows) = Cardinality(expected)
 Completed(exit, status) == exit = 0 /\ status = "ok"
-Admit(expected, rows, exit, status) ==
+Qualified(links, observed) == links = observed
+Admit(expected, rows, exit, status, links, observed) ==
+    /\ Qualified(links, observed)
     /\ Completed(exit, status)
     /\ Exact(expected, rows)
 =============================================================================

@@ -200,8 +200,10 @@ def test_trace_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) ->
         roots = [g["owner"]["root"] for g in trace["guides"]]
         if focus == "full":
             assert "context" not in result
+            assert len(trace["observations"]["scopes"]) == len(ROOTS)
             assert sorted(roots) == sorted(selected(guides))
         else:
+            assert "observations" not in trace
             assert roots == selected(guides)
             assert result["context"]["path"] == FOCUS[focus]
             assert result["context"]["owner"]["root"] == roots[-1]

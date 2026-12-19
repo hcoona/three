@@ -28,6 +28,11 @@ Use `eng context` for a local answer independent of these checks.
   instruction paths. Its guides follow `parentRoot` from repository to
   focus, including each typed `owner` and documentation `index`.
   Do not use participant or group links as shortcuts.
+- In the full trace only, `observations.scopes` holds the unprojected
+  verified view and `observations.files` the checkout's path-to-owner
+  observations used to qualify the graph. Compare each projected
+  guide, parent, implementation, witness, record, rule and harness with
+  those **same-request** observations before admission.
 - A decision includes its `declaration` (owner root, local ADR ID, title,
   record path, status, rule heading and label, harness heading, mode and
   example), `ruleOwner`, `harnessOwner` and `requirementId`. Return
