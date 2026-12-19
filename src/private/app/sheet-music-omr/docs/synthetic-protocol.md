@@ -50,7 +50,8 @@ entry, this record governs:
 - a separate [shared staff evidence check](#shared-staff-evidence)
   outside training and recognition evaluation, including separately
   bounded [Mutopia](#mutopia-snapshot) and
-  [OpenScore quartet](#openscore-quartet-snapshot) snapshots.
+  [OpenScore quartet](#openscore-quartet-snapshot) snapshots and the
+  separate [quartet context comparisons](#quartet-context-comparisons).
 
 It does not re-specify the [Text Score 2 format](text-format.md), the W1
 [comparison protocol](comparison-protocol.md), or the W2/W3
@@ -999,8 +1000,9 @@ reader. Require the applicable [Wave entry](../../../../../docs/delivery-wave.md
 the [limited exception](requirements.md#omr-req-021-rights-segregated-symbolic-intake-and-test-exclusion)
 and the independently reviewed protocol on `main` before implementing or
 executing the study, including acquisition. The original #2554 local check
-and [Mutopia follow-up](#mutopia-snapshot) are closed. Each snapshot needs
-its own grant. Keep W9c's Mutopia layout check separate. No outcome here
+and the [Mutopia](#mutopia-snapshot) and [quartet](#openscore-quartet-snapshot)
+acquisitions are closed. Each new study needs its own grant. Keep W9c's
+Mutopia layout check separate. No outcome here
 qualifies a source for training, changes a mask or counts as recognition
 or transfer evidence.
 
@@ -1183,6 +1185,107 @@ scratch. In #2565 report requests, charged and observed bytes, file and
 movement losses by format, exclusions, source and image outcomes and
 distinct verified groups per contrast after dropping each group. Do not
 infer broad support, training eligibility or real-page transfer.
+
+### Quartet context comparisons
+
+For [#2571](https://github.com/hcoona/three/issues/2571), can we verify
+more first-violin examples **without changing the question**? The
+[previous disposition](https://github.com/hcoona/three/issues/2565#issuecomment-7858017963)
+had 48 part-movement and 40 directory-name first stops, but only one
+group supporting the beam-only question. The 939 bars without established
+key context were a later loss. Do not add bars to files or turn first
+stops into expected gains.
+
+**Inputs and replay.** Require the separate #2571 Wave and this reviewed
+procedure on `main` before implementation or execution. Apply the
+[quartet snapshot](#openscore-quartet-snapshot) verification, offline
+intake and reading rules, never its acquisition. Read only the same
+staged v4.0.0 archive and the associated #2565 receipts, including held
+metadata for the comparison. Reconcile the existing nonrefundable history,
+Git commitments, release, members, tools and frozen decisions; no new
+request or ledger. Use [sources and isolation](#sources-and-isolation),
+including the single isolated metadata-only exclusion stage across all
+conditions. Cover printed frames in both embedded and packaged parts.
+Recheck the union against both frozen inputs within that stage. Never
+follow a locator or use a passage before its own clearance. No condition
+can override a protected match, a conflicting notice or an unresolved
+link. Keep new decisions in a separate diagnostic overlay.
+
+Before inspecting the archive, bind the previous program and results,
+sampling, grouping, three interventions, controls and stops in the new
+private manifest. Verify the old route on the same 196 native files,
+including the unmatched catalogue row's hold, the six passed inputs,
+21 bound movements, candidate addresses and three selected pairs.
+Require the same inputs, reasons and answers, not just equal totals.
+Stop on a mismatch. Previously seen examples are not new support.
+If a dialect needs a structural inventory, freeze the exact adapter and
+independent checks before applying it. No fitting to outcomes.
+
+**Change only these decisions.** Carry the remaining checks forward even
+when a former first stop clears. A second unresolved reason still holds
+the item. Preserve original text, evidence, positions and raw counts
+alongside each proposed interpretation.
+
+- **M — movement boundaries.** Check whether extra display records,
+  rather than extra musical bars, explain a part-frame offset. For
+  example, MuseScore 3 can [write a separate rest display](https://github.com/musescore/MuseScore/blob/3224f342d12f4af8ea782e929c49f5ce85f97da6/libmscore/scorefile.cpp#L71-L80)
+  and [distinguish it on read](https://github.com/musescore/MuseScore/blob/3224f342d12f4af8ea782e929c49f5ce85f97da6/libmscore/scorefile.cpp#L312-L333).
+  Check the [version 4 reader](https://github.com/musescore/MuseScore/blob/7688c005ad963ba09ee715aae53dbc7e8c9d5ef8/src/engraving/rw/read400/staffrw.cpp#L60-L80)
+  separately. Only discount a positively identified multi-measure-rest
+  display record, never the underlying measures. Require an unambiguous
+  part and master link, valid rest span and duration, complete matching
+  written bar timeline, movement ordinals and section boundaries. Keep
+  all credits and labels. Reject overlaps, crossings, missing or extra
+  real bars and inconsistent time or music. Never repair by proximity
+  or by dropping all rest measures.
+- **W — work and directory.** Permit only a frozen, unambiguous spelling
+  equivalence with the complete catalogue work and its exact edition,
+  score ID, composer, parent set and native evidence. Check the whole
+  directory component. Preserve distinct words, numbers, catalogue scope,
+  tonic, alterations, mode and movement. For instance, a literal flat
+  sign and its spelled-out equivalent can agree; a missing flat cannot.
+  Never use a prefix, fuzzy match or filename to supply absent identity.
+  Reject collisions and screen every original and proposed alias.
+- **K — continuing key.** At an internal movement boundary, test the
+  effective signature of the same continuous staff. A key lookup in
+  [MuseScore 3](https://github.com/musescore/MuseScore/blob/3224f342d12f4af8ea782e929c49f5ce85f97da6/libmscore/keylist.cpp#L25-L36)
+  and [MuseScore 4](https://github.com/musescore/MuseScore/blob/7688c005ad963ba09ee715aae53dbc7e8c9d5ef8/src/engraving/dom/keylist.cpp#L34-L47)
+  uses events by time. That alone does not establish continuity.
+  Require an earlier explicit ordinary key and a verified uninterrupted
+  event history, with independent agreement from the other non-transposing
+  quartet staves and the corresponding part. Reject missing support,
+  ambiguous time, resets or conflicting changes. An explicit change
+  takes precedence. Never guess C major, carry a local accidental or infer
+  the key from pitches. Keep the original meter and window conditions.
+
+**Controls and decision.** Use invented cases before relying on each
+rule. Require a supported display alias and rejection of a false rest
+marker or shifted movement, a valid spelling and rejection of `Op. 1`
+versus `Op. 10` and altered tonic, explicit carry and rejection of an
+unobserved prior state, changed key or conflicting part. Include a
+secondary hold and a case needing two changes. Independently confirm
+every proposed clearance against the bound source. Stop on a false
+acceptance or broken binding.
+
+Compute the eight subsets of M, W and K against the same baseline.
+Keep work links and exclusion propagation; fix common work groups using
+the full cleared union, including interval and duration checks. Report
+any regrouping separately from the historical replay. Use the same
+[window and image checks](#what-one-example-means) and
+[frozen sampling](#falsification-and-reporting) in each condition.
+Freeze all rosters before inspecting new images. Distinguish changed
+representatives and panel displacement from additional supported works.
+Identical inputs may reuse a verified reading only with identical
+content, full rendering and checking bindings; never count repeats as
+independent. Each answer belongs only to its own new engraving.
+
+In #2571 report file, movement and window losses by reason, overlap
+and joint-only effects, retained, gained and lost groups by contrast,
+unknowns and failures on both sides and leave-one-group-out support.
+Separate source eligibility from verified image pairs. State which
+change warrants more work and what evidence is still missing. Preserve
+private evidence and failures; publish only independently reviewed,
+privacy-checked aggregates. No training or real-page benefit claim.
 
 ### Sources and isolation
 
