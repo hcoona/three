@@ -6,28 +6,6 @@ for when a grant is needed and how it ends.
 
 ## Authorized Advancements
 
-### Qualify Native AOT for Dev Credential Bridge
-
-- **Work carrier:** [#2469](https://github.com/hcoona/three/issues/2469).
-- **Accepted inputs and scope:** Implement and verify Native AOT for all four
-  [Bridge](../src/public/app/dev-credential-bridge/README.md) executables in the
-  Windows x64 and WSL 2 x64 bundles. Allow changes to runtime prerequisites,
-  NuGet plugin discovery and installation instructions, including migration
-  from the managed plugin. Preserve binding, interaction and delivery rules.
-  Reassess #2469's no-suppression requirement against the
-  [NuGet maintainer's guidance](https://github.com/NuGet/Home/issues/15179#issuecomment-7852335253).
-  Require explicit owner approval before adopting any exception, limited to
-  IL2026 and IL3050 at the typed payload call with the legacy path proven
-  unreachable. Keep all other trim and AOT diagnostics enforced.
-- **Permitted effects:** Credential-free local and ordinary CI checks with
-  disposable configurations, synthetic providers and loopback feeds. Verify
-  native plugin discovery, handshake, claims and credential handling through
-  the actual NuGet host, including refusal for unbound sources.
-- **Exclusions and closure:** No live authentication, persistent host changes,
-  publication, new platforms or changes to the external Entra CLI. Retire on
-  reviewed delivery of both bundles' packaging, migration guidance and checks,
-  or on owner stop.
-
 ### Release Entra CLI 1.0.0 on GitHub and WinGet
 
 - **Work carrier:** [Issue #2523](https://github.com/hcoona/three/issues/2523).
