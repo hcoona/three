@@ -128,8 +128,10 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    repeat a prior invocation, or terminate after writing all phases.
    Preserve actual failures on malformed or missing evidence.
    Prepend a malformed worker and check the other slot's result.
-   Delete a skipped child after receipt validation and before
-   projection. Retaining all parent phases must not give a pass.
+   Delete a skipped or failed child after receipt validation and
+   before projection. Retain the verified subtest counts and case
+   findings alongside the journal gap. Parent completion alone
+   cannot supply a pass.
 2. Keep the [one-build controls](../../tests/test_ci.py). A damaged
    payload blocks later use even with a prior matching observation.
    No worker can repair a failed build. Continue independent tests.

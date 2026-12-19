@@ -46,8 +46,27 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
     interrupted = False
     loop_completed = False
 
+    def require_boundary(name: str) -> None:
+        nonlocal interrupted
+        if name not in (
+            "pytest_cmdline_main",
+            "pytest_runtestloop",
+            "pytest_sessionfinish",
+            "pytest_unconfigure",
+        ):
+            return
+        # pluggy wraps the previous dispatcher when installing another
+        # monitor. Its public after callback would run *after* ours.
+        # Observe the locked implementation, never replace it.
+        if (
+            boundary is None
+            or getattr(manager, "_inner_hookexec", None) is not boundary
+        ):
+            interrupted = True
+
     def before(name: str, implementations: Sequence, args: Mapping) -> None:
         nonlocal observer, interrupted
+        require_boundary(name)
         if name == "pytest_cmdline_main":
             ticket = os.environ["CI_PYTEST_TICKET"]
             report = Path(os.environ["CI_PYTEST_REPORT"])
@@ -64,6 +83,7 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         outcome: pluggy.Result, name: str, implementations: Sequence, args: Mapping
     ) -> None:
         nonlocal loop_completed
+        require_boundary(name)
         if observer is None or outcome.exception is not None:
             return
         if name == "pytest_runtestloop":
@@ -73,9 +93,12 @@ def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
         elif name == "pytest_cmdline_main":
             # Native command cleanup returned. The supervisor still needs
             # the real process exit and both streams to close.
+            if interrupted:
+                observer.finish = None
             observer.publish(int(outcome.get_result()))
 
     manager.add_hookcall_monitoring(before, after)
+    boundary = getattr(manager, "_inner_hookexec", None)
 
 
 class Session:

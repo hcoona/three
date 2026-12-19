@@ -16,7 +16,12 @@ No step in the adapter invokes the top-level verifier or builds a reader.
 3. Observe the native collection and terminal hook, including worker
    identity. Compare those observations with the sealed selection and
    the actual process exit. Observe whole hook calls through pluggy,
-   including unwinding later-registered wrappers. An interrupt before
+   including unwinding later-registered wrappers. The pinned pluggy
+   adapter requires its call monitor to remain outermost for the test
+   loop, finalization and command return. Another monitoring layer can
+   interrupt after an inner observer has seen zero. If the dispatch
+   boundary changes or cannot be identified, withhold completion.
+   An interrupt before
    finalization invalidates completion even if the runner maps it to
    exit zero. An incomplete journal, foreign ticket,
    changed interpreter or missing terminal observation is not completion.

@@ -34,8 +34,12 @@ evidence. A previous attempt, another shard or a different owner cannot
 supply missing evidence. The command's result does not establish that
 the whole job passed.
 
-At projection check the hashes of the actual phase and configuration
-bytes against the identified slot. Do not search an untrusted list for
+Hold the verified phase bytes until projection. Recheck the live
+journal and report a subsequent change or deletion as a gap, but
+project the verified snapshot, including child failures and skips.
+Check the configuration bytes used against the identified slot.
+An unchanged, matching configuration still links to a call in the
+verified snapshot. That link does not clear the later journal gap. Do not search an untrusted list for
 an already validated worker. A malformed slot must not suppress other
 workers or allow a different one to fill the gap.
 
@@ -44,8 +48,7 @@ exercise independent tests for diagnostics only. No second attempt,
 installed copy or unbound run can qualify the missing execution. Never
 rerun an already dispatched or ambiguously started worker. A failed
 process creation is different from a failed exchange after launch.
-Missing
-tool and failed-process results must not hide independent failures.
+Missing tool and failed-process results must not hide independent failures.
 
 ## Reading an attempt
 

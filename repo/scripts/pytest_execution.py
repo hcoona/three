@@ -1,6 +1,5 @@
 """PLATFORM-005: join one eng worker batch to the sealed pytest selection."""
 
-import errno
 import hashlib
 import json
 import subprocess
@@ -83,18 +82,13 @@ def start(
             stdout=subprocess.PIPE,
         )
     except OSError as error:
-        if (
-            not isinstance(
-                error, (FileNotFoundError, NotADirectoryError, PermissionError)
-            )
-            and error.errno != errno.ENOEXEC
-        ):
-            raise
+        # No order has been sent. Only the caller of communicate can
+        # initiate dispatch, never retry after that boundary.
         print(f"Supervisor not started: {error}", flush=True)
         return None
 
 
-def matched(work: Path, order: dict, row: dict) -> bool:
+def matched(work: Path, order: dict, row: dict, phases: bytes) -> bool:
     """Check the delivered facts against the order and this invocation's files."""
     slot = row["slot"]
     directory = work / slot
@@ -142,7 +136,7 @@ def matched(work: Path, order: dict, row: dict) -> bool:
         and isinstance(row["configurationHash"], str)
         and session["phaseHash"]
         == row["phaseHash"]
-        == hashlib.sha256((directory / "phases.jsonl").read_bytes()).hexdigest()
+        == hashlib.sha256(phases).hexdigest()
     )
 
 
@@ -192,7 +186,9 @@ def receive(verdict: Verdict, work: Path, record: dict, answer: bytes) -> None:
             continue
         slots[slot] = row
         try:
-            if matched(work, order, row):
+            phases = (work / slot / "phases.jsonl").read_bytes()
+            if matched(work, order, row, phases):
+                verdict.verified_phases[row["ticket"]] = phases
                 record["closed"][slot] = {
                     key: row[key] for key in ("phaseHash", "configurationHash")
                 }
@@ -245,13 +241,24 @@ def observations(
         directory = work / slot
         calls = set()
         closure = record.get("closed", {}).get(slot)
+        snapshot = verdict.verified_phases.pop(ticket, None)
+        live = None
         with verdict.checking(f"pytest phases {slot} {order['project']}"):
-            # Compare the very bytes being projected, not a prior read.
-            data = (directory / "phases.jsonl").read_bytes()
-            if closure and hashlib.sha256(data).hexdigest() != closure["phaseHash"]:
-                verdict.gaps.add(f"{slot} {order['project']} changed phase journal")
-                record["admitted"] = False
-                closure = None
+            live = (directory / "phases.jsonl").read_bytes()
+        if snapshot is not None and live != snapshot:
+            verdict.gaps.add(f"{slot} {order['project']} changed phase journal")
+            record["admitted"] = False
+        if closure and (
+            snapshot is None
+            or hashlib.sha256(snapshot).hexdigest() != closure["phaseHash"]
+        ):
+            verdict.gaps.add(f"{slot} {order['project']} missing verified phases")
+            record["admitted"] = False
+            closure = None
+        # Even deletion of the whole journal cannot erase a verified
+        # failure. With no closure, retain current ticketed diagnostics.
+        data = snapshot if snapshot is not None else live
+        if data is not None:
             for number, line in enumerate(data.splitlines(), 1):
                 try:
                     row = document(line)

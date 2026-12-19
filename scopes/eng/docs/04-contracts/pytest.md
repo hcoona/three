@@ -39,6 +39,13 @@ finish, process exit and both stream closures. A launch failure is a
 gap, not an exit. A missing session finish leaves a gap even with exit
 zero. Reject stale or misrouted evidence before combining reports.
 
+Use the locked pytest and pluggy versions. A later pluggy monitor
+around the [observed lifecycle](../05-design/pytest.md) is unsupported:
+the adapter requires the dispatch identity established by pluggy's
+`add_hookcall_monitoring`. Recheck the `_inner_hookexec` observation on
+upgrades. The adapter does not replace the dispatcher or recover
+completion from a partial hook chain.
+
 ## Wire fields
 
 The [driver](../../../../repo/scripts/ci.py) sends a project order, not a

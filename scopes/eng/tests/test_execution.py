@@ -95,6 +95,12 @@ REPORT = Path(os.environ["CI_PYTEST_REPORT"])
 def pytest_configure(config):
     if FAULT == "outer" and SLOT == "independent":
         config.pluginmanager.register(Outer())
+    if FAULT == "monitor" and SLOT == "independent":
+        def after(outcome, name, implementations, kwargs):
+            if name == "pytest_sessionfinish":
+                Path("monitor-interrupted").touch()
+                pytest.exit("Later monitor interrupted", returncode=0)
+        config.pluginmanager.add_hookcall_monitoring(lambda *args: None, after)
     if FAULT == "drain" and SLOT in ("repository", "models"):
         with open(os.devnull, "wb") as sink:
             os.dup2(sink.fileno(), 1)

@@ -123,6 +123,7 @@ def test_receipt_fault(tmp_path: Path, fault: str):
         "cancel",
         "outer",
         "logfinish",
+        "monitor",
     ],
 )
 def test_worker_closure(
@@ -154,6 +155,8 @@ def test_worker_closure(
     assert job.exits["independent"] == (7 if fault == "cancel" else 0)
     assert job.outcomes["models"][MODEL + " call"] == ["passed"]
     assert (PLAIN + " call" in job.outcomes["models"]) == (fault != "stale")
+    if fault == "monitor":
+        assert (root / "monitor-interrupted").exists()
     assert record["admitted"] == (fault == "ok")
     assert (job.finish() == 0) == (fault == "ok")
     if fault == "ok":
@@ -166,7 +169,9 @@ def test_worker_closure(
         assert "independent" in job.failures
 
 
-@pytest.mark.parametrize("fault", ["ok", "cross", "stale", "wrong", "unknown", "late"])
+@pytest.mark.parametrize(
+    "fault", ["ok", "cross", "stale", "wrong", "unknown", "late", "lost-phases"]
+)
 def test_configuration_needs_its_worker(
     git_worktree: Path,
     tmp_path: Path,
@@ -199,6 +204,8 @@ def pytest_runtest_call():
     cases = json.loads((tmp_path / "job/selection.json").read_bytes())["cases"]
     pytest_execution.select(job, ".", cases)
     pytest_execution.receive(job, tmp_path / "job", record, result.stdout)
+    if fault == "lost-phases":
+        (tmp_path / "job/independent/phases.jsonl").unlink()
     if fault == "late":
         with (tmp_path / "job/independent/tlc.jsonl").open("a") as stream:
             stream.write(" \n")
@@ -209,6 +216,13 @@ def pytest_runtest_call():
     if fault == "ok":
         assert not job.gaps and job.model_cases == {path: [("models", PLAIN + " call")]}
         assert record["configurations"] == {"independent": [[path, PLAIN]]}
+    elif fault == "lost-phases":
+        # The original verified call and its unchanged configuration
+        # observation are still findings. The edited delivery cannot pass.
+        assert "independent . changed phase journal" in job.gaps
+        assert not record["admitted"] and job.finish() == 1
+        assert job.model_cases == {path: [("models", PLAIN + " call")]}
+        assert job.outcomes["models"][PLAIN + " call"] == ["passed"]
     else:
         assert "TLC configuration " + path in job.gaps and not job.model_cases
 
@@ -265,7 +279,9 @@ def test_no_tool_can_only_supply_diagnostics(
     assert job.outcomes["repository"][REGULAR + " call"] == ["passed"]
 
 
-def test_late_phase_change_loses_a_skipped_child(
+@pytest.mark.parametrize("outcome", ["skipped", "failed"])
+def test_late_phase_change_preserves_children(
+    outcome: str,
     git_worktree: Path,
     tmp_path: Path,
     eng_assembly: Path,
@@ -275,22 +291,23 @@ def test_late_phase_change_loses_a_skipped_child(
     workspace(root)
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     file = root / "repo/tests/test_ownership.py"
+    problem = "pytest.skip" if outcome == "skipped" else "pytest.fail"
     file.write_text(
         file.read_text().replace(
             "def test_regular(tmp_path, pytestconfig):",
-            "def test_regular(tmp_path, pytestconfig, subtests):\n    with subtests.test(): pytest.skip('not available')",
+            f"def test_regular(tmp_path, pytestconfig, subtests):\n    with subtests.test(): {problem}('not available')",
         )
     )
     run = pytest_execution.observations
 
     def change(verdict, work, record, configs, used):
-        assert record["admitted"] and not verdict.failures
+        assert record["admitted"] and bool(verdict.failures) == (outcome == "failed")
         report = work / "repository/phases.jsonl"
         lines = report.read_bytes().splitlines(True)
         assert len(lines) == 4
         assert [
             json.loads(line)["status"] for line in lines if json.loads(line)["child"]
-        ] == ["skipped"]
+        ] == [outcome]
         report.write_bytes(
             b"".join(line for line in lines if not json.loads(line)["child"])
         )
@@ -299,8 +316,16 @@ def test_late_phase_change_loses_a_skipped_child(
     monkeypatch.setattr(pytest_execution, "observations", change)
     job = ci.Verdict()
     ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
-    assert set(job.exits.values()) == {0}
+    if outcome == "skipped":
+        assert set(job.exits.values()) == {0}
     assert job.gaps and job.finish() == 1
+    saved = json.loads(
+        job.save(tmp_path / "changed.json", {"attempt": "changed"}).read_bytes()
+    )
+    item = REGULAR + " call"
+    assert saved["outcomes"]["repository"][item] == [outcome]
+    assert saved["subtests"]["repository"][item] == {outcome: 1}
+    assert ("repository " + item in saved["failures"]) == (outcome == "failed")
 
 
 @pytest.mark.parametrize("extra", [None, {}, {"slot": "models", "ticket": "wrong"}])
@@ -337,7 +362,9 @@ def test_malformed_delivery_keeps_known_failure(
     assert sorted((root / "ran").read_text().splitlines()) == sorted(ASSIGNED)
 
 
+@pytest.mark.parametrize("loop", [False, True])
 def test_absent_host_preserves_diagnostics(
+    loop: bool,
     git_worktree: Path,
     tmp_path: Path,
     eng_assembly: Path,
@@ -349,6 +376,8 @@ def test_absent_host_preserves_diagnostics(
     (root / "fault").write_text("failure")
     commands = tmp_path / "commands"
     commands.mkdir()
+    if loop:
+        (commands / "dotnet").symlink_to("dotnet")
     (commands / "git").symlink_to(shutil.which("git") or "/usr/bin/git")
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     monkeypatch.setenv("PATH", str(commands))

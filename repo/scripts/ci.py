@@ -38,6 +38,8 @@ class Verdict:
     plan: dict | None = None
     expansion: Expansion = field(default_factory=Expansion)
     pytest_executions: dict[str, dict] = field(default_factory=dict)
+    # Transient: the verified bytes, not a later read, supply case findings.
+    verified_phases: dict[str, bytes] = field(default_factory=dict, repr=False)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
