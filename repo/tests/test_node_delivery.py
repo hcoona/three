@@ -302,6 +302,7 @@ def run_workspace(
         "install",
         "members",
         "prerequisite",
+        "unicode-list",
         "duplicate",
         "empty",
         "discovery",
@@ -343,7 +344,9 @@ def test_step_progress(
         expected.remove("test")
     assert issued == expected
     assert (job.finish() == 0) == (fault == "ok")
-    if fault in ("duplicate", "empty"):
+    if fault in ("duplicate", "empty", "unicode-list"):
+        if fault == "unicode-list":
+            assert job.selections[TEST] == [ITEM]
         assert TEST + " selection" in job.gaps and job.exits[TEST] == 1
         assert TEST + " " + ITEM in job.failures
         assert job.outcomes[TEST][ITEM] == ["failed"]
@@ -515,7 +518,18 @@ def test_local_report_is_retained_and_exclusive(git_worktree: Path, tmp_path: Pa
 
 
 @pytest.mark.parametrize(
-    "damage", ["conflict", "duplicate", "truncated", "extra", "status", "wrong-input"]
+    "damage",
+    [
+        "conflict",
+        "duplicate",
+        "truncated",
+        "extra",
+        "status",
+        "wrong-input",
+        "outer",
+        "outer-and-bytes",
+        "bad-diagnostics",
+    ],
 )
 def test_unusable_reply_cannot_mask_an_exit(
     eng_assembly: Path, tmp_path: Path, damage: str
@@ -530,9 +544,13 @@ def test_unusable_reply_cannot_mask_an_exit(
         job.exit(TEST, 0)
     if damage == "extra":
         reply["nodeExecution"]["commands"] = ["extra"]
+    if damage in ("outer", "outer-and-bytes"):
+        reply["other"] = "unrelated"
+    if damage == "bad-diagnostics":
+        reply["diagnostics"] = None
     if damage == "status":
         reply["status"] = "ok"
-    if damage == "wrong-input":
+    if damage in ("wrong-input", "outer-and-bytes"):
         data += b" "
     raw = json.dumps(reply).encode()
     if damage == "truncated":
@@ -544,6 +562,10 @@ def test_unusable_reply_cannot_mask_an_exit(
     assert job.gaps and job.finish() == 1
     if damage not in ("truncated", "duplicate"):
         assert TEST in job.failures
+    if damage in ("outer", "outer-and-bytes", "bad-diagnostics"):
+        assert job.exits[TEST] == 1 and record["admitted"] is False
+    if damage == "outer-and-bytes":
+        assert record["rejectedOutput"]
     if damage == "conflict":
         assert job.conflicting_exits[TEST] == [0, 1]
 

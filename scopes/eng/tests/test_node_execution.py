@@ -325,6 +325,14 @@ def test_node_rejects_substitution(algorithm: str, tmp_path: Path, eng_assembly:
         ), fault
     assert not [r for r in calls(tmp_path) if r[3][0] == "run"]
     slot = tmp_path / "reports/0/test.started"
+    # Test report freshness before occupying the launch slot. Either
+    # guard must work when the other condition is absent.
+    stale = slot.with_name("results.json")
+    stale.write_bytes(b"old")
+    assert execute(original, env).returncode == 1
+    assert stale.read_bytes() == b"old" and not slot.exists()
+    assert not [r for r in calls(tmp_path) if r[3][0] == "run"]
+    stale.unlink()
     slot.touch()
     assert execute(original, env).returncode == 1
     assert not [r for r in calls(tmp_path) if r[3][0] == "run"]

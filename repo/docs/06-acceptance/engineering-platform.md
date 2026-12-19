@@ -164,7 +164,9 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   different clone, replace output after closure and corrupt another
   title: retain only independently attributable case evidence.
   Retain a unique failed case even when two other IDs collide during
-  discovery. Keep unsuccessful runtime probes separate from scripts.
+  discovery or a sibling name cannot be encoded. Keep unsuccessful
+  runtime probes separate from scripts. Damage the response envelope
+  without changing a failed receipt; require both the exit and the gap.
 - Exercise a real frozen workspace with multiple runtimes and members.
   Compare exact cases and outcomes, compiler inputs and delivery
   witnesses. The template alone needs no Node installation.

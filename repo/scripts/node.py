@@ -408,13 +408,14 @@ def verify(
                 if step == "test":
                     if script != "vitest run":
                         raise ValueError("Expected test script: vitest run")
-                    listing, digest = discover(
+                    listing, digest, encodable = discover(
                         owner, directory, env, setup, member, verdict, label
                     )
                     _, cases = selected_cases(owner, listing)
                     verdict.select(label, cases)
                     if (
-                        not cases
+                        not encodable
+                        or not cases
                         or len(set(cases)) != len(cases)
                         or verdict.selections.get(label) != cases
                     ):
@@ -464,7 +465,7 @@ def discover(
     member: str,
     verdict: Verdict,
     label: str,
-) -> tuple[object, str]:
+) -> tuple[list, str, bool]:
     selection = work / "cases.json"
     # Static parsing misses tests registered by helpers, including doctests.
     process = subprocess.run(
@@ -483,7 +484,26 @@ def discover(
     raw = node_execution.observe(selection)
     if raw is None:
         raise ValueError("Missing Vitest list.")
-    return decode(raw, "Vitest list"), hashlib.sha256(raw).hexdigest()
+    listing = decode(raw, "Vitest list")
+    if not isinstance(listing, list):
+        raise ValueError("Expected a Vitest list.")
+    # A JavaScript string can contain an unpaired surrogate. It must
+    # not veto diagnostics for a different case, or become a new ID
+    # by encoding with replacement.
+    usable = []
+    for row in listing:
+        if (
+            isinstance(row, dict)
+            and isinstance(row.get("file"), str)
+            and isinstance(row.get("name"), str)
+        ):
+            try:
+                row["file"].encode("utf-8")
+                row["name"].encode("utf-8")
+            except UnicodeEncodeError:
+                continue
+        usable.append(row)
+    return usable, hashlib.sha256(raw).hexdigest(), len(usable) == len(listing)
 
 
 def report_data(data: bytes, verdict: Verdict, label: str) -> object:

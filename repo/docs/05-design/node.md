@@ -23,7 +23,10 @@ The command binds the subject and inputs and supervises the native
 process. Keep the CLI and native exits distinct. Project the verified
 output bytes into the existing file, phase-independent case and
 delivery checks. Never attribute a discovery exit to a script that
-did not start. Neither an output contradicting its sealed digest nor
+did not start. A decodable, subject-bound receipt can establish a
+native exit even if the surrounding response is malformed. Retain
+the exit and reject admission. An ambiguous or foreign order cannot
+identify that process. Neither an output contradicting its sealed digest nor
 a failed foreign-clone report can supply a current case failure.
 An absent reply can leave independent findings from the fresh
 runtime-scoped output, but cannot qualify the command. A compiler listing names effective inputs; Vitest
@@ -42,7 +45,9 @@ Keep independent current failures and subsequent checks. With no
 selected tool or a definite failure to start the supervisor before
 sending an order, retain a permanent gap and run available independent
 checks only for diagnostics. If successful discovery produced
-duplicate IDs or an empty list, preserve the selection gap. Run the
+duplicate IDs, an empty list or IDs that cannot cross the UTF-8
+boundary, preserve the gap. Keep identifiable cases; never repair
+an invalid name into another case. Run the
 unfiltered native test script once for diagnostics. This retains
 independent failures without issuing an ambiguous order or giving
 the observations authority to pass. Never dispatch twice after a lost answer.

@@ -10,7 +10,8 @@ Exercise all five steps, including typecheck with and without test
 inputs. Repeat the same case under another runtime and a different
 candidate with the same tree. Substitute a manifest, selected list,
 executable, runtime under pnpm or output location. Reject the change
-before it can authorize execution. Keep arbitrary case text out of the
+before it can authorize execution. Test an existing report without a
+launch marker, and a marker without the report. Keep arbitrary case text out of the
 arguments. Contrast a completed failed test with a missing or changed
 report. Exercise both stream orders and loss of the log destination.
 

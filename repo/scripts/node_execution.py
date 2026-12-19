@@ -76,13 +76,12 @@ def receive(
         document = json.loads(reply.decode("utf-8"), object_pairs_hook=unique)
     except RecursionError as exc:
         raise ValueError("Invalid nested Node response.") from exc
+    # Establish the subject before using even a failure. An outer
+    # envelope error must neither discard its exit nor hide a conflict
+    # between the receipt and the bytes actually supplied.
     match document:
-        case {
-            "nodeExecution": {"order": actual} as receipt,
-            "diagnostics": list(diagnostics),
-            "status": status,
-        } if (
-            actual == record["order"] and len(document) == 3 and "receipt" not in record
+        case {"nodeExecution": {"order": actual} as receipt} if (
+            actual == record["order"]
         ):
             pass
         case _:
@@ -90,6 +89,11 @@ def receive(
     code = receipt.get("nativeExit")
     if type(code) is int:
         verdict.exit(label, code)
+    if "receipt" in record:
+        record["admitted"] = False
+        raise ValueError("Repeated Node receipt.")
+    status = document.get("status")
+    diagnostics = document.get("diagnostics")
     if status in ("failed", "incomplete", "ok"):
         record["status"] = status
     facts: dict = {}
@@ -115,7 +119,9 @@ def receive(
     if required:
         expected.add("outputHash")
     if (
-        receipt.keys() != expected
+        document.keys() != {"nodeExecution", "status", "diagnostics"}
+        or not isinstance(diagnostics, list)
+        or receipt.keys() != expected
         or type(code) is not int
         or not 0 <= code < 128
         or receipt["drained"] is not True
