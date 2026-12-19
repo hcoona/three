@@ -183,6 +183,8 @@ def test_plan_handoff(
     write(root / "scopes/Spare/tests/new_test.py", "def test_new(): pass\n")
     write(root / "repo/verification/Extra.cfg", "INIT Init\n")
     write(root / "repo/scripts/extra.py", "# linked externally\n")
+    project = "scopes/Spare/Spare.csproj"
+    write(root / project, "<Project />\n")
     git(root, "rm", "-q", "scopes/Peer/other.cs")
     head = commit(root)
     tree = git(root, "rev-parse", "HEAD^{tree}")
@@ -233,6 +235,7 @@ def test_plan_handoff(
         "unrelated-scope",
         "lost-decision",
         "lost-reason",
+        "project-role",
         "lost-reference",
         "owner",
         "partial",
@@ -263,6 +266,14 @@ def test_plan_handoff(
                 for r in response["impact"]["changes"]
                 if r["path"].endswith("new_test.py")
             )["after"]["owner"] = "."
+        if fault == "project-role":
+            assert project not in trace["observations"]["files"]
+            site = next(
+                r for r in response["impact"]["changes"] if r["path"] == project
+            )
+            assert site["after"]["owner"] == "scopes/Spare"
+            site["after"] = {"role": "configuration", "guidance": []}
+            response["impact"]["unknowns"].append("non-owner-input")
         if fault == "lost-decision":
             current["decisions"].clear()
         if fault == "lost-reason":
@@ -482,3 +493,26 @@ def test_unrequested_observation(extra: str):
     if extra == "exit":
         assert job.failures == {"files"}
         assert job.conflicting_exits == {"files": [0, 1]}
+
+
+def test_unexpected_node_expansion():
+    job = sample()
+    assert job.plan
+    inputs = job.plan["plan"]["inputs"]
+    assert not inputs["nodeTests"]
+    inputs["nodeWorkspace"] = False
+    del job.tools["node"]
+    selection.reconcile(job)
+    assert job.gaps == {"unexpected node selection"} and not job.failures
+
+    # Preserve the non-Node case and its other actual checks.
+    job.node_versions.clear()
+    job.expansion.members.clear()
+    job.expansion.commands.clear()
+    for table in (job.exits, job.selections, job.outcomes):
+        for key in list(table):
+            if key.startswith("node "):
+                del table[key]
+    job.gaps.clear()
+    selection.reconcile(job)
+    assert not job.gaps and not job.failures

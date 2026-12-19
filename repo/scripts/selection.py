@@ -247,11 +247,17 @@ def admit(
         or not same_inputs(discovery, inputs)
     ):
         raise ValueError("Different discovery work in plan.")
-    if not all(k in unknowns for k in ("native-dependencies", "prior-inventory")):
-        raise ValueError("Missing impact limits.")
     remaining = paths.copy()
     changed: dict[str, str] = {}
-    known = trace["observations"]["files"]
+    scopes = {row["owner"]["root"]: row for row in trace["observations"]["scopes"]}
+    known = trace["observations"]["files"].copy()
+    # A primary or helper is a direct claim even if no route names it.
+    for root, scope in scopes.items():
+        for project in scope["projects"]:
+            path = root + "/" + project["path"]
+            if known.setdefault(path, root) != root:
+                raise ValueError(f"Conflicting project observation: {path}.")
+    non_owner = False
     for change in changes:
         match change:
             case {"status": str(status), "path": str(path)} if (
@@ -265,26 +271,32 @@ def admit(
                             "role": "owned",
                             "owner": str(owner),
                             "guidance": list(g),
-                        } if known.get(path, owner) == owner and all(
-                            isinstance(p, str) for p in g
+                        } as site if (
+                            len(site) == 3
+                            and known.get(path, owner) == owner
+                            and all(isinstance(p, str) and p for p in g)
                         ):
                             changed[path] = owner
                             continue
                         case {
                             "role": "configuration" | "deployment",
-                            "guidance": list(),
+                            "guidance": list(g),
                         } as site if (
                             len(site) == 2
                             and path not in known
-                            and "non-owner-input" in unknowns
+                            and all(isinstance(p, str) and p for p in g)
                         ):
+                            non_owner = True
                             continue
         raise ValueError("Unexpected or repeated change in plan.")
     if remaining:
         raise ValueError("Incomplete change inventory.")
-    check_files(
-        changed, {row["owner"]["root"]: row for row in trace["observations"]["scopes"]}
-    )
+    limits = ["native-dependencies", "prior-inventory"]
+    if non_owner:
+        limits.append("non-owner-input")
+    if not same_paths(unknowns, limits):
+        raise ValueError("Inconsistent impact limits.")
+    check_files(changed, scopes)
     check_projection(
         current, trace, set(changed.values()), {p for p, k in paths.items() if k != "D"}
     )
@@ -337,6 +349,8 @@ def reconcile(verdict: Verdict) -> None:
                 verdict.node_versions
             ):
                 verdict.gaps.add("node runtime selection")
+        elif verdict.node_versions:
+            verdict.gaps.add("unexpected node selection")
 
     exits = {"eng build", "files", "trace", "plan", "pytest selection"}
     exits.update("message " + commit for commit in matrix.commits)
