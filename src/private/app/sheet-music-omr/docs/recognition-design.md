@@ -156,6 +156,17 @@ them apart. A wrong note can likewise be the right transcription of a new
 print. That does not make a corrupt file usable, a contrived variant
 representative or a generated label automatically trustworthy.
 
+Scale this by checking the **generation process**, not by transcribing each
+output again. Preserve symbol identities through drawing and transformation,
+exercise the checks with deliberately broken pairs and inspect a frozen
+sample. Keep uncertain pairs out and fix recurring failures at their source.
+For example, can the [paired generator](../README.md#prepare-paired-synthetic-systems)
+show that changing a finger number changes the printed digit at the right
+note and that the cue survives scanning? Whether a pianist would choose that
+finger is a separate question about the distribution of examples. A native
+digit is not a prerequisite for teaching the printed shape of an injected one.
+Neither origin waives [image qualification](synthetic-protocol.md#qualify-the-actual-image-and-target-together).
+
 ### Choose sources by the question
 
 Separate three questions:

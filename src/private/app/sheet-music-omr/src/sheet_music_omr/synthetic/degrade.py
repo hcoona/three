@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import math
+import re
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING
 
@@ -21,6 +24,36 @@ _STAFF_LINES = 5
 _CLEAN_INK = 128
 _DEGRADED_INK = 170
 _PAPER_RESIDUAL_LIMIT = 12
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PairedScanKey:
+    """Identify one printed view of a shared, pre-render score and layout."""
+
+    run_seed: int
+    canonical_sha256: str
+    layout_round: int
+    page: int
+    view: int
+
+    def seeds(self) -> tuple[int, int]:
+        """Separate page parameters from raster-size-dependent noise draws."""
+        indices = (self.run_seed, self.layout_round, self.page, self.view)
+        if (
+            not isinstance(self.canonical_sha256, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", self.canonical_sha256)
+            or any(type(n) is not int or n < 0 for n in indices)
+            or not self.page
+            or not self.view
+        ):
+            msg = "Invalid paired scan key (page and view start at one)"
+            raise ValueError(msg)
+        data = json.dumps(
+            ["omr-paired-printed-v1", self.canonical_sha256, *indices],
+            separators=(",", ":"),
+        )
+        digest = hashlib.sha256(data.encode("ascii")).digest()
+        return int.from_bytes(digest[:16]), int.from_bytes(digest[16:])
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,19 +127,21 @@ def render_warped_overlay(page: TierRPage) -> Image.Image:
     return overlay
 
 
+def on_white_paper(image: Image.Image) -> Image.Image:
+    """Resolve alpha (including PNG palette transparency) before conversion."""
+    if "A" not in image.getbands() and "transparency" not in image.info:
+        return image
+    paper = Image.new("RGBA", image.size, "white")
+    return Image.alpha_composite(paper, image.convert("RGBA"))
+
+
 def _resample_images(
     images: Sequence[Image.Image], field: Displacement
 ) -> list[Image.Image]:
-    sources = []
-    for raw_im in images:
-        composited = (
-            Image.alpha_composite(
-                Image.new("RGBA", raw_im.size, "white"), raw_im.convert("RGBA")
-            )
-            if "A" in raw_im.getbands() or "transparency" in raw_im.info
-            else raw_im
-        )
-        sources.append(np.asarray(composited.convert("RGB"), dtype=np.float32))
+    sources = [
+        np.asarray(on_white_paper(image).convert("RGB"), dtype=np.float32)
+        for image in images
+    ]
     results = [np.empty(sources[0].shape, dtype=np.uint8) for _ in sources]
     for row in range(0, field.height, 128):
         y, x = np.mgrid[row : min(row + 128, field.height), : field.width]
@@ -288,12 +323,58 @@ def _paper(
     return Image.fromarray(np.clip(np.rint(rgb), 0, 255).astype(np.uint8))
 
 
+def _printed_paper(
+    warped: Image.Image,
+    rng: np.random.Generator,
+    *,
+    texture: np.random.Generator,
+) -> Image.Image:
+    """Approximate a printed page after exposure correction and resampling."""
+    # Spread a fraction of the ink into the neighbouring fibres before blur.
+    # Applying the same tone curve to an already blurred page thins hairlines.
+    spread = Image.blend(
+        warped, warped.filter(ImageFilter.MinFilter(3)), rng.uniform(0.16, 0.30)
+    )
+    optical = spread.filter(ImageFilter.GaussianBlur(rng.uniform(0.76, 1.0)))
+    optical = optical.filter(ImageFilter.UnsharpMask(1.1, 12, 2))
+    w, h = warped.size
+    x = np.linspace(0, 1, w, dtype=np.float32)[None, :]
+    y = np.linspace(0, 1, h, dtype=np.float32)[:, None]
+    margin = x if rng.integers(2) == 0 else 1 - x
+    paper = rng.uniform(231, 242) + rng.uniform(-9, 9) * (x - y)
+    paper -= rng.uniform(36, 62) * np.exp(-margin / rng.uniform(0.035, 0.085))
+    # Correlated paper grain survives JPEG and the 14 px crop. Use synthetic
+    # texture only. A fixed back keeps the front's annotation controls local.
+    for pitch, strength in ((48, 2.3), (4, 3.6)):
+        noise = texture.normal(
+            127, 16, (math.ceil(h / pitch), math.ceil(w / pitch))
+        )
+        grain = Image.fromarray(np.clip(noise, 0, 255).astype(np.uint8))
+        grain = grain.resize((w, h), Image.Resampling.BICUBIC)
+        paper += (np.asarray(grain, dtype=np.float32) - 127) * (strength / 16)
+    ghost = warped.transpose(Image.Transpose.FLIP_LEFT_RIGHT).convert("L")
+    ghost = ghost.filter(ImageFilter.GaussianBlur(1.5))
+    paper -= rng.uniform(0.04, 0.06) * (255 - np.asarray(ghost))
+    paper += texture.normal(0, rng.uniform(1.2, 2.8), (h, w))
+    warmth = rng.uniform(2, 10)
+    tint = np.array([0, -0.34 * warmth, -warmth], dtype=np.float32)
+    black = rng.uniform(0.10, 0.18)
+    reflectance = np.asarray(optical, dtype=np.float32) * ((1 - black) / 255)
+    reflectance += black
+    reflectance *= paper[..., None] + tint
+    return Image.fromarray(
+        np.clip(np.rint(reflectance), 0, 255).astype(np.uint8)
+    )
+
+
 def _ink_positions(
-    clean: np.ndarray, box: Box, field: Displacement
+    clean: np.ndarray, box: Box, field: Displacement, *, include_clipped: bool
 ) -> tuple[np.ndarray, np.ndarray]:
     x0, y0, x1, y1 = (math.ceil(v - 0.5) for v in box)
     yy, xx = np.nonzero(clean[y0:y1, x0:x1] < _CLEAN_INK)
     fx, fy = field.forward(xx + x0 + 0.5, yy + y0 + 0.5)
+    if include_clipped:
+        return fx, fy
     visible = (fx >= 0) & (fx < field.width) & (fy >= 0) & (fy < field.height)
     return fx[visible], fy[visible]
 
@@ -303,38 +384,81 @@ def _includes(box: PixelBox, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     return (x0 <= x) & (x < x1) & (y0 <= y) & (y < y1)
 
 
-def verify_warped_overlay(
+def verify_warped_overlay(  # noqa: PLR0913
     clean: Image.Image,
     degraded: Image.Image,
     clean_systems: Sequence[Box],
     warped_systems: Sequence[PixelBox],
     field: Displacement,
+    *,
+    reject_shared_ink: bool = False,
 ) -> OverlayCheck:
     """Check mapped ink containment and meaningful warped ink survival."""
-    if "A" in clean.getbands() or "transparency" in clean.info:
-        paper = Image.new("RGBA", clean.size, "white")
-        clean = Image.alpha_composite(paper, clean.convert("RGBA"))
-    clean_gray = np.asarray(clean.convert("L"))
+    clean_gray = np.asarray(on_white_paper(clean).convert("L"))
     dark = np.asarray(degraded.convert("L")) < _DEGRADED_INK
     claims = [0] * len(warped_systems)
     missed = clipped = 0
     for index, box in enumerate(clean_systems):
-        x, y = _ink_positions(clean_gray, box, field)
+        x, y = _ink_positions(
+            clean_gray, box, field, include_clipped=reject_shared_ink
+        )
         if not len(x) or index >= len(warped_systems):
             missed += 1
             continue
         own = _includes(warped_systems[index], x, y)
-        clipped += len(x) - int(own.sum())
-        has_ink = dark[y.astype(int), x.astype(int)] & own
+        visible = own & _includes((0, 0, *degraded.size), x, y)
+        clipped += len(x) - int(visible.sum())
+        has_ink = dark[y[visible].astype(int), x[visible].astype(int)]
         min_surviving = max(1, min(16, len(x)), math.ceil(0.25 * len(x)))
         missed += int(has_ink.sum()) < min_surviving
         for pred_index, pred in enumerate(warped_systems):
-            if float(_includes(pred, x, y).mean()) >= 0.5:  # noqa: PLR2004
+            threshold = 1 if reject_shared_ink else len(x) / 2
+            if _includes(pred, x, y).sum() >= threshold:
                 claims[pred_index] += 1
     return OverlayCheck(
         missed + max(0, len(warped_systems) - len(clean_systems)),
         sum(n > 1 for n in claims),
         clipped,
+    )
+
+
+def apply_paired_scan(
+    page_im: Image.Image,
+    system_boxes: Sequence[Box],
+    measure_boxes: Sequence[Box],
+    *,
+    key: PairedScanKey,
+) -> TierRPage:
+    """Register a printed Tier R scan to its clean page, without added marks.
+
+    The back is the mirrored page itself. This keeps the source self-contained.
+    All systems share one transform. Only texture draws depend on raster size.
+    """
+    seed, texture_seed = key.seeds()
+    if not system_boxes or not measure_boxes:
+        msg = "A paired scan requires system and measure boxes"
+        raise ValueError(msg)
+    rng = np.random.default_rng(seed)
+    clean = on_white_paper(page_im)
+    w, h = clean.size
+    ax = rng.uniform(0.0006, 0.0016) * h
+    ay = rng.uniform(0.0011, 0.0017) * h
+    px, py = rng.uniform(0, math.tau, 2)
+    tilt = rng.uniform(0.14, 0.34) * (-1 if rng.integers(2) else 1)
+    field = Displacement(w, h, ax, ay, px, py, math.tan(math.radians(tilt)))
+    warped = _resample(clean, field)
+    page = _printed_paper(
+        warped, rng, texture=np.random.default_rng(texture_seed)
+    )
+    return _finish_page(
+        clean,
+        page,
+        system_boxes,
+        measure_boxes,
+        field,
+        rng=rng,
+        enable_clutter=False,
+        paired=True,
     )
 
 
@@ -355,11 +479,6 @@ def apply_tier_r_degradation(  # noqa: PLR0913
     field = Displacement(
         w, h, ax, ay, px, py, math.tan(math.radians(rng.uniform(-0.10, 0.10)))
     )
-    systems = tuple(_warp_box(box, field) for box in system_boxes)
-    measures = tuple(_warp_box(box, field) for box in measure_boxes)
-    yolo = tuple(_yolo_row(0, b, w, h) for b in systems) + tuple(
-        _yolo_row(1, b, w, h) for b in measures
-    )
     if mirror_im is None:
         warped = _resample(page_im, field)
         warped_mirror = None
@@ -369,13 +488,44 @@ def apply_tier_r_degradation(  # noqa: PLR0913
             field,
         )
     page = _paper(warped, mirror_im, field, rng, warped_mirror=warped_mirror)
+    return _finish_page(
+        page_im,
+        page,
+        system_boxes,
+        measure_boxes,
+        field,
+        rng=rng,
+        enable_clutter=enable_clutter,
+        paired=False,
+    )
+
+
+def _finish_page(  # noqa: PLR0913
+    page_im: Image.Image,
+    page: Image.Image,
+    system_boxes: Sequence[Box],
+    measure_boxes: Sequence[Box],
+    field: Displacement,
+    *,
+    rng: np.random.Generator,
+    enable_clutter: bool,
+    paired: bool,
+) -> TierRPage:
+    w, h = page_im.size
+    systems = tuple(_warp_box(box, field) for box in system_boxes)
+    measures = tuple(_warp_box(box, field) for box in measure_boxes)
+    yolo = tuple(_yolo_row(0, b, w, h) for b in systems) + tuple(
+        _yolo_row(1, b, w, h) for b in measures
+    )
     quality = int(rng.integers(78, 96))
     with io.BytesIO() as buffer:
         page.save(buffer, "JPEG", quality=quality)
         buffer.seek(0)
         with Image.open(buffer) as decoded:
             page = decoded.convert("RGB")
-    check = verify_warped_overlay(page_im, page, system_boxes, systems, field)
+    check = verify_warped_overlay(
+        page_im, page, system_boxes, systems, field, reject_shared_ink=paired
+    )
     if not check.passed:
         msg = f"Tier R overlay rejected: {check}"
         raise ValueError(msg)
