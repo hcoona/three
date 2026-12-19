@@ -10,8 +10,10 @@ conditions from a pytest session. Planning does not run any of them.
 ## Dispatch and closure
 
 The driver fixes the clean commit and runtime roster. Use a different
-fresh clone for every runtime and attempt. Verify Node, perform a
-frozen install and take members from pnpm, excluding the workspace
+fresh clone for every runtime and attempt. Use mise's project selection for Node and pnpm.
+Require the selected pnpm executable on the member PATH, not an
+unrelated shim from the Node directory. Check both versions before
+a frozen install and take members from pnpm, excluding the workspace
 root. Record each member's ordered commands. Discover Vitest cases
 dynamically immediately before the test step; earlier steps may prepare
 the project. Do not use results to create a missing selection.
@@ -20,7 +22,11 @@ Use the single selected job tool for each [member command](../../../scopes/eng/d
 The command binds the subject and inputs and supervises the native
 process. Keep the CLI and native exits distinct. Project the verified
 output bytes into the existing file, phase-independent case and
-delivery checks. A compiler listing names effective inputs; Vitest
+delivery checks. Never attribute a discovery exit to a script that
+did not start. Neither an output contradicting its sealed digest nor
+a failed foreign-clone report can supply a current case failure.
+An absent reply can leave independent findings from the fresh
+runtime-scoped output, but cannot qualify the command. A compiler listing names effective inputs; Vitest
 results use paths in this runtime clone and nested names relative
 to the member's tests. A report from a previous clone, even for the
 same commit, cannot supply an observation. The private storage and

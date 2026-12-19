@@ -44,7 +44,7 @@ def describe(owner: Path, file: str, messages: object) -> dict:
             SENSITIVE.search(first)
             or first.startswith(("::", "##"))
             or any(unicodedata.category(c).startswith("C") for c in first)
-            or re.search(r"(?<![\w>])(?:/|[A-Za-z]:[\\/]|\\\\|~/)", first)
+            or re.search(r"(?<!\w)(?<!<member>)(?:/|[A-Za-z]:[\\/]|\\\\|~/)", first)
         ):
             return {"detail": "withheld"}
         detail: dict = {

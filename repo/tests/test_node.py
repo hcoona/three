@@ -126,7 +126,7 @@ def test_unlisted_file_survives_duplicate_pass(
     env = programs(tmp_path, fault="types")
     monkeypatch.setattr(node, "versions", lambda _: [VERSION])
     monkeypatch.setattr(node, "environment", lambda *_: env)
-    verdict = ci.Verdict()
+    verdict = ci.Verdict(tools={"pnpm": "12.0.0"})
     ci.node_suites(
         root,
         tmp_path / "work",
@@ -192,7 +192,7 @@ def test_node_checks_keep_the_selected_revision(
     monkeypatch.setattr(
         node, "environment", lambda _, v: programs(tmp_path, v, "dirty")
     )
-    verdict = ci.Verdict()
+    verdict = ci.Verdict(tools={"pnpm": "12.0.0"})
     ci.node_suites(
         root,
         tmp_path / "work",

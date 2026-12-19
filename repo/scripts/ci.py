@@ -1241,7 +1241,11 @@ def check_node(root: Path, report: Path | None = None) -> int:
     verdict = Verdict()
     with TemporaryDirectory() as directory:
         work = Path(directory)
-        selected = prepare_eng(root, work, verdict) if node.required(root) else None
+        selected = None
+        if node.required(root):
+            with verdict.checking("pnpm selection"):
+                (verdict.tools["pnpm"],) = node.versions(root, "pnpm")
+            selected = prepare_eng(root, work, verdict)
         tool = (work / ENG_ENTRY, selected) if selected else None
         node_suites(root, work / "node", verdict, request=request, tool=tool)
     if report is not None:

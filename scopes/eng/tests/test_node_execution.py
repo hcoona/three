@@ -225,8 +225,6 @@ def test_node_oracle(eng_assembly: Path, tmp_path: Path):
         if kind == "pnpm":
             with (work / "native programs/pnpm").open("a") as stream:
                 stream.write("\n")
-        if kind == "launch":
-            (work / "reports/0/test.started").touch()
         if kind == "badLog":
             with Path("/dev/full").open("wb") as full:
                 result = execute(order, env, stderr=full.fileno())
@@ -241,6 +239,11 @@ def test_node_oracle(eng_assembly: Path, tmp_path: Path):
             int(answer["status"] != "incomplete" and bool(receipt)),
         ) == (ran, failed, complete), (kind, answer)
         assert result.returncode == int(not complete or failed)
+        if kind == "launch":
+            assert (work / "reports/0/test.started").exists()
+            assert not (work / "native programs/pnpm").stat().st_mode & 0o111
+            assert receipt["order"] == order and "nativeExit" not in receipt
+            assert answer["status"] == "incomplete"
         if ran:
             assert receipt["order"] == order and receipt["nativeExit"] == failed
             assert receipt["drained"] == (kind != "badLog")
@@ -321,7 +324,14 @@ def test_node_rejects_substitution(algorithm: str, tmp_path: Path, eng_assembly:
             result.stdout
         ), fault
     assert not [r for r in calls(tmp_path) if r[3][0] == "run"]
-    result = execute(original, {**env, "FAULT": "long"})
+    slot = tmp_path / "reports/0/test.started"
+    slot.touch()
+    assert execute(original, env).returncode == 1
+    assert not [r for r in calls(tmp_path) if r[3][0] == "run"]
+    slot.unlink()
+    result = execute(
+        original, {**env, "FAULT": "long" if algorithm == "sha1" else "reverse"}
+    )
     assert json.loads(result.stdout)["status"] == "ok" and result.returncode == 0
     assert result.stderr.count(bytes([1])) == result.stderr.count(bytes([2])) == 150000
     assert execute(original, env).returncode == 1

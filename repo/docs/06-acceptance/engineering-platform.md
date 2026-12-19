@@ -159,6 +159,10 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   checks, independent steps and versions, and changed clone contents.
   Fail a command and corrupt evidence independently. Identify both
   findings, continue later checks and retain all applicable exits.
+  Substitute the project package manager before installation.
+  A failed list is not a test exit. Inject a failing file from a
+  different clone, replace output after closure and corrupt another
+  title: retain only independently attributable case evidence.
 - Exercise a real frozen workspace with multiple runtimes and members.
   Compare exact cases and outcomes, compiler inputs and delivery
   witnesses. The template alone needs no Node installation.

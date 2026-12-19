@@ -14,19 +14,32 @@ with log.open("a", encoding="utf-8") as stream:
     print(json.dumps([version, str(cwd), name, args]), file=stream)
 
 if name == "mise":
-    if args == ["ls", "--project", "--json", "node"]:
+    if args == ["ls", "--project", "--json"]:
+        print(json.dumps({"node":[{"version":version}],"pnpm":[{"version":"12.0.0"}]}))
+    elif args == ["ls", "--project", "--json", "node"]:
         print(json.dumps([{"version":version}]))
+    elif args == ["ls", "--project", "--json", "pnpm"]:
+        print(json.dumps([{"version":"12.0.0"}]))
+    elif args == ["which", "pnpm"]:
+        print(Path(sys.argv[0]).with_name("pnpm"))
     else:
         assert args == ["which", "--tool=node@"+version, "node"]
         print(Path(sys.argv[0]).with_name("node"))
+elif name == "hk":
+    assert args == ["check", "--all"] or args[:2] == ["run","commit-msg"]
 elif name == "node":
     assert args == ["--version"]
     print("v" + version)
 elif name == "pnpm":
     if args == ["--version"]:
-        print("12.0.0")
+        print("11.0.0" if fault=="wrong-manager" else "12.0.0")
     elif args == ["exec", "node", "--version"]:
         print("v" + (version if fault != "runtime" else "0.0.0"))
+        if fault == "launch":
+            # Only this private test executable, after the last probe.
+            path=Path(sys.argv[0])
+            assert path.parent.name == "native programs"
+            path.chmod(0o600)
     elif args == ["install", "--frozen-lockfile"]:
         if fault == "install":
             sys.exit(1)
@@ -57,8 +70,11 @@ elif name == "pnpm":
                     "status":"failed" if failed else "passed"}
             if fault=="foreign":
                 file["name"] = "/previous/tests/example.test.ts"
+            if fault=="foreign":
+                file["status"] = assertion["status"] = "failed"
+                assertion["failureMessages"] = ["not from here"]
             files = [None,file] if fault=="mixed" else [file]
-            output = json.dumps({"success":not failed,"testResults":files})
+            output = json.dumps({"success":not failed and fault!="foreign","testResults":files})
             if fault == "truncated":
                 output = output[:-1]
             if fault not in ("noOutput","failedMissing"):
@@ -76,8 +92,8 @@ elif name == "pnpm":
             assert args[1] in ("lint", "test:delivery")
         if fault=="badLog":
             print("lost log")
-        if fault=="long":
-            os.write(1, bytes([1])*150000)
-            os.write(2, bytes([2])*150000)
+        if fault in ("long", "reverse"):
+            for channel in (1, 2) if fault == "long" else (2, 1):
+                os.write(channel, bytes([channel])*150000)
 else:
     raise AssertionError(name)

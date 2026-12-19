@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci, node, node_diagnostics, node_execution
+from repo.scripts import __main__, ci, node, node_diagnostics, node_execution
 from repo.tests.test_node import commit_workspace
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, copy_working_files
@@ -19,6 +19,7 @@ from scopes.eng.tests.test_node_execution import (
     VERSION,
     calls,
     execute,
+    git,
     member,
     programs,
     setup,
@@ -113,7 +114,7 @@ def test_node_delivery_oracle(
                 receive(job, label, record, data, output)
 
         monkeypatch.setattr(node_execution, "receive", deliver)
-        job = ci.Verdict()
+        job = ci.Verdict(tools={"pnpm": "12.0.0"})
         ci.node_suites(git_worktree, work / "job", job, tool=tool, request=request)
         assert [args[1] for _, _, _, args in calls(work) if args[0] == "run"] == [
             "typecheck",
@@ -284,7 +285,7 @@ def run_workspace(
         "environment",
         lambda _, v: programs(tmp_path, v, fault if v == versions[0] else ""),
     )
-    job = ci.Verdict()
+    job = ci.Verdict(tools={"pnpm": "12.0.0"})
     ci.node_suites(root, tmp_path / "job", job, tool=tool, request=request)
     return job, request
 
@@ -350,8 +351,13 @@ def test_step_progress(
         assert job.exits[TEST] == 1 and TEST in job.failures and job.gaps
     if fault == "foreign":
         assert job.gaps and not job.outcomes[TEST]
+        assert not job.failures and not job.node_diagnostics
     if fault == "discovery":
         assert TEST not in job.selections and job.gaps
+        assert TEST not in job.exits and "eng " + TEST not in job.exits
+        assert saved["nodeSetup"][VERSION]["discovery"]["reader"] == 1
+        assert TEST + " discovery" in job.failures and TEST not in job.node_diagnostics
+        assert job.exits[BUILD] == 0 and job.exits[PREFIX + " test:delivery"] == 0
 
 
 @pytest.mark.parametrize("absent", [True, False])
@@ -577,3 +583,180 @@ def test_malformed_tail_preserves_failure(tmp_path: Path):
             TEST,
         )
         assert job.gaps and isinstance(parsed, dict) and parsed[field] is None
+
+
+@pytest.mark.parametrize("first", [True, False])
+def test_bad_unicode_cannot_erase_failure(tmp_path: Path, first: bool):
+    test = str(tmp_path / "tests/example.test.ts")
+    listing = [{"file": test, "name": "first"}]
+    child = {
+        "ancestorTitles": [],
+        "title": "first",
+        "status": "failed",
+        "failureMessages": ["Expected failure"],
+    }
+    bad = {**child, "title": "x" * 513 + "\ud800"}
+    results = {
+        "success": False,
+        "testResults": [
+            {
+                "name": test,
+                "status": "failed",
+                "assertionResults": [bad, child] if first else [child, bad],
+            }
+        ],
+    }
+    job = ci.Verdict()
+    job.select(TEST, [ITEM])
+    with job.checking(TEST):
+        node.compare(
+            tmp_path,
+            listing,
+            node.report_data(json.dumps(results).encode(), job, TEST),
+            job,
+            TEST,
+        )
+    assert job.gaps and TEST + " " + ITEM in job.failures
+    assert job.outcomes[TEST] == {ITEM: ["failed"]}
+    assert job.node_diagnostics[TEST]["items"][0]["message"] == "Expected failure"
+
+
+def test_rejected_bytes_do_not_supply_a_failure(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    read = node_execution.observe
+
+    def substitute(path):
+        raw = read(path)
+        if path and path.name == "results.json":
+            assert raw is not None
+            report = json.loads(raw)
+            report["success"] = False
+            file = report["testResults"][0]
+            file["status"] = "failed"
+            file["assertionResults"][0].update(
+                status="failed", failureMessages=["not from here"]
+            )
+            return json.dumps(report).encode()
+        return raw
+
+    monkeypatch.setattr(node_execution, "observe", substitute)
+    job, _ = run_workspace(
+        git_worktree, tmp_path, monkeypatch, (eng_assembly, ci.build_info(eng_assembly))
+    )
+    assert not job.node_executions[TEST]["admitted"] and job.gaps
+    assert not job.node_diagnostics and not job.failures and not job.outcomes.get(TEST)
+    assert job.exits[TEST] == 0 and job.exits[BUILD] == 0
+
+
+def test_diagnostic_path_screen(tmp_path: Path):
+    checked = node_diagnostics.describe(
+        tmp_path, "a.ts", ["Error: redirected ->/tmp/private/file"]
+    )
+    assert checked == {"detail": "withheld"}
+    own = node_diagnostics.describe(
+        tmp_path, "a.ts", [f"Error: redirected to {tmp_path}/tests/a.ts"]
+    )
+    assert own == {
+        "detail": "summary",
+        "message": "Error: redirected to <member>/tests/a.ts",
+    }
+
+
+def test_local_caller_needs_project_pnpm(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    member(git_worktree)
+    commit_workspace(git_worktree)
+    env = programs(tmp_path, fault="wrong-manager")
+    tools = tmp_path / "native programs"
+    shutil.copy2(tools / "pnpm", tools / "mise")
+    for key in ("PATH", "VERSION", "CALLS", "FAULT"):
+        monkeypatch.setenv(key, env[key])
+
+    def selected(root, work, verdict):
+        entry = work / ci.ENG_ENTRY
+        shutil.copytree(eng_assembly.parent, entry.parent)
+        return ci.build_info(entry)
+
+    monkeypatch.setattr(ci, "prepare_eng", selected)
+    report = tmp_path / "mismatch.json"
+    assert ci.check_node(git_worktree, report) == 1
+    result = json.loads(report.read_bytes())
+    assert result["tools"]["pnpm"] == "12.0.0" and result["gaps"]
+    assert not [cmd for _, _, _, cmd in calls(tmp_path) if cmd[0] in ("install", "run")]
+
+
+@pytest.mark.parametrize("command", ["test-node", "ci"])
+def test_caller_rejects_a_missing_receipt(
+    command: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Use the public dispatchers. In CI a failed plan cannot cancel Node."""
+    root = git_worktree
+    member(root)
+    base = commit_workspace(root)
+    tree = git(root, "rev-parse", "HEAD^{tree}")
+    head = git(root, "commit-tree", tree, "-p", base, "-m", "test: Exercise Delivery")
+    merge = git(root, "commit-tree", tree, "-p", base, "-p", head, "-m", "candidate")
+    git(root, "update-ref", "HEAD", merge)
+    env = programs(tmp_path)
+    tools = tmp_path / "native programs"
+    for executable in ("mise", "hk"):
+        shutil.copy2(tools / "pnpm", tools / executable)
+    for key in ("PATH", "VERSION", "CALLS", "FAULT"):
+        monkeypatch.setenv(key, env[key])
+
+    # Select the already built fixture tool. Keep the real trace and plan
+    # failures (no catalog) and isolate non-Node workers from this fixture.
+    def select(root, work, verdict):
+        entry = work / ci.ENG_ENTRY
+        shutil.copytree(eng_assembly.parent, entry.parent)
+        verdict.exit("eng build", 0)
+        return ci.build_info(entry)
+
+    monkeypatch.setattr(ci, "prepare_eng", select)
+    monkeypatch.setattr(ci, "python_workers", lambda *args: None)
+    monkeypatch.setattr(__main__, "__file__", str(root / "repo/scripts/__main__.py"))
+    original = node_execution.close
+
+    def drop(job, request, tool):
+        assert job.node_executions.pop(TEST)["admitted"]
+        original(job, request, tool)
+
+    monkeypatch.setattr(node_execution, "close", drop)
+    report = tmp_path / "probe.json"
+    argv = ["repo.scripts", command, "--report", str(report)]
+    if command == "ci":
+        argv += [
+            "--candidate",
+            merge,
+            "--base",
+            base,
+            "--head",
+            head,
+            "--attempt",
+            "fixture",
+        ]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert __main__.main() == 1
+    record = json.loads(report.read_bytes())
+    assert record["request"]["candidate"] == merge
+    assert record["outcomes"][TEST] == {ITEM: ["passed"]}
+    assert record["exits"][TEST] == record["exits"]["eng " + TEST] == 0
+    assert "eng " + TEST in record["gaps"]
+    assert record["exits"][BUILD] == record["exits"][PREFIX + " test:delivery"] == 0
+    if command == "ci":
+        assert "plan" in record["gaps"] and "plan" not in record
+        assert record["exits"]["plan"] == 1
+    else:
+        assert record["gaps"] == ["eng " + TEST] and not record["failures"]

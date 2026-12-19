@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -54,21 +55,21 @@ def test_files(root: Path) -> set[Path]:
     }
 
 
-def versions(root: Path) -> list[str]:
-    """All Node versions selected by the project must be available."""
+def versions(root: Path, name: str = "node") -> list[str]:
+    """Take the requested versions from the project, not the executable."""
     data = subprocess.check_output(
-        ["mise", "ls", "--project", "--json", "node"], cwd=root
+        ["mise", "ls", "--project", "--json", name], cwd=root
     )
-    items = decode(data, "mise ls node")
+    items = decode(data, "mise ls " + name)
     if not isinstance(items, list) or not items:
-        raise ValueError("Declare Node runtimes in mise.toml and lock them.")
+        raise ValueError(f"Declare {name} versions in mise.toml and lock them.")
     selected = []
     for item in items:
         if not isinstance(item, dict) or not isinstance(item.get("version"), str):
-            raise ValueError("Invalid Node runtime inventory.")
+            raise ValueError(f"Invalid {name} inventory.")
         version = item["version"]
         if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) or version in selected:
-            raise ValueError(f"Missing or duplicate Node version: {version}")
+            raise ValueError(f"Missing or duplicate {name} version: {version}")
         selected.append(version)
     return selected
 
@@ -83,6 +84,12 @@ def environment(root: Path, version: str) -> dict[str, str]:
     from .ci import worker_environment
 
     env = {**worker_environment(), "CI": "true", "PATH": path}
+    manager = subprocess.check_output(
+        ["mise", "which", "pnpm"], cwd=root, text=True
+    ).strip()
+    found = shutil.which("pnpm", path=path)
+    if not found or not Path(manager).is_file() or not Path(found).samefile(manager):
+        raise ValueError("Member PATH does not select the project's pnpm.")
     actual = subprocess.check_output(
         ["node", "--version"], cwd=root, env=env, text=True
     ).strip()
@@ -148,14 +155,16 @@ def compare(
     selected, expected = selected_cases(owner, listing)
     if not isinstance(report, dict) or not isinstance(report.get("testResults"), list):
         raise ValueError("Missing Vitest results.")
-    if report.get("success") is False:
-        verdict.failures.add(name)
-    elif report.get("success") is not True:
-        verdict.gaps.add(name)
+    foreign = False
     observed = []
     malformed = False
     for file in report["testResults"]:
         if not isinstance(file, dict) or not isinstance(file.get("name"), str):
+            malformed = True
+            continue
+        try:
+            file["name"].encode("utf-8")
+        except UnicodeEncodeError:
             malformed = True
             continue
         path = Path(file["name"])
@@ -165,6 +174,7 @@ def compare(
             or str(path) != file["name"]
             or path == owner / "tests"
         ):
+            foreign = True
             malformed = True
             continue
         relative = path.relative_to(owner / "tests").as_posix()
@@ -197,6 +207,11 @@ def compare(
                 case _:
                     malformed = True
                     continue
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                malformed = True
+                continue
             observed.append((item, status))
             if status == "failed":
                 failed_case = True
@@ -217,6 +232,12 @@ def compare(
             node_diagnostics.record(
                 verdict, name, "file", relative, {"detail": "unavailable"}
             )
+    # An aggregate can include failures from foreign files. Those
+    # cannot implicate this suite. Keep the attributable rows above.
+    if not foreign and report.get("success") is False:
+        verdict.failures.add(name)
+    elif report.get("success") is not True:
+        verdict.gaps.add(name)
     verdict.coverage(name, expected, observed)
     if malformed:
         verdict.gaps.add(name + " invalid Vitest result")
@@ -256,6 +277,7 @@ def prepare(
     env: dict[str, str],
     request: dict[str, str],
     setup: dict,
+    manager: str | None,
 ) -> dict:
     """Read the actual tools and pnpm roster inside this disposable clone."""
     tools = {}
@@ -278,6 +300,8 @@ def prepare(
         **tools,
     }
     setup["runtime"] = runtime
+    if tools["pnpm"]["version"] != manager:
+        raise ValueError("Missing or mismatched project pnpm version.")
     install = subprocess.run(
         ["pnpm", "install", "--frozen-lockfile"], cwd=root, env=env
     )
@@ -311,10 +335,8 @@ def verify(
     missing = test_files(root)
     setup: dict = {"discovery": {}}
     verdict.node_setup[version] = setup
-    prepared = prepare(root, version, env, request, setup)
+    prepared = prepare(root, version, env, request, setup, verdict.tools.get("pnpm"))
     runtime = prepared["runtime"]
-    if "pnpm" in verdict.tools and verdict.tools["pnpm"] != runtime["pnpm"]["version"]:
-        verdict.gaps.add(f"node {version} pnpm")
     paths = prepared["paths"]
     names = [path.relative_to(root).as_posix() for path in paths]
     verdict.expansion.members[version] = names.copy()
@@ -376,7 +398,9 @@ def verify(
                 if step == "test":
                     if script != "vitest run":
                         raise ValueError("Expected test script: vitest run")
-                    listing, digest = discover(owner, directory, env, setup, member)
+                    listing, digest = discover(
+                        owner, directory, env, setup, member, verdict, label
+                    )
                     _, cases = selected_cases(owner, listing)
                     verdict.select(label, cases)
                     if (
@@ -422,7 +446,13 @@ def verify(
 
 
 def discover(
-    owner: Path, work: Path, env: dict[str, str], setup: dict, member: str
+    owner: Path,
+    work: Path,
+    env: dict[str, str],
+    setup: dict,
+    member: str,
+    verdict: Verdict,
+    label: str,
 ) -> tuple[object, str]:
     selection = work / "cases.json"
     # Static parsing misses tests registered by helpers, including doctests.
@@ -433,7 +463,12 @@ def discover(
     )
     setup["discovery"][member] = process.returncode
     if process.returncode:
-        raise subprocess.CalledProcessError(process.returncode, process.args)
+        failure = label + " discovery"
+        verdict.failures.add(failure)
+        node_diagnostics.record(
+            verdict, failure, "discovery", "", {"detail": "job-log"}
+        )
+        raise ValueError(f"Vitest discovery exited {process.returncode}.")
     raw = node_execution.observe(selection)
     if raw is None:
         raise ValueError("Missing Vitest list.")

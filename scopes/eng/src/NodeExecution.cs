@@ -151,7 +151,9 @@ internal static class NodeExecution
 
     internal static ProcessStartInfo Command(NodeOrder order, string directory)
     {
-        var start = new ProcessStartInfo("pnpm")
+        // Pin the independently PATH-checked program for the actual run.
+        // A disappearing first entry must not select another pnpm.
+        var start = new ProcessStartInfo(order.Runtime.Pnpm.Path)
         {
             WorkingDirectory = Environment.CurrentDirectory,
             UseShellExecute = false,

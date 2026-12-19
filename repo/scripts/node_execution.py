@@ -78,6 +78,12 @@ def receive(
     ):
         facts["outputHash"] = digest
     record["receipt"] = facts
+    if (
+        output is not None
+        and receipt.get("outputHash") != hashlib.sha256(output).hexdigest()
+    ):
+        record["rejectedOutput"] = True
+        raise ValueError("Different native output bytes.")
     required = record["order"]["step"] == "test" or bool(record["order"]["files"])
     expected = {"order", "nativeExit", "drained"}
     if required:
@@ -88,10 +94,6 @@ def receive(
         or not 0 <= code < 128
         or receipt["drained"] is not True
         or (output is not None) != required
-        or (
-            output is not None
-            and receipt["outputHash"] != hashlib.sha256(output).hexdigest()
-        )
         or type(record.get("exit")) is not int
         or record["exit"] != int(bool(code))
         or status != ("failed" if code else "ok")
@@ -183,11 +185,11 @@ def dispatch(
         data = observe(artifact)
     with verdict.checking("eng " + label):
         receive(verdict, label, record, reply, data)
-    # Unadmitted bytes can still expose attributable failures. No gap
-    # may be repaired by projecting a passing file after a lost answer.
+    # No answer: a fresh, clone-specific output can still diagnose a
+    # failure. Positive evidence of a different output excludes it.
     if not record["admitted"]:
         verdict.gaps.add("eng " + label)
-    return data
+    return None if record.get("rejectedOutput") else data
 
 
 def close(
@@ -213,6 +215,8 @@ def close(
             or runtime.get("attempt") != request["attempt"]
             or runtime.get("candidate") != request["candidate"]
             or runtime.get("node", {}).get("version") != version
+            or not verdict.tools.get("pnpm")
+            or runtime.get("pnpm", {}).get("version") != verdict.tools.get("pnpm")
             or [r["path"] for r in setup.get("members", [])] != members
         ):
             verdict.gaps.add(f"node {version} setup")
