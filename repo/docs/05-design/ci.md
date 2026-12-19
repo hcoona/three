@@ -77,7 +77,11 @@ Don't switch comparison keys to make an incomplete run pass.
 For an indexed C# witness the assembly and its compile inputs alone
 are not sufficient. Bind only selected IDs with matching native method
 and file evidence. MTP schema 1 supplies optional `type.methodName`
-and `location.file`. For the xUnit VSTest adapter, capture the selected
+and `location.file`. Inspect the original discovery document before
+normalization. Reject ambiguous selection fields. If only metadata is
+ambiguous, run the identified cases and keep their outcomes and exit;
+leave the source reference unavailable for [CI-002](../03-requirements/ci.md#ci-002).
+For the xUnit VSTest adapter, capture the selected
 SDK's [discovery messages](https://github.com/microsoft/vstest/blob/main/docs/RFCs/0007-Editors-API-Specification.md)
 from the diagnostic stream of the method listing. Match the batches
 and completion against the separate row selection and assembly path.

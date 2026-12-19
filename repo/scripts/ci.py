@@ -854,16 +854,18 @@ def native_suite(
         and route["test"] in verdict.inputs.get(name, [])
         for route in verdict.routes
     )
+    discovery = None
     if xunit:
         expected, code = vstest(root, work, assembly, locate=locate)
         key = "testName"
     else:
-        expected, code = mtp(root, work, assembly)
-        names = work / "display.json"
-        if names.is_file():
-            verdict.display_names[name] = report_object(
-                names.read_bytes(), "MTP display names"
-            )
+        discovery, code = mtp(root, work, assembly)
+        expected = [case["uid"] for case in discovery.cases]
+        verdict.display_names[name] = {
+            case["uid"]: case["displayName"]
+            for case in discovery.cases
+            if isinstance(case.get("displayName"), str)
+        }
         key = "testId"
     verdict.exit(name, code)
     verdict.selections[name] = expected
@@ -882,8 +884,8 @@ def native_suite(
                 native_locations.vstest(
                     root, work / "discovery.log", assembly, expected
                 )
-                if xunit
-                else native_locations.mtp(root, work / "locations.json", expected)
+                if discovery is None
+                else native_locations.mtp(root, discovery, expected)
             )
 
 
@@ -952,32 +954,14 @@ def vstest(
     return expected, tests.returncode
 
 
-def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
+def mtp(
+    root: Path, work: Path, assembly: Path
+) -> tuple[native_locations.MtpDiscovery, int]:
     command = ["dotnet", assembly]
-    discovery = report_object(
-        subprocess.check_output([*command, "--list-tests", "json"], cwd=root),
-        "test discovery",
+    discovery = native_locations.discover_mtp(
+        subprocess.check_output([*command, "--list-tests", "json"], cwd=root)
     )
-    if discovery.get("schemaVersion") != 1:
-        raise ValueError("Unsupported MSTest discovery schema.")
-    cases = discovery.get("tests")
-    if not isinstance(cases, list) or not all(
-        isinstance(case, dict) and isinstance(case.get("uid"), str) for case in cases
-    ):
-        raise ValueError("Missing MSTest discovery IDs.")
-    expected = [case["uid"] for case in cases]
-    (work / "locations.json").write_text(json.dumps(cases), encoding="utf-8")
-    (work / "display.json").write_text(
-        json.dumps(
-            {
-                case["uid"]: case["displayName"]
-                for case in cases
-                if isinstance(case.get("displayName"), str)
-            }
-        ),
-        encoding="utf-8",
-    )
-    for case in cases:
+    for case in discovery.cases:
         print("Native test", case["uid"], case.get("displayName", ""))
     tests = subprocess.run(
         [
@@ -990,7 +974,7 @@ def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
         ],
         cwd=root,
     )
-    return expected, tests.returncode
+    return discovery, tests.returncode
 
 
 def node_suites(root: Path, work: Path, verdict: Verdict) -> None:

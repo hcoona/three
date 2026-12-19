@@ -1,6 +1,7 @@
 """CI-002: native source observations qualify an exact witness, not its neighbor."""
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -124,3 +125,103 @@ def test_unavailable_location_preserves_native_failures(
         f"Shop PRICE-001 test {source}::Read",
     }
     assert not verdict.requirements[0]["checks"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["none", "file", "methodName", "location", "type", "displayName", "missing"],
+)
+def test_mtp_original_discovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    name = "native Prices [net11.0]"
+    source = "Shop/tests/Prices/Quote.cs"
+    other = "Shop/tests/Prices/Other.cs"
+    assembly = tmp_path / "Prices.dll"
+    assembly.touch()
+    verdict = ci.Verdict(
+        routes=[{"owner": "Shop", "id": "PRICE-001", "test": source, "witness": "Read"}]
+    )
+    verdict.inputs[name] = [source, other]
+    case = {
+        "uid": "selected",
+        "displayName": "Prices.Read",
+        "type": {"methodName": "Read"},
+        "location": {"file": str(tmp_path / source)},
+    }
+    if fault == "missing":
+        del case["location"]
+    packet = json.dumps({"schemaVersion": 1, "tests": [case]})
+    if fault not in {"none", "missing"}:
+        # A last-value-wins parse would retain only the claimed evidence.
+        first = {
+            "file": str(tmp_path / other),
+            "methodName": "Write",
+            "type": {"methodName": "Write"},
+            "location": {"file": str(tmp_path / other)},
+            "displayName": "Prices.Write",
+        }[fault]
+        key = json.dumps(fault) + ":"
+        assert packet.count(key) == 1
+        packet = packet.replace(key, key + json.dumps(first) + "," + key)
+
+    def discover(command, *, cwd):
+        assert (
+            command == ["dotnet", assembly, "--list-tests", "json"] and cwd == tmp_path
+        )
+        return packet.encode()
+
+    def run(command, *, cwd):
+        assert command[:2] == ["dotnet", assembly] and cwd == tmp_path
+        (tmp_path / "tests.trx").write_text(
+            '<TestRun><Results><UnitTestResult testId="selected" outcome="Failed"/></Results></TestRun>'
+        )
+        return subprocess.CompletedProcess(command, 1)
+
+    monkeypatch.setattr(subprocess, "check_output", discover)
+    monkeypatch.setattr(subprocess, "run", run)
+    ci.native_suite(tmp_path, tmp_path, verdict, name, assembly, False)
+    verdict.bind()
+    saved = json.loads(
+        verdict.save(tmp_path / "saved.json", {"attempt": "one"}).read_bytes()
+    )
+    assert saved["selected"][name] == ["selected"]
+    assert saved["outcomes"][name] == {"selected": ["failed"]}
+    assert saved["exits"][name] == 1 and saved["failures"] == [name, name + " selected"]
+    if fault == "none":
+        assert not saved["gaps"]
+        assert saved["requirements"][0]["checks"] == {name: ["selected"]}
+        assert saved["nativeLocations"][name]["selected"] == {
+            "file": source,
+            "method": "Read",
+        }
+    else:
+        assert "nativeLocations" not in saved
+        assert not saved["requirements"][0]["checks"]
+        assert set(saved["gaps"]) == {
+            name + " source locations",
+            f"Shop PRICE-001 test {source}::Read",
+        }
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b'{"schemaVersion":1,"tests":[{"uid":"first","uid":"last"}]}',
+        b'{"schemaVersion":1,"tests":[],"tests":[{"uid":"last"}]}',
+        b'{"schemaVersion":2,"schemaVersion":1,"tests":[{"uid":"last"}]}',
+        b'{"schemaVersion":true,"tests":[{"uid":"last"}]}',
+    ],
+    ids=["uid", "tests", "version", "boolean"],
+)
+def test_mtp_ambiguous_selection(
+    data: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: data)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *args, **kwargs: pytest.fail("ran ambiguous selection"),
+    )
+    with pytest.raises(ValueError):
+        ci.mtp(tmp_path, tmp_path, tmp_path / "Prices.dll")

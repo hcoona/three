@@ -273,7 +273,7 @@ def test_native_result_identity(
 
     def run(
         root: Path, work: Path, executable: Path, *, locate: bool = False
-    ) -> tuple[list[str], int]:
+    ) -> tuple[list[str] | ci.native_locations.MtpDiscovery, int]:
         assert not locate
         # The other TRX field cannot supply a missing identity.
         other = "testId" if xunit else "testName"
@@ -282,7 +282,11 @@ def test_native_result_identity(
             f'<UnitTestResult {key}="Cases.First" {other}="Cases.Second" outcome="Passed"/>'
             "</Results></TestRun>"
         )
-        return names, 0
+        if xunit:
+            return names, 0
+        return ci.native_locations.MtpDiscovery(
+            [{"uid": case} for case in names], False
+        ), 0
 
     monkeypatch.setattr(ci, "vstest" if xunit else "mtp", run)
     verdict = ci.Verdict()

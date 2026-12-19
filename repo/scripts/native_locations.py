@@ -1,6 +1,7 @@
 """Read selected .NET runners' source observations, never infer them from names."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from .trace_input import unique
@@ -83,15 +84,52 @@ def vstest(
     return locations
 
 
-def mtp(root: Path, discovery: Path, expected: list[str]) -> dict[str, dict[str, str]]:
-    locations = {}
+@dataclass
+class MtpDiscovery:
+    cases: list[dict]
+    ambiguous: bool
+
+
+def discover_mtp(data: bytes) -> MtpDiscovery:
+    """Reject ambiguous selection; keep usable UIDs even without metadata."""
+    ambiguous = False
+
+    def fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        nonlocal ambiguous
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                # Never select either value, even if they happen to agree.
+                ambiguous = True
+                value = None
+            result[key] = value
+        return result
+
     try:
-        cases = json.loads(discovery.read_bytes(), object_pairs_hook=unique)
+        document = json.loads(data, object_pairs_hook=fields)
     except (ValueError, RecursionError) as error:
         raise ValueError("Invalid MTP discovery envelope.") from error
-    if not isinstance(cases, list):
-        raise ValueError("Invalid MTP discovery records.")
-    for case in cases:
+    match document:
+        case {"schemaVersion": version, "tests": list(cases)} if (
+            type(version) is int and version == 1
+        ):
+            if all(
+                isinstance(case, dict)
+                and isinstance(case.get("uid"), str)
+                and case["uid"].strip()
+                for case in cases
+            ):
+                return MtpDiscovery(cases, ambiguous)
+    raise ValueError("Invalid MTP discovery schema or selection.")
+
+
+def mtp(
+    root: Path, discovery: MtpDiscovery, expected: list[str]
+) -> dict[str, dict[str, str]]:
+    if discovery.ambiguous:
+        raise ValueError("Duplicate fields in MTP discovery.")
+    locations = {}
+    for case in discovery.cases:
         match case:
             case {
                 "uid": str(uid),
