@@ -628,6 +628,7 @@ def test_declaration_failure_keeps_independent_evidence(
         ci.observe_declarations(root, job)
     with job.checking("trace"):
         ci.verify_trace(root, eng_assembly.parents[2], ci.build_info(eng_assembly), job)
+    job.select("independent", ["case"])
     job.coverage("independent", ["case"], [("case", "passed")])
     job.bind()
     saved = json.loads(

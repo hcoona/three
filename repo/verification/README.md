@@ -92,10 +92,10 @@ identify missing Git history or prove a test ran. Exercise the
 dispatch, independently of the reports. [PlanOracle](PlanOracle.tla)
 varies a missing unit among seven kinds, failure with and without a
 missing target, and stale subject fields. [Replay](../tests/test_selection.py)
-the 13 final observations from the 1,178 reachable states. Compare
+the 14 final observations from the 1,436 reachable states. Compare
 `ExactCoverage`, `NoEarlyWork` and completion under weak fairness.
-[Starting early](StartBeforeSeal.cfg), [counting only dispatched work](CountDispatch.cfg)
-and [accepting stale selection](UseStalePlan.cfg) must fail.
+[Starting early](StartBeforeSeal.cfg), [counting only dispatched work](CountDispatch.cfg),
+[ignoring extra exits](IgnoreExtraExit.cfg) and [accepting stale selection](UseStalePlan.cfg) must fail.
 Inputs are small abstract sets. The model assumes sound discovery;
 check the [native selections](../docs/05-design/planning.md) separately.
 The [impact model](../../scopes/eng/verification/README.md#impact-and-planning)

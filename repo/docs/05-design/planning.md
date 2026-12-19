@@ -39,6 +39,10 @@ if no plan qualifies. A new attempt starts empty.
 [PlanHandoff](../../specs/PlanHandoff.tla) abstracts each such boundary:
 seal a request before work, collect completions and reconcile the
 expected items at closure. A selection cannot be changed by the results.
+Recording outcomes cannot create or replace a missing selection.
+Compare process identities in both directions. An auxiliary failure
+such as an unsuccessful restore remains visible even when the process
+was not a planned case runner; it does not supply a missing target.
 The [case protocol](../../specs/CIProtocol.tla) still judges each
 case and exit. An incomplete discovery or missing process cannot be
 replaced by a report with the right number of rows. A verified failure

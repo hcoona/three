@@ -66,6 +66,7 @@ def sample():
         "node 24 Store test",
         "node 26 Store test",
     ):
+        job.select(suite, ["read"])
         job.exit(suite, 0)
         job.coverage(suite, ["read"], [("read", "passed")])
     return job
@@ -75,7 +76,7 @@ def sample():
 def test_plan_oracle(tmp_path: Path):
     output = tmp_path / "rows"
     expect_states(
-        run_tlc(ROOT / "repo", tmp_path, "PlanOracle", "PlanOracle", trace=output), 1178
+        run_tlc(ROOT / "repo", tmp_path, "PlanOracle", "PlanOracle", trace=output), 1436
     )
     remaining = {
         "framework",
@@ -91,6 +92,7 @@ def test_plan_oracle(tmp_path: Path):
         "candidate",
         "payload",
         "failedPartial",
+        "extra",
     }
     for line in output.read_text().splitlines():
         scenario, passing, missing, failures = json.loads("[" + line[2:-2] + "]")
@@ -116,6 +118,8 @@ def test_plan_oracle(tmp_path: Path):
             job.exits.pop("node 24 Store test:delivery")
         if scenario == "case":
             job.outcomes["models"].clear()
+        if scenario == "extra":
+            job.exit("message other", 0)
         if scenario == "exit":
             job.exits.pop("models")
         if scenario in ("attempt", "candidate", "payload"):
@@ -138,6 +142,7 @@ def test_plan_oracle(tmp_path: Path):
         ("StartBeforeSeal", "NoEarlyWork"),
         ("CountDispatch", "ExactCoverage"),
         ("UseStalePlan", "ExactCoverage"),
+        ("IgnoreExtraExit", "ExactCoverage"),
     ],
 )
 def test_selection_fault(tmp_path: Path, fault: str, property_name: str):
@@ -277,6 +282,7 @@ def test_plan_handoff(
                     paths,
                 )
         assert len(calls) == int(fault != "payload")
+        bad.select("independent", ["a"])
         bad.coverage("independent", ["a"], [("a", "failed")])
         saved = json.loads(bad.save(tmp_path / (fault + ".json"), request).read_bytes())
         assert "plan" not in saved and saved["gaps"] == ["plan"], fault
@@ -323,3 +329,70 @@ def test_no_late_reselection():
     job.exit("later", 0)
     with pytest.raises(ValueError, match="late"):
         job.select("later", ["after"])
+
+
+@pytest.mark.parametrize(
+    "suite", ["models", "node 24 Store test", "native A.csproj [net11.0]"]
+)
+@pytest.mark.parametrize("status", ["passed", "failed"])
+def test_results_cannot_establish_selection(suite: str, status: str, tmp_path: Path):
+    job = sample()
+    job.selections.pop(suite)
+    job.outcomes.pop(suite)
+    assert job.exits[suite] == 0
+    job.coverage(suite, ["read"], [("read", status)])
+    selection.reconcile(job)
+    report = json.loads(
+        job.save(tmp_path / "late.json", {"attempt": "late"}).read_bytes()
+    )
+    assert report["outcomes"][suite]["read"] == [status]
+    assert (suite + " read" in report["failures"]) == (status == "failed")
+    assert suite not in report["selected"]
+    assert suite + " selection" in report["gaps"] and job.finish() == 1
+
+
+@pytest.mark.parametrize("extra", ["message other", "node 26 Store build"])
+@pytest.mark.parametrize("code", [0, 1])
+def test_extra_process_is_a_gap(extra: str, code: int):
+    job = sample()
+    job.exit(extra, code)
+    selection.reconcile(job)
+    assert (extra in job.failures) == bool(code)
+    assert job.gaps == {extra + " unexpected exit"}
+
+
+@pytest.mark.parametrize("omit", [False, True])
+def test_pytest_exit_cannot_replace_the_binding(
+    omit: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    root = tmp_path / "probe"
+    work = tmp_path / "job"
+    root.mkdir()
+    work.mkdir()
+    (root / "pytest.ini").write_text("[pytest]\nmarkers = tlc\n")
+    (root / "test_cases.py").write_text(
+        "import pytest\ndef test_a(): pass\n@pytest.mark.tlc\ndef test_b(): pass\n"
+    )
+    driver = ci.Verdict()
+    if omit:
+        original = driver.select
+
+        def selective(suite, cases):
+            if suite != "models":
+                original(suite, cases)
+
+        monkeypatch.setattr(driver, "select", selective)
+    ci.pytest_suites(root, work, driver)
+    saved = json.loads(
+        driver.save(tmp_path / "log", {"attempt": "partial"}).read_bytes()
+    )
+    assert not saved["failures"] and saved["exits"] == {
+        "pytest selection": 0,
+        "repository": 0,
+        "models": 0,
+    }
+    assert saved["outcomes"]["models"]["test_cases.py::test_b call"] == ["passed"]
+    assert saved["outcomes"]["repository"]["test_cases.py::test_a call"] == ["passed"]
+    assert ("models" in saved["selected"]) == (not omit)
+    assert bool(driver.finish()) == omit

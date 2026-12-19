@@ -255,6 +255,8 @@ def reconcile(verdict: Verdict) -> None:
                 exits.add(name)
                 if step == "test":
                     suites.add(name)
+    for name in verdict.exits.keys() - (exits | suites):
+        verdict.gaps.add(name + " unexpected exit")
     for name in (exits | suites) - verdict.exits.keys():
         verdict.gaps.add(name + " exit")
     for name in suites | verdict.selections.keys() | verdict.outcomes.keys():

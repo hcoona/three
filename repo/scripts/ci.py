@@ -76,7 +76,9 @@ class Verdict:
         self, name: str, expected: list[str], observations: Iterable[tuple[str, str]]
     ) -> None:
         """CIProtocol.Summary for reports generated inside this attempt."""
-        original = self.selections.setdefault(name, expected.copy())
+        # Never create an expected set after receiving results. An unbound
+        # suite can still supply failures but cannot qualify any witness.
+        original = self.selections.get(name, [])
         if Counter(original) != Counter(expected):
             self.gaps.add(f"{name} selection")
         wanted = set(original)

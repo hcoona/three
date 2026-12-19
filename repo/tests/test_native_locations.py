@@ -71,6 +71,7 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
     suite = "native Prices [net11.0]"
     verdict = ci.Verdict(native_locations={suite: valid})
     verdict.inputs[suite] = [other, file]
+    verdict.select(suite, [a, b])
     verdict.coverage(suite, [a, b], [(a, "passed"), (b, "passed")])
     assert verdict.cases_for(file, "Read", "missing") == {suite: [a, b]}
     assert verdict.cases_for(other, "Read", "wrong source") == {}

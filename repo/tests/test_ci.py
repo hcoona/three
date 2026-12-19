@@ -237,6 +237,7 @@ def test_vstest_selection_preserves_theory_rows() -> None:
         with pytest.raises(ValueError):
             ci.vstest_cases(methods, malformed)
     verdict = ci.Verdict()
+    verdict.select("xunit", cases)
     verdict.coverage("xunit", cases, [(case, "passed") for case in cases[:2]])
     assert verdict.gaps == {f"xunit {cases[2]}"}
 
@@ -250,6 +251,7 @@ def test_ambiguous_vstest_display_names_identify_the_method() -> None:
 
 def test_deferred_vstest_rows_do_not_replace_discovery() -> None:
     verdict = ci.Verdict()
+    verdict.select("suite", ["Cases.Read"])
     verdict.coverage(
         "suite",
         ["Cases.Read"],
@@ -329,6 +331,7 @@ def test_coverage(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     verdict = ci.Verdict()
+    verdict.select("suite", ["a", "b"])
     verdict.coverage("suite", ["a", "b"], reports)
     reported = len({item for item, _ in reports})
     assert f"2 expected items, {reported} reported" in capsys.readouterr().out
@@ -547,6 +550,7 @@ def test_eng_payload_survives_cleanup(tmp_path: Path) -> None:
 def test_attempt_evidence_is_fresh(tmp_path: Path) -> None:
     report = tmp_path / "result.json"
     verdict = ci.Verdict()
+    verdict.select("app", ["open", "save"])
     verdict.exit("app", 1)
     verdict.coverage("app", ["open", "save"], [("open", "failed"), ("open", "passed")])
     request = {"candidate": "current", "attempt": "2", "base": "A", "head": "B"}
@@ -644,6 +648,8 @@ def test_route_binds_exact_case_and_model_observation() -> None:
     correct = "test_match.py::Suite::test_price[2] call"
     other = "test_match.py::Suite::test_price_in_dollars call"
     suite = "python Shop/tests"
+    verdict.select(suite, [other])
+    verdict.select("repository", ["Else/tests/" + correct])
     verdict.coverage(suite, [other], [(other, "passed")])
     verdict.coverage(
         "repository", ["Else/tests/" + correct], [("Else/tests/" + correct, "passed")]
@@ -656,6 +662,8 @@ def test_route_binds_exact_case_and_model_observation() -> None:
     assert not verdict.requirements[1]["checks"]
 
     ready = ci.Verdict(routes=[route])
+    ready.select(suite, [other, correct])
+    ready.select("models", ["test_model.py::test_tlc call"])
     ready.coverage(suite, [other, correct], [(other, "passed"), (correct, "failed")])
     ready.model_cases[route["config"]] = [("models", "test_model.py::test_tlc call")]
     ready.coverage(
@@ -684,6 +692,7 @@ def test_route_requires_each_node_runtime() -> None:
     for version, title in zip(verdict.node_versions, ["reads", "writes"], strict=True):
         name = f"node {version} Store test"
         case = f"api.test.ts::API > {title}"
+        verdict.select(name, [case])
         verdict.coverage(name, [case], [(case, "passed")])
     verdict.bind()
     assert verdict.gaps == {
@@ -709,6 +718,7 @@ def test_route_does_not_use_another_assembly_or_an_unobserved_model() -> None:
         verdict.native_locations[name] = {
             item: {"method": case, "file": verdict.inputs[name][0]}
         }
+        verdict.select(name, [item])
         verdict.coverage(name, [item], [(item, "passed")])
     verdict.model_cases[route["config"]] = [("models", "not-reported call")]
     verdict.bind()
@@ -718,6 +728,8 @@ def test_route_does_not_use_another_assembly_or_an_unobserved_model() -> None:
 
 def test_exit_and_required_work_are_separate() -> None:
     verdict = ci.Verdict()
+    verdict.select("empty", [])
+    verdict.select("failed", ["a"])
     verdict.exit("empty", 0)
     verdict.coverage("empty", [], [])
     verdict.coverage("failed", ["a"], [("a", "passed")])
@@ -793,6 +805,7 @@ def test_parent_phase_requires_its_own_completion(
     ]
     for reports in (rows, reversed(rows)):
         verdict = ci.Verdict()
+        verdict.select("suite", ["review call"])
         verdict.pytest_coverage("suite", ["review call"], reports)
         assert verdict.failures == ({"suite review call"} if failed else set())
         assert verdict.gaps == ({"suite review call"} if gap else set())
@@ -801,6 +814,7 @@ def test_parent_phase_requires_its_own_completion(
 
 def test_broken_pytest_rows_leave_other_observations_intact() -> None:
     verdict = ci.Verdict()
+    verdict.select("suite", ["review call"])
     verdict.pytest_coverage(
         "suite",
         ["review call"],

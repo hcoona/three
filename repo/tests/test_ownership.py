@@ -292,7 +292,13 @@ def test_model_inventory() -> None:
     )
     selected.extend(
         (".", name)
-        for name in ("PlanOracle", "StartBeforeSeal", "CountDispatch", "UseStalePlan")
+        for name in (
+            "PlanOracle",
+            "StartBeforeSeal",
+            "CountDispatch",
+            "UseStalePlan",
+            "IgnoreExtraExit",
+        )
     )
     # Both trace oracles replay fresh observations through their consumers.
     selected.extend(

@@ -90,6 +90,7 @@ def test_vitest_cases(tmp_path: Path, fault: str) -> None:
         selection.append(selection[-1])
 
     verdict = ci.Verdict()
+    verdict.select("reader", node.selected_cases(owner, selection)[1])
     node.compare(owner, selection, result, verdict, "reader")
     assert bool(verdict.failures) == (fault == "failed")
     assert bool(verdict.gaps) == (fault in {"omitted", "skipped", "duplicate"})

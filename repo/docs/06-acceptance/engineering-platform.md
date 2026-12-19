@@ -103,7 +103,9 @@ TLA+: [Close](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verificatio
 2. Drop one restored .NET target with its sources still compiled by
    another target. Drop a helper. Omit a Python environment, Node runtime,
    member command, selected case or exit independently. Do not accept
-   passing neighbors. Keep cases and failures that did arrive.
+   passing neighbors. Deliver results after an exit with no pre-bound
+   selection: keep observations and failures but never backfill the
+   selection. An extra message or member command exit also leaves a gap.
 3. Compare an empty change and an unavailable prior owner inventory with
    the full [baseline](ci.md#ci-001). Retain separate process and case
    results, every declaration, manual review and unfiltered discovery.

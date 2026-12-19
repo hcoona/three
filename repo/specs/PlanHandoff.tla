@@ -24,11 +24,13 @@ Observe ==
     /\ UNCHANGED <<scenario,phase,sealed,result>>
 
 Wanted(expected,observed) == expected
+Unexpected(expected,observed) == observed \ expected
 Admitted(current,submitted) == Matches(current,submitted)
 Close ==
     LET accepted == Admitted(Token("live"), [subject |-> Token(scenario)])
         missing == Wanted(sealed, seen) \ seen
-        gaps == IF accepted THEN missing ELSE missing \cup {"plan"}
+        difference == missing \cup Unexpected(sealed, seen)
+        gaps == IF accepted THEN difference ELSE difference \cup {"plan"}
         failures == seen \cap Errors(scenario)
     IN /\ phase = "bound" /\ Available(scenario) = seen
        /\ phase' = "closed"
