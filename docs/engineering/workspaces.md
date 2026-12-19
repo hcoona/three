@@ -401,6 +401,8 @@ lockfiles or automated update pull requests, using each ecosystem's native
 configuration:
 
 - [`renovate.json`](../../renovate.json): `"minimumReleaseAge": "3 days"`.
+  For PEP 621 PyPI updates, Renovate waits four days so files uploaded
+  within a day of the first release file can clear uv's three-day cutoff.
   Only three upstream datasources that omit release timestamps carry narrowly
   scoped `packageRules` exemptions: `github-actions` digest/pin updates
   (`minimumReleaseAge: null`), `custom.regex` `nodejs/Release` `git-refs`
@@ -415,6 +417,10 @@ configuration:
 - [`pyproject.toml`](../../pyproject.toml): `tool.uv.exclude-newer = "3 days"`,
   recorded in `uv.lock` as `options.exclude-newer-span = "P3D"`, while keeping
   `.config/uv/uv.toml` exclusively for `setup-uv`'s `required-version`.
+  For packages without a source distribution, `required-environments` makes
+  uv reject versions without a Linux x86_64 wheel during resolution. If a
+  wheel arrives late, refresh the lock after it clears the cutoff rather
+  than retrying CI with the incomplete lock.
 - [`mise.toml`](../../mise.toml): `settings.minimum_release_age = "3d"`.
 - Active Ruby bundle roots (`src/public/lib/asciidoctor-latexmath` and
   `tests/private/app/workflow-delivery/Native/Ruby`): `.bundle/config` sets

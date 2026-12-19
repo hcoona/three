@@ -104,6 +104,14 @@ test('Ubuntu major title and commit', async () => {
   );
 });
 
+test('Tokenizers major update waits for late wheels and passes Commitlint', async () => {
+  const tokenizers = dep('tokenizers', 'pypi', '0.23.3', '1.0.0', { updateType: 'major', newMajor: 1 });
+  const { updates } = await propose({ pep621: [file('pyproject.toml', tokenizers)] });
+  assert.equal(updates.length, 1);
+  checkSubjects(updates[0], 'chore(deps): Update Dependency Tokenizers to Version 1');
+  assert.equal(updates[0].upgrades[0].minimumReleaseAge, '4 days');
+});
+
 test('long Go module major title and commit', async () => {
   const name = 'github.com/editorconfig-checker/editorconfig-checker/v3/cmd/editorconfig-checker';
   const checker = dep(`go:${name}`, 'go', '3.4.0', '4.0.0', { packageName: name, updateType: 'major', newMajor: 4 });

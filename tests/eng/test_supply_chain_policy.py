@@ -291,6 +291,23 @@ def test_detects_cross_ecosystem_release_age_drift(tmp_path: Path) -> None:
     assert any("unapproved release-age exemption" in err for err in errors)
 
 
+def test_rejects_narrowed_python_release_buffer(tmp_path: Path) -> None:
+    """A single-package delay cannot protect all workspace updates."""
+    ws = _seed_workspace(tmp_path)
+    path = ws / "renovate.json"
+    renovate = json.loads(path.read_text(encoding="utf-8"))
+    buffer_rule = next(
+        rule
+        for rule in renovate["packageRules"]
+        if rule.get("minimumReleaseAge") == "4 days"
+    )
+    buffer_rule["matchPackageNames"] = ["tokenizers"]
+    path.write_text(json.dumps(renovate), encoding="utf-8")
+
+    errors = CHECKER.check_repository(ws, ruby_inspector=_active_inspector())
+    assert "renovate.json: missing four-day workspace PyPI rule." in errors
+
+
 def test_rejects_nuget_floor_rule_limited_to_shared_cpm(tmp_path: Path) -> None:
     """Protect project-level public NuGet floors as well as shared CPM."""
     ws = _seed_workspace(tmp_path)

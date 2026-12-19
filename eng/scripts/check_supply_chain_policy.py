@@ -48,6 +48,11 @@ NPM_EXACT_FLOOR_EXCEPTIONS = {
         "@asciidoctor/core",
     ): "4.3.0",
 }
+WORKSPACE_PYPI_RULE = {
+    "matchManagers": ["pep621"],
+    "matchDatasources": ["pypi"],
+    "minimumReleaseAge": "4 days",
+}
 ALLOWED_RENOVATE_EXEMPTIONS = (
     {
         "matchManagers": ["github-actions"],
@@ -266,11 +271,16 @@ def _check_renovate_release_age(
         errors.append(
             "renovate.json: top-level minimumReleaseAgeBehaviour is forbidden.",
         )
-    exemption_rules = [
-        _exemption_projection(rule)
+    age_rules = [
+        _strip_description(rule)
         for rule in rules
         if "minimumReleaseAge" in rule or "minimumReleaseAgeBehaviour" in rule
     ]
+    if WORKSPACE_PYPI_RULE in age_rules:
+        age_rules.remove(WORKSPACE_PYPI_RULE)
+    else:
+        errors.append("renovate.json: missing four-day workspace PyPI rule.")
+    exemption_rules = [_exemption_projection(rule) for rule in age_rules]
     for projected in exemption_rules:
         if projected not in ALLOWED_RENOVATE_EXEMPTIONS:
             errors.append(
