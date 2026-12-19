@@ -513,3 +513,15 @@ both first-wave slots must close, not only the first tool consumer. [ExecutionCo
 also exercises the direct [job tool](CheckJobTool.tla) with shared and
 isolated dispatch in addition to plan, trace and the two original
 consumers (46,878 states). These bounds do not predict wall time.
+
+## Node steps
+
+[NodeStep](../specs/NodeStep.tla) reuses the [handoff vocabulary](../../../repo/specs/WorkerHandoff.tla).
+[NodeOracle](NodeOracle.tla) explores one step, three channels
+(exit, stdout and stderr) and 17 combinations of inputs, process
+and output (148 states). The [native command probes](../tests/test_node_execution.py)
+compare dispatch, failure and closure with those results. TrustRuntime,
+TrustNodeList, ExitFirst and AnyOutput must violate ExactStep.
+[NodeConsumers](NodeConsumers.cfg) adds a representative member
+dispatch to the job tool model (234,378 states), not a bound on the
+number of scripts. Check every use in the real job.

@@ -411,6 +411,7 @@ def reconcile(verdict: Verdict) -> None:
             for step in matrix.commands.get(prefix, []):
                 name = prefix + " " + step
                 exits.add(name)
+                exits.add("eng " + name)
                 if step == "test":
                     suites.add(name)
     for name in matrix.commands.keys() - projects:

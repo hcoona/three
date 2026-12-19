@@ -45,6 +45,8 @@ selections determine execution.
   Each version needs a frozen workspace and pnpm's own member list.
   Record every member's applicable command set before dispatch, including
   delivery. Select actual Vitest cases independently of the result file.
+  Bind the [member command](node.md) before dispatch, and require both
+  the supervisor and native process receipts.
 
 [PlanHandoff](../../specs/PlanHandoff.tla) abstracts each such boundary:
 seal a request before work, collect completions and reconcile the

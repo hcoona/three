@@ -90,8 +90,26 @@ execution, or qualify an attempt that requires a verified plan.
 The [job](../05-design/pytest.md) still selects environments, checks the
 actual delivery and accounts for cases and subtests. The CLI supervises
 the workers and decides session integrity. No Python execution path can
-supply a passing session without that handoff. The Node and .NET runners
-and whole-attempt judgment have not moved.
+supply a passing session without that handoff. The .NET runner and whole-attempt
+judgment have not moved.
+
+## Node boundary
+
+A Vitest process can fail with the correct test identities but leave
+its only useful error in a file removed at job cleanup. A plan cannot
+close those files and a pytest session cannot supervise a package
+script. [PLATFORM-006](../03-requirements/engineering-platform.md#platform-006)
+uses [one execution order](../../../scopes/eng/docs/04-contracts/node.md)
+per selected member command. The adapter runs fixed pnpm operations
+under the selected runtime and binds the output and exit before
+returning. No catalog operation is required to launch a native check.
+
+[The caller](../05-design/node.md) still owns workspace preparation,
+native discovery and expansion, ordered dispatch, output projection
+and the join to the original obligations. It keeps a bounded
+[diagnostic](../03-requirements/engineering-platform.md#platform-007)
+in the attempt, not a raw reporter file. The local and CI paths
+share this check; an unverified run cannot supply a passing receipt.
 
 ## Cutover
 

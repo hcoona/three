@@ -58,7 +58,9 @@ produced results. For Vitest 5 run `list --no-static-parse` to include
 tests registered through helpers. Compare paths under the member's
 `tests/` and the full name joined with ` > `. Independently check for
 [missing files](../../tests/test_node.py) against Git. A build or test
-failure in one package does not cancel independent steps. A clean tree
+failure in one package does not cancel independent steps. The
+[Node command handoff](node.md) uses the same selected CLI as the
+pytest operations. A clean tree
 afterward cannot establish that a package hook never wrote to a file.
 
 For .NET, select the runner before discovery. For Microsoft.Testing.Platform,
@@ -226,6 +228,10 @@ Compare `request` with the live parents, candidate and attempt. Check
 suite key. Python case IDs include the phase. Do not count phases or
 runtime subtests as additional selected cases. `subtests` records counts
 of child reports by suite, parent phase and outcome, not parameter values.
+For a Node workspace inspect [nodeSetup, nodeExecutions and
+nodeDiagnostics](node.md#reading-a-report). Both the native command
+and its supervisor need an exit. The reporter projection is not
+a copy of Vitest's scratch file.
 Raw logs, work directories and unrelated environment
 variables are not part of the artifact. Keep private data out of test IDs.
 A missing upload requires investigation; a candidate-produced artifact

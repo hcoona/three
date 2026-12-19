@@ -1,0 +1,97 @@
+# From Node selection to retained evidence
+
+[PLATFORM-006](../03-requirements/engineering-platform.md#platform-006)
+applies [CI evidence](../04-contracts/ci.md) to the
+[workspace contract](../../tests/README.md#nodejs-workspaces).
+The first pytest operation cannot supervise pnpm: a member script,
+a compiler listing and a Vitest report have different completion
+conditions from a pytest session. Planning does not run any of them.
+
+## Dispatch and closure
+
+The driver fixes the clean commit and runtime roster. Use a different
+fresh clone for every runtime and attempt. Verify Node, perform a
+frozen install and take members from pnpm, excluding the workspace
+root. Record each member's ordered commands. Discover Vitest cases
+dynamically immediately before the test step; earlier steps may prepare
+the project. Do not use results to create a missing selection.
+
+Use the single selected job tool for each [member command](../../../scopes/eng/docs/04-contracts/node.md).
+The command binds the subject and inputs and supervises the native
+process. Keep the CLI and native exits distinct. Project the verified
+output bytes into the existing file, phase-independent case and
+delivery checks. A compiler listing names effective inputs; Vitest
+results use paths in this runtime clone and nested names relative
+to the member's tests. A report from a previous clone, even for the
+same commit, cannot supply an observation. The private storage and
+native tools are trusted, not authenticated by a hash.
+
+Close every issued step against the original job. Recheck the
+selected tool and payload, projected cases and compiler inputs,
+not only the presence of a process record. The local caller
+uses the same Node closure as CI. Full CI also matches the plan,
+including all runtimes and conventional files. Missing, extra,
+conflicting, unreadable or misdirected observations leave gaps.
+Keep independent current failures and subsequent checks. With no
+selected tool or a definite failure to start the supervisor before
+sending an order, retain a permanent gap and run available independent
+checks only for diagnostics. Never dispatch twice after a lost answer.
+An incomplete plan cannot pass or cancel otherwise independent work.
+
+[NodeDelivery](../../specs/NodeDelivery.tla) models two ordered steps
+in one attempt. A runtime, member or input mismatch changes the subject.
+Preparation and transport stutter until sealing and dispatch. Projecting
+the current findings precedes continuation. Closure compares the expected
+commands, including unavailable slots. Progress assumes finite selections,
+terminating observations and eventual host scheduling.
+
+## Diagnostic projection
+
+[PLATFORM-007](../03-requirements/engineering-platform.md#platform-007)
+retains useful native detail without uploading raw logs. A failed
+Vitest assertion may have several `failureMessages`; use the first
+usable one. For a file-level error use its `message`. Keep the failing
+identity even if no safe message exists. Use the test-file frame when
+available, not an arbitrary stack path. Report missing, withheld and
+shortened detail explicitly. Keep process-only failures distinguishable
+from assertion failures. Process text belongs in the job log.
+
+Run in a trusted, secret-free environment. Do not put private values
+in test names, fixture data or exceptions. Normalization is bounded
+defense in depth, not general detection of sensitive information.
+Treat retained strings as data, never terminal commands, markup,
+automation inputs or proof of the cause. A fault control demonstrates
+the retention mechanism, not the cause of a different incident.
+
+Keep at most 20 distinct detail entries per member command, with an
+omission count beyond the budget. Use the first nonempty message
+headline (up to 512 characters); omit traces and screen the whole
+headline before truncation. Discard oversized messages (over 65,536
+characters). Remove ANSI color formatting, replace the member directory
+by `<member>` and withhold suspicious text such as credential markers,
+URLs and other absolute paths. Keep an exact member test file location
+as line and column when found. For longer IDs use a SHA-256 reference
+to the full UTF-8 item in the failure set, never a partial identity.
+
+## Reading a report
+
+For local work use `test-node --report PATH` on a clean commit. PATH
+must be new and outside the checkout. The shorter invocation prints
+diagnostics without creating a permanent file. In full CI keep using
+the [single job artifact](ci.md#case-evidence). After cleanup:
+
+- Match `request` to the candidate and attempt, then `nodeSetup` by Node
+  version. Compare observed programs, install and membership exits,
+  member manifests and command lists, dynamic discovery exits and
+  `expansion`. Each version has its own invocation and clone.
+- Look up `nodeExecutions` by `node VERSION MEMBER STEP`. The order
+  identifies inputs and the actual member. Check the native receipt
+  and `admitted`, then both `exits[LABEL]` and `exits["eng " + LABEL]`.
+  A failed native command can still be admitted as evidence. Compare
+  `inputs["eng " + LABEL]` to the original build and check every
+  selected test against `outcomes`, `failures` and `gaps`.
+- Under the same label, `nodeDiagnostics` records `items` and
+  `omitted`. Look for a case (`FILE::NESTED TITLE`), a file or a
+  process. `detail` distinguishes `summary`, `shortened`, `withheld`,
+  `unavailable` and `job-log`. Do not infer success from absent text.
+  Absolute tool and checkout paths are historical identities only.

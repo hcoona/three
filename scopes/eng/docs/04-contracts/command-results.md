@@ -136,6 +136,12 @@ gives `pytest-incomplete`. With both, retain both diagnostics and use
 `incomplete`. Native identity fields include absolute observations for
 comparison by the same job, not paths to open in a subsequent run.
 
+[Node commands](node.md) use `nodeExecution`, not the pytest
+`execution` batch. An invalid order or an unavailable prerequisite
+has the same pre-dispatch behavior. Use `node-failed` for a failed
+script and `node-incomplete` for missing process or output evidence.
+Check both the operation and the native exit.
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

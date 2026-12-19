@@ -1,0 +1,579 @@
+"""PLATFORM-006/007: one sealed attempt, native observations and bounded details."""
+
+import json
+import shutil
+import subprocess
+import sys
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+
+from repo.scripts import ci, node, node_diagnostics, node_execution
+from repo.tests.test_node import commit_workspace
+from repo.tests.tlc import expect_invariant, expect_states, run_tlc
+from repo.tests.worktrees import ROOT, copy_working_files
+from scopes.eng.tests.test_node_execution import (
+    FILE,
+    ITEM,
+    VERSION,
+    calls,
+    execute,
+    member,
+    programs,
+    setup,
+)
+
+PREFIX = "node " + VERSION + " reader"
+TEST = PREFIX + " test"
+BUILD = PREFIX + " build"
+
+
+@pytest.mark.tlc
+def test_node_delivery_oracle(
+    eng_assembly: Path,
+    tmp_path: Path,
+    git_worktree: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    trace = tmp_path / "rows"
+    expect_states(
+        run_tlc(
+            ROOT / "repo",
+            tmp_path,
+            "NodeDeliveryOracle",
+            "NodeDeliveryOracle",
+            trace=trace,
+        ),
+        105,
+    )
+    expected = {
+        "ok",
+        "failed",
+        "stale",
+        "candidate",
+        "runtime",
+        "member",
+        "operation",
+        "selection",
+        "duplicate",
+        "missing",
+        "lost",
+        "wrongExit",
+        "changed",
+        "both",
+        "noTool",
+    }
+    # Drive the production workflow through closure for each delivery.
+    # Only the boundary under test changes after a real native answer.
+    member(git_worktree, ["typecheck", "test", "build"])
+    request = {"candidate": commit_workspace(git_worktree), "attempt": "bound"}
+    tool = (eng_assembly, ci.build_info(eng_assembly))
+    receive = node_execution.receive
+    monkeypatch.setattr(node, "versions", lambda _: [VERSION])
+    for line in trace.read_text().splitlines():
+        kind, passed, failure, gap = json.loads("[" + line[2:-2] + "]")
+        expected.remove(kind)
+        work = tmp_path / kind
+        work.mkdir()
+        env = programs(work, fault="failed" if kind in ("failed", "both") else "")
+        monkeypatch.setattr(node, "environment", lambda *_, env=env: env)
+
+        def deliver(job, label, record, answer, output, kind=kind):
+            reply = json.loads(answer)
+            receipt = reply["nodeExecution"]
+            actual = receipt["order"]
+            if label == TEST:
+                if kind == "stale":
+                    actual["runtime"]["attempt"] = "previous"
+                if kind == "candidate":
+                    actual["runtime"]["candidate"] = "other"
+                if kind == "runtime":
+                    actual["runtime"]["node"]["version"] = "22.0.0"
+                if kind == "member":
+                    actual["member"] = "other"
+                if kind == "operation":
+                    actual["step"] = "lint"
+                if kind == "selection":
+                    actual["cases"] = ["different"]
+                if kind == "missing":
+                    del receipt["nativeExit"]
+                if kind == "lost":
+                    reply.clear()
+                if kind == "wrongExit":
+                    record["exit"] = 1
+                if kind in ("changed", "both"):
+                    output = b"changed"
+                if kind == "noTool":
+                    del actual["tool"]
+                    del record["order"]["tool"]
+            data = json.dumps(reply).encode()
+            receive(job, label, record, data, output)
+            if label == TEST and kind == "duplicate":
+                receive(job, label, record, data, output)
+
+        monkeypatch.setattr(node_execution, "receive", deliver)
+        job = ci.Verdict()
+        ci.node_suites(git_worktree, work / "job", job, tool=tool, request=request)
+        assert [args[1] for _, _, _, args in calls(work) if args[0] == "run"] == [
+            "typecheck",
+            "test",
+            "build",
+        ]
+        assert job.exits[BUILD] == 0 and job.node_executions[BUILD]["admitted"]
+        assert (not job.finish(), bool(job.failures), bool(job.gaps)) == (
+            bool(passed),
+            bool(failure),
+            bool(gap),
+        ), line
+    assert not expected
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    "fault", ["TrustNodeSubject", "IgnoreNodeBytes", "RetryStep", "StopOnFailure"]
+)
+def test_node_delivery_fault(tmp_path: Path, fault: str):
+    result = run_tlc(ROOT / "repo", tmp_path, "NodeDeliveryOracle", fault)
+    if fault == "StopOnFailure":
+        assert (
+            result.returncode == 13
+            and "Temporal properties were violated" in result.stdout
+        )
+        assert "Stuttering" in result.stdout
+    else:
+        expect_invariant(
+            result, "NoReplay" if fault == "RetryStep" else "ExactDelivery"
+        )
+
+
+def test_diagnostic_projection(tmp_path: Path):
+    owner = tmp_path / "runtime" / "member"
+    path = owner / FILE
+    detail = node_diagnostics.describe(
+        owner,
+        FILE.removeprefix("tests/"),
+        [
+            "",
+            f"\x1b[31mError: failure in {owner}\x1b[0m\n    at {tmp_path}/ignored:33:44\n    at {path}:13:7\n    at other",
+        ],
+    )
+    assert detail == {
+        "detail": "summary",
+        "message": "Error: failure in <member>",
+        "line": 13,
+        "column": 7,
+    }
+    for msg in [
+        "Error: token=do-not-record",
+        "Cookie: data",
+        "Authorization: test",
+        "https://example.invalid/a",
+        "Error: " + str(tmp_path / "elsewhere"),
+        "::warning::not a command",
+        "a\x00b",
+        "x\u202ey",
+        "\x1b]8;;bad\x07foo",
+        "a" * 70000,
+    ]:
+        assert node_diagnostics.describe(owner, FILE, [msg]) == {"detail": "withheld"}
+    for msgs in [None, [None], [], [123], ["  "], ["at /some/stack:1:1"]]:
+        assert node_diagnostics.describe(owner, FILE, msgs) == {"detail": "unavailable"}
+    long = "word " * 180
+    assert node_diagnostics.describe(owner, FILE, [long]) == {
+        "detail": "shortened",
+        "message": long[:512],
+    }
+    job = ci.Verdict()
+    for i in range(25):
+        node_diagnostics.record(job, TEST, "assertion", f"case {i}", detail)
+    assert len(job.node_diagnostics[TEST]["items"]) == 20
+    assert job.node_diagnostics[TEST]["omitted"] == 5
+
+
+def test_file_and_case_findings_survive_cleanup(tmp_path: Path):
+    owner = tmp_path / "package"
+    owner.mkdir()
+    test = str(owner / FILE)
+    listing = [{"name": "first", "file": test}]
+    case: dict = {
+        "title": "first",
+        "ancestorTitles": [],
+        "status": "failed",
+        "failureMessages": ["Error: example\n    at " + test + ":8:2"],
+    }
+    file = {
+        "name": test,
+        "status": "failed",
+        "message": "Error: module failure",
+        "assertionResults": [case, case],
+    }
+    result = {
+        "testResults": [file, None],
+        "success": False,
+        "snapshot": {"raw": "not retained"},
+    }
+    job = ci.Verdict(node_versions=[VERSION])
+    job.select(TEST, [ITEM])
+    node.compare(owner, listing, result, job, TEST)
+    shutil.rmtree(owner)
+    report = job.save(tmp_path / "after.json", {"attempt": "test"})
+    stored = json.loads(report.read_bytes())
+    assert (
+        "not retained" not in report.read_text()
+        and str(owner) not in report.read_text()
+    )
+    assert stored["nodeDiagnostics"] == {
+        TEST: {
+            "items": [
+                {
+                    "kind": "file",
+                    "item": "example.test.ts",
+                    "message": "Error: module failure",
+                    "detail": "summary",
+                },
+                {
+                    "kind": "assertion",
+                    "item": ITEM,
+                    "message": "Error: example",
+                    "detail": "summary",
+                    "line": 8,
+                    "column": 2,
+                },
+            ],
+            "omitted": 0,
+        }
+    }
+    assert stored["outcomes"][TEST] == {ITEM: ["failed"]}
+    assert set(stored["failures"]) == {
+        TEST,
+        TEST + " " + ITEM,
+        TEST + " example.test.ts",
+    }
+    assert stored["gaps"] == [TEST + " invalid Vitest result"]
+    for messages in (None, [], [None], ["secret=withheld"]):
+        new = ci.Verdict()
+        new.select(TEST, [ITEM])
+        case["failureMessages"] = messages
+        node.compare(owner, listing, result, new, TEST)
+        assert TEST + " " + ITEM in new.failures
+        assert "message" not in new.node_diagnostics[TEST]["items"][1]
+    file["assertionResults"] = []
+    file["message"] = ""
+    other = ci.Verdict()
+    other.select(TEST, [ITEM])
+    node.compare(owner, listing, result, other, TEST)
+    assert other.node_diagnostics[TEST]["items"] == [
+        {"kind": "file", "item": "example.test.ts", "detail": "unavailable"}
+    ]
+
+
+def run_workspace(
+    root: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tool: tuple[Path, str] | None,
+    fault: str = "",
+    versions: tuple[str, ...] = (VERSION,),
+):
+    member(root)
+    request = {"candidate": commit_workspace(root), "attempt": "bound"}
+    monkeypatch.setattr(node, "versions", lambda _: list(versions))
+    monkeypatch.setattr(
+        node,
+        "environment",
+        lambda _, v: programs(tmp_path, v, fault if v == versions[0] else ""),
+    )
+    job = ci.Verdict()
+    ci.node_suites(root, tmp_path / "job", job, tool=tool, request=request)
+    return job, request
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "ok",
+        "mixed",
+        "truncated",
+        "failedMissing",
+        "foreign",
+        "build",
+        "install",
+        "discovery",
+    ],
+)
+def test_step_progress(
+    fault: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    versions = (VERSION, "22.0.0")
+    job, request = run_workspace(
+        git_worktree,
+        tmp_path,
+        monkeypatch,
+        (eng_assembly, ci.build_info(eng_assembly)),
+        fault,
+        versions,
+    )
+    saved = json.loads(job.save(tmp_path / "job.json", request).read_bytes())
+    assert saved["exits"]["node 22.0.0 reader test:delivery"] == 0
+    assert saved["selected"]["node 22.0.0 reader test"] == [ITEM]
+    assert not any("22.0.0" in x for x in saved["failures"] + saved["gaps"])
+    issued = [
+        args[1]
+        for version, _, _, args in calls(tmp_path)
+        if version == VERSION and args[0] == "run"
+    ]
+    expected = ["lint", "typecheck", "test", "build", "test:delivery"]
+    if fault == "install":
+        expected = []
+    if fault == "discovery":
+        expected.remove("test")
+    assert issued == expected
+    assert (job.finish() == 0) == (fault == "ok")
+    if fault == "build":
+        assert (
+            job.exits[BUILD] == 17 and job.exits["eng " + BUILD] == 1 and not job.gaps
+        )
+        assert job.node_diagnostics[BUILD]["items"] == [
+            {"kind": "process", "detail": "job-log"}
+        ]
+    if fault == "mixed":
+        assert TEST + " " + ITEM in job.failures and job.gaps
+        assert (
+            job.node_diagnostics[TEST]["items"][0]["message"] == "Error: missing detail"
+        )
+    if fault in ("failedMissing", "truncated"):
+        assert job.exits[TEST] == 1 and TEST in job.failures and job.gaps
+    if fault == "foreign":
+        assert job.gaps and not job.outcomes[TEST]
+    if fault == "discovery":
+        assert TEST not in job.selections and job.gaps
+
+
+@pytest.mark.parametrize("absent", [True, False])
+def test_diagnostic_only_node(
+    absent: bool,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    tool = None if absent else (eng_assembly, ci.build_info(eng_assembly) + "!")
+    job, _ = run_workspace(git_worktree, tmp_path, monkeypatch, tool, "failed")
+    assert not any(r["admitted"] for r in job.node_executions.values())
+    assert not any(k.startswith("eng ") for k in job.exits)
+    assert "eng " + TEST in job.gaps and TEST + " " + ITEM in job.failures
+    assert job.exits[BUILD] == 0 and job.finish() == 1
+
+
+def test_node_lost_reply_and_immutable_projection(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    communicate = subprocess.Popen.communicate
+
+    def lost(process, *args, **kwargs):
+        out, err = communicate(process, *args, **kwargs)
+        if (
+            process.args[-2:] == ["execute", "node"]
+            and json.loads(args[0])["step"] == "test"
+        ):
+            return out[:-7], err
+        return out, err
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", lost)
+    job, _ = run_workspace(
+        git_worktree,
+        tmp_path,
+        monkeypatch,
+        (eng_assembly, ci.build_info(eng_assembly)),
+        "failed",
+    )
+    assert "eng " + TEST in job.gaps and TEST + " " + ITEM in job.failures
+    assert TEST not in job.exits and job.exits[BUILD] == 0
+    assert sum(args[:2] == ["run", "test"] for _, _, _, args in calls(tmp_path)) == 1
+
+
+def test_current_receipt_only(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    job, request = run_workspace(
+        git_worktree, tmp_path, monkeypatch, (eng_assembly, ci.build_info(eng_assembly))
+    )
+    assert not job.finish()
+    for fault in (
+        "missing",
+        "prior",
+        "foreign",
+        "unexpected",
+        "dropped",
+        "exit",
+        "outcomes",
+        "types",
+        "order",
+        "payload",
+    ):
+        bad = deepcopy(job)
+        subject = request.copy()
+        if fault == "missing":
+            bad.node_executions.pop(TEST)
+        elif fault == "prior":
+            subject["attempt"] = "prior"
+        elif fault == "foreign":
+            subject["candidate"] = "other"
+        elif fault == "unexpected":
+            bad.node_executions[BUILD + " again"] = bad.node_executions[BUILD]
+        elif fault == "dropped":
+            bad.selections.pop(TEST)
+        elif fault == "outcomes":
+            bad.outcomes.pop(TEST)
+        elif fault == "types":
+            bad.inputs.pop(PREFIX + " typecheck")
+        elif fault == "order":
+            bad.node_executions[BUILD]["order"]["tool"] += "changed"
+        elif fault == "payload":
+            bad.inputs["eng " + BUILD].pop()
+        else:
+            bad.exits.pop("eng " + BUILD)
+        node_execution.close(bad, subject, (eng_assembly, ci.build_info(eng_assembly)))
+        assert bad.gaps and bad.finish() == 1
+
+
+def test_local_report_is_retained_and_exclusive(git_worktree: Path, tmp_path: Path):
+    root = git_worktree
+    copy_working_files(ROOT, root, "repo/scripts", "scopes/eng/src", "global.json")
+    # A rejected catalog cannot replace native execution or prevent it.
+    (root / "repo/repoCatalog.pkl").write_text("invalid")
+    member(root)
+    revision = commit_workspace(root)
+    env = programs(tmp_path, fault="failed")
+    tools = tmp_path / "native programs"
+    shutil.copy2(tools / "pnpm", tools / "mise")
+    report = tmp_path / "node.json"
+    command = [sys.executable, "-B", "-m", "repo.scripts", "test-node"]
+    env.update(PYTHONDONTWRITEBYTECODE="1", PYTHONPATH=str(root))
+    initial = None
+    for path in (root / "in-tree", report, report):
+        result = subprocess.run(
+            [*command, "--report", path], cwd=root, env=env, capture_output=True
+        )
+        assert result.returncode == 1, (result.stdout, result.stderr)
+        if path.parent == root or b"Use a fresh report path" in result.stderr:
+            assert b"Use a fresh report path" in result.stderr
+            assert not (root / "in-tree").exists()
+            continue
+        assert b"Error: missing detail" in result.stdout
+        saved = json.loads(report.read_bytes())
+        assert saved["request"]["candidate"] == revision
+        assert saved["exits"][TEST] == 1 and not saved["gaps"]
+        assert saved["exits"][PREFIX + " test:delivery"] == 0
+        assert not Path(saved["nodeSetup"][VERSION]["runtime"]["checkout"]).exists()
+        assert saved["nodeDiagnostics"][TEST]["items"] == [
+            {
+                "kind": "assertion",
+                "detail": "summary",
+                "item": ITEM,
+                "line": 5,
+                "column": 13,
+                "message": "Error: missing detail",
+            }
+        ]
+        initial = report.read_bytes()
+    assert initial and report.read_bytes() == initial
+    assert [args[1] for _, _, _, args in calls(tmp_path) if args[0] == "run"] == list(
+        node.STEPS
+    )
+
+
+@pytest.mark.parametrize(
+    "damage", ["conflict", "duplicate", "truncated", "extra", "status", "wrong-input"]
+)
+def test_unusable_reply_cannot_mask_an_exit(
+    eng_assembly: Path, tmp_path: Path, damage: str
+):
+    order, env = setup(tmp_path, eng_assembly)
+    actual = execute(order, {**env, "FAULT": "failed"})
+    data = (tmp_path / "reports/0/results.json").read_bytes()
+    record = {"order": order, "exit": 1, "admitted": False}
+    job = ci.Verdict()
+    reply = json.loads(actual.stdout)
+    if damage == "conflict":
+        job.exit(TEST, 0)
+    if damage == "extra":
+        reply["nodeExecution"]["commands"] = ["extra"]
+    if damage == "status":
+        reply["status"] = "ok"
+    if damage == "wrong-input":
+        data += b" "
+    raw = json.dumps(reply).encode()
+    if damage == "truncated":
+        raw = raw[:-1]
+    if damage == "duplicate":
+        raw = b'{"nodeExecution":{},' + raw[1:]
+    with job.checking("eng " + TEST):
+        node_execution.receive(job, TEST, record, raw, data)
+    assert job.gaps and job.finish() == 1
+    if damage not in ("truncated", "duplicate"):
+        assert TEST in job.failures
+    if damage == "conflict":
+        assert job.conflicting_exits[TEST] == [0, 1]
+
+
+def test_cancelled_command_cannot_supply_closure(eng_assembly: Path, tmp_path: Path):
+    order, env = setup(tmp_path, eng_assembly)
+    result = execute(order, {**env, "FAULT": "cancel"})
+    assert result.returncode == 1
+    response = json.loads(result.stdout)
+    assert response["nodeExecution"]["nativeExit"] == 143
+    assert response["status"] == "incomplete"
+    assert {d["code"] for d in response["diagnostics"]} == {
+        "node-failed",
+        "node-incomplete",
+    }
+
+
+def test_malformed_tail_preserves_failure(tmp_path: Path):
+    file = str(tmp_path / "tests" / "a.test.ts")
+    listing = [{"file": file, "name": "first"}]
+    item = "a.test.ts::first"
+    case = {
+        "status": "failed",
+        "ancestorTitles": [],
+        "title": "first",
+        "failureMessages": ["problem"],
+    }
+    row = {"name": file, "assertionResults": [case], "status": "failed"}
+    for invalid in [
+        None,
+        {},
+        {"name": file},
+        {"name": file, "assertionResults": [{}, None], "status": "passed"},
+    ]:
+        for files in [[invalid, row], [row, invalid]]:
+            job = ci.Verdict()
+            job.select(TEST, [item])
+            node.compare(
+                tmp_path, listing, {"testResults": files, "success": False}, job, TEST
+            )
+            assert TEST + " " + item in job.failures and job.gaps
+            assert job.node_diagnostics[TEST]["items"][-1]["message"] == "problem"
+    for field in ("success", "testResults"):
+        job = ci.Verdict()
+        parsed = node.report_data(
+            json.dumps({"success": True, "testResults": []}).encode()[:-1]
+            + b', "'
+            + field.encode()
+            + b'": true}',
+            job,
+            TEST,
+        )
+        assert job.gaps and isinstance(parsed, dict) and parsed[field] is None

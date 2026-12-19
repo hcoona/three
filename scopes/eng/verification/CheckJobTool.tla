@@ -6,6 +6,7 @@ Workers == {"repository", "models"}
 FullConsumers == {"trace", "repository", "models"}
 PlanningConsumers == FullConsumers \cup {"plan"}
 ExecutionConsumers == PlanningConsumers \cup {"shared execution","isolated execution"}
+NodeConsumers == ExecutionConsumers \cup {"node command"}
 Request == [tool |-> "effective inputs", checkout |-> "candidate"]
 Offer(status) ==
     [origin |-> Request, output |-> "selected", known |-> TRUE,

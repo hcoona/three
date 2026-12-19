@@ -1,0 +1,83 @@
+"""Native process double installed by the pytest fixture, not a command surface."""
+import json
+import os
+from pathlib import Path
+import sys
+
+args = sys.argv[1:]
+cwd = Path.cwd()
+name = Path(sys.argv[0]).name
+version = os.environ["VERSION"]
+fault = os.getenv("FAULT", "")
+log = Path(os.environ["CALLS"])
+with log.open("a", encoding="utf-8") as stream:
+    print(json.dumps([version, str(cwd), name, args]), file=stream)
+
+if name == "mise":
+    if args == ["ls", "--project", "--json", "node"]:
+        print(json.dumps([{"version":version}]))
+    else:
+        assert args == ["which", "--tool=node@"+version, "node"]
+        print(Path(sys.argv[0]).with_name("node"))
+elif name == "node":
+    assert args == ["--version"]
+    print("v" + version)
+elif name == "pnpm":
+    if args == ["--version"]:
+        print("12.0.0")
+    elif args == ["exec", "node", "--version"]:
+        print("v" + (version if fault != "runtime" else "0.0.0"))
+    elif args == ["install", "--frozen-lockfile"]:
+        if fault == "install":
+            sys.exit(1)
+    elif args == ["-r", "list", "--depth", "-1", "--json"]:
+        print(json.dumps([{"path": str(cwd)}, {"path": str(cwd / "reader")}]))
+    elif args[:3] == ["exec", "vitest", "list"]:
+        assert args[3] == "--no-static-parse" and args[4].startswith("--json=")
+        if fault == "discovery":
+            sys.exit(1)
+        Path(args[4].split("=",1)[1]).write_text(json.dumps([
+            {"file":str(cwd / "tests/example.test.ts"),"name":"first"}
+        ]))
+    else:
+        assert args[0] == "run"
+        if args[1] == "typecheck":
+            if len(args)>2:
+                assert args[2:] == ["--listFiles","--pretty","false"]
+                print(cwd / "tests/example.test.ts")
+            if fault == "types":
+                sys.exit(1)
+        elif args[1] == "test":
+            assert args[2] == "--reporter=json" and args[3].startswith("--outputFile=")
+            failed = fault in ("failed","failedMissing","mixed","truncated")
+            assertion = {"title":"first","ancestorTitles":[],"status":"failed" if failed else "passed",
+                         "failureMessages":["Error: missing detail\n    at "+str(cwd)+"/tests/example.test.ts:5:13"] if failed else []}
+            file = {"name":str(cwd / "tests/example.test.ts"),
+                    "assertionResults":[assertion,assertion] if fault=="types" else [assertion],
+                    "status":"failed" if failed else "passed"}
+            if fault=="foreign":
+                file["name"] = "/previous/tests/example.test.ts"
+            files = [None,file] if fault=="mixed" else [file]
+            output = json.dumps({"success":not failed,"testResults":files})
+            if fault == "truncated":
+                output = output[:-1]
+            if fault not in ("noOutput","failedMissing"):
+                Path(args[3].split("=",1)[1]).write_text(output)
+            if fault == "cancel":
+                os.kill(os.getpid(), 15)
+            if failed:
+                sys.exit(1)
+        elif args[1] == "build":
+            if fault == "dirty" and version == "22.0.0":
+                (cwd.parent/"input").write_text("changed by a pack hook")
+            if fault == "build":
+                sys.exit(17)
+        else:
+            assert args[1] in ("lint", "test:delivery")
+        if fault=="badLog":
+            print("lost log")
+        if fault=="long":
+            os.write(1, bytes([1])*150000)
+            os.write(2, bytes([2])*150000)
+else:
+    raise AssertionError(name)

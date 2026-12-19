@@ -9,7 +9,7 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
     public bool Incomplete => Code is "checkout-unavailable" or "catalog-evaluation" or "incomplete-scan"
         or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
         or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable" or "planning-unavailable"
-        or "execution-unavailable" or "pytest-incomplete";
+        or "execution-unavailable" or "pytest-incomplete" or "node-incomplete";
 }
 
 internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
@@ -23,7 +23,7 @@ internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Test
 
 internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null,
     TraceInfo? Trace = null, ImpactInfo? Impact = null, VerificationPlan? Plan = null, BaseSnapshot? Snapshot = null,
-    PytestBatch? Execution = null)
+    PytestBatch? Execution = null, NodeReceipt? NodeExecution = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -31,7 +31,7 @@ internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = n
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    // A worker receipt can carry findings even when the batch is incomplete.
+    // Native receipts can carry findings even when execution is incomplete.
     public string Status => Diagnostics.Length == 0 ? "ok"
         : Diagnostics.Any(d => d.Incomplete) ? "incomplete" : "failed";
 

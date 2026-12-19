@@ -378,3 +378,17 @@ with and without a known failure. Compare the 26 rows with the actual
 closure, not a bag of outcomes. Repeated identical phase findings
 within it still count once. AcceptPreviousBatch, UseExitAlone,
 TrustWorkerCount and AllowDiagnostic must violate ExactReceipt.
+
+## Node delivery
+
+[NodeDelivery](../specs/NodeDelivery.tla) follows the
+[execution](../../scopes/eng/verification/README.md#node-steps)
+of one command with an independent obligation. Check explicit
+sealing, continuation, closure and no repeated dispatch against
+[NodeDeliveryOracle](NodeDeliveryOracle.tla): 15 examples, 105 states.
+[Replay](../tests/test_node_delivery.py) the attempt handoff.
+TrustNodeSubject and IgnoreNodeBytes violate ExactDelivery;
+RetryStep violates NoReplay. StopOnFailure must violate Eventual
+with stuttering, not just fail to parse or report a deadlock.
+The actual pnpm member list, script semantics and diagnostic
+projection require separate native and consumer checks.

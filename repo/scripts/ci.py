@@ -14,7 +14,15 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, adr_index, bootstrap, native_locations, node, pytest_execution
+from . import (
+    acceptance,
+    adr_index,
+    bootstrap,
+    native_locations,
+    node,
+    node_execution,
+    pytest_execution,
+)
 from .selection import Expansion, admit, reconcile
 from .trace_report import trace_evidence
 
@@ -42,6 +50,9 @@ class Verdict:
     verified_phases: dict[str, bytes] = field(default_factory=dict, repr=False)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
+    node_setup: dict[str, dict] = field(default_factory=dict)
+    node_executions: dict[str, dict] = field(default_factory=dict)
+    node_diagnostics: dict[str, dict] = field(default_factory=dict)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
     native_locations: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
 
@@ -254,6 +265,17 @@ class Verdict:
             **asdict(self.expansion),
             "nodeVersions": self.node_versions,
         }
+        if (
+            self.node_versions
+            or self.node_setup
+            or self.node_executions
+            or self.node_diagnostics
+        ):
+            result.update(
+                nodeSetup=self.node_setup,
+                nodeExecutions=self.node_executions,
+                nodeDiagnostics=self.node_diagnostics,
+            )
         if self.pytest_executions:
             result["pytestExecutions"] = self.pytest_executions
         if self.native_locations:
@@ -1154,17 +1176,24 @@ def mtp(
     return discovery, tests.returncode
 
 
-def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
+def node_suites(
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    *,
+    request: dict[str, str],
+    tool: tuple[Path, str] | None,
+) -> None:
     """Keep package builds and pack/unpack hooks away from the user's checkout."""
     with verdict.checking("node selection"):
-        revision = git(root, "rev-parse", "HEAD").decode().strip()
+        revision = request["candidate"]
         check_checkout(root, revision)
         verdict.node_versions = node.versions(root)
         for index, version in enumerate(verdict.node_versions):
             with verdict.checking(f"node {version}"):
                 env = node.environment(root, version)
                 directory = work / str(index)
-                checkout = directory / "checkout"
+                checkout = directory / ("checkout-" + uuid.uuid4().hex)
                 git(
                     root,
                     "clone",
@@ -1177,9 +1206,47 @@ def node_suites(root: Path, work: Path, verdict: Verdict) -> None:
                 )
                 git(checkout, "checkout", "-q", "--detach", revision)
                 check_checkout(checkout, revision)
-                node.verify(checkout, directory / "reports", verdict, version, env)
-                check_checkout(checkout, revision)
+                try:
+                    node.verify(
+                        checkout,
+                        directory / "reports",
+                        verdict,
+                        version,
+                        env,
+                        tool=tool,
+                        request=request,
+                    )
+                finally:
+                    check_checkout(checkout, revision)
         check_checkout(root, revision)
+    with verdict.checking("node coverage"):
+        node_execution.close(verdict, request, tool)
+
+
+def check_report(root: Path, report: Path | None) -> None:
+    if report is not None and (
+        report.resolve().is_relative_to(root.resolve())
+        or report.exists()
+        or report.is_symlink()
+    ):
+        raise ValueError("Use a fresh report path outside the checkout.")
+
+
+def check_node(root: Path, report: Path | None = None) -> int:
+    """Standalone committed-workspace consumer, not a whole-attempt verdict."""
+    check_report(root, report)
+    revision = git(root, "rev-parse", "HEAD").decode().strip()
+    check_checkout(root, revision)
+    request = {"candidate": revision, "attempt": "local-" + uuid.uuid4().hex}
+    verdict = Verdict()
+    with TemporaryDirectory() as directory:
+        work = Path(directory)
+        selected = prepare_eng(root, work, verdict) if node.required(root) else None
+        tool = (work / ENG_ENTRY, selected) if selected else None
+        node_suites(root, work / "node", verdict, request=request, tool=tool)
+    if report is not None:
+        print(f"Evidence: {verdict.save(report, request)}")
+    return verdict.finish()
 
 
 def check(
@@ -1196,12 +1263,7 @@ def check(
         f"Attempt {attempt}\nBase {base}\nHead {head}\nCandidate {candidate}",
         flush=True,
     )
-    if report is not None and (
-        report.resolve().is_relative_to(root.resolve())
-        or report.exists()
-        or report.is_symlink()
-    ):
-        raise ValueError("Use a fresh report path outside the checkout.")
+    check_report(root, report)
     check_checkout(root, candidate)
     verdict = Verdict()
     request = {"base": base, "head": head, "candidate": candidate, "attempt": attempt}
@@ -1260,7 +1322,8 @@ def check(
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):
             if node.required(root):
-                node_suites(root, work / "node", verdict)
+                tool = (work / ENG_ENTRY, selected) if selected is not None else None
+                node_suites(root, work / "node", verdict, request=request, tool=tool)
         with verdict.checking("plan coverage"):
             reconcile(verdict)
         with verdict.checking("requirement evidence"):

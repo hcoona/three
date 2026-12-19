@@ -86,3 +86,28 @@ another path to success. Unrelated failures remain findings. Keep all
 previously required cases, automatic and manual obligations and model
 configuration links. Measure elapsed cost separately from coverage.
 See [acceptance](../06-acceptance/engineering-platform.md#platform-005).
+
+## PLATFORM-006
+
+A developer running the committed Node checks and a reviewer assessing
+a merge must be able to account for each preselected member command
+on each requested runtime. Apply [CI-001 through CI-003](ci.md) and
+the [single job tool](../../../scopes/eng/docs/03-requirements/first-version.md#eng-004)
+to the [Node handoff](../../../scopes/eng/docs/03-requirements/node.md#eng-011).
+The execution boundary is an engineering choice under ADR-0014.
+
+A missing command, a foreign report or an unavailable supervisor
+cannot pass. One failed step must not erase its own evidence, a prior
+failure or remaining independent work. Installation, discovery and a
+build cannot substitute for testing or a delivery check. See the
+[acceptance cases](../06-acceptance/engineering-platform.md#platform-006).
+
+## PLATFORM-007
+
+After scratch cleanup the [attempt record](../04-contracts/ci.md#observations)
+must distinguish failed Node checks by runtime, member and step.
+Preserve an available, bounded diagnostic for a failed Vitest assertion
+or file and its exact identity. Distinguish unavailable, withheld and
+shortened detail. Do not upload raw reports, unrelated environment
+data or arbitrary log streams. Missing detail cannot cancel a failure
+or repair a gap. See the [diagnostic cases](../06-acceptance/engineering-platform.md#platform-007).

@@ -143,3 +143,34 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    worker without changing its logical suite. Compare the actual CLI,
    assignments, selection, outcomes, elapsed intervals and job records.
    No overlap, pass or speedup follows merely from a successful launch.
+
+## PLATFORM-006
+
+Refines [PLATFORM-006](../03-requirements/engineering-platform.md#platform-006) via [close](../../scripts/node_execution.py): compare each selected runtime and member command with the corresponding native and supervisor records before accepting the job.
+TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verification/NodeDeliveryOracle.cfg)
+
+- [Compare deliveries](../../tests/test_node_delivery.py) on the local
+  and full job paths. Drop a receipt or the native exit, submit one
+  twice, replace the subject, change the sealed bytes or remove
+  selection. Reject an extra, stale or incomplete answer even if all
+  reported tests passed. No post-launch retry.
+- Preserve the [workspace cases](../../tests/test_node.py): unselected
+  files, duplicates, dynamic collection, compiler input and opt-in
+  checks, independent steps and versions, and changed clone contents.
+  Fail a command and corrupt evidence independently. Identify both
+  findings, continue later checks and retain all applicable exits.
+- Exercise a real frozen workspace with multiple runtimes and members.
+  Compare exact cases and outcomes, compiler inputs and delivery
+  witnesses. The template alone needs no Node installation.
+
+## PLATFORM-007
+
+Refines [PLATFORM-007](../03-requirements/engineering-platform.md#platform-007) via [describe](../../scripts/node_diagnostics.py): project only bounded, attributable failure details from Vitest into the job record.
+Predicate: for a given failed identity and native message list the [projection](../05-design/node.md#diagnostic-projection) returns a bounded normalized summary or explicit reason for omission, never raw logs. It depends only on these values and the declared path, not process timing. Compare content and bounds after cleanup.
+
+[Exercise](../../tests/test_node_delivery.py) a file-only failure, an
+assertion failure, missing messages, private-looking values, terminal
+controls, long messages, repeated outcomes and excess detail. Compare
+the exact affected file, case and location. A sibling runtime passing
+the same test must not inherit a diagnostic. Check that names and
+failures survive even when the text is unavailable.

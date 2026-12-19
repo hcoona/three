@@ -72,6 +72,9 @@ def sample(*, failure=False):
         "node 26 Store test:delivery",
     ):
         job.exit(label, int(failure and label == "files"))
+    for prefix, steps in matrix.commands.items():
+        for step in steps:
+            job.exit("eng " + prefix + " " + step, 0)
     for suite in (
         "repository",
         "models",
@@ -131,6 +134,8 @@ def test_plan_oracle(tmp_path: Path):
             job.outcomes.pop("node 26 Store test")
             job.exits.pop("node 26 Store test")
             job.exits.pop("node 26 Store test:delivery")
+            job.exits.pop("eng node 26 Store test")
+            job.exits.pop("eng node 26 Store test:delivery")
         if scenario == "command":
             job.exits.pop("node 24 Store test:delivery")
         if scenario == "case":
@@ -527,7 +532,7 @@ def test_unexpected_node_expansion():
     job.expansion.commands.clear()
     for table in (job.exits, job.selections, job.outcomes):
         for key in list(table):
-            if key.startswith("node "):
+            if key.startswith(("node ", "eng node ")):
                 del table[key]
     job.gaps.clear()
     selection.reconcile(job)

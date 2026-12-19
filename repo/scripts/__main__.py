@@ -34,7 +34,10 @@ def main() -> int:
     title.add_argument("message_file", type=Path, help="Git commit message file")
     checks.add_parser("test-dotnet", help="Build and verify all native .NET suites.")
     checks.add_parser("test-python", help="Check shared and owner-local pytest suites.")
-    checks.add_parser("test-node", help="Check the committed pnpm workspace.")
+    node = checks.add_parser("test-node", help="Check the committed pnpm workspace.")
+    node.add_argument(
+        "--report", type=Path, help="New JSON evidence file outside the checkout"
+    )
     review = checks.add_parser(
         "review-scope", help="List changes needing scrutiny, including deletions."
     )
@@ -87,10 +90,7 @@ def main() -> int:
                     ci.check_python(root, Path(work), verdict)
                 return verdict.finish()
             case "test-node":
-                verdict = ci.Verdict()
-                with TemporaryDirectory() as work:
-                    ci.node_suites(root, Path(work), verdict)
-                return verdict.finish()
+                return ci.check_node(root, args.report)
             case "test-dotnet":
                 verdict = ci.Verdict()
                 with TemporaryDirectory() as work:

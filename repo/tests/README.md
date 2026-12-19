@@ -139,7 +139,7 @@ compiler settings and any suppressed diagnostics separately.
 Installation and builds may execute native package hooks. Use the package's
 own commands for edits before committing. Keep lifecycle code in the
 package's `build/` and checks in `tests/`; repository commands remain
-in the [shared Python CLI](../scripts/__main__.py).
+on the [shared entry point](../scripts/__main__.py).
 
 Use `"test": "vitest run"` and Vitest 5 with tests under the member's
 `tests/`. CI collects dynamic cases, matches their relative files and
@@ -149,6 +149,13 @@ A missing workspace, an excluded file, a duplicate case identifier or
 a skipped case cannot pass. Use non-test suffixes for fixture data.
 A workspace member without tests need not declare a dummy test command.
 Verify examples outside the root workspace separately.
+
+Both callers use the selected [eng worker](../../scopes/eng/docs/04-contracts/node.md).
+For a local record add `--report /fresh/external/path.json` to
+`test-node`. See [what to inspect](../docs/05-design/node.md) and
+[handoff controls](test_node_delivery.py). A local run does not
+establish a full merge verdict. The [process doubles](../../scopes/eng/tests/test_node_execution.py)
+need no installed Node. Only adopting a workspace requires those tools.
 
 ## Native .NET suites
 
