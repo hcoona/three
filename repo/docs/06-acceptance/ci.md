@@ -49,6 +49,8 @@ TLA+: [Subject](../../specs/CIEvidence.tla) → [CurrentEvidence](../../verifica
 | --- | --- |
 | Run a passing and a failing candidate with fresh report paths | After scratch cleanup each file must identify its own request, selected IDs, reported statuses and exits. Reusing either path must fail without changing the prior bytes. |
 | Separate the regular and model suites | Prepare the [direct CLI](../../../scopes/eng/docs/04-contracts/execution.md#building-on-demand) once. Both workers must name the same absolute entry in the log and retain the same relative payload digests as the selection. |
+| Start with a usable developer cache | Observe a fresh direct build for this job, not an existing executable copied into a new directory. |
+| Delete a runtime dependency after a successful build | Keep exit zero for `eng build` alongside a selection gap and no worker authorization. Independent checks still run. Compare the [build observations](../../../scopes/eng/verification/README.md#one-job-build). |
 | Make the build vary by the model trace setting | The ordinary and model workers must not get different rules. Compare the outcome on a shared input; a pass on a separately built tool is insufficient. |
 | Fail selection or change bytes after selection | Report a gap even if every independent test passes. Do not install, rebuild or substitute another CLI to fill it. |
 | Change only the CLI assembly, then remove the temporary build directory | Keep each worker's relative payload digests in the report. A missing entry assembly digest leaves a gap. A matching package version is not equivalent to matching bytes. |

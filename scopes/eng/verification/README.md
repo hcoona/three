@@ -354,7 +354,12 @@ pending, matching, changed, relocated or missing observations.
 
 [Rebuilding](RebuildForWorker.cfg) violates `OneBuild`. [Accepting the
 same path after a payload change](TrustJobPath.cfg) violates
-`ExactHandoff`. These are bounded safety checks. The model assumes
+`ExactHandoff`. For [CI-002](../../../repo/docs/06-acceptance/ci.md#ci-002),
+`ExactExit` distinguishes an unsuccessful process from a successful
+one with unavailable output. [Dropping the latter exit](ForgetBuildExit.cfg)
+violates the invariant. The exit is determined by the build outcome,
+so recording it does not change the state count. No code is recorded
+before preparation. These are bounded safety checks. The model assumes
 a stable checkout and trusted private storage during each use; it does
 not prove process completion, arbitrary build determinism or matching
 of a preinstalled executable. See the [CI handoff tests](../../../repo/tests/test_ci.py).

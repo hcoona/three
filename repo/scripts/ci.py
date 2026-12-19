@@ -449,8 +449,12 @@ def worker_environment() -> dict[str, str]:
     return env
 
 
-def build_eng(root: Path, work: Path) -> Path:
-    entry, _ = bootstrap.build(root, work, worker_environment())
+def build_eng(root: Path, work: Path, verdict: Verdict | None = None) -> Path:
+    def completed(code: int) -> None:
+        if verdict is not None:
+            verdict.exit("eng build", code)
+
+    entry, _ = bootstrap.build(root, work, worker_environment(), on_success=completed)
     return entry
 
 
@@ -469,8 +473,7 @@ def worker_eng(log: Path) -> Path:
 def check_python(root: Path, work: Path, verdict: Verdict) -> None:
     selected = None
     with verdict.checking("eng build"):
-        entry = build_eng(root, work)
-        verdict.exit("eng build", 0)
+        entry = build_eng(root, work, verdict)
         record = build_info(entry)
         verdict.inputs["eng build"] = eng_payload(record)
         print(record, flush=True)

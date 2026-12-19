@@ -8,18 +8,23 @@ Offer(status) ==
     [origin |-> Request, output |-> "selected", known |-> TRUE,
      succeeded |-> status # "failed", present |-> status # "absent"]
 
-VARIABLES status, builds, observed, authorized
-vars == <<status, builds, observed, authorized>>
+VARIABLES status, builds, observed, authorized, recorded
+vars == <<status, builds, observed, authorized, recorded>>
 
 Init ==
     /\ status \in {"ready", "failed", "absent"}
     /\ builds = 0
     /\ observed = [w \in Workers |-> "pending"]
     /\ authorized = {}
+    /\ recorded = "none"
 
+\* CI-002: an unavailable payload does not erase completion of the process.
+RecordExit(code, present) == code
 Prepare ==
     /\ builds = 0
     /\ builds' = 1
+    /\ recorded' = RecordExit(IF Offer(status).succeeded THEN "zero" ELSE "nonzero",
+                              Offer(status).present)
     /\ UNCHANGED <<status, observed, authorized>>
 
 UseCount(n) == n
@@ -31,7 +36,7 @@ Observe(w, value) ==
        /\ observed' = [observed EXCEPT ![w] = value]
        /\ authorized' = IF allowed THEN authorized \cup {w} ELSE authorized
        /\ builds' = UseCount(builds)
-       /\ UNCHANGED status
+       /\ UNCHANGED <<status, recorded>>
 
 Finished == \A w \in Workers : observed[w] # "pending"
 Next ==
@@ -44,6 +49,12 @@ OneBuild == builds <= 1
 ExactHandoff ==
     authorized = {w \in Workers : status = "ready" /\ observed[w] = "selected"}
 
+ExactExit ==
+    recorded = CASE builds = 0 -> "none"
+                 [] status = "failed" -> "nonzero"
+                 [] OTHER -> "zero"
+
+ForgetAbsent(code, present) == IF present THEN code ELSE "none"
 BuildAgain(n) == n + 1
 IgnoreBytes(value) == IF value = "other-bytes" THEN "selected" ELSE value
 =============================================================================

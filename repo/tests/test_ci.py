@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import acceptance, ci
+from repo.scripts import acceptance, bootstrap, ci
 from repo.tests.worktrees import copy_working_files
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -307,9 +307,7 @@ def test_coverage(
     assert verdict.finish() == int(bool(failures or gaps))
 
 
-def test_one_eng_build_serves_both_workers(git_worktree: Path, tmp_path: Path) -> None:
-    """ENG-004 / CI-002: one attempt, two real pytest processes."""
-    root = git_worktree
+def worker_checkout(root: Path) -> None:
     copy_working_files(
         ROOT,
         root,
@@ -319,19 +317,6 @@ def test_one_eng_build_serves_both_workers(git_worktree: Path, tmp_path: Path) -
         "repo/tests/ci_pytest.py",
         "global.json",
         "scopes/eng/src",
-    )
-    project = root / "scopes/eng/src/eng.csproj"
-    project.write_text(
-        project.read_text().replace(
-            "</Project>",
-            """    <Target Name="RecordBuild" AfterTargets="Build">
-        <WriteLinesToFile File="attempts.txt" Lines="$(TargetPath)" Overwrite="false" />
-        <Error Condition="Exists('stop')" Text="Stopped after producing the CLI." />
-        <Error Condition="'$(CI_TLC_REPORT)$(CI_ENG_LOG)$(CI_PYTEST_REPORT)' != ''"
-               Text="Worker-specific build environment." />
-    </Target>
-</Project>""",
-        )
     )
     (root / "pytest.ini").write_text(
         "[pytest]\naddopts = -p repo.tests.worktrees\nmarkers = tlc\n"
@@ -364,6 +349,93 @@ def test_model(eng_assembly):
 def test_independent():
     Path("independent").touch()
 """
+    )
+
+
+def test_completed_build_is_not_a_selection(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CI-002: neither a warm developer record nor exit zero supplies a job tool."""
+    root = git_worktree
+    worker_checkout(root)
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache))
+    monkeypatch.setenv("MISE_ORIGINAL_CWD", str(root))
+    env = ci.worker_environment()
+    user = [sys.executable, "-m", "repo.scripts", "--", "--help"]
+    subprocess.run(user, cwd=root, env=env, check=True)
+    (cached,) = (cache / "eng").rglob("eng.dll")
+    assert cached.parents[1].name == bootstrap.input_key(root, tmp_path, env)
+
+    attempts = []
+    run = subprocess.run
+
+    def observe(command, **kwargs):
+        if command[:2] == ["dotnet", "build"]:
+            attempts.append(command[command.index("--output") + 1] / "eng.dll")
+        return run(command, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", observe)
+    first, second = root / "first", root / "second"
+
+    def job(name: str) -> dict:
+        work = tmp_path / name
+        work.mkdir()
+        verdict = ci.Verdict()
+        ci.check_python(root, work, verdict)
+        assert attempts == [work / ci.ENG_ENTRY]
+        attempts.clear()
+        report = verdict.save(tmp_path / f"{name}.json", {"attempt": name})
+        result = json.loads(report.read_bytes())
+        assert result["outcomes"]["repository"][
+            "test_probe.py::test_independent call"
+        ] == ["passed"]
+        assert (root / "independent").is_file()
+        (root / "independent").unlink()
+        return result
+
+    successful = job("complete")
+    assert not successful["failures"] and not successful["gaps"]
+    assert (
+        first.read_text()
+        == second.read_text()
+        == str(tmp_path / "complete" / ci.ENG_ENTRY)
+    )
+    assert first.read_text() != str(cached)
+    first.unlink()
+    second.unlink()
+
+    (root / "Directory.Build.targets").write_text(
+        '<Project><Target Name="Drop" AfterTargets="Build">'
+        '<Delete Files="$(TargetDir)Tomlyn.dll" /></Target></Project>'
+    )
+    incomplete = job("incomplete")
+    assert not first.exists() and not second.exists()
+    assert not (tmp_path / "incomplete/eng.ready").exists()
+    assert "eng build" not in incomplete["inputs"]
+    assert {"eng build", "eng build repository", "eng build models"} <= set(
+        incomplete["gaps"]
+    )
+    assert "eng build" not in incomplete["failures"]
+    assert incomplete["exits"]["eng build"] == 0
+
+
+def test_one_eng_build_serves_both_workers(git_worktree: Path, tmp_path: Path) -> None:
+    """ENG-004 / CI-002: one attempt, two real pytest processes."""
+    root = git_worktree
+    worker_checkout(root)
+    project = root / "scopes/eng/src/eng.csproj"
+    project.write_text(
+        project.read_text().replace(
+            "</Project>",
+            """    <Target Name="RecordBuild" AfterTargets="Build">
+        <WriteLinesToFile File="attempts.txt" Lines="$(TargetPath)" Overwrite="false" />
+        <Error Condition="Exists('stop')" Text="Stopped after producing the CLI." />
+        <Error Condition="'$(CI_TLC_REPORT)$(CI_ENG_LOG)$(CI_PYTEST_REPORT)' != ''"
+               Text="Worker-specific build environment." />
+    </Target>
+</Project>""",
+        )
     )
     # Only the child gets stale destinations. The parent still needs its
     # own report path for the call phase, before fixture teardown.

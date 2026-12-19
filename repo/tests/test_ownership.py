@@ -106,6 +106,7 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
         ("eng", "CheckJobTool", "CheckJobTool", 78),
         ("eng", "CheckJobTool", "RebuildForWorker", "OneBuild"),
         ("eng", "CheckJobTool", "TrustJobPath", "ExactHandoff"),
+        ("eng", "CheckJobTool", "ForgetBuildExit", "ExactExit"),
         ("eng", "CheckExecution", "CheckExecution", 98304),
         ("eng", "CheckExecution", "RequireRevision", "ExactBuild"),
         ("eng", "CheckExecution", "RequireWorktree", "ExactBuild"),

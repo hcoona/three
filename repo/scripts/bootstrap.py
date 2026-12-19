@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -65,12 +66,18 @@ def read_record(path: Path) -> dict:
         raise ValueError(f"Invalid eng record: {path}") from error
 
 
-def build(root: Path, work: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
+def build(
+    root: Path,
+    work: Path,
+    env: dict[str, str],
+    *,
+    on_success: Callable[[int], None] | None = None,
+) -> tuple[Path, list[str]]:
     """One locked direct build. Callers own the lifetime and handoff."""
     entry = work / ENG_ENTRY
     directory = entry.parent.parent
     directory.mkdir()
-    subprocess.run(
+    process = subprocess.run(
         [
             "dotnet",
             "build",
@@ -90,6 +97,10 @@ def build(root: Path, work: Path, env: dict[str, str]) -> tuple[Path, list[str]]
         stdout=sys.stderr,
         check=True,
     )
+    # A failed process raises with its exit code. Preserve successful
+    # completion too, even when the subsequent output checks fail.
+    if on_success is not None:
+        on_success(process.returncode)
     for filename in ("eng.dll", "eng.deps.json", "eng.runtimeconfig.json"):
         path = entry.with_name(filename)
         if not path.is_file() or path.is_symlink():

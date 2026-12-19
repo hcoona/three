@@ -143,7 +143,10 @@ is the same in `test-python` and `ci`. `check_python` prepares one locked
 either worker starts. It shares the local task's builder, not its cache. Strip
 pytest report destinations from its environment. Build without evaluating
 the catalog. Publish the launch path and relative payload digests only
-after success. A partial output is not a selection.
+after success. A partial output is not a selection. Record the observed
+process exit before validating the payload. A zero exit with missing
+files is a gap, not an unknown process outcome. Never manufacture an
+exit when launch itself failed.
 
 The [session fixture](../../tests/worktrees.py) in each shared worker
 matches its observation against that selection before returning the path.
