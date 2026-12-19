@@ -26,6 +26,7 @@ class Verdict:
     outcomes: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     subtests: dict[str, dict[str, Counter[str]]] = field(default_factory=dict)
     exits: dict[str, int] = field(default_factory=dict)
+    conflicting_exits: dict[str, list[int]] = field(default_factory=dict)
     inputs: dict[str, list[str]] = field(default_factory=dict)
     tools: dict[str, str] = field(default_factory=dict)
     routes: list[dict[str, str]] = field(default_factory=list)
@@ -55,11 +56,15 @@ class Verdict:
             print(f"{name}: {error}", flush=True)
             self.gaps.add(name)
             if isinstance(error, subprocess.CalledProcessError):
-                self.failures.add(name)
-                self.exits[name] = error.returncode
+                self.exit(name, error.returncode)
 
     def exit(self, name: str, code: int) -> None:
-        self.exits[name] = code
+        first = self.exits.setdefault(name, code)
+        if code != first:
+            self.gaps.add(name + " conflicting exits")
+            codes = self.conflicting_exits.setdefault(name, [first])
+            if code not in codes:
+                codes.append(code)
         print(f"{name} exited {code}", flush=True)
         if code:
             self.failures.add(name)
@@ -237,6 +242,8 @@ class Verdict:
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
         }
+        if self.conflicting_exits:
+            result["conflictingExits"] = self.conflicting_exits
         if self.plan is not None:
             result.update(self.plan)
         result["expansion"] = {

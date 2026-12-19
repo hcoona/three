@@ -131,7 +131,6 @@ def trace_observations(
         raise ValueError("Repeated component ID in verified observations.")
 
     expected = {}
-    children: dict[str, list[str]] = {root: [] for root in by_root}
     for root, scope in by_root.items():
         base = scope["assetRoot"]
         guide = {"owner": scope["owner"], "index": f"{base}/docs/README.md"}
@@ -148,7 +147,6 @@ def trace_observations(
                 raise ValueError(f"Missing verified parent for {root!r}.")
             guide["parentRoot"] = parent
             inherited = by_root[parent]["eligibleTests"]
-            children[parent].append(root + "/")
         elif "parentRoot" in scope:
             raise ValueError("Unexpected repository parent.")
         if "directGroup" in scope:
@@ -176,6 +174,15 @@ def trace_observations(
         raise ValueError("Different or repeated trace guide.")
     if expected:
         raise ValueError("Missing trace guides.")
+    check_files(files, by_root)
+    return files, by_root
+
+
+def check_files(files: dict[str, str], by_root: dict[str, dict]) -> None:
+    children: dict[str, list[str]] = {root: [] for root in by_root}
+    for root, scope in by_root.items():
+        if root != ".":
+            children[scope["parentRoot"]].append(root + "/")
     # A reported file cannot be outside its scope or inside a reported
     # child. Do not look up an alternative owner or fill in absent rows.
     for path, root in files.items():
@@ -186,7 +193,6 @@ def trace_observations(
             or path.startswith(tuple(children[root]))
         ):
             raise ValueError(f"Invalid file observation: {path}.")
-    return files, by_root
 
 
 def trace_evidence(

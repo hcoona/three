@@ -328,6 +328,8 @@ def mapping(
         "symbol": symbol,
         "refinement": meaning,
     }
+    if "](" in BASIS.sub("", meaning):
+        raise ValueError("unsupported refinement link")
     for url in BASIS.findall(meaning):
         if url.startswith(("https://", "http://", "#")):
             continue

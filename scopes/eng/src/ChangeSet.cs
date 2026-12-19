@@ -50,7 +50,14 @@ internal sealed class GitChanges(string root, RunProcess run)
         {
             throw new InvalidDataException("Git did not identify a single commit.");
         }
-        return raw[..^1];
+        // In a rev:path expression the peel suffix can be literal path
+        // text. Do not mistake such a tree ID for a comparison commit.
+        var id = raw[..^1];
+        if (Utf8.GetString(await Git("cat-file", "-t", id)) != "commit\n")
+        {
+            throw new InvalidDataException("Expected a Git commit, not a path or tree.");
+        }
+        return id;
     }
 
     private static string[] Tokens(byte[] data)
@@ -79,6 +86,10 @@ internal sealed class GitChanges(string root, RunProcess run)
 
         // Commit messages need not be UTF-8. Only read the ASCII parent headers.
         var header = Encoding.ASCII.GetString(await Git("cat-file", "commit", checkout));
+        if (!header.Contains("\n\n", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Incomplete Git commit headers.");
+        }
         var parents = header.Split('\n').TakeWhile(l => l.Length > 0)
             .Where(l => l.StartsWith("parent ", StringComparison.Ordinal)).Select(l => l[7..]);
         if (!parents.SequenceEqual([basis, request.Head]))
@@ -90,7 +101,7 @@ internal sealed class GitChanges(string root, RunProcess run)
     public async Task<ChangeSet> ReadAsync(PlanRequest request, IReadOnlySet<RepoPath> inventory)
     {
         var checkout = await Pin("HEAD");
-        var basis = request.Base == null ? checkout : await Pin(request.Base);
+        var basis = request.Base is null or "HEAD" ? checkout : await Pin(request.Base);
         var pinned = request.Base == null || request.Candidate != null;
         if (request.Candidate != null) await CheckMerge(request, basis, checkout);
         if (pinned && (await Git("status", "--porcelain=v1", "-z", "--untracked-files=all",

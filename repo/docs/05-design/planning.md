@@ -17,6 +17,16 @@ different plan leaves a gap. The host retains the report, not authority
 to substitute a plan. Continue collecting independent observations even
 if no plan qualifies. A new attempt starts empty.
 
+The receiver checks the supplied projection against the independently
+inventoried declarations, exact change paths and the endpoints in the observed
+scope view. Match the cited rules, file references and relationship
+reasons even when dropping one would not shorten execution. Do not
+repair the reply by walking a checkout, resolving new owners or issuing
+a new plan. These joins check consistency, not the truth or completeness
+of a coherent producer. The model and real CLI checks exercise the
+actual graph expansion. Only the full discovery inputs and native
+selections determine execution.
+
 ## Where finer selection becomes known
 
 - Keep the complete incoming message set before checking messages.
@@ -40,7 +50,9 @@ if no plan qualifies. A new attempt starts empty.
 seal a request before work, collect completions and reconcile the
 expected items at closure. A selection cannot be changed by the results.
 Recording outcomes cannot create or replace a missing selection.
-Compare process identities in both directions. An auxiliary failure
+Compare process identities in both directions. An unexpected build or
+process exit leaves a gap. Keep conflicting codes in `conflictingExits`;
+a later success cannot cancel a prior failure. An auxiliary failure
 such as an unsuccessful restore remains visible even when the process
 was not a planned case runner; it does not supply a missing target.
 The [case protocol](../../specs/CIProtocol.tla) still judges each

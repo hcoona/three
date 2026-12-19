@@ -99,13 +99,17 @@ TLA+: [Close](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verificatio
 1. Compare the [modeled handoff](../../verification/PlanOracle.tla) to
    the report consumer. A different candidate with the same tree, stale
    attempt, changed tool, shortened answer or process failure cannot
-   yield a usable plan. Preserve the independently admitted trace.
+   yield a usable plan. Compare the admitted trace, direct membership
+   and participation links, decision targets and explicit file references.
+   Drop a reference while keeping its declaration and the actual test.
+   Reject the mismatch and preserve the independently admitted trace.
 2. Drop one restored .NET target with its sources still compiled by
    another target. Drop a helper. Omit a Python environment, Node runtime,
    member command, selected case or exit independently. Do not accept
    passing neighbors. Deliver results after an exit with no pre-bound
    selection: keep observations and failures but never backfill the
-   selection. An extra message or member command exit also leaves a gap.
+   selection. An extra build, message or member command exit also leaves
+   a gap. Preserve an earlier failure if a conflicting exit arrives.
 3. Compare an empty change and an unavailable prior owner inventory with
    the full [baseline](ci.md#ci-001). Retain separate process and case
    results, every declaration, manual review and unfiltered discovery.

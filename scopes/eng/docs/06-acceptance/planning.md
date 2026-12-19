@@ -16,6 +16,9 @@ TLA+: [Plan](../../specs/ChangeImpact.tla) → [ExactPlan](../../verification/Im
 - Exercise [registration changes](../../../../repo/docs/06-acceptance/groups.md#comparing-revisions)
   with and without an explicit prior. An audience or helper edit is
   visible without a component removal. A changed ID is not a move.
+  Creating an empty test directory changes availability, not registration.
+  Include supplementary characters in the file inventory. A declared
+  project hidden from Git cannot supply a clean planning snapshot.
 - Compare an installed command with the direct build. Verify that
   working changes do not alter a clean base's interpretation. Check the
   [attempt consumer](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)

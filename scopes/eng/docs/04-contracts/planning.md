@@ -10,7 +10,7 @@ checkout, installs a tool, builds products, collects tests or grants approval.
 
 - `eng impact --base REV` compares a commit with the working tree.
   `eng plan --base REV` adds the full trace and verification plan.
-  Resolve the base once. The subject includes the full base and checkout
+  Resolve the base to a commit, not a tree or a file. The subject includes the full base and checkout
   commit, but the worktree result can include uncommitted edits. Never
   cache that result by commit. A local change does not identify a PR.
 - Append `--prior-stdin` to either local request to supply the output of
@@ -59,11 +59,14 @@ A non-owner role is never a claim by the repository.
    With it, `comparison` lists added and removed IDs and both sides of
    altered registrations, including projects, group and commitments.
    Group and joint contract identities are typed paths, not component IDs.
+   Observing a different suite directory or eligible list alone is not
+   a registration change; inspect each side's scope view separately.
 
 The `plan` always requests **full** coverage. Read its discovery inputs
 alongside the returned `trace`: every scope, direct project, declared
 use, suite, model, representative check, manual obligation and accepted
 decision remains in scope. The Git inputs are starting sets, not the
-native selection. A manifest under tests might be a helper. A package
+native selection. Compare each list of input paths as a duplicate-free
+set, not by traversal or Unicode sort order. A manifest under tests might be a helper. A package
 might be outside the pnpm workspace. A check may run under several
 runtimes. See the [attempt handoff](../../../../repo/docs/05-design/planning.md).

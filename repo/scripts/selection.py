@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .trace_input import unique
+from .trace_report import check_files
 
 if TYPE_CHECKING:
     from .ci import Verdict
@@ -22,12 +23,98 @@ STEPS = {
 }
 
 
+def same_paths(values: object, expected: object) -> bool:
+    # Set semantics: Python and the .NET producer can order the same
+    # supplementary characters differently. Repeated names are not sets.
+    return (
+        isinstance(values, list)
+        and isinstance(expected, list)
+        and all(isinstance(v, str) for v in values)
+        and len(values) == len(expected) == len(set(values))
+        and set(values) == set(expected)
+    )
+
+
+def same_inputs(actual: dict, expected: dict) -> bool:
+    return (
+        actual.keys() == expected.keys()
+        and actual["nodeWorkspace"] is expected["nodeWorkspace"]
+        and all(
+            same_paths(actual[name], value)
+            for name, value in expected.items()
+            if name != "nodeWorkspace"
+        )
+    )
+
+
 def canonical(value: object) -> str:
     # Keep JSON true distinct from a numeric 1.
     return json.dumps(value, sort_keys=True, allow_nan=False)
 
 
-def check_projection(current: dict, trace: dict, changed: set[str]) -> None:
+def check_links(
+    current: dict, trace: dict, roots: set[str], guided: set[str], files: set[str]
+) -> None:
+    """Check citations against the admitted trace, not by rereading Markdown."""
+    targets = set()
+    for link in trace["decisions"]:
+        d = link["declaration"]
+        direct = {d["record"], d["rule"].split("#")[0], d["harness"].split("#")[0]}
+        if (link in current["decisions"]) != (
+            d["owner"] in guided or bool(files & direct)
+        ):
+            raise ValueError(f"Inconsistent decision in impact: {d['id']}.")
+        if link in current["decisions"]:
+            targets.add((link["harnessOwner"], link["requirementId"]))
+
+    supplied = {}
+    for item in current["requirements"]:
+        match item:
+            case {
+                "owner": str(owner),
+                "id": str(key),
+                "reasons": list(),
+                "references": list(),
+            } if len(item) == 4 and (owner, key) not in supplied:
+                supplied[owner, key] = item
+            case _:
+                raise ValueError("Malformed or repeated impact obligation.")
+    for row in trace["requirements"]:
+        d = row["declaration"]
+        pair = (d["owner"], d["id"])
+        paths = set(row.get("references", []))
+        paths.update(p.split("#")[0] for p in row["bases"])
+        paths.update(d[k].split("#")[0] for k in ("requirement", "acceptance"))
+        paths.update(
+            d[k] for k in ("implementation", "test", "spec", "config") if k in d
+        )
+        refs = paths & files
+        item = supplied.pop(pair, None)
+        reasons = [
+            reason
+            for reason, present in (
+                ("scope", pair[0] in roots),
+                ("harness", pair in targets),
+                ("reference", bool(refs)),
+            )
+            if present
+        ]
+        if not reasons and item is None:
+            continue
+        if (
+            not item
+            or not reasons
+            or not same_paths(item["references"], list(refs))
+            or not same_paths(item["reasons"], reasons)
+        ):
+            raise ValueError(f"Inconsistent references for {pair}.")
+    if supplied:
+        raise ValueError("Unknown impact obligation.")
+
+
+def check_projection(
+    current: dict, trace: dict, changed: set[str], files: set[str]
+) -> None:
     """A projection must cite supplied observations. Do not discover additional edges."""
     observations = trace["observations"]
     for key, source in (
@@ -44,40 +131,58 @@ def check_projection(current: dict, trace: dict, changed: set[str]) -> None:
     guided = {r["owner"]["root"] for r in current["guides"]}
     if not changed <= roots <= guided:
         raise ValueError("Missing changed scope or guide.")
+    parents = {g["parentRoot"] for g in current["guides"] if "parentRoot" in g}
+    if guided != roots | parents:
+        raise ValueError("Inconsistent guide chain.")
+    # All endpoints come from this reply. Only check the supplied links;
+    # never calculate a replacement impact closure.
     seen = set()
     for edge in current["reasons"]:
         match edge:
-            case {"root": str(root), "reason": str(reason)} if root in roots and reason:
+            case {"root": str(root), "reason": str(why)} if root in roots and why:
+                source = edge.get("from")
                 if "from" in edge and (
-                    not isinstance(edge["from"], str) or edge["from"] not in roots
+                    not isinstance(source, str) or source not in roots
                 ):
                     raise ValueError("Unknown relation endpoint.")
-                seen.add(root)
+                seen.add((root, why, source))
             case _:
                 raise ValueError("Malformed impact reason.")
-    if seen != roots:
-        raise ValueError("Unexplained scope.")
-    keys = {
-        (r["declaration"]["owner"], r["declaration"]["id"])
-        for r in trace["requirements"]
+    required: set[tuple[str, str, str | None]] = {
+        (root, "changed-file", None) for root in changed
     }
-    expected = {k for k in keys if k[0] in roots}
-    expected.update(
-        (r["harnessOwner"], r["requirementId"]) for r in current["decisions"]
-    )
-    for item in current["requirements"]:
-        match item:
-            case {
-                "owner": str(owner),
-                "id": str(key),
-                "reasons": list(reasons),
-                "references": list(),
-            } if reasons and (owner, key) in keys:
-                keys.remove((owner, key))
-            case _:
-                raise ValueError("Unknown or duplicate obligation in impact.")
-    if expected & keys:
-        raise ValueError("Incomplete scope obligations.")
+    if any(
+        p == "repo/repoCatalog.pkl" or p.startswith("repo/verification/catalog/")
+        for p in files
+    ):
+        required.update(
+            (s["owner"]["root"], "catalog", None) for s in observations["scopes"]
+        )
+    ids = {
+        s["owner"]["id"]: s["owner"]["root"]
+        for s in observations["scopes"]
+        if "id" in s["owner"]
+    }
+    for scope in observations["scopes"]:
+        owner = scope["owner"]
+        root = owner["root"]
+        if (group := scope.get("directGroup")) and (root in roots or group in roots):
+            required.update([(root, "member", group), (group, "direct-group", root)])
+        for participant in owner.get("participants", []):
+            peer = ids.get(participant)
+            if peer is None:
+                raise ValueError("Unknown participant in the verified view.")
+            if root in roots or peer in roots:
+                required.update(
+                    [(root, "joint-contract", peer), (peer, "participant", root)]
+                )
+    if (
+        len(seen) != len(current["reasons"])
+        or seen != required
+        or roots != {r for r, _, _ in seen}
+    ):
+        raise ValueError("Inconsistent scope explanations.")
+    check_links(current, trace, roots, guided, files)
 
 
 def admit(
@@ -139,14 +244,13 @@ def admit(
     if (
         steps.keys() != STEPS
         or not all(isinstance(v, str) and v.strip() for v in steps.values())
-        or type(discovery.get("nodeWorkspace")) is not bool
-        or discovery != inputs
+        or not same_inputs(discovery, inputs)
     ):
         raise ValueError("Different discovery work in plan.")
     if not all(k in unknowns for k in ("native-dependencies", "prior-inventory")):
         raise ValueError("Missing impact limits.")
     remaining = paths.copy()
-    changed = set()
+    changed: dict[str, str] = {}
     known = trace["observations"]["files"]
     for change in changes:
         match change:
@@ -164,7 +268,7 @@ def admit(
                         } if known.get(path, owner) == owner and all(
                             isinstance(p, str) for p in g
                         ):
-                            changed.add(owner)
+                            changed[path] = owner
                             continue
                         case {
                             "role": "configuration" | "deployment",
@@ -178,7 +282,12 @@ def admit(
         raise ValueError("Unexpected or repeated change in plan.")
     if remaining:
         raise ValueError("Incomplete change inventory.")
-    check_projection(current, trace, changed)
+    check_files(
+        changed, {row["owner"]["root"]: row for row in trace["observations"]["scopes"]}
+    )
+    check_projection(
+        current, trace, set(changed.values()), {p for p, k in paths.items() if k != "D"}
+    )
     return {"impact": impact, "plan": plan}
 
 
@@ -204,17 +313,23 @@ def reconcile(verdict: Verdict) -> None:
         for project in inputs["dotnetProjects"]:
             if project not in matrix.frameworks:
                 verdict.gaps.add(f"restore {project}")
-        if set(inputs["pytestModules"]) != {
-            path for paths in matrix.python.values() for path in paths
-        }:
+        for extra in matrix.frameworks.keys() - set(inputs["dotnetProjects"]):
+            verdict.gaps.add("unexpected restore " + extra)
+        for label in matrix.python:
+            if label and label + "/pyproject.toml" not in inputs["pytestManifests"]:
+                verdict.gaps.add("unexpected pytest project " + label)
+        if not same_paths(
+            inputs["pytestModules"],
+            [path for paths in matrix.python.values() for path in paths],
+        ):
             verdict.gaps.add("pytest module inventory")
         for key, label in (
             ("configurations", "TLC configuration"),
             ("dotnetSources", "C# test input"),
         ):
-            if inputs[key] != verdict.inputs.get(label) or inputs[
-                key
-            ] != verdict.inputs.get(label + " observed"):
+            if not same_paths(inputs[key], verdict.inputs.get(label)) or not same_paths(
+                inputs[key], verdict.inputs.get(label + " observed")
+            ):
                 verdict.gaps.add(label + " plan")
         if inputs["nodeWorkspace"] or inputs["nodeTests"]:
             requested = verdict.tools.get("node", "").split(", ")
@@ -232,22 +347,30 @@ def reconcile(verdict: Verdict) -> None:
         if label:
             exits.add("pytest selection " + label)
             suites.add("python " + label)
+    targets = set()
     for project, frameworks in matrix.frameworks.items():
         if not frameworks:
             verdict.gaps.add("restore " + project)
         for framework in frameworks:
             name = f"native {project} [{framework}]"
+            targets.add(name)
             kind = matrix.builds.get(name)
             if kind == "tests":
                 suites.add(name)
             elif kind != "helper":
                 verdict.gaps.add(name + " build")
+    for name in matrix.builds.keys() - targets:
+        verdict.gaps.add(name + " unexpected build")
+    for version in matrix.members.keys() - set(verdict.node_versions):
+        verdict.gaps.add("unexpected runtime " + version)
+    projects = set()
     for version in verdict.node_versions:
         members = matrix.members.get(version)
         if not members:
             verdict.gaps.add("node " + version + " members")
         for member in members or []:
             prefix = f"node {version} {member}"
+            projects.add(prefix)
             if prefix not in matrix.commands:
                 verdict.gaps.add(prefix + " commands")
             for step in matrix.commands.get(prefix, []):
@@ -255,6 +378,8 @@ def reconcile(verdict: Verdict) -> None:
                 exits.add(name)
                 if step == "test":
                     suites.add(name)
+    for name in matrix.commands.keys() - projects:
+        verdict.gaps.add(name + " unexpected member")
     for name in verdict.exits.keys() - (exits | suites):
         verdict.gaps.add(name + " unexpected exit")
     for name in (exits | suites) - verdict.exits.keys():

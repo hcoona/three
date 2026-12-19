@@ -27,7 +27,6 @@ internal static class Impact
         static bool Same(ScopeInfo a, ScopeInfo b) =>
             a.Owner.Root == b.Owner.Root && a.Owner.PrimaryProject == b.Owner.PrimaryProject &&
             a.ParentRoot == b.ParentRoot && a.DirectGroup == b.DirectGroup &&
-            a.Tests == b.Tests && a.EligibleTests.SequenceEqual(b.EligibleTests) &&
             a.Projects.ToHashSet().SetEquals(b.Projects) &&
             (a.Owner.Participants ?? []).ToHashSet().SetEquals(b.Owner.Participants ?? []) &&
             (a.Contracts ?? new Dictionary<string, string>()).ToHashSet()

@@ -423,10 +423,81 @@ def test_staged_replacement_and_unrelated_failure(
         (OLD, "D"),
     }
     case = root / SPARE / "docs/06-acceptance/items.md"
-    write(
-        case,
-        case.read_text().replace("scripts/extra.py", "scripts/missing/../extra.py"),
+    original = case.read_text()
+    write(case, original.replace("scripts/extra.py)", 'scripts/extra.py "Related")'))
+    focused = call(root, eng_assembly, "trace", "repo/scripts/extra.py")
+    (linked,) = [
+        item
+        for item in focused["trace"]["requirements"]
+        if item["declaration"]["owner"] == SPARE
+    ]
+    assert linked["references"] == ["repo/scripts/extra.py"] and linked["reasons"] == [
+        "reference"
+    ]
+    for invalid in ("scripts/missing/../extra.py", "scripts/extra.py unsupported"):
+        write(case, original.replace("scripts/extra.py", invalid))
+        for action in ("plan", "impact"):
+            rejected = call(
+                root, eng_assembly, action, "--base", "HEAD", status="failed"
+            )
+            assert rejected["diagnostics"][0]["code"] == "invalid-trace"
+
+
+def test_directory_observation_is_not_a_registration(
+    git_worktree: Path, eng_assembly: Path
+) -> None:
+    root = git_worktree
+    prepare(root)
+    suite = root / GROUP / "tests"
+    git(root, "rm", "-qr", GROUP + "/tests")
+    base = commit(root)
+    prior = snapshot(root, eng_assembly)
+    suite.mkdir()
+    doc = call(root, eng_assembly, "plan", "--base", base, prior=prior)
+    assert doc["impact"]["changes"] == []
+    owner = next(
+        row
+        for row in doc["trace"]["observations"]["scopes"]
+        if row["owner"]["root"] == GROUP
     )
-    for action in ("plan", "impact"):
-        rejected = call(root, eng_assembly, action, "--base", "HEAD", status="failed")
-        assert rejected["diagnostics"][0]["code"] == "invalid-trace"
+    assert owner["tests"] == GROUP + "/tests"
+    assert doc["impact"]["comparison"]["registrations"] == []
+    assert doc["impact"]["current"]["scopes"] == []
+
+
+def test_non_git_registration_blocks_snapshot(
+    git_worktree: Path, eng_assembly: Path
+) -> None:
+    root = git_worktree
+    prepare(root)
+    write(root / ".gitignore", "Helper.csproj\n")
+    write(root / SPARE / "Helper.csproj", "<Project />")
+    catalog = root / "repo/repoCatalog.pkl"
+    write(
+        catalog,
+        catalog.read_text().replace(
+            'primaryProject = "Spare.csproj"',
+            'primaryProject = "Spare.csproj"; additionalProjects { "Helper.csproj" }',
+        ),
+    )
+    commit(root)
+    assert call(root, eng_assembly, "verify", "trace")["trace"]
+    rejected = call(root, eng_assembly, "impact", "--snapshot", status="incomplete")
+    assert "Helper.csproj" in rejected["diagnostics"][0]["message"]
+
+
+def test_tree_path_is_not_a_commit(eng_assembly: Path, git_worktree: Path):
+    root = git_worktree
+    prepare(root)
+    # In "<rev>:<path>", Git treats a trailing peel operator as filename text.
+    write(root / "repo/scripts/prices^{commit}/sample.py", "pass\n")
+    commit(root)
+    assert git(root, "cat-file", "-t", "HEAD:repo/scripts/prices^{commit}") == "tree"
+    call(
+        root,
+        eng_assembly,
+        "impact",
+        "--base",
+        "HEAD:repo/scripts/prices",
+        status="incomplete",
+    )

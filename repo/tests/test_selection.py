@@ -12,7 +12,7 @@ from repo.tests.worktrees import ROOT
 from scopes.eng.tests.test_impact import call, commit, git, prepare, write
 
 
-def sample():
+def sample(*, failure=False):
     matrix = selection.Expansion(
         commits=["source"],
         python={"": [], "scopes/Price/tests": []},
@@ -56,7 +56,7 @@ def sample():
         "node 24 Store test:delivery",
         "node 26 Store test:delivery",
     ):
-        job.exit(label, 0)
+        job.exit(label, int(failure and label == "files"))
     for suite in (
         "repository",
         "models",
@@ -97,7 +97,7 @@ def test_plan_oracle(tmp_path: Path):
     for line in output.read_text().splitlines():
         scenario, passing, missing, failures = json.loads("[" + line[2:-2] + "]")
         remaining.remove(scenario)
-        job = sample()
+        job = sample(failure=scenario in ("failed", "failedPartial"))
         if scenario in ("framework", "failedPartial"):
             label = "native A.csproj [net10.0]"
             job.expansion.builds.pop(label)
@@ -110,6 +110,8 @@ def test_plan_oracle(tmp_path: Path):
             job.exits.pop("pytest selection scopes/Price/tests")
         if scenario == "runtime":
             job.node_versions.pop()
+            job.expansion.members.pop("26")
+            job.expansion.commands.pop("node 26 Store")
             job.selections.pop("node 26 Store test")
             job.outcomes.pop("node 26 Store test")
             job.exits.pop("node 26 Store test")
@@ -124,8 +126,6 @@ def test_plan_oracle(tmp_path: Path):
             job.exits.pop("models")
         if scenario in ("attempt", "candidate", "payload"):
             job.plan = None
-        if scenario in ("failed", "failedPartial"):
-            job.exit("files", 1)
         selection.reconcile(job)
         assert (not job.finish(), len(job.gaps), len(job.failures)) == (
             bool(passing),
@@ -153,7 +153,7 @@ def test_selection_fault(tmp_path: Path, fault: str, property_name: str):
 
 def test_plan_matches_workspace(eng_assembly: Path) -> None:
     actual = call(ROOT, eng_assembly, "plan", "--base", "HEAD")
-    assert actual["plan"]["inputs"] == ci.discovery_inputs(ROOT)
+    assert selection.same_inputs(actual["plan"]["inputs"], ci.discovery_inputs(ROOT))
     assert actual["plan"]["steps"].keys() == selection.STEPS
     job = ci.Verdict()
     ci.observe_declarations(ROOT, job)
@@ -182,6 +182,7 @@ def test_plan_handoff(
     base = prepare(root)
     write(root / "scopes/Spare/tests/new_test.py", "def test_new(): pass\n")
     write(root / "repo/verification/Extra.cfg", "INIT Init\n")
+    write(root / "repo/scripts/extra.py", "# linked externally\n")
     git(root, "rm", "-q", "scopes/Peer/other.cs")
     head = commit(root)
     tree = git(root, "rev-parse", "HEAD^{tree}")
@@ -227,7 +228,12 @@ def test_plan_handoff(
         "steps",
         "narrow",
         "missing",
+        "duplicate-path",
         "changed",
+        "unrelated-scope",
+        "lost-decision",
+        "lost-reason",
+        "lost-reference",
         "owner",
         "partial",
         "payload",
@@ -248,6 +254,27 @@ def test_plan_handoff(
             response["plan"]["inputs"]["configurations"].clear()
         if fault == "changed":
             response["impact"]["changes"].pop()
+        current = response["impact"]["current"]
+        if fault == "duplicate-path":
+            response["plan"]["inputs"]["configurations"] *= 2
+        if fault == "unrelated-scope":
+            next(
+                r
+                for r in response["impact"]["changes"]
+                if r["path"].endswith("new_test.py")
+            )["after"]["owner"] = "."
+        if fault == "lost-decision":
+            current["decisions"].clear()
+        if fault == "lost-reason":
+            current["reasons"].pop()
+        if fault == "lost-reference":
+            row = next(
+                r
+                for r in current["requirements"]
+                if "repo/scripts/extra.py" in r["references"]
+            )
+            row["references"] = []
+            row["reasons"].remove("reference")
         if fault == "owner":
             next(row for row in response["impact"]["changes"] if row["status"] == "A")[
                 "after"
@@ -295,8 +322,7 @@ def roots_changed(impact):
 
 
 def test_dropped_expansion_keeps_failures():
-    job = sample()
-    job.exit("files", 1)
+    job = sample(failure=True)
     job.expansion.frameworks.pop("Helper.csproj")
     job.expansion.commands.pop("node 24 Store")
     job.expansion.members.pop("26")
@@ -396,3 +422,63 @@ def test_pytest_exit_cannot_replace_the_binding(
     assert saved["outcomes"]["repository"]["test_cases.py::test_a call"] == ["passed"]
     assert ("models" in saved["selected"]) == (not omit)
     assert bool(driver.finish()) == omit
+
+
+def test_unicode_discovery_order(git_worktree: Path, eng_assembly: Path) -> None:
+    root = git_worktree
+    base = prepare(root)
+    for letter in ("\uff21", "\U00010400"):
+        write(root / "repo/tests" / f"test_{letter}.py", "def test_item(): pass\n")
+        write(root / "repo/verification" / f"model{letter}.cfg", "INIT Init\n")
+    head = commit(root)
+    tree = git(root, "rev-parse", "HEAD^{tree}")
+    candidate = git(
+        root, "commit-tree", tree, "-p", base, "-p", head, "-m", "candidate"
+    )
+    git(root, "switch", "-q", "--detach", candidate)
+    request = {"base": base, "head": head, "candidate": candidate, "attempt": "unicode"}
+    paths = {}
+    ci.review_scope(root, base, candidate, inventory=paths)
+    verdict = ci.Verdict()
+    ci.observe_declarations(root, verdict)
+    work = eng_assembly.parents[2]
+    tool = ci.build_info(eng_assembly)
+    ci.verify_trace(root, work, tool, verdict)
+    ci.verify_plan(root, work, tool, verdict, request, paths)
+    assert verdict.plan and not verdict.gaps
+    assert len(verdict.plan["plan"]["inputs"]["configurations"]) == 2
+    verdict.inputs["TLC configuration"] = verdict.inputs[
+        "TLC configuration observed"
+    ] = ci.discovery_inputs(root)["configurations"]
+    selection.reconcile(verdict)
+    assert "TLC configuration plan" not in verdict.gaps
+
+
+@pytest.mark.parametrize(
+    "extra", ["restore", "build", "member", "command", "isolated", "exit"]
+)
+def test_unrequested_observation(extra: str):
+    job = sample()
+    if extra == "restore":
+        job.expansion.frameworks["NotPlanned.csproj"] = ["net11.0"]
+        job.expansion.builds["native NotPlanned.csproj [net11.0]"] = "helper"
+    if extra == "build":
+        job.expansion.builds["native A.csproj [net8.0]"] = "helper"
+    if extra == "member":
+        job.expansion.members["28"] = ["Store"]
+    if extra == "command":
+        job.expansion.commands["node 26 Other"] = ["test"]
+    if extra == "isolated":
+        job.expansion.python["scopes/Other/tests"] = []
+        job.exit("pytest selection scopes/Other/tests", 0)
+        job.select("python scopes/Other/tests", ["read"])
+        job.exit("python scopes/Other/tests", 0)
+        job.coverage("python scopes/Other/tests", ["read"], [("read", "passed")])
+    if extra == "exit":
+        job.exit("files", 1)
+        job.exit("files", 0)
+    selection.reconcile(job)
+    assert job.gaps and job.finish() == 1
+    if extra == "exit":
+        assert job.failures == {"files"}
+        assert job.conflicting_exits == {"files": [0, 1]}

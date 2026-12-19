@@ -28,6 +28,7 @@ public sealed class ChangeTests
             ProcessOutput output = args[2] switch
             {
                 "rev-parse" => Workspace.Output(fault == "abbreviated" ? "cafe\n" : id + "\n"),
+                "cat-file" => Workspace.Output("commit\n"),
                 "ls-tree" => Workspace.Output(fault == "omitted" ? "x\0old\0" : "x\0"),
                 "ls-files" => Workspace.Output(fault switch
                 {
