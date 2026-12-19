@@ -123,6 +123,31 @@ for when a grant is needed and how it ends.
   repository writes or changes to settled ledgers. Preserve W9 limits.
   Retire on reviewed aggregate disposition in #2283 or owner stop.
 
+### Check lost first-violin examples in the staged quartet snapshot
+
+- **Work carrier:** [#2571](https://github.com/hcoona/three/issues/2571)
+  under [#686 privacy bounds](#design-and-plan-sheet-music-recognition).
+- **Scope:** compare movement alignment, work-directory spelling and
+  key continuity separately and together for the two first-violin
+  questions. Require independent review and acceptance of the
+  [OMR synthetic protocol](../src/private/app/sheet-music-omr/docs/synthetic-protocol.md)
+  amendment for #2571 on `main` before implementation or execution.
+- **Permitted effects:** offline local CPU only. Read only the staged
+  OpenScore String Quartets v4.0.0 snapshot and its private acquisition
+  and #2565 diagnostic records. Verify the same immutable inputs, CC0
+  coverage and exclusions per item. For this fresh intake only, permit
+  isolated read-only exclusion using the pinned digest manifest and
+  existing batch's non-notation identities. Keep unresolved works out.
+  Use installed isolated Verovio on new studies in fresh private runs.
+  Stop on uncertain identity, rights, provenance, isolation failure,
+  leakage, input drift or false clearance.
+- **Exclusions and closure:** no acquisition, uploads, installation,
+  supplied code or editor execution, training, inference, selection of
+  models, private repertoire, `TRAIN_DEV`, other `TEST` access, paid or
+  cloud work, private repository writes or changes to settled ledgers.
+  Keep all earlier decisions, W9c and its partitions intact. Retire on
+  reviewed aggregate disposition in #2571 or owner stop.
+
 ### Retain two private W9c reproducibility snapshots
 
 - **Work carrier:** [#2283](https://github.com/hcoona/three/issues/2283) under
