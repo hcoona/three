@@ -28,8 +28,10 @@ native exit even if the surrounding response is malformed. Retain
 the exit and reject admission. An ambiguous or foreign order cannot
 identify that process. Neither an output contradicting its sealed digest nor
 a failed foreign-clone report can supply a current case failure.
-An absent reply can leave independent findings from the fresh
-runtime-scoped output, but cannot qualify the command. A compiler listing names effective inputs; Vitest
+An absent reply or unusable output digest can leave independent
+findings from the fresh runtime-scoped output, but cannot qualify
+the command. Only a valid and contradictory digest establishes a
+byte mismatch. A compiler listing names effective inputs; Vitest
 results use paths in this runtime clone and nested names relative
 to the member's tests. A report from a previous clone, even for the
 same commit, cannot supply an observation. The private storage and
@@ -89,7 +91,7 @@ If none is usable, distinguish withholding from absence. Remove ANSI
 color formatting, replace the member directory by `<member>` and
 withhold suspicious text such as credential markers,
 URLs and other absolute paths. Keep an exact member test file location
-as line and column when found. For longer IDs use a SHA-256 reference
+as line and column when found, including anonymous async frames. For longer IDs use a SHA-256 reference
 to the full UTF-8 item in the failure set, never a partial identity.
 
 ## Reading a report

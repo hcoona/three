@@ -838,3 +838,57 @@ def test_failed_file_without_assertions(tmp_path: Path, invalid):
     assert job.node_diagnostics[TEST]["items"] == [
         {"kind": "file", "item": "example.test.ts", "detail": "unavailable"}
     ]
+
+
+@pytest.mark.parametrize("value", [None, "truncated"])
+def test_missing_digest_does_not_erase_findings(
+    value,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    receive = node_execution.receive
+
+    def remove(job, label, record, reply, output):
+        if label == TEST:
+            document = json.loads(reply)
+            receipt = document["nodeExecution"]
+            del receipt["outputHash"]
+            if value is not None:
+                receipt["outputHash"] = value
+            reply = json.dumps(document).encode()
+        receive(job, label, record, reply, output)
+
+    monkeypatch.setattr(node_execution, "receive", remove)
+    job, _ = run_workspace(
+        git_worktree,
+        tmp_path,
+        monkeypatch,
+        (eng_assembly, ci.build_info(eng_assembly)),
+        "failed",
+    )
+    assert not job.node_executions[TEST]["admitted"] and "eng " + TEST in job.gaps
+    assert job.exits[TEST] == 1 and TEST in job.failures
+    assert TEST + " " + ITEM in job.failures
+    assert job.outcomes[TEST][ITEM] == ["failed"]
+    assert job.node_diagnostics[TEST]["items"][0]["message"] == "Error: missing detail"
+    assert job.exits[BUILD] == 0
+    assert sum(args[:2] == ["run", "test"] for _, _, _, args in calls(tmp_path)) == 1
+
+
+def test_async_location_is_not_a_dependency_frame(tmp_path: Path):
+    path = tmp_path / FILE
+    detail = node_diagnostics.describe(
+        tmp_path,
+        "example.test.ts",
+        [
+            f"Error: cleanup failed\n    at async file://{tmp_path}/node_modules/{FILE}:9:1\n    at async file://{path}:13:7"
+        ],
+    )
+    assert detail == {
+        "detail": "summary",
+        "message": "Error: cleanup failed",
+        "line": 13,
+        "column": 7,
+    }

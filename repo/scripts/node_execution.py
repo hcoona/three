@@ -108,9 +108,12 @@ def receive(
     ):
         facts["outputHash"] = digest
     record["receipt"] = facts
+    # An unusable seal leaves the same diagnostic evidence as a lost
+    # answer. Only an attributable mismatch excludes the output itself.
     if (
         output is not None
-        and receipt.get("outputHash") != hashlib.sha256(output).hexdigest()
+        and "outputHash" in facts
+        and facts["outputHash"] != hashlib.sha256(output).hexdigest()
     ):
         record["rejectedOutput"] = True
         raise ValueError("Different native output bytes.")
@@ -126,6 +129,7 @@ def receive(
         or not 0 <= code < 128
         or receipt["drained"] is not True
         or (output is not None) != required
+        or ("outputHash" in facts) != required
         or type(record.get("exit")) is not int
         or record["exit"] != int(bool(code))
         or status != ("failed" if code else "ok")

@@ -56,7 +56,7 @@ def describe(owner: Path, file: str, messages: object) -> dict:
         }
         target = re.escape(str(owner / "tests" / file))
         frame = re.compile(
-            r"\s*at (?:.* \()?(?:file://)?"
+            r"\s*at (?:async )?(?:.* \()?(?:file://)?"
             + target
             + r":([1-9]\d{0,8}):([1-9]\d{0,8})\)?"
         )
