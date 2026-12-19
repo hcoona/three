@@ -40,7 +40,9 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
    used to select an apphost. With an isolated user profile, change
    only the package directory in user NuGet settings. Compare with a
    fresh locked build. Include adding and removing configuration files.
-   A warm cache must never mask a fresh build error.
+   Check identical relative settings in linked worktrees with a populated
+   store beside one and an unusable path beside the other. A warm cache
+   must never mask a fresh build error.
 3. Damage a dependency, interrupt publication, fail after writing output,
    remove an output and prevent launch. Replace a receipt with a FIFO
    on POSIX. Reject it without waiting for a writer. No stale answer may

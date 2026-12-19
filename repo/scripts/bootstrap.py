@@ -214,6 +214,28 @@ def nuget_configs(root: Path, env: dict[str, str]) -> list[Path]:
     return paths
 
 
+def nuget_store(root: Path, env: dict[str, str]) -> Path:
+    """Resolve relative globalPackagesFolder settings from the actual project."""
+    output = subprocess.check_output(
+        [
+            "dotnet",
+            "nuget",
+            "locals",
+            "global-packages",
+            "--list",
+            "--force-english-output",
+        ],
+        cwd=(root / PROJECT).parent,
+        env=env,
+    )
+    match output.splitlines():
+        case [line] if line.startswith(b"global-packages: "):
+            store = Path(os.fsdecode(line.removeprefix(b"global-packages: ")))
+            if store.is_absolute():
+                return store
+    raise ValueError("Unable to identify the effective NuGet store.")
+
+
 def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     """Evaluation only. Use native item inclusion, not Git or source globs."""
     for file, expected in RECIPE.items():
@@ -300,7 +322,10 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     # The host path may include a worktree-specific virtual environment.
     # SDK location and version come from the actual evaluation above.
     environment = {k: v for k, v in env.items() if k.upper() != "PATH"}
-    return identity([digest(Path(__file__)), OPTIONS, props, paths, environment])
+    store = nuget_store(root, env)
+    return identity(
+        [digest(Path(__file__)), OPTIONS, props, paths, environment, str(store)]
+    )
 
 
 def dependencies(root: Path, work: Path) -> list[str]:
@@ -376,8 +401,15 @@ def acquire(
     slot = cache / key
     if not slot.is_symlink() and not slot.exists():
         entry, external = build(root, work, env)
+        # Additional fallback stores or a different restore resolution
+        # fall outside the single-store reuse profile.
+        assets = read_record(work / "eng/obj/eng/project.assets.json")
+        folders = assets.get("packageFolders")
+        if not isinstance(folders, dict) or len(folders) != 1:
+            return entry
+        if Path(next(iter(folders))) != nuget_store(root, build_environment(env)):
+            return entry
         if any(Path(p).is_relative_to(root) for p in external):
-            # A repository-local package store can differ across worktrees.
             return entry
         bundle = work / "publish"
         bundle.mkdir()

@@ -71,7 +71,10 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    runtime template and launcher recipe. On every lookup ask NuGet for
    the ordered configuration paths at the absolute project directory,
    including applicable user and machine files. Hash their paths and
-   contents, not a hand-maintained set of names. Compare discovery with
+   contents, not a hand-maintained set of names. Include the absolute
+   package store NuGet resolves from the project directory: equal relative
+   settings in linked worktrees can select different sibling directories.
+   Constrain reuse to a single store. Compare discovery with
    the locked restore in the [native test](../../tests/test_bootstrap.py).
    Use logical paths inside the checkout. Hash the
    [build environment](#direct-build-environment) except launcher

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -266,6 +267,12 @@ def test_bootstrap_fault(fault: str, tmp_path: Path) -> None:
     expect_invariant(result, "ExactLaunch")
 
 
+def write_store(work: Path, store: Path) -> None:
+    assets = work / "eng/obj/eng/project.assets.json"
+    assets.parent.mkdir(parents=True)
+    assets.write_text(json.dumps({"packageFolders": {str(store): {}}}))
+
+
 @pytest.mark.tlc
 def test_bootstrap_oracle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     trace = tmp_path / "launches"
@@ -312,10 +319,12 @@ def test_bootstrap_oracle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
             "EditorConfigFiles": [],
             "Compile": [],
         }
+        write_store(app.parents[1], tmp_path)
         native = {"Items": items, "Properties": {"AppHostSourcePath": ""}}
         (app.parents[1] / "resolved.json").write_text(json.dumps(native))
         return subprocess.CompletedProcess(command, 0)
 
+    monkeypatch.setattr(bootstrap, "nuget_store", lambda root, env: tmp_path)
     monkeypatch.setattr(subprocess, "run", sdk)
 
     def apply(cache: Path, requested: str, event: str) -> str:
@@ -371,6 +380,7 @@ def test_publication_boundary(
         entry = work / bootstrap.ENG_ENTRY
         entry.parent.mkdir(parents=True)
         entry.write_text(work.name)
+        write_store(work, tmp_path)
         return entry, [str(external)]
 
     def publish(source, target):
@@ -384,6 +394,7 @@ def test_publication_boundary(
                 winner.write_text("damaged")
         return rename(source, target)
 
+    monkeypatch.setattr(bootstrap, "nuget_store", lambda root, env: tmp_path)
     monkeypatch.setattr(bootstrap, "build", build)
     monkeypatch.setattr(Path, "rename", publish)
     if schedule == "corrupt":
@@ -579,8 +590,15 @@ def test_nonregular_receipt(git_worktree: Path, tmp_path: Path) -> None:
         ["git", "rev-parse"],
         ["dotnet", "msbuild"],
         ["dotnet", "nuget"],
+        ["dotnet", "nuget"],
     ]
-    assert commands[-1][2:4] == ["config", "paths"]
+    assert commands[-2][2:4] == ["config", "paths"]
+    assert commands[-1][2:] == [
+        "locals",
+        "global-packages",
+        "--list",
+        "--force-english-output",
+    ]
 
 
 @pytest.mark.parametrize("mode", ["local", "job"])
@@ -768,8 +786,7 @@ def test_effective_nuget_config(
     # Point at the populated native store without copying a developer config.
     assets = eng_assembly.parents[1] / "obj/eng/project.assets.json"
     store = json.loads(assets.read_bytes())["project"]["restore"]["packagesPath"]
-    setting = '<configuration><config><add key="globalPackagesFolder" value="{}" /></config></configuration>'
-    user.write_text(setting.format(store))
+    package_config(user, Path(store))
 
     def run():
         return subprocess.run(
@@ -784,9 +801,9 @@ def test_effective_nuget_config(
     assert warm.returncode == 0 and b"eng context" in warm.stdout, warm
     (receipt,) = (tmp_path / "cache/eng").rglob("receipt.json")
 
-    blocked = tmp_path / "not a directory"
+    blocked = tmp_path / "not a directory & file"
     blocked.touch()
-    user.write_text(setting.format(blocked))
+    package_config(user, blocked)
     fresh = tmp_path / "control"
     reference = subprocess.run(
         [
@@ -820,7 +837,7 @@ def test_effective_nuget_config(
         for row in (tmp_path / "calls").read_text().splitlines()
     )
 
-    user.write_text(setting.format(store))
+    package_config(user, Path(store))
     assert run().stdout == warm.stdout
     name = root / "scopes/eng/NuGet.Config"
     name.write_text("<configuration />")
@@ -830,6 +847,7 @@ def test_effective_nuget_config(
     actual = entry.parents[1] / "obj/eng/project.assets.json"
     selected = json.loads(actual.read_bytes())["project"]["restore"]["configFilePaths"]
     assert {user, name} <= set(map(Path, selected))
+    assert Path(store) == bootstrap.nuget_store(root, bootstrap.build_environment(env))
     assert list(map(Path, selected)) == bootstrap.nuget_configs(
         root, bootstrap.build_environment(env)
     )
@@ -838,3 +856,75 @@ def test_effective_nuget_config(
     name.unlink()
     assert bootstrap.input_key(root, tmp_path, env) == receipt.parent.name
     assert not (root / PROJECT.parent / "nuget.config").exists()
+
+
+def package_config(file: Path, directory: Path) -> None:
+    doc = ET.Element("configuration")
+    settings = ET.SubElement(doc, "config")
+    ET.SubElement(settings, "add", key="globalPackagesFolder", value=str(directory))
+    ET.ElementTree(doc).write(file, encoding="utf-8")
+
+
+def test_relative_store_across_worktrees(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path
+) -> None:
+    """The same configuration bytes need not select the same package files."""
+    root = git_worktree
+    checkout(root)
+    store_name = "store & packages"
+    populated = tmp_path / store_name
+    original = eng_assembly.parents[1] / "obj/eng/project.assets.json"
+    spec = json.loads(original.read_bytes())
+    source = Path(spec["project"]["restore"]["packagesPath"])
+    for library in spec["libraries"].values():
+        name = library["path"]
+        shutil.copytree(source / name, populated / name)
+
+    settings = root / "NuGet.Config"
+    package_config(settings, Path("..") / store_name)
+    assert b"&amp;" in settings.read_bytes()
+    git(root, "add", settings.name)
+    git(root, "commit", "-qm", "test: Select a Sibling Store")
+    other = tmp_path / "another parent/checkout"
+    git(root, "worktree", "add", "-q", "--detach", str(other), "HEAD")
+    blocked = other.parent / store_name
+    blocked.touch()
+    assert (other / settings.name).read_bytes() == settings.read_bytes()
+
+    env = instrument(tmp_path)
+    env.pop("NUGET_PACKAGES", None)
+    env.pop("VIRTUAL_ENV", None)
+    command = [*TASK, "--help"]
+    first = subprocess.run(command, cwd=root, env=env, capture_output=True)
+    assert first.returncode == 0 and b"eng context" in first.stdout, first
+    (receipt,) = (tmp_path / "cache/eng").rglob("receipt.json")
+
+    fresh = tmp_path / "fresh"
+    control = subprocess.run(
+        [
+            "dotnet",
+            "build",
+            PROJECT,
+            "--disable-build-servers",
+            "-p:RestoreLockedMode=true",
+            "-c",
+            "Release",
+            "--artifacts-path",
+            fresh,
+            "--output",
+            fresh / "app",
+        ],
+        cwd=other,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=90,
+    )
+    assert control.returncode and b"error " in control.stdout, control.stdout
+    result = subprocess.run(
+        command, cwd=other, env=env, capture_output=True, timeout=90
+    )
+    assert result.returncode and not result.stdout, result
+    assert b"error " in result.stderr
+    assert [receipt] == list((tmp_path / "cache/eng").rglob("receipt.json"))
+    assert subprocess.check_output(command, cwd=root, env=env) == first.stdout
