@@ -37,7 +37,9 @@ The [route tests](test_acceptance.py) cover incomplete mappings, owners,
 naming and model selection. For a merge, inspect `requirements` in the
 [attempt report](../docs/05-design/ci.md#case-evidence). Look up each
 `checks` and `modelChecks` entry in `selected`, `outcomes` and `exits`.
-A delivery script has a process exit rather than case IDs. A manual
+For C# check the [native locations](test_native_locations.py) against
+the declared file in addition to the target's compile inputs. A delivery
+script has a process exit rather than case IDs. A manual
 obligation has a reason and still needs separate review.
 
 ## Adding a pytest suite

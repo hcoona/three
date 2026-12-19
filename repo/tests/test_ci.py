@@ -154,6 +154,8 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
             f"    [TestMethod] public void Check() => Assert.IsTrue({works});\n"
             "}\n"
         )
+    other = root / "scopes/eng/tests/Eng.Tests/Other.cs"
+    other.write_text("class Other {}")
     # The same failing file moved beside its project must not go unnoticed.
     orphan = second / "tests/Uncompiled.cs"
     orphan.write_text("class Uncompiled {}")
@@ -164,7 +166,14 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
         "<TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>\n"
     )
-    verdict = ci.Verdict()
+    wrong = other.relative_to(root).as_posix()
+    correct = other.with_name("Case.cs").relative_to(root).as_posix()
+    verdict = ci.Verdict(
+        routes=[
+            {"owner": "scopes/eng", "id": key, "test": path, "witness": "Check"}
+            for key, path in (("RIGHT-001", correct), ("WRONG-001", wrong))
+        ]
+    )
     ci.native(root, tmp_path / "native", verdict)
     assert verdict.gaps == {"C# test input other group/eng/tests/Uncompiled.cs"}
     assert len(verdict.failures) == 2  # Failed case and process exit.
@@ -172,6 +181,19 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
         name.startswith("native other group/eng/tests/Eng.Tests/Eng.Tests.csproj")
         for name in verdict.failures
     )
+    verdict.bind()
+    assert verdict.requirements[0]["checks"]
+    assert not verdict.requirements[1]["checks"]
+    assert f"scopes/eng WRONG-001 test {wrong}::Check" in verdict.gaps
+    result = json.loads(
+        verdict.save(tmp_path / "observed.json", {"attempt": "one"}).read_bytes()
+    )
+    suite = f"native {ci.ENG_TESTS} [net11.0]"
+    (case,) = result["selected"][suite]
+    assert result["nativeLocations"][suite][case] == {
+        "method": "Check",
+        "file": correct,
+    }
 
 
 def test_tlc_coverage_uses_owner_paths(
@@ -249,7 +271,10 @@ def test_native_result_identity(
     assembly.touch()
     names = ["Cases.First", "Cases.Second"]
 
-    def run(root: Path, work: Path, executable: Path) -> tuple[list[str], int]:
+    def run(
+        root: Path, work: Path, executable: Path, *, locate: bool = False
+    ) -> tuple[list[str], int]:
+        assert not locate
         # The other TRX field cannot supply a missing identity.
         other = "testId" if xunit else "testName"
         (work / "tests.trx").write_text(
@@ -675,7 +700,11 @@ def test_route_does_not_use_another_assembly_or_an_unobserved_model() -> None:
     verdict.inputs["native Other [net11.0]"] = ["Other/tests/Case.cs"]
     for suite, case in (("Prices", "Write"), ("Other", "Read")):
         item = f"Sample.{case}(1)"
-        verdict.coverage(f"native {suite} [net11.0]", [item], [(item, "passed")])
+        name = f"native {suite} [net11.0]"
+        verdict.native_locations[name] = {
+            item: {"method": case, "file": verdict.inputs[name][0]}
+        }
+        verdict.coverage(name, [item], [(item, "passed")])
     verdict.model_cases[route["config"]] = [("models", "not-reported call")]
     verdict.bind()
     assert len(verdict.gaps) == 2

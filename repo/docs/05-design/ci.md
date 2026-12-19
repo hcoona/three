@@ -74,6 +74,20 @@ ambiguous names or differing method sets leave a gap. Recheck these
 mappings on upgrades.
 Don't switch comparison keys to make an incomplete run pass.
 
+For an indexed C# witness the assembly and its compile inputs alone
+are not sufficient. Bind only selected IDs with matching native method
+and file evidence. MTP schema 1 supplies optional `type.methodName`
+and `location.file`. For the xUnit VSTest adapter, capture the selected
+SDK's [discovery messages](https://github.com/microsoft/vstest/blob/main/docs/RFCs/0007-Editors-API-Specification.md)
+from the diagnostic stream of the method listing. Match the batches
+and completion against the separate row selection and assembly path.
+Use `FullyQualifiedName`, `DisplayName` and `CodeFilePath`, not a Python
+approximation of C# syntax. The diagnostic envelope is SDK-specific:
+recheck it on upgrades. Missing location evidence blocks binding,
+not execution of the native suite. Keep only the normalized
+`nativeLocations` in the report, not raw diagnostic logs.
+This checks reported source association, not semantic coverage.
+
 Finish independent checks even after a failure. For example, shallow
 history leaves message coverage open while file checks and tests can run.
 When the visible roots of the base history are true parentless commits,

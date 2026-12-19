@@ -58,6 +58,10 @@ the author or decision, relevant passage and any limits in the text.
 Use a local source, a recorded decision or a pinned external record.
 An inherited contract is not a substitute for human approval of new intent.
 
+Keep each `Basis:` declaration on one line. Every inline source link
+on these lines before the first ID counts. The first locator remains
+the representative basis; the qualified trace includes them all.
+
 For each ID use the same heading in `docs/06-acceptance/` and one route
 in `docs/README.md`. Index every declared delivery kind. Use `group` for a
 group, `joint-contract` for a joint contract, `repository` at the root or

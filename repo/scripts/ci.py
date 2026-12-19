@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, adr_index, bootstrap, node, trace_input
+from . import acceptance, adr_index, bootstrap, native_locations, node, trace_input
 
 
 @dataclass
@@ -34,6 +34,7 @@ class Verdict:
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
+    native_locations: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
 
     @contextmanager
     def checking(self, name: str) -> Generator[None]:
@@ -158,10 +159,12 @@ class Verdict:
                 ):
                     continue
                 display = self.display_names.get(suite, {})
+                observed = self.native_locations.get(suite, {})
                 matches = [
                     item
                     for item in items
                     if display.get(item, item).partition("(")[0].split(".")[-1] == name
+                    and observed.get(item) == {"file": file, "method": name}
                 ]
             else:
                 if suite not in {"repository", "models"} and not suite.startswith(
@@ -208,7 +211,7 @@ class Verdict:
 
     def save(self, path: Path | None, request: dict[str, str]) -> Path:
         """Only export normalized observations. Reports never supply runner inputs."""
-        result = {
+        result: dict[str, object] = {
             "request": request,
             "tools": self.tools,
             "inputs": self.inputs,
@@ -220,6 +223,8 @@ class Verdict:
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
         }
+        if self.native_locations:
+            result["nativeLocations"] = self.native_locations
         if self.bases:
             result["basisLinks"] = self.bases
         if self.decisions is not None:
@@ -1017,8 +1022,13 @@ def native_suite(
     root: Path, work: Path, verdict: Verdict, name: str, assembly: Path, xunit: bool
 ) -> None:
     print(build_info(assembly), flush=True)
+    locate = any(
+        route.get("test", "").endswith(".cs")
+        and route["test"] in verdict.inputs.get(name, [])
+        for route in verdict.routes
+    )
     if xunit:
-        expected, code = vstest(root, work, assembly)
+        expected, code = vstest(root, work, assembly, locate=locate)
         key = "testName"
     else:
         expected, code = mtp(root, work, assembly)
@@ -1038,6 +1048,16 @@ def native_suite(
         expected,
         ((case.get(key, ""), case.get("outcome", "").lower()) for case in results),
     )
+
+    if locate:
+        with verdict.checking(name + " source locations"):
+            verdict.native_locations[name] = (
+                native_locations.vstest(
+                    root, work / "discovery.log", assembly, expected
+                )
+                if xunit
+                else native_locations.mtp(root, work / "locations.json", expected)
+            )
 
 
 def vstest_cases(methods: list[str], listing: str) -> list[str]:
@@ -1073,7 +1093,9 @@ def vstest_cases(methods: list[str], listing: str) -> list[str]:
     return names
 
 
-def vstest(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
+def vstest(
+    root: Path, work: Path, assembly: Path, *, locate: bool = False
+) -> tuple[list[str], int]:
     command = ["dotnet", "vstest", assembly]
     selection = work / "names.txt"
     subprocess.run(
@@ -1081,6 +1103,7 @@ def vstest(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
             *command,
             "--ListFullyQualifiedTests",
             f"--ListTestsTargetPath:{selection}",
+            *([f"--Diag:{work / 'discovery.log'}"] if locate else []),
         ],
         cwd=root,
         check=True,
@@ -1116,6 +1139,7 @@ def mtp(root: Path, work: Path, assembly: Path) -> tuple[list[str], int]:
     ):
         raise ValueError("Missing MSTest discovery IDs.")
     expected = [case["uid"] for case in cases]
+    (work / "locations.json").write_text(json.dumps(cases), encoding="utf-8")
     (work / "display.json").write_text(
         json.dumps(
             {
