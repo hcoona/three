@@ -4,6 +4,7 @@ EXTENDS CheckoutExecution, Naturals
 \* ENG-004. One private selection for both direct CLI consumers.
 Workers == {"repository", "models"}
 FullConsumers == {"trace", "repository", "models"}
+PlanningConsumers == FullConsumers \cup {"plan"}
 Request == [tool |-> "effective inputs", checkout |-> "candidate"]
 Offer(status) ==
     [origin |-> Request, output |-> "selected", known |-> TRUE,

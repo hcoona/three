@@ -32,7 +32,10 @@ Run `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
 for declarations. Run `mise run --quiet --raw eng -- verify trace` in a
 trusted checkout for the qualified graph. The [handoff tests](test_trace_evidence.py)
 exercise consumer failures and compare the returned owner fields with
-actual local queries.
+actual local queries. [Planning tests](test_selection.py) exercise
+the [attempt handoff](../docs/05-design/planning.md), including omitted
+targets and cases. These concerns do not turn a file query into an
+affected-only test selector.
 The [route tests](test_acceptance.py) cover incomplete mappings, owners,
 naming and model selection. For a merge, inspect `requirements` in the
 [attempt report](../docs/05-design/ci.md#case-evidence). Look up each

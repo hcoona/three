@@ -6,13 +6,16 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var trace = args is ["verify", "trace"] or ["trace", _];
+        var planning = PlanRequest.Parse(args);
+        var trace = planning != null || args is ["verify", "trace"] or ["trace", _];
         var layout = args is ["verify", "layout"];
         var includeScopes = layout || args is ["verify", "catalog", "--include-scopes"];
         if (!trace && !includeScopes && args is not (["context", _] or ["verify", "catalog"]))
         {
             const string usage = "Usage: eng context <path> | eng verify catalog [--include-scopes] | eng verify layout"
-                + " | eng verify trace | eng trace <path>";
+                + " | eng verify trace | eng trace <path> | eng impact --snapshot"
+                + " | eng impact --base REV [--prior-stdin] | eng plan --base REV [--prior-stdin]"
+                + " | eng plan --base BASE --head HEAD --candidate MERGE --attempt LABEL";
             if (args is ["--help"] or ["-h"])
             {
                 Console.WriteLine(usage);
@@ -24,7 +27,7 @@ internal static class Program
         }
 
         var result = await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
-            ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null);
+            ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null, planning);
         var output = Console.OpenStandardOutput();
         await output.WriteAsync(result.Serialize());
         await output.WriteAsync("\n"u8.ToArray());
@@ -33,12 +36,13 @@ internal static class Program
     }
 
     internal static async Task<Result> RunAsync(string? query, string cwd, RunProcess run, IFiles files,
-        bool includeScopes = false, bool layout = false, ReadDocuments? documents = null)
+        bool includeScopes = false, bool layout = false, ReadDocuments? documents = null,
+        PlanRequest? planning = null, Stream? prior = null)
     {
         Checkout checkout;
         try
         {
-            checkout = await Checkout.OpenAsync(cwd, run, files);
+            checkout = await Checkout.OpenAsync(cwd, run, files, rejectWarnings: planning != null);
         }
         catch (Exception ex) when (Paths.IsAccessError(ex) || ex is InvalidDataException)
         {
@@ -75,7 +79,9 @@ internal static class Program
         }
 
         Result Lookup(string path) => ownership.Context(checkout.ReadLocal(registrations, path, inventory.Files));
-        return await TraceReader.VerifyAsync(checkout.Root, verified.Scopes, inventory.Names!, query, Lookup,
+        var result = await TraceReader.VerifyAsync(checkout.Root, verified.Scopes, inventory.Names!, query, Lookup,
             documents);
+        return planning == null || result.Trace == null ? result
+            : await Planning.ReadAsync(planning, checkout.Root, run, inventory.Names!, Lookup, result.Trace, prior);
     }
 }

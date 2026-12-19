@@ -56,6 +56,8 @@ Use `eng context` for a local answer independent of these checks.
   additional local sources and pinned external references.
   A reference matches the exact selected file in any local basis, requirement,
   criterion, implementation, test, specification or configuration.
+  Include additional local files explicitly linked in the refinement
+  sentence as `references` when present. These are not more witnesses.
   A cross-reference does not extend the guide chain.
 
 The links are starting points. A reviewer still needs to interpret

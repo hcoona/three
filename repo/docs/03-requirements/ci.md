@@ -45,6 +45,7 @@ run may supply evidence for several checks.
 | Files in a fresh checkout of the candidate | All [shared hk file checks](../01-governance/repository-checks.md#before-a-commit). |
 | Each commit introduced by the change | Run the same [message hook](../01-governance/repository-checks.md#commit-messages) on its complete message, with the same exemptions. |
 | [Decision and requirement trace](engineering-platform.md#platform-003) | The same selected CLI must qualify the complete declaration inventory. A file-only check is insufficient. |
+| [Full verification plan](engineering-platform.md#platform-004) | Match the complete request and discovery inputs, then check each native expansion independently of the results. |
 | Repository tests | The [non-TLC suite](../../../README.md#local-checks), including frozen APM deployment, [catalog verification](../../verification/catalog/README.md#checking-the-current-repository) and the [installed CLI](../../../scopes/eng/verification/README.md#execution-probe). |
 | Behavioral models | The [TLC suite](../../verification/README.md#run-from-the-repository-root), including the expected violations in deliberately faulty variants. |
 | Isolated Python tests | Each [owner-local pytest project](../../tests/README.md#isolated-python-projects) needs a separate locked run. A result from the shared environment cannot fill a missing case. |

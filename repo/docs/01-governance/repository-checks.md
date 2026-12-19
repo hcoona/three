@@ -48,8 +48,9 @@ for every change. At the start and after a handoff use `eng context` for
 registered scopes and repository assets. Check the root and ancestor
 instructions and read the owner's documentation index;
 clients need not load nested instructions automatically. If the owner or
-impact is unclear, resolve it or widen the checks. Do not silently narrow
-the suite.
+impact is unclear, resolve it or widen the checks. Use [impact and plan](../../../scopes/eng/docs/04-contracts/planning.md)
+to inspect potential consumers and full discovery work. Do not silently
+narrow the suite.
 
 - **While editing:** use the existing write hook for immediate protection
   of original inputs. Use compiler and test diagnostics for ordinary edits.

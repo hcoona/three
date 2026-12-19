@@ -9,8 +9,15 @@ internal sealed record Route(string Owner, string Id, string Kind, string Basis,
     string? Spec = null, string? Operator = null, string? Config = null, string? Property = null,
     string? Manual = null, string? Test = null, string? Witness = null)
 {
-    public bool References(string file, string[] bases) => file == Implementation || file == Test || file == Spec || file == Config
-        || file == Requirement.Split('#')[0] || file == Acceptance.Split('#')[0] || bases.Any(b => file == b.Split('#')[0]);
+    public IEnumerable<string> Paths()
+    {
+        yield return Requirement.Split('#')[0];
+        yield return Acceptance.Split('#')[0];
+        yield return Implementation;
+        if (Test != null) yield return Test;
+        if (Spec != null) yield return Spec;
+        if (Config != null) yield return Config;
+    }
 }
 
 internal sealed record RecordLink(string Owner, string Id, string Title, string Record, string Status,
@@ -18,7 +25,13 @@ internal sealed record RecordLink(string Owner, string Id, string Title, string 
 
 internal sealed record Guide(OwnerInfo Owner, string Index, string? ParentRoot);
 internal sealed record Constraint(RecordLink Declaration, string RuleOwner, string HarnessOwner, string RequirementId);
-internal sealed record Obligation(Route Declaration, string[] Bases, string ImplementationOwner, string? TestOwner, string[]? Reasons = null);
+internal sealed record Obligation(Route Declaration, string[] Bases, string ImplementationOwner, string? TestOwner,
+    string[]? References = null, string[]? Reasons = null)
+{
+    public IEnumerable<string> Files() => Declaration.Paths()
+        .Concat(Bases.Where(b => !b.StartsWith("https://", StringComparison.Ordinal)).Select(b => b.Split('#')[0]))
+        .Concat(References ?? []);
+}
 internal sealed record TraceObservations(ScopeInfo[] Scopes, IReadOnlyDictionary<string, string> Files);
 internal sealed record TraceInfo(Guide[] Guides, Constraint[] Decisions, Obligation[] Requirements,
     TraceObservations? Observations = null);
@@ -75,9 +88,16 @@ internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> fi
                 {
                     throw new JsonException($"Missing or inconsistent sources for {doc.Owner} {route.Id}.");
                 }
-                yield return new(route, sources, ownerAt(route.Implementation), testOwner);
+                if (!doc.References.TryGetValue(route.Id, out var related) || related == null
+                    || related.Any(p => Blank(p) || !files.Contains(new(p))))
+                {
+                    throw new JsonException($"Invalid refinement references for {doc.Owner} {route.Id}.");
+                }
+                yield return new(route, sources, ownerAt(route.Implementation), testOwner,
+                    related.Length == 0 ? null : related);
             }
-            if (doc.Bases.Count != ids.Count || !ids.SetEquals(doc.Requirements.Keys) || !ids.SetEquals(doc.Criteria.Keys)
+            if (doc.Bases.Count != ids.Count || doc.References.Count != ids.Count
+                || !ids.SetEquals(doc.Requirements.Keys) || !ids.SetEquals(doc.Criteria.Keys)
                 || !kinds.SetEquals(Kinds(scope)))
             {
                 throw new JsonException($"Incomplete or inconsistent declarations under {doc.Owner}.");
@@ -200,7 +220,7 @@ internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> fi
             var reasons = new List<string>();
             if (r.Owner == focus.Owner.Root) reasons.Add("local");
             if (targets.Contains((r.Owner, r.Id))) reasons.Add("harness");
-            if (r.References(focus.Path, item.Bases)) reasons.Add("reference");
+            if (item.Files().Contains(focus.Path)) reasons.Add("reference");
             if (reasons.Count != 0)
             {
                 selected.Add(item with { Reasons = reasons.ToArray() });

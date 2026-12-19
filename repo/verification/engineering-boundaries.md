@@ -30,11 +30,11 @@ These are transition obligations, not a template for the public CLI.
 | Today | What to keep or move |
 | --- | --- |
 | `check-acceptance`, `adr-index` | Quick structural checks use [declared paths](../scripts/acceptance.py), not verified membership. The [trace workflow](../../scopes/eng/docs/04-contracts/trace.md) uses their structural readers, not their declared owner approximation. Change a current link to an inactive decision and compare the results. |
-| `review-scope` | Surface both sides of moves and changes to decision logic. Never use this path list to select fewer tests. |
+| `review-scope` | Surface both sides of moves and changes to decision logic. Never use this path list to select fewer tests. Compare ordinary shared code, a deletion and an explicit secondary reference with [impact](../../scopes/eng/docs/04-contracts/planning.md). |
 | `script-policy`, `commit-title`, `protect-inputs` | Keep fast host feedback and the [pre-action boundary](../docs/04-contracts/original-inputs.md#agent-action) even when the reader cannot build. Preserve existing event and exit contracts. |
 | [Local eng task](../docs/04-contracts/bootstrap.md) | A leading `--` forwards the whole request to the selected executable. [Test](../tests/test_bootstrap.py) unknown arguments, stale installations and failures. Do not interpret an eng command in Python. |
 | `test-python`, `test-dotnet`, `test-node` | Keep native collection, builds, package/consumer checks and isolated environments. Separate discovery and execution from coverage judgments. |
-| `ci` | [Verdict](../scripts/ci.py) still joins identities, process exits, failures and gaps. [Node](../scripts/node.py) still mutates that verdict. Replace this coupling with observations, not a new launcher wrapping the old verdict. |
+| `ci` | [Verdict](../scripts/ci.py) still joins identities, process exits, failures and gaps. [Reconcile](../scripts/selection.py) the full plan with restored targets and native selections before trusting outcomes. [Node](../scripts/node.py) still mutates that verdict. Replace this coupling with observations, not a new launcher wrapping the old verdict. |
 
 Trace [hk](../../hk.pkl), the [agent task](../../mise.toml) and the
 [workflow](../../.github/workflows/ci.yml) through their actual callees.

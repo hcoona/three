@@ -6,14 +6,15 @@ import subprocess
 import sys
 import tomllib
 from collections import Counter, defaultdict
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
 from . import acceptance, adr_index, bootstrap, native_locations, node
+from .selection import Expansion, admit, reconcile
 from .trace_report import trace_evidence
 
 
@@ -32,6 +33,8 @@ class Verdict:
     decisions: list[dict[str, str]] | None = None
     bases: dict[str, list[str]] = field(default_factory=dict)
     trace: dict | None = None
+    plan: dict | None = None
+    expansion: Expansion = field(default_factory=Expansion)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
@@ -63,13 +66,21 @@ class Verdict:
         if code < 0:
             self.gaps.add(name)
 
+    def select(self, name: str, items: list[str]) -> None:
+        """A suite can only be bound once, before dispatch."""
+        if name in self.selections or name in self.exits or name in self.outcomes:
+            raise ValueError(f"Repeated or late selection for {name}.")
+        self.selections[name] = items.copy()
+
     def coverage(
         self, name: str, expected: list[str], observations: Iterable[tuple[str, str]]
     ) -> None:
         """CIProtocol.Summary for reports generated inside this attempt."""
-        self.selections[name] = expected
-        wanted = set(expected)
-        if not wanted or len(wanted) != len(expected) or "" in wanted:
+        original = self.selections.setdefault(name, expected.copy())
+        if Counter(original) != Counter(expected):
+            self.gaps.add(f"{name} selection")
+        wanted = set(original)
+        if not wanted or len(wanted) != len(original) or "" in wanted:
             self.gaps.add(f"{name} selection")
         outcomes: dict[str, set[str]] = defaultdict(set)
         for item, status in observations:
@@ -224,6 +235,12 @@ class Verdict:
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
         }
+        if self.plan is not None:
+            result.update(self.plan)
+        result["expansion"] = {
+            **asdict(self.expansion),
+            "nodeVersions": self.node_versions,
+        }
         if self.native_locations:
             result["nativeLocations"] = self.native_locations
         if self.bases:
@@ -258,7 +275,11 @@ def git(root: Path, *args: str) -> bytes:
 
 
 def review_scope(
-    root: Path, base: str, candidate: str | None = None
+    root: Path,
+    base: str,
+    candidate: str | None = None,
+    *,
+    inventory: dict[str, str] | None = None,
 ) -> dict[str, list[str]]:
     """Show both sides of moves. These are review prompts, not test filters."""
     old = (
@@ -280,6 +301,8 @@ def review_scope(
         ):
             if raw:
                 changes[os.fsdecode(raw)] = "A"
+    if inventory is not None:
+        inventory.update(changes)
     review: dict[str, list[str]] = {"deleted": [], "criteria": [], "automation": []}
     for name, status in sorted(changes.items()):
         file = Path(name)
@@ -536,9 +559,71 @@ def verify_trace(
     verdict.routes = [qualified[r["owner"], r["id"]] for r in verdict.routes]
 
 
-def check_python(
-    root: Path, work: Path, verdict: Verdict, *, require_trace: bool = False
+def discovery_inputs(root: Path) -> dict:
+    """Capture the full Git selection independently of the plan reply."""
+
+    def names(pattern: str) -> list[str]:
+        return sorted(p.relative_to(root).as_posix() for p in sources(root, pattern))
+
+    return {
+        "dotnetProjects": names(":(glob,icase)**/tests/**/*.csproj"),
+        "dotnetSources": names(":(glob,icase)**/tests/**/*.cs"),
+        "configurations": names(":(glob)**/verification/*.cfg"),
+        "pytestManifests": names(":(glob)**/tests/pyproject.toml"),
+        "pytestModules": sorted(
+            set(names(":(glob)**/tests/**/test_*.py"))
+            | set(names(":(glob)**/tests/**/*_test.py"))
+        ),
+        "nodeWorkspace": (root / "pnpm-workspace.yaml").is_file(),
+        "nodeTests": sorted(
+            p.relative_to(root).as_posix() for p in node.test_files(root)
+        ),
+    }
+
+
+def verify_plan(
+    root: Path,
+    work: Path,
+    selected: str | None,
+    verdict: Verdict,
+    request: dict[str, str],
+    paths: dict[str, str],
 ) -> None:
+    if selected is None:
+        raise ValueError("No job tool for planning.")
+    inputs = discovery_inputs(root)
+    entry = work / ENG_ENTRY
+    observed = build_info(entry)
+    verdict.inputs["eng build plan"] = eng_payload(observed)
+    print(observed, flush=True)
+    if observed != selected:
+        raise ValueError("Selected CLI changed before planning.")
+    result = subprocess.run(
+        [
+            "dotnet",
+            entry,
+            "plan",
+            "--base",
+            request["base"],
+            "--head",
+            request["head"],
+            "--candidate",
+            request["candidate"],
+            "--attempt",
+            request["attempt"],
+        ],
+        cwd=root,
+        env=worker_environment(),
+        stdout=subprocess.PIPE,
+    )
+    verdict.exit("plan", result.returncode)
+    if result.returncode:
+        print(result.stdout.decode("utf-8", errors="replace"), flush=True)
+        raise ValueError("Plan process failed.")
+    verdict.plan = admit(result.stdout, request, verdict.trace, paths, inputs)
+
+
+def prepare_eng(root: Path, work: Path, verdict: Verdict) -> str | None:
     selected = None
     with verdict.checking("eng build"):
         entry = build_eng(root, work, verdict)
@@ -549,10 +634,16 @@ def check_python(
             stream.write(record)
         selected = record
 
-    if require_trace:
-        with verdict.checking("trace"):
-            verify_trace(root, work, selected, verdict)
+    return selected
 
+
+def check_python(root: Path, work: Path, verdict: Verdict) -> None:
+    python_workers(root, work, verdict, prepare_eng(root, work, verdict))
+
+
+def python_workers(
+    root: Path, work: Path, verdict: Verdict, selected: str | None
+) -> None:
     # A failed build must not suppress tests that don't need the CLI.
     with verdict.checking("pytest selection"):
         pytest_suites(root, work, verdict)
@@ -569,6 +660,12 @@ def check_python(
 def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
     configs = sources(root, ":(glob)**/verification/*.cfg")
     plan = pytest_plan(root)
+    verdict.expansion.python = {
+        "" if project == root else project.relative_to(root).as_posix(): sorted(
+            p.relative_to(root).as_posix() for p in modules
+        )
+        for project, modules in plan.items()
+    }
     for index, (project, modules) in enumerate(plan.items()):
         label = "" if project == root else project.relative_to(root).as_posix()
         selection = f"pytest selection {label}".rstrip()
@@ -669,7 +766,7 @@ def pytest_project(
                 for node in expected
                 for phase in ("setup", "call", "teardown")
             ]
-            verdict.selections[name] = phases
+            verdict.select(name, phases)
             if not label:
                 env["CI_ENG_LOG"] = str(work.parent / f"eng-{name}.log")
             if name == "models" or label:
@@ -745,6 +842,7 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
             ]
             # The outer build may have none of the test properties.
             frameworks = restore_frameworks(root, build, directory)
+            verdict.expansion.frameworks[project] = frameworks.copy()
             for number, framework in enumerate(frameworks):
                 target = f"{name} [{framework}]"
                 with verdict.checking(target):
@@ -752,6 +850,9 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
                     output.mkdir()
                     inputs: set[Path] = set()
                     suite = native_build(root, build, output, framework, inputs)
+                    verdict.expansion.builds[target] = (
+                        "helper" if suite is None else "tests"
+                    )
                     compiled.update(inputs)
                     if suite is not None:
                         verdict.inputs[target] = sorted(
@@ -854,12 +955,16 @@ def native_suite(
         and route["test"] in verdict.inputs.get(name, [])
         for route in verdict.routes
     )
+
+    def select(cases: list[str]) -> None:
+        verdict.select(name, cases)
+
     discovery = None
     if xunit:
-        expected, code = vstest(root, work, assembly, locate=locate)
+        expected, code = vstest(root, work, assembly, locate=locate, select=select)
         key = "testName"
     else:
-        discovery, code = mtp(root, work, assembly)
+        discovery, code = mtp(root, work, assembly, select=select)
         expected = [case["uid"] for case in discovery.cases]
         verdict.display_names[name] = {
             case["uid"]: case["displayName"]
@@ -868,7 +973,8 @@ def native_suite(
         }
         key = "testId"
     verdict.exit(name, code)
-    verdict.selections[name] = expected
+    if name not in verdict.selections:
+        verdict.gaps.add(name + " selection")
     results = ElementTree.parse(work / "tests.trx").iterfind(
         "./{*}Results/{*}UnitTestResult"
     )
@@ -923,7 +1029,12 @@ def vstest_cases(methods: list[str], listing: str) -> list[str]:
 
 
 def vstest(
-    root: Path, work: Path, assembly: Path, *, locate: bool = False
+    root: Path,
+    work: Path,
+    assembly: Path,
+    *,
+    locate: bool = False,
+    select: Callable[[list[str]], None],
 ) -> tuple[list[str], int]:
     command = ["dotnet", "vstest", assembly]
     selection = work / "names.txt"
@@ -945,6 +1056,7 @@ def vstest(
         encoding="utf-8",
     )
     expected = vstest_cases(methods, listing)
+    select(expected)
     for case in expected:
         print("Native test", case)
     tests = subprocess.run(
@@ -955,12 +1067,13 @@ def vstest(
 
 
 def mtp(
-    root: Path, work: Path, assembly: Path
+    root: Path, work: Path, assembly: Path, *, select: Callable[[list[str]], None]
 ) -> tuple[native_locations.MtpDiscovery, int]:
     command = ["dotnet", assembly]
     discovery = native_locations.discover_mtp(
         subprocess.check_output([*command, "--list-tests", "json"], cwd=root)
     )
+    select([case["uid"] for case in discovery.cases])
     for case in discovery.cases:
         print("Native test", case["uid"], case.get("displayName", ""))
     tests = subprocess.run(
@@ -1027,6 +1140,7 @@ def check(
         raise ValueError("Use a fresh report path outside the checkout.")
     check_checkout(root, candidate)
     verdict = Verdict()
+    request = {"base": base, "head": head, "candidate": candidate, "attempt": attempt}
     with TemporaryDirectory() as directory:
         work = Path(directory)
         with verdict.checking("tools"):
@@ -1053,10 +1167,6 @@ def check(
                     line.partition(" [")[0] for line in output.splitlines()
                 )
             print(json.dumps(verdict.tools), flush=True)
-        with verdict.checking("files"):
-            verdict.exit(
-                "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
-            )
         with verdict.checking("requirements"):
             observe_declarations(root, verdict)
         with verdict.checking("message scope"):
@@ -1064,23 +1174,35 @@ def check(
             if not full:
                 print("Full history is required for message coverage.", flush=True)
                 verdict.gaps.add("message scope")
-            messages(root, work / "message", commits, verdict)
+            verdict.expansion.commits = commits.copy()
+        paths = {}
         with verdict.checking("review scope"):
-            changes = review_scope(root, base, candidate)
+            changes = review_scope(root, base, candidate, inventory=paths)
             verdict.inputs.update(changes)
             print("Inputs for independent review:", json.dumps(changes), flush=True)
-        check_python(root, work, verdict, require_trace=True)
+        selected = prepare_eng(root, work, verdict)
+        with verdict.checking("trace"):
+            verify_trace(root, work, selected, verdict)
+        with verdict.checking("plan"):
+            verify_plan(root, work, selected, verdict, request, paths)
+        with verdict.checking("files"):
+            verdict.exit(
+                "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
+            )
+        with verdict.checking("messages"):
+            messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
+        python_workers(root, work, verdict, selected)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):
             if node.required(root):
                 node_suites(root, work / "node", verdict)
+        with verdict.checking("plan coverage"):
+            reconcile(verdict)
         with verdict.checking("requirement evidence"):
             verdict.bind()
         with verdict.checking("final checkout"):
             check_checkout(root, candidate)
-    result = verdict.save(
-        report, {"base": base, "head": head, "candidate": candidate, "attempt": attempt}
-    )
+    result = verdict.save(report, request)
     print(f"Evidence: {result}")
     return verdict.finish()

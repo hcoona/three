@@ -121,6 +121,11 @@ complete success. They share the process boundary above, not the local
 lookup's partial-result rule. The [trace diagnostics](trace.md#publication)
 are in addition to those below.
 
+[Impact and planning](planning.md) reuse that boundary. A successful
+`impact` returns `impact`; a successful `plan` adds `plan` and full
+`trace`. Only the clean snapshot operation returns `snapshot`. See
+[request diagnostics](planning.md#requests).
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

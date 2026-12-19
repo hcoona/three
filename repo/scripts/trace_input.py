@@ -87,7 +87,13 @@ def observe(root: Path) -> None:
             )
         )
         documents.append(
-            {"owner": owner.as_posix(), **headings, "routes": routes, "bases": sources}
+            {
+                "owner": owner.as_posix(),
+                **headings,
+                "routes": routes,
+                "bases": sources,
+                "references": {r["id"]: acceptance.refinement_files(r) for r in routes},
+            }
         )
     try:
         records = adr_index.declarations(root, owners, files, observe=True)

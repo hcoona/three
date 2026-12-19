@@ -64,6 +64,9 @@ bracketed labels, destinations without parentheses or whitespace and
 an optional double-quoted title. Do not use additional square brackets
 for prose or reference-style links. The first locator remains
 the representative basis; the qualified trace includes them all.
+Use the same inline link form for additional local files in the
+explanation on a `Refines` line. They supply reverse references, not
+replacement implementations or proof of a dependency.
 
 For each ID use the same heading in `docs/06-acceptance/` and one route
 in `docs/README.md`. Index every declared delivery kind. Use `group` for a

@@ -14,6 +14,7 @@ public class TraceTests
             "requirements": {"R-1":"repo/docs/03-requirements/a.md"},
             "criteria": {"R-1":"repo/docs/06-acceptance/a.md"},
             "bases": {"repo/docs/03-requirements/a.md#r-1":["repo/docs/README.md"]},
+            "references": {"R-1":[]},
             "routes": [{
               "owner": ".", "id": "R-1", "kind": "repository",
               "requirement": "repo/docs/03-requirements/a.md#r-1",

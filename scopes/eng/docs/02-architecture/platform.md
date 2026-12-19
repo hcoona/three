@@ -14,8 +14,8 @@ design work; a design row is not a command to run.
 | Agent before an edit: who owns this path and what guidance applies? | Local identity, test location and instruction order. A local answer does not verify unrelated files. | [context](../03-requirements/first-version.md#eng-001) |
 | Reviewer: is the entire catalog valid? | Checkout-wide diagnostics. The optional [verified view](../04-contracts/scopes.md) gives consumers eligible suites without guessing from paths. | [verify catalog](../03-requirements/first-version.md#eng-002), ENG-005/006 and [verify layout](../04-contracts/layout.md) |
 | Developer: which decisions and obligations should I inspect? | Enclosing guides and accepted constraints, direct and reverse links with evidence owners. | [trace and verify trace](../04-contracts/trace.md), ENG-008 |
-| Agent planning a change: what else could be affected? | Resolve owner, ancestors, decisions, participant links, old and new locations, reasons and unknowns. Missing inventory is not an empty change set. | Design; today's review-scope lists hints, not impact. |
-| Developer: what checks will run and why? | A plan names the subject, obligations, native discovery and manual work. A quick run makes no full claim. | Design; no supported affected-only verdict. |
+| Agent planning a change: what else could be affected? | Resolve owner, ancestors, decisions, participant links, old and new locations, reasons and unknowns. Missing inventory is not an empty change set. | [impact](../04-contracts/planning.md), ENG-009; review-scope remains a hint. |
+| Developer: what checks will run and why? | A plan names the subject, obligations, native discovery and manual work. A quick run makes no full claim. | [plan](../04-contracts/planning.md), full discovery; no affected-only verdict. |
 | Developer or CI: did the selected checks actually complete? | A verdict joins the plan to observations. A failed check and incomplete coverage can coexist. | Design; the current CI entry point is Python. |
 | Maintainer investigating a regression: what evidence is still valid? | Reopen the exact attempt and its immutable inputs, identify invalidated evidence, preserve the distinguishing failure and rerun. | Design; current reports are [offline records](../../../../repo/docs/05-design/ci.md#case-evidence). |
 
@@ -50,8 +50,10 @@ logic to a shell, a workflow environment or a test framework.
   obligations and publish the result once. A host uploads evidence; it
   cannot fill a missing result with its own successful exit.
 
-The first three boundaries exist today. The others describe where capabilities
-must end up, not new packages or projects. Use existing Git, Pkl and native
+The first four boundaries exist today through discovery requests.
+[Native expansion](../../../../repo/docs/05-design/planning.md), execution
+and final assessment remain with the existing job. These responsibilities
+are not new packages or projects. Use existing Git, Pkl and native
 interfaces. Split a component only for an independent consumer contract.
 
 ## Request lifecycle

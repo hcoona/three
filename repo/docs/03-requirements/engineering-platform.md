@@ -54,3 +54,19 @@ stale payload, incomplete answer or failed process must prevent a pass.
 Keep independent results and the original declarations when qualification
 fails. Do not fill the gap from a precheck, rebuild or installation.
 See the [cutover cases](../06-acceptance/engineering-platform.md#platform-003).
+
+## PLATFORM-004
+
+A developer or CI reviewer must be able to distinguish potential
+[impact](../../../scopes/eng/docs/03-requirements/planning.md#eng-009),
+the complete [required work](ci.md#ci-001), actual native selections
+and reported results. This refines [ADR-0014](../02-architecture/adr/0014-engineering-authority.md#decision);
+the CLI spelling and handoff are engineering choices.
+
+Bind the full plan to the exact request and selected job tool before
+using results. A missing or rejected plan cannot pass. Retain independent
+checks and failures. Where native discovery supplies more detail, record
+the selection before dispatch and account for every selected item.
+Dropping a runtime, framework, helper build or isolated suite is still
+a gap when the same files or names passed elsewhere. A retry cannot
+repair the earlier attempt. See [acceptance cases](../06-acceptance/engineering-platform.md#platform-004).

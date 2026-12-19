@@ -156,7 +156,7 @@ verdict. Follow the linked outcomes and process exits; selection alone is
 not success. Scope, attribution, model fit and refinement still need review.
 
 The [job handoff](../../../scopes/eng/verification/README.md#one-job-build)
-is the same in `test-python` and `ci`. `check_python` prepares one locked
+is the same in `test-python` and `ci`. `prepare_eng` prepares one locked
 [direct build](../../scripts/bootstrap.py) in fresh private storage before
 either worker starts. It shares the local task's builder, not its cache. Strip
 pytest report destinations from its environment. Build without evaluating
@@ -187,15 +187,26 @@ process exit in `exits.trace`, accepted declarations in
 `requirements` with observed bindings when available even on trace
 failure; then they are unqualified declarations, not proof of a valid
 graph. Continue independent suites. The narrower `test-python` driver
-does not issue the full-attempt trace request.
+does not issue the full-attempt trace or plan request.
+
+In a full attempt [verify_plan](../../scripts/ci.py) binds the
+[discovery plan](planning.md) to that request before dispatch.
+Read `impact` for review hints and `plan` alongside the qualified
+`trace` for the full obligations. A rejected response leaves a gap,
+not a partial plan. See `exits.plan` for an observed process exit.
+`expansion` holds incoming commits, pytest environments and module
+inputs, restored frameworks, inner build roles, Node versions, members
+and declared commands. Check those against `selected`, `outcomes`
+and `exits`, not only totals. These records are local to the attempt;
+no prior snapshot is needed to request all current checks.
 
 The [session fixture](../../tests/worktrees.py) in each shared worker
 matches its observation against that selection before returning the path.
 A missing or changed build blocks use, not unrelated tests. The driver
 also compares both records with its original in-memory selection. In
 `inputs`, compare `eng build`, `eng build repository` and `eng build models`.
-All three need the same file digests, as does `eng build trace` in a full
-attempt. Check each launch path in the log.
+All three need the same file digests, as do `eng build trace` and
+`eng build plan` in a full attempt. Check each launch path in the log.
 A missing assembly digest leaves a gap. The two observations need not
 arrive together. They are not an automatic match for another checkout
 or a new attempt.

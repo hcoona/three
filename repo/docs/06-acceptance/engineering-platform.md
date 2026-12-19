@@ -90,3 +90,21 @@ TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verificat
    the path in another suite. Refuse the inconsistent evidence. On an
    actual ineligible witness, keep both original declaration inventories
    even when the fast hook also rejects it.
+
+## PLATFORM-004
+
+Refines [PLATFORM-004](../03-requirements/engineering-platform.md#platform-004) via [reconcile](../../scripts/selection.py): compare the original requests with completed checks within one attempt, never reducing them to the observed subset.
+TLA+: [Close](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verification/PlanOracle.cfg)
+
+1. Compare the [modeled handoff](../../verification/PlanOracle.tla) to
+   the report consumer. A different candidate with the same tree, stale
+   attempt, changed tool, shortened answer or process failure cannot
+   yield a usable plan. Preserve the independently admitted trace.
+2. Drop one restored .NET target with its sources still compiled by
+   another target. Drop a helper. Omit a Python environment, Node runtime,
+   member command, selected case or exit independently. Do not accept
+   passing neighbors. Keep cases and failures that did arrive.
+3. Compare an empty change and an unavailable prior owner inventory with
+   the full [baseline](ci.md#ci-001). Retain separate process and case
+   results, every declaration, manual review and unfiltered discovery.
+   A clean plan is not an execution or permission to merge.

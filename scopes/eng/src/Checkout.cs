@@ -15,10 +15,10 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
     public string Root => root;
     private Deployments Lock => deployments ??= Deployments.Load(paths);
 
-    public static async Task<Checkout> OpenAsync(string cwd, RunProcess run, IFiles files)
+    public static async Task<Checkout> OpenAsync(string cwd, RunProcess run, IFiles files, bool rejectWarnings = false)
     {
         var git = await run(cwd, "git", "rev-parse", "--show-toplevel");
-        if (git.ExitCode != 0)
+        if (git.ExitCode != 0 || (rejectWarnings && git.Error.Length != 0))
         {
             throw new InvalidDataException($"Cannot identify the Git worktree. {git.Error}");
         }

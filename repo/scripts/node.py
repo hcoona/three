@@ -216,7 +216,11 @@ def verify(
     projects = subprocess.check_output(
         ["pnpm", "-r", "list", "--depth", "-1", "--json"], cwd=root, env=env
     )
-    for index, owner in enumerate(members(root, decode(projects, "pnpm list"))):
+    selected = members(root, decode(projects, "pnpm list"))
+    verdict.expansion.members[version] = [
+        member.relative_to(root).as_posix() for member in selected
+    ]
+    for index, owner in enumerate(selected):
         name = f"node {version} {owner.relative_to(root).as_posix()}"
         with verdict.checking(name):
             manifest = read_json(owner / "package.json")
@@ -227,9 +231,13 @@ def verify(
             tests = {file for file in missing if file.is_relative_to(owner / "tests")}
             if tests and "typecheck" not in scripts:
                 verdict.gaps.add(f"{name} typecheck")
-            for step in ("lint", "typecheck", "test", "build", "test:delivery"):
-                if step not in scripts:
-                    continue
+            steps = [
+                s
+                for s in ("lint", "typecheck", "test", "build", "test:delivery")
+                if s in scripts
+            ]
+            verdict.expansion.commands[name] = steps.copy()
+            for step in steps:
                 label = f"{name} {step}"
                 with verdict.checking(label):
                     if step == "test":
@@ -276,7 +284,7 @@ def vitest(
         check=True,
     )
     listing = read_json(selection)
-    verdict.selections[label] = selected_cases(owner, listing)[1]
+    verdict.select(label, selected_cases(owner, listing)[1])
     result = subprocess.run(
         ["pnpm", "run", "test", "--reporter=json", f"--outputFile={report}"],
         cwd=owner,

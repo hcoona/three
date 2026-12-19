@@ -4,6 +4,7 @@
 | --- | --- |
 | Run eng without an installation | [Checkout task](04-contracts/bootstrap.md) and [troubleshooting](07-operations/bootstrap.md) |
 | Add an engineering capability or change a runner | [Who decides what](02-architecture/engineering-platform.md#where-to-add-behavior), [CLI design](../../scopes/eng/docs/02-architecture/platform.md) and [audit cases](../verification/engineering-boundaries.md) |
+| Explain a change and plan full verification | [Impact and planning](../../scopes/eng/docs/04-contracts/planning.md) and [native expansion](05-design/planning.md) |
 | Find decisions and promises for a file or check the full chain | [Trace queries](../../scopes/eng/docs/04-contracts/trace.md) and [what CI actually verified](05-design/ci.md#case-evidence) |
 | Apply an architectural decision | [Active rules and checks](02-architecture/adr/README.md#index) and [how to carry a constraint forward](01-governance/document-governance.md#constraints-for-accepted-decisions) |
 | Add or move a .NET project or change a build default | [MSBuild imports and override boundaries](02-architecture/repository-layout.md#msbuild-imports) |
@@ -48,4 +49,5 @@
 - repository: [PLATFORM-001](06-acceptance/engineering-platform.md#platform-001) — [test_script_command_boundary](../tests/test_scripts.py)
 - repository: [PLATFORM-002](06-acceptance/engineering-platform.md#platform-002) — [test_checkout_bootstrap](../tests/test_bootstrap.py)
 - repository: [PLATFORM-003](06-acceptance/engineering-platform.md#platform-003) — [test_trace_evidence](../tests/test_trace_evidence.py)
+- repository: [PLATFORM-004](06-acceptance/engineering-platform.md#platform-004) — [test_plan_oracle](../tests/test_selection.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

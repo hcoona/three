@@ -230,6 +230,10 @@ def trace_evidence(
         fields = {"declaration", "implementationOwner", "bases"}
         if not row.get("bases") or row["bases"] != bases.get(actual["requirement"]):
             raise ValueError(f"Different basis for {actual['requirement']}.")
+        if related := acceptance.refinement_files(actual):
+            fields.add("references")
+            if row.get("references") != related:
+                raise ValueError(f"Different refinement links for {actual['id']}.")
         if "test" in actual:
             fields.add("testOwner")
             path = actual["test"]

@@ -33,6 +33,7 @@ establish a failure and leave the tests it prevented uncovered.
 | --- | --- |
 | Files | The candidate checkout, [shared checks](../01-governance/repository-checks.md#before-a-commit) applicable to its files and the result of `hk check --all`. |
 | [Qualified trace](../../../scopes/eng/docs/04-contracts/trace.md) | The declared obligations and active ADR links, the job selection at use, all verified links and the process exit. Preserve manual and review obligations as such. |
+| [Plan](../../../scopes/eng/docs/04-contracts/planning.md) | Match the exact request, selected executable, admitted trace, change paths and full discovery inputs. Keep the [actual native expansions](../05-design/planning.md) with the report. |
 | Message | The source commit ID, its complete message and the candidate's [`commit-msg` result](../01-governance/repository-checks.md#commit-messages). A hook exemption requires the hook to have evaluated that message. |
 | Repository tests and models | The full pytest selection for each suite and its completed cases, qualified by project and interpreter environment. Include parameter identities, especially the [TLC configurations](../../tests/test_ownership.py). |
 | Native tests | [Locked .NET builds](../../tests/README.md#native-net-suites) and any [pnpm workspace](../../tests/README.md#nodejs-workspaces), including each project, its selected cases, outcomes and process exits. |

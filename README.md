@@ -141,7 +141,19 @@ mise run --quiet --raw eng -- trace repo/tests/test_apm.py
 mise run --quiet --raw eng -- verify trace
 ```
 
-Both trace operations run the checkout's Python declaration reader and
+To review changes from a commit in a trusted checkout:
+
+```sh
+mise run --quiet --raw eng -- impact --base HEAD
+mise run --quiet --raw eng -- plan --base HEAD
+```
+
+[Impact](scopes/eng/docs/04-contracts/planning.md) explains potential
+relationships, not proof of consumption. The plan requests **full**
+verification even on an empty change. It does not run tests. Without
+a compatible base snapshot old ownership remains unknown.
+
+Trace and planning operations run the checkout's Python declaration reader and
 require a valid workspace. Use `context` for local repair.
 See [building and installation](scopes/eng/docs/04-contracts/execution.md)
 and [tests](scopes/eng/tests/README.md).

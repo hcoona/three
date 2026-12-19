@@ -120,8 +120,9 @@ def test_unavailable_location_preserves_native_failures(
     )
     verdict.inputs[name] = [source]
 
-    def run(root, work, app, *, locate):
+    def run(root, work, app, *, locate, select):
         assert locate and app == assembly
+        select(["Prices.Read"])
         (work / "tests.trx").write_text(
             '<TestRun><Results><UnitTestResult testName="Prices.Read" outcome="Failed"/></Results></TestRun>'
         )
@@ -185,6 +186,7 @@ def test_mtp_original_discovery(
 
     def run(command, *, cwd):
         assert command[:2] == ["dotnet", assembly] and cwd == tmp_path
+        assert verdict.selections[name] == ["selected"] and name not in verdict.exits
         (tmp_path / "tests.trx").write_text(
             '<TestRun><Results><UnitTestResult testId="selected" outcome="Failed"/></Results></TestRun>'
         )
@@ -236,4 +238,9 @@ def test_mtp_ambiguous_selection(
         lambda *args, **kwargs: pytest.fail("ran ambiguous selection"),
     )
     with pytest.raises(ValueError):
-        ci.mtp(tmp_path, tmp_path, tmp_path / "Prices.dll")
+        ci.mtp(
+            tmp_path,
+            tmp_path,
+            tmp_path / "Prices.dll",
+            select=lambda _: pytest.fail("invalid selection"),
+        )

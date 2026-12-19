@@ -61,6 +61,21 @@ against separately inventoried declarations before binding execution
 evidence. Neither an older two-step invocation nor the fast hook is an
 alternate way to pass. Do not add a CLI build dependency to the hook.
 
+## Planning boundary
+
+[Impact and plan](../../../scopes/eng/docs/04-contracts/planning.md)
+make [PLATFORM-004](../03-requirements/engineering-platform.md#platform-004)
+concrete. File review hints omit ordinary source edits. Looking up one
+path cannot expose both sides of a move, membership consumers of a shared
+file, or a target a worker never dispatched. Reuse verified trace and
+native discovery instead of treating either as a selection filter.
+
+An optional clean-base observation supports [revision comparison](../03-requirements/groups.md#comparing-revisions)
+without applying today's reader to yesterday's catalog. The [attempt](../05-design/planning.md)
+does not require older revisions to speak today's protocol. It keeps
+the earlier path review, complete current plan and all native witnesses.
+No dependency closure or affected-only mode is approved.
+
 ## Cutover
 
 Replace an observable capability, not a source file. Keep only one

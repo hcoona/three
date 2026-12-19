@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import posixpath
 import re
 import subprocess
 from collections.abc import Iterator
@@ -282,6 +283,16 @@ def enabled(config: Path, prop: str) -> bool:
     return False
 
 
+def refinement_files(route: dict[str, str]) -> list[str]:
+    """Paths already checked by mapping, also for independent report comparison."""
+    base = posixpath.dirname(route["acceptance"])
+    return [
+        posixpath.normpath(posixpath.join(base, link.partition("#")[0]))
+        for link in BASIS.findall(route.get("refinement", ""))
+        if not link.startswith(("https://", "http://", "#"))
+    ]
+
+
 def mapping(
     root: Path,
     files: set[Path],
@@ -317,6 +328,17 @@ def mapping(
         "symbol": symbol,
         "refinement": meaning,
     }
+    for url in BASIS.findall(meaning):
+        if url.startswith(("https://", "http://", "#")):
+            continue
+        reference, _, anchor = url.partition("#")
+        related = local(root, record.parent, reference)
+        if not present(root, files, related) or (
+            anchor
+            and related.suffix == ".md"
+            and not has_heading(root / related, anchor)
+        ):
+            raise ValueError(f"unresolved refinement link {url}")
     methods = [line for line in body if line.startswith(("Predicate:", "TLA+:"))]
     if len(methods) != 1:
         raise ValueError("expected one TLA+ mapping or a justified Predicate")

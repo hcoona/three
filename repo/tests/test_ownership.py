@@ -105,6 +105,7 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
         ("eng", "CheckDiscovery", "AllProjectsAsPrimary", "OnlyPrimaryProjects"),
         ("eng", "CheckJobTool", "CheckJobTool", 78),
         ("eng", "CheckJobTool", "TraceConsumers", 378),
+        ("eng", "CheckJobTool", "PlanConsumers", 1878),
         ("eng", "CheckJobTool", "RebuildForWorker", "OneBuild"),
         ("eng", "CheckJobTool", "TrustJobPath", "ExactHandoff"),
         ("eng", "CheckJobTool", "ForgetBuildExit", "ExactExit"),
@@ -283,6 +284,15 @@ def test_model_inventory() -> None:
             "SkipRegistered",
             "LiteralSlotOnly",
         )
+    )
+    # ENG-009 and PLATFORM-004 replay CLI and attempt observations.
+    selected.extend(
+        ("eng", name)
+        for name in ("ImpactOracle", "SkipRelations", "TrustPrior", "OnlyAffected")
+    )
+    selected.extend(
+        (".", name)
+        for name in ("PlanOracle", "StartBeforeSeal", "CountDispatch", "UseStalePlan")
     )
     # Both trace oracles replay fresh observations through their consumers.
     selected.extend(

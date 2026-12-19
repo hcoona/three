@@ -340,6 +340,21 @@ The cases assume path, role and guidance observations. They check
 outcomes before serialization. Test JSON, diagnostic details, stream
 separation and actual exit codes with the [CLI cases](../docs/06-acceptance/first-version.md#command-results).
 
+## Impact and planning
+
+[ImpactOracle](ImpactOracle.tla) checks [ENG-009](../docs/06-acceptance/planning.md#eng-009)
+over seven owners, eleven edits and three prior-observation states.
+[Compare](../tests/test_impact.py) all 33 answers. The [model](../specs/ChangeImpact.tla)
+reuses trace references, enclosure and [ID comparison](../../../repo/specs/CatalogReview.tla).
+[Omitting relations](SkipRelations.cfg), [trusting a failed prior](TrustPrior.cfg)
+and [selecting only affected roots](OnlyAffected.cfg) violate `ExactPlan`.
+[PlanConsumers](PlanConsumers.cfg) adds the plan to the one-build handoff
+(1,878 states) without replacing the smaller cases. The model assumes
+observed paths, roles and declarations. Exercise malformed Git input,
+actual revision differences, installations and the
+[attempt protocol](../../../repo/verification/README.md#verification-planning)
+outside that assumption.
+
 ## Trace qualification
 
 [TraceOracle](TraceOracle.tla) exercises [ENG-008](../docs/06-acceptance/trace.md#eng-008)

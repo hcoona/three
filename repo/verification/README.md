@@ -86,6 +86,21 @@ request at use. It cannot establish those conditions for a host,
 identify missing Git history or prove a test ran. Exercise the
 [acceptance cases](../docs/06-acceptance/ci.md) when integrating CI.
 
+## Verification planning
+
+[PlanHandoff](../specs/PlanHandoff.tla) seals expectations before
+dispatch, independently of the reports. [PlanOracle](PlanOracle.tla)
+varies a missing unit among seven kinds, failure with and without a
+missing target, and stale subject fields. [Replay](../tests/test_selection.py)
+the 13 final observations from the 1,178 reachable states. Compare
+`ExactCoverage`, `NoEarlyWork` and completion under weak fairness.
+[Starting early](StartBeforeSeal.cfg), [counting only dispatched work](CountDispatch.cfg)
+and [accepting stale selection](UseStalePlan.cfg) must fail.
+Inputs are small abstract sets. The model assumes sound discovery;
+check the [native selections](../docs/05-design/planning.md) separately.
+The [impact model](../../scopes/eng/verification/README.md#impact-and-planning)
+checks that no explanation narrows that work.
+
 ## Trace evidence
 
 [TraceEvidence](../specs/TraceEvidence.tla) models admission to a full

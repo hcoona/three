@@ -8,7 +8,7 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
     [JsonIgnore]
     public bool Incomplete => Code is "checkout-unavailable" or "catalog-evaluation" or "incomplete-scan"
         or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
-        or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable";
+        or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable" or "planning-unavailable";
 }
 
 internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
@@ -21,7 +21,7 @@ internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Test
     string? ParentRoot, string? DirectGroup, ProjectInfo[] Projects, IReadOnlyDictionary<string, string>? Contracts);
 
 internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null,
-    TraceInfo? Trace = null)
+    TraceInfo? Trace = null, ImpactInfo? Impact = null, VerificationPlan? Plan = null, BaseSnapshot? Snapshot = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {

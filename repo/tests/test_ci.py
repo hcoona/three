@@ -272,9 +272,10 @@ def test_native_result_identity(
     names = ["Cases.First", "Cases.Second"]
 
     def run(
-        root: Path, work: Path, executable: Path, *, locate: bool = False
+        root: Path, work: Path, executable: Path, *, select, locate: bool = False
     ) -> tuple[list[str] | ci.native_locations.MtpDiscovery, int]:
         assert not locate
+        select(names)
         # The other TRX field cannot supply a missing identity.
         other = "testId" if xunit else "testName"
         (work / "tests.trx").write_text(
