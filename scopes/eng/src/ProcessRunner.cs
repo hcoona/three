@@ -9,12 +9,17 @@ internal delegate Task<ProcessOutput> RunProcess(string cwd, string executable, 
 
 internal static class ProcessRunner
 {
-    public static async Task<ProcessOutput> RunAsync(string cwd, string executable, params string[] arguments)
+    public static Task<ProcessOutput> RunAsync(string cwd, string executable, params string[] arguments) =>
+        ExchangeAsync(cwd, executable, null, arguments);
+
+    internal static async Task<ProcessOutput> ExchangeAsync(string cwd, string executable, byte[]? input,
+        params string[] arguments)
     {
         var start = new ProcessStartInfo(executable)
         {
             WorkingDirectory = cwd,
             UseShellExecute = false,
+            RedirectStandardInput = input != null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
@@ -39,7 +44,27 @@ internal static class ProcessRunner
             return child.ExitCode;
         }
 
-        return await CollectAsync(executable, child.StandardOutput.BaseStream, child.StandardError, ExitAsync());
+        async Task SendAsync(byte[] bytes)
+        {
+            using var writer = child.StandardInput;
+            await writer.BaseStream.WriteAsync(bytes);
+        }
+
+        // Start both drains before writing a potentially large inventory.
+        var output = CollectAsync(executable, child.StandardOutput.BaseStream, child.StandardError, ExitAsync());
+        if (input != null)
+        {
+            try
+            {
+                await SendAsync(input);
+            }
+            catch (IOException ex)
+            {
+                await output;
+                return new(null, [], $"Cannot send input to {executable}. {ex.Message}");
+            }
+        }
+        return await output;
     }
 
     // Never wait for exit with a full pipe, or trust bytes before exit.

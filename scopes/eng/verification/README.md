@@ -340,6 +340,18 @@ The cases assume path, role and guidance observations. They check
 outcomes before serialization. Test JSON, diagnostic details, stream
 separation and actual exit codes with the [CLI cases](../docs/06-acceptance/first-version.md#command-results).
 
+## Trace qualification
+
+[TraceOracle](TraceOracle.tla) exercises [ENG-008](../docs/06-acceptance/trace.md#eng-008)
+with the same local IDs in six scopes. Eight suite choices, four links
+and four requests yield 128 states, 56 accepted. [Replay](../tests/test_trace.py)
+the rows through real Git, Pkl, the declaration adapter and the CLI.
+`ExactTrace` rejects [bare IDs](UnqualifiedId.cfg), [proposed rules](AcceptProposal.cfg),
+[borrowed suites](BorrowPeer.cfg), [unrelated guides](InheritParticipants.cfg)
+and [lost reverse references](DropReverse.cfg). The model assumes complete
+file observations. The [native tests](../tests/Eng.Tests/TraceTests.cs)
+cover incomplete and failed process inputs separately.
+
 ## One job build
 
 [CheckJobTool](CheckJobTool.tla) applies [ENG-004](../docs/06-acceptance/first-version.md#eng-004)
@@ -351,6 +363,9 @@ has no authorization. Check the failure cases even when the build left
 files behind. The two observations may arrive in either order. The 78 states cover
 three build outcomes, each with a pre-build state and 25 pairs of
 pending, matching, changed, relocated or missing observations.
+[TraceConsumers](TraceConsumers.cfg) adds the full job's trace consumer
+before the worker suites. Its 378 states include all observation orders,
+not just the driver's order, with the same three invariants.
 
 [Rebuilding](RebuildForWorker.cfg) violates `OneBuild`. [Accepting the
 same path after a payload change](TrustJobPath.cfg) violates

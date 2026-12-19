@@ -104,6 +104,7 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
         ("eng", "CheckDiscovery", "RequireCleanInventory", "LocalRegistration"),
         ("eng", "CheckDiscovery", "AllProjectsAsPrimary", "OnlyPrimaryProjects"),
         ("eng", "CheckJobTool", "CheckJobTool", 78),
+        ("eng", "CheckJobTool", "TraceConsumers", 378),
         ("eng", "CheckJobTool", "RebuildForWorker", "OneBuild"),
         ("eng", "CheckJobTool", "TrustJobPath", "ExactHandoff"),
         ("eng", "CheckJobTool", "ForgetBuildExit", "ExactExit"),
@@ -282,6 +283,22 @@ def test_model_inventory() -> None:
             "SkipRegistered",
             "LiteralSlotOnly",
         )
+    )
+    # Both trace oracles replay fresh observations through their consumers.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "TraceOracle",
+            "UnqualifiedId",
+            "AcceptProposal",
+            "BorrowPeer",
+            "InheritParticipants",
+            "DropReverse",
+        )
+    )
+    selected.extend(
+        (".", name)
+        for name in ("TraceEvidenceOracle", "OnlyTests", "SameSet", "TrustDocument")
     )
     # PLATFORM-002 uses the eng execution contract in test_bootstrap.py.
     selected.extend(

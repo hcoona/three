@@ -5,7 +5,16 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import acceptance, adr_index, bootstrap, ci, commit_title, policy, protect_inputs
+from . import (
+    acceptance,
+    adr_index,
+    bootstrap,
+    ci,
+    commit_title,
+    policy,
+    protect_inputs,
+    trace_input,
+)
 
 
 def main() -> int:
@@ -16,7 +25,9 @@ def main() -> int:
         "check-acceptance",
         help="Check each owner's requirements and acceptance routes.",
     )
-    routes.add_argument("--json", action="store_true", help="Show resolved routes.")
+    output = routes.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="Show declared routes.")
+    output.add_argument("--observe-files", action="store_true", help=argparse.SUPPRESS)
     checks.add_parser("script-policy", help="Check repository script formats.")
     checks.add_parser("protect-inputs", help="Inspect a pre-tool event from stdin.")
     title = checks.add_parser("commit-title", help="Check APA title case.")
@@ -55,6 +66,9 @@ def main() -> int:
             case "adr-index":
                 adr_index.check(root)
             case "check-acceptance":
+                if args.observe_files:
+                    trace_input.observe(root)
+                    return 0
                 inventory = acceptance.check(root)
                 if args.json:
                     print(json.dumps(inventory, indent=2))

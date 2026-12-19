@@ -29,7 +29,7 @@ These are transition obligations, not a template for the public CLI.
 
 | Today | What to keep or move |
 | --- | --- |
-| `check-acceptance`, `adr-index` | Quick structural checks use [declared paths](../scripts/acceptance.py), not verified membership. Bind links to real evidence; move semantic resolution to the CLI. |
+| `check-acceptance`, `adr-index` | Quick structural checks use [declared paths](../scripts/acceptance.py), not verified membership. The [trace workflow](../../scopes/eng/docs/04-contracts/trace.md) uses their structural readers, not their declared owner approximation. Change a current link to an inactive decision and compare the results. |
 | `review-scope` | Surface both sides of moves and changes to decision logic. Never use this path list to select fewer tests. |
 | `script-policy`, `commit-title`, `protect-inputs` | Keep fast host feedback and the [pre-action boundary](../docs/04-contracts/original-inputs.md#agent-action) even when the reader cannot build. Preserve existing event and exit contracts. |
 | [Local eng task](../docs/04-contracts/bootstrap.md) | A leading `--` forwards the whole request to the selected executable. [Test](../tests/test_bootstrap.py) unknown arguments, stale installations and failures. Do not interpret an eng command in Python. |
@@ -42,7 +42,7 @@ In particular, test the configuration a native tool consumes, not only
 its presence in Git. For example, vary a build rule with the model
 worker's environment. If a [session fixture](../tests/worktrees.py)
 builds separately per worker, a passing model comparison can describe
-the wrong executable. Check the [single selection and both observations](../docs/05-design/ci.md#case-evidence).
+the wrong executable. Check the [single selection and all observations](../docs/05-design/ci.md#case-evidence).
 A quick check can pass while a full check cannot start.
 Do not make original-input protection depend on a successful catalog read.
 

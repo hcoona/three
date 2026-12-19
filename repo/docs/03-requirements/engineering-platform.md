@@ -38,3 +38,19 @@ verification tool per job independently of developer state.
 
 See the [launch contract](../04-contracts/bootstrap.md) and
 [acceptance cases](../06-acceptance/engineering-platform.md#platform-002).
+
+## PLATFORM-003
+
+For [DEV-001 and DEV-002](development.md) a reviewer must be able to
+distinguish a declared link, the [qualified trace](../../../scopes/eng/docs/03-requirements/trace.md#eng-008)
+and the checks that actually ran. A fast file check still needs no CLI
+build. It cannot authorize a full trace or treat a proposed decision as
+a current constraint.
+
+Before tests in a full attempt, compare the same job tool's trace with
+the independently inventoried requirements and accepted decisions. A
+missing manual obligation or review link, a substituted owner, duplicate,
+stale payload, incomplete answer or failed process must prevent a pass.
+Keep independent results and the original declarations when qualification
+fails. Do not fill the gap from a precheck, rebuild or installation.
+See the [cutover cases](../06-acceptance/engineering-platform.md#platform-003).

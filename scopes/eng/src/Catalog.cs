@@ -9,10 +9,8 @@ internal sealed record JointContract(string[] Participants, string[] Projects);
 internal sealed record Catalog(Dictionary<string, Component> Components, Dictionary<string, Group> Groups,
     Dictionary<string, JointContract> JointContracts);
 
-internal static class CatalogReader
+internal static class SnapshotJson
 {
-    internal const string Export = "repo/verification/catalog/Export.pkl";
-
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -21,6 +19,14 @@ internal static class CatalogReader
         RespectRequiredConstructorParameters = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
+
+    public static T Decode<T>(ReadOnlySpan<byte> bytes) where T : class =>
+        JsonSerializer.Deserialize<T>(bytes, Options) ?? throw new JsonException($"Expected a {typeof(T).Name} object.");
+}
+
+internal static class CatalogReader
+{
+    internal const string Export = "repo/verification/catalog/Export.pkl";
 
     public static async Task<Catalog> ReadAsync(string root, RunProcess run)
     {
@@ -37,8 +43,7 @@ internal static class CatalogReader
 
     internal static Catalog Decode(ReadOnlySpan<byte> bytes)
     {
-        var catalog = JsonSerializer.Deserialize<Catalog>(bytes, Options)
-            ?? throw new JsonException("Expected a catalog object.");
+        var catalog = SnapshotJson.Decode<Catalog>(bytes);
         ValidateComponents(catalog.Components);
         foreach (var (path, group) in catalog.Groups)
         {

@@ -103,7 +103,12 @@ def inventory(root: Path) -> tuple[list[tuple[Path, set[str]]], set[Path]]:
 
 
 def check(root: Path) -> list[dict[str, str]]:
-    owners, files = inventory(root)
+    return check_declarations(root, *inventory(root))
+
+
+def check_declarations(
+    root: Path, owners: list[tuple[Path, set[str]]], files: set[Path]
+) -> list[dict[str, str]]:
     issues = []
     routes: list[dict[str, str]] = []
     # This is a structural precheck, not an ownership verdict. The
@@ -116,8 +121,25 @@ def check(root: Path) -> list[dict[str, str]]:
     return routes
 
 
-def local(base: Path, link: str) -> Path:
-    return Path(os.path.normpath(base / link))
+def local(root: Path, base: Path, link: str) -> Path:
+    """Do not let normalization erase a forbidden or nonexistent traversal."""
+    route = Path(link)
+    if route.anchor:
+        raise ValueError(f"{base}: expected a relative document link: {link}")
+    current = base
+    for part in route.parts:
+        if part == "..":
+            directory = root / current
+            if (
+                not current.parts
+                or directory.resolve() != directory
+                or not directory.is_dir()
+            ):
+                raise ValueError(f"{base}: invalid directory traversal in {link}")
+            current = current.parent
+        else:
+            current /= part
+    return current
 
 
 def present(root: Path, files: set[Path], path: Path) -> bool:
@@ -190,7 +212,7 @@ def basis(root: Path, files: set[Path], file: Path) -> str:
                     )
                 return url
             target, _, anchor = url.partition("#")
-            path = local(file.parent, target)
+            path = local(root, file.parent, target)
             if path != file and present(root, files, path):
                 if (
                     anchor
@@ -247,10 +269,10 @@ def mapping(
     if (
         name != key
         or fragment != key.lower()
-        or local(record.parent, target) != requirement
+        or local(root, record.parent, target) != requirement
     ):
         raise ValueError(f"link to {requirement}#{key.lower()}")
-    code = local(record.parent, destination)
+    code = local(root, record.parent, destination)
     if not present(root, files, code) or not re.search(
         rf"(?<!\w){re.escape(symbol)}(?!\w)",
         (root / code).read_text(encoding="utf-8-sig"),
@@ -274,7 +296,7 @@ def mapping(
     if not model:
         raise ValueError("expected TLA+ operator and enabled property")
     operator, module, prop, config = model.groups()
-    spec, cfg = local(record.parent, module), local(record.parent, config)
+    spec, cfg = local(root, record.parent, module), local(root, record.parent, config)
     if spec.parent != owner / "specs" or not present(root, files, spec):
         raise ValueError(f"missing owner model {spec}")
     source = re.sub(
@@ -304,6 +326,8 @@ def inspect(
     kinds: set[str],
     routes: list[dict[str, str]] | None = None,
     declared: set[Path] | None = None,
+    *,
+    headings: dict[str, dict[str, str]] | None = None,
 ) -> Iterator[str]:
     directory = assets(owner) if "repository" in kinds else owner
     docs = directory / "docs"
@@ -322,6 +346,14 @@ def inspect(
     except ValueError as error:
         yield str(error)
         return
+    # The trace reader needs the two separate inventories even if a
+    # producer loses an index row. It resolves suites against verified
+    # scope facts itself; only the hook approximates with declared paths.
+    if headings is not None:
+        headings["requirements"] = {
+            key: p.as_posix() for key, p in requirements.items()
+        }
+        headings["criteria"] = {key: p.as_posix() for key, p in criteria.items()}
     found: set[str] = set()
     identifiers: set[str] = set()
     for line in lines(root / index):
@@ -345,8 +377,12 @@ def inspect(
             continue
         method = {"manual": manual} if manual else {}
         if target:
-            path = local(docs, target)
-            if not any(
+            try:
+                path = local(root, docs, target)
+            except ValueError as error:
+                yield f"{index}: {key}: {error}"
+                continue
+            if headings is None and not any(
                 path.is_relative_to(
                     (directory if scope == owner else assets(scope)) / "tests"
                 )

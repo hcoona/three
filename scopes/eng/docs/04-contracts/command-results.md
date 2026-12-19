@@ -114,6 +114,13 @@ all commands from using the export. A [scan gap](checkout-access.md#completeness
 affects only verification. An unresolved file makes the verdict
 incomplete even after a complete scan. Test the [paired results](../06-acceptance/first-version.md#command-results).
 
+## Trace
+
+[`verify trace` and `trace <path>`](trace.md) add `trace` only after
+complete success. They share the process boundary above, not the local
+lookup's partial-result rule. The [trace diagnostics](trace.md#publication)
+are in addition to those below.
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

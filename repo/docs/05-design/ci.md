@@ -148,12 +148,24 @@ process exit before validating the payload. A zero exit with missing
 files is a gap, not an unknown process outcome. Never manufacture an
 exit when launch itself failed.
 
+In full CI, [verify_trace](../../scripts/ci.py) rechecks that selection
+before running [`eng verify trace`](../../../scopes/eng/docs/04-contracts/trace.md).
+Require the matching process exit and [both sets of declarations](../../verification/README.md#trace-evidence).
+Reject duplicates or field changes independently of order. Record the
+process exit in `exits.trace`, accepted declarations in
+`decisionDeclarations` and a qualified `trace` only on success. Keep
+`requirements` with observed bindings when available even on trace
+failure; then they are unqualified declarations, not proof of a valid
+graph. Continue independent suites. The narrower `test-python` driver
+does not issue the full-attempt trace request.
+
 The [session fixture](../../tests/worktrees.py) in each shared worker
 matches its observation against that selection before returning the path.
 A missing or changed build blocks use, not unrelated tests. The driver
 also compares both records with its original in-memory selection. In
 `inputs`, compare `eng build`, `eng build repository` and `eng build models`.
-All three need the same file digests. Check the launch path in the log.
+All three need the same file digests, as does `eng build trace` in a full
+attempt. Check each launch path in the log.
 A missing assembly digest leaves a gap. The two observations need not
 arrive together. They are not an automatic match for another checkout
 or a new attempt.

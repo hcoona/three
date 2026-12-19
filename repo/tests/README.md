@@ -28,7 +28,11 @@ owners and witness paths with [verified scope evidence](../../scopes/eng/docs/04
 from the same checkout. The hook checks declared paths without launching
 the CLI. A successful precheck is not a whole-checkout ownership verdict.
 
-Run `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`.
+Run `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
+for declarations. Run `mise run --quiet --raw eng -- verify trace` in a
+trusted checkout for the qualified graph. The [handoff tests](test_trace_evidence.py)
+exercise consumer failures and compare the returned owner fields with
+actual local queries.
 The [route tests](test_acceptance.py) cover incomplete mappings, owners,
 naming and model selection. For a merge, inspect `requirements` in the
 [attempt report](../docs/05-design/ci.md#case-evidence). Look up each

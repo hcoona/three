@@ -95,8 +95,12 @@ reason. Keep assumptions, boundary cases and links to richer contracts
 and refinements alongside the mapping. These are representative links,
 not an assertion that one example exhausts a requirement.
 
-Use `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
-for the resolved paths. The quick check reads local files and simple
+In a trusted checkout use [`eng verify trace`](../../../scopes/eng/docs/04-contracts/trace.md)
+to check the full graph. For a file, `eng trace <path>` reports direct
+obligations, explicit reverse references and accepted constraints on
+the verified parent chain. Use
+`mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
+for the structural declarations alone. The quick check reads local files and simple
 name references, not remote content or compiled symbol tables. The
 [CI check](../05-design/ci.md#case-evidence) adds run identities. Neither
 check decides whether two linked operations actually mean the same thing.

@@ -119,8 +119,8 @@ from the repository root. [Review and enable the hooks](repo/docs/02-architectur
 for your CLI before relying on [original input protection](repo/docs/01-governance/repository-checks.md#agent-write-checks).
 Start a behavior change with [`$develop-behavior`](scopes/develop-behavior/docs/README.md).
 Follow the [example from ENG-001 to the C# command](scopes/eng/verification/README.md#guidance-oracle).
-Use `mise exec -- uv run --locked -m repo.scripts check-acceptance --json`
-to inspect what is mapped, not what actually passed.
+For a trusted checkout use the [trace commands](scopes/eng/docs/04-contracts/trace.md)
+to follow an obligation. A declared or verified link is not a passed test.
 
 Use `$review-docs` to check whether readers can follow the current guidance
 and `$review-adr` to examine an architectural decision and its tradeoffs.
@@ -133,5 +133,15 @@ independent review of a change's guarantees and coverage. Start with
 Use [eng](scopes/eng/docs/README.md) to look up a path's owner and guidance or
 [verify the catalog](repo/docs/02-architecture/repository-layout.md#checking-the-catalog).
 Use `eng verify layout` to check placement as well as registration.
-These commands run locally. See [building and installation](scopes/eng/docs/04-contracts/execution.md)
+To find enclosing guides, accepted decisions and obligations referring
+to a file, or to check all owners, use:
+
+```sh
+mise run --quiet --raw eng -- trace repo/tests/test_apm.py
+mise run --quiet --raw eng -- verify trace
+```
+
+Both trace operations run the checkout's Python declaration reader and
+require a valid workspace. Use `context` for local repair.
+See [building and installation](scopes/eng/docs/04-contracts/execution.md)
 and [tests](scopes/eng/tests/README.md).

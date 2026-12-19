@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, bootstrap, node
+from . import acceptance, adr_index, bootstrap, node, trace_input
 
 
 @dataclass
@@ -28,6 +28,8 @@ class Verdict:
     tools: dict[str, str] = field(default_factory=dict)
     routes: list[dict[str, str]] = field(default_factory=list)
     requirements: list[dict] = field(default_factory=list)
+    decisions: list[dict[str, str]] | None = None
+    trace: dict | None = None
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
@@ -217,6 +219,10 @@ class Verdict:
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
         }
+        if self.decisions is not None:
+            result["decisionDeclarations"] = self.decisions
+        if self.trace is not None:
+            result["trace"] = self.trace
         with (
             path.open("x", encoding="utf-8")
             if path is not None
@@ -470,7 +476,164 @@ def worker_eng(log: Path) -> Path:
     return entry
 
 
-def check_python(root: Path, work: Path, verdict: Verdict) -> None:
+def observe_declarations(root: Path, verdict: Verdict) -> None:
+    """Seal both declaration sets independently of the trace that arrives."""
+    owners, files = acceptance.inventory(root)
+    verdict.routes = acceptance.check_declarations(root, owners, files)
+    records = adr_index.declarations(root, owners, files)
+    verdict.decisions = [r for r in records if r["status"] == "Accepted"]
+
+
+def require_rows(
+    expected: list[dict[str, str]], rows: list[dict], label: str
+) -> dict[tuple[str, str], dict]:
+    wanted = {(r["owner"], r["id"]): r for r in expected}
+    if len(wanted) != len(expected):
+        raise ValueError(f"Ambiguous expected {label} declarations.")
+    seen = {}
+    for row in rows:
+        match row:
+            case {"declaration": {"owner": str(owner), "id": str(key)} as declaration}:
+                pair = (owner, key)
+            case _:
+                raise ValueError(f"Malformed {label} observation.")
+        if pair in seen or wanted.get(pair) != declaration:
+            raise ValueError(f"Different or repeated {label}: {owner} {key}.")
+        seen[pair] = row
+    if missing := wanted.keys() - seen.keys():
+        raise ValueError(f"Missing {label}: {sorted(missing)}.")
+    return seen
+
+
+def trace_evidence(
+    code: int,
+    data: bytes,
+    routes: list[dict[str, str]],
+    decisions: list[dict[str, str]] | None,
+) -> dict:
+    """TraceEvidence.Admit compares identities, not policy or test results."""
+    if code or not routes or decisions is None:
+        raise ValueError("Trace process failed or declarations unavailable.")
+    try:
+        result = json.loads(data.decode("utf-8"), object_pairs_hook=trace_input.unique)
+    except RecursionError as error:
+        raise ValueError("Invalid nested trace document.") from error
+    match result:
+        case {
+            "status": "ok",
+            "diagnostics": [],
+            "trace": {
+                "guides": list(guides),
+                "requirements": list(requirements),
+                "decisions": list(links),
+            } as trace,
+        } if result.keys() == {"status", "diagnostics", "trace"} and trace.keys() == {
+            "guides",
+            "decisions",
+            "requirements",
+        }:
+            pass
+        case _:
+            raise ValueError("Expected one complete checkout trace.")
+    owners = {r["owner"] for r in routes}
+    remaining = owners.copy()
+    for guide in guides:
+        match guide:
+            case {"owner": {"root": str(owner)}, "index": str(index)} if (
+                owner in remaining
+            ):
+                parent = guide.get("parentRoot")
+                if (
+                    index
+                    != (acceptance.assets(Path(owner)) / "docs/README.md").as_posix()
+                    or not isinstance(guide["owner"].get("kind"), str)
+                    or (owner == "." and "parentRoot" in guide)
+                    or (
+                        owner != "."
+                        and (
+                            not isinstance(parent, str)
+                            or parent == owner
+                            or parent not in owners
+                        )
+                    )
+                ):
+                    raise ValueError(f"Unexpected guide for {owner}.")
+                remaining.remove(owner)
+            case _:
+                raise ValueError("Unexpected trace guide.")
+    if remaining:
+        raise ValueError(f"Missing trace guides: {sorted(remaining)}.")
+    promises = require_rows(routes, requirements, "requirement")
+    constraints = require_rows(decisions, links, "decision")
+    for row in promises.values():
+        actual = row["declaration"]
+        fields = {"declaration", "implementationOwner"}
+        if "test" in actual:
+            fields.add("testOwner")
+        if row.keys() != fields or any(
+            not isinstance(row[key], str) or row[key] not in owners
+            for key in fields - {"declaration"}
+        ):
+            raise ValueError(
+                f"Invalid evidence owner for {actual['owner']} {actual['id']}."
+            )
+    for row in constraints.values():
+        match row:
+            case {
+                "ruleOwner": str(rule),
+                "harnessOwner": str(owner),
+                "requirementId": str(key),
+            }:
+                target = promises.get((owner, key))
+                if (
+                    row.keys()
+                    == {"declaration", "ruleOwner", "harnessOwner", "requirementId"}
+                    and rule in owners
+                    and target
+                    and target["declaration"]["acceptance"]
+                    == row["declaration"]["harness"]
+                ):
+                    continue
+        raise ValueError("Missing or inconsistent qualified decision target.")
+    return trace
+
+
+def verify_trace(
+    root: Path, work: Path, selected: str | None, verdict: Verdict
+) -> None:
+    """Consume the job selection before testing. Never rebuild or retry."""
+    if selected is None:
+        raise ValueError("No job tool for trace verification.")
+    entry = work / ENG_ENTRY
+    observed = build_info(entry)
+    verdict.inputs["eng build trace"] = eng_payload(observed)
+    print(observed, flush=True)
+    if observed != selected:
+        raise ValueError("Selected CLI changed before trace verification.")
+    result = subprocess.run(
+        ["dotnet", entry, "verify", "trace"],
+        cwd=root,
+        env=worker_environment(),
+        stdout=subprocess.PIPE,
+    )
+    verdict.exit("trace", result.returncode)
+    if result.returncode:
+        print(result.stdout.decode("utf-8", errors="replace"), flush=True)
+    verdict.trace = trace_evidence(
+        result.returncode, result.stdout, verdict.routes, verdict.decisions
+    )
+    # The trace is authoritative. Preserve the earlier order for report consumers.
+    qualified = {
+        (d["owner"], d["id"]): d
+        for row in verdict.trace["requirements"]
+        if (d := row["declaration"])
+    }
+    verdict.routes = [qualified[r["owner"], r["id"]] for r in verdict.routes]
+
+
+def check_python(
+    root: Path, work: Path, verdict: Verdict, *, require_trace: bool = False
+) -> None:
     selected = None
     with verdict.checking("eng build"):
         entry = build_eng(root, work, verdict)
@@ -480,6 +643,10 @@ def check_python(root: Path, work: Path, verdict: Verdict) -> None:
         with (work / "eng.ready").open("x", encoding="utf-8") as stream:
             stream.write(record)
         selected = record
+
+    if require_trace:
+        with verdict.checking("trace"):
+            verify_trace(root, work, selected, verdict)
 
     # A failed build must not suppress tests that don't need the CLI.
     with verdict.checking("pytest selection"):
@@ -983,7 +1150,7 @@ def check(
                 "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
             )
         with verdict.checking("requirements"):
-            verdict.routes = acceptance.check(root)
+            observe_declarations(root, verdict)
         with verdict.checking("message scope"):
             commits, full = incoming(root, base, head)
             if not full:
@@ -994,7 +1161,7 @@ def check(
             changes = review_scope(root, base, candidate)
             verdict.inputs.update(changes)
             print("Inputs for independent review:", json.dumps(changes), flush=True)
-        check_python(root, work, verdict)
+        check_python(root, work, verdict, require_trace=True)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):

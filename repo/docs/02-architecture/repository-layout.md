@@ -178,7 +178,9 @@ or a change to the checks themselves. The unit of review is a guarantee,
 not a file or a test count.
 
 1. Resolve the owner, inherited guidance and affected consumers with
-   [eng context](../../../scopes/eng/docs/README.md) and the catalog. Identify the
+   [eng context](../../../scopes/eng/docs/README.md) and the catalog.
+   In a trusted checkout use [eng trace](../../../scopes/eng/docs/04-contracts/trace.md)
+   to find linked decisions and obligations, not to limit review. Identify the
    requirement, observable success and a failure that must be distinguishable.
    For existing behavior pin the prior revision and compare its *checks*
    as well as its code. Reproduce an existing defect there and track it

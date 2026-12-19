@@ -4,7 +4,7 @@ namespace Eng;
 
 internal sealed record Local(Location Query, Inspection File, Location? Suite, string[] Guidance, Diagnostic[] Gaps);
 internal sealed record Inventory(Dictionary<RepoPath, Inspection> Files, Dictionary<RepoPath, RepoPath> Suites,
-    Diagnostic[] Problems);
+    Diagnostic[] Problems, IReadOnlySet<RepoPath>? Names = null);
 
 internal sealed class Checkout(string root, string caller, RunProcess run, IFiles files)
 {
@@ -294,7 +294,7 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
             }
         }
 
-        return new(inspected, suites, problems.ToArray());
+        return new(inspected, suites, problems.ToArray(), filesInGit);
     }
 
     private static string ScanScope(string warning)

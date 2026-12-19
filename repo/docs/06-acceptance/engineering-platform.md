@@ -58,3 +58,21 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
 
 These checks assume a stable checkout. Review the
 [profile](../05-design/bootstrap.md) whenever the build changes.
+
+## PLATFORM-003
+
+Refines [PLATFORM-003](../03-requirements/engineering-platform.md#platform-003) via [verify_trace](../../scripts/ci.py): require the selected tool's complete qualified trace to match both prior declaration inventories for this attempt.
+TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verification/TraceEvidenceOracle.cfg)
+
+1. Compare full requirement and accepted ADR declarations by owner and
+   local ID, including every field. Reordering is immaterial. A dropped
+   manual obligation, missing review row, changed mode, duplicate key,
+   malformed document or wrong exit blocks qualification.
+2. Verify the exact [job selection](../../../scopes/eng/verification/README.md#one-job-build)
+   before use. Damage a dependency after selection: never start a
+   different tool or repair it in the consumer.
+3. Hold the executed tests fixed while pointing an accepted rule at a
+   proposed ADR. Preserve file-only feedback without a build. Require the
+   [trace check](../../../scopes/eng/docs/06-acceptance/trace.md#eng-008)
+   to reject the candidate. Keep the declared bindings and independent
+   test outcomes in the report, not a qualified trace or a passing verdict.

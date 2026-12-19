@@ -43,6 +43,24 @@ not arbitrary build logic or installation discovery. The fast hook must
 not silently acquire a build dependency. Host-only checks such as
 cancelling a run remain outside the CLI.
 
+## Trace boundary
+
+[PLATFORM-003](../03-requirements/engineering-platform.md#platform-003)
+requires the [trace workflow](../../../scopes/eng/docs/04-contracts/trace.md).
+A file-only hook can match a heading in a **proposal** while the index
+calls it a current rule. It also lacks verified suite ownership.
+The [reader](../../scripts/trace_input.py) shares the hook's declaration
+grammar and Python AST checks. Its private transport under
+`check-acceptance` consumes the CLI's own owner and Git inventories.
+The ordinary command would repeat catalog evaluation, resolve declared
+suites and omit decision evidence. The adapter cannot accept a request
+for a focus, decide inheritance or substitute its own verdict.
+
+The CLI qualifies and projects the trace. The job checks its completeness
+against separately inventoried declarations before binding execution
+evidence. Neither an older two-step invocation nor the fast hook is an
+alternate way to pass. Do not add a CLI build dependency to the hook.
+
 ## Cutover
 
 Replace an observable capability, not a source file. Keep only one

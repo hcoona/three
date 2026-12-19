@@ -86,6 +86,20 @@ request at use. It cannot establish those conditions for a host,
 identify missing Git history or prove a test ran. Exercise the
 [acceptance cases](../docs/06-acceptance/ci.md) when integrating CI.
 
+## Trace evidence
+
+[TraceEvidence](../specs/TraceEvidence.tla) models admission to a full
+attempt after [job selection](../../scopes/eng/verification/README.md#one-job-build).
+The [oracle](TraceEvidenceOracle.tla) varies eight declaration bundles
+and six exit/status pairs. [Replay](../tests/test_trace_evidence.py)
+all 48 decisions against the report consumer. Only the two permutations
+of the complete successful trace qualify. Omitting a [review](OnlyTests.cfg),
+[deduplicating](SameSet.cfg) before counting or [ignoring the exit](TrustDocument.cfg)
+violates `ExactEvidence`. The model assumes the expected set is known.
+It does not infer obligations from the candidate's output or establish
+that any test ran. Exercise [PLATFORM-003](../docs/06-acceptance/engineering-platform.md#platform-003)
+on an actual checkout too.
+
 ## Checkout bootstrap
 
 Run `mise exec -- uv run --locked pytest repo/tests/test_bootstrap.py`.

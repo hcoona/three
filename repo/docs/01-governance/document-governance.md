@@ -52,6 +52,8 @@ references and identify the unresolved choice for the owner to decide.
 Look up the decision **before choosing an approach**, not only before
 asking. Start from the change in the [guide](../README.md), then follow
 the owning rule, its sources and the applicable [ADR index](../02-architecture/adr/README.md).
+In a trusted checkout, [`eng trace <path>`](../../../scopes/eng/docs/04-contracts/trace.md)
+lists enclosing guides, active decisions and explicit references.
 Check linked verification notes and the actual guard. An implementation
 technique may be there rather than in an ADR title.
 Check the scope, status and any accepted successor. A dated maintainer

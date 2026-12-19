@@ -10,16 +10,36 @@ LINK = re.compile(r"\[([^]\n]+)\]\(([^#\s)]+\.md)#([a-z0-9-]+)\)")
 
 
 def check(root: Path) -> None:
-    owners, files = acceptance.inventory(root)
-    docs = {acceptance.assets(owner) / "docs" for owner, _ in owners}
+    declarations(root, *acceptance.inventory(root))
+
+
+def declarations(
+    root: Path,
+    owners: list[tuple[Path, set[str]]],
+    files: set[Path],
+    *,
+    observe: bool = False,
+) -> list[dict[str, str]]:
+    indices = {acceptance.assets(owner) / "docs": owner for owner, _ in owners}
     directories = {file.parent for file in files if file.suffix == ".md"}
-    for scope in sorted(docs):
+    records = []
+    for scope, owner in sorted(indices.items()):
         directory = scope / "02-architecture/adr"
         if scope == Path("repo/docs") or directory in directories:
-            check_index(root, directory, files, docs)
+            rows = check_index(root, directory, files, set(indices), observe=observe)
+            records.extend({"owner": owner.as_posix(), **row} for row in rows)
+    return records
 
 
-def check_index(root: Path, directory: Path, files: set[Path], docs: set[Path]) -> None:
+def check_index(
+    root: Path,
+    directory: Path,
+    files: set[Path],
+    docs: set[Path],
+    *,
+    observe: bool = False,
+) -> list[dict[str, str]]:
+    declarations = []
     index = directory / "README.md"
     if not acceptance.present(root, files, index):
         raise ValueError(f"Missing ADR index: {index}")
@@ -64,6 +84,13 @@ def check_index(root: Path, directory: Path, files: set[Path], docs: set[Path]) 
         row = matches[0]
         rows.remove(row)
         links = row.removeprefix(expected)
+        declaration = {
+            "id": f"ADR-{number}",
+            "title": title,
+            "status": fields[2],
+            "record": (directory / path.name).as_posix(),
+        }
+        declarations.append(declaration)
         if fields[2] != "Accepted":
             if links not in {"", " — | — |"}:
                 raise ValueError(
@@ -79,14 +106,25 @@ def check_index(root: Path, directory: Path, files: set[Path], docs: set[Path]) 
             raise ValueError(
                 f"{directory / path.name}: expected one nonempty Confirmation"
             )
-        check_links(root, index, number, links, files, docs)
+        declaration.update(
+            check_links(root, index, number, links, files, docs, observe=observe)
+        )
     if rows:
         raise ValueError(f"Unmatched ADR index entries in {index}: {rows}")
+    return declarations
 
 
 def check_links(
-    root: Path, index: Path, number: str, links: str, files: set[Path], docs: set[Path]
-) -> None:
+    root: Path,
+    index: Path,
+    number: str,
+    links: str,
+    files: set[Path],
+    docs: set[Path],
+    *,
+    observe: bool,
+) -> dict[str, str]:
+    facts = {}
     cells = links.split(" |")
     if len(cells) != 3 or cells[-1]:
         raise ValueError(f"{index}: ADR-{number} needs a current rule and harness")
@@ -95,7 +133,12 @@ def check_links(
         if not match or not match[1].strip():
             raise ValueError(f"{index}: ADR-{number} needs a {field} link")
         label, target, anchor = match.groups()
-        file = acceptance.local(index.parent, target)
+        try:
+            file = acceptance.local(root, index.parent, target)
+        except ValueError as error:
+            raise ValueError(
+                f"{index}: ADR-{number} invalid {field}: {error}"
+            ) from error
         if not acceptance.present(root, files, file):
             raise ValueError(f"{index}: ADR-{number} missing {field}: {file}")
         if field == "rule":
@@ -111,7 +154,12 @@ def check_links(
             )
         if not valid:
             raise ValueError(f"{index}: ADR-{number} invalid {field}: {cell.strip()}")
-        if field == "harness" and label.startswith("Test:"):
+        facts[field] = f"{file.as_posix()}#{anchor}"
+        if field == "rule":
+            facts["label"] = label
+        else:
+            facts["mode"], facts["example"] = label.split(": ", 1)
+        if not observe and field == "harness" and label.startswith("Test:"):
             # A model may cover part of a manual obligation. It is not a
             # substitute for the named implementation check in its own scope.
             owner_docs = file.parent.parent
@@ -127,3 +175,4 @@ def check_links(
                 raise ValueError(
                     f"{index}: ADR-{number} test needs an automated route, not a missing or manual one: {target}#{anchor}"
                 )
+    return facts

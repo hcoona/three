@@ -8,7 +8,7 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
     [JsonIgnore]
     public bool Incomplete => Code is "checkout-unavailable" or "catalog-evaluation" or "incomplete-scan"
         or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
-        or "test-root-unavailable" or "guidance-unavailable";
+        or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable";
 }
 
 internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
@@ -20,7 +20,8 @@ internal sealed record ContextInfo(string Path, string Role, string[] Guidance,
 internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Tests, string[] EligibleTests,
     string? ParentRoot, string? DirectGroup, ProjectInfo[] Projects, IReadOnlyDictionary<string, string>? Contracts);
 
-internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null)
+internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null,
+    TraceInfo? Trace = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -28,6 +29,7 @@ internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = n
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    // Structural observations never appear as a successful partial trace.
     public string Status => Diagnostics.Length == 0 ? "ok"
         : Diagnostics.Any(d => d.Incomplete) ? "incomplete" : "failed";
 

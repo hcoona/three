@@ -6,11 +6,13 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        var trace = args is ["verify", "trace"] or ["trace", _];
         var layout = args is ["verify", "layout"];
         var includeScopes = layout || args is ["verify", "catalog", "--include-scopes"];
-        if (!includeScopes && args is not (["context", _] or ["verify", "catalog"]))
+        if (!trace && !includeScopes && args is not (["context", _] or ["verify", "catalog"]))
         {
-            const string usage = "Usage: eng context <path> | eng verify catalog [--include-scopes] | eng verify layout";
+            const string usage = "Usage: eng context <path> | eng verify catalog [--include-scopes] | eng verify layout"
+                + " | eng verify trace | eng trace <path>";
             if (args is ["--help"] or ["-h"])
             {
                 Console.WriteLine(usage);
@@ -21,8 +23,8 @@ internal static class Program
             return 2;
         }
 
-        var result = await RunAsync(args[0] == "context" ? args[1] : null, Environment.CurrentDirectory,
-            ProcessRunner.RunAsync, new Disk(), includeScopes, layout);
+        var result = await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
+            ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null);
         var output = Console.OpenStandardOutput();
         await output.WriteAsync(result.Serialize());
         await output.WriteAsync("\n"u8.ToArray());
@@ -31,7 +33,7 @@ internal static class Program
     }
 
     internal static async Task<Result> RunAsync(string? query, string cwd, RunProcess run, IFiles files,
-        bool includeScopes = false, bool layout = false)
+        bool includeScopes = false, bool layout = false, ReadDocuments? documents = null)
     {
         Checkout checkout;
         try
@@ -55,7 +57,7 @@ internal static class Program
         }
 
         var registrations = new Registrations(catalog);
-        if (query != null)
+        if (query != null && documents == null)
         {
             var claims = checkout.ReadClaims(registrations);
             var local = checkout.ReadLocal(registrations, query, claims);
@@ -63,7 +65,17 @@ internal static class Program
         }
 
         // The inventory supplies the identity claims too, including failed reads.
-        var inventory = await checkout.ReadInventoryAsync(registrations, includeScopes, layout);
-        return new Ownership(registrations, inventory.Files).Verify(inventory, includeScopes);
+        var needsScopes = includeScopes || documents != null;
+        var inventory = await checkout.ReadInventoryAsync(registrations, needsScopes, layout || documents != null);
+        var ownership = new Ownership(registrations, inventory.Files);
+        var verified = ownership.Verify(inventory, needsScopes);
+        if (documents == null || verified.Scopes == null)
+        {
+            return verified;
+        }
+
+        Result Lookup(string path) => ownership.Context(checkout.ReadLocal(registrations, path, inventory.Files));
+        return await TraceReader.VerifyAsync(checkout.Root, verified.Scopes, inventory.Names!, query, Lookup,
+            documents);
     }
 }

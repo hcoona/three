@@ -13,6 +13,7 @@ mise exec -- uv run --locked pytest scopes/eng/tests
 
 | [Acceptance area](../docs/06-acceptance/first-version.md) | Automated evidence |
 | --- | --- |
+| [ENG-008](../docs/06-acceptance/trace.md) | [TraceTests](Eng.Tests/TraceTests.cs) checks the snapshot and producer boundary. [test_trace](test_trace.py) exercises the installed and direct CLI, navigation and rejected traces. |
 | [ENG-006](../docs/06-acceptance/scopes.md#eng-006) | [test_scope_tree](test_scope_tree.py) checks the verified view against 32 model observations and compares owner-relative projects with local lookups. |
 | [ENG-005](../docs/06-acceptance/scopes.md) | [test_scope_view](test_eng_cli.py) checks opt-in, unavailable and failed observations, direct suites and enclosing scopes. The [workspace consumer](../../../repo/tests/test_acceptance.py) compares actual routes. |
 | ENG-001 | [test_guidance_oracle](test_eng_cli.py) compares fresh [TLC observations](../verification/README.md#guidance-oracle) with direct C# CLI output for six queries under four guidance layouts. |

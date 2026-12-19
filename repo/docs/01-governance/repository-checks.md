@@ -194,6 +194,11 @@ The `acceptance` step uses the same typed catalog export to check the
 It checks owner-local ID coverage and links from the requirement basis
 through the model or predicate to a named implementation and check.
 It does not run tests or establish that the linked check is adequate.
+These file-only checks never build or invoke the CLI. Use
+[`eng verify trace`](../../../scopes/eng/docs/04-contracts/trace.md) to
+qualify the links against actual ownership and decision status.
+The private declaration adapter takes only the CLI's snapshot. It
+cannot supply the inputs for either hook or CI's expected inventory.
 
 The `catalog-schema` step renders the [typed export](../../verification/catalog/Export.pkl).
 It imports [repoCatalog.pkl](../../repoCatalog.pkl) as a
