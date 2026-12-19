@@ -398,6 +398,12 @@
       "enabled": false
     },
     {
+      "description": "Allow a day for staggered PyPI uploads before uv applies its three-day file cutoff.",
+      "matchManagers": ["pep621"],
+      "matchDatasources": ["pypi"],
+      "minimumReleaseAge": "4 days"
+    },
+    {
       "description": "Refresh uv.lock with the locked uv version after Python dependency updates.",
       "matchManagers": ["pep621"],
       "postUpgradeTasks": {
@@ -802,6 +808,13 @@
         "commitMessageExtra": null
       },
       "recreateWhen": "always"
+    },
+    {
+      "description": "Capitalize Tokenizers in standalone major update subjects.",
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["tokenizers"],
+      "matchUpdateTypes": ["major"],
+      "commitMessageTopic": "Dependency Tokenizers"
     },
     {
       "description": "Use a readable Ubuntu display name in update subjects.",
