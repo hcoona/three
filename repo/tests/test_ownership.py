@@ -304,6 +304,7 @@ def test_model_inventory() -> None:
             "SameSet",
             "TrustDocument",
             "AnyKnownOwner",
+            "TrustWitnessOwner",
         )
     )
     # PLATFORM-002 uses the eng execution contract in test_bootstrap.py.

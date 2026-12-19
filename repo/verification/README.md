@@ -90,12 +90,15 @@ identify missing Git history or prove a test ran. Exercise the
 
 [TraceEvidence](../specs/TraceEvidence.tla) models admission to a full
 attempt after [job selection](../../scopes/eng/verification/README.md#one-job-build).
-The [oracle](TraceEvidenceOracle.tla) varies ten declaration and owner projections
+The [oracle](TraceEvidenceOracle.tla) varies fourteen declaration, owner and suite observations
 and six exit/status pairs. [Replay](../tests/test_trace_evidence.py)
-all 60 decisions against the report consumer. Only the two permutations
+all 84 decisions against the report consumer. Only the two permutations
 of the complete successful trace qualify. Omitting a [review](OnlyTests.cfg),
 [deduplicating](SameSet.cfg) before counting, [ignoring the exit](TrustDocument.cfg)
-or [trusting a substituted owner](AnyKnownOwner.cfg) violates `ExactEvidence`.
+[trusting a substituted owner](AnyKnownOwner.cfg) or
+[ignoring the suite](TrustWitnessOwner.cfg) violates `ExactEvidence`.
+For the automated declaration, `Witness` compares the supplied direct
+suite, eligible set and file prefix. It does not discover directories.
 The model assumes the expected set is known.
 It does not infer obligations from the candidate's output or establish
 that any test ran. Exercise [PLATFORM-003](../docs/06-acceptance/engineering-platform.md#platform-003)

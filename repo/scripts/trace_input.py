@@ -76,7 +76,14 @@ def observe(root: Path) -> None:
         routes: list[dict[str, str]] = []
         issues.extend(
             acceptance.inspect(
-                root, files, owner, kinds, routes, headings=headings, sources=sources
+                root,
+                files,
+                owner,
+                kinds,
+                routes,
+                observe=True,
+                headings=headings,
+                sources=sources,
             )
         )
         documents.append(

@@ -84,3 +84,8 @@ TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verificat
    a different existing root for a test, implementation, rule or guide
    parent, or omit a component identity. Reject the submitted trace;
    a later correct query cannot repair that observation.
+6. Drop a verified suite, eligibility, project array or contract map.
+   Change the test owner and the file observation together while leaving
+   the path in another suite. Refuse the inconsistent evidence. On an
+   actual ineligible witness, keep both original declaration inventories
+   even when the fast hook also rejects it.

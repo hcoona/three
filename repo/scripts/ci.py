@@ -13,7 +13,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, adr_index, bootstrap, native_locations, node, trace_input
+from . import acceptance, adr_index, bootstrap, native_locations, node
+from .trace_report import trace_evidence
 
 
 @dataclass
@@ -489,187 +490,13 @@ def observe_declarations(root: Path, verdict: Verdict) -> None:
     owners, files = acceptance.inventory(root)
     with verdict.checking("requirement declarations"):
         sources = {}
-        verdict.routes = acceptance.check_declarations(root, owners, files, sources)
+        verdict.routes = acceptance.check_declarations(
+            root, owners, files, sources, observe=True
+        )
         verdict.bases = sources
     with verdict.checking("decision declarations"):
         records = adr_index.declarations(root, owners, files, observe=True)
         verdict.decisions = [r for r in records if r["status"] == "Accepted"]
-
-
-def require_rows(
-    expected: list[dict[str, str]], rows: list[dict], label: str
-) -> dict[tuple[str, str], dict]:
-    wanted = {(r["owner"], r["id"]): r for r in expected}
-    if len(wanted) != len(expected):
-        raise ValueError(f"Ambiguous expected {label} declarations.")
-    seen = {}
-    for row in rows:
-        match row:
-            case {"declaration": {"owner": str(owner), "id": str(key)} as declaration}:
-                pair = (owner, key)
-            case _:
-                raise ValueError(f"Malformed {label} observation.")
-        if pair in seen or wanted.get(pair) != declaration:
-            raise ValueError(f"Different or repeated {label}: {owner} {key}.")
-        seen[pair] = row
-    if missing := wanted.keys() - seen.keys():
-        raise ValueError(f"Missing {label}: {sorted(missing)}.")
-    return seen
-
-
-def trace_observations(
-    observations: dict, owners: set[str], guides: list[dict]
-) -> dict:
-    """Compare the projection to the same request's raw eng observations."""
-    match observations:
-        case {"scopes": list(scopes), "files": dict(files)}:
-            pass
-        case _:
-            raise ValueError("Missing verified trace observations.")
-    expected = {}
-    for scope in scopes:
-        match scope:
-            case {
-                "owner": {"root": str(root), "kind": str(kind)} as owner,
-                "assetRoot": str(base),
-            } if root in owners and root not in expected:
-                # These are wire-shape checks, not a second owner resolver.
-                if (
-                    (kind == "repository") != (root == ".")
-                    or kind
-                    not in {"repository", "component", "group", "joint-contract"}
-                    or (
-                        kind == "component"
-                        and not all(
-                            isinstance(owner.get(key), str) and owner[key].strip()
-                            for key in ("id", "primaryProject")
-                        )
-                    )
-                    or (
-                        kind == "joint-contract"
-                        and not isinstance(owner.get("participants"), list)
-                    )
-                    or base != acceptance.assets(Path(root)).as_posix()
-                ):
-                    raise ValueError(f"Malformed verified owner: {root}.")
-                guide = {"owner": owner, "index": f"{base}/docs/README.md"}
-                if root != ".":
-                    parent = scope.get("parentRoot")
-                    if (
-                        not isinstance(parent, str)
-                        or parent == root
-                        or parent not in owners
-                    ):
-                        raise ValueError(f"Missing verified parent for {root}.")
-                    guide["parentRoot"] = parent
-                if files.get(guide["index"]) != root:
-                    raise ValueError(f"Missing verified document index for {root}.")
-                expected[root] = guide
-            case _:
-                raise ValueError("Invalid trace scope observation.")
-    if owners != expected.keys():
-        raise ValueError("Missing verified trace scopes.")
-    for guide in guides:
-        match guide:
-            case {"owner": {"root": str(root)}} if guide == expected.pop(root, None):
-                continue
-        raise ValueError("Different or repeated trace guide.")
-    if expected:
-        raise ValueError("Missing trace guides.")
-    if any(
-        not isinstance(value, str) or value not in owners for value in files.values()
-    ):
-        raise ValueError("Invalid file observation.")
-    return files
-
-
-def trace_evidence(
-    code: int,
-    data: bytes,
-    routes: list[dict[str, str]],
-    decisions: list[dict[str, str]] | None,
-    bases: dict[str, list[str]],
-) -> dict:
-    """TraceEvidence.Admit compares identities, not policy or test results."""
-    if code or not routes or decisions is None:
-        raise ValueError("Trace process failed or declarations unavailable.")
-    try:
-        result = json.loads(data.decode("utf-8"), object_pairs_hook=trace_input.unique)
-    except RecursionError as error:
-        raise ValueError("Invalid nested trace document.") from error
-    match result:
-        case {
-            "status": "ok",
-            "diagnostics": [],
-            "trace": {
-                "guides": list(guides),
-                "requirements": list(requirements),
-                "decisions": list(links),
-                "observations": dict(observations),
-            } as trace,
-        } if result.keys() == {"status", "diagnostics", "trace"} and trace.keys() == {
-            "guides",
-            "decisions",
-            "observations",
-            "requirements",
-        }:
-            pass
-        case _:
-            raise ValueError("Expected one complete checkout trace.")
-    owners = {r["owner"] for r in routes}
-    files = trace_observations(observations, owners, guides)
-    promises = require_rows(routes, requirements, "requirement")
-    constraints = require_rows(decisions, links, "decision")
-    for row in promises.values():
-        actual = row["declaration"]
-        fields = {"declaration", "implementationOwner", "bases"}
-        if not row.get("bases") or row["bases"] != bases.get(actual["requirement"]):
-            raise ValueError(f"Different basis for {actual['requirement']}.")
-        if "test" in actual:
-            fields.add("testOwner")
-        if (
-            row.keys() != fields
-            or any(
-                files.get(actual[key].partition("#")[0]) != actual["owner"]
-                for key in ("requirement", "acceptance", "spec", "config")
-                if key in actual
-            )
-            or row["implementationOwner"] != files.get(actual["implementation"])
-            or row["implementationOwner"] is None
-            or (
-                "test" in actual
-                and (
-                    row["testOwner"] is None
-                    or row["testOwner"] != files.get(actual["test"])
-                )
-            )
-        ):
-            raise ValueError(
-                f"Invalid evidence owner for {actual['owner']} {actual['id']}."
-            )
-    for row in constraints.values():
-        match row:
-            case {
-                "ruleOwner": str(rule),
-                "harnessOwner": str(owner),
-                "requirementId": str(key),
-            }:
-                target = promises.get((owner, key))
-                if (
-                    row.keys()
-                    == {"declaration", "ruleOwner", "harnessOwner", "requirementId"}
-                    and files.get(row["declaration"]["record"])
-                    == row["declaration"]["owner"]
-                    and rule == files.get(row["declaration"]["rule"].partition("#")[0])
-                    and owner
-                    == files.get(row["declaration"]["harness"].partition("#")[0])
-                    and target
-                    and target["declaration"]["acceptance"]
-                    == row["declaration"]["harness"]
-                ):
-                    continue
-        raise ValueError("Missing or inconsistent qualified decision target.")
-    return trace
 
 
 def verify_trace(

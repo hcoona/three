@@ -167,11 +167,17 @@ before running [`eng verify trace`](../../../scopes/eng/docs/04-contracts/trace.
 Require the matching process exit and [both sets of declarations](../../verification/README.md#trace-evidence).
 Inventory requirements and decisions separately. Even when an automatic
 harness points at a manual-only case, retain the structural declarations
-for review. A missing collection cannot supply an empty comparison.
+for review. Collect structurally readable test links even when the
+file-only hook rejects their suite placement. A missing collection
+cannot supply an empty comparison.
 Compare the actual admitted guide, parent and evidence-owner fields
-with the snapshot's verified scopes and local file observations. Do not
-infer ownership in the driver or qualify this response using a different
-trace. Reject duplicates or field changes independently of order. Record the
+with the snapshot's verified scopes and local file observations. The
+[report consumer](../../scripts/trace_report.py) checks the wire fields.
+For an automatic witness match the observed owner's direct suite to both
+the declaring scope's eligible suites and the test path, by whole path
+segments. Compare supplied facts only. Do not infer ownership in the
+driver or qualify this response using a different trace. Reject duplicates
+or field changes independently of order. Record the
 process exit in `exits.trace`, accepted declarations in
 `decisionDeclarations` and a qualified `trace` only on success. Keep
 `requirements` with observed bindings when available even on trace

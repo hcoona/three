@@ -59,7 +59,10 @@ Use a local source, a recorded decision or a pinned external record.
 An inherited contract is not a substitute for human approval of new intent.
 
 Keep each `Basis:` declaration on one line. Every inline source link
-on these lines before the first ID counts. The first locator remains
+on these lines before the first ID counts. Start with a link. Use plain
+bracketed labels, destinations without parentheses or whitespace and
+an optional double-quoted title. Do not use additional square brackets
+for prose or reference-style links. The first locator remains
 the representative basis; the qualified trace includes them all.
 
 For each ID use the same heading in `docs/06-acceptance/` and one route

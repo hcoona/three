@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci
+from repo.scripts import acceptance, ci
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, copy_catalog_modules, copy_working_files
 
@@ -18,6 +18,7 @@ def sample():
     # A and B intentionally declare the same requirement and decision IDs.
     a = {
         "owner": ".",
+        "kind": "repository",
         "id": "SHOW-001",
         "requirement": "repo/docs/03-requirements/quote.md#show-001",
         "test": "repo/tests/test_quote.py",
@@ -27,6 +28,7 @@ def sample():
     }
     b = {
         "owner": "scopes/B",
+        "kind": "component",
         "id": "SHOW-001",
         "requirement": "scopes/B/docs/03-requirements/quote.md#show-001",
         "manual": "manual check",
@@ -81,11 +83,21 @@ def sample():
     }
     view["observations"] = {
         "scopes": [
-            {"owner": view["guides"][0]["owner"], "assetRoot": "repo"},
+            {
+                "owner": view["guides"][0]["owner"],
+                "assetRoot": "repo",
+                "eligibleTests": ["repo/tests"],
+                "tests": "repo/tests",
+                "projects": [],
+            },
             {
                 "owner": view["guides"][1]["owner"],
                 "assetRoot": "scopes/B",
                 "parentRoot": ".",
+                "eligibleTests": ["scopes/B/tests", "repo/tests"],
+                "tests": "scopes/B/tests",
+                "projects": [{"primary": True, "path": "B.csproj"}],
+                "contracts": {},
             },
         ],
         "files": {
@@ -112,6 +124,23 @@ def sources(routes):
     return {item["requirement"]: ["repo/docs/README.md"] for item in routes}
 
 
+def break_suite(view: dict, shape: str) -> None:
+    repo = view["observations"]["scopes"][0]
+    if shape == "paired":
+        row = view["requirements"][0]
+        row["testOwner"] = "scopes/B"
+        view["observations"]["files"][row["declaration"]["test"]] = "scopes/B"
+    elif shape == "missingSuite":
+        del repo["tests"]
+    elif shape == "ineligible":
+        repo["eligibleTests"] = []
+    elif shape == "misplaced":
+        repo["tests"] = "repo/other"
+        repo["eligibleTests"] = ["repo/other"]
+    else:
+        raise AssertionError(shape)
+
+
 @pytest.mark.tlc
 def test_trace_evidence(tmp_path: Path) -> None:
     trace = tmp_path / "rows"
@@ -122,7 +151,7 @@ def test_trace_evidence(tmp_path: Path) -> None:
         "TraceEvidenceOracle",
         trace=trace,
     )
-    expect_states(result, 60)
+    expect_states(result, 84)
     shapes = (
         "full",
         "reverse",
@@ -134,6 +163,10 @@ def test_trace_evidence(tmp_path: Path) -> None:
         "empty",
         "evidence",
         "guide",
+        "paired",
+        "missingSuite",
+        "ineligible",
+        "misplaced",
     )
     remaining = set(product(shapes, (0, 1), ("ok", "failed", "incomplete")))
     for row in trace.read_text().splitlines():
@@ -158,6 +191,8 @@ def test_trace_evidence(tmp_path: Path) -> None:
             requirements[0]["testOwner"] = "scopes/B"
         elif shape == "guide":
             view["guides"][1]["parentRoot"] = "scopes/B"
+        elif shape in {"paired", "missingSuite", "ineligible", "misplaced"}:
+            break_suite(view, shape)
         elif shape == "empty":
             requirements.clear()
             links.clear()
@@ -177,11 +212,37 @@ def test_trace_evidence(tmp_path: Path) -> None:
 
 @pytest.mark.tlc
 @pytest.mark.parametrize(
-    "fault", ["OnlyTests", "SameSet", "TrustDocument", "AnyKnownOwner"]
+    "fault",
+    ["OnlyTests", "SameSet", "TrustDocument", "AnyKnownOwner", "TrustWitnessOwner"],
 )
 def test_trace_evidence_fault(tmp_path: Path, fault: str) -> None:
     result = run_tlc(ROOT / "repo", tmp_path, "TraceEvidenceOracle", fault)
     expect_invariant(result, "ExactEvidence", initial=True)
+
+
+def test_shared_suite_evidence() -> None:
+    routes, decisions, view = sample()
+    # B borrows the repository's suite, without a suite of its own.
+    scope = view["observations"]["scopes"][1]
+    del scope["tests"]
+    scope["eligibleTests"] = ["repo/tests"]
+    test = view["requirements"][1]
+    test["testOwner"] = "."
+    for declaration in (test["declaration"], routes[1]):
+        del declaration["manual"]
+        declaration.update(test=routes[0]["test"], witness=routes[0]["witness"])
+
+    def admit():
+        packet = json.dumps({"trace": view, "status": "ok", "diagnostics": []})
+        return ci.trace_evidence(0, packet.encode(), routes, decisions, sources(routes))
+
+    assert admit() == view
+    # Identical owner, but a path prefix is not a suite segment.
+    alternate = "repo/tests-extra/test_quote.py"
+    routes[1]["test"] = test["declaration"]["test"] = alternate
+    view["observations"]["files"][alternate] = "."
+    with pytest.raises(ValueError, match="suite"):
+        admit()
 
 
 @pytest.mark.parametrize(
@@ -203,6 +264,18 @@ def test_trace_evidence_fault(tmp_path: Path, fault: str) -> None:
         "guide-id",
         "missing-observation",
         "missing-both",
+        "missing-suite",
+        "missing-projects",
+        "missing-eligibility",
+        "missing-contracts",
+        "paired",
+        "paired-implementation",
+        "paired-rule",
+        "bad-primary",
+        "bad-group",
+        "bad-inheritance",
+        "not-eligible",
+        "different-suite",
         "source",
     ],
 )
@@ -229,6 +302,34 @@ def test_unavailable_trace(
         del view["guides"][1]["parentRoot"]
     if fault == "foreign":
         view["decisions"][1]["harnessOwner"] = "."
+    scopes = view["observations"]["scopes"]
+    if fault == "missing-suite":
+        break_suite(view, "missingSuite")
+    if fault == "missing-eligibility":
+        del scopes[0]["eligibleTests"]
+    if fault == "missing-projects":
+        del scopes[1]["projects"]
+    if fault == "missing-contracts":
+        del scopes[1]["contracts"]
+    if fault == "paired":
+        break_suite(view, "paired")
+    if fault == "paired-implementation":
+        view["requirements"][0]["implementationOwner"] = "."
+        view["observations"]["files"][routes[0]["implementation"]] = "."
+    if fault == "paired-rule":
+        for decision in view["decisions"]:
+            decision["ruleOwner"] = "scopes/B"
+        view["observations"]["files"][decisions[0]["rule"].split("#")[0]] = "scopes/B"
+    if fault == "bad-group":
+        scopes[1]["directGroup"] = "."
+    if fault == "bad-primary":
+        scopes[1]["projects"][0]["primary"] = 1
+    if fault == "bad-inheritance":
+        scopes[1]["eligibleTests"].pop()
+    if fault == "not-eligible":
+        break_suite(view, "ineligible")
+    if fault == "different-suite":
+        break_suite(view, "misplaced")
     if fault == "test-owner":
         view["requirements"][0]["testOwner"] = "scopes/B"
     if fault == "implementation-owner":
@@ -338,7 +439,44 @@ def test_job_uses_the_verified_trace(eng_assembly: Path, tmp_path: Path) -> None
         verdict.save(tmp_path / "trace.json", {"attempt": "local"}).read_bytes()
     )
     assert saved["trace"] == verdict.trace
-    # Mutate only the emitted projection of a real admitted response.
+    # Mutate a real admitted response; leave the prior inventories untouched.
+    for field in ("eligibleTests", "tests", "projects"):
+        observed = json.loads(json.dumps(verdict.trace))
+        repo = next(
+            row
+            for row in observed["observations"]["scopes"]
+            if row["owner"]["root"] == "."
+        )
+        del repo[field]
+        damaged = json.dumps(
+            {"status": "ok", "diagnostics": [], "trace": observed}
+        ).encode()
+        with pytest.raises(ValueError):
+            ci.trace_evidence(
+                0, damaged, verdict.routes, verdict.decisions, verdict.bases
+            )
+    # Substitute *all* references to one file at a time. Otherwise another
+    # unchanged witness in that file could already expose the mismatch.
+    witnesses = {
+        r["declaration"]["test"]
+        for r in verdict.trace["requirements"]
+        if r.get("testOwner") not in (None, ".")
+    }
+    assert "scopes/eng/tests/test_trace.py" in witnesses
+    for path in witnesses:
+        observed = json.loads(json.dumps(verdict.trace))
+        for child in observed["requirements"]:
+            if child["declaration"].get("test") == path:
+                child["testOwner"] = "."
+        observed["observations"]["files"][path] = "."
+        damaged = json.dumps(
+            {"status": "ok", "diagnostics": [], "trace": observed}
+        ).encode()
+        with pytest.raises(ValueError):
+            ci.trace_evidence(
+                0, damaged, verdict.routes, verdict.decisions, verdict.bases
+            )
+
     guide = next(
         g for g in saved["trace"]["guides"] if g["owner"]["root"] == "scopes/eng"
     )
@@ -398,7 +536,7 @@ def test_verified_owners_match_real_paths(eng_assembly: Path) -> None:
         assert row["harnessOwner"] == owner(decision["harness"].split("#")[0])
 
 
-@pytest.mark.parametrize("fault", ["manual", "requirements", "decisions"])
+@pytest.mark.parametrize("fault", ["manual", "requirements", "decisions", "suite"])
 def test_declaration_failure_keeps_independent_evidence(
     git_worktree: Path, tmp_path: Path, eng_assembly: Path, fault: str
 ) -> None:
@@ -439,6 +577,36 @@ def test_declaration_failure_keeps_independent_evidence(
             for number, mode in (("0001", "Test"), ("0002", "Review"))
         )
     )
+    if fault == "suite":
+        (root / "repo/repoCatalog.pkl").write_text(
+            'amends "verification/catalog/Catalog.pkl"\n'
+            'components { ["scopes/A"] { primaryProject = "A.csproj" } }\n'
+        )
+        child = root / "scopes/A"
+        (child / "tests").mkdir(parents=True)
+        (child / "A.csproj").write_text("<Project />")
+        (child / "tests/test_quote.py").write_text("def test_price(): pass\n")
+        for folder in ("03-requirements", "06-acceptance", "02-architecture"):
+            (child / "docs" / folder).mkdir(parents=True)
+        for name in (
+            "03-requirements/quote.md",
+            "06-acceptance/quote.md",
+            "02-architecture/rule.md",
+        ):
+            (child / "docs" / name).write_bytes((docs / name).read_bytes())
+        (child / "docs/README.md").write_text(
+            (docs / "README.md").read_text().replace("repository:", "component:")
+        )
+        (docs / "README.md").write_text(
+            (docs / "README.md")
+            .read_text()
+            .replace(
+                "manual: review display",
+                "[test_price](../../scopes/A/tests/test_quote.py)",
+            )
+        )
+        with pytest.raises(ValueError, match="outside"):
+            acceptance.check(root)
     if fault == "requirements":
         (docs / "03-requirements/quote.md").unlink()
     elif fault == "decisions":
@@ -459,5 +627,9 @@ def test_declaration_failure_keeps_independent_evidence(
     ]
     if fault != "decisions":
         assert [d["mode"] for d in saved["decisionDeclarations"]] == ["Test", "Review"]
-    if fault != "requirements":
+    if fault == "suite":
+        assert len(saved["requirements"]) == len(saved["basisLinks"]) == 2
+        assert saved["requirements"][0]["test"] == "scopes/A/tests/test_quote.py"
+        assert saved["requirements"][1]["manual"] == "review display"
+    elif fault != "requirements":
         assert saved["requirements"][0]["manual"] == "review display"

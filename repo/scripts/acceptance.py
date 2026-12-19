@@ -24,7 +24,7 @@ ENTRY = re.compile(
     r"\((06-acceptance/[\w.-]+\.md)#([\w-]+)\) — "
     r"(?:\[([^\]]+)\]\(([^)]+)\)|manual: (\S.*))"
 )
-BASIS = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
+BASIS = re.compile(r'\[[^\[\]]+\]\(([^()\s]+)(?:[ \t]+"[^"]*")?\)')
 REFINES = re.compile(
     r"Refines \[([^]]+)\]\(([^)]+)\) via \[([^]]+)\]\(([^)]+)\): (\S.*)"
 )
@@ -111,6 +111,8 @@ def check_declarations(
     owners: list[tuple[Path, set[str]]],
     files: set[Path],
     sources: dict[str, list[str]] | None = None,
+    *,
+    observe: bool = False,
 ) -> list[dict[str, str]]:
     issues = []
     routes: list[dict[str, str]] = []
@@ -119,7 +121,16 @@ def check_declarations(
     declared = {owner for owner, _ in owners}
     for owner, kinds in owners:
         issues.extend(
-            inspect(root, files, owner, kinds, routes, declared, sources=sources)
+            inspect(
+                root,
+                files,
+                owner,
+                kinds,
+                routes,
+                declared,
+                sources=sources,
+                observe=observe,
+            )
         )
     if issues:
         raise ValueError("\n".join(issues))
@@ -213,8 +224,9 @@ def bases(root: Path, files: set[Path], file: Path) -> list[str]:
         if not line.startswith("Basis:"):
             continue
         body = line.removeprefix("Basis: ")
-        if not BASIS.match(body):
-            raise ValueError(f"{file}: expected a Basis: link")
+        rest = BASIS.sub("", body)
+        if not BASIS.match(body) or "[" in rest or "]" in rest:
+            raise ValueError(f"{file}: unsupported or missing Basis: link")
         for url in BASIS.findall(body):
             if url.startswith("https://"):
                 if not re.search(r"/[a-f0-9]{40}(?:[a-f0-9]{24})?(?:/|#|$)", url):
@@ -346,6 +358,7 @@ def inspect(
     routes: list[dict[str, str]] | None = None,
     declared: set[Path] | None = None,
     *,
+    observe: bool = False,
     headings: dict[str, dict[str, str]] | None = None,
     sources: dict[str, list[str]] | None = None,
 ) -> Iterator[str]:
@@ -402,7 +415,7 @@ def inspect(
             except ValueError as error:
                 yield f"{index}: {key}: {error}"
                 continue
-            if headings is None and not any(
+            if not observe and not any(
                 path.is_relative_to(
                     (directory if scope == owner else assets(scope)) / "tests"
                 )

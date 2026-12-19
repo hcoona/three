@@ -396,3 +396,28 @@ def test_all_basis_links(eng_assembly: Path) -> None:
         assert row["reasons"] == ["reference"]
         assert len(row["bases"]) == 3 and row["bases"][0] == row["declaration"]["basis"]
         assert path in [p.split("#")[0] for p in row["bases"][1:]]
+
+
+def test_secondary_title(eng_assembly: Path, git_worktree: Path) -> None:
+    root = git_worktree
+    workspace(root)
+    requirement = root / CHILD / "docs/03-requirements/items.md"
+    original = requirement.read_text()
+    titled = original.replace("#shared)", '#shared "Additional source")')
+    assert original != titled
+    requirement.write_text(titled)
+    cli = ["dotnet", eng_assembly]
+    result = run(root, cli, "trace", FOCUS["basis"])
+    assert any(
+        row["declaration"]["owner"] == CHILD and "reference" in row["reasons"]
+        for row in result["trace"]["requirements"]
+    )
+    for invalid in (
+        titled.replace("#shared", "#gone"),
+        titled.replace('"Additional source"', "unsupported"),
+    ):
+        requirement.write_text(invalid)
+        assert (
+            run(root, cli, *QUERY, status="failed")["diagnostics"][0]["code"]
+            == "invalid-trace"
+        )
