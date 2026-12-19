@@ -80,10 +80,11 @@ TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verificat
    Reject qualification but preserve the complete decision inventory.
    Break the requirement inventory independently; the decision inventory
    is still needed. Check the inverse too.
-5. Keep declarations, identities, outcomes and exit fixed. Substitute
+5. Keep declarations, case IDs, outcomes and exit fixed. Substitute
    a different existing root for a test, implementation, rule or guide
-   parent, or omit a component identity. Reject the submitted trace;
-   a later correct query cannot repair that observation.
+   parent, omit a component identity or repeat one literal component ID
+   across distinct roots in both observations and guides. Reject the
+   submitted trace; a later correct query cannot repair that observation.
 6. Drop a verified suite, eligibility, project array or contract map.
    Change the test owner and the file observation together while leaving
    the path in another suite. Refuse the inconsistent evidence. On an

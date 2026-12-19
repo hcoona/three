@@ -122,6 +122,14 @@ def trace_observations(
     if by_root.keys() != kinds.keys():
         raise ValueError("Missing verified trace scopes.")
 
+    # Reject a repeated wire identity. Native identity extraction and
+    # case-insensitive collision checks remain with eng.
+    ids = [
+        s["owner"]["id"] for s in by_root.values() if s["owner"]["kind"] == "component"
+    ]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Repeated component ID in verified observations.")
+
     expected = {}
     children: dict[str, list[str]] = {root: [] for root in by_root}
     for root, scope in by_root.items():

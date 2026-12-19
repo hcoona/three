@@ -33,21 +33,22 @@ def vstest(
                 raise ValueError("Invalid VSTest discovery envelope.") from error
             match event:
                 case {
-                    "Version": 7,
+                    "Version": int(7),
                     "MessageType": "TestDiscovery.TestFound",
                     "Payload": list(batch),
                 } if not complete:
                     pass
                 case {
-                    "Version": 7,
+                    "Version": int(7),
                     "MessageType": "TestDiscovery.Completed",
                     "Payload": {
                         "IsAborted": False,
-                        "TotalTests": int(count),
+                        "TotalTests": count,
                         "LastDiscoveredTests": final,
                     },
                 } if (
                     not complete
+                    and type(count) is int
                     and count == len(expected)
                     and (final is None or isinstance(final, list))
                 ):

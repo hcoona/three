@@ -21,6 +21,8 @@ from repo.scripts import ci, native_locations
         "late",
         "incomplete",
         "count",
+        "boolean-count",
+        "noninteger-protocol",
         "protocol",
     ],
 )
@@ -51,7 +53,7 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
     }
     packets = [first, last]
 
-    def read():
+    def read(expected: list[str]):
         log.write_text(
             "header\n"
             + "".join(
@@ -62,9 +64,9 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
                 for p in packets
             )
         )
-        return native_locations.vstest(tmp_path, log, assembly, [a, b])
+        return native_locations.vstest(tmp_path, log, assembly, expected)
 
-    valid = read()
+    valid = read([a, b])
     assert set(valid) == {a, b}
     suite = "native Prices [net11.0]"
     verdict = ci.Verdict(native_locations={suite: valid})
@@ -90,10 +92,20 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
         packets.pop()
     elif fault == "count":
         last["Payload"]["TotalTests"] = 1
+    elif fault == "boolean-count":
+        packets.pop(0)
+        last["Payload"]["TotalTests"] = 1
+        assert read([b]) == {b: valid[b]}
+        last["Payload"]["TotalTests"] = True
+        with pytest.raises(ValueError):
+            read([b])
+        return
+    elif fault == "noninteger-protocol":
+        first["Version"] = 7.0
     else:
         first["Version"] = 6
     with pytest.raises(ValueError):
-        read()
+        read([a, b])
 
 
 def test_unavailable_location_preserves_native_failures(

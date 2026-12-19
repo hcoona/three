@@ -455,6 +455,18 @@ def test_job_uses_the_verified_trace(eng_assembly: Path, tmp_path: Path) -> None
             ci.trace_evidence(
                 0, damaged, verdict.routes, verdict.decisions, verdict.bases
             )
+    # Equal guide and scope identities can still contradict a second row.
+    observed = json.loads(json.dumps(verdict.trace))
+    for rows in (observed["guides"], observed["observations"]["scopes"]):
+        owners = {row["owner"]["root"]: row["owner"] for row in rows}
+        assert owners["scopes/develop-behavior"]["id"] != owners["scopes/eng"]["id"]
+        owners["scopes/develop-behavior"]["id"] = owners["scopes/eng"]["id"]
+    damaged = json.dumps(
+        {"status": "ok", "diagnostics": [], "trace": observed}
+    ).encode()
+    with pytest.raises(ValueError, match="component ID"):
+        ci.trace_evidence(0, damaged, verdict.routes, verdict.decisions, verdict.bases)
+
     # Substitute *all* references to one file at a time. Otherwise another
     # unchanged witness in that file could already expose the mismatch.
     witnesses = {
