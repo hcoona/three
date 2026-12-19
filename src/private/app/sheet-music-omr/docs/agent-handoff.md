@@ -28,6 +28,8 @@ requires its own accepted `Delivery Wave` entry and protocol on `main`.
 
 For data selection, synthetic examples, training, scoring or a disputed
 reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
+For review prompts or claims about effort, ask
+[what the pianist still has to check](recognition-design.md#what-the-pianist-still-has-to-check).
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
@@ -72,6 +74,10 @@ with `ReadingLaws`: the ordinary configuration checks `BlindPair`; the
 deliberately false [ClippedWitness](models/ClippedWitness.cfg) should fail
 on `StructurallyCertifiedInk`. Neither check reads a score collection or
 establishes that a particular rendering is legible.
+
+For a review change, ask: “Two prompts flag the same erroneous bar. Has
+either saved the pianist a full pass?” Distinguish reaching the bar,
+locating the actual mistake and measuring the work that remains.
 
 ### Local checks
 
