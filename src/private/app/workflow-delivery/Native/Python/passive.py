@@ -25,7 +25,12 @@ def _guard_uv_configuration(document: dict) -> dict:
     if not isinstance(uv, dict):
         message = "The UV configuration must be a table."
         raise UnsupportedContextError(message)
-    if set(uv) - {"workspace", "sources", "exclude-newer"}:
+    if set(uv) - {
+        "workspace",
+        "sources",
+        "exclude-newer",
+        "required-environments",
+    }:
         message = "The requested UV settings need native adaptation."
         raise UnsupportedContextError(message)
     if "exclude-newer" in uv and (
@@ -34,6 +39,18 @@ def _guard_uv_configuration(document: dict) -> dict:
     ):
         message = "The UV exclude-newer setting must be a non-empty string."
         raise UnsupportedContextError(message)
+    if "required-environments" in uv:
+        markers = uv["required-environments"]
+        if (
+            not isinstance(markers, list)
+            or not markers
+            or not all(isinstance(m, str) and m.strip() for m in markers)
+        ):
+            message = (
+                "UV required-environments must be a non-empty list of "
+                "non-empty strings."
+            )
+            raise UnsupportedContextError(message)
     return uv
 
 

@@ -101,6 +101,10 @@ under `src/`, with internal delivery fixtures under `tests/`; there is no separa
 top-level `OnePython/` workspace. Project
 manifests own their dependencies, supported versions and package contracts.
 
+For packages without a source distribution, `tool.uv.required-environments`
+makes uv reject versions without a Linux x86_64 wheel during resolution.
+This does not restrict the workspace to Linux or guarantee source builds.
+
 The root `.python-version` and setup-uv configuration `.config/uv/uv.toml`
 are generated from `mise.lock`, checked against
 `mise.toml`. After a Python or UV lock update, run
