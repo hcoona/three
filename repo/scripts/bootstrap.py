@@ -43,6 +43,57 @@ OVERRIDES = (
 ).split(",")
 
 
+# MSBuild imports process variables as properties. Pass an explicit set
+# to evaluation AND construction. Never project the launched CLI's env.
+HOST = """
+    PATH PATHEXT SYSTEMROOT WINDIR COMSPEC SYSTEMDRIVE PROGRAMDATA
+    PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 PROCESSOR_ARCHITECTURE
+    HOME USER USERPROFILE HOMEDRIVE HOMEPATH LOCALAPPDATA APPDATA
+    TMPDIR TEMP TMP LANG LANGUAGE LC_ALL LC_CTYPE TZ
+    LD_LIBRARY_PATH DYLD_LIBRARY_PATH XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME
+    HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY SSL_CERT_DIR SSL_CERT_FILE
+    DOTNET_ROOT DOTNET_ROOT_X64 DOTNET_ROOT_X86 DOTNET_ROOT_ARM64
+    DOTNET_CLI_HOME DOTNET_NOLOGO DOTNET_CLI_TELEMETRY_OPTOUT DOTNET_PROCESSOR_COUNT
+    DOTNET_SYSTEM_GLOBALIZATION_INVARIANT CI CONTINUOUSINTEGRATIONBUILD
+""".split()
+SETTINGS = """
+    DefineConstants LangVersion Nullable CheckForOverflowUnderflow
+    TreatWarningsAsErrors WarningsAsErrors WarningsNotAsErrors NoWarn
+    RuntimeIdentifier RuntimeIdentifiers AppHostRuntimeIdentifier RuntimeIdentifierGraphPath
+    UserRuntimeConfig
+""".split()
+BUILD_ENV = frozenset(name.upper() for name in (*HOST, *SETTINGS, *OVERRIDES))
+
+
+def build_environment(caller: dict[str, str]) -> dict[str, str]:
+    # Some per-file overrides also change SDK target selection if set as
+    # global properties. Do not attempt a different build with those paths.
+    unsupported = {
+        "projectdepsfilepath",
+        "projectruntimeconfigfilepath",
+        "projectruntimeconfigdevfilepath",
+        "assemblyattributespath",
+        "compilergeneratedfilesoutputpath",
+        "assemblyinformationcacheoutputpath",
+        "documentationfile",
+        "errorlog",
+        "pdbfile",
+        "cleanfile",
+        "_generateruntimeconfigurationpropertyinputscache",
+    }
+    for name, value in caller.items():
+        if value and name.lower() in unsupported:
+            raise ValueError(f"Unsupported eng output override: {name}")
+    env = {
+        name: value
+        for name, value in caller.items()
+        if name.upper() in BUILD_ENV
+        or name.upper().startswith(("NUGET_", "NUGETPACKAGESOURCECREDENTIALS_"))
+    }
+    env["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0"
+    return env
+
+
 def digest(path: Path) -> str:
     if not path.is_file():
         raise ValueError(f"Expected a regular file: {path}")
@@ -81,6 +132,7 @@ def storage(work: Path) -> list[str]:
         f"-p:RestoreOutputPath={base}/",
         f"-p:ProjectAssetsFile={base}/project.assets.json",
         f"-p:IntermediateOutputPath={obj}/",
+        f"-p:TargetRefPath={obj}/ref/eng.dll",
         f"-p:GeneratedGlobalUsingsFile={obj}/eng.GlobalUsings.g.cs",
         f"-p:GeneratedAssemblyInfoFile={obj}/eng.AssemblyInfo.cs",
         f"-p:TargetFrameworkMonikerAssemblyAttributesPath={obj}/TargetFramework.cs",
@@ -103,29 +155,12 @@ def build(
     entry = work / ENG_ENTRY
     directory = entry.parent.parent
     directory.mkdir()
-    # Some per-file overrides also change SDK target selection if set as
-    # global properties. Do not attempt a different build with those paths.
-    unsupported = {
-        "projectdepsfilepath",
-        "projectruntimeconfigfilepath",
-        "projectruntimeconfigdevfilepath",
-        "assemblyattributespath",
-        "compilergeneratedfilesoutputpath",
-        "assemblyinformationcacheoutputpath",
-        "documentationfile",
-        "errorlog",
-        "pdbfile",
-        "cleanfile",
-        "_generateruntimeconfigurationpropertyinputscache",
-    }
-    for name, value in env.items():
-        if value and name.lower() in unsupported:
-            raise ValueError(f"Unsupported eng output override: {name}")
     process = subprocess.run(
         [
             "dotnet",
             "build",
             PROJECT,
+            "--disable-build-servers",
             *OPTIONS,
             *storage(work),
             "--artifacts-path",
@@ -139,7 +174,7 @@ def build(
             f"-getResultOutputFile:{work / 'resolved.json'}",
         ],
         cwd=root,
-        env=env,
+        env=build_environment(env),
         stdout=sys.stderr,
         check=True,
     )
@@ -181,6 +216,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
             if config.is_file() and config not in configs:
                 configs.append(config)
 
+    env = build_environment(env)
     result = work / "evaluation.json"
     subprocess.run(
         [
@@ -192,7 +228,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
             *storage(work),
             f"-p:ArtifactsPath={work / 'eng'}",
             "-getProperty:MSBuildVersion,MSBuildBinPath,NETCoreSdkVersion,TargetFramework,"
-            "DefineConstants,UserRuntimeConfig,ProjectAssetsFile,"
+            "DefineConstants,UserRuntimeConfig,ProjectAssetsFile,RuntimeIdentifierGraphPath,"
             + ",".join(OVERRIDES),
             "-getItem:MSBuildImportedProject,Compile,EditorConfigFiles,GlobalAnalyzerConfigFiles,EmbeddedResource,None",
             f"-getResultOutputFile:{result}",
@@ -218,6 +254,9 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
             return None
 
         sdk = Path(props["MSBuildBinPath"])
+        graph = Path(props.pop("RuntimeIdentifierGraphPath"))
+        if graph != sdk / "PortableRuntimeIdentifierGraph.json":
+            return None
         imports = [Path(row["FullPath"]) for row in items["MSBuildImportedProject"]]
         if not imports or not items["Compile"] or items["EmbeddedResource"]:
             return None
@@ -227,7 +266,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
         ):
             return None
 
-        files = [root / "global.json", *configs, *imports]
+        files = [root / "global.json", graph, *configs, *imports]
         for kind in ("Compile", "EditorConfigFiles", "GlobalAnalyzerConfigFiles"):
             for row in items[kind]:
                 path = Path(row["FullPath"])
@@ -241,14 +280,9 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
         (str(p.relative_to(root) if p.is_relative_to(root) else p), digest(p))
         for p in files
     ]
-    # MSBuild imports environment properties. Do not log or store values.
-    # Transport paths and the task invocation are not inputs to this recipe.
-    environment = {
-        k: v
-        for k, v in env.items()
-        if not k.startswith("MISE_")
-        and k not in {"PWD", "OLDPWD", "PATH", "VIRTUAL_ENV", "_", "SHLVL"}
-    }
+    # The host path may include a worktree-specific virtual environment.
+    # SDK location and version come from the actual evaluation above.
+    environment = {k: v for k, v in env.items() if k.upper() != "PATH"}
     return identity([digest(Path(__file__)), OPTIONS, props, paths, environment])
 
 

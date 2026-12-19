@@ -409,6 +409,7 @@ def test_publication_boundary(
     [
         ("CompilerResponseFile", b"CS2007"),
         ("AppHostSourcePath", b"NETSDK1029"),
+        ("RuntimeIdentifierGraphPath", b"MSB4018"),
         ("UserRuntimeConfig", b"MSB4018"),
         ("NuGetLockFilePath", b"NU1004"),
         ("packages.eng.lock.json", b"NU1004"),
@@ -454,6 +455,23 @@ def test_redirected_build_input(
         )
         template = json.loads(plan.read_bytes())["Properties"]["AppHostSourcePath"]
         good, bad = Path(template).read_bytes(), b"not an apphost"
+    elif selector == "RuntimeIdentifierGraphPath":
+        rid = subprocess.check_output(
+            [
+                "dotnet",
+                "msbuild",
+                PROJECT,
+                "-nologo",
+                "-getProperty:NETCoreSdkRuntimeIdentifier",
+            ],
+            cwd=root,
+            text=True,
+        ).strip()
+        alias = "probe-" + rid.rsplit("-", 1)[-1]
+        env["AppHostRuntimeIdentifier"] = alias
+        env["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0"
+        good = json.dumps({"runtimes": {alias: {"#import": [rid]}, rid: {}}})
+        bad = "invalid"
     elif selector == "UserRuntimeConfig":
         good, bad = "{}\n", "{\n"
     else:
@@ -507,6 +525,30 @@ def test_redirected_build_input(
         changed = call()
         assert changed.returncode == 0 and changed.stdout == expected, changed
     external.write_bytes(bad if isinstance(bad, bytes) else bad.encode())
+    if selector == "RuntimeIdentifierGraphPath":
+        fresh = tmp_path / "direct"
+        control = subprocess.run(
+            [
+                "dotnet",
+                "build",
+                PROJECT,
+                "--disable-build-servers",
+                "-c",
+                "Release",
+                "-p:RestoreLockedMode=true",
+                "--artifacts-path",
+                fresh,
+                "--output",
+                fresh / "app",
+            ],
+            cwd=root,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+        assert control.returncode and b"ResolveAppHosts" in control.stdout, (
+            control.stdout
+        )
     blocked = call()
     assert blocked.returncode and not blocked.stdout, blocked
     assert failure in blocked.stderr, blocked
@@ -530,7 +572,13 @@ def test_nonregular_receipt(git_worktree: Path, tmp_path: Path) -> None:
         command, cwd=git_worktree, env=env, capture_output=True, timeout=12
     )
     assert result.returncode and not result.stdout and b"receipt.json" in result.stderr
-    assert "eng.dll" not in calls.read_text()
+    # SDK property values can themselves contain the reference DLL name.
+    commands = [json.loads(line) for line in calls.read_text().splitlines()]
+    assert [command[:2] for command in commands] == [
+        ["git", "rev-parse"],
+        ["git", "rev-parse"],
+        ["dotnet", "msbuild"],
+    ]
 
 
 @pytest.mark.parametrize("mode", ["local", "job"])
@@ -627,3 +675,68 @@ def test_reject_per_file_redirect(
     with pytest.raises(ValueError, match="ProjectDepsFilePath"):
         ci.build_eng(git_worktree, work)
     assert not target.exists()
+
+
+def test_invalid_output_cannot_reuse_a_valid_selection(
+    git_worktree: Path, tmp_path: Path
+) -> None:
+    caller = checkout(git_worktree)
+    env = instrument(tmp_path)
+    subprocess.run([*TASK, "--help"], cwd=caller, env=env, check=True)
+    target = git_worktree / "outside.deps.json"
+    env["ProjectDepsFilePath"] = str(target)
+    result = subprocess.run([*TASK, "--help"], cwd=caller, env=env, capture_output=True)
+    assert result.returncode and b"ProjectDepsFilePath" in result.stderr, result
+    assert not target.exists() and not result.stdout
+
+
+@pytest.mark.parametrize("mode", ["local", "job"])
+def test_reference_assembly_is_private(
+    mode: str, git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    caller = checkout(root)
+    destination = root / "repo/redirected.dll"
+    monkeypatch.setenv("TargetRefPath", str(destination))
+    if mode == "job":
+        work = tmp_path / "direct"
+        work.mkdir()
+        ci.build_eng(root, work)
+        assert not destination.exists()
+        assert (work / "eng/obj/eng/release/ref/eng.dll").is_file()
+    else:
+        subprocess.run(
+            [*TASK, "--help"], cwd=caller, env=instrument(tmp_path), check=True
+        )
+        assert not destination.exists()
+
+
+def test_build_environment_is_not_the_command_environment(
+    git_worktree: Path, tmp_path: Path
+) -> None:
+    root = git_worktree
+    caller = checkout(root)
+    env = instrument(tmp_path)
+    env["OutsideRecipe"] = "present"
+    project = root / PROJECT
+    project.write_text(
+        project.read_text().replace(
+            "</Project>",
+            """  <Target Name="CheckInputs" BeforeTargets="Build">
+      <Error Condition="'$(OutsideRecipe)' != ''" Text="Inherited an undeclared input." />
+  </Target>
+</Project>""",
+        )
+    )
+    program = project.with_name("Program.cs")
+    source = program.read_text()
+    program.write_text(
+        source.replace(
+            "var layout =",
+            'Console.Error.WriteLine("caller=" + Environment.GetEnvironmentVariable("OutsideRecipe"));\n'
+            "        var layout =",
+        )
+    )
+    result = subprocess.run([*TASK, "--help"], cwd=caller, env=env, capture_output=True)
+    assert result.returncode == 0 and b"caller=present" in result.stderr, result
+    assert b"eng context" in result.stdout

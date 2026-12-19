@@ -69,9 +69,9 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    reviewed auxiliary file set and SDK-default assets path. Include
    ignored sources, SDK identity, import bytes, analyzer configuration,
    runtime template, SDK and package configuration and the launcher
-   recipe. Use logical paths inside the checkout. Hash the environment
-   conservatively except task, shell and launcher location details;
-   never persist its values. Environment changes can cause extra misses.
+   recipe. Use logical paths inside the checkout. Hash the
+   [build environment](#direct-build-environment) except launcher
+   path details. Do not persist its values. Changes can cause extra misses.
 3. `build` invokes the explicit Build target. Both evaluation and
    construction give the SDK launcher-owned paths for restore, generated
    files, compilation and final output. Never use an inherited intermediate
@@ -91,6 +91,28 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    opening them. `launch` runs only the fixed
    assembly path in that selection. A registration edit changes the
    reader's data, not the executable.
+
+## Direct build environment
+
+MSBuild can import an environment variable as a property. A list of
+forbidden names is not a closed set of inputs: the next SDK setting
+can redirect a file, including an output. Both the job and local builder
+use the same explicit build environment. This is not a general wrapper
+for a caller's customized `dotnet build`.
+
+- Keep platform, SDK, locale, package and transport settings needed
+  to run the tools. Only pass supported build settings, defined in
+  [bootstrap.py](../../scripts/bootstrap.py). Preserve their effective
+  values for a fresh build too. A build depending on a new ambient
+  switch must declare it here and test it before relying on it.
+- File-valued input overrides such as a runtime identifier graph
+  require a private build. Include the default graph bytes in the
+  ordinary key. Force the reference assembly into private storage.
+  A clean directory is insufficient when a persistent build server
+  can retain the previous graph. Use isolated SDK processes.
+- This projection does not apply to the final CLI process, installed
+  tools, package builds or native test projects. Do not filter the
+  caller's environment for Git or Pkl when the selected CLI runs.
 
 This is not a shared build service. Trust the user, SDK, NuGet store
 and checkout as for a direct build. A custom build must respect the

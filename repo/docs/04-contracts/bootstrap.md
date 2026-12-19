@@ -3,7 +3,10 @@
 For [PLATFORM-002](../03-requirements/engineering-platform.md#platform-002),
 use a trusted, stable Git worktree with the selected toolchain. Running
 the launcher can run the reader project's build logic. This is not a
-sandbox for inspecting a stranger's checkout.
+sandbox for inspecting a stranger's checkout. The task and CI direct
+builder use a [controlled build environment](../05-design/bootstrap.md#direct-build-environment).
+Arbitrary shell variables are not implicit build options. Run the selected
+CLI in the caller's environment.
 
 ```sh
 mise run --quiet --raw eng -- context scopes/eng/src/Program.cs
