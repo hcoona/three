@@ -36,6 +36,7 @@ FOCUS = {
     "child": CHILD + "/price.py",
     "joint": JOINT + "/price.py",
     "shared": GROUP + "/tests/test_quote.py",
+    "basis": PEER + "/second.md",
 }
 QUERY = ("verify", "trace")
 
@@ -109,6 +110,7 @@ jointContracts { ["scopes/Joint"] { participants { "Child"; "Peer" } } }
     for part in (PARENT, CHILD, PEER):
         write(root / part / (Path(part).name + ".csproj"), "<Project />")
     write(root / "AGENTS.md", "# Root\n")
+    write(root / FOCUS["basis"], "## Shared\nSecondary basis.\n")
     for owner in ROOTS:
         base = root / assets(owner)
         write(base / "AGENTS.md", "# Instructions\n")
@@ -121,9 +123,11 @@ jointContracts { ["scopes/Joint"] { participants { "Child"; "Peer" } } }
         write(implementation, "def price(): pass\n")
         docs = base / "docs"
         write(docs / "02-architecture/rule.md", "## Prices\nCharge once.\n")
+        other = link(docs / "03-requirements", root / FOCUS["basis"])
+        extra = f" and [also]({other}#shared)" if owner == CHILD else ""
         write(
             docs / "03-requirements/items.md",
-            "Basis: [Rule](../02-architecture/rule.md#prices)\n## PRICE-001\nReturn the price.\n",
+            f"Basis: [Rule](../02-architecture/rule.md#prices){extra}\n## PRICE-001\nReturn the price.\n",
         )
         code = root / GROUP / "price.py" if owner == CHILD else implementation
         write(
@@ -157,7 +161,7 @@ def selected(bits: list[int]) -> list[str]:
 @pytest.mark.tlc
 def test_trace_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -> None:
     path = tmp_path / "traces"
-    expect_states(run_tlc(ENG, tmp_path, "TraceOracle", "TraceOracle", trace=path), 128)
+    expect_states(run_tlc(ENG, tmp_path, "TraceOracle", "TraceOracle", trace=path), 160)
     remaining = set(
         product(
             [*SUITES, "manual", "participant"],
@@ -232,11 +236,13 @@ def test_trace_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) ->
                     and suite == GROUP
                     or focus == "joint"
                     and owner == JOINT
+                    or focus == "basis"
+                    and owner == CHILD
                 )
                 assert ("harness" in row["reasons"]) == (
                     owner == target or owner in roots[1:]
                 )
-    assert not remaining and valid == 56
+    assert not remaining and valid == 70
 
 
 @pytest.mark.tlc
@@ -370,3 +376,21 @@ def test_trace_is_not_a_local_fallback(eng_assembly: Path, git_worktree: Path) -
     )
     rejected = run(root, cli, "trace", "package.json", status="failed")
     assert rejected["diagnostics"][0]["code"] == "no-owner"
+
+
+def test_all_basis_links(eng_assembly: Path) -> None:
+    for path in (
+        "repo/docs/03-requirements/development.md",
+        "repo/docs/01-governance/document-governance.md",
+    ):
+        trace = run(ROOT, ["dotnet", eng_assembly], "trace", path)["trace"]
+        assert [g["owner"]["root"] for g in trace["guides"]] == ["."]
+        (row,) = [
+            r
+            for r in trace["requirements"]
+            if r["declaration"]["owner"] == "scopes/eng"
+            and r["declaration"]["id"] == "ENG-008"
+        ]
+        assert row["reasons"] == ["reference"]
+        assert len(row["bases"]) == 3 and row["bases"][0] == row["declaration"]["basis"]
+        assert path in [p.split("#")[0] for p in row["bases"][1:]]

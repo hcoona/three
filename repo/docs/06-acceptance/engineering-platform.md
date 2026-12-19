@@ -76,3 +76,7 @@ TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verificat
    [trace check](../../../scopes/eng/docs/06-acceptance/trace.md#eng-008)
    to reject the candidate. Keep the declared bindings and independent
    test outcomes in the report, not a qualified trace or a passing verdict.
+4. Leave an accepted `Test` link pointing at a newly manual route.
+   Reject qualification but preserve the complete decision inventory.
+   Break the requirement inventory independently; the decision inventory
+   is still needed. Check the inverse too.

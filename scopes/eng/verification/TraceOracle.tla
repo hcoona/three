@@ -14,7 +14,7 @@ Roots == {R, G, P, C, S, J}
 Init ==
     /\ source \in {"self","parent","group","repo","peer","joint","participant","manual"}
     /\ link \in {"test","review","cross","proposal"}
-    /\ focus \in {"full","child","shared","joint"}
+    /\ focus \in {"full","child","shared","joint","basis"}
 Next == UNCHANGED <<source, link, focus>>
 
 Lender == CASE source = "parent" -> P [] source = "group" -> G
@@ -27,7 +27,8 @@ Route(o) ==
         manual == (o \notin {C, S} /\ ~(o = J /\ source = "participant"))
                   \/ (o = C /\ source = "manual")
     IN [owner |-> o, id |-> "PRICE-001", suite |-> witness, manual |-> manual,
-        files |-> IF manual THEN {} ELSE {Append(witness,"test")}]
+        files |-> (IF manual THEN {} ELSE {Append(witness,"test")})
+                  \cup (IF o = C THEN {Append(S,"basis")} ELSE {})]
 Target == IF link = "cross" THEN S ELSE C
 Decision(o) ==
     [owner |-> o, id |-> "ADR-0001", liveRule |-> o # R \/ link # "proposal",
@@ -35,8 +36,9 @@ Decision(o) ==
      test |-> o = R /\ link # "review"]
 Query ==
     [all |-> focus = "full",
-     owner |-> CASE focus = "child" -> C [] focus = "joint" -> J [] OTHER -> G,
-     file |-> IF focus = "shared" THEN Append(G,"test") ELSE <<"unmapped">>]
+     owner |-> CASE focus = "child" -> C [] focus = "joint" -> J [] focus = "basis" -> S [] OTHER -> G,
+     file |-> CASE focus = "shared" -> Append(G,"test")
+               [] focus = "basis" -> Append(S,"basis") [] OTHER -> <<"unmapped">>]
 View == TraceView(Roots, Roots, {Route(o) : o \in Roots}, {Decision(o) : o \in Roots}, Query, TRUE)
 
 \* Expectations by concrete scenario, not by running the decision again.
@@ -45,9 +47,9 @@ Good ==
     /\ link # "proposal"
     /\ ~(source = "manual" /\ link = "test")
 Ancestors == CASE focus = "full" -> Roots [] focus = "child" -> {R,G,P,C}
-               [] focus = "joint" -> {R,J} [] OTHER -> {R,G}
+               [] focus = "joint" -> {R,J} [] focus = "basis" -> {R,S} [] OTHER -> {R,G}
 Promises == CASE focus = "full" -> Roots [] focus = "child" -> {G,P,C,Target}
-              [] focus = "joint" -> {J,Target}
+              [] focus = "joint" -> {J,Target} [] focus = "basis" -> {C,S}
               [] OTHER -> {G,Target} \cup (IF source = "group" THEN {C} ELSE {})
 Deciders == {d.owner : d \in View.decisions}
 Owners == {r.owner : r \in View.routes}

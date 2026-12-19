@@ -6,7 +6,7 @@ internal delegate Task<ProcessOutput> ReadDocuments(string root, byte[] inventor
 
 internal sealed record DocumentFacts(string[] Problems, OwnerDocuments[] Documents, RecordLink[] Records);
 internal sealed record OwnerDocuments(string Owner, Dictionary<string, string> Requirements,
-    Dictionary<string, string> Criteria, Route[] Routes);
+    Dictionary<string, string> Criteria, Route[] Routes, Dictionary<string, string[]> Bases);
 
 internal static class TraceReader
 {

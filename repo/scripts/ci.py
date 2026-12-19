@@ -29,6 +29,7 @@ class Verdict:
     routes: list[dict[str, str]] = field(default_factory=list)
     requirements: list[dict] = field(default_factory=list)
     decisions: list[dict[str, str]] | None = None
+    bases: dict[str, list[str]] = field(default_factory=dict)
     trace: dict | None = None
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
@@ -219,6 +220,8 @@ class Verdict:
             "failures": sorted(self.failures),
             "gaps": sorted(self.gaps),
         }
+        if self.bases:
+            result["basisLinks"] = self.bases
         if self.decisions is not None:
             result["decisionDeclarations"] = self.decisions
         if self.trace is not None:
@@ -479,9 +482,13 @@ def worker_eng(log: Path) -> Path:
 def observe_declarations(root: Path, verdict: Verdict) -> None:
     """Seal both declaration sets independently of the trace that arrives."""
     owners, files = acceptance.inventory(root)
-    verdict.routes = acceptance.check_declarations(root, owners, files)
-    records = adr_index.declarations(root, owners, files)
-    verdict.decisions = [r for r in records if r["status"] == "Accepted"]
+    with verdict.checking("requirement declarations"):
+        sources = {}
+        verdict.routes = acceptance.check_declarations(root, owners, files, sources)
+        verdict.bases = sources
+    with verdict.checking("decision declarations"):
+        records = adr_index.declarations(root, owners, files, observe=True)
+        verdict.decisions = [r for r in records if r["status"] == "Accepted"]
 
 
 def require_rows(
@@ -510,6 +517,7 @@ def trace_evidence(
     data: bytes,
     routes: list[dict[str, str]],
     decisions: list[dict[str, str]] | None,
+    bases: dict[str, list[str]],
 ) -> dict:
     """TraceEvidence.Admit compares identities, not policy or test results."""
     if code or not routes or decisions is None:
@@ -567,12 +575,14 @@ def trace_evidence(
     constraints = require_rows(decisions, links, "decision")
     for row in promises.values():
         actual = row["declaration"]
-        fields = {"declaration", "implementationOwner"}
+        fields = {"declaration", "implementationOwner", "bases"}
+        if not row.get("bases") or row["bases"] != bases.get(actual["requirement"]):
+            raise ValueError(f"Different basis for {actual['requirement']}.")
         if "test" in actual:
             fields.add("testOwner")
         if row.keys() != fields or any(
             not isinstance(row[key], str) or row[key] not in owners
-            for key in fields - {"declaration"}
+            for key in fields - {"declaration", "bases"}
         ):
             raise ValueError(
                 f"Invalid evidence owner for {actual['owner']} {actual['id']}."
@@ -620,7 +630,11 @@ def verify_trace(
     if result.returncode:
         print(result.stdout.decode("utf-8", errors="replace"), flush=True)
     verdict.trace = trace_evidence(
-        result.returncode, result.stdout, verdict.routes, verdict.decisions
+        result.returncode,
+        result.stdout,
+        verdict.routes,
+        verdict.decisions,
+        verdict.bases,
     )
     # The trace is authoritative. Preserve the earlier order for report consumers.
     qualified = {

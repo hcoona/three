@@ -24,7 +24,7 @@ ENTRY = re.compile(
     r"\((06-acceptance/[\w.-]+\.md)#([\w-]+)\) — "
     r"(?:\[([^\]]+)\]\(([^)]+)\)|manual: (\S.*))"
 )
-BASIS = re.compile(r"Basis: \[[^\]]+\]\(([^)\s]+)\)")
+BASIS = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 REFINES = re.compile(
     r"Refines \[([^]]+)\]\(([^)]+)\) via \[([^]]+)\]\(([^)]+)\): (\S.*)"
 )
@@ -107,7 +107,10 @@ def check(root: Path) -> list[dict[str, str]]:
 
 
 def check_declarations(
-    root: Path, owners: list[tuple[Path, set[str]]], files: set[Path]
+    root: Path,
+    owners: list[tuple[Path, set[str]]],
+    files: set[Path],
+    sources: dict[str, list[str]] | None = None,
 ) -> list[dict[str, str]]:
     issues = []
     routes: list[dict[str, str]] = []
@@ -115,7 +118,9 @@ def check_declarations(
     # checkout comparison uses eng's verified suite roots (ENG-005).
     declared = {owner for owner, _ in owners}
     for owner, kinds in owners:
-        issues.extend(inspect(root, files, owner, kinds, routes, declared))
+        issues.extend(
+            inspect(root, files, owner, kinds, routes, declared, sources=sources)
+        )
     if issues:
         raise ValueError("\n".join(issues))
     return routes
@@ -199,29 +204,37 @@ def has_heading(file: Path, anchor: str) -> bool:
     )
 
 
-def basis(root: Path, files: set[Path], file: Path) -> str:
+def bases(root: Path, files: set[Path], file: Path) -> list[str]:
+    """Keep all explicit sources in order; the first is the legacy locator."""
+    sources = []
     for line in lines(root / file):
         if line.startswith("## ") and IDENTIFIER.fullmatch(line[3:]):
             break
-        if match := BASIS.match(line):
-            url = match[1]
+        if not line.startswith("Basis:"):
+            continue
+        body = line.removeprefix("Basis: ")
+        if not BASIS.match(body):
+            raise ValueError(f"{file}: expected a Basis: link")
+        for url in BASIS.findall(body):
             if url.startswith("https://"):
                 if not re.search(r"/[a-f0-9]{40}(?:[a-f0-9]{24})?(?:/|#|$)", url):
                     raise ValueError(
                         f"{file}: pin the external basis or cite a local decision"
                     )
-                return url
+                sources.append(url)
+                continue
             target, _, anchor = url.partition("#")
             path = local(root, file.parent, target)
-            if path != file and present(root, files, path):
-                if (
-                    anchor
-                    and path.suffix == ".md"
-                    and not has_heading(root / path, anchor)
-                ):
-                    raise ValueError(f"{file}: missing basis heading {url}")
-                return path.as_posix() + (f"#{anchor}" if anchor else "")
-    raise ValueError(f"{file}: missing or unresolved Basis: link before requirements")
+            if path == file or not present(root, files, path):
+                raise ValueError(f"{file}: unresolved Basis: {url}")
+            if anchor and path.suffix == ".md" and not has_heading(root / path, anchor):
+                raise ValueError(f"{file}: missing basis heading {url}")
+            sources.append(path.as_posix() + (f"#{anchor}" if anchor else ""))
+    if not sources:
+        raise ValueError(
+            f"{file}: missing or unresolved Basis: link before requirements"
+        )
+    return sources
 
 
 def enabled(config: Path, prop: str) -> bool:
@@ -258,7 +271,13 @@ def enabled(config: Path, prop: str) -> bool:
 
 
 def mapping(
-    root: Path, files: set[Path], owner: Path, key: str, requirement: Path, record: Path
+    root: Path,
+    files: set[Path],
+    owner: Path,
+    key: str,
+    requirement: Path,
+    record: Path,
+    basis: str,
 ) -> dict[str, str]:
     body = dict(sections(root / record))[key]
     links = [m for line in body if (m := REFINES.fullmatch(line))]
@@ -279,7 +298,7 @@ def mapping(
     ):
         raise ValueError(f"missing implementation reference {code}: {symbol}")
     route = {
-        "basis": basis(root, files, requirement),
+        "basis": basis,
         "requirement": f"{requirement.as_posix()}#{key.lower()}",
         "acceptance": f"{record.as_posix()}#{key.lower()}",
         "implementation": code.as_posix(),
@@ -328,6 +347,7 @@ def inspect(
     declared: set[Path] | None = None,
     *,
     headings: dict[str, dict[str, str]] | None = None,
+    sources: dict[str, list[str]] | None = None,
 ) -> Iterator[str]:
     directory = assets(owner) if "repository" in kinds else owner
     docs = directory / "docs"
@@ -412,7 +432,12 @@ def inspect(
                     continue
             method = {"test": path.as_posix(), "witness": witness}
         try:
-            links = mapping(root, files, directory, key, requirements[key], record)
+            references = bases(root, files, requirements[key])
+            links = mapping(
+                root, files, directory, key, requirements[key], record, references[0]
+            )
+            if sources is not None:
+                sources[links["requirement"]] = references
         except ValueError as error:
             yield f"{record}: {key}: {error}"
             continue

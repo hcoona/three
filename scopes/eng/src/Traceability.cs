@@ -9,8 +9,8 @@ internal sealed record Route(string Owner, string Id, string Kind, string Basis,
     string? Spec = null, string? Operator = null, string? Config = null, string? Property = null,
     string? Manual = null, string? Test = null, string? Witness = null)
 {
-    public bool References(string file) => file == Implementation || file == Test || file == Spec || file == Config
-        || file == Requirement.Split('#')[0] || file == Acceptance.Split('#')[0] || file == Basis.Split('#')[0];
+    public bool References(string file, string[] bases) => file == Implementation || file == Test || file == Spec || file == Config
+        || file == Requirement.Split('#')[0] || file == Acceptance.Split('#')[0] || bases.Any(b => file == b.Split('#')[0]);
 }
 
 internal sealed record RecordLink(string Owner, string Id, string Title, string Record, string Status,
@@ -18,7 +18,7 @@ internal sealed record RecordLink(string Owner, string Id, string Title, string 
 
 internal sealed record Guide(OwnerInfo Owner, string Index, string? ParentRoot);
 internal sealed record Constraint(RecordLink Declaration, string RuleOwner, string HarnessOwner, string RequirementId);
-internal sealed record Obligation(Route Declaration, string ImplementationOwner, string? TestOwner, string[]? Reasons = null);
+internal sealed record Obligation(Route Declaration, string[] Bases, string ImplementationOwner, string? TestOwner, string[]? Reasons = null);
 internal sealed record TraceInfo(Guide[] Guides, Constraint[] Decisions, Obligation[] Requirements);
 
 internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> files, Func<string, string> ownerAt)
@@ -68,9 +68,14 @@ internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> fi
                         throw new InvalidDataException($"{route.Owner} {route.Id}: ineligible test '{path}' from {testOwner}.");
                     }
                 }
-                yield return new(route, ownerAt(route.Implementation), testOwner);
+                if (!doc.Bases.TryGetValue(route.Requirement, out var sources) || sources == null
+                    || sources.Length == 0 || sources[0] != route.Basis || sources.Any(Blank))
+                {
+                    throw new JsonException($"Missing or inconsistent sources for {doc.Owner} {route.Id}.");
+                }
+                yield return new(route, sources, ownerAt(route.Implementation), testOwner);
             }
-            if (!ids.SetEquals(doc.Requirements.Keys) || !ids.SetEquals(doc.Criteria.Keys)
+            if (doc.Bases.Count != ids.Count || !ids.SetEquals(doc.Requirements.Keys) || !ids.SetEquals(doc.Criteria.Keys)
                 || !kinds.SetEquals(Kinds(scope)))
             {
                 throw new JsonException($"Incomplete or inconsistent declarations under {doc.Owner}.");
@@ -193,7 +198,7 @@ internal sealed class Traceability(ScopeInfo[] scopes, IReadOnlySet<RepoPath> fi
             var reasons = new List<string>();
             if (r.Owner == focus.Owner.Root) reasons.Add("local");
             if (targets.Contains((r.Owner, r.Id))) reasons.Add("harness");
-            if (r.References(focus.Path)) reasons.Add("reference");
+            if (r.References(focus.Path, item.Bases)) reasons.Add("reference");
             if (reasons.Count != 0)
             {
                 selected.Add(item with { Reasons = reasons.ToArray() });

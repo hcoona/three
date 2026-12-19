@@ -46,7 +46,10 @@ Use `eng context` for a local answer independent of these checks.
   manual work. For a focus return the union of local obligations, targets
   of the listed harnesses and explicit file references from any scope.
   Give all matching `reasons`: `local`, `harness`, `reference`.
-  A reference matches the exact selected file in a local basis, requirement,
+  Keep the representative `declaration.basis` and all links from the
+  requirement's `Basis:` line in `bases` in source order, including
+  additional local sources and pinned external references.
+  A reference matches the exact selected file in any local basis, requirement,
   criterion, implementation, test, specification or configuration.
   A cross-reference does not extend the guide chain.
 

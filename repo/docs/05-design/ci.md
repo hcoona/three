@@ -151,6 +151,9 @@ exit when launch itself failed.
 In full CI, [verify_trace](../../scripts/ci.py) rechecks that selection
 before running [`eng verify trace`](../../../scopes/eng/docs/04-contracts/trace.md).
 Require the matching process exit and [both sets of declarations](../../verification/README.md#trace-evidence).
+Inventory requirements and decisions separately. Even when an automatic
+harness points at a manual-only case, retain the structural declarations
+for review. A missing collection cannot supply an empty comparison.
 Reject duplicates or field changes independently of order. Record the
 process exit in `exits.trace`, accepted declarations in
 `decisionDeclarations` and a qualified `trace` only on success. Keep

@@ -344,7 +344,8 @@ separation and actual exit codes with the [CLI cases](../docs/06-acceptance/firs
 
 [TraceOracle](TraceOracle.tla) exercises [ENG-008](../docs/06-acceptance/trace.md#eng-008)
 with the same local IDs in six scopes. Eight suite choices, four links
-and four requests yield 128 states, 56 accepted. [Replay](../tests/test_trace.py)
+and five requests (including a secondary basis link) yield 160 states,
+70 accepted. [Replay](../tests/test_trace.py)
 the rows through real Git, Pkl, the declaration adapter and the CLI.
 `ExactTrace` rejects [bare IDs](UnqualifiedId.cfg), [proposed rules](AcceptProposal.cfg),
 [borrowed suites](BorrowPeer.cfg), [unrelated guides](InheritParticipants.cfg)

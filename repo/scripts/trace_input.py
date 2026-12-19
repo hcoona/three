@@ -72,11 +72,16 @@ def observe(root: Path) -> None:
     documents = []
     for owner, kinds in owners:
         headings: dict[str, dict[str, str]] = {}
+        sources: dict[str, list[str]] = {}
         routes: list[dict[str, str]] = []
         issues.extend(
-            acceptance.inspect(root, files, owner, kinds, routes, headings=headings)
+            acceptance.inspect(
+                root, files, owner, kinds, routes, headings=headings, sources=sources
+            )
         )
-        documents.append({"owner": owner.as_posix(), **headings, "routes": routes})
+        documents.append(
+            {"owner": owner.as_posix(), **headings, "routes": routes, "bases": sources}
+        )
     try:
         records = adr_index.declarations(root, owners, files, observe=True)
     except ValueError as error:

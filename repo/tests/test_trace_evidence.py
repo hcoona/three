@@ -11,7 +11,7 @@ import pytest
 
 from repo.scripts import ci
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
-from repo.tests.worktrees import ROOT, copy_working_files
+from repo.tests.worktrees import ROOT, copy_catalog_modules, copy_working_files
 
 
 def sample():
@@ -19,6 +19,7 @@ def sample():
     a = {
         "owner": ".",
         "id": "SHOW-001",
+        "requirement": "repo/docs/03-requirements/quote.md#show-001",
         "test": "repo/tests/test_quote.py",
         "witness": "test_quote",
         "acceptance": "repo/docs/06-acceptance/case.md#show-001",
@@ -26,6 +27,7 @@ def sample():
     b = {
         "owner": "scopes/B",
         "id": "SHOW-001",
+        "requirement": "scopes/B/docs/03-requirements/quote.md#show-001",
         "manual": "manual check",
         "acceptance": "scopes/B/docs/06-acceptance/case.md#show-001",
     }
@@ -36,7 +38,7 @@ def sample():
         "mode": "Review",
         "harness": b["acceptance"],
     }
-    view = {
+    view: dict = {
         "guides": [
             {
                 "owner": {"root": ".", "kind": "repository"},
@@ -72,7 +74,13 @@ def sample():
             },
         ],
     }
+    for row in view["requirements"]:
+        row["bases"] = ["repo/docs/README.md"]
     return [a, b], [d, e], json.loads(json.dumps(view))
+
+
+def sources(routes):
+    return {item["requirement"]: ["repo/docs/README.md"] for item in routes}
 
 
 @pytest.mark.tlc
@@ -122,7 +130,9 @@ def test_trace_evidence(tmp_path: Path) -> None:
             {"trace": view, "status": status, "diagnostics": []}
         ).encode()
         try:
-            received = ci.trace_evidence(exit_code, encoded, routes, decisions)
+            received = ci.trace_evidence(
+                exit_code, encoded, routes, decisions, sources(routes)
+            )
         except ValueError:
             assert not expected, row
         else:
@@ -187,7 +197,7 @@ def test_unavailable_trace(
         return subprocess.CompletedProcess(command, code, data)
 
     monkeypatch.setattr(subprocess, "run", run)
-    verdict = ci.Verdict(routes=routes, decisions=decisions)
+    verdict = ci.Verdict(routes=routes, decisions=decisions, bases=sources(routes))
     with verdict.checking("trace"):
         ci.verify_trace(git_worktree, tmp_path, selected, verdict)
     assert commands == (
@@ -312,3 +322,68 @@ def test_verified_owners_match_real_paths(eng_assembly: Path) -> None:
         decision = row["declaration"]
         assert row["ruleOwner"] == owner(decision["rule"].split("#")[0])
         assert row["harnessOwner"] == owner(decision["harness"].split("#")[0])
+
+
+@pytest.mark.parametrize("fault", ["manual", "requirements", "decisions"])
+def test_declaration_failure_keeps_independent_evidence(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path, fault: str
+) -> None:
+    root = git_worktree
+    # This fixture includes no original inputs. The baseline inventory
+    # references actual files in the source checkout, so use a minimal case.
+    copy_catalog_modules(root)
+    copy_working_files(ROOT, root, "repo/scripts")
+    (root / "repo/repoCatalog.pkl").write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+    )
+    docs = root / "repo/docs"
+    adr = docs / "02-architecture/adr"
+    adr.mkdir(parents=True)
+    (adr.parent / "rule.md").write_text("## Quotes\nPrice.\n")
+    (docs / "03-requirements").mkdir()
+    (docs / "06-acceptance").mkdir()
+    (docs / "03-requirements/quote.md").write_text(
+        "Basis: [Rule](../02-architecture/rule.md#quotes)\n## PRICE-001\nPrice.\n"
+    )
+    (docs / "06-acceptance/quote.md").write_text(
+        "## PRICE-001\n"
+        "Refines [PRICE-001](../03-requirements/quote.md#price-001) via [Quotes](../02-architecture/rule.md): display.\n"
+        "Predicate: compare the displayed amount.\n"
+    )
+    (docs / "README.md").write_text(
+        "- repository: [PRICE-001](06-acceptance/quote.md#price-001) — manual: review display\n"
+    )
+    for number in ("0001", "0002"):
+        (adr / f"{number}-quote.md").write_text(
+            f"# ADR-{number} — Prices\n\n## Status\n\nAccepted\n\n## Confirmation\n\nCheck.\n"
+        )
+    index = adr / "README.md"
+    index.write_text(
+        "".join(
+            f"| [ADR-{number}]({number}-quote.md) | Prices | Accepted | [Rule](../rule.md#quotes) | "
+            f"[{mode}: display](../../06-acceptance/quote.md#price-001) |\n"
+            for number, mode in (("0001", "Test"), ("0002", "Review"))
+        )
+    )
+    if fault == "requirements":
+        (docs / "03-requirements/quote.md").unlink()
+    elif fault == "decisions":
+        index.unlink()
+    job = ci.Verdict()
+    with job.checking("requirements"):
+        ci.observe_declarations(root, job)
+    with job.checking("trace"):
+        ci.verify_trace(root, eng_assembly.parents[2], ci.build_info(eng_assembly), job)
+    job.coverage("independent", ["case"], [("case", "passed")])
+    job.bind()
+    saved = json.loads(
+        job.save(tmp_path / "case.json", {"attempt": fault}).read_bytes()
+    )
+    assert "trace" in saved["gaps"] and saved["exits"]["trace"] == 1
+    assert "trace" not in saved and saved["outcomes"]["independent"]["case"] == [
+        "passed"
+    ]
+    if fault != "decisions":
+        assert [d["mode"] for d in saved["decisionDeclarations"]] == ["Test", "Review"]
+    if fault != "requirements":
+        assert saved["requirements"][0]["manual"] == "review display"
