@@ -578,7 +578,9 @@ def test_nonregular_receipt(git_worktree: Path, tmp_path: Path) -> None:
         ["git", "rev-parse"],
         ["git", "rev-parse"],
         ["dotnet", "msbuild"],
+        ["dotnet", "nuget"],
     ]
+    assert commands[-1][2:4] == ["config", "paths"]
 
 
 @pytest.mark.parametrize("mode", ["local", "job"])
@@ -740,3 +742,99 @@ def test_build_environment_is_not_the_command_environment(
     result = subprocess.run([*TASK, "--help"], cwd=caller, env=env, capture_output=True)
     assert result.returncode == 0 and b"caller=present" in result.stderr, result
     assert b"eng context" in result.stdout
+
+
+def test_effective_nuget_config(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path
+) -> None:
+    """Exercise the actual machine/user/project selection, not just project ancestors."""
+    root = git_worktree
+    checkout(root)
+    if (ROOT / "nuget.config").exists():
+        shutil.copyfile(ROOT / "nuget.config", root / "nuget.config")
+    home = tmp_path / "user home"
+    user = home / (".nuget/NuGet" if os.name != "nt" else "NuGet") / "NuGet.Config"
+    user.parent.mkdir(parents=True)
+    env = instrument(tmp_path)
+    env.pop("NUGET_PACKAGES", None)
+    env.update(
+        HOME=str(home),
+        USERPROFILE=str(home),
+        APPDATA=str(home),
+        DOTNET_CLI_HOME=str(home),
+        DOTNET_NOLOGO="1",
+        MISE_ORIGINAL_CWD=str(root),
+    )
+    # Point at the populated native store without copying a developer config.
+    assets = eng_assembly.parents[1] / "obj/eng/project.assets.json"
+    store = json.loads(assets.read_bytes())["project"]["restore"]["packagesPath"]
+    setting = '<configuration><config><add key="globalPackagesFolder" value="{}" /></config></configuration>'
+    user.write_text(setting.format(store))
+
+    def run():
+        return subprocess.run(
+            [sys.executable, "-m", "repo.scripts", "--", "--help"],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            timeout=90,
+        )
+
+    warm = run()
+    assert warm.returncode == 0 and b"eng context" in warm.stdout, warm
+    (receipt,) = (tmp_path / "cache/eng").rglob("receipt.json")
+
+    blocked = tmp_path / "not a directory"
+    blocked.touch()
+    user.write_text(setting.format(blocked))
+    fresh = tmp_path / "control"
+    reference = subprocess.run(
+        [
+            "dotnet",
+            "build",
+            PROJECT,
+            "--disable-build-servers",
+            "-p:RestoreLockedMode=true",
+            "-c",
+            "Release",
+            "--artifacts-path",
+            fresh,
+            "--output",
+            fresh / "app",
+        ],
+        cwd=root,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=90,
+    )
+    assert reference.returncode and b"error " in reference.stdout, reference
+    (tmp_path / "calls").unlink()
+    result = run()
+    assert result.returncode and not result.stdout and b"error " in result.stderr, (
+        result
+    )
+    assert [receipt] == list((tmp_path / "cache/eng").rglob("receipt.json"))
+    assert not any(
+        Path(json.loads(row)[1]).name == "eng.dll"
+        for row in (tmp_path / "calls").read_text().splitlines()
+    )
+
+    user.write_text(setting.format(store))
+    assert run().stdout == warm.stdout
+    name = root / "scopes/eng/NuGet.Config"
+    name.write_text("<configuration />")
+    other = tmp_path / "compare"
+    other.mkdir()
+    entry, _ = bootstrap.build(root, other, env)
+    actual = entry.parents[1] / "obj/eng/project.assets.json"
+    selected = json.loads(actual.read_bytes())["project"]["restore"]["configFilePaths"]
+    assert {user, name} <= set(map(Path, selected))
+    assert list(map(Path, selected)) == bootstrap.nuget_configs(
+        root, bootstrap.build_environment(env)
+    )
+    added = bootstrap.input_key(root, tmp_path, env)
+    assert added and added != receipt.parent.name
+    name.unlink()
+    assert bootstrap.input_key(root, tmp_path, env) == receipt.parent.name
+    assert not (root / PROJECT.parent / "nuget.config").exists()

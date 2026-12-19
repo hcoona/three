@@ -37,7 +37,10 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
    path fixed while changing a symbol, then supplying an invalid option.
    Repeat with a broken runtime template, a changed apphost template,
    redirected and project-specific locks, and a runtime identifier graph
-   used to select an apphost. A warm cache must never mask a fresh build error.
+   used to select an apphost. With an isolated user profile, change
+   only the package directory in user NuGet settings. Compare with a
+   fresh locked build. Include adding and removing configuration files.
+   A warm cache must never mask a fresh build error.
 3. Damage a dependency, interrupt publication, fail after writing output,
    remove an output and prevent launch. Replace a receipt with a FIFO
    on POSIX. Reject it without waiting for a writer. No stale answer may

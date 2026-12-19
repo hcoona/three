@@ -68,8 +68,12 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    `packages.eng.lock.json` even with an empty lock property. Require the
    reviewed auxiliary file set and SDK-default assets path. Include
    ignored sources, SDK identity, import bytes, analyzer configuration,
-   runtime template, SDK and package configuration and the launcher
-   recipe. Use logical paths inside the checkout. Hash the
+   runtime template and launcher recipe. On every lookup ask NuGet for
+   the ordered configuration paths at the absolute project directory,
+   including applicable user and machine files. Hash their paths and
+   contents, not a hand-maintained set of names. Compare discovery with
+   the locked restore in the [native test](../../tests/test_bootstrap.py).
+   Use logical paths inside the checkout. Hash the
    [build environment](#direct-build-environment) except launcher
    path details. Do not persist its values. Changes can cause extra misses.
 3. `build` invokes the explicit Build target. Both evaluation and

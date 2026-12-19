@@ -192,6 +192,28 @@ def build(
         raise ValueError("Incomplete SDK build results.") from error
 
 
+def nuget_configs(root: Path, env: dict[str, str]) -> list[Path]:
+    """Use NuGet's own precedence, including the user and machine profiles."""
+    # An absolute starting directory matters: a relative one can create a
+    # new default nuget.config in the checkout on the selected SDK.
+    output = subprocess.check_output(
+        [
+            "dotnet",
+            "nuget",
+            "config",
+            "paths",
+            "--working-directory",
+            (root / PROJECT).parent.absolute(),
+        ],
+        cwd=root,
+        env=env,
+    )
+    paths = [Path(os.fsdecode(row)) for row in output.splitlines()]
+    if not paths or any(not path.is_absolute() or not path.is_file() for path in paths):
+        raise ValueError("Unable to identify the effective NuGet configuration.")
+    return paths
+
+
 def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     """Evaluation only. Use native item inclusion, not Git or source globs."""
     for file, expected in RECIPE.items():
@@ -205,16 +227,11 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     runtime = project.with_name("runtimeconfig.template.json")
     if project.with_name("packages.eng.lock.json").exists():
         return None
-    configs = []
     for folder in project.parents:
         if any(
             (folder / name).exists() for name in ("MSBuild.rsp", "Directory.Build.rsp")
         ):
             return None
-        for name in ("nuget.config", "NuGet.Config", "NuGet.config"):
-            config = folder / name
-            if config.is_file() and config not in configs:
-                configs.append(config)
 
     env = build_environment(env)
     result = work / "evaluation.json"
@@ -266,7 +283,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
         ):
             return None
 
-        files = [root / "global.json", graph, *configs, *imports]
+        files = [root / "global.json", graph, *nuget_configs(root, env), *imports]
         for kind in ("Compile", "EditorConfigFiles", "GlobalAnalyzerConfigFiles"):
             for row in items[kind]:
                 path = Path(row["FullPath"])
