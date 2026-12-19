@@ -24,7 +24,8 @@ For example, to test scan augmentation, change the image treatment, not
 the music, labels or training budget. Check whether gains transfer to real
 pages before drawing conclusions about the intended use.
 
-[Assess the reading](#account-for-what-changed) before any human edit.
+[Score the frozen first reading](#account-for-what-changed) (`P0`), not the
+working edition. The pianist can start editing without waiting for evaluation.
 Suppose the first reading omits a chord tone and a fingering in the same
 aligned bar, both scored at L1. Restoring just the tone improves chord
 membership and can reduce edit distance, even though the bar still fails
