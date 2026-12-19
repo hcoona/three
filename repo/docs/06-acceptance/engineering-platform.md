@@ -33,9 +33,14 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
 2. Keep a stale same-version tool on the search path. Change only a rule
    without changing its size or timestamp. Observe the new answer and
    reuse the original build after restoring the rule. Vary shared build
-   inputs and locked dependencies independently.
+   inputs and locked dependencies independently. Hold a compiler response
+   path fixed while changing a symbol, then supplying an invalid option.
+   Repeat with a broken runtime template, redirected and project-specific
+   locks. A warm cache must never mask a fresh build error.
 3. Damage a dependency, interrupt publication, fail after writing output,
-   remove an output and prevent launch. No stale answer may appear.
+   remove an output and prevent launch. Replace a receipt with a FIFO
+   on POSIX. Reject it without waiting for a writer. No stale answer may
+   appear.
    Run the [job checks](../../tests/test_ci.py) with developer state
    available and require the separate CI selection.
 

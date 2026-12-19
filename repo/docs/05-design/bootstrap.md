@@ -60,7 +60,12 @@ In [bootstrap.py](../../scripts/bootstrap.py):
 2. Ask MSBuild for evaluated compiler files, configuration and
    [imports](https://github.com/dotnet/msbuild/blob/main/documentation/Built-in-Properties.md#synthesized-import-items)
    **without restore or targets**. Extra imports outside the SDK,
-   response files or embedded resources take the private path. Include
+   embedded resources, response files or a redirect of compiler, restore
+   or runtime inputs take the private path. A stable property can name
+   a changing file. In particular check `CompilerResponseFile`,
+   `UserRuntimeConfig` and `NuGetLockFilePath`; NuGet can also select
+   `packages.eng.lock.json` even with an empty lock property. Require the
+   reviewed auxiliary file set and SDK-default assets path. Include
    ignored sources, SDK identity, import bytes, analyzer configuration,
    runtime template, SDK and package configuration and the launcher
    recipe. Use logical paths inside the checkout. Hash the environment
@@ -74,7 +79,8 @@ In [bootstrap.py](../../scripts/bootstrap.py):
 4. `acquire` publishes the output and a receipt together. `seal` binds
    the input key, resolved external SDK and package file digests and
    every relative output path and digest. Recompute on each hit, even
-   after losing a publication race. `launch` runs only the fixed
+   after losing a publication race. Reject nonregular receipts before
+   opening them. `launch` runs only the fixed
    assembly path in that selection. A registration edit changes the
    reader's data, not the executable.
 

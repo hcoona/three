@@ -401,3 +401,112 @@ def test_publication_boundary(
     external.write_bytes(b"different")
     with pytest.raises(ValueError, match="inputs"):
         start("fourth")
+
+
+@pytest.mark.parametrize(
+    ("selector", "failure"),
+    [
+        ("CompilerResponseFile", b"CS2007"),
+        ("UserRuntimeConfig", b"MSB4018"),
+        ("NuGetLockFilePath", b"NU1004"),
+        ("packages.eng.lock.json", b"NU1004"),
+    ],
+)
+def test_redirected_build_input(
+    selector: str, failure: bytes, git_worktree: Path, tmp_path: Path
+) -> None:
+    """A constant path or property value does not pin its file's contents."""
+    root = git_worktree
+    caller = checkout(root)
+    source = root / PROJECT.parent
+    env = instrument(tmp_path)
+    env.pop("VIRTUAL_ENV", None)
+    external = tmp_path / "override.json"
+    if selector == "CompilerResponseFile":
+        reader = source / "ProjectInspector.cs"
+        rule = 'normalized = PythonSeparators().Replace(id, "-").ToLowerInvariant();'
+        alternate = rule.replace('"-"', '"_"')
+        reader.write_text(
+            reader.read_text().replace(
+                rule, f"#if DIFFERENT_READER\n{alternate}\n#else\n{rule}\n#endif"
+            )
+        )
+        external = tmp_path / "options.rsp"
+        good, bad = "/define:DEFAULT_READER\n", "/deliberately_invalid_option\n"
+    elif selector == "UserRuntimeConfig":
+        good, bad = "{}\n", "{\n"
+    else:
+        if selector == "packages.eng.lock.json":
+            external = source / selector
+        good = (source / "packages.lock.json").read_text()
+        invalid = json.loads(good)
+        invalid["dependencies"]["net11.0"]["Tomlyn"]["requested"] = "[1.*, )"
+        bad = json.dumps(invalid)
+    if external.parent == tmp_path:
+        env[selector] = str(external)
+
+    def call():
+        return subprocess.run(
+            [*TASK, "context", "../pyproject.toml"],
+            cwd=caller,
+            env=env,
+            capture_output=True,
+        )
+
+    external.write_text(good)
+    before = call()
+    assert before.returncode == 0, before
+    assert json.loads(before.stdout)["context"]["owner"]["id"] == "order-tools"
+    if selector == "CompilerResponseFile":
+        external.write_text("/define:DIFFERENT_READER\n")
+        fresh = tmp_path / "reference"
+        subprocess.run(
+            [
+                "dotnet",
+                "build",
+                PROJECT,
+                "-c",
+                "Release",
+                "-p:RestoreLockedMode=true",
+                "--artifacts-path",
+                fresh,
+                "--output",
+                fresh / "app",
+            ],
+            cwd=root,
+            env=env,
+            check=True,
+        )
+        expected = subprocess.check_output(
+            ["dotnet", fresh / "app/eng.dll", "context", "../pyproject.toml"],
+            cwd=caller,
+            env=env,
+        )
+        assert json.loads(expected)["context"]["owner"]["id"] == "order_tools"
+        changed = call()
+        assert changed.returncode == 0 and changed.stdout == expected, changed
+    external.write_text(bad)
+    blocked = call()
+    assert blocked.returncode and not blocked.stdout, blocked
+    assert failure in blocked.stderr, blocked
+    assert not list((tmp_path / "cache/eng").rglob("receipt.json"))
+
+
+def test_nonregular_receipt(git_worktree: Path, tmp_path: Path) -> None:
+    env = instrument(tmp_path)
+    env["MISE_ORIGINAL_CWD"] = str(checkout(git_worktree))
+    command = [sys.executable, "-m", "repo.scripts", "--", "--help"]
+    subprocess.run(command, cwd=git_worktree, env=env, check=True)
+    (receipt,) = (tmp_path / "cache/eng").rglob("receipt.json")
+    receipt.unlink()
+    if os.name == "posix":
+        os.mkfifo(receipt)
+    else:
+        receipt.mkdir()
+    calls = tmp_path / "calls"
+    calls.unlink()
+    result = subprocess.run(
+        command, cwd=git_worktree, env=env, capture_output=True, timeout=12
+    )
+    assert result.returncode and not result.stdout and b"receipt.json" in result.stderr
+    assert "eng.dll" not in calls.read_text()

@@ -30,7 +30,21 @@ RECIPE = {
 }
 
 
+# File-valued inputs and build hooks of the .NET 11 SDK recipe. A fixed
+# environment value is not evidence about the files it names.
+OVERRIDES = (
+    "CompilerResponseFile,AdditionalLibPaths,CscEnvironment,CscToolPath,CscToolExe,"
+    "AppConfig,AppConfigForCompiler,CodeAnalysisRuleSet,ResolvedCodeAnalysisRuleSet,"
+    "ApplicationIcon,ApplicationManifest,Win32Resource,Win32Manifest,SourceLink,"
+    "AssemblyOriginatorKeyFile,KeyOriginatorFile,KeyContainerName,"
+    "NuGetLockFilePath,RestoreConfigFile,RestorePackagesPath,RestoreFallbackFolders,"
+    "PreBuildEvent,PostBuildEvent"
+).split(",")
+
+
 def digest(path: Path) -> str:
+    if not path.is_file():
+        raise ValueError(f"Expected a regular file: {path}")
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
@@ -40,6 +54,8 @@ def identity(data: object) -> str:
 
 
 def read_record(path: Path) -> dict:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"Expected a regular eng record: {path}")
     try:
         value = json.loads(path.read_bytes())
         if not isinstance(value, dict):
@@ -87,11 +103,16 @@ def build(root: Path, work: Path, env: dict[str, str]) -> tuple[Path, list[str]]
 def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     """Evaluation only. Use native item inclusion, not Git or source globs."""
     for file, expected in RECIPE.items():
+        if not (root / file).is_file():
+            raise FileNotFoundError(root / file)
         data = (root / file).read_bytes().replace(b"\r\n", b"\n")
         if hashlib.sha256(data).hexdigest() != expected:
             return None
 
     project = root / PROJECT
+    runtime = project.with_name("runtimeconfig.template.json")
+    if project.with_name("packages.eng.lock.json").exists():
+        return None
     configs = []
     for folder in project.parents:
         if any(
@@ -112,8 +133,10 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
             "-nologo",
             *OPTIONS,
             f"-p:ArtifactsPath={work / 'eng'}",
-            "-getProperty:MSBuildVersion,MSBuildBinPath,NETCoreSdkVersion,TargetFramework,DefineConstants",
-            "-getItem:MSBuildImportedProject,Compile,EditorConfigFiles,GlobalAnalyzerConfigFiles,EmbeddedResource",
+            "-getProperty:MSBuildVersion,MSBuildBinPath,NETCoreSdkVersion,TargetFramework,"
+            "DefineConstants,UserRuntimeConfig,ProjectAssetsFile,"
+            + ",".join(OVERRIDES),
+            "-getItem:MSBuildImportedProject,Compile,EditorConfigFiles,GlobalAnalyzerConfigFiles,EmbeddedResource,None",
             f"-getResultOutputFile:{result}",
         ],
         cwd=root,
@@ -124,6 +147,18 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     result_data = read_record(result)
     try:
         props, items = result_data["Properties"], result_data["Items"]
+        if any(props.pop(name) for name in OVERRIDES):
+            return None
+        if Path(props.pop("UserRuntimeConfig")) != runtime:
+            return None
+        assets = work / "eng/obj/eng/project.assets.json"
+        if Path(props.pop("ProjectAssetsFile")) != assets:
+            return None
+        if any(
+            Path(row["FullPath"]) not in {root / LOCK, runtime} for row in items["None"]
+        ):
+            return None
+
         sdk = Path(props["MSBuildBinPath"])
         imports = [Path(row["FullPath"]) for row in items["MSBuildImportedProject"]]
         if not imports or not items["Compile"] or items["EmbeddedResource"]:
@@ -142,7 +177,6 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
                     files.append(path)
     except (KeyError, TypeError, IndexError) as error:
         raise ValueError("Incomplete SDK evaluation results.") from error
-    runtime = project.with_name("runtimeconfig.template.json")
     if runtime.exists():
         files.append(runtime)
     paths = [
@@ -250,7 +284,7 @@ def acquire(
 
     app = slot / "app"
     receipt_path = slot / "receipt.json"
-    if slot.is_symlink() or receipt_path.is_symlink():
+    if slot.is_symlink():
         raise ValueError(f"Linked eng record: {slot}")
     match read_record(receipt_path):
         case {"dependencies": list(paths), "digest": str(expected)} if (
