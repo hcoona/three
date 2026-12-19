@@ -110,6 +110,10 @@ def test_tableless_context_does_not_inject_a_backend(
         MANIFEST + "[tool.uv]\npackage = false\n",
         MANIFEST + '[tool.uv]\nindex-url = "https://example.invalid"\n',
         MANIFEST + "[tool.uv]\nexclude-newer = true\n",
+        MANIFEST + '[tool.uv]\nrequired-environments = "linux"\n',
+        MANIFEST + "[tool.uv]\nrequired-environments = []\n",
+        MANIFEST + '[tool.uv]\nrequired-environments = ["valid", false]\n',
+        MANIFEST + '[tool.uv]\nrequired-environments = ["  "]\n',
         MANIFEST + '[tool.uv]\nexclude-newer = "   "\n',
         MANIFEST + '[tool.uv.exclude-newer-package]\nruff = "1 day"\n',
     ],
@@ -126,6 +130,22 @@ def test_unsupported_context_fails_before_native_extraction(
     ):
         passive.inspect_project(project)
 
+    builder.assert_not_called()
+
+
+def test_workspace_required_environment_is_a_configuration_input(builder):
+    """Both planning passes accept the actual workspace resolution policy."""
+    manifest = ROOT / "pyproject.toml"
+    uv = tomllib.loads(manifest.read_text(encoding="utf-8"))["tool"]["uv"]
+    assert (
+        "sys_platform == 'linux' and platform_machine == 'x86_64'"
+        in uv["required-environments"]
+    )
+
+    assert passive.inspect_configuration([ROOT]) == {
+        "configuration_inputs": [str(manifest)]
+    }
+    assert passive.inspect_project(ROOT)["build_requirements"] is None
     builder.assert_not_called()
 
 

@@ -23,6 +23,9 @@ z3 = ["z3-solver==5.5.0.0"]
 
 [tool.uv]
 exclude-newer = "3 days"
+required-environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
 
 [tool.uv.workspace]
 # Python projects live under src/; internal delivery products live under tests/.

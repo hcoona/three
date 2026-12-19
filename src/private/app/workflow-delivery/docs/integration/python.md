@@ -34,9 +34,12 @@ Never decode IDs or infer owners from URLs, prefixes or caches.
 
 The request uses the default index with sources enabled. A manifest in a native
 context or above the workspace root may configure `tool.uv` only with
-`workspace`, `sources` and string `exclude-newer`; any other setting, or a
-project `uv.toml` at or above the workspace root, is unsupported rather than
-ignored. The child process
+`workspace`, `sources`, string `exclude-newer` and `required-environments`
+(a nonempty list of nonblank strings). UV owns marker parsing and wheel
+availability checks during resolution. The passive helper retains the manifest
+as an input; it neither interprets markers nor filters consumers by platform.
+Any other setting, or a project `uv.toml` at or above the workspace root, is
+unsupported rather than ignored. The child process
 is credential-free, with owned HOME/XDG/cache/temp roots, an explicit
 interpreter, downloads disabled, `UV_NO_SYSTEM_CONFIG` set, no inherited
 UV/PIP/index/credential settings and an owned absent `UV_PROJECT_ENVIRONMENT`.
