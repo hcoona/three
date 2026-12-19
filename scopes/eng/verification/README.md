@@ -444,8 +444,9 @@ module ID of its corresponding direct build. The automated check
 above compares the assemblies regardless of how the SDK creates
 launchers.
 
-The tests choose the executable explicitly. They do not exercise automatic
-selection or a [CI run](../docs/06-acceptance/first-version.md#eng-004).
+These delivery probes choose the executable explicitly. For automatic
+selection see the [repository oracle and launcher tests](../../../repo/verification/README.md#checkout-bootstrap).
+The [CI handoff](#one-job-build) has a separate lifetime.
 
 ## Run from the repository root
 

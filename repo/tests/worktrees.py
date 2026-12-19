@@ -41,6 +41,52 @@ def copy_catalog_modules(root: Path) -> None:
         shutil.copyfile(ROOT / directory / name, root / directory / name)
 
 
+def install_tool(
+    root: Path,
+    directory: Path,
+    project: Path,
+    package: str,
+    *,
+    locked: bool = True,
+) -> Path:
+    feed = directory / "feed"
+    tools = directory / "tools"
+    subprocess.run(
+        [
+            "dotnet",
+            "pack",
+            str(project),
+            *(["-p:RestoreLockedMode=true"] if locked else []),
+            "-c",
+            "Release",
+            "--artifacts-path",
+            directory / "artifacts",
+            "--output",
+            feed,
+        ],
+        cwd=root,
+        check=True,
+    )
+    subprocess.run(
+        [
+            "dotnet",
+            "tool",
+            "install",
+            package,
+            "--source",
+            feed,
+            "--version",
+            "0.1.0",
+            "--tool-path",
+            tools,
+        ],
+        cwd=root,
+        env={**os.environ, "NUGET_PACKAGES": str(directory / "packages")},
+        check=True,
+    )
+    return tools / ("eng.exe" if os.name == "nt" else "eng")
+
+
 def copy_working_files(root: Path, destination: Path, *paths: str) -> None:
     """Keep shared build files, nested sources and local additions together."""
     listing = subprocess.check_output(

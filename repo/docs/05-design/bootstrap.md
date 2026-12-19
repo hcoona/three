@@ -1,0 +1,83 @@
+# Checkout bootstrap
+
+[PLATFORM-002](../03-requirements/engineering-platform.md#platform-002) is
+a [host operation](../02-architecture/engineering-platform.md#bootstrap).
+The test drivers run whole suites. The file checks interpret declarations.
+Neither operation can start the CLI for a local query. The caller without
+a known match should not have to install a tool or attempt a check to
+find the project that can diagnose a broken catalog.
+
+## Refinement
+
+[Acquire](../../specs/Bootstrap.tla) applies the component's
+[SelectBuild](../../../scopes/eng/specs/CheckoutExecution.tla) to one
+stable request. `saved` is the set of published input identities, not
+Git revisions, installations, cached answers or successful checks.
+
+- Resolve the invocation directory and require its Git root to match
+  the launcher. Computing the input key, inspecting a hit and writing a
+  private build leave the published set unchanged. A key represents the
+  effective tool inputs. An unsupported recipe uses a private build.
+- An intact hit or a successful complete build authorizes one launch.
+  Publication of a new immutable record by directory rename is the
+  commit visible to later callers. Discard private work on error. A
+  failed build, missing file or broken receipt cannot authorize launch.
+  No in-place repair or last-known-good pointer is involved.
+- For concurrent misses duplication is allowed. Only one complete entry
+  can win. A loser must validate the winner before use or fail. This is
+  not a lock on the checkout. A stable checkout, trusted local storage,
+  stable toolchain and terminating host processes are assumptions.
+- `run` names the executable authorized to start, not a successful exit.
+  Use its absolute path and the caller's arguments and directory. A
+  failure to start is terminal. Once started, the [command protocol](../../../scopes/eng/docs/02-architecture/command-protocol.md)
+  determines the result. A later catalog or launch failure cannot undo a
+  complete publication.
+
+[BootstrapOracle](../../verification/BootstrapOracle.tla) explores repeated
+requests for two reusable identities and one private build. It assumes
+correct input evidence and atomic publication. It does not prove that a
+fingerprint covers arbitrary build logic, that a child will terminate or
+that the operating system implements atomic rename. Exercise those
+boundaries in [process tests](../../tests/test_bootstrap.py).
+
+## Reuse profile
+
+Use a narrow positive boundary, not a second MSBuild interpreter.
+This optimization covers the reviewed SDK project and package lock,
+with editable C# sources. A new project recipe, package graph or
+non-SDK import can introduce arbitrary targets. Do not generalize the
+old key to those builds. Build them once per invocation without caching
+until their inputs have been reviewed. In particular, do not derive
+a list of dependencies from a Git path prefix or `MSBuildAllProjects`.
+
+In [bootstrap.py](../../scripts/bootstrap.py):
+
+1. `input_key` limits reuse to `RECIPE`: SHA-256 of the project and
+   lock bytes with CRLF normalized to LF. These values gate caching,
+   not dependency resolution. A change requires reviewing the native
+   inputs and running the [failure cases](../06-acceptance/engineering-platform.md#platform-002)
+   before updating the digests. Unknown recipes still build.
+2. Ask MSBuild for evaluated compiler files, configuration and
+   [imports](https://github.com/dotnet/msbuild/blob/main/documentation/Built-in-Properties.md#synthesized-import-items)
+   **without restore or targets**. Extra imports outside the SDK,
+   response files or embedded resources take the private path. Include
+   ignored sources, SDK identity, import bytes, analyzer configuration,
+   runtime template, SDK and package configuration and the launcher
+   recipe. Use logical paths inside the checkout. Hash the environment
+   conservatively except task, shell and launcher location details;
+   never persist its values. Environment changes can cause extra misses.
+3. `build` invokes the explicit Build target with fresh intermediates.
+   Queries alone can exit zero without producing an assembly. Direct
+   builds exclude Git revision stamping and source control queries.
+   Packaging is unchanged. Require the assembly, runtime and dependency
+   manifests and compare resolved runtime copies with their sources.
+4. `acquire` publishes the output and a receipt together. `seal` binds
+   the input key, resolved external SDK and package file digests and
+   every relative output path and digest. Recompute on each hit, even
+   after losing a publication race. `launch` runs only the fixed
+   assembly path in that selection. A registration edit changes the
+   reader's data, not the executable.
+
+This is not a shared build service. Trust the user, SDK, NuGet store
+and checkout as for a direct build. Do not accept executable paths from
+a cache record or use it as validation evidence for a CI attempt.

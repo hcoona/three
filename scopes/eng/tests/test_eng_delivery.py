@@ -10,13 +10,12 @@ from zipfile import ZipFile
 
 import pytest
 
-from repo.tests.worktrees import copy_catalog_modules, copy_working_files
+from repo.tests.worktrees import copy_catalog_modules, copy_working_files, install_tool
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "repo/tests/fixtures"
 PROJECT = Path("eng/src/Probe.csproj")
 PROGRAM = PROJECT.with_name("Program.cs")
-APP = "eng.exe" if os.name == "nt" else "eng"
 QUERIES = (("context", "src/File with spaces.cs"), ("verify", "catalog"))
 
 
@@ -137,42 +136,7 @@ def install(
     project: Path = PROJECT,
     package: str = "Example.DeliveryProbe",
 ) -> Path:
-    feed = directory / "feed"
-    tools = directory / "tools"
-    subprocess.run(
-        [
-            "dotnet",
-            "pack",
-            str(project),
-            *([] if project == PROJECT else ["-p:RestoreLockedMode=true"]),
-            "-c",
-            "Release",
-            "--artifacts-path",
-            directory / "artifacts",
-            "--output",
-            feed,
-        ],
-        cwd=root,
-        check=True,
-    )
-    subprocess.run(
-        [
-            "dotnet",
-            "tool",
-            "install",
-            package,
-            "--source",
-            feed,
-            "--version",
-            "0.1.0",
-            "--tool-path",
-            tools,
-        ],
-        cwd=root,
-        env={**os.environ, "NUGET_PACKAGES": str(directory / "packages")},
-        check=True,
-    )
-    return tools / APP
+    return install_tool(root, directory, project, package, locked=project != PROJECT)
 
 
 def packaged_assembly(directory: Path) -> bytes:

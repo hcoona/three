@@ -1,6 +1,5 @@
 """Verify one PR merge on a fresh runner. Never read another attempt's reports."""
 
-import hashlib
 import json
 import os
 import subprocess
@@ -14,7 +13,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, node
+from . import acceptance, bootstrap, node
 
 
 @dataclass
@@ -440,7 +439,7 @@ def check_inputs(
 
 # ENG-004: bootstrap the direct CLI once per job, before the workers
 # have different report settings. Never use the catalog to find its reader.
-ENG_ENTRY = Path("eng/app/eng.dll")
+ENG_ENTRY = bootstrap.ENG_ENTRY
 
 
 def worker_environment() -> dict[str, str]:
@@ -451,28 +450,7 @@ def worker_environment() -> dict[str, str]:
 
 
 def build_eng(root: Path, work: Path) -> Path:
-    entry = work / ENG_ENTRY
-    directory = entry.parent.parent
-    directory.mkdir()
-    subprocess.run(
-        [
-            "dotnet",
-            "build",
-            "scopes/eng/src/eng.csproj",
-            "-c",
-            "Release",
-            "-p:RestoreLockedMode=true",
-            "--artifacts-path",
-            directory,
-            "--output",
-            entry.parent,
-        ],
-        cwd=root,
-        env=worker_environment(),
-        check=True,
-    )
-    if not entry.is_file():
-        raise FileNotFoundError(entry)
+    entry, _ = bootstrap.build(root, work, worker_environment())
     return entry
 
 
@@ -638,8 +616,7 @@ def build_info(assembly: Path) -> str:
         raise FileNotFoundError(assembly)
     for path in sorted(assembly.parent.rglob("*")):
         if path.is_file() and path.suffix in {".dll", ".json", ".so", ".dylib"}:
-            with path.open("rb") as stream:
-                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            digest = bootstrap.digest(path)
             lines.append(f"{digest}  {path.relative_to(assembly.parent).as_posix()}")
     return "\n".join(lines)
 

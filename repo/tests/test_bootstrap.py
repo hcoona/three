@@ -1,0 +1,403 @@
+"""PLATFORM-002: independent native observations and launch decisions."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from repo.scripts import bootstrap
+from repo.tests.tlc import expect_invariant, expect_states, run_tlc
+from repo.tests.worktrees import (
+    ROOT,
+    copy_catalog_modules,
+    copy_working_files,
+    install_tool,
+)
+
+PROJECT = Path("scopes/eng/src/eng.csproj")
+TASK = ["mise", "run", "--quiet", "--raw", "eng", "--"]
+
+
+def checkout(root: Path) -> Path:
+    copy_working_files(
+        ROOT,
+        root,
+        "repo/scripts",
+        "scopes/eng/src",
+        ".editorconfig",
+        ".gitignore",
+        "mise.toml",
+        "mise.lock",
+        "pyproject.toml",
+        "uv.lock",
+        "global.json",
+    )
+    copy_catalog_modules(root)
+    (root / "repo/repoCatalog.pkl").write_text(
+        'amends "verification/catalog/Catalog.pkl"\n'
+        "components {\n"
+        '  ["scopes/eng"] { primaryProject = "src/eng.csproj" }\n'
+        '  ["scopes/orders"] { primaryProject = "pyproject.toml" }\n'
+        "}\n"
+    )
+    caller = root / "scopes/orders/sub directory"
+    caller.mkdir(parents=True)
+    (caller.parent / "pyproject.toml").write_text("[project]\nname = 'Order.Tools'\n")
+    (caller / "file $ with spaces.txt").write_text("business")
+    git(root, "config", "user.name", "Bootstrap probe")
+    git(root, "config", "user.email", "probe@example.invalid")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "test: Register a Reader")
+    return caller
+
+
+def git(cwd: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True)
+
+
+def instrument(tmp: Path) -> dict[str, str]:
+    # Observe actual subprocess arguments outside the launcher. Do not
+    # replace dotnet, the CLI or the child environment with a test double.
+    (tmp / "sitecustomize.py").write_text(
+        """import json, os, pathlib, sys
+def record(event, args):
+    if event == "subprocess.Popen":
+        with pathlib.Path(__file__).with_name("calls").open("a") as log:
+            print(json.dumps([os.fsdecode(v) for v in args[1]]), file=log)
+        if len(args[1]) > 1 and pathlib.Path(args[1][1]).name == "eng.dll":
+            if pathlib.Path(__file__).with_name("no-launch").exists():
+                raise PermissionError("Launch prevented")
+sys.addaudithook(record)
+"""
+    )
+    return {
+        **os.environ,
+        "PYTHONPATH": str(tmp),
+        "MISE_TRUSTED_CONFIG_PATHS": str(tmp),
+        "XDG_CACHE_HOME": str(tmp / "cache"),
+        "PATH": str(tmp / "old/tools") + os.pathsep + os.environ["PATH"],
+    }
+
+
+def test_checkout_bootstrap(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path
+) -> None:
+    root = git_worktree
+    caller = checkout(root)
+    env = instrument(tmp_path)
+    env.pop("VIRTUAL_ENV", None)
+    calls = tmp_path / "calls"
+    query = ("context", "file $ with spaces.txt")
+    verify = ("verify", "catalog", "--include-scopes")
+    broken = False
+
+    def invoke(
+        cwd: Path, *args: str, builds: int = 0, stop: bytes = b"", edited: bool = False
+    ) -> Path:
+        calls.unlink(missing_ok=True)
+        result = subprocess.run([*TASK, *args], cwd=cwd, env=env, capture_output=True)
+        assert calls.exists(), result.stderr
+        commands = [json.loads(row) for row in calls.read_text().splitlines()]
+        native = [cmd[1:] for cmd in commands if Path(cmd[0]).stem == "dotnet"]
+        assert sum(cmd[0] == "build" for cmd in native) == builds, (commands, result)
+        assert all(cmd[0] not in {"tool", "pack", "run"} for cmd in native)
+        assert all(Path(cmd[0]).stem != "eng" for cmd in commands)
+        if not builds:
+            for cmd in native:
+                assert "-restore" not in cmd
+                assert not any(arg.startswith("-target:") for arg in cmd)
+        runs = [cmd for cmd in native if Path(cmd[0]).name == "eng.dll"]
+        if stop:
+            assert result.returncode and not result.stdout and stop in result.stderr, (
+                result
+            )
+            assert len(runs) == int(stop == b"Launch prevented")
+            return Path()
+        (run,) = runs
+        assert run[1:] == list(args)
+        entry = Path(run[0])
+        assert entry.is_absolute() and not entry.is_relative_to(root)
+        if edited:
+            assert result.returncode == 0, result
+            assert json.loads(result.stdout)["context"]["owner"]["id"] == "order_tools"
+            return entry
+        direct = subprocess.run(
+            ["dotnet", eng_assembly, *args], cwd=cwd, capture_output=True
+        )
+        assert result.returncode == direct.returncode, result
+        assert result.stdout == direct.stdout, (result, direct)
+        if args == verify:
+            response = json.loads(result.stdout)
+            if broken:
+                assert response["status"] == "incomplete"
+                assert response["diagnostics"][0]["code"] == "catalog-evaluation"
+            else:
+                assert response["status"] == "ok", response
+                assert response["scopes"]
+        # mise and build messages may frame the native diagnostic.
+        assert direct.stderr in result.stderr, result
+        return entry
+
+    a = invoke(caller, *query, builds=1)
+    assert a.is_file()
+    # Put a working same-version A on PATH after the cold start.
+    old = install_tool(root, tmp_path / "old", PROJECT, "eng")
+    assert shutil.which("eng", path=env["PATH"]) == str(old)
+    for args in (("--help",), ("--", "bad option"), ("script-policy",), verify):
+        assert invoke(caller, *args) == a
+    (caller / query[1]).write_text("other business")
+    git(root, "commit", "-qam", "test: Change Only Business Code")
+    assert invoke(caller, *query) == a
+    review = tmp_path / "other checkout"
+    git(root, "worktree", "add", "-q", "--detach", str(review), "HEAD")
+    other = review / caller.relative_to(root)
+    catalog = review / "repo/repoCatalog.pkl"
+    original = catalog.read_bytes()
+    broken = True
+    catalog.write_text("broken")
+    assert invoke(other, *verify) == a
+    broken = False
+    catalog.write_bytes(original)
+    assert invoke(other, *verify) == a
+
+    reader = root / PROJECT.parent / "ProjectInspector.cs"
+    source = reader.read_bytes()
+    stamp = reader.stat()
+    assert source.count(b'Replace(id, "-")') == 1
+    reader.write_bytes(source.replace(b'Replace(id, "-")', b'Replace(id, "_")'))
+    os.utime(reader, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert stamp.st_size == reader.stat().st_size
+    assert stamp.st_mtime_ns == reader.stat().st_mtime_ns
+    b = invoke(caller, *query, builds=1, edited=True)
+    assert b != a and b.read_bytes() != a.read_bytes()
+    assert invoke(caller, *query, edited=True) == b
+    stale = subprocess.check_output(["eng", *query], cwd=caller, env=env)
+    assert json.loads(stale)["context"]["owner"]["id"] == "order-tools"
+    assert invoke(other, *query) == a
+    reader.write_bytes(source)
+    assert invoke(caller, *query) == a
+
+    # Neither Git nor a top-level source glob sees this compiler input.
+    ignored = reader.parent / "Nested/Ignored.cs"
+    ignored.parent.mkdir()
+    (root / ".git/info/exclude").write_text("Ignored.cs\n")
+    ignored.write_text("#error ignored build input\n")
+    git(root, "check-ignore", "-q", str(ignored))
+    invoke(caller, *query, builds=1, stop=b"ignored build input")
+    ignored.unlink()
+
+    # Only the shared input changes. Keep A on PATH and in the cache.
+    targets = root / "Directory.Build.targets"
+    targets.write_text(
+        '<Project><ItemGroup><Compile Remove="ProjectInspector.cs" />'
+        '<Compile Include="$(MSBuildThisFileDirectory)repo/rule.in" />'
+        "</ItemGroup></Project>"
+    )
+    rule = root / "repo/rule.in"
+    rule.write_bytes(source)
+    assert not invoke(caller, *query, builds=1).exists()
+    rule.write_bytes(source.replace(b'Replace(id, "-")', b'Replace(id, "_")'))
+    assert not invoke(caller, *query, builds=1, edited=True).exists()
+    rule.unlink()
+    targets.write_text(
+        '<Project><Target Name="Drop" AfterTargets="Build">'
+        '<Delete Files="$(TargetDir)Tomlyn.dll" /></Target></Project>'
+    )
+    invoke(caller, "--help", builds=1, stop=b"Tomlyn.dll")
+    targets.unlink()
+
+    lock = reader.with_name("packages.lock.json")
+    good = lock.read_bytes()
+    content = json.loads(good)
+    content["dependencies"]["net11.0"]["Tomlyn"]["requested"] = "[1.*, )"
+    mismatch = json.dumps(content)
+    lock.write_text(mismatch)
+    invoke(caller, *query, builds=1, stop=b"NU1004")
+    assert lock.read_text() == mismatch
+    lock.write_bytes(good)
+    assert invoke(caller, *query) == a
+
+    guard = tmp_path / "no-launch"
+    guard.touch()
+    invoke(caller, *query, stop=b"Launch prevented")
+    guard.unlink()
+
+    dependency = a.with_name("eng.deps.json")
+    dependency.write_bytes(dependency.read_bytes() + b" ")
+    invoke(caller, *query, stop=b"payload")
+    assert subprocess.check_output(["eng", *query], cwd=caller, env=env) == stale
+    (a.parent.parent / "receipt.json").write_bytes(b"{")
+    invoke(caller, *query, stop=b"receipt.json")
+    assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=root)
+
+
+def test_runner_delimiter_only(git_worktree: Path) -> None:
+    copy_working_files(ROOT, git_worktree, "repo/scripts")
+    runner = [sys.executable, "-m", "repo.scripts"]
+    for word in ("eng", "context", "verify"):
+        result = subprocess.run([*runner, word], cwd=git_worktree, capture_output=True)
+        assert result.returncode == 2 and b"invalid choice" in result.stderr
+    wrong = subprocess.run(
+        [*runner, "--", "--help"],
+        cwd=git_worktree,
+        capture_output=True,
+        env={**os.environ, "MISE_ORIGINAL_CWD": str(ROOT)},
+    )
+    assert wrong.returncode and not wrong.stdout
+    assert b"Caller does not select" in wrong.stderr
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    "fault", ["AlwaysCompile", "TrustCacheEntry", "PublishFailedBuild", "TryPath"]
+)
+def test_bootstrap_fault(fault: str, tmp_path: Path) -> None:
+    result = run_tlc(
+        ROOT / "repo",
+        tmp_path,
+        "BootstrapOracle",
+        fault,
+        participants=(ROOT / "scopes/eng",),
+    )
+    expect_invariant(result, "ExactLaunch")
+
+
+@pytest.mark.tlc
+def test_bootstrap_oracle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    trace = tmp_path / "launches"
+    result = run_tlc(
+        ROOT / "repo",
+        tmp_path,
+        "BootstrapOracle",
+        "BootstrapOracle",
+        trace=trace,
+        participants=(ROOT / "scopes/eng",),
+    )
+    expect_states(result, 33)
+    transitions = {
+        tuple(json.loads("[" + row[2:-2] + "]"))
+        for row in trace.read_text().splitlines()
+    }
+    assert len(transitions) == 32
+    vendor = tmp_path / "vendor.dll"
+    vendor.write_bytes(b"dependency")
+    attempts = []
+    tool, effect = "", ""
+
+    def sdk(command, **kwargs):
+        # Control only the build process. Real directory, receipt and launch
+        # selection, including the case where a failed build left an assembly.
+        assert command[1] == "build" and kwargs["check"]
+        attempts.append(tool)
+        app = command[command.index("--output") + 1]
+        app.mkdir()
+        for name in ("eng.dll", "eng.deps.json", "eng.runtimeconfig.json"):
+            (app / name).write_text(tool)
+        if effect == "failed":
+            raise subprocess.CalledProcessError(1, command)
+        if effect == "missing":
+            (app / "eng.dll").unlink()
+        shutil.copyfile(vendor, app / vendor.name)
+        items = {
+            "ReferenceCopyLocalPaths": [
+                {"FullPath": str(vendor), "DestinationSubPath": vendor.name}
+            ],
+            "MSBuildImportedProject": [],
+            "ReferencePath": [],
+            "Analyzer": [],
+            "EditorConfigFiles": [],
+            "Compile": [],
+        }
+        (app.parents[1] / "resolved.json").write_text(json.dumps({"Items": items}))
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", sdk)
+
+    def apply(cache: Path, requested: str, event: str) -> str:
+        nonlocal tool, effect
+        tool, effect = requested, event
+        key = None if requested == "private" else requested
+        work = cache / "scratch"
+        work.mkdir()
+        try:
+            entry = bootstrap.acquire(ROOT, work, cache, key, {})
+            return entry.read_text()
+        except OSError, ValueError, subprocess.CalledProcessError:
+            return "stop"
+        finally:
+            shutil.rmtree(work)
+
+    for i, (prior, request, event, count, run, after) in enumerate(sorted(transitions)):
+        cache = tmp_path / str(i)
+        cache.mkdir()
+        if prior != "empty":
+            for ready in prior:
+                assert apply(cache, ready, "ready") == ready
+        if event == "damaged":
+            (cache / request / "app" / vendor.name).write_text("changed")
+        attempts.clear()
+        selected = apply(cache, request, event)
+        published = "".join(sorted(p.name for p in cache.iterdir())) or "empty"
+        assert (attempts, selected, published) == ([request] * count, run, after), (
+            prior,
+            request,
+            event,
+        )
+
+
+@pytest.mark.parametrize("schedule", ["interrupt", "other", "corrupt"])
+def test_publication_boundary(
+    schedule: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Pause immediately before publication. Never consume a losing build."""
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    key = "same-input"
+    external = tmp_path / "reference"
+    external.write_bytes(b"reference")
+    rename = Path.rename
+
+    def start(name: str) -> Path:
+        work = cache / name
+        work.mkdir()
+        return bootstrap.acquire(ROOT, work, cache, key, {})
+
+    def build(root, work, env):
+        entry = work / bootstrap.ENG_ENTRY
+        entry.parent.mkdir(parents=True)
+        entry.write_text(work.name)
+        return entry, [str(external)]
+
+    def publish(source, target):
+        if target == cache / key and source.parent.name == "first":
+            assert not target.exists()
+            if schedule == "interrupt":
+                raise InterruptedError("before rename")
+            winner = start("second")
+            assert winner.read_text() == "second"
+            if schedule == "corrupt":
+                winner.write_text("damaged")
+        return rename(source, target)
+
+    monkeypatch.setattr(bootstrap, "build", build)
+    monkeypatch.setattr(Path, "rename", publish)
+    if schedule == "corrupt":
+        with pytest.raises(ValueError, match="payload"):
+            start("first")
+        return
+    if schedule == "interrupt":
+        with pytest.raises(InterruptedError):
+            start("first")
+        assert not (cache / key).exists()
+        entry = start("second")
+    else:
+        entry = start("first")
+    assert entry.read_text() == "second"
+    assert start("third") == entry
+    external.write_bytes(b"different")
+    with pytest.raises(ValueError, match="inputs"):
+        start("fourth")

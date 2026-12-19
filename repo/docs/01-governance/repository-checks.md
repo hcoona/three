@@ -122,6 +122,8 @@ From `repo/`, `mise exec -- uv run --locked -m scripts --help` runs
 the same package. There is no second runner or checkout-wide import path.
 Maintain the [existing argparse entry point](../../scripts/__main__.py)
 and its typed modules for the [retained operations](../../verification/engineering-boundaries.md#callers-to-inspect).
+The [eng task](../04-contracts/bootstrap.md) uses the same entry with
+a leading `--` for opaque argument forwarding, not a Python subcommand.
 The `script-policy` step checks top-level command names, including aliases.
 Do not grow a parallel engineering CLI. First apply the
 [responsibility boundary](../02-architecture/engineering-platform.md#where-to-add-behavior).

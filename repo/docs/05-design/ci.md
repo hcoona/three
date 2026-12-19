@@ -139,7 +139,8 @@ not success. Scope, attribution, model fit and refinement still need review.
 
 The [job handoff](../../../scopes/eng/verification/README.md#one-job-build)
 is the same in `test-python` and `ci`. `check_python` prepares one locked
-direct build in fresh private storage before either worker starts. Strip
+[direct build](../../scripts/bootstrap.py) in fresh private storage before
+either worker starts. It shares the local task's builder, not its cache. Strip
 pytest report destinations from its environment. Build without evaluating
 the catalog. Publish the launch path and relative payload digests only
 after success. A partial output is not a selection.

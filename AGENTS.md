@@ -6,7 +6,7 @@ Before choosing an approach or asking for a decision, follow the
 Changes to criteria and checkers stop at [independent review](repo/docs/02-architecture/adr/0012-review-verification-changes-independently.md).
 Missing execution or review is not an open policy question.
 For [component changes](repo/docs/02-architecture/repository-layout.md#developing-a-component),
-use `eng context` and read the owner's `docs/README.md`. For repository
+use [`eng context`](repo/docs/04-contracts/bootstrap.md) and read the owner's `docs/README.md`. For repository
 assets start at `repo/docs/README.md`. For a new owner or a move check
 [placement](repo/docs/02-architecture/repository-layout.md#physical-layout)
 with `eng verify layout`. See [script guidance](repo/scripts/AGENTS.md).

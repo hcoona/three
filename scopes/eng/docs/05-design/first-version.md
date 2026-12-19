@@ -188,8 +188,10 @@ needs evidence for both comparisons before relying on a result.
 
 A developer or job can establish both comparisons by construction for
 a fresh build and reuse it while those inputs and outputs remain known.
-Report uncertainty if the evidence is unavailable. Automated discovery
-of arbitrary MSBuild inputs and shared cache management remain open.
+Report uncertainty if the evidence is unavailable. The
+[repository bootstrap](../../../../repo/docs/05-design/bootstrap.md)
+covers a specific SDK recipe. Automated discovery of arbitrary MSBuild
+inputs and shared cache management remain open.
 
 Use the [test guide](../../tests/README.md) to run the automated checks.
 

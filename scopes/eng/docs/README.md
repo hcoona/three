@@ -9,6 +9,9 @@ eng verify catalog
 eng verify layout
 ```
 
+Without a known match, use the [checkout launcher](../../../repo/docs/04-contracts/bootstrap.md).
+For example, run `mise run --quiet --raw eng -- verify layout`.
+
 The first example locates the test's owner, local suite and guidance.
 The second checks registration; the third checks the [physical layout](04-contracts/layout.md)
 and returns the verified scope view. Each returns

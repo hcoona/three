@@ -282,6 +282,17 @@ def test_model_inventory() -> None:
             "LiteralSlotOnly",
         )
     )
+    # PLATFORM-002 uses the eng execution contract in test_bootstrap.py.
+    selected.extend(
+        (".", name)
+        for name in (
+            "BootstrapOracle",
+            "AlwaysCompile",
+            "TrustCacheEntry",
+            "PublishFailedBuild",
+            "TryPath",
+        )
+    )
     # JOINT-001 compares the model with both real commands in test_eng_cli.py.
     selected.extend(
         (".", name)

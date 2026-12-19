@@ -26,7 +26,9 @@ different validation logic.
 If the caller cannot establish a match, report that uncertainty or
 explicitly obtain a matching build before relying on the result.
 The [model](../../verification/README.md#checkout-execution) assumes
-this evidence. Automatic detection and cache management remain open.
+this evidence. In a trusted checkout the [repository task](../../../../repo/docs/04-contracts/bootstrap.md)
+can make the selection. It reuses only [known direct builds](../../../../repo/docs/05-design/bootstrap.md#reuse-profile).
+It does not inspect or change installed copies.
 
 Run the selected executable from the original working directory with
 the original arguments. Keep the checkout stable during the command.

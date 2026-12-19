@@ -19,3 +19,8 @@ uv = "0.13"
 [tasks.protect-inputs]
 dir = "{{config_root}}"
 run = "uv run --locked --no-sync -m repo.scripts protect-inputs"
+
+[tasks.eng]
+dir = "{{config_root}}"
+raw_args = true
+run = "uv run --locked --no-sync -m repo.scripts --"

@@ -37,10 +37,11 @@ do not retry with whatever `eng` is on PATH. Retain independent findings.
 A launcher has no knowledge of the catalog schema, owners, check selection
 or verdict rules. Direct project build is the recovery path; it must not
 require `eng verify` or a successful catalog check. A build can diagnose
-a broken reader without running it. Automatic local selection and cache
-invalidation remain open. Until that is proven, the fast hook must not
-silently acquire a build dependency. Host-only checks such as cancelling a
-run remain outside the CLI.
+a broken reader without running it. The [local task](../04-contracts/bootstrap.md)
+supports a [bounded reuse profile](../05-design/bootstrap.md#reuse-profile),
+not arbitrary build logic or installation discovery. The fast hook must
+not silently acquire a build dependency. Host-only checks such as
+cancelling a run remain outside the CLI.
 
 ## Cutover
 

@@ -86,6 +86,12 @@ them, use `mise exec -- hk run pre-commit` on a fully staged selection and
 [repository checks](repo/docs/01-governance/repository-checks.md) for coverage
 and the parts that still need review.
 
+To use the [checkout's engineering CLI](repo/docs/04-contracts/bootstrap.md)
+without installing a package, run
+`mise run --quiet --raw eng -- context scopes/eng/src/Program.cs` or
+`mise run --quiet --raw eng -- verify layout`. Use a trusted checkout:
+the task can build its CLI even when the catalog is invalid.
+
 Use `mise exec -- uv run --locked -m repo.scripts --help` for
 [repository commands](repo/docs/01-governance/repository-checks.md#repository-scripts).
 Run `mise exec -- uv run --locked pytest -m "not tlc"` for the script,

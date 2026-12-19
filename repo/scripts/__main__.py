@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import acceptance, adr_index, ci, commit_title, policy, protect_inputs
+from . import acceptance, adr_index, bootstrap, ci, commit_title, policy, protect_inputs
 
 
 def main() -> int:
@@ -41,8 +41,15 @@ def main() -> int:
         "--attempt", required=True, help="Unique run and attempt reference"
     )
 
-    args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if sys.argv[1:2] == ["--"]:
+        try:
+            return bootstrap.launch(root, sys.argv[2:])
+        except (OSError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"eng bootstrap: {error}", file=sys.stderr)
+            return 1
+
+    args = parser.parse_args()
     try:
         match args.command:
             case "adr-index":

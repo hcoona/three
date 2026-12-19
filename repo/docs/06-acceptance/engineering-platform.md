@@ -11,9 +11,33 @@ Predicate: for one checkout the actual parser choices must be a subset of the re
 | Change only the implementation of an existing query | [Review scope](../../scripts/ci.py) highlights engineering code and the boundary guide. Independent review compares prior decisions and checks for new interpretations. |
 | Point an automated decision at an acceptance heading whose only route is manual | Reject the test label. A manual review procedure can coexist with an automated route but is not an automated pass. |
 | Put a working test between a component and the repository in an unregistered container | Reject the link even when the runner collects it. The [verified scope comparison](../../../scopes/eng/docs/06-acceptance/scopes.md#eng-005) must not authorize it. |
-| Reuse a stale tool after a failed build | No verified scope or successful run. Follow the [build selection cases](../../../scopes/eng/docs/06-acceptance/first-version.md#eng-004); automatic selection is not yet implemented. |
+| Reuse a stale tool after a failed build | No verified scope or successful run. Follow the [build selection cases](../../../scopes/eng/docs/06-acceptance/first-version.md#eng-004). |
 
 Run the shared file checks and both the repository and `eng` suites.
 The first row is the representative check. Follow the remaining links
 and inspect the [boundary audit](../../verification/engineering-boundaries.md)
 before authorizing a transfer. These cases do not certify the reviewer.
+
+## PLATFORM-002
+
+Refines [PLATFORM-002](../03-requirements/engineering-platform.md#platform-002) via [acquire](../../scripts/bootstrap.py): authorize only a matching executable and publish only a successful complete selection for later calls.
+TLA+: [Acquire](../../specs/Bootstrap.tla) → [ExactLaunch](../../verification/BootstrapOracle.cfg)
+
+Compare [all modeled transitions](../../tests/test_bootstrap.py) with
+the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
+
+1. Start in a new worktree with no installation. Compare help, misuse,
+   a relative path with spaces and a failed and repaired catalog with
+   explicit CLI runs. No extra build for ordinary project or data edits,
+   or a second worktree with the same tool inputs.
+2. Keep a stale same-version tool on the search path. Change only a rule
+   without changing its size or timestamp. Observe the new answer and
+   reuse the original build after restoring the rule. Vary shared build
+   inputs and locked dependencies independently.
+3. Damage a dependency, interrupt publication, fail after writing output,
+   remove an output and prevent launch. No stale answer may appear.
+   Run the [job checks](../../tests/test_ci.py) with developer state
+   available and require the separate CI selection.
+
+These checks assume a stable checkout. Review the
+[profile](../05-design/bootstrap.md) whenever the build changes.

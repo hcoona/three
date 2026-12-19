@@ -2,6 +2,7 @@
 
 | Task | Start here |
 | --- | --- |
+| Run eng without an installation | [Checkout task](04-contracts/bootstrap.md) and [troubleshooting](07-operations/bootstrap.md) |
 | Add an engineering capability or change a runner | [Who decides what](02-architecture/engineering-platform.md#where-to-add-behavior), [CLI design](../../scopes/eng/docs/02-architecture/platform.md) and [audit cases](../verification/engineering-boundaries.md) |
 | Apply an architectural decision | [Active rules and checks](02-architecture/adr/README.md#index) and [how to carry a constraint forward](01-governance/document-governance.md#constraints-for-accepted-decisions) |
 | Add or move a .NET project or change a build default | [MSBuild imports and override boundaries](02-architecture/repository-layout.md#msbuild-imports) |
@@ -44,4 +45,5 @@
 - repository: [JOINT-001](06-acceptance/joint-contracts.md#joint-001) — [test_joint_contract_registration](../tests/test_catalog.py)
 - repository: [LAYOUT-001](06-acceptance/layout.md#layout-001) — [test_checkout_layout](../tests/test_layout.py)
 - repository: [PLATFORM-001](06-acceptance/engineering-platform.md#platform-001) — [test_script_command_boundary](../tests/test_scripts.py)
+- repository: [PLATFORM-002](06-acceptance/engineering-platform.md#platform-002) — [test_checkout_bootstrap](../tests/test_bootstrap.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

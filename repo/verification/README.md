@@ -86,6 +86,25 @@ request at use. It cannot establish those conditions for a host,
 identify missing Git history or prove a test ran. Exercise the
 [acceptance cases](../docs/06-acceptance/ci.md) when integrating CI.
 
+## Checkout bootstrap
+
+Run `mise exec -- uv run --locked pytest repo/tests/test_bootstrap.py`.
+[PLATFORM-002](../docs/03-requirements/engineering-platform.md#platform-002)
+uses [CheckoutExecution](../../scopes/eng/specs/CheckoutExecution.tla)
+from the reader's scope. [BootstrapOracle](BootstrapOracle.tla) checks
+the initial empty set and 32 transitions for four sets of saved builds.
+`ExactLaunch` distinguishes [unnecessary builds](AlwaysCompile.cfg),
+[damaged hits](TrustCacheEntry.cfg), [early publication](PublishFailedBuild.cfg)
+and [search-path fallback](TryPath.cfg).
+
+The [tests](../tests/test_bootstrap.py) replay the fresh TLC rows through
+the selector with controlled SDK exits and files. Separately, a real
+mise task, linked checkout and installed CLI exercise the build inputs
+and process boundary. Observe subprocess starts, compare output with
+the job's direct CLI and require a different answer after editing only a
+reader rule. Neither the finite replay nor the native examples establish
+[arbitrary input discovery](../docs/05-design/bootstrap.md#reuse-profile).
+
 ## Physical scope layout
 
 [LAYOUT-001](../docs/06-acceptance/layout.md#layout-001) compares

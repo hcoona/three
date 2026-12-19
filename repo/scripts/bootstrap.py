@@ -1,0 +1,306 @@
+"""Start only this worktree's eng. No catalog, command or verdict logic."""
+
+import errno
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+PROJECT = Path("scopes/eng/src/eng.csproj")
+LOCK = PROJECT.with_name("packages.lock.json")
+ENG_ENTRY = Path("eng/app/eng.dll")
+OPTIONS = (
+    "-p:Configuration=Release",
+    "-p:RestoreLockedMode=true",
+    "-p:IncludeSourceRevisionInInformationalVersion=false",
+    "-p:EnableSourceControlManagerQueries=false",
+    "-p:MSBuildProvideImportedProjects=true",
+)
+
+# Reuse is an optimization for a reviewed build recipe, not permission to
+# build. A different project, lock or custom import may read arbitrary files.
+# See repo/docs/05-design/bootstrap.md before extending this profile.
+RECIPE = {
+    PROJECT: "8e5a7a81584f9c23ba7ab090e47addf8c84045b1f617eee152630b35b6443833",
+    LOCK: "e6871a4d7d6c3815ea24b256af51e3b8d1f742fcb2dc4c2358c8775e024ee5f6",
+}
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def identity(data: object) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def read_record(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_bytes())
+        if not isinstance(value, dict):
+            raise ValueError("Expected an object.")
+        return value
+    except (ValueError, RecursionError) as error:
+        raise ValueError(f"Invalid eng record: {path}") from error
+
+
+def build(root: Path, work: Path, env: dict[str, str]) -> tuple[Path, list[str]]:
+    """One locked direct build. Callers own the lifetime and handoff."""
+    entry = work / ENG_ENTRY
+    directory = entry.parent.parent
+    directory.mkdir()
+    subprocess.run(
+        [
+            "dotnet",
+            "build",
+            PROJECT,
+            *OPTIONS,
+            "--artifacts-path",
+            directory,
+            "--output",
+            entry.parent,
+            # A query without an explicit target can exit 0 without building.
+            "-target:Build",
+            "-getItem:MSBuildImportedProject,ReferencePath,ReferenceCopyLocalPaths,Analyzer,EditorConfigFiles,Compile",
+            f"-getResultOutputFile:{work / 'resolved.json'}",
+        ],
+        cwd=root,
+        env=env,
+        stdout=sys.stderr,
+        check=True,
+    )
+    for filename in ("eng.dll", "eng.deps.json", "eng.runtimeconfig.json"):
+        path = entry.with_name(filename)
+        if not path.is_file() or path.is_symlink():
+            raise FileNotFoundError(path)
+    try:
+        return entry, dependencies(root, work)
+    except (KeyError, TypeError) as error:
+        raise ValueError("Incomplete SDK build results.") from error
+
+
+def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
+    """Evaluation only. Use native item inclusion, not Git or source globs."""
+    for file, expected in RECIPE.items():
+        data = (root / file).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != expected:
+            return None
+
+    project = root / PROJECT
+    configs = []
+    for folder in project.parents:
+        if any(
+            (folder / name).exists() for name in ("MSBuild.rsp", "Directory.Build.rsp")
+        ):
+            return None
+        for name in ("nuget.config", "NuGet.Config", "NuGet.config"):
+            config = folder / name
+            if config.is_file() and config not in configs:
+                configs.append(config)
+
+    result = work / "evaluation.json"
+    subprocess.run(
+        [
+            "dotnet",
+            "msbuild",
+            PROJECT,
+            "-nologo",
+            *OPTIONS,
+            f"-p:ArtifactsPath={work / 'eng'}",
+            "-getProperty:MSBuildVersion,MSBuildBinPath,NETCoreSdkVersion,TargetFramework,DefineConstants",
+            "-getItem:MSBuildImportedProject,Compile,EditorConfigFiles,GlobalAnalyzerConfigFiles,EmbeddedResource",
+            f"-getResultOutputFile:{result}",
+        ],
+        cwd=root,
+        env=env,
+        stdout=sys.stderr,
+        check=True,
+    )
+    result_data = read_record(result)
+    try:
+        props, items = result_data["Properties"], result_data["Items"]
+        sdk = Path(props["MSBuildBinPath"])
+        imports = [Path(row["FullPath"]) for row in items["MSBuildImportedProject"]]
+        if not imports or not items["Compile"] or items["EmbeddedResource"]:
+            return None
+        manifests = sdk.parents[1] / "sdk-manifests"
+        if any(
+            not (p.is_relative_to(sdk) or p.is_relative_to(manifests)) for p in imports
+        ):
+            return None
+
+        files = [root / "global.json", *configs, *imports]
+        for kind in ("Compile", "EditorConfigFiles", "GlobalAnalyzerConfigFiles"):
+            for row in items[kind]:
+                path = Path(row["FullPath"])
+                if kind != "GlobalAnalyzerConfigFiles" or path.exists():
+                    files.append(path)
+    except (KeyError, TypeError, IndexError) as error:
+        raise ValueError("Incomplete SDK evaluation results.") from error
+    runtime = project.with_name("runtimeconfig.template.json")
+    if runtime.exists():
+        files.append(runtime)
+    paths = [
+        (str(p.relative_to(root) if p.is_relative_to(root) else p), digest(p))
+        for p in files
+    ]
+    # MSBuild imports environment properties. Do not log or store values.
+    # Transport paths and the task invocation are not inputs to this recipe.
+    environment = {
+        k: v
+        for k, v in env.items()
+        if not k.startswith("MISE_")
+        and k not in {"PWD", "OLDPWD", "PATH", "VIRTUAL_ENV", "_", "SHLVL"}
+    }
+    return identity([digest(Path(__file__)), OPTIONS, props, paths, environment])
+
+
+def dependencies(root: Path, work: Path) -> list[str]:
+    """Check runtime copies and retain the files the SDK actually resolved."""
+    items = read_record(work / "resolved.json")["Items"]
+    external = set()
+    for kind in (
+        "MSBuildImportedProject",
+        "ReferencePath",
+        "ReferenceCopyLocalPaths",
+        "Analyzer",
+        "EditorConfigFiles",
+        "Compile",
+    ):
+        for item in items[kind]:
+            source = Path(item["FullPath"])
+            local = source.is_relative_to(root) and kind in {
+                "Compile",
+                "EditorConfigFiles",
+            }
+            if not local and not source.is_relative_to(work):
+                external.add(str(source))
+            if kind == "ReferenceCopyLocalPaths":
+                destination = Path(item["DestinationSubPath"])
+                if destination.anchor or ".." in destination.parts:
+                    raise ValueError(
+                        f"Unexpected dependency destination: {destination}"
+                    )
+                target = (work / ENG_ENTRY).parent / destination
+                if digest(target) != digest(source):
+                    raise ValueError(f"Dependency mismatch: {target}")
+    return sorted(external)
+
+
+def payload(directory: Path) -> dict[str, str]:
+    files = {}
+    for child in directory.iterdir():
+        if child.is_symlink() or not (child.is_dir() or child.is_file()):
+            raise ValueError(f"Invalid eng payload file: {child}")
+        if child.is_dir():
+            for name, value in payload(child).items():
+                files[f"{child.name}/{name}"] = value
+        else:
+            files[child.name] = digest(child)
+    return files
+
+
+def seal(key: str, external: list[str], app: Path) -> str:
+    if not external or app.is_symlink():
+        raise ValueError(f"Incomplete eng receipt: {app}")
+    inputs = {}
+    for name in external:
+        if (
+            not isinstance(name, str)
+            or not Path(name).is_absolute()
+            or not Path(name).is_file()
+        ):
+            raise ValueError(f"Unavailable eng dependency: {name}")
+        inputs[name] = digest(Path(name))
+    return identity([key, inputs, payload(app)])
+
+
+def acquire(
+    root: Path, work: Path, cache: Path, key: str | None, env: dict[str, str]
+) -> Path:
+    """Bootstrap.Acquire: only complete selections survive this invocation."""
+    if key is None:
+        return build(root, work, env)[0]
+
+    slot = cache / key
+    if not slot.is_symlink() and not slot.exists():
+        entry, external = build(root, work, env)
+        if any(Path(p).is_relative_to(root) for p in external):
+            # A repository-local package store can differ across worktrees.
+            return entry
+        bundle = work / "publish"
+        bundle.mkdir()
+        entry.parent.rename(bundle / "app")
+        receipt = {
+            "dependencies": external,
+            "digest": seal(key, external, bundle / "app"),
+        }
+        (bundle / "receipt.json").write_text(json.dumps(receipt), encoding="utf-8")
+        try:
+            bundle.rename(slot)
+        except OSError as error:
+            # Concurrent publishers race only on a rename to a nonempty directory.
+            if error.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                raise
+
+    app = slot / "app"
+    receipt_path = slot / "receipt.json"
+    if slot.is_symlink() or receipt_path.is_symlink():
+        raise ValueError(f"Linked eng record: {slot}")
+    match read_record(receipt_path):
+        case {"dependencies": list(paths), "digest": str(expected)} if (
+            seal(key, paths, app) == expected
+        ):
+            return app / "eng.dll"
+        case _:
+            raise ValueError(
+                f"Changed eng inputs or payload. Inspect and remove {slot}"
+            )
+
+
+def launch(root: Path, args: list[str]) -> int:
+    caller = Path(os.environ.get("MISE_ORIGINAL_CWD", os.getcwd()))
+
+    def git_path(option: str) -> Path:
+        data = subprocess.check_output(
+            ["git", "rev-parse", "--path-format=absolute", option], cwd=caller
+        )
+        return Path(os.fsdecode(data.removesuffix(b"\n"))).resolve(strict=True)
+
+    if git_path("--show-toplevel") != root:
+        raise ValueError(f"Caller does not select {root}: {caller}")
+    common = git_path("--git-common-dir")
+    base = Path(
+        os.getenv("XDG_CACHE_HOME")
+        or os.getenv("LOCALAPPDATA")
+        or Path.home() / ".cache"
+    )
+    cache = base / "eng" / identity(str(common))
+    if not base.is_absolute() or any(
+        cache.resolve().is_relative_to(p) for p in (root, common)
+    ):
+        raise ValueError("eng needs an absolute cache location outside the checkout.")
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if cache.is_symlink() or (os.name != "nt" and cache.stat().st_mode & 0o077):
+        raise ValueError(f"Expected private eng cache: {cache}")
+    host = shutil.which("dotnet")
+    if not host:
+        raise FileNotFoundError("dotnet not found")
+    env = os.environ.copy()
+    trace = env.pop("ENG_BOOTSTRAP_TRACE", None)
+    with TemporaryDirectory(dir=cache) as tmp:
+        work = Path(tmp)
+        key = input_key(root, work, env)
+        entry = acquire(root, work, cache, key, env)
+        if trace == "1":
+            print(f"Running dotnet {entry}", file=sys.stderr)
+            for name, value in sorted(payload(entry.parent).items()):
+                print(f"{value}  {name}", file=sys.stderr)
+        return subprocess.run(
+            [Path(host).absolute(), entry, *args], cwd=caller
+        ).returncode
