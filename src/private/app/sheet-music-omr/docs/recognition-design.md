@@ -29,11 +29,28 @@ parse every piece. Choosing which path to use depends on draft availability,
 quality and cost. A benchmark with a supplied draft does not measure the cost
 of making it.
 
+### What the pianist still has to check
+
+For this pianist, the hardest part is not knowing where mistakes are.
+That means comparing every detail with the page, even in passages that
+need no edits. The pianist would need very high recognition accuracy to
+move away from that full pass. This sets no numerical threshold.
+
+A better draft can mean fewer corrections without shortening the search.
+When comparing review tools, ask how they help the pianist check the
+score in order, not just how quickly they jump to flagged bars.
+For example, suppose a draft omits the bottom note of a chord. A prompt
+about a correct fingering and one pointing to the incomplete chord count
+as the same [measure-level catch](#account-for-what-changed) if they flag
+the same aligned bar. Only the second directs attention to the error.
+Neither tells the pianist that the unflagged music is correct.
+
 Use the [correction-session measure](training-protocol.md#shared-comparison-procedure):
 **active minutes per 100 written measures**, alongside unfinished work and
 residual errors, especially wrong readings released without review. In a
 separately sampled session, count the passage on paper, not just the bars a
-recognizer returned. Count time to locate and check, edit and verify once.
+recognizer returned. Count time to locate and check, edit and verify once,
+including time spent checking passages that prompted no alert or edit.
 Report preparation (including any draft acquisition), reviewer, task,
 unresolved items and machine wait separately. A quick session that abandons
 a page is not a win. Match passage difficulty and avoid timing the same
