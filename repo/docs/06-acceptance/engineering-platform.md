@@ -35,14 +35,18 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
    reuse the original build after restoring the rule. Vary shared build
    inputs and locked dependencies independently. Hold a compiler response
    path fixed while changing a symbol, then supplying an invalid option.
-   Repeat with a broken runtime template, redirected and project-specific
-   locks. A warm cache must never mask a fresh build error.
+   Repeat with a broken runtime template, a changed apphost template,
+   redirected and project-specific locks. A warm cache must never mask a fresh build error.
 3. Damage a dependency, interrupt publication, fail after writing output,
    remove an output and prevent launch. Replace a receipt with a FIFO
    on POSIX. Reject it without waiting for a writer. No stale answer may
    appear.
    Run the [job checks](../../tests/test_ci.py) with developer state
    available and require the separate CI selection.
+4. Point SDK intermediates at a fixed location inside or outside the
+   checkout. Both the launcher and the job must ignore those locations.
+   Repeat the preserved-timestamp rule edit and a compile failure. Check
+   the actual answers and absence of writes, not just the final path.
 
 These checks assume a stable checkout. Review the
 [profile](../05-design/bootstrap.md) whenever the build changes.

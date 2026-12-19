@@ -36,7 +36,7 @@ RECIPE = {
 OVERRIDES = (
     "CompilerResponseFile,AdditionalLibPaths,CscEnvironment,CscToolPath,CscToolExe,"
     "AppConfig,AppConfigForCompiler,CodeAnalysisRuleSet,ResolvedCodeAnalysisRuleSet,"
-    "ApplicationIcon,ApplicationManifest,Win32Resource,Win32Manifest,SourceLink,"
+    "AppHostSourcePath,ApplicationIcon,ApplicationManifest,Win32Resource,Win32Manifest,SourceLink,"
     "AssemblyOriginatorKeyFile,KeyOriginatorFile,KeyContainerName,"
     "NuGetLockFilePath,RestoreConfigFile,RestorePackagesPath,RestoreFallbackFolders,"
     "PreBuildEvent,PostBuildEvent"
@@ -66,6 +66,32 @@ def read_record(path: Path) -> dict:
         raise ValueError(f"Invalid eng record: {path}") from error
 
 
+def storage(work: Path) -> list[str]:
+    """Own the SDK's restore, compiler and final output roots in both phases."""
+    artifacts = work / "eng"
+    base = artifacts / "obj/eng"
+    obj = base / "release"
+    # --artifacts-path supplies defaults only. Global properties take
+    # precedence over the environment and ordinary Directory.Build files.
+    return [
+        "-p:UseArtifactsOutput=true",
+        "-p:UseArtifactsIntermediateOutput=true",
+        f"-p:BaseIntermediateOutputPath={base}/",
+        f"-p:MSBuildProjectExtensionsPath={base}/",
+        f"-p:RestoreOutputPath={base}/",
+        f"-p:ProjectAssetsFile={base}/project.assets.json",
+        f"-p:IntermediateOutputPath={obj}/",
+        f"-p:GeneratedGlobalUsingsFile={obj}/eng.GlobalUsings.g.cs",
+        f"-p:GeneratedAssemblyInfoFile={obj}/eng.AssemblyInfo.cs",
+        f"-p:TargetFrameworkMonikerAssemblyAttributesPath={obj}/TargetFramework.cs",
+        f"-p:GeneratedMSBuildEditorConfigFile={obj}/eng.GeneratedMSBuildEditorConfig.editorconfig",
+        f"-p:ProjectAssetsCacheFile={obj}/eng.assets.cache",
+        f"-p:ResolveAssemblyReferencesStateFile={obj}/eng.csproj.AssemblyReference.cache",
+        f"-p:BaseOutputPath={artifacts}/bin/eng/",
+        f"-p:OutDir={artifacts}/app/",
+    ]
+
+
 def build(
     root: Path,
     work: Path,
@@ -77,18 +103,38 @@ def build(
     entry = work / ENG_ENTRY
     directory = entry.parent.parent
     directory.mkdir()
+    # Some per-file overrides also change SDK target selection if set as
+    # global properties. Do not attempt a different build with those paths.
+    unsupported = {
+        "projectdepsfilepath",
+        "projectruntimeconfigfilepath",
+        "projectruntimeconfigdevfilepath",
+        "assemblyattributespath",
+        "compilergeneratedfilesoutputpath",
+        "assemblyinformationcacheoutputpath",
+        "documentationfile",
+        "errorlog",
+        "pdbfile",
+        "cleanfile",
+        "_generateruntimeconfigurationpropertyinputscache",
+    }
+    for name, value in env.items():
+        if value and name.lower() in unsupported:
+            raise ValueError(f"Unsupported eng output override: {name}")
     process = subprocess.run(
         [
             "dotnet",
             "build",
             PROJECT,
             *OPTIONS,
+            *storage(work),
             "--artifacts-path",
             directory,
             "--output",
             entry.parent,
             # A query without an explicit target can exit 0 without building.
             "-target:Build",
+            "-getProperty:AppHostSourcePath",
             "-getItem:MSBuildImportedProject,ReferencePath,ReferenceCopyLocalPaths,Analyzer,EditorConfigFiles,Compile",
             f"-getResultOutputFile:{work / 'resolved.json'}",
         ],
@@ -143,6 +189,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
             PROJECT,
             "-nologo",
             *OPTIONS,
+            *storage(work),
             f"-p:ArtifactsPath={work / 'eng'}",
             "-getProperty:MSBuildVersion,MSBuildBinPath,NETCoreSdkVersion,TargetFramework,"
             "DefineConstants,UserRuntimeConfig,ProjectAssetsFile,"
@@ -207,8 +254,11 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
 
 def dependencies(root: Path, work: Path) -> list[str]:
     """Check runtime copies and retain the files the SDK actually resolved."""
-    items = read_record(work / "resolved.json")["Items"]
+    resolved = read_record(work / "resolved.json")
+    items = resolved["Items"]
     external = set()
+    if host := resolved["Properties"]["AppHostSourcePath"]:
+        external.add(host)
     for kind in (
         "MSBuildImportedProject",
         "ReferencePath",

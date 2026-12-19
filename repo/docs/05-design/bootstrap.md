@@ -63,7 +63,8 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    embedded resources, response files or a redirect of compiler, restore
    or runtime inputs take the private path. A stable property can name
    a changing file. In particular check `CompilerResponseFile`,
-   `UserRuntimeConfig` and `NuGetLockFilePath`; NuGet can also select
+   `UserRuntimeConfig`, `AppHostSourcePath` and `NuGetLockFilePath`;
+   NuGet can also select
    `packages.eng.lock.json` even with an empty lock property. Require the
    reviewed auxiliary file set and SDK-default assets path. Include
    ignored sources, SDK identity, import bytes, analyzer configuration,
@@ -71,11 +72,18 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    recipe. Use logical paths inside the checkout. Hash the environment
    conservatively except task, shell and launcher location details;
    never persist its values. Environment changes can cause extra misses.
-3. `build` invokes the explicit Build target with fresh intermediates.
+3. `build` invokes the explicit Build target. Both evaluation and
+   construction give the SDK launcher-owned paths for restore, generated
+   files, compilation and final output. Never use an inherited intermediate
+   directory, even for a non-reusable or CI build. Reject unsupported
+   per-file overrides such as `ProjectDepsFilePath` rather than writing
+   outside the selected directory. A new output directory
+   can otherwise receive an old assembly from an incremental build.
    Queries alone can exit zero without producing an assembly. Direct
    builds exclude Git revision stamping and source control queries.
    Packaging is unchanged. Require the assembly, runtime and dependency
    manifests and compare resolved runtime copies with their sources.
+   Retain the resolved apphost template with external input evidence.
 4. `acquire` publishes the output and a receipt together. `seal` binds
    the input key, resolved external SDK and package file digests and
    every relative output path and digest. Recompute on each hit, even
@@ -85,5 +93,7 @@ In [bootstrap.py](../../scripts/bootstrap.py):
    reader's data, not the executable.
 
 This is not a shared build service. Trust the user, SDK, NuGet store
-and checkout as for a direct build. Do not accept executable paths from
+and checkout as for a direct build. A custom build must respect the
+SDK's global output properties. The launcher cannot sandbox arbitrary
+targets, compiler plugins or nonstandard SDKs. Do not accept executable paths from
 a cache record or use it as validation evidence for a CI attempt.

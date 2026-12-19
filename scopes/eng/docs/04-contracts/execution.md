@@ -40,6 +40,11 @@ failures without retrying a different executable on the search path.
 When developing `eng` or preparing a check without a matching artifact,
 build the explicit CLI project from the root with the [selected SDK](../../../../global.json).
 The project path must be available even when catalog evaluation fails.
+The [repository builder](../../../../repo/docs/05-design/bootstrap.md#reuse-profile)
+controls the restore and compilation locations independently of the
+final output. For a manual build use the default SDK output settings:
+clear path overrides such as `BaseIntermediateOutputPath` first.
+`--artifacts-path` alone cannot displace all inherited settings.
 
 Give [`dotnet build`](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-build)
 a fresh private directory outside the checkout for `--artifacts-path`

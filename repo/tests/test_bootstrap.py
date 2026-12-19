@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import bootstrap
+from repo.scripts import bootstrap, ci
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import (
     ROOT,
@@ -312,7 +312,8 @@ def test_bootstrap_oracle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
             "EditorConfigFiles": [],
             "Compile": [],
         }
-        (app.parents[1] / "resolved.json").write_text(json.dumps({"Items": items}))
+        native = {"Items": items, "Properties": {"AppHostSourcePath": ""}}
+        (app.parents[1] / "resolved.json").write_text(json.dumps(native))
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, "run", sdk)
@@ -407,6 +408,7 @@ def test_publication_boundary(
     ("selector", "failure"),
     [
         ("CompilerResponseFile", b"CS2007"),
+        ("AppHostSourcePath", b"NETSDK1029"),
         ("UserRuntimeConfig", b"MSB4018"),
         ("NuGetLockFilePath", b"NU1004"),
         ("packages.eng.lock.json", b"NU1004"),
@@ -433,6 +435,25 @@ def test_redirected_build_input(
         )
         external = tmp_path / "options.rsp"
         good, bad = "/define:DEFAULT_READER\n", "/deliberately_invalid_option\n"
+    elif selector == "AppHostSourcePath":
+        plan = tmp_path / "template.json"
+        subprocess.run(
+            [
+                "dotnet",
+                "msbuild",
+                PROJECT,
+                "-restore",
+                "-p:RestoreLockedMode=true",
+                f"-p:ArtifactsPath={tmp_path / 'plan'}",
+                "-target:ResolveFrameworkReferences",
+                "-getProperty:AppHostSourcePath,NETCoreSdkVersion",
+                f"-getResultOutputFile:{plan}",
+            ],
+            cwd=root,
+            check=True,
+        )
+        template = json.loads(plan.read_bytes())["Properties"]["AppHostSourcePath"]
+        good, bad = Path(template).read_bytes(), b"not an apphost"
     elif selector == "UserRuntimeConfig":
         good, bad = "{}\n", "{\n"
     else:
@@ -453,7 +474,7 @@ def test_redirected_build_input(
             capture_output=True,
         )
 
-    external.write_text(good)
+    external.write_bytes(good if isinstance(good, bytes) else good.encode())
     before = call()
     assert before.returncode == 0, before
     assert json.loads(before.stdout)["context"]["owner"]["id"] == "order-tools"
@@ -485,7 +506,7 @@ def test_redirected_build_input(
         assert json.loads(expected)["context"]["owner"]["id"] == "order_tools"
         changed = call()
         assert changed.returncode == 0 and changed.stdout == expected, changed
-    external.write_text(bad)
+    external.write_bytes(bad if isinstance(bad, bytes) else bad.encode())
     blocked = call()
     assert blocked.returncode and not blocked.stdout, blocked
     assert failure in blocked.stderr, blocked
@@ -510,3 +531,99 @@ def test_nonregular_receipt(git_worktree: Path, tmp_path: Path) -> None:
     )
     assert result.returncode and not result.stdout and b"receipt.json" in result.stderr
     assert "eng.dll" not in calls.read_text()
+
+
+@pytest.mark.parametrize("mode", ["local", "job"])
+def test_private_intermediates(
+    mode: str, git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Output isolation alone permits a stale incremental compiler result."""
+    root = git_worktree
+    caller = checkout(root)
+    source = root / PROJECT.parent / "ProjectInspector.cs"
+    shared = (source.parent / "obj/forced") if mode == "job" else tmp_path / "fixed"
+    monkeypatch.setenv("BaseIntermediateOutputPath", str(shared) + os.sep)
+    env = instrument(tmp_path)
+    query = ["context", "../pyproject.toml"]
+
+    def reader(name: str) -> str:
+        if mode == "job":
+            work = tmp_path / name
+            work.mkdir()
+            if name == "bad":
+                with pytest.raises(subprocess.CalledProcessError):
+                    ci.build_eng(root, work)
+                return "blocked"
+            command = ["dotnet", ci.build_eng(root, work)]
+        else:
+            command = TASK
+        result = subprocess.run(
+            [*command, *query], cwd=caller, env=env, capture_output=True
+        )
+        if name == "bad":
+            assert result.returncode and not result.stdout
+            assert b"CS1029" in result.stderr
+            return "blocked"
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)["context"]["owner"]["id"]
+
+    stamp = source.stat()
+    original = source.read_bytes()
+    seen = [reader("initial")]
+    source.write_bytes(original.replace(b'Replace(id, "-")', b'Replace(id, "_")'))
+    os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert source.stat().st_size == stamp.st_size
+    seen.append(reader("changed"))
+    source.write_bytes(original + b"\n#error private build required\n")
+    os.utime(source, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert seen == ["order-tools", "order_tools"]
+    assert reader("bad") == "blocked"
+    assert not shared.exists()
+
+
+def test_job_owns_restore_and_output_paths(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    checkout(root)
+    outside = root / "unexpected"
+    for name in (
+        "IntermediateOutputPath",
+        "MSBuildProjectExtensionsPath",
+        "RestoreOutputPath",
+        "OutDir",
+        "BaseOutputPath",
+    ):
+        monkeypatch.setenv(name, str(outside / name) + os.sep)
+    for name in (
+        "GeneratedGlobalUsingsFile",
+        "GeneratedAssemblyInfoFile",
+        "TargetFrameworkMonikerAssemblyAttributesPath",
+        "GeneratedMSBuildEditorConfigFile",
+        "ProjectAssetsCacheFile",
+        "ResolveAssemblyReferencesStateFile",
+    ):
+        monkeypatch.setenv(name, str(outside / name))
+    outside.mkdir()
+    monkeypatch.setenv("UseArtifactsIntermediateOutput", "false")
+    monkeypatch.setenv("ProjectAssetsFile", str(outside / "project.assets.json"))
+    work = tmp_path / "attempt"
+    work.mkdir()
+    assert ci.build_eng(root, work) == work / ci.ENG_ENTRY
+    assert not list(outside.iterdir())
+    assert not (root / PROJECT.parent / "obj").exists()
+    assert (work / "eng/obj/eng/project.assets.json").is_file()
+    assert (work / "eng/obj/eng/release/eng.dll").is_file()
+
+
+def test_reject_per_file_redirect(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checkout(git_worktree)
+    work = tmp_path / "job"
+    work.mkdir()
+    target = tmp_path / "misplaced.deps.json"
+    monkeypatch.setenv("ProjectDepsFilePath", str(target))
+    with pytest.raises(ValueError, match="ProjectDepsFilePath"):
+        ci.build_eng(git_worktree, work)
+    assert not target.exists()
