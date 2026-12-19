@@ -192,11 +192,12 @@ def compare(
                 )
         elif file.get("status") != "passed":
             verdict.gaps.add(f"{name} {relative}")
-        if not isinstance(file.get("assertionResults"), list):
+        assertions = file.get("assertionResults")
+        if not isinstance(assertions, list):
             malformed = True
-            continue
+            assertions = []
         failed_case = False
-        for case in file["assertionResults"]:
+        for case in assertions:
             match case:
                 case {
                     "title": str(title),
@@ -403,6 +404,7 @@ def verify(
                     "files": source["tests"] if step == "typecheck" else [],
                 }
                 listing = None
+                step_tool = tool
                 if step == "test":
                     if script != "vitest run":
                         raise ValueError("Expected test script: vitest run")
@@ -416,9 +418,10 @@ def verify(
                         or len(set(cases)) != len(cases)
                         or verdict.selections.get(label) != cases
                     ):
-                        raise ValueError(
-                            "Empty, duplicate or unbound Vitest selection."
-                        )
+                        # No qualifying order. Still observe unique failures
+                        # in the native run, just as with a missing supervisor.
+                        verdict.gaps.add(label + " selection")
+                        step_tool = None
                     order.update(cases=cases.copy(), listingHash=digest)
                 elif step == "test:delivery":
                     verdict.inputs[label] = [
@@ -427,7 +430,7 @@ def verify(
                         if arg.removeprefix("./").startswith("tests/")
                     ]
                 output = node_execution.dispatch(
-                    verdict, label, owner, directory, env, order, tool
+                    verdict, label, owner, directory, env, order, step_tool
                 )
                 if step == "test" and output is not None:
                     selected = compare(

@@ -41,7 +41,11 @@ conflicting, unreadable or misdirected observations leave gaps.
 Keep independent current failures and subsequent checks. With no
 selected tool or a definite failure to start the supervisor before
 sending an order, retain a permanent gap and run available independent
-checks only for diagnostics. Never dispatch twice after a lost answer.
+checks only for diagnostics. If successful discovery produced
+duplicate IDs or an empty list, preserve the selection gap. Run the
+unfiltered native test script once for diagnostics. This retains
+independent failures without issuing an ambiguous order or giving
+the observations authority to pass. Never dispatch twice after a lost answer.
 An incomplete plan cannot pass or cancel otherwise independent work.
 
 [NodeDelivery](../../specs/NodeDelivery.tla) models two ordered steps
@@ -49,7 +53,9 @@ in one attempt. A runtime, member or input mismatch changes the subject.
 Preparation and transport stutter until sealing and dispatch. Projecting
 the current findings precedes continuation. Closure compares the expected
 commands, including unavailable slots. Progress assumes finite selections,
-terminating observations and eventual host scheduling.
+terminating observations and eventual host scheduling. A missing unique
+selection, like a missing tool, cannot supply a bound process. A
+failed diagnostic run supplies a separate finding alongside that gap.
 
 ## Diagnostic projection
 
@@ -91,9 +97,9 @@ the [single job artifact](ci.md#case-evidence). After cleanup:
 - Match `request` to the candidate and attempt, then `nodeSetup` by Node
   version. Compare observed programs, install and membership exits,
   member manifests and command lists, dynamic discovery exits and
-  `expansion`. Each version has its own invocation and clone. Installation
-  and membership failures use their own setup identities. They are
-  not unexpected member commands.
+  `expansion`. Each version has its own invocation and clone. A failed
+  prerequisite probe, installation or membership query has its own
+  setup identity. It is not an unexpected member command.
 - Look up `nodeExecutions` by `node VERSION MEMBER STEP`. The order
   identifies inputs and the actual member. Check the native receipt
   and `admitted`, then both `exits[LABEL]` and `exits["eng " + LABEL]`.

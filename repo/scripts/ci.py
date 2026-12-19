@@ -1185,12 +1185,12 @@ def node_suites(
     tool: tuple[Path, str] | None,
 ) -> None:
     """Keep package builds and pack/unpack hooks away from the user's checkout."""
-    with verdict.checking("node selection"):
+    with node_execution.prerequisites(verdict):
         revision = request["candidate"]
         check_checkout(root, revision)
         verdict.node_versions = node.versions(root)
         for index, version in enumerate(verdict.node_versions):
-            with verdict.checking(f"node {version}"):
+            with node_execution.prerequisites(verdict, version):
                 env = node.environment(root, version)
                 directory = work / str(index)
                 checkout = directory / ("checkout-" + uuid.uuid4().hex)

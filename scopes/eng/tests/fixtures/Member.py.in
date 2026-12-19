@@ -32,6 +32,8 @@ elif name == "node":
     print("v" + version)
 elif name == "pnpm":
     if args == ["--version"]:
+        if fault == "prerequisite":
+            sys.exit(1)
         print("11.0.0" if fault=="wrong-manager" else "12.0.0")
     elif args == ["exec", "node", "--version"]:
         print("v" + (version if fault != "runtime" else "0.0.0"))
@@ -51,9 +53,12 @@ elif name == "pnpm":
         assert args[3] == "--no-static-parse" and args[4].startswith("--json=")
         if fault == "discovery":
             sys.exit(1)
-        Path(args[4].split("=",1)[1]).write_text(json.dumps([
-            {"file":str(cwd / "tests/example.test.ts"),"name":"first"}
-        ]))
+        listing = [{"file":str(cwd / "tests/example.test.ts"),"name":"first"}]
+        if fault == "duplicate":
+            listing.extend([dict(listing[0],name="ambiguous")]*2)
+        if fault == "empty":
+            listing.clear()
+        Path(args[4].split("=",1)[1]).write_text(json.dumps(listing))
     else:
         assert args[0] == "run"
         if args[1] == "typecheck":
@@ -64,7 +69,7 @@ elif name == "pnpm":
                 sys.exit(1)
         elif args[1] == "test":
             assert args[2] == "--reporter=json" and args[3].startswith("--outputFile=")
-            failed = fault in ("failed","failedMissing","mixed","truncated")
+            failed = fault in ("failed","failedMissing","mixed","truncated","duplicate","empty")
             assertion = {"title":"first","ancestorTitles":[],"status":"failed" if failed else "passed",
                          "failureMessages":["Error: missing detail\n    at "+str(cwd)+"/tests/example.test.ts:5:13"] if failed else []}
             file = {"name":str(cwd / "tests/example.test.ts"),
@@ -72,7 +77,6 @@ elif name == "pnpm":
                     "status":"failed" if failed else "passed"}
             if fault=="foreign":
                 file["name"] = "/previous/tests/example.test.ts"
-            if fault=="foreign":
                 file["status"] = assertion["status"] = "failed"
                 assertion["failureMessages"] = ["not from here"]
             files = [None,file] if fault=="mixed" else [file]

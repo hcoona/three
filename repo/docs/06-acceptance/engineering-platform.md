@@ -163,6 +163,8 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   A failed list is not a test exit. Inject a failing file from a
   different clone, replace output after closure and corrupt another
   title: retain only independently attributable case evidence.
+  Retain a unique failed case even when two other IDs collide during
+  discovery. Keep unsuccessful runtime probes separate from scripts.
 - Exercise a real frozen workspace with multiple runtimes and members.
   Compare exact cases and outcomes, compiler inputs and delivery
   witnesses. The template alone needs no Node installation.
@@ -175,6 +177,7 @@ Predicate: for a given failed identity and native message list the [projection](
 [Exercise](../../tests/test_node_delivery.py) a file-only failure, an
 assertion failure, missing messages, private-looking values, terminal
 controls, long messages, repeated outcomes and excess detail. Compare
-the exact affected file, case and location. A sibling runtime passing
+the exact affected file, case and location. A failed file still needs
+an explicit detail state when the assertion list is malformed. A sibling runtime passing
 the same test must not inherit a diagnostic. Check that names and
 failures survive even when the text is unavailable.

@@ -18,6 +18,8 @@ full CLI payload before use. The invocation is unique to the frozen
 runtime clone. Within that clone issue each member step only once.
 Bind the actual native member list, manifest and the step's inputs
 before dispatch. A fresh private output location is not a prior report.
+Never submit duplicate or empty test IDs. [Unbound diagnostics](../../../../repo/docs/05-design/node.md#dispatch-and-closure)
+are not a second way to qualify the step.
 
 | Step | Operation |
 | --- | --- |

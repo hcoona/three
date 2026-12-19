@@ -301,6 +301,9 @@ def run_workspace(
         "build",
         "install",
         "members",
+        "prerequisite",
+        "duplicate",
+        "empty",
         "discovery",
     ],
 )
@@ -330,7 +333,7 @@ def test_step_progress(
         if version == VERSION and args[0] == "run"
     ]
     expected = ["lint", "typecheck", "test", "build", "test:delivery"]
-    if fault in ("install", "members"):
+    if fault in ("install", "members", "prerequisite"):
         expected = []
         assert saved["nodeSetup"][VERSION][fault + "Exit"] == 1
         assert not any("unexpected" in gap for gap in saved["gaps"])
@@ -340,6 +343,12 @@ def test_step_progress(
         expected.remove("test")
     assert issued == expected
     assert (job.finish() == 0) == (fault == "ok")
+    if fault in ("duplicate", "empty"):
+        assert TEST + " selection" in job.gaps and job.exits[TEST] == 1
+        assert TEST + " " + ITEM in job.failures
+        assert job.outcomes[TEST][ITEM] == ["failed"]
+        assert not job.node_executions[TEST]["admitted"]
+        assert job.exits[BUILD] == 0
     if fault == "build":
         assert (
             job.exits[BUILD] == 17 and job.exits["eng " + BUILD] == 1 and not job.gaps
@@ -788,3 +797,22 @@ def test_first_safe_message_is_retained(tmp_path: Path, unusable: str):
     assert node_diagnostics.describe(tmp_path, "a.ts", [unusable, None, "  "]) == {
         "detail": "withheld"
     }
+
+
+@pytest.mark.parametrize("invalid", [None, {}])
+def test_failed_file_without_assertions(tmp_path: Path, invalid):
+    path = str(tmp_path / FILE)
+    listing = [{"file": path, "name": "first"}]
+    file: dict = {"name": path, "message": "", "status": "failed"}
+    if invalid is not None:
+        file["assertionResults"] = invalid
+    job = ci.Verdict()
+    job.select(TEST, [ITEM])
+    node.compare(
+        tmp_path, listing, {"testResults": [file], "success": False}, job, TEST
+    )
+    assert TEST + " example.test.ts" in job.failures
+    assert TEST + " invalid Vitest result" in job.gaps
+    assert job.node_diagnostics[TEST]["items"] == [
+        {"kind": "file", "item": "example.test.ts", "detail": "unavailable"}
+    ]

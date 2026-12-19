@@ -4,6 +4,8 @@ import hashlib
 import json
 import shutil
 import subprocess
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -12,6 +14,30 @@ from .trace_input import unique
 
 if TYPE_CHECKING:
     from .ci import Verdict
+
+
+@contextmanager
+def prerequisites(verdict: Verdict, version: str | None = None) -> Generator[None]:
+    """An unsuccessful tool or checkout probe did not run a member command."""
+    name = f"node {version}" if version else "node selection"
+    with verdict.checking(name):
+        try:
+            yield
+        except subprocess.CalledProcessError as error:
+            label = name + " prerequisite"
+            if version:
+                verdict.node_setup.setdefault(version, {})["prerequisiteExit"] = (
+                    error.returncode
+                )
+            verdict.failures.add(label)
+            node_diagnostics.record(
+                verdict,
+                label,
+                "setup",
+                "",
+                {"detail": "job-log", "nativeExit": error.returncode},
+            )
+            raise ValueError(f"Prerequisite exited {error.returncode}.") from error
 
 
 def program(name: str, version: str, env: dict[str, str]) -> dict[str, str]:
