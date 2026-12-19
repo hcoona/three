@@ -15,7 +15,10 @@ No step in the adapter invokes the top-level verifier or builds a reader.
    temporary directory across calls.
 3. Observe the native collection and terminal hook, including worker
    identity. Compare those observations with the sealed selection and
-   the actual process exit. An incomplete journal, foreign ticket,
+   the actual process exit. Observe whole hook calls through pluggy,
+   including unwinding later-registered wrappers. An interrupt before
+   finalization invalidates completion even if the runner maps it to
+   exit zero. An incomplete journal, foreign ticket,
    changed interpreter or missing terminal observation is not completion.
    Only the current session can contribute a successful observation.
 4. Report after closing all slots, not on the first passing process.

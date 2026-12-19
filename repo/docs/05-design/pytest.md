@@ -34,10 +34,17 @@ evidence. A previous attempt, another shard or a different owner cannot
 supply missing evidence. The command's result does not establish that
 the whole job passed.
 
+At projection check the hashes of the actual phase and configuration
+bytes against the identified slot. Do not search an untrusted list for
+an already validated worker. A malformed slot must not suppress other
+workers or allow a different one to fill the gap.
+
 If the tool is unavailable before dispatch, keep the selection gap and
 exercise independent tests for diagnostics only. No second attempt,
 installed copy or unbound run can qualify the missing execution. Never
-rerun an already dispatched or ambiguously started worker. Missing
+rerun an already dispatched or ambiguously started worker. A failed
+process creation is different from a failed exchange after launch.
+Missing
 tool and failed-process results must not hide independent failures.
 
 ## Reading an attempt

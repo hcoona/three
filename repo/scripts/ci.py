@@ -820,27 +820,27 @@ def pytest_project(
                 raise ValueError("Selected CLI path or payload changed before use.")
             order.update(tool=str(entry), assemblyHash=bootstrap.digest(entry))
             ready = True
-    if not ready or not all(assignments.values()):
-        verdict.gaps.add(execution)
-        pytest_execution.diagnose(verdict, work, order, command, env)
-    else:
+    if ready and all(assignments.values()):
         with verdict.checking(execution):
-            result = subprocess.run(
-                ["dotnet", order["tool"], "execute", "pytest"],
-                cwd=root,
-                env={
-                    **env,
-                    "CI_PYTEST_WORK": str(work),
-                    "CI_PYTEST_PYTHON": sys.executable,
-                },
-                input=json.dumps(order).encode(),
-                stdout=subprocess.PIPE,
-            )
-            verdict.exit(execution, result.returncode)
-            record["exit"] = result.returncode
-            pytest_execution.receive(verdict, work, record, result.stdout)
-        if not record["admitted"]:
-            verdict.gaps.add(execution)
+            process = pytest_execution.start(root, work, order, env)
+            if process is None:
+                ready = False
+            else:
+                try:
+                    with process:
+                        answer, _ = process.communicate(json.dumps(order).encode())
+                finally:
+                    if process.returncode is not None:
+                        verdict.exit(execution, process.returncode)
+                        record["exit"] = process.returncode
+                pytest_execution.receive(verdict, work, record, answer)
+    else:
+        ready = False
+
+    if not record["admitted"]:
+        verdict.gaps.add(execution)
+    if not ready:
+        pytest_execution.diagnose(verdict, work, order, command, env)
     pytest_execution.observations(verdict, work, record, configs, used)
 
 

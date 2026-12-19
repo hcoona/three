@@ -3,8 +3,8 @@ using System.Text.Json;
 
 namespace Eng;
 
-internal sealed record NativeCompletion(int? Exit, bool Drained);
-internal sealed record PytestSession(string Ticket, PytestRuntime Runtime, string[] Cases, int Finish, int Returned,
+internal sealed record NativeCompletion(int? Exit, bool Drained, bool LogFailed = false);
+internal sealed record PytestSession(string Ticket, PytestRuntime Runtime, string[] Cases, int? Finish, int Returned,
     string PhaseHash);
 internal sealed record PhaseReport(string Ticket, string Node, string Phase, string Status, bool Child);
 internal sealed record WorkerObservation(string Slot, string Ticket, long StartedMs, long EndedMs,
@@ -23,6 +23,10 @@ internal sealed record WorkerObservation(string Slot, string Ticket, long Starte
         if (process.Exit == null)
         {
             gaps.Add("launch");
+            if (process.LogFailed)
+            {
+                gaps.Add("streams");
+            }
             return new(slot, ticket, start, end, null, false, null, null, null, false, [.. gaps]);
         }
         // Only the two ordinary pytest outcomes can describe a complete
@@ -48,7 +52,13 @@ internal sealed record WorkerObservation(string Slot, string Ticket, long Starte
             {
                 gaps.Add("collection");
             }
-            if (session.Finish != process.Exit || session.Returned != process.Exit)
+            if (session.Finish == null)
+            {
+                // Pytest can catch an interruption and still return zero.
+                // Keep the collection and phases but not session completion.
+                gaps.Add("session");
+            }
+            if (session.Finish is int finish && finish != process.Exit || session.Returned != process.Exit)
             {
                 gaps.Add("exit");
             }

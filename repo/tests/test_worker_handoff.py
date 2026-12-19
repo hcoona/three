@@ -1,6 +1,7 @@
 """PLATFORM-005: test the current attempt with native worker records."""
 
 import json
+import shutil
 import subprocess
 from copy import deepcopy
 from pathlib import Path
@@ -111,7 +112,18 @@ def test_receipt_fault(tmp_path: Path, fault: str):
 
 @pytest.mark.parametrize(
     "fault",
-    ["ok", "unconfigure", "truncated", "finish", "broken", "stale", "mixed", "cancel"],
+    [
+        "ok",
+        "unconfigure",
+        "truncated",
+        "finish",
+        "broken",
+        "stale",
+        "mixed",
+        "cancel",
+        "outer",
+        "logfinish",
+    ],
 )
 def test_worker_closure(
     git_worktree: Path,
@@ -201,7 +213,9 @@ def pytest_runtest_call():
         assert "TLC configuration " + path in job.gaps and not job.model_cases
 
 
+@pytest.mark.parametrize("lost", ["truncated", "read"])
 def test_lost_answer_keeps_failure_without_a_retry(
+    lost: str,
     git_worktree: Path,
     tmp_path: Path,
     eng_assembly: Path,
@@ -212,16 +226,18 @@ def test_lost_answer_keeps_failure_without_a_retry(
     (root / "fault").write_text("failure")
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     calls = []
-    run = subprocess.run
+    communicate = subprocess.Popen.communicate
 
-    def interrupt(command, **kwargs):
-        result = run(command, **kwargs)
-        if command[-2:] == ["execute", "pytest"]:
-            calls.append(command)
-            result.stdout = result.stdout[:-3]
-        return result
+    def interrupt(process, *args, **kwargs):
+        output, errors = communicate(process, *args, **kwargs)
+        if process.args[-2:] == ["execute", "pytest"]:
+            calls.append(process.args)
+            if lost == "read":
+                raise FileNotFoundError("Lost delivery from an already started process")
+            output = output[:-3]
+        return output, errors
 
-    monkeypatch.setattr(subprocess, "run", interrupt)
+    monkeypatch.setattr(subprocess.Popen, "communicate", interrupt)
     job = ci.Verdict()
     ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
     assert len(calls) == 1 and sorted(
@@ -247,3 +263,99 @@ def test_no_tool_can_only_supply_diagnostics(
     assert "pytest execution" not in job.exits and job.finish() == 1
     assert job.outcomes["models"][PLAIN + " call"] == ["passed"]
     assert job.outcomes["repository"][REGULAR + " call"] == ["passed"]
+
+
+def test_late_phase_change_loses_a_skipped_child(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    workspace(root)
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    file = root / "repo/tests/test_ownership.py"
+    file.write_text(
+        file.read_text().replace(
+            "def test_regular(tmp_path, pytestconfig):",
+            "def test_regular(tmp_path, pytestconfig, subtests):\n    with subtests.test(): pytest.skip('not available')",
+        )
+    )
+    run = pytest_execution.observations
+
+    def change(verdict, work, record, configs, used):
+        assert record["admitted"] and not verdict.failures
+        report = work / "repository/phases.jsonl"
+        lines = report.read_bytes().splitlines(True)
+        assert len(lines) == 4
+        assert [
+            json.loads(line)["status"] for line in lines if json.loads(line)["child"]
+        ] == ["skipped"]
+        report.write_bytes(
+            b"".join(line for line in lines if not json.loads(line)["child"])
+        )
+        run(verdict, work, record, configs, used)
+
+    monkeypatch.setattr(pytest_execution, "observations", change)
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
+    assert set(job.exits.values()) == {0}
+    assert job.gaps and job.finish() == 1
+
+
+@pytest.mark.parametrize("extra", [None, {}, {"slot": "models", "ticket": "wrong"}])
+@pytest.mark.parametrize("position", [0, 3])
+def test_malformed_delivery_keeps_known_failure(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    extra,
+    position,
+):
+    root = git_worktree
+    workspace(root)
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    (root / "fault").write_text("failure")
+    receive = pytest_execution.receive
+
+    def insert(verdict, work, record, answer):
+        data = json.loads(answer)
+        data["execution"]["workers"].insert(position, extra)
+        receive(verdict, work, record, json.dumps(data).encode())
+
+    monkeypatch.setattr(pytest_execution, "receive", insert)
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
+    saved = json.loads(
+        job.save(tmp_path / "observed.json", {"attempt": "damaged"}).read_bytes()
+    )
+    assert "pytest execution" in saved["gaps"]
+    assert not saved["pytestExecutions"]["."]["admitted"]
+    assert "repository " + REGULAR + " call" in saved["failures"]
+    assert saved["outcomes"]["models"][MODEL + " call"] == ["passed"]
+    assert sorted((root / "ran").read_text().splitlines()) == sorted(ASSIGNED)
+
+
+def test_absent_host_preserves_diagnostics(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    workspace(root)
+    (root / "diagnose").touch()
+    (root / "fault").write_text("failure")
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    (commands / "git").symlink_to(shutil.which("git") or "/usr/bin/git")
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    monkeypatch.setenv("PATH", str(commands))
+    assert not shutil.which("dotnet")
+    job = ci.Verdict()
+    ci.pytest_suites(root, tmp_path, job, (eng_assembly, ci.build_info(eng_assembly)))
+    assert "pytest execution" in job.gaps and "pytest execution" not in job.exits
+    assert "repository " + REGULAR + " call" in job.failures
+    assert job.outcomes["models"][MODEL + " call"] == ["passed"]
+    assert sorted((root / "ran").read_text().splitlines()) == sorted(ASSIGNED)

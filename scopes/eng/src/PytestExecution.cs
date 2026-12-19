@@ -133,8 +133,17 @@ internal static class PytestExecution
             }
             catch (Exception ex) when (Paths.IsAccessError(ex) || ex is System.ComponentModel.Win32Exception)
             {
-                Console.Error.WriteLine($"Cannot start {slot}: {ex.Message}");
-                process = new(null, false);
+                // A second failure writing stderr must not cancel the
+                // ordered consumer or discard a completed neighbor.
+                try
+                {
+                    Console.Error.WriteLine($"Cannot start {slot}: {ex.Message}");
+                    process = new(null, false);
+                }
+                catch (IOException)
+                {
+                    process = new(null, false, LogFailed: true);
+                }
             }
             return WorkerObservation.Read(directory, slot, ticket, order.Runtime, order.Assignments[slot],
                 start, clock.ElapsedMilliseconds, process);

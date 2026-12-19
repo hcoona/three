@@ -127,9 +127,15 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    Keep the same phase names but drop an exit, replace one worker,
    repeat a prior invocation, or terminate after writing all phases.
    Preserve actual failures on malformed or missing evidence.
+   Prepend a malformed worker and check the other slot's result.
+   Delete a skipped child after receipt validation and before
+   projection. Retaining all parent phases must not give a pass.
 2. Keep the [one-build controls](../../tests/test_ci.py). A damaged
    payload blocks later use even with a prior matching observation.
    No worker can repair a failed build. Continue independent tests.
+   Also remove the launch host with intact payloads. Compare with
+   losing a launched supervisor's answer: only a definitely unstarted
+   process permits a diagnostic run.
 3. For shared and isolated environments check all selected phases,
    subtests and native process exits. Vary one configuration report's
    worker without changing its logical suite. Compare the actual CLI,

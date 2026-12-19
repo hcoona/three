@@ -58,8 +58,8 @@ def run(slot, tmp_path, pytestconfig):
             atexit.register(Path(slot + ".done").touch)
         else:
             assert Path("repository.done").exists() and Path("independent.done").exists()
-            print("stdout-only:" + "s" * 160000)
-            print("stderr-only:" + "e" * 160000, file=sys.stderr)
+            os.write(1, bytes([1]) * 160000)
+            os.write(2, bytes([2]) * 160000)
     if slot == "repository":
         assert Path("fault").read_text() not in ("failure", "mixed", "broken")
 
@@ -93,10 +93,24 @@ REPORT = Path(os.environ["CI_PYTEST_REPORT"])
 
 
 def pytest_configure(config):
+    if FAULT == "outer" and SLOT == "independent":
+        config.pluginmanager.register(Outer())
     if FAULT == "drain" and SLOT in ("repository", "models"):
         with open(os.devnull, "wb") as sink:
             os.dup2(sink.fileno(), 1)
             os.dup2(sink.fileno(), 2)
+
+
+class Outer:
+    @pytest.hookimpl(wrapper=True, tryfirst=True)
+    def pytest_sessionfinish(self):
+        yield
+        pytest.exit("Outer finish interrupted", returncode=0)
+
+
+def pytest_runtest_logfinish():
+    if FAULT == "logfinish" and SLOT == "independent":
+        pytest.exit("Interrupted after last teardown", returncode=0)
 
 
 @pytest.hookimpl(trylast=True)
@@ -286,13 +300,20 @@ def test_worker_oracle(eng_assembly: Path, git_worktree: Path, tmp_path: Path) -
 
 @pytest.mark.tlc
 @pytest.mark.parametrize(
-    "fault", ["IgnoreInvocation", "SkipFinish", "PublishFirstWorker", "RaceConsumers"]
+    "fault",
+    [
+        "IgnoreInvocation",
+        "SkipFinish",
+        "PublishFirstWorker",
+        "RaceConsumers",
+        "RaceIndependent",
+    ],
 )
 def test_execution_fault(tmp_path: Path, fault: str) -> None:
     result = run_tlc(
         ENG, tmp_path, "WorkerOracle", fault, participants=(ROOT / "repo",)
     )
-    expect_invariant(result, "Isolation" if fault == "RaceConsumers" else "ExactBatch")
+    expect_invariant(result, "Isolation" if fault.startswith("Race") else "ExactBatch")
 
 
 def test_occupied_slots_and_drain(
@@ -304,8 +325,9 @@ def test_occupied_slots_and_drain(
     order, env = collect(root, tmp_path / "job", eng_assembly)
     result = execute(root, order, env)
     assert result.returncode == 0, (result.stdout, result.stderr[-1300:])
-    assert b"stdout-only:" + b"s" * 160000 in result.stderr
-    assert b"stderr-only:" + b"e" * 160000 in result.stderr
+    # The drains can interleave chunks. Require every byte from each
+    # stream on the log channel, not an artificial order across them.
+    assert result.stderr.count(bytes([1])) == result.stderr.count(bytes([2])) == 160000
     assert json.loads(result.stdout)["status"] == "ok"
     assert sorted((root / "ran").read_text().splitlines()) == sorted(ASSIGNED)
     again = execute(root, order, env)
@@ -413,3 +435,23 @@ def test_collection_must_match_before_running(
     assert sorted((root / "ran").read_text().splitlines()) == ["independent", "models"]
     first = json.loads(result.stdout)["execution"]["workers"][0]
     assert first["exit"] == 4 and "collection" in first["gaps"]
+
+
+def test_unavailable_launch_and_failed_log(
+    eng_assembly: Path, git_worktree: Path, tmp_path: Path
+):
+    root = git_worktree
+    workspace(root)
+    work = tmp_path / "job"
+    order, env = collect(root, work, eng_assembly)
+    (work / "independent").mkdir()
+    with Path("/dev/full").open("wb") as full:
+        result = execute(root, order, env, stderr=full.fileno())
+    answer = json.loads(result.stdout)
+    assert result.returncode == 1 and answer["status"] == "incomplete"
+    assert "execution" in answer, answer
+    first, blocked, last = answer["execution"]["workers"]
+    assert "launch" in blocked["gaps"] and "exit" not in blocked
+    assert first["exit"] == last["exit"] == 0
+    assert "streams" in first["gaps"] and "streams" in last["gaps"]
+    assert (root / "ran").read_text().splitlines() == ["repository", "models"]

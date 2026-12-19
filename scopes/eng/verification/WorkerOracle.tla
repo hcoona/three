@@ -20,7 +20,7 @@ ExpectedFailures == CASE scenario \in {"failure","mixed"} -> {"regular"}
 ExpectedGaps == IF scenario \in {"ok","failure"} THEN {} ELSE {"independent"}
 Isolation ==
     /\ Cardinality(running) <= 2
-    /\ "models" \in running \cup finished => "regular" \in finished
+    /\ "models" \in running \cup finished => {"regular","independent"} \subseteq finished
     /\ running # {} => bound
 ExactBatch ==
     Done => /\ finished = Slots
@@ -32,4 +32,5 @@ IgnoreTicket(row) == TRUE
 IgnoreFinish(row) == TRUE
 UsePartial(done) == done # {}
 RunTogether(w,done) == TRUE
+RegularFirst(w,done) == w # "models" \/ "regular" \in done
 =============================================================================

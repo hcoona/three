@@ -295,6 +295,7 @@ def test_model_inventory() -> None:
             "SkipFinish",
             "PublishFirstWorker",
             "RaceConsumers",
+            "RaceIndependent",
         )
     )
     selected.extend(

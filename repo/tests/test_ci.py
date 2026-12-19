@@ -985,7 +985,7 @@ def test_skip(): pytest.skip("no result")
         "import pytest\ndef test_basic(): pass\n@pytest.mark.tlc\ndef test_model(): pass\n"
     )
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
-    run = subprocess.run
+    run = subprocess.Popen
     calls = []
 
     def execute(command, **kwargs):
@@ -1000,7 +1000,7 @@ def test_skip(): pytest.skip("no result")
             )
         return run(command, **kwargs)
 
-    monkeypatch.setattr(subprocess, "run", execute)
+    monkeypatch.setattr(subprocess, "Popen", execute)
     verdict = ci.Verdict()
     ci.pytest_suites(
         root, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
@@ -1068,7 +1068,7 @@ def test_uncollected_owner_tests(
 
 
 def test_failed_discovery_keeps_known_gaps(
-    eng_assembly: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     (tmp_path / "pytest.ini").write_text(
@@ -1077,9 +1077,7 @@ def test_failed_discovery_keeps_known_gaps(
     (tmp_path / "test_sample.py").write_text("def test_omitted(): pass\n")
     verdict = ci.Verdict()
     with verdict.checking("pytest selection"):
-        ci.pytest_suites(
-            tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
-        )
+        ci.pytest_suites(tmp_path, tmp_path, verdict, None)
     assert verdict.failures == {"pytest selection"}
     assert verdict.gaps == {
         "pytest selection",

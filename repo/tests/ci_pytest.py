@@ -6,7 +6,7 @@ import json
 import os
 import sys
 from collections import Counter
-from collections.abc import Generator
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pluggy
@@ -38,24 +38,44 @@ def assignment(item: pytest.Item) -> str:
     return "models"
 
 
-@pytest.hookimpl(hookwrapper=True, tryfirst=True)
-def pytest_cmdline_main(config: pytest.Config) -> Generator[None, pluggy.Result[int]]:
-    ticket = os.environ["CI_PYTEST_TICKET"]
-    report = Path(os.environ["CI_PYTEST_REPORT"])
-    observer = (
-        Discovery(ticket, report)
-        if config.option.collectonly
-        else Execution(ticket, report)
-    )
-    config.pluginmanager.register(observer)
-    result = yield
-    # After session finalization and unconfigure, not at entry to the
-    # final hook. The supervisor observes the process exit separately.
-    if result.exception is None:
-        try:
-            observer.publish(result.get_result())
-        except OSError as error:
-            result.force_exception(error)
+def pytest_load_initial_conftests(early_config: pytest.Config) -> None:
+    # Monitor whole hook calls, outside *all* wrappers. A later tryfirst
+    # wrapper can still interrupt a finish that looked successful inside.
+    manager = early_config.pluginmanager
+    observer: Discovery | Execution | None = None
+    interrupted = False
+    loop_completed = False
+
+    def before(name: str, implementations: Sequence, args: Mapping) -> None:
+        nonlocal observer, interrupted
+        if name == "pytest_cmdline_main":
+            ticket = os.environ["CI_PYTEST_TICKET"]
+            report = Path(os.environ["CI_PYTEST_REPORT"])
+            observer = (
+                Discovery(ticket, report)
+                if early_config.option.collectonly
+                else Execution(ticket, report)
+            )
+            manager.register(observer)
+        elif name in ("pytest_keyboard_interrupt", "pytest_internalerror"):
+            interrupted = True
+
+    def after(
+        outcome: pluggy.Result, name: str, implementations: Sequence, args: Mapping
+    ) -> None:
+        nonlocal loop_completed
+        if observer is None or outcome.exception is not None:
+            return
+        if name == "pytest_runtestloop":
+            loop_completed = True
+        elif name == "pytest_sessionfinish" and loop_completed and not interrupted:
+            observer.finish = int(args["session"].exitstatus)
+        elif name == "pytest_cmdline_main":
+            # Native command cleanup returned. The supervisor still needs
+            # the real process exit and both streams to close.
+            observer.publish(int(outcome.get_result()))
+
+    manager.add_hookcall_monitoring(before, after)
 
 
 class Session:
@@ -64,14 +84,6 @@ class Session:
         self.report = report
         self.finish: int | None = None
         self.identity = runtime()
-
-    @pytest.hookimpl(hookwrapper=True, tryfirst=True)
-    def pytest_sessionfinish(
-        self, session: pytest.Session
-    ) -> Generator[None, pluggy.Result]:
-        result = yield
-        if result.exception is None:
-            self.finish = int(session.exitstatus)
 
 
 class Discovery(Session):

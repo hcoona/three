@@ -1,8 +1,10 @@
 """PLATFORM-005: join one eng worker batch to the sealed pytest selection."""
 
+import errno
 import hashlib
 import json
 import subprocess
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -62,6 +64,34 @@ def document(data: bytes) -> dict:
     if not isinstance(value, dict):
         raise ValueError("Expected an object from the pytest adapter.")
     return value
+
+
+def start(
+    root: Path, work: Path, order: dict, env: dict[str, str]
+) -> subprocess.Popen[bytes] | None:
+    """Only a definite exec failure permits diagnostics without eng."""
+    try:
+        return subprocess.Popen(
+            ["dotnet", order["tool"], "execute", "pytest"],
+            cwd=root,
+            env={
+                **env,
+                "CI_PYTEST_WORK": str(work),
+                "CI_PYTEST_PYTHON": sys.executable,
+            },
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+    except OSError as error:
+        if (
+            not isinstance(
+                error, (FileNotFoundError, NotADirectoryError, PermissionError)
+            )
+            and error.errno != errno.ENOEXEC
+        ):
+            raise
+        print(f"Supervisor not started: {error}", flush=True)
+        return None
 
 
 def matched(work: Path, order: dict, row: dict) -> bool:
@@ -136,7 +166,7 @@ def receive(verdict: Verdict, work: Path, record: dict, answer: bytes) -> None:
     workers = batch["workers"]
     record["workers"] = workers
     record["status"] = response.get("status")
-    record["closed"] = []
+    record["closed"] = {}
     slots = {}
     failed = False
     complete = True
@@ -157,12 +187,15 @@ def receive(verdict: Verdict, work: Path, record: dict, answer: bytes) -> None:
             verdict.failures.add(physical)
             failed = True
         if slot in slots or slot not in expected:
+            record["closed"].pop(slot, None)
             complete = False
             continue
         slots[slot] = row
         try:
             if matched(work, order, row):
-                record["closed"].append(slot)
+                record["closed"][slot] = {
+                    key: row[key] for key in ("phaseHash", "configurationHash")
+                }
                 continue
         except (OSError, ValueError) as error:
             print(f"{physical}: {error}", flush=True)
@@ -211,10 +244,15 @@ def observations(
         ticket = order["invocation"] + ":" + slot
         directory = work / slot
         calls = set()
+        closure = record.get("closed", {}).get(slot)
         with verdict.checking(f"pytest phases {slot} {order['project']}"):
-            for number, line in enumerate(
-                (directory / "phases.jsonl").read_bytes().splitlines(), 1
-            ):
+            # Compare the very bytes being projected, not a prior read.
+            data = (directory / "phases.jsonl").read_bytes()
+            if closure and hashlib.sha256(data).hexdigest() != closure["phaseHash"]:
+                verdict.gaps.add(f"{slot} {order['project']} changed phase journal")
+                record["admitted"] = False
+                closure = None
+            for number, line in enumerate(data.splitlines(), 1):
                 try:
                     row = document(line)
                     if (
@@ -247,10 +285,10 @@ def observations(
         report = directory / "tlc.jsonl"
         with verdict.checking("TLC configuration report"):
             data = report.read_bytes() if report.exists() else b""
-            if slot not in record.get("closed", []):
+            if closure is None:
                 continue
-            closure = next(row for row in record["workers"] if row["slot"] == slot)
             if hashlib.sha256(data).hexdigest() != closure["configurationHash"]:
+                record["admitted"] = False
                 raise ValueError("TLC journal changed after worker closure.")
             for number, line in enumerate(data.splitlines(), 1):
                 try:

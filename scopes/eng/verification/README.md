@@ -508,7 +508,8 @@ complete a smaller batch without the independent lane or execute a
 single isolated project. Neither adds concurrency.
 
 IgnoreInvocation, SkipFinish and PublishFirstWorker must violate
-ExactBatch; RaceConsumers violates Isolation. [ExecutionConsumers](ExecutionConsumers.cfg)
+ExactBatch. RaceConsumers and RaceIndependent violate Isolation:
+both first-wave slots must close, not only the first tool consumer. [ExecutionConsumers](ExecutionConsumers.cfg)
 also exercises the direct [job tool](CheckJobTool.tla) with shared and
 isolated dispatch in addition to plan, trace and the two original
 consumers (46,878 states). These bounds do not predict wall time.
