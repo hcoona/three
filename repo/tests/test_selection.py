@@ -39,10 +39,23 @@ def sample(*, failure=False):
     }
     job = ci.Verdict(
         expansion=matrix,
-        plan={"plan": {"inputs": inputs}},
+        plan={
+            "plan": {"inputs": inputs},
+            "impact": {"subject": {"checkout": "merge", "attempt": "one"}},
+        },
         node_versions=["24", "26"],
         tools={"node": "24, 26"},
     )
+    for project in (".", "scopes/Price/tests"):
+        job.pytest_executions[project] = {
+            "admitted": True,
+            "order": {
+                "assignments": {},
+                "candidate": "merge",
+                "attempt": "one",
+                "project": project,
+            },
+        }
     for name in ("C# test input", "TLC configuration"):
         job.inputs[name] = job.inputs[name + " observed"] = []
     for label in (
@@ -53,6 +66,8 @@ def sample(*, failure=False):
         "message source",
         "pytest selection",
         "pytest selection scopes/Price/tests",
+        "pytest execution",
+        "pytest execution scopes/Price/tests",
         "node 24 Store test:delivery",
         "node 26 Store test:delivery",
     ):
@@ -400,7 +415,7 @@ def test_extra_process_is_a_gap(extra: str, code: int):
 
 @pytest.mark.parametrize("omit", [False, True])
 def test_pytest_exit_cannot_replace_the_binding(
-    omit: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path, omit: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     root = tmp_path / "probe"
@@ -420,12 +435,13 @@ def test_pytest_exit_cannot_replace_the_binding(
                 original(suite, cases)
 
         monkeypatch.setattr(driver, "select", selective)
-    ci.pytest_suites(root, work, driver)
+    ci.pytest_suites(root, work, driver, (eng_assembly, ci.build_info(eng_assembly)))
     saved = json.loads(
         driver.save(tmp_path / "log", {"attempt": "partial"}).read_bytes()
     )
     assert not saved["failures"] and saved["exits"] == {
         "pytest selection": 0,
+        "pytest execution": 0,
         "repository": 0,
         "models": 0,
     }
@@ -516,3 +532,13 @@ def test_unexpected_node_expansion():
     job.gaps.clear()
     selection.reconcile(job)
     assert not job.gaps and not job.failures
+
+
+@pytest.mark.parametrize("field", ["candidate", "attempt", "project"])
+@pytest.mark.parametrize("project", [".", "scopes/Price/tests"])
+def test_self_consistent_batch_for_another_job(project: str, field: str):
+    job = sample()
+    job.pytest_executions[project]["order"][field] = "other"
+    selection.reconcile(job)
+    assert not job.failures
+    assert job.gaps == {"pytest execution" + ("" if project == "." else " " + project)}

@@ -76,6 +76,23 @@ does not require older revisions to speak today's protocol. It keeps
 the earlier path review, complete current plan and all native witnesses.
 No dependency closure or affected-only mode is approved.
 
+## Pytest boundary
+
+A complete phase list and exit zero can survive interruption inside
+session finalization. Replacing the phase file with a previous run's
+results can produce the same observations. Neither a plan nor a
+catalog operation supervises the runner. [PLATFORM-005](../03-requirements/engineering-platform.md#platform-005)
+therefore uses a separate [execution request](../../../scopes/eng/docs/04-contracts/pytest.md)
+for the first native adapter. It consumes a bound project without
+interpreting the catalog. A broken catalog cannot suppress independent
+execution, or qualify an attempt that requires a verified plan.
+
+The [job](../05-design/pytest.md) still selects environments, checks the
+actual delivery and accounts for cases and subtests. The CLI supervises
+the workers and decides session integrity. No Python execution path can
+supply a passing session without that handoff. The Node and .NET runners
+and whole-attempt judgment have not moved.
+
 ## Cutover
 
 Replace an observable capability, not a source file. Keep only one

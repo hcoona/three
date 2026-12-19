@@ -117,3 +117,21 @@ TLA+: [Close](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verificatio
    the full [baseline](ci.md#ci-001). Retain separate process and case
    results, every declaration, manual review and unfiltered discovery.
    A clean plan is not an execution or permission to merge.
+
+## PLATFORM-005
+
+Refines [PLATFORM-005](../03-requirements/engineering-platform.md#platform-005) via [receive](../../scripts/pytest_execution.py): require one matching closure per preselected slot before admitting the session evidence.
+TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../verification/ReceiptOracle.cfg)
+
+1. Compare a [full and incomplete handoff](../../tests/test_worker_handoff.py).
+   Keep the same phase names but drop an exit, replace one worker,
+   repeat a prior invocation, or terminate after writing all phases.
+   Preserve actual failures on malformed or missing evidence.
+2. Keep the [one-build controls](../../tests/test_ci.py). A damaged
+   payload blocks later use even with a prior matching observation.
+   No worker can repair a failed build. Continue independent tests.
+3. For shared and isolated environments check all selected phases,
+   subtests and native process exits. Vary one configuration report's
+   worker without changing its logical suite. Compare the actual CLI,
+   assignments, selection, outcomes, elapsed intervals and job records.
+   No overlap, pass or speedup follows merely from a successful launch.

@@ -494,3 +494,21 @@ mise exec -- java -XX:+UseParallelGC -DTLA-Library=../specs \
     -cp "$(mise where github:tlaplus/tlaplus)/tla2tools.jar" tlc2.TLC \
     -config MatchPathAsId.cfg CheckOwnership.tla
 ```
+
+## Worker batches
+
+[WorkerBatch](../specs/WorkerBatch.tla) extends the repository's
+[handoff](../../../repo/specs/WorkerHandoff.tla). The [oracle](WorkerOracle.tla)
+explores three assignments in 12 scenarios (876 states) with weakly
+fair progress. Five local steps abstract collection, phase evidence,
+terminal session, OS completion and stream drainage, including observed
+loss. Compare published failures, gaps and completion with the
+[worker cases](../tests/test_execution.py). The real adapter can
+complete a smaller batch without the independent lane or execute a
+single isolated project. Neither adds concurrency.
+
+IgnoreInvocation, SkipFinish and PublishFirstWorker must violate
+ExactBatch; RaceConsumers violates Isolation. [ExecutionConsumers](ExecutionConsumers.cfg)
+also exercises the direct [job tool](CheckJobTool.tla) with shared and
+isolated dispatch in addition to plan, trace and the two original
+consumers (46,878 states). These bounds do not predict wall time.

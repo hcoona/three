@@ -357,7 +357,28 @@ def reconcile(verdict: Verdict) -> None:
     suites = {"repository", "models"}
     if "" not in matrix.python:
         verdict.gaps.add("pytest projects")
+    for project in verdict.pytest_executions:
+        if ("" if project == "." else project) not in matrix.python:
+            verdict.gaps.add("unexpected pytest execution " + project)
     for label in matrix.python:
+        execution = ("pytest execution " + label).rstrip()
+        exits.add(execution)
+        receipt = verdict.pytest_executions.get(label or ".")
+        if not receipt or not receipt["admitted"]:
+            verdict.gaps.add(execution)
+        elif verdict.plan is not None:
+            # A consistent reply to a different batch (including a local
+            # invocation on the right tree) cannot complete this attempt.
+            subject = verdict.plan["impact"]["subject"]
+            order = receipt["order"]
+            if (
+                order["candidate"] != subject["checkout"]
+                or order["attempt"] != subject["attempt"]
+                or order["project"] != (label or ".")
+            ):
+                verdict.gaps.add(execution)
+        if receipt and not label and "independent" in receipt["order"]["assignments"]:
+            exits.add("independent")
         if label:
             exits.add("pytest selection " + label)
             suites.add("python " + label)

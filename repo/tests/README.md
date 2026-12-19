@@ -16,8 +16,11 @@ Omit `repo/tests/` to include the component suites listed in
 Pytest loads [worktrees.py](worktrees.py) for isolated Git and APM fixtures
 across suites. The [CI command](../scripts/ci.py) also loads
 [ci_pytest.py](ci_pytest.py) to record test discovery and execution.
-When that plugin drives the shared suites, both workers verify and use
-the [same direct CLI build](../docs/05-design/ci.md#case-evidence).
+In the shared suites both CLI consumers verify and use the
+[same direct build](../docs/05-design/ci.md#case-evidence). The
+[additional model lane](../docs/05-design/pytest.md) has no such fixture.
+Exercise the [worker handoff](test_worker_handoff.py) separately from
+the [native execution](../../scopes/eng/tests/test_execution.py).
 An ordinary pytest session builds its own tool on demand. Neither
 mode falls back to an installation on the search path.
 

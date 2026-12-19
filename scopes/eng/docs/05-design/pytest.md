@@ -1,0 +1,29 @@
+# Worker refinement
+
+The [execution protocol](../../specs/WorkerBatch.tla) starts after one
+tool selection. The [caller](../../../../repo/docs/05-design/pytest.md)
+checks the actual executable and fixes the discovery inventory.
+No step in the adapter invokes the top-level verifier or builds a reader.
+
+1. Validate a complete job order before any dispatch. Assign one channel
+   per physical process. Order decoding and creating private files stutter
+   until the work is sealed. Reject an invalid order without launching.
+2. Launch fixed argument lists and drain both output streams concurrently.
+   The independent lane has no selected CLI fixture. Join the first wave
+   before the remaining model consumer. Failure of a process cannot cancel
+   the attempt to run an independent neighbor. Reuse no evidence or
+   temporary directory across calls.
+3. Observe the native collection and terminal hook, including worker
+   identity. Compare those observations with the sealed selection and
+   the actual process exit. An incomplete journal, foreign ticket,
+   changed interpreter or missing terminal observation is not completion.
+   Only the current session can contribute a successful observation.
+4. Report after closing all slots, not on the first passing process.
+   Keep failure and incomplete coverage separate. The parent retains
+   the native observations for the [case comparison](../../../../repo/specs/CIProtocol.tla).
+   Publication is the visible step. Progress assumes finite inputs,
+   terminating children, eventual stream EOF and a responsive host.
+
+This model does not authenticate a dishonest checkout, prove Python
+test behavior or select a safe arbitrary parallel workload. Exercise
+the real runner and the [delivery boundary](../06-acceptance/pytest.md#eng-010).

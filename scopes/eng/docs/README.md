@@ -27,6 +27,7 @@ still carry useful findings.
 - app: [ENG-007](06-acceptance/layout.md#eng-007) — [test_layout_oracle](../tests/test_layout.py)
 - app: [ENG-008](06-acceptance/trace.md#eng-008) — [test_trace_oracle](../tests/test_trace.py)
 - app: [ENG-009](06-acceptance/planning.md#eng-009) — [test_impact_oracle](../tests/test_impact.py)
+- app: [ENG-010](06-acceptance/pytest.md#eng-010) — [test_worker_oracle](../tests/test_execution.py)
 
 For a [verified scope view](04-contracts/scopes.md) use
 `eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
@@ -41,6 +42,10 @@ Python reader. See the [trace contract](04-contracts/trace.md) and
 Use `eng impact --base HEAD` for current edits or `eng plan --base HEAD`
 to include full discovery work. Read [the limits and prior-side option](04-contracts/planning.md)
 before interpreting a missing historical comparison.
+
+For pytest use the [job driver](../../../repo/docs/05-design/pytest.md).
+It sends an already selected project to [execute pytest](04-contracts/pytest.md).
+That operation does not evaluate the catalog or decide the whole job.
 
 ## Intent and constraints
 
@@ -125,3 +130,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-007 · Placement](03-requirements/layout.md#eng-007) | [Repository placement model](../../../repo/specs/PhysicalLayout.tla) | [`Topology`](../src/Topology.cs) → [`test_layout_oracle`](../tests/test_layout.py) | [Check repository assets and child slots](06-acceptance/layout.md#eng-007) |
 | [ENG-008 · Trace](03-requirements/trace.md#eng-008) | [Scoped trace oracle](../verification/README.md#trace-qualification) | [Traceability.Resolve](../src/Traceability.cs) → [real CLI](../tests/test_trace.py) | [Cross-owner decisions and links](06-acceptance/trace.md#eng-008) |
 | [ENG-009 · Planning](03-requirements/planning.md#eng-009) | [Change impact and full selection](../verification/README.md#impact-and-planning) | [Impact.Analyze](../src/Impact.cs) → [CLI comparison](../tests/test_impact.py) | [Prior and current scopes](06-acceptance/planning.md#eng-009) |
+| [ENG-010 · Pytest](03-requirements/pytest.md#eng-010) | [Worker batches](../verification/README.md#worker-batches) | [Supervision](05-design/pytest.md) → [native comparison](../tests/test_execution.py) | [Session closure](06-acceptance/pytest.md#eng-010) |

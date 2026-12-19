@@ -1,24 +1,84 @@
 """Report native pytest IDs to the CI command only when loaded with -p."""
 
 import glob
+import hashlib
 import json
 import os
 import sys
+from collections import Counter
+from collections.abc import Generator
 from pathlib import Path
 
+import pluggy
 import pytest
 
 
-def pytest_configure(config: pytest.Config) -> None:
-    # Only the unfiltered discovery pass must account for deselected items.
-    # The two execution passes deliberately filter by the tlc marker.
-    if config.option.collectonly:
-        config.pluginmanager.register(Discovery())
+def runtime() -> dict[str, str]:
+    return {
+        "directory": str(Path.cwd()),
+        "python": sys.version,
+        "executable": sys.executable,
+        "prefix": sys.prefix,
+        "pytest": pytest.__version__,
+        "plugin": str(Path(__file__).resolve()),
+    }
 
 
-class Discovery:
-    def __init__(self) -> None:
+def assignment(item: pytest.Item) -> str:
+    if not item.get_closest_marker("tlc"):
+        return "repository"
+    # A fixed, reviewed family: private tmp_path, no CLI consumer.
+    if (
+        isinstance(item, pytest.Function)
+        and item.nodeid.partition("[")[0] == "repo/tests/test_ownership.py::test_tlc"
+        and item.originalname == "test_tlc"
+        and "eng_assembly" not in item.fixturenames
+    ):
+        return "independent"
+    return "models"
+
+
+@pytest.hookimpl(hookwrapper=True, tryfirst=True)
+def pytest_cmdline_main(config: pytest.Config) -> Generator[None, pluggy.Result[int]]:
+    ticket = os.environ["CI_PYTEST_TICKET"]
+    report = Path(os.environ["CI_PYTEST_REPORT"])
+    observer = (
+        Discovery(ticket, report)
+        if config.option.collectonly
+        else Execution(ticket, report)
+    )
+    config.pluginmanager.register(observer)
+    result = yield
+    # After session finalization and unconfigure, not at entry to the
+    # final hook. The supervisor observes the process exit separately.
+    if result.exception is None:
+        try:
+            observer.publish(result.get_result())
+        except OSError as error:
+            result.force_exception(error)
+
+
+class Session:
+    def __init__(self, ticket: str, report: Path) -> None:
+        self.ticket = ticket
+        self.report = report
+        self.finish: int | None = None
+        self.identity = runtime()
+
+    @pytest.hookimpl(hookwrapper=True, tryfirst=True)
+    def pytest_sessionfinish(
+        self, session: pytest.Session
+    ) -> Generator[None, pluggy.Result]:
+        result = yield
+        if result.exception is None:
+            self.finish = int(session.exitstatus)
+
+
+class Discovery(Session):
+    def __init__(self, ticket: str, report: Path) -> None:
+        super().__init__(ticket, report)
         self.gaps: set[str] = set()
+        self.selection: dict = {}
 
     def pytest_collectreport(self, report: pytest.CollectReport) -> None:
         if report.skipped or report.failed:
@@ -39,24 +99,75 @@ class Discovery:
             if not any(root / path in collected for path in paths):
                 self.gaps.add(f"testpaths {pattern}")
 
-        cases = [
-            (item.nodeid, "models" if item.get_closest_marker("tlc") else "repository")
-            for item in session.items
-        ]
-        selection = {
-            "cases": cases,
+        invocation, _, mode = self.ticket.partition(":")
+        self.selection = {
+            "invocation": invocation,
+            "runtime": self.identity,
+            "cases": [
+                (item.nodeid, "isolated" if mode == "isolated" else assignment(item))
+                for item in session.items
+            ],
             "gaps": sorted(self.gaps),
             "modules": sorted({str(item.path) for item in session.items}),
-            "python": sys.version,
         }
-        Path(os.environ["CI_PYTEST_REPORT"]).write_text(
-            json.dumps(selection), encoding="utf-8"
-        )
+        # Keep known omissions if the process disappears after collection.
+        self.report.write_text(json.dumps(self.selection), encoding="utf-8")
+
+    def publish(self, returned: int) -> None:
+        if self.selection:
+            self.selection.update(finish=self.finish, returned=returned)
+            self.report.write_text(json.dumps(self.selection), encoding="utf-8")
 
 
-def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    # Preserve observations already made even if the process stops mid-suite.
-    status = "inconclusive" if hasattr(report, "wasxfail") else report.outcome
-    with Path(os.environ["CI_PYTEST_REPORT"]).open("a", encoding="utf-8") as stream:
-        child = isinstance(report, pytest.SubtestReport)
-        print(json.dumps([report.nodeid, report.when, status, child]), file=stream)
+class Execution(Session):
+    def __init__(self, ticket: str, report: Path) -> None:
+        super().__init__(ticket, report)
+        self.slot = ticket.partition(":")[2]
+        self.cases: list[str] = []
+        self.digest = hashlib.sha256()
+
+    @pytest.hookimpl(trylast=True)
+    def pytest_collection_modifyitems(
+        self, config: pytest.Config, items: list[pytest.Item]
+    ) -> None:
+        if self.slot not in ("independent", "models"):
+            return
+        kept, others = [], []
+        for item in items:
+            (kept if assignment(item) == self.slot else others).append(item)
+        items[:] = kept
+        config.hook.pytest_deselected(items=others)
+
+    @pytest.hookimpl(tryfirst=True)
+    def pytest_runtestloop(self, session: pytest.Session) -> None:
+        self.cases = [item.nodeid for item in session.items]
+        expected = json.loads(self.report.with_name("assigned.json").read_bytes())
+        if Counter(self.cases) != Counter(expected):
+            pytest.exit("Worker collection differs from selection.", returncode=4)
+
+    def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
+        row = {
+            "ticket": self.ticket,
+            "node": report.nodeid,
+            "phase": report.when,
+            "status": "inconclusive" if hasattr(report, "wasxfail") else report.outcome,
+            "child": isinstance(report, pytest.SubtestReport),
+        }
+        data = (json.dumps(row) + "\n").encode()
+        with self.report.open("ab") as stream:
+            stream.write(data)
+        self.digest.update(data)
+
+    def publish(self, returned: int) -> None:
+        session = {
+            "ticket": self.ticket,
+            "runtime": self.identity,
+            "cases": self.cases,
+            "finish": self.finish,
+            "returned": returned,
+            "phaseHash": self.digest.hexdigest(),
+        }
+        with self.report.with_name("session.json").open(
+            "x", encoding="utf-8"
+        ) as stream:
+            json.dump(session, stream)

@@ -126,6 +126,16 @@ are in addition to those below.
 `trace`. Only the clean snapshot operation returns `snapshot`. See
 [request diagnostics](planning.md#requests).
 
+## Execution
+
+[Pytest](pytest.md) returns a batch receipt even when one worker
+fails or leaves a gap. A bad order (`invalid-execution`) and unavailable
+prerequisites (`execution-unavailable`) provide no receipt. A failed
+worker gives `pytest-failed`; missing or inconsistent worker evidence
+gives `pytest-incomplete`. With both, retain both diagnostics and use
+`incomplete`. Native identity fields include absolute observations for
+comparison by the same job, not paths to open in a subsequent run.
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

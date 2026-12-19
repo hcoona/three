@@ -5,6 +5,7 @@ EXTENDS CheckoutExecution, Naturals
 Workers == {"repository", "models"}
 FullConsumers == {"trace", "repository", "models"}
 PlanningConsumers == FullConsumers \cup {"plan"}
+ExecutionConsumers == PlanningConsumers \cup {"shared execution","isolated execution"}
 Request == [tool |-> "effective inputs", checkout |-> "candidate"]
 Offer(status) ==
     [origin |-> Request, output |-> "selected", known |-> TRUE,

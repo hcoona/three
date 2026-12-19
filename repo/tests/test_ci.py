@@ -197,7 +197,10 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
 
 
 def test_tlc_coverage_uses_owner_paths(
-    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path,
+    git_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = git_worktree
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
@@ -213,10 +216,12 @@ def test_tlc_coverage_uses_owner_paths(
         "@pytest.mark.tlc\ndef test_model(tmp_path):\n"
         "    with Path(os.environ['CI_TLC_REPORT']).open('a') as f:\n"
         "        for base in (Path.cwd()/'A', Path.cwd()/'A', tmp_path):\n"
-        "            print(json.dumps([str(base/'verification/Same.cfg'),'test_suite.py::test_model']),file=f)\n"
+        "            print(json.dumps([os.environ['CI_PYTEST_TICKET'],str(base/'verification/Same.cfg'),'test_suite.py::test_model']),file=f)\n"
     )
     verdict = ci.Verdict()
-    ci.pytest_suites(root, tmp_path, verdict)
+    ci.pytest_suites(
+        root, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert verdict.gaps == {"TLC configuration B/verification/Same.cfg"}
     assert not verdict.failures
 
@@ -741,7 +746,7 @@ def test_exit_and_required_work_are_separate() -> None:
 
 
 def test_subtest_failures_are_not_conflicting_parent_reports(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CI-003: mixed siblings are different observations of one invocation."""
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
@@ -769,10 +774,12 @@ def test_unavailable(subtests):
         encoding="utf-8",
     )
     verdict = ci.Verdict()
-    ci.pytest_suites(tmp_path, tmp_path, verdict)
+    ci.pytest_suites(
+        tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     call = "test_reviews.py::Reviews::test_publication call"
     unavailable = "test_reviews.py::test_unavailable call"
-    assert verdict.failures == {"repository", f"repository {call}"}
+    assert verdict.failures == {"pytest execution", "repository", f"repository {call}"}
     assert verdict.gaps == {f"models {unavailable}"}
     assert verdict.outcomes["repository"][call] == ["failed"]
     assert verdict.subtests["repository"][call] == {"passed": 2, "failed": 1}
@@ -834,7 +841,10 @@ def test_broken_pytest_rows_leave_other_observations_intact() -> None:
 
 
 def test_pytest_reports(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    eng_assembly: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     monkeypatch.setenv("PYTEST_ADDOPTS", "-k example")
@@ -853,14 +863,17 @@ def test_value(number):
         encoding="utf-8",
     )
     verdict = ci.Verdict()
-    ci.pytest_suites(tmp_path, tmp_path, verdict)
+    ci.pytest_suites(
+        tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert not verdict.failures
     assert verdict.gaps == {"repository test_sample.py::test_value[2] call"}
-    assert "Failures: simulated" not in capfd.readouterr().out
+    capture = capfd.readouterr()
+    assert "Failures: simulated" not in capture.out + capture.err
 
 
 def test_missing_test_root_with_two_passing_suites(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     (tmp_path / "pytest.ini").write_text(
@@ -872,7 +885,9 @@ def test_missing_test_root_with_two_passing_suites(
         encoding="utf-8",
     )
     verdict = ci.Verdict()
-    ci.pytest_suites(tmp_path, tmp_path, verdict)
+    ci.pytest_suites(
+        tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert not verdict.failures
     assert verdict.gaps == {"pytest selection testpaths missing"}
 
@@ -902,7 +917,10 @@ def test_python_suite_ownership(git_worktree: Path) -> None:
 
 
 def test_native_pytest_needs_its_own_lock(
-    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path,
+    git_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = git_worktree
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
@@ -918,23 +936,46 @@ def test_native_pytest_needs_its_own_lock(
     )
     (native / "test_render.py").write_text("def test_render(): pass\n")
     verdict = ci.Verdict()
-    ci.pytest_suites(root, tmp_path, verdict)
+    ci.pytest_suites(
+        root, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert not verdict.failures
     assert verdict.gaps == {"pytest selection Renderer/tests"}
 
 
 def test_independent_selection_respects_phase_and_directory(
-    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path,
+    git_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = git_worktree
     directory = root / "Renderer/tests"
     directory.mkdir(parents=True)
+    # Use an actual locked project for both processes. This fixture
+    # uses its parent environment's pytest through PYTHONPATH.
     (directory / "pyproject.toml").write_text(
-        '[project]\nname = "renderer-tests"\n[tool.pytest]\ntestpaths = ["."]\n'
+        '[project]\nname = "renderer-tests"\nversion = "1"\nrequires-python = "==3.15.*"\n'
+        '[tool.pytest]\ntestpaths = ["."]\n'
     )
-    (directory / "uv.lock").touch()
+    subprocess.run(["uv", "lock", "--offline"], cwd=directory, check=True)
     (directory / "test_render.py").write_text(
-        'import pytest\ndef test_ok(): pass\ndef test_skip(): pytest.skip("no result")\n'
+        """import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+if Path.cwd().name == "tests":
+    assert "CI_ENG_LOG" not in os.environ
+    assert Path(sys.prefix) == Path(os.environ["UV_PROJECT_ENVIRONMENT"])
+    with Path("observed").open("a") as output:
+        print(json.dumps([sys.prefix, sys.executable, "--collect-only" in sys.argv]), file=output)
+
+def test_ok(): pass
+def test_skip(): pytest.skip("no result")
+"""
     )
     (root / "pytest.ini").write_text(
         "[pytest]\nmarkers = tlc\ntestpaths = tests Renderer/tests\n"
@@ -950,18 +991,27 @@ def test_independent_selection_respects_phase_and_directory(
     def execute(command, **kwargs):
         if command[0] == "uv":
             assert command[:6] == ["uv", "run", "--locked", "--project", ".", "python"]
-            assert kwargs["cwd"] == directory
+            assert kwargs["cwd"] == directory and "--collect-only" in command
+        if kwargs.get("cwd") == directory:
             assert "VIRTUAL_ENV" not in kwargs["env"]
             calls.append(kwargs["env"]["UV_PROJECT_ENVIRONMENT"])
-            # Exercise both actual pytest phases without resolving a second
-            # interpreter or downloading packages for this protocol fixture.
-            command = [sys.executable, *command[6:]]
+            kwargs["env"]["PYTHONPATH"] += os.pathsep + str(
+                Path(pytest.__file__).parents[1]
+            )
         return run(command, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", execute)
     verdict = ci.Verdict()
-    ci.pytest_suites(root, tmp_path, verdict)
+    ci.pytest_suites(
+        root, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert len(calls) == 2 and calls[0] == calls[1]
+    runtime = verdict.pytest_executions["Renderer/tests"]["order"]["runtime"]
+    assert runtime["directory"] == str(directory)
+    assert runtime["prefix"] == calls[0]
+    assert [
+        json.loads(line) for line in (directory / "observed").read_text().splitlines()
+    ] == [[calls[0], runtime["executable"], mode] for mode in (True, False)]
     assert not verdict.failures
     assert verdict.gaps == {
         f"pytest selection unexpected module {directory / 'test_render.py'}",
@@ -971,7 +1021,10 @@ def test_independent_selection_respects_phase_and_directory(
 
 
 def test_uncollected_owner_tests(
-    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path,
+    git_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     root = git_worktree
@@ -993,7 +1046,9 @@ def test_uncollected_owner_tests(
     (member.parent / "helpers.py").touch()
 
     verdict = ci.Verdict()
-    ci.pytest_suites(root, tmp_path, verdict)
+    ci.pytest_suites(
+        root, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert not verdict.failures
     assert verdict.gaps == {
         "pytest selection Shop/tests/flows/test_order.py",
@@ -1008,12 +1063,12 @@ def test_uncollected_owner_tests(
     second = tmp_path / "second"
     second.mkdir()
     verdict = ci.Verdict()
-    ci.pytest_suites(root, second, verdict)
+    ci.pytest_suites(root, second, verdict, (eng_assembly, ci.build_info(eng_assembly)))
     assert verdict.finish() == 0
 
 
 def test_failed_discovery_keeps_known_gaps(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    eng_assembly: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     (tmp_path / "pytest.ini").write_text(
@@ -1022,7 +1077,9 @@ def test_failed_discovery_keeps_known_gaps(
     (tmp_path / "test_sample.py").write_text("def test_omitted(): pass\n")
     verdict = ci.Verdict()
     with verdict.checking("pytest selection"):
-        ci.pytest_suites(tmp_path, tmp_path, verdict)
+        ci.pytest_suites(
+            tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+        )
     assert verdict.failures == {"pytest selection"}
     assert verdict.gaps == {
         "pytest selection",
@@ -1030,7 +1087,9 @@ def test_failed_discovery_keeps_known_gaps(
     }
 
 
-def test_incomplete_discovery(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_incomplete_discovery(
+    eng_assembly: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setenv("PYTHONPATH", str(ROOT))
     (tmp_path / "pytest.ini").write_text(
         '[pytest]\nmarkers = tlc\naddopts = -k "not omitted"\n', encoding="utf-8"
@@ -1055,7 +1114,9 @@ def test_omitted():
         encoding="utf-8",
     )
     verdict = ci.Verdict()
-    ci.pytest_suites(tmp_path, tmp_path, verdict)
+    ci.pytest_suites(
+        tmp_path, tmp_path, verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert not verdict.failures
     assert verdict.gaps == {
         "pytest selection test_skipped.py",

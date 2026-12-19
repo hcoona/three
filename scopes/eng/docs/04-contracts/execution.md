@@ -1,7 +1,10 @@
 # Running the engineering CLI
 
 Keep using an installed `eng` across branch switches when its build inputs
-still match. All commands require Git and Pkl in the caller's environment.
+still match. Commands that interpret the catalog require Git and Pkl in the
+caller's environment. [Pytest execution](pytest.md) consumes a sealed
+native selection, not the catalog. It needs the selected Python
+environment and, for isolated projects, uv.
 See [local setup](../../../../README.md#local-checks).
 
 ## Repository checks
@@ -12,7 +15,7 @@ uses the selected checkout to determine which rules and data apply.
 | Question | Inputs | When to act |
 | --- | --- | --- |
 | Which executable can run? | The CLI's source, effective build configuration and dependencies, including shared inputs outside its directory | Reuse a matching installation or direct build. Select another artifact or build only when a match is unavailable. |
-| Which files does the command read? | The caller's current catalog, schema, export, project files and guidance | Evaluate the [typed export](catalog-evaluation.md) and inspect the relevant files on every invocation. |
+| Which files does the command read? | The caller's current catalog, schema, export, project files and guidance | Evaluate the [typed export](catalog-evaluation.md) and inspect the relevant files on every invocation that reads the catalog. |
 
 For [ENG-004](../03-requirements/first-version.md#eng-004), the caller
 selects the tool. For example, a known installation still matches after
@@ -69,7 +72,8 @@ The context argument stays relative to the caller.
 In CI, validate the exact candidate, including a merge revision when
 applicable. Use a known matching artifact or build once for the job.
 For the direct verification CLI, the repository and model workers are
-two consumers in one job, not two build jobs. Establish one selection
+two consumers in one job, not two build jobs. The same selection
+also supervises [pytest execution](pytest.md) for each project. Establish one selection
 outside their runner-specific environments. Before using it, each
 worker must match the entry path and the complete recorded payload.
 A failed or missing selection cannot be repaired by rebuilding in a

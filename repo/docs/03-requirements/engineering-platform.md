@@ -70,3 +70,19 @@ the selection before dispatch and account for every selected item.
 Dropping a runtime, framework, helper build or isolated suite is still
 a gap when the same files or names passed elsewhere. A retry cannot
 repair the earlier attempt. See [acceptance cases](../06-acceptance/engineering-platform.md#platform-004).
+
+## PLATFORM-005
+
+For each [pytest execution](../../../scopes/eng/docs/03-requirements/pytest.md#eng-010)
+the job must retain the complete preselected logical work and account
+for every physical process. This applies [CI-001 through CI-003](ci.md)
+to the first native execution transfer under [ADR-0014](../02-architecture/adr/0014-engineering-authority.md#decision).
+A worker that reports all phases but exits before session completion,
+a complete previous report with identical cases, or one successful
+partition substituted for another must leave a gap.
+
+A missing executable cannot suppress independent diagnostics or enable
+another path to success. Unrelated failures remain findings. Keep all
+previously required cases, automatic and manual obligations and model
+configuration links. Measure elapsed cost separately from coverage.
+See [acceptance](../06-acceptance/engineering-platform.md#platform-005).

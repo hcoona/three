@@ -24,6 +24,7 @@
 | Review ownership of shared requirements, models and tests | [Groups](03-requirements/groups.md), [acceptance scenarios](06-acceptance/groups.md) and [verification coverage](../verification/README.md) |
 | Develop or change a component | [Guarantees and consumer checks](02-architecture/repository-layout.md#developing-a-component) and [acceptance index](02-architecture/documentation-layout.md#acceptance-index) |
 | Register a project with its owner | [Repository layout](02-architecture/repository-layout.md#registration) and [catalog](../repoCatalog.pkl) |
+| Check a pytest worker's completion | [Execution and evidence](05-design/pytest.md) and [attempt records](05-design/ci.md#case-evidence) |
 | Place code, tests, specifications or documentation | [Architecture](02-architecture/README.md) |
 | Look up a design choice or propose a new one | [Architecture decision records](02-architecture/adr/README.md) |
 
@@ -50,4 +51,5 @@
 - repository: [PLATFORM-002](06-acceptance/engineering-platform.md#platform-002) — [test_checkout_bootstrap](../tests/test_bootstrap.py)
 - repository: [PLATFORM-003](06-acceptance/engineering-platform.md#platform-003) — [test_trace_evidence](../tests/test_trace_evidence.py)
 - repository: [PLATFORM-004](06-acceptance/engineering-platform.md#platform-004) — [test_plan_oracle](../tests/test_selection.py)
+- repository: [PLATFORM-005](06-acceptance/engineering-platform.md#platform-005) — [test_receipt_oracle](../tests/test_worker_handoff.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

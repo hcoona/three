@@ -67,6 +67,41 @@ internal static class ProcessRunner
         return await output;
     }
 
+    // Long-running native tests stream logs to the host, not to the JSON
+    // channel. Keep draining after a log write failure and retain the exit.
+    internal static async Task<NativeCompletion> SuperviseAsync(ProcessStartInfo start)
+    {
+        using var child = Process.Start(start) ?? throw new IOException("Worker was not started.");
+        using var outputLog = Console.OpenStandardError();
+        using var errorLog = Console.OpenStandardError();
+        var stdout = DrainAsync(child.StandardOutput.BaseStream, outputLog);
+        var stderr = DrainAsync(child.StandardError.BaseStream, errorLog);
+        await child.WaitForExitAsync();
+        var drained = await Task.WhenAll(stdout, stderr);
+        return new(child.ExitCode, drained.All(success => success));
+    }
+
+    internal static async Task<bool> DrainAsync(Stream source, Stream destination)
+    {
+        try
+        {
+            await source.CopyToAsync(destination);
+            return true;
+        }
+        catch (IOException)
+        {
+            try
+            {
+                await source.CopyToAsync(Stream.Null);
+            }
+            catch (IOException)
+            {
+                source.Close();
+            }
+            return false;
+        }
+    }
+
     // Never wait for exit with a full pipe, or trust bytes before exit.
     internal static async Task<ProcessOutput> CollectAsync(string executable, Stream standardOutput,
         TextReader standardError, Task<int> exit)

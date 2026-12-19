@@ -366,3 +366,15 @@ The [ownership checks](../../scopes/eng/verification/README.md#ownership-and-ver
 use the discovery verdict, registered roots, Component IDs and owner-local
 test paths. They check which lookups remain valid when discovery fails
 or a primary project is missing, ambiguous or unreadable.
+
+## Worker handoff
+
+[WorkerHandoff](../specs/WorkerHandoff.tla) applies the
+[CI identity rule](../specs/CIEvidence.tla) at closure. The ordered
+[worker protocol](../../scopes/eng/specs/WorkerBatch.tla) precedes
+this comparison. [ReceiptOracle](ReceiptOracle.tla) checks 13 deliveries
+with and without a known failure. Compare the 26 rows with the actual
+[receiver](../tests/test_worker_handoff.py). A physical slot has one
+closure, not a bag of outcomes. Repeated identical phase findings
+within it still count once. AcceptPreviousBatch, UseExitAlone,
+TrustWorkerCount and AllowDiagnostic must violate ExactReceipt.

@@ -106,6 +106,7 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
         ("eng", "CheckJobTool", "CheckJobTool", 78),
         ("eng", "CheckJobTool", "TraceConsumers", 378),
         ("eng", "CheckJobTool", "PlanConsumers", 1878),
+        ("eng", "CheckJobTool", "ExecutionConsumers", 46878),
         ("eng", "CheckJobTool", "RebuildForWorker", "OneBuild"),
         ("eng", "CheckJobTool", "TrustJobPath", "ExactHandoff"),
         ("eng", "CheckJobTool", "ForgetBuildExit", "ExactExit"),
@@ -283,6 +284,27 @@ def test_model_inventory() -> None:
             "SkipLooseFiles",
             "SkipRegistered",
             "LiteralSlotOnly",
+        )
+    )
+    # ENG-010 and PLATFORM-005 compare physical and logical observations.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "WorkerOracle",
+            "IgnoreInvocation",
+            "SkipFinish",
+            "PublishFirstWorker",
+            "RaceConsumers",
+        )
+    )
+    selected.extend(
+        (".", name)
+        for name in (
+            "ReceiptOracle",
+            "AcceptPreviousBatch",
+            "UseExitAlone",
+            "TrustWorkerCount",
+            "AllowDiagnostic",
         )
     )
     # ENG-009 and PLATFORM-004 replay CLI and attempt observations.

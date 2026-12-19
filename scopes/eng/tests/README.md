@@ -13,6 +13,7 @@ mise exec -- uv run --locked pytest scopes/eng/tests
 
 | [Acceptance area](../docs/06-acceptance/first-version.md) | Automated evidence |
 | --- | --- |
+| [ENG-010](../docs/06-acceptance/pytest.md) | [WorkerTests](Eng.Tests/WorkerTests.cs) controls exit and drainage. [test_execution](test_execution.py) replays worker histories against actual processes, including an installed tool and a Linux `/dev/full` log failure. |
 | [ENG-009](../docs/06-acceptance/planning.md) | [ChangeTests](Eng.Tests/ChangeTests.cs) injects bad Git observations. [test_impact](test_impact.py) compares real changes, relationships, installation and full planning. |
 | [ENG-008](../docs/06-acceptance/trace.md) | [TraceTests](Eng.Tests/TraceTests.cs) checks the snapshot and producer boundary. [test_trace](test_trace.py) exercises the installed and direct CLI, navigation and rejected traces. |
 | [ENG-006](../docs/06-acceptance/scopes.md#eng-006) | [test_scope_tree](test_scope_tree.py) checks the verified view against 32 model observations and compares owner-relative projects with local lookups. |

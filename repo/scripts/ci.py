@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import tomllib
+import uuid
 from collections import Counter, defaultdict
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
@@ -13,7 +14,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from xml.etree import ElementTree
 
-from . import acceptance, adr_index, bootstrap, native_locations, node
+from . import acceptance, adr_index, bootstrap, native_locations, node, pytest_execution
 from .selection import Expansion, admit, reconcile
 from .trace_report import trace_evidence
 
@@ -36,6 +37,7 @@ class Verdict:
     trace: dict | None = None
     plan: dict | None = None
     expansion: Expansion = field(default_factory=Expansion)
+    pytest_executions: dict[str, dict] = field(default_factory=dict)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     display_names: dict[str, dict[str, str]] = field(default_factory=dict)
@@ -250,6 +252,8 @@ class Verdict:
             **asdict(self.expansion),
             "nodeVersions": self.node_versions,
         }
+        if self.pytest_executions:
+            result["pytestExecutions"] = self.pytest_executions
         if self.native_locations:
             result["nativeLocations"] = self.native_locations
         if self.bases:
@@ -491,7 +495,15 @@ ENG_ENTRY = bootstrap.ENG_ENTRY
 
 def worker_environment() -> dict[str, str]:
     env = {**os.environ, "PYTEST_ADDOPTS": ""}
-    for name in ("CI_TLC_REPORT", "CI_ENG_LOG", "CI_PYTEST_REPORT"):
+    for name in (
+        "CI_TLC_REPORT",
+        "CI_ENG_LOG",
+        "CI_PYTEST_REPORT",
+        "CI_PYTEST_TICKET",
+        "CI_PYTEST_WORK",
+        "CI_PYTEST_PYTHON",
+        "PYTEST_CURRENT_TEST",
+    ):
         env.pop(name, None)
     return env
 
@@ -651,11 +663,16 @@ def check_python(root: Path, work: Path, verdict: Verdict) -> None:
 
 
 def python_workers(
-    root: Path, work: Path, verdict: Verdict, selected: str | None
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    selected: str | None,
+    request: dict[str, str] | None = None,
 ) -> None:
     # A failed build must not suppress tests that don't need the CLI.
     with verdict.checking("pytest selection"):
-        pytest_suites(root, work, verdict)
+        tool = (work / ENG_ENTRY, selected) if selected is not None else None
+        pytest_suites(root, work, verdict, tool, request)
     for suite in ("repository", "models"):
         with verdict.checking(f"eng build {suite}"):
             log = work / f"eng-{suite}.log"
@@ -666,7 +683,13 @@ def python_workers(
                 raise ValueError("Worker did not use the selected CLI build.")
 
 
-def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
+def pytest_suites(
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    tool: tuple[Path, str] | None,
+    request: dict[str, str] | None = None,
+) -> None:
     configs = sources(root, ":(glob)**/verification/*.cfg")
     plan = pytest_plan(root)
     verdict.expansion.python = {
@@ -675,58 +698,46 @@ def pytest_suites(root: Path, work: Path, verdict: Verdict) -> None:
         )
         for project, modules in plan.items()
     }
+    used: set[Path] = set()
+    subject = request or {"candidate": "local", "attempt": "local-" + uuid.uuid4().hex}
     for index, (project, modules) in enumerate(plan.items()):
         label = "" if project == root else project.relative_to(root).as_posix()
         selection = f"pytest selection {label}".rstrip()
         with verdict.checking(selection):
             directory = work / f"python-{index}"
             directory.mkdir()
-            pytest_project(project, directory, verdict, label, modules, set(plan))
-    used: set[Path] = set()
-    for index, project in enumerate(plan):
-        report = work / f"python-{index}/tlc.jsonl"
-        if not report.exists():
-            continue
-        suite = (
-            "models"
-            if project == root
-            else f"python {project.relative_to(root).as_posix()}"
-        )
-        try:
-            for row in report.read_text(encoding="utf-8").splitlines():
-                data = json.loads(row)
-                if (
-                    not isinstance(data, list)
-                    or len(data) != 2
-                    or not all(isinstance(v, str) for v in data)
-                ):
-                    raise ValueError("Expected TLC configuration and case")
-                path, case = Path(data[0]), data[1] + " call"
-                if not path.is_absolute() or case not in verdict.selections.get(
-                    suite, []
-                ):
-                    raise ValueError(f"Unselected TLC observation: {case}")
-                used.add(path)
-                if path in configs:
-                    key = path.relative_to(root).as_posix()
-                    verdict.model_cases.setdefault(key, []).append((suite, case))
-        except (OSError, ValueError) as error:
-            print(f"Invalid TLC report: {error}", flush=True)
-            verdict.gaps.add("TLC configuration report")
+            pytest_project(
+                root,
+                project,
+                directory,
+                verdict,
+                label,
+                modules,
+                set(plan),
+                tool,
+                subject,
+                configs,
+                used,
+            )
     check_inputs(root, verdict, "TLC configuration", configs, used)
 
 
 def pytest_project(
+    checkout: Path,
     root: Path,
     work: Path,
     verdict: Verdict,
     label: str,
     modules: set[Path],
     roots: set[Path],
+    tool: tuple[Path, str] | None,
+    request: dict[str, str],
+    configs: set[Path],
+    used: set[Path],
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     env = worker_environment()
-    suites = [("repository", "not tlc"), ("models", "tlc")]
+    invocation = uuid.uuid4().hex
     if label:
         if not (root / "uv.lock").is_file():
             raise ValueError(f"Missing test lockfile: {label}/uv.lock")
@@ -734,7 +745,6 @@ def pytest_project(
         env.pop("VIRTUAL_ENV", None)
         env["UV_PROJECT_ENVIRONMENT"] = str(work / "venv")
         env["PYTHONPATH"] = str(Path(__file__).resolve().parents[2])
-        suites = [(f"python {label}", "")]
     else:
         command = [sys.executable]
     command.extend(["-m", "pytest", "-p", "repo.tests.ci_pytest", "-q"])
@@ -743,14 +753,33 @@ def pytest_project(
     collection = subprocess.run(
         [*command, "--collect-only"],
         cwd=root,
-        env={**env, "CI_PYTEST_REPORT": str(selection)},
+        env={
+            **env,
+            "CI_PYTEST_REPORT": str(selection),
+            "CI_PYTEST_TICKET": invocation + (":isolated" if label else ":shared"),
+        },
     )
     verdict.exit(check, collection.returncode)
     if collection.returncode:
         verdict.gaps.add(check)
-    discovery = report_object(selection.read_bytes(), "pytest discovery")
-    verdict.tools[check] = discovery["python"]
-    print(f"{check}: {discovery['python']}", flush=True)
+    discovery = pytest_execution.document(selection.read_bytes())
+    runtime = discovery.get("runtime")
+    if (
+        not isinstance(runtime, dict)
+        or not isinstance(runtime.get("python"), str)
+        or discovery.get("invocation") != invocation
+        or not all(
+            isinstance(discovery.get(k), list) for k in ("cases", "modules", "gaps")
+        )
+        or not all(
+            isinstance(value, str)
+            for key in ("modules", "gaps")
+            for value in discovery[key]
+        )
+    ):
+        raise ValueError("Invalid pytest discovery.")
+    verdict.tools[check] = runtime["python"]
+    print(f"{check}: {runtime['python']}", flush=True)
     verdict.gaps.update(f"{check} {item}" for item in discovery["gaps"])
     collected = {Path(path) for path in discovery["modules"]}
     for file in modules - collected:
@@ -762,33 +791,57 @@ def pytest_project(
     if collection.returncode:
         # A failed discovery can identify omissions but not a complete plan.
         return
-    for index, (name, marker) in enumerate(suites):
-        with verdict.checking(name):
-            expected = [
-                case
-                for case, suite in discovery["cases"]
-                if not marker or suite == name
-            ]
-            print(f"{name}: {len(expected)} tests selected", flush=True)
-            phases = [
-                f"{node} {phase}"
-                for node in expected
-                for phase in ("setup", "call", "teardown")
-            ]
-            verdict.select(name, phases)
-            if not label:
-                env["CI_ENG_LOG"] = str(work.parent / f"eng-{name}.log")
-            if name == "models" or label:
-                env["CI_TLC_REPORT"] = str(work / "tlc.jsonl")
-            report = work / f"{index}.jsonl"
-            tests = subprocess.run(
-                [*command, *(["-m", marker] if marker else [])],
+    if any(
+        type(discovery.get(key)) is not int or discovery[key] != 0
+        for key in ("finish", "returned")
+    ):
+        raise ValueError("Incomplete pytest discovery.")
+    project = label or "."
+    assignments = pytest_execution.select(verdict, project, discovery["cases"])
+    execution = f"pytest execution {label}".rstrip()
+    order: dict = {
+        "checkout": str(checkout),
+        "project": project,
+        "attempt": request["attempt"],
+        "candidate": request["candidate"],
+        "invocation": invocation,
+        "runtime": runtime,
+        "assignments": assignments,
+    }
+    record: dict = {"order": order, "admitted": False}
+    verdict.pytest_executions[project] = record
+    ready = False
+    if tool:
+        entry, selected = tool
+        with verdict.checking(f"eng build {execution}"):
+            observed = build_info(entry)
+            verdict.inputs[f"eng build {execution}"] = eng_payload(observed)
+            if observed != selected:
+                raise ValueError("Selected CLI path or payload changed before use.")
+            order.update(tool=str(entry), assemblyHash=bootstrap.digest(entry))
+            ready = True
+    if not ready or not all(assignments.values()):
+        verdict.gaps.add(execution)
+        pytest_execution.diagnose(verdict, work, order, command, env)
+    else:
+        with verdict.checking(execution):
+            result = subprocess.run(
+                ["dotnet", order["tool"], "execute", "pytest"],
                 cwd=root,
-                env={**env, "CI_PYTEST_REPORT": str(report)},
+                env={
+                    **env,
+                    "CI_PYTEST_WORK": str(work),
+                    "CI_PYTEST_PYTHON": sys.executable,
+                },
+                input=json.dumps(order).encode(),
+                stdout=subprocess.PIPE,
             )
-            verdict.exit(name, tests.returncode)
-            with report.open(encoding="utf-8") as stream:
-                verdict.pytest_coverage(name, phases, stream)
+            verdict.exit(execution, result.returncode)
+            record["exit"] = result.returncode
+            pytest_execution.receive(verdict, work, record, result.stdout)
+        if not record["admitted"]:
+            verdict.gaps.add(execution)
+    pytest_execution.observations(verdict, work, record, configs, used)
 
 
 def build_info(assembly: Path) -> str:
@@ -1200,7 +1253,7 @@ def check(
             )
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
-        python_workers(root, work, verdict, selected)
+        python_workers(root, work, verdict, selected, request)
         with verdict.checking("native"):
             native(root, work / "native", verdict)
         with verdict.checking("node workspace"):

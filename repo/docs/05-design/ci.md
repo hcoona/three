@@ -106,6 +106,13 @@ the repository Python version. Match module paths to the nearest test
 project, and use the shared environment for the remaining modules.
 A failed collection doesn't cancel other environments.
 
+The [execution adapter](pytest.md) supervises these phases. Check
+`pytestExecutions` for the sealed assignments, command and native
+session records, including the additional independent model process.
+The `models` exit belongs to the ordered model worker alone. Check the
+independent exit too. The case and configuration bindings remain in
+the original logical suites.
+
 Pytest emits a `SubtestReport` with the same node ID and phase as its
 parent. At process exit, [pytest_coverage](../../scripts/ci.py) maps the
 reports to the phase outcomes used by [Summary](../../specs/CIProtocol.tla).
@@ -205,8 +212,8 @@ matches its observation against that selection before returning the path.
 A missing or changed build blocks use, not unrelated tests. The driver
 also compares both records with its original in-memory selection. In
 `inputs`, compare `eng build`, `eng build repository` and `eng build models`.
-All three need the same file digests, as do `eng build trace` and
-`eng build plan` in a full attempt. Check each launch path in the log.
+All three need the same file digests, as do the execution operations
+and `eng build trace` and `eng build plan` in a full attempt. Check each launch path in the log.
 A missing assembly digest leaves a gap. The two observations need not
 arrive together. They are not an automatic match for another checkout
 or a new attempt.

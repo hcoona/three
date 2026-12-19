@@ -6,16 +6,18 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        var execute = args is ["execute", "pytest"];
         var planning = PlanRequest.Parse(args);
         var trace = planning != null || args is ["verify", "trace"] or ["trace", _];
         var layout = args is ["verify", "layout"];
         var includeScopes = layout || args is ["verify", "catalog", "--include-scopes"];
-        if (!trace && !includeScopes && args is not (["context", _] or ["verify", "catalog"]))
+        if (!execute && !trace && !includeScopes && args is not (["context", _] or ["verify", "catalog"]))
         {
             const string usage = "Usage: eng context <path> | eng verify catalog [--include-scopes] | eng verify layout"
                 + " | eng verify trace | eng trace <path> | eng impact --snapshot"
                 + " | eng impact --base REV [--prior-stdin] | eng plan --base REV [--prior-stdin]"
-                + " | eng plan --base BASE --head HEAD --candidate MERGE --attempt LABEL";
+                + " | eng plan --base BASE --head HEAD --candidate MERGE --attempt LABEL"
+                + " | eng execute pytest";
             if (args is ["--help"] or ["-h"])
             {
                 Console.WriteLine(usage);
@@ -26,8 +28,10 @@ internal static class Program
             return 2;
         }
 
-        var result = await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
-            ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null, planning);
+        // A sealed native order does not interpret catalog declarations.
+        var result = execute ? await PytestExecution.RunAsync(Console.OpenStandardInput())
+            : await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
+                ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null, planning);
         var output = Console.OpenStandardOutput();
         await output.WriteAsync(result.Serialize());
         await output.WriteAsync("\n"u8.ToArray());
