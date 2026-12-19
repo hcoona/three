@@ -26,10 +26,10 @@ requires its own accepted `Delivery Wave` entry and protocol on `main`.
 
 ## Change routing
 
+When resuming OMR, start with the
+[current recognition priority](recognition-design.md#improve-recognition-before-optimizing-review).
 For data selection, synthetic examples, training, scoring or a disputed
 reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
-For review prompts or claims about effort, ask
-[what the pianist still has to check](recognition-design.md#what-the-pianist-still-has-to-check).
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),
@@ -75,9 +75,9 @@ deliberately false [ClippedWitness](models/ClippedWitness.cfg) should fail
 on `StructurallyCertifiedInk`. Neither check reads a score collection or
 establishes that a particular rendering is legible.
 
-For a review change, ask: “Two prompts flag the same erroneous bar. Has
-either saved the pianist a full pass?” Distinguish reaching the bar,
-locating the actual mistake and measuring the work that remains.
+For a training proposal, ask: “A model now reads a missing chord tone but
+still misses the fingering. What improved?” Distinguish partial progress
+from a correct bar, a better alternative and a change to presentation.
 
 ### Local checks
 

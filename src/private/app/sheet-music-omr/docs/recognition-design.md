@@ -13,6 +13,31 @@ to the controlling requirements and protocols. In particular, the
 [W9 protocol](training-protocol.md#w9-recognition-and-model-evaluation-protocol)
 selects readers; a preference in this design cannot promote one.
 
+## Improve recognition before optimizing review
+
+Prioritize better transcriptions through [data preparation and fine-tuning](https://github.com/hcoona/three/issues/2283).
+Start with [eligible structured music](#choose-sources-by-the-question).
+Before a [matched training comparison](training-protocol.md#w9c-matched-data-comparisons),
+verify the labels against what the model sees, check which targets actually
+contribute to training and ensure enough independent works for evaluation.
+For example, to test scan augmentation, change the image treatment, not
+the music, labels or training budget. Check whether gains transfer to real
+pages before drawing conclusions about the intended use.
+
+[Assess the reading](#account-for-what-changed) before any human edit.
+Suppose the first reading omits a chord tone and a fingering in the same
+aligned bar, both scored at L1. Restoring just the tone improves chord
+membership and can reduce edit distance, even though the bar still fails
+the zero-error check. Offering a correct second reading instead improves
+candidate coverage but not the first reading. Track these changes
+alongside failures and regressions, not in a new weighted score.
+
+The pianist has to check every detail when mistakes could be anywhere.
+That explains why recognition quality matters. Human proofreading of the
+finished draft comes last. Defer optimizing the review interface and alert
+ranking, not training-label verification or the existing evaluation and
+safety checks.
+
 ## Start with two different jobs
 
 - **I have pages.** Produce a first transcription, show what is missing or
@@ -29,23 +54,8 @@ parse every piece. Choosing which path to use depends on draft availability,
 quality and cost. A benchmark with a supplied draft does not measure the cost
 of making it.
 
-### What the pianist still has to check
-
-For this pianist, the hardest part is not knowing where mistakes are.
-That means comparing every detail with the page, even in passages that
-need no edits. The pianist would need very high recognition accuracy to
-move away from that full pass. This sets no numerical threshold.
-
-A better draft can mean fewer corrections without shortening the search.
-When comparing review tools, ask how they help the pianist check the
-score in order, not just how quickly they jump to flagged bars.
-For example, suppose a draft omits the bottom note of a chord. A prompt
-about a correct fingering and one pointing to the incomplete chord count
-as the same [measure-level catch](#account-for-what-changed) if they flag
-the same aligned bar. Only the second directs attention to the error.
-Neither tells the pianist that the unflagged music is correct.
-
-Use the [correction-session measure](training-protocol.md#shared-comparison-procedure):
+For later workflow comparisons, use the
+[correction-session measure](training-protocol.md#shared-comparison-procedure):
 **active minutes per 100 written measures**, alongside unfinished work and
 residual errors, especially wrong readings released without review. In a
 separately sampled session, count the passage on paper, not just the bars a
