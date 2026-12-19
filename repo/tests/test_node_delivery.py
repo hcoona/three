@@ -300,6 +300,7 @@ def run_workspace(
         "foreign",
         "build",
         "install",
+        "members",
         "discovery",
     ],
 )
@@ -329,8 +330,12 @@ def test_step_progress(
         if version == VERSION and args[0] == "run"
     ]
     expected = ["lint", "typecheck", "test", "build", "test:delivery"]
-    if fault == "install":
+    if fault in ("install", "members"):
         expected = []
+        assert saved["nodeSetup"][VERSION][fault + "Exit"] == 1
+        assert not any("unexpected" in gap for gap in saved["gaps"])
+        assert saved["failures"] == ["node " + VERSION + " " + fault]
+        assert TEST not in saved["exits"]
     if fault == "discovery":
         expected.remove("test")
     assert issued == expected
@@ -760,3 +765,26 @@ def test_caller_rejects_a_missing_receipt(
         assert record["exits"]["plan"] == 1
     else:
         assert record["gaps"] == ["eng " + TEST] and not record["failures"]
+
+
+@pytest.mark.parametrize(
+    "unusable",
+    ["x" * 65537, "Authorization: not-public"],
+    ids=["oversized", "screened"],
+)
+def test_first_safe_message_is_retained(tmp_path: Path, unusable: str):
+    record = node_diagnostics.describe(
+        tmp_path,
+        "a.ts",
+        [unusable, f"Error: cleanup failed\n    at {tmp_path}/tests/a.ts:23:14"],
+    )
+    assert record == {
+        "detail": "summary",
+        "message": "Error: cleanup failed",
+        "line": 23,
+        "column": 14,
+    }
+    assert unusable not in json.dumps(record)
+    assert node_diagnostics.describe(tmp_path, "a.ts", [unusable, None, "  "]) == {
+        "detail": "withheld"
+    }

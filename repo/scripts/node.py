@@ -277,7 +277,7 @@ def prepare(
     env: dict[str, str],
     request: dict[str, str],
     setup: dict,
-    manager: str | None,
+    verdict: Verdict,
 ) -> dict:
     """Read the actual tools and pnpm roster inside this disposable clone."""
     tools = {}
@@ -300,21 +300,29 @@ def prepare(
         **tools,
     }
     setup["runtime"] = runtime
-    if tools["pnpm"]["version"] != manager:
+    if tools["pnpm"]["version"] != verdict.tools.get("pnpm"):
         raise ValueError("Missing or mismatched project pnpm version.")
+
+    def setup_exit(stage: str, code: int) -> None:
+        # Do not turn a failed setup process into an unissued script exit.
+        setup[stage + "Exit"] = code
+        if code:
+            label = f"node {version} {stage}"
+            verdict.failures.add(label)
+            node_diagnostics.record(verdict, label, "setup", "", {"detail": "job-log"})
+            raise ValueError(f"pnpm {stage} exited {code}.")
+
     install = subprocess.run(
         ["pnpm", "install", "--frozen-lockfile"], cwd=root, env=env
     )
-    setup["installExit"] = install.returncode
-    install.check_returncode()
+    setup_exit("install", install.returncode)
     result = subprocess.run(
         ["pnpm", "-r", "list", "--depth", "-1", "--json"],
         cwd=root,
         env=env,
         stdout=subprocess.PIPE,
     )
-    setup["membersExit"] = result.returncode
-    result.check_returncode()
+    setup_exit("members", result.returncode)
     selected = members(root, decode(result.stdout, "pnpm list"))
     return {"runtime": runtime, "paths": selected}
 
@@ -335,7 +343,7 @@ def verify(
     missing = test_files(root)
     setup: dict = {"discovery": {}}
     verdict.node_setup[version] = setup
-    prepared = prepare(root, version, env, request, setup, verdict.tools.get("pnpm"))
+    prepared = prepare(root, version, env, request, setup, verdict)
     runtime = prepared["runtime"]
     paths = prepared["paths"]
     names = [path.relative_to(root).as_posix() for path in paths]

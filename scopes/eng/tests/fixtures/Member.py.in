@@ -44,6 +44,8 @@ elif name == "pnpm":
         if fault == "install":
             sys.exit(1)
     elif args == ["-r", "list", "--depth", "-1", "--json"]:
+        if fault == "members":
+            sys.exit(1)
         print(json.dumps([{"path": str(cwd)}, {"path": str(cwd / "reader")}]))
     elif args[:3] == ["exec", "vitest", "list"]:
         assert args[3] == "--no-static-parse" and args[4].startswith("--json=")

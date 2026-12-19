@@ -70,11 +70,13 @@ automation inputs or proof of the cause. A fault control demonstrates
 the retention mechanism, not the cause of a different incident.
 
 Keep at most 20 distinct detail entries per member command, with an
-omission count beyond the budget. Use the first nonempty message
-headline (up to 512 characters); omit traces and screen the whole
+omission count beyond the budget. Use the first safe, nonempty
+headline (up to 512 characters). Omit traces and screen the whole
 headline before truncation. Discard oversized messages (over 65,536
-characters). Remove ANSI color formatting, replace the member directory
-by `<member>` and withhold suspicious text such as credential markers,
+characters). Continue to the next message when one is withheld.
+If none is usable, distinguish withholding from absence. Remove ANSI
+color formatting, replace the member directory by `<member>` and
+withhold suspicious text such as credential markers,
 URLs and other absolute paths. Keep an exact member test file location
 as line and column when found. For longer IDs use a SHA-256 reference
 to the full UTF-8 item in the failure set, never a partial identity.
@@ -89,7 +91,9 @@ the [single job artifact](ci.md#case-evidence). After cleanup:
 - Match `request` to the candidate and attempt, then `nodeSetup` by Node
   version. Compare observed programs, install and membership exits,
   member manifests and command lists, dynamic discovery exits and
-  `expansion`. Each version has its own invocation and clone.
+  `expansion`. Each version has its own invocation and clone. Installation
+  and membership failures use their own setup identities. They are
+  not unexpected member commands.
 - Look up `nodeExecutions` by `node VERSION MEMBER STEP`. The order
   identifies inputs and the actual member. Check the native receipt
   and `admitted`, then both `exits[LABEL]` and `exits["eng " + LABEL]`.

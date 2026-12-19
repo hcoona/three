@@ -24,13 +24,15 @@ def describe(owner: Path, file: str, messages: object) -> dict:
     """PLATFORM-007. Summarize the first useful error, never the raw trace."""
     if not isinstance(messages, list):
         return {"detail": "unavailable"}
+    withheld = False
     for message in messages:
         if not isinstance(message, str) or not message.strip():
             continue
         # A complete first line is needed for screening, even if we return
         # much less. Never cut in the middle of a potential secret first.
         if len(message) > 65536:
-            return {"detail": "withheld"}
+            withheld = True
+            continue
         lines = COLOR.sub("", message).strip().splitlines()
         if not lines:
             continue
@@ -46,7 +48,8 @@ def describe(owner: Path, file: str, messages: object) -> dict:
             or any(unicodedata.category(c).startswith("C") for c in first)
             or re.search(r"(?<!\w)(?<!<member>)(?:/|[A-Za-z]:[\\/]|\\\\|~/)", first)
         ):
-            return {"detail": "withheld"}
+            withheld = True
+            continue
         detail: dict = {
             "detail": "shortened" if len(first) > WIDTH else "summary",
             "message": first[:WIDTH],
@@ -62,7 +65,7 @@ def describe(owner: Path, file: str, messages: object) -> dict:
                 detail.update(line=int(match[1]), column=int(match[2]))
                 break
         return detail
-    return {"detail": "unavailable"}
+    return {"detail": "withheld" if withheld else "unavailable"}
 
 
 def record(verdict: Verdict, label: str, kind: str, item: str, detail: dict) -> None:
