@@ -98,6 +98,27 @@ owner instruction for that specific dispatch—and owner maintenance of existing
 publisher/storefront registrations. Agents must never autonomously dispatch
 release workflows, approve Environments, or run publication commands.
 
+### Owner-Requested Local Toolchain Maintenance
+
+An explicit owner request to install, update or configure a development tool
+for the current user on the designated machine needs no Wave entry. This
+includes a locally built repository tool, its user-level command links and
+client or shell settings that select it for already authorized targets. Keep
+changes within the requested toolchain, preserve unrelated settings and stop
+on conflicting ownership or ambiguous targets. Do not persist credentials.
+
+Classify the action by purpose and effect, not just by product name. A Wave
+that excludes persistent changes **during qualification** does not by itself
+bar a separate owner-requested local upgrade. Conversely, an implementation
+or verification request never implies permission to install. A restriction
+that explicitly covers the requested maintenance still applies.
+
+This exception does not cover system-wide or elevated changes, access or
+trust changes, live authentication, private service checks, publication or
+new support claims. Assess those effects separately before acting. For
+example, selecting a local NuGet plugin and testing it against a synthetic
+loopback feed is distinct from proving access to a private feed.
+
 ### Positive Wave Authorization
 
 [`docs/delivery-wave.md`](../delivery-wave.md) as accepted on `main` is the
@@ -109,8 +130,8 @@ single source of case-specific authorization. An accepted entry must cover:
 2. Non-routine external, paid, credentialed, privacy-sensitive or irreversible
    operations, **before the effect**, even before merge or inside a test or CI
    step. Examples include out-of-band publication, live proving, access changes,
-   persistent host mutations outside repository/toolchain/build/cache/temp
-   state, and paid or private-input campaigns.
+   persistent host mutations outside repository, [toolchain](#owner-requested-local-toolchain-maintenance),
+   build, cache or temporary state, and paid or private-input campaigns.
 3. A stage the owner has explicitly reserved. Record the approved outcome and
    the withheld next step for that workstream; do not start the next step
    (even local coding) until an accepted entry authorizes it.
