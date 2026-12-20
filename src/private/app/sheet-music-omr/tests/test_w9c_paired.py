@@ -792,3 +792,159 @@ def test_metronome_rejects_false_evidence(scene, change, reason):
         source = source.replace("</beat-unit>", "</beat-unit><beat-unit-dot/>")
     with pytest.raises(vr.RenderRejected, match=reason):
         ink.trace_page(source, svg, page, control)
+
+
+@_WITH_TEMPO
+def test_trace_keeps_painted_centres_and_sites(scene):
+    """The same-SVG color difference includes a three-pixel gray tail."""
+    _, _, stage, result = scene
+    control = stage.controls[1]
+    tag = Image.open(io.BytesIO(control.tagged))
+    tag.paste((255, 151, 150), (100, 30, 103, 31))
+    page = replace(result.pages[1], png=_png(tag.getchannel("B")))
+    (traces,) = ink.trace_page(
+        stage.encoded,
+        stage.rendered[1][0],
+        page,
+        replace(control, tagged=_png(tag)),
+    )
+    (digit,) = (m for m in traces if m.digit)
+    core = {(x + 0.5, y + 0.5) for x in range(93, 100) for y in range(30, 40)}
+    assert set(zip(*digit.foreground, strict=True)) == core
+    assert digit.digit_pixels is not None
+    assert set(zip(*digit.digit_pixels, strict=True)) == core | {
+        (100.5, 30.5),
+        (101.5, 30.5),
+        (102.5, 30.5),
+    }
+    assert all(m.digit_pixels is None for m in traces if not m.digit)
+    assert all(m.head_site is None for m in traces if m.tempo_part)
+    assert [
+        (m.note_id, s.staff, s.column, s.member, s.space, s.digit, s.side)
+        for m in traces
+        if (s := m.head_site)
+    ] == [
+        ("omr-event-4-1", "1", "omr-event-4-1", 0, 10, "3", None),
+        ("omr-event-4-2", "2", "omr-event-4-2", 0, 10, None, None),
+    ]
+
+
+class _RectangleProbe:
+    """A tiny invented alphabet: narrow 2, medium 3, wide 4, gray 5."""
+
+    @staticmethod
+    def read(gray):
+        h, w = gray.shape
+        gray_floor = 55
+        if np.min(gray) >= gray_floor:
+            return "5"
+        if 2 * w < h:
+            return "2"
+        return "4" if w > h else "3"
+
+
+@pytest.fixture
+def screened(scene, monkeypatch, tmp_path):
+    """Distinguish the first page's two numerals by their aspect ratios."""
+    variant, style, stage, result = scene
+    control = stage.controls[0]
+    tag = Image.open(io.BytesIO(control.tagged))
+    tag.paste("white", (93, 30, 100, 40))
+    tag.paste((255, 1, 0), (95, 30, 98, 40))
+    tag.paste((255, 2, 0), (90, 102, 103, 112))
+    control = replace(control, tagged=_png(tag))
+    page = replace(result.pages[0], png=_png(tag.getchannel("B")))
+    stage = replace(
+        stage,
+        controls=(control, stage.controls[1]),
+        rendered=((stage.rendered[0][0], page.png), stage.rendered[1]),
+    )
+    result = replace(result, pages=(page, result.pages[1]))
+
+    def run():
+        monkeypatch.setattr(
+            vr, "stage_verovio_subprocess", lambda *_args, **_kwargs: stage
+        )
+        monkeypatch.setattr(vr, "verify_verovio_outputs", lambda *_args: result)
+        monkeypatch.setattr(
+            paired, "FingeringProbe", lambda _fonts: _RectangleProbe()
+        )
+
+        return prepare_verovio_pairs(
+            variant,
+            style,
+            tmp_path,
+            tmp_path,
+            vr.RenderGateLedger("verovio"),
+            text_fonts=tmp_path,
+            run_seed=7,
+            layout_round=2,
+            view=1,
+            max_pages=2,
+            max_scratch_bytes=100000,
+            verify_fingerings=True,
+        )
+
+    return run
+
+
+def test_opt_in_preserves_targets(prepare, screened):
+    """Accept the same three targets, including a system without marks."""
+    ordinary = prepare()
+    checked = screened()
+    assert [p.target_text_v2 for p in checked] == [
+        p.target_text_v2 for p in ordinary
+    ]
+    first, middle, last = checked
+    assert "C5f2/1" in first.target_text_v2
+    assert not any(m.digit for m in middle.traces)
+    assert "E5f3/2." in last.target_text_v2
+
+
+def _gray_ink(image):
+    # The invented "5" remains well above the ordinary contrast floor.
+    return image.point(lambda level: max(55, level))
+
+
+@pytest.mark.parametrize(
+    "surface", ["clean-page", "scan-page", "clean-crop", "scan-crop"]
+)
+def test_bad_view_withholds_edition(screened, monkeypatch, surface):
+    """Change only the last system at one image boundary, not later views."""
+    check = ink.check_ink
+
+    def substitute(traces, image, box, field, **options):
+        if any(m.note_id == "omr-event-4-1" for m in traces):
+            identity = degrade.Displacement(
+                field.width, field.height, 0, 0, 0, 0, 0
+            )
+            side = "clean" if field == identity else "scan"
+            kind = (
+                "page" if box == (0, 0, field.width, field.height) else "crop"
+            )
+            if f"{side}-{kind}" == surface:
+                image = _gray_ink(image)
+                check(traces, image, box, field)
+        check(traces, image, box, field, **options)
+
+    monkeypatch.setattr(ink, "check_ink", substitute)
+    with pytest.raises(vr.RenderRejected, match="shape differs"):
+        screened()
+
+
+@pytest.mark.parametrize("side", ["clean", "scan"])
+def test_processor_checks_reconstructed_digits(screened, side):
+    """A changed full-frame reconstruction must not borrow the stored crop."""
+    pair = screened()[-1]
+    clean, scan = (
+        Image.open(io.BytesIO(view.png)).resize((330, 184))
+        for view in (pair.clean, pair.scan)
+    )
+    pair.check_processor_images(clean, scan)
+    if side == "clean":
+        clean = _gray_ink(clean)
+    else:
+        scan = _gray_ink(scan)
+    replace(pair, fingerings=None).check_processor_images(clean, scan)
+    with pytest.raises(vr.RenderRejected, match="shape differs"):
+        pair.check_processor_images(clean, scan)

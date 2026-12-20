@@ -18,6 +18,7 @@ from PIL import Image
 from sheet_music_omr.musicxml_reverse import _parse_xml
 from sheet_music_omr.synthetic import renderers
 from sheet_music_omr.synthetic.degrade import on_white_paper
+from sheet_music_omr.synthetic.fingering_ink import check_columns, head_sites
 from sheet_music_omr.synthetic.renderers import RenderRejected
 
 if TYPE_CHECKING:
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from xml.etree.ElementTree import Element
 
     from sheet_music_omr.synthetic.degrade import Box, Displacement, PixelBox
+    from sheet_music_omr.synthetic.fingering_ink import FingeringProbe, HeadSite
 
 _MIN_PIXELS = 4
 _MIN_CONTRAST = 64
@@ -38,7 +40,8 @@ class InkTrace:
     """Native centres for a head, a fingering, or part of a metronome.
 
     For tempo parts, note_id is the owning measure ID. A notehead has
-    neither a fingering digit nor a tempo part.
+    neither a fingering digit nor a tempo part. Foreground samples are
+    opaque; digit_pixels also covers antialiased paint from suppression.
     """
 
     note_id: str
@@ -46,6 +49,8 @@ class InkTrace:
     foreground: _Points
     background: _Points
     tempo_part: str | None = None
+    digit_pixels: _Points | None = None
+    head_site: HeadSite | None = None
 
 
 def _rgb(png: bytes) -> np.ndarray:
@@ -134,6 +139,7 @@ def _trace(
         digit,
         (x[core] + 0.5, y[core] + 0.5),
         (xx + left - 0.5, yy + top - 0.5),
+        digit_pixels=(x + 0.5, y + 0.5) if digit is not None else None,
     )
 
 
@@ -309,12 +315,14 @@ def trace_page(
                 for n in bar.findall("note")
                 if n.find("pitch") is not None
             }
+            sites = head_sites(bar, system.staff_space_px)
             for key, staff, box in _note_boxes(index, measure):
                 note = notes.pop(key, None)
                 if note is None or note.findtext("staff", "1") != staff:
                     msg = "Unexpected note ID or staff"
                     raise RenderRejected(msg)
-                traces.append(_head(paper, heads, box, key))
+                head = _head(paper, heads, box, key)
+                traces.append(replace(head, head_site=sites[key]))
                 finger = note.findall("notations/technical/fingering")
                 if not finger:
                     continue
@@ -335,13 +343,38 @@ def trace_page(
     return tuple(result)
 
 
+def _check_digit(
+    gray: np.ndarray,
+    ink: np.ndarray,
+    paint: np.ndarray,
+    digit: str,
+    probe: FingeringProbe,
+) -> None:
+    if np.setdiff1d(ink, paint).size:
+        msg = "Incomplete digit footprint"
+        raise RenderRejected(msg)
+    # Locate by the whole painted footprint, not just the black core.
+    # Never mask by the proposed glyph or replace actual image pixels.
+    y, x = np.divmod(paint, gray.shape[1])
+    patch = gray[y.min() : y.max() + 1, x.min() : x.max() + 1]
+    observed = probe.read(patch)
+    if observed is None:
+        msg = "Uncertain fingering shape"
+        raise RenderRejected(msg)
+    if observed != digit:
+        msg = "Fingering shape differs from the label"
+        raise RenderRejected(msg)
+
+
 def check_ink(
     traces: Sequence[InkTrace],
     image: Image.Image,
     box: PixelBox,
     field: Displacement,
+    *,
+    fingerings: FingeringProbe | None = None,
 ) -> None:
-    """Check local contrast at the projected native pixel centres."""
+    """Check contrast and optionally digit shape and column membership."""
     gray = np.asarray(on_white_paper(image).convert("L"))
     left, top, right, bottom = box
 
@@ -374,3 +407,12 @@ def check_ink(
         ):
             msg = "Insufficient local ink contrast"
             raise RenderRejected(msg)
+        if fingerings is not None and mark.digit is not None:
+            if mark.digit_pixels is None:
+                msg = "Missing digit footprint"
+                raise RenderRejected(msg)
+            paint = project(mark.digit_pixels, foreground=True)
+            _check_digit(gray, ink, paint, mark.digit, fingerings)
+
+    if fingerings is not None:
+        check_columns(traces, field)
