@@ -463,7 +463,10 @@ signature does not require a sharp on the next F. A printed natural on
 that F does need its own sign. The check compares the written staff
 position, chord membership, opening clef and key, and explicit accidentals.
 It checks duration cues including open heads, stems, flags, dot columns,
-rests and which consecutive stems each beam joins.
+rests and which consecutive stems each beam joins. For every note or
+chord with a printed stem, the source must [state its direction](docs/text-format.md#marks-and-words)
+with `up` or `down`. If the engraver supplies a stem direction that the
+source leaves unspecified, this option withholds the whole edition.
 
 The worker colors and suppresses those additional marks on copies of
 the same drawing. The check requires local contrast through the same
