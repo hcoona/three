@@ -64,6 +64,7 @@ internal sealed partial class Assessment
             var request = record.Field("order");
             var runtime = request.Field("runtime");
             var slots = request.Field("assignments");
+            var enrollment = runtime.Field("enrollmentHash");
             var workers = record.Field("workers").Items().ToArray();
             var closed = record.Field("closed");
             var failed = workers.Any(w => w.Field("failed").ValueKind == JsonValueKind.True);
@@ -73,6 +74,9 @@ internal sealed partial class Assessment
                 || !Guid.TryParseExact(request.Field("invocation").Text(), "N", out _)
                 || !record.Field("workers").Sealed(order.Deliveries.GetValueOrDefault(name))
                 || !WorkerSchedule(workers, shared)
+                || (enrollment.ValueKind == JsonValueKind.Undefined
+                    ? slots.Field("independent").Names().Any(n => !ModelEnrollment.Original(n))
+                    : !shared || !enrollment.IsDigest())
                 || runtime.Field("directory").Text() != (shared ? order.Checkout : Path.Join(order.Checkout, project))
                 || !Path.IsPathFullyQualified(runtime.Field("executable").Text())
                 || !Path.IsPathFullyQualified(runtime.Field("prefix").Text())

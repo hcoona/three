@@ -79,6 +79,35 @@ project-includes = [
     "repo/tests/**/*.py",
 ]
 
+# Reviewed, private TLC families allowed to overlap regular verification.
+[tool.eng]
+independent-tlc = [
+    "repo/tests/test_assessment_handoff.py::test_handoff_mutant",
+    "repo/tests/test_bootstrap.py::test_bootstrap_fault",
+    "repo/tests/test_dotnet_delivery.py::test_dotnet_delivery_fault",
+    "repo/tests/test_node_delivery.py::test_node_delivery_fault",
+    "repo/tests/test_reload.py::test_composition",
+    "repo/tests/test_selection.py::test_selection_fault",
+    "repo/tests/test_trace_evidence.py::test_trace_evidence_fault",
+    "repo/tests/test_worker_handoff.py::test_receipt_fault",
+    "scopes/PhiFailureDetector/tests/test_contract.py::test_illegal_snapshot",
+    "scopes/PhiFailureDetector/tests/test_contract.py::test_state_space",
+    "scopes/WebHdfs.Extensions.FileProviders/tests/test_contract.py::test_provider_semantics",
+    "scopes/eng/tests/test_assessment.py::test_assessment_fault",
+    "scopes/eng/tests/test_dotnet_execution.py::test_dotnet_fault",
+    "scopes/eng/tests/test_eng_cli.py::test_joint_counterexamples",
+    "scopes/eng/tests/test_eng_cli.py::test_scope_counterexamples",
+    "scopes/eng/tests/test_execution.py::test_execution_fault",
+    "scopes/eng/tests/test_impact.py::test_impact_fault",
+    "scopes/eng/tests/test_layout.py::test_layout_controls",
+    "scopes/eng/tests/test_node_execution.py::test_node_fault",
+    "scopes/eng/tests/test_scope_tree.py::test_tree_controls",
+    "scopes/eng/tests/test_trace.py::test_trace_fault",
+    "scopes/hexo-renderer-asciidoc/tests/test_models.py::test_semantics",
+    "scopes/nbgv-python/tests/test_specifications.py::test_counterexample",
+    "scopes/nbgv-python/tests/test_specifications.py::test_state_space",
+]
+
 [tool.pytest]
 pythonpath = ["."]
 tmp_path_retention_policy = "failed"

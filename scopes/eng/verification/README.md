@@ -514,6 +514,20 @@ also exercises the direct [job tool](CheckJobTool.tla) with shared and
 isolated dispatch in addition to plan, trace and the two original
 consumers (46,878 states). These bounds do not predict wall time.
 
+## Model enrollment
+
+[EnrollmentOracle](EnrollmentOracle.tla) checks 381 states over 13
+requests to [ModelEnrollment](../specs/ModelEnrollment.tla). The
+ordinary independent family remains in the batch. Additional work
+covers one approved and one unapproved family. Refuse a bad proposal
+before even the first launch. After admission check the same isolation
+and fair completion, including failure and a late change of partition.
+Compare the observed [CLI result](../tests/test_enrollment.py) with
+each terminal state. TrustNewFamily, AnyApproved, StaleEnrollment and
+ChangePartition must all violate NoEarlyLaunch. The model abstracts
+checkout validation, fixture identity and private execution. It does
+not predict costs or prove test code side effects absent.
+
 ## Node steps
 
 [NodeStep](../specs/NodeStep.tla) reuses the [handoff vocabulary](../../../repo/specs/WorkerHandoff.tla).

@@ -164,7 +164,11 @@ def after_return():
     (root / "fault").write_text("ok")
 
 
-def collect(root: Path, work: Path, tool: Path) -> tuple[dict, dict[str, str]]:
+def collect(
+    root: Path, work: Path, tool: Path, *, expected: dict[str, list[str]] | None = None
+) -> tuple[dict, dict[str, str]]:
+    if expected is None:
+        expected = ASSIGNED
     work.mkdir()
     env = {
         k: v
@@ -197,7 +201,7 @@ def collect(root: Path, work: Path, tool: Path) -> tuple[dict, dict[str, str]]:
     )
     inventory = json.loads(selection.read_bytes())
     assert sorted(inventory["cases"]) == sorted(
-        [[case, slot] for slot, cases in ASSIGNED.items() for case in cases]
+        [[case, slot] for slot, cases in expected.items() for case in cases]
     )
     assert not inventory["gaps"]
     return {
@@ -209,7 +213,7 @@ def collect(root: Path, work: Path, tool: Path) -> tuple[dict, dict[str, str]]:
         "tool": str(tool),
         "assemblyHash": hashlib.sha256(tool.read_bytes()).hexdigest(),
         "runtime": inventory["runtime"],
-        "assignments": {k: v.copy() for k, v in ASSIGNED.items()},
+        "assignments": {k: v.copy() for k, v in expected.items()},
     }, env
 
 

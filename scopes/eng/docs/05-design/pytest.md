@@ -35,3 +35,22 @@ No step in the adapter invokes the top-level verifier or builds a reader.
 This model does not authenticate a dishonest checkout, prove Python
 test behavior or select a safe arbitrary parallel workload. Exercise
 the real runner and the [delivery boundary](../06-acceptance/pytest.md#eng-010).
+
+## Admission refinement
+
+[ModelEnrollment](../../specs/ModelEnrollment.tla) refines the seal
+of the existing worker protocol. The [native classification](../../../../repo/docs/05-design/pytest.md#model-enrollment)
+and the checkout determine the proposed and approved families.
+Decoding the order, matching the native inventory and checking the
+root manifest stutter until `Gate`. `MaySeal` requires the same
+assignment, current enrollment and a subset, not merely an intersection.
+A missing grant for an additional family gives a terminal refusal
+without starting a worker. No configuration evaluation through the
+catalog is involved.
+
+After admission the original dispatch, isolation, closure and progress
+rules apply. The execution plugin must still match the actual cases
+before running them. A later change of fixture that transfers a case
+between slots leaves both sessions incomplete; no task can supply a
+different slot's result. The [assessor](assessment.md) checks delivered
+runtime identity and session seals, not a second discovery.

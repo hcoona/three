@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Eng;
 
 internal sealed record PytestRuntime(string Directory, string Executable, string Prefix, string Python,
-    string Pytest, string Plugin);
+    string Pytest, string Plugin, string? EnrollmentHash = null);
 internal sealed record PytestOrder(string Checkout, string Project, string Candidate, string Attempt,
     string Invocation, string Tool, string AssemblyHash, PytestRuntime Runtime, Dictionary<string, string[]> Assignments);
 internal sealed record PytestDiscovery(string Invocation, PytestRuntime Runtime, string[][] Cases, string[] Modules,
@@ -98,14 +98,8 @@ internal static class PytestExecution
             {
                 throw new InvalidDataException($"Empty or overlapping pytest assignment: {slot}.");
             }
-            // Discovery can opt out of overlap. It cannot grant a new
-            // cohort permission to race the first CLI consumer.
-            if (slot == "independent" && nodes.Any(n => !n.EndsWith(']')
-                || !n.StartsWith("repo/tests/test_ownership.py::test_tlc[", StringComparison.Ordinal)))
-            {
-                throw new InvalidDataException("Unexpected independent model worker assignment.");
-            }
         }
+        ModelEnrollment.Verify(order);
         if (inventory.Invocation != order.Invocation || inventory.Runtime != runtime
             || inventory.Finish != 0 || inventory.Returned != 0
             || inventory.Cases.Any(row => row is not [string node, string slot]

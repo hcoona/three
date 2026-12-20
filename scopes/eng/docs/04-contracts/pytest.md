@@ -66,6 +66,23 @@ report to import. These internal names evolve with the matching checkout:
   execution. The environment selects `CI_PYTEST_PYTHON` for shared
   tests or `UV_PROJECT_ENVIRONMENT` for the isolated locked uv run.
 
+## Enrollment
+
+For a shared project with [additional model approvals](../../../../repo/docs/05-design/pytest.md#model-enrollment),
+`runtime.enrollmentHash` identifies the exact root `pyproject.toml`
+bytes by lowercase SHA-256 when the list is nonempty. Carry that value from discovery through
+the order and the worker sessions. Do not use it in an isolated
+project. The original independent family remains available without
+additional permissions.
+
+[ENG-014](../03-requirements/pytest.md#eng-014) requires a matching
+manifest for additional independent work. Verify the root input and
+literal family membership before launch, as well as the existing
+discovery agreement. Only the parameter suffix is opaque. Refuse an
+invalid order without issuing a worker. A failure after launch cannot
+be retried as a different partition. Retain the session and actual
+exit observations of the other workers.
+
 ## Result
 
 Write one [result](command-results.md#process-boundary). Native logs go

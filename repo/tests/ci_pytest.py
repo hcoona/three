@@ -4,7 +4,10 @@ import glob
 import hashlib
 import json
 import os
+import re
+import stat
 import sys
+import tomllib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -24,15 +27,91 @@ def runtime() -> dict[str, str]:
     }
 
 
-def assignment(item: pytest.Item) -> str:
+FAMILY = re.compile(
+    r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)+tests/test_[A-Za-z0-9_]+\.py::test_[A-Za-z0-9_]+"
+)
+
+
+def enrollment() -> tuple[frozenset[str], str | None]:
+    """Native discovery proposes slots. The supervisor checks the grant separately."""
+    path = Path("pyproject.toml")
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return frozenset(), None
+    if not stat.S_ISREG(mode):
+        raise pytest.UsageError("Expected a regular shared pytest manifest.")
+    raw = path.read_bytes()
+    try:
+        table = tomllib.loads(raw.decode("utf-8")).get("tool", {}).get("eng", {})
+        names = table.get("independent-tlc", [])
+    except (ValueError, AttributeError) as error:
+        raise pytest.UsageError("Invalid shared pytest manifest.") from error
+    if (
+        not isinstance(names, list)
+        or not all(isinstance(v, str) and FAMILY.fullmatch(v) for v in names)
+        or len(names) != len(set(names))
+    ):
+        raise pytest.UsageError("Expected distinct independent TLC families.")
+    return frozenset(names), hashlib.sha256(raw).hexdigest() if names else None
+
+
+def private_parameters(item: pytest.Function) -> bool:
+    """Check the locked pytest definitions, not just parameter and fixture names."""
+    from _pytest import python, tmpdir
+
+    params = set(item.callspec.params)
+    fixtures = {"tmp_path", "tmp_path_factory", "request"}
+    if (
+        not params
+        or params & fixtures
+        or set(item.fixturenames) != params | fixtures
+        or set(item._fixtureinfo.argnames) != params | {"tmp_path"}
+    ):
+        return False
+
+    def active(name: str):
+        definitions = item._fixtureinfo.name2fixturedefs.get(name)
+        # Re-registering even the same implementation can change its
+        # lifetime and share a directory across otherwise isolated cases.
+        return definitions[0] if definitions and len(definitions) == 1 else None
+
+    for name, original, scope in (
+        ("tmp_path", tmpdir.tmp_path, "function"),
+        ("tmp_path_factory", tmpdir.tmp_path_factory, "session"),
+    ):
+        definition = active(name)
+        if (
+            definition is None
+            or definition.scope != scope
+            or definition.baseid
+            or definition.func is not getattr(original, "__wrapped__", None)
+        ):
+            return False
+    # An indirect fixture may have a callspec and accept only request.
+    return all(type(active(p)) is python.DirectParamFixtureDef for p in params)
+
+
+def assignment(item: pytest.Item, approved: frozenset[str]) -> str:
     if not item.get_closest_marker("tlc"):
         return "repository"
-    # A fixed, reviewed family: private tmp_path, no CLI consumer.
+    if not isinstance(item, pytest.Function) or "eng_assembly" in item.fixturenames:
+        return "models"
+    family, parameter, _ = item.nodeid.partition("[")
+    if not parameter or not item.nodeid.endswith("]"):
+        return "models"
     if (
-        isinstance(item, pytest.Function)
-        and item.nodeid.partition("[")[0] == "repo/tests/test_ownership.py::test_tlc"
+        family == "repo/tests/test_ownership.py::test_tlc"
         and item.originalname == "test_tlc"
-        and "eng_assembly" not in item.fixturenames
+    ):
+        return "independent"
+    if (
+        family in approved
+        and isinstance(item.parent, pytest.Module)
+        and item.path == Path.cwd() / family.partition("::")[0]
+        and item.originalname == family.partition("::")[2]
+        and hasattr(item, "callspec")
+        and private_parameters(item)
     ):
         return "independent"
     return "models"
@@ -107,6 +186,11 @@ class Session:
         self.report = report
         self.finish: int | None = None
         self.identity = runtime()
+        self.approved: frozenset[str] = frozenset()
+        if not ticket.endswith(":isolated"):
+            self.approved, digest = enrollment()
+            if digest:
+                self.identity["enrollmentHash"] = digest
 
 
 class Discovery(Session):
@@ -139,7 +223,12 @@ class Discovery(Session):
             "invocation": invocation,
             "runtime": self.identity,
             "cases": [
-                (item.nodeid, "isolated" if mode == "isolated" else assignment(item))
+                (
+                    item.nodeid,
+                    "isolated"
+                    if mode == "isolated"
+                    else assignment(item, self.approved),
+                )
                 for item in session.items
             ],
             "gaps": sorted(self.gaps),
@@ -169,7 +258,9 @@ class Execution(Session):
             return
         kept, others = [], []
         for item in items:
-            (kept if assignment(item) == self.slot else others).append(item)
+            (kept if assignment(item, self.approved) == self.slot else others).append(
+                item
+            )
         items[:] = kept
         config.hook.pytest_deselected(items=others)
 
@@ -177,7 +268,12 @@ class Execution(Session):
     def pytest_runtestloop(self, session: pytest.Session) -> None:
         self.cases = [item.nodeid for item in session.items]
         expected = json.loads(self.report.with_name("assigned.json").read_bytes())
-        if Counter(self.cases) != Counter(expected):
+        if Counter(self.cases) != Counter(expected) or (
+            self.slot in ("models", "independent")
+            and any(
+                assignment(item, self.approved) != self.slot for item in session.items
+            )
+        ):
             pytest.exit("Worker collection differs from selection.", returncode=4)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:

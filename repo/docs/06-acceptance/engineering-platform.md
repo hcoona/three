@@ -225,3 +225,18 @@ Lose a confirmed commit before dispatch. Drop a selected case and
 all its phase outcomes together. Require rejection despite agreement
 between the lists left behind. Keep existing routes, manual work,
 inputs, process evidence and the original standalone checks.
+
+## PLATFORM-010
+
+Refines [PLATFORM-010](../03-requirements/engineering-platform.md#platform-010) via [assignment](../../tests/ci_pytest.py): take the physical slot from the actual collected test and reviewed enrollment, never from the expected duration or a previous result.
+Predicate: for fixed native collection facts and [approval](../05-design/pytest.md#model-enrollment), only a matching independent model family with eligible fixtures can join the first wave. This is a per-item classification, invariant under collection order. The [execution model](../../../scopes/eng/docs/06-acceptance/pytest.md#eng-014) checks temporal behavior separately.
+
+Use [native collection](../../tests/test_model_assignment.py) to
+distinguish an exact family from its siblings, unmatched files, ordinary
+tests, indirect parameters, replacement temporary-path fixtures and a
+transitive CLI consumer. Compare the unfiltered selection with both
+physical partitions and the original phase identities. Fail an enrolled
+case and retain its failure and repeated configuration links while
+the ordered consumer runs. Keep the [handoff controls](#platform-005).
+Compare measured worker intervals, the full matrix and artifacts on
+the same resources before claiming a saving.

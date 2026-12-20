@@ -288,6 +288,17 @@ def test_model_inventory() -> None:
             "LiteralSlotOnly",
         )
     )
+    # ENG-014 checks admission before the existing worker protocol.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "EnrollmentOracle",
+            "TrustNewFamily",
+            "AnyApproved",
+            "StaleEnrollment",
+            "ChangePartition",
+        )
+    )
     # ENG-013 / PLATFORM-009 compare the decision and its actual use.
     selected.extend(
         ("eng", name)

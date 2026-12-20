@@ -120,11 +120,16 @@ internal static partial class ProjectInspector
         return value as TomlTable ?? throw new InvalidDataException($"Expected a table for '{key}'.");
     }
 
-    private static Inspection Python(RepoPath path, string text)
+    internal static TomlTable PythonManifest(string text)
     {
         // TomlTable alone can silently accept duplicate keys (Tomlyn #149).
         SyntaxParser.ParseStrict(text, validate: true);
-        var document = TomlSerializer.Deserialize<TomlTable>(text)!;
+        return TomlSerializer.Deserialize<TomlTable>(text)!;
+    }
+
+    private static Inspection Python(RepoPath path, string text)
+    {
+        var document = PythonManifest(text);
         var top = document.Keys;
         var tool = Table(document, "tool");
         var groups = Table(document, "dependency-groups");

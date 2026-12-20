@@ -88,6 +88,13 @@ is not an OS boundary. Never count a skipped case as covered.
 
 ## Component models
 
+To overlap a reviewed parameterized TLC family with regular tests,
+follow [model enrollment](../docs/05-design/pytest.md#model-enrollment).
+Check the original inputs and assertions and keep all configurations.
+Do not enroll a test that builds or uses a shared tool, writes shared
+files or depends on another test's state. Compare the logical results
+and physical tickets, not just the shorter serial worker time.
+
 Keep a component's cases in its own pytest suite and mark model runs
 `@pytest.mark.tlc`. Call [run_tlc](tlc.py) with the owner's root, a fresh
 `tmp_path`, module name and configuration name without extensions. Place

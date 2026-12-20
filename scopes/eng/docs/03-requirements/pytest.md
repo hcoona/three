@@ -18,3 +18,15 @@ may discard an independent result. Never run another command to fill a
 missing result. This concerns execution integrity, not authorization to
 narrow the plan or the whole CI verdict. See [worker contract](../04-contracts/pytest.md)
 and [acceptance](../06-acceptance/pytest.md#eng-010).
+
+## ENG-014
+
+The caller of [ENG-010](#eng-010) may propose additional independent
+models under the [repository agreement](../../../../repo/docs/03-requirements/engineering-platform.md#platform-010).
+Before any worker starts, require current checkout authorization for
+**every** additional independent family, even if the order and discovery
+agree. A changed manifest, an unapproved sibling or a mixture of
+approved and unapproved work cannot qualify. Preserve the existing
+[batch boundary](../04-contracts/pytest.md#enrollment) on admission,
+including the barrier after a failed neighbor. Later collection drift
+must prevent a pass. See [acceptance](../06-acceptance/pytest.md#eng-014).

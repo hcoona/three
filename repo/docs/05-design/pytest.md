@@ -2,8 +2,8 @@
 
 [PLATFORM-005](../03-requirements/engineering-platform.md#platform-005)
 refines [native expansion](planning.md#where-finer-selection-becomes-known).
-The job owns the environment roster, attempt, prior selection and final
-judgment. [eng](../../../scopes/eng/docs/04-contracts/pytest.md) owns
+The driver owns the environment roster, attempt and prior selection.
+[Assessment](assessment.md) decides the automated result. [eng](../../../scopes/eng/docs/04-contracts/pytest.md) owns
 the supervised execution and session integrity. Pytest supplies native
 collection, lifecycle events and test observations through its plugin.
 
@@ -21,6 +21,48 @@ additional lane may run only explicitly isolated model checks without a
 CLI fixture. Its JVMs already have private temporary and state directories.
 Do not split an isolated project. This is bounded overlap, not a cache
 or a permission to skip tests.
+
+## Model enrollment
+
+[PLATFORM-010](../03-requirements/engineering-platform.md#platform-010)
+uses the existing independent worker. The original parameterized
+`repo/tests/test_ownership.py::test_tlc` family still requires no
+`eng_assembly` fixture. For additional families use the root
+[shared manifest](../../../pyproject.toml), not a component manifest
+or a second catalog. Under `[tool.eng]`, `independent-tlc` is a list
+of distinct literal `path/to/tests/test_module.py::test_function`
+names. Use ASCII letters, digits and underscores, with dots and
+hyphens also allowed within directory names. Use a module directly
+under `tests/` with at least one enclosing directory. No parameter
+labels, patterns, arguments or programs. Absence
+grants no extra overlap. A malformed list or linked input cannot
+authorize a batch.
+
+Use the [native plugin](../../tests/ci_pytest.py) at discovery and
+again in each worker. An additional family needs the TLC marker, the
+exact module-level function and direct parameters. Require the actual
+pytest temporary path and factory, not just those fixture names. Reject
+extra fixture dependencies for this lane, including indirect CLI use.
+On the locked pytest, check the active fixture definitions against
+`DirectParamFixtureDef` and the original tmpdir functions and scopes.
+A second registration can share a directory across cases even
+when it wraps the same function. Recheck
+these internal interfaces on pytest upgrades. Ineligible models stay
+ordered. Isolated projects ignore the shared enrollment.
+
+The [supervisor](../../../scopes/eng/docs/04-contracts/pytest.md#enrollment)
+checks the request independently before launch. A new approval never
+allows overlap between the two CLI consumers. Keep the original model
+IDs for selection, including any parameters. In the evidence compare
+`order.runtime.enrollmentHash`, the actual worker runtime, assignments,
+session and the configuration journal from that physical slot. No
+registration substitutes for actual execution.
+
+Review the test body, helpers, fixtures and every parameter of each
+enrolled family on changes. Only use private, independent checks.
+Dynamic fixture access, shared output and dependence on prior cases
+cannot be ruled out by names or a digest. Use [independent review](../02-architecture/adr/0012-review-verification-changes-independently.md),
+not a claim that the adapter proves isolation of arbitrary test code.
 
 ## Closure
 
