@@ -30,6 +30,7 @@ When resuming OMR, start with the
 [current recognition priority](recognition-design.md#improve-recognition-before-optimizing-review).
 For data selection, synthetic examples, training, scoring or a disputed
 reading, first apply [the image and reference decision](recognition-design.md#choose-the-reference-for-the-image).
+For synthetic annotation choices, [vary marks within an edition](recognition-design.md#vary-marks-within-an-edition).
 Before planning a recognition comparison or expanding a diagnostic, use the
 [experiment decision questions](recognition-design.md#how-to-choose-the-next-experiment).
 Check the [W9 requirements](requirements.md#omr-req-034-w9-recognition-and-model-evaluation),

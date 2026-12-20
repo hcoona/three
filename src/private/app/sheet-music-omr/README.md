@@ -474,6 +474,33 @@ nine drawings. Verify the printed word and its
 does not check expression ink. Keep the failures. These are related
 controls, not nine works, an ordinary density sample or a training grant.
 
+#### Vary fingering coverage
+
+For [mixed markings](docs/recognition-design.md#vary-marks-within-an-edition),
+use the opt-in [fingering variants](src/sheet_music_omr/synthetic/injector.py).
+This does not change the bulk sampler or its seeded output.
+
+```python
+variants = inject_fingering_variants(
+    score, seed=seed, pattern="runs", staff=1, other_categories={"N3"},
+)
+```
+
+Here only staff 1 gets new digits. Omit `staff` for both. Compare short
+`runs` with `scattered` attacks at the same budget, or use `landings` for
+single notes after written leaps of at least a fourth within a bar and
+voice. `target` counts fingered heads across the piece, including native
+ones. The generator may undershoot it. For example, a marked chord stays
+untouched; a new stack can cover just the highest heads above staff 1 or
+the lowest below staff 2. Check what the renderer actually printed.
+
+Start with `primary`. When a single note receives a new digit, `omitted`
+leaves it off and `replaced` changes its value. With two adjacent eligible
+singles the generator reserves a blank: `moved` puts the same digit there
+instead. Unavailable controls are `None`. Each result is a whole edition
+with its own log. With the same seed, score and other categories, changing
+the pattern or control leaves those other edits alone.
+
 ## User and primary journey
 
 The user is the repository owner, who turns photographed pages of piano scores

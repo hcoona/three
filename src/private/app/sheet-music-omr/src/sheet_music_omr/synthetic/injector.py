@@ -65,6 +65,7 @@ from sheet_music_omr.parser import parse_document
 from sheet_music_omr.relations import analyze_relations, new_order
 from sheet_music_omr.review import review_markers
 from sheet_music_omr.semantics import analyze, validate_document
+from sheet_music_omr.synthetic.fingering_patterns import select_fingerings
 from sheet_music_omr.timeline import build_timeline
 from sheet_music_omr.writer import write_document, write_event
 
@@ -76,6 +77,7 @@ if TYPE_CHECKING:
 
     from sheet_music_omr.model import Direction, Event, NoteFlag, TupletItem
     from sheet_music_omr.semantics import Analysis
+    from sheet_music_omr.synthetic.fingering_patterns import Addition, Pattern
     from sheet_music_omr.timeline import LeafEvent, Placed
 
 type _Site = tuple[int, int, int]
@@ -421,6 +423,7 @@ class _FingeringPolicy:
     outer_voice: bool
     prefer_staff_order: bool
     separate_staves: bool
+    always_outside: bool = False
 
 
 class _Planner:
@@ -457,7 +460,9 @@ class _Planner:
         options = list(candidates)
         return self.rng.sample(options, min(limit, len(options)))
 
-    def plan(self, enabled: Collection[str]) -> None:
+    def plan(self, enabled: Collection[str]) -> int:
+        """Plan the requested categories and return the sampled N6 target."""
+        finger_target = 0
         strategies = {
             "N6": self.add_fingering,
             "N1": self.add_dynamics,
@@ -472,15 +477,16 @@ class _Planner:
         }
         for category, strategy in strategies.items():
             rate = _rate(self.rng, category)
-            gap = (
-                round(rate * len(self.base.timeline.frames))
-                - self.native[category]
-            )
+            target = round(rate * len(self.base.timeline.frames))
+            if category == "N6":
+                finger_target = target
+            gap = target - self.native[category]
             if category in enabled and gap > 0:
                 strategy(gap)
 
         if self.fingers.prefer_staff_order and "N6" in enabled:
             self._order_chord_digits()
+        return finger_target
 
     def _order_chord_digits(self) -> None:
         # L4 can add arpeggios after N6. Preserve the initial draw on those
@@ -1033,7 +1039,12 @@ def _with_engraving_hints(
         strict=True,
     )
     outside = _outer_sides(planner.notes) if planner.fingers.outer_voice else {}
-    if planner.fingers.separate_staves:
+    if planner.fingers.always_outside:
+        outside = {
+            p.ident: "above" if p.staff == _TREBLE else "below"
+            for p in planner.notes
+        }
+    elif planner.fingers.separate_staves:
         outside.update(_staff_sides(planner.notes))
     changed = False
     for source, output in pairs:
@@ -1094,6 +1105,108 @@ def _place_slurs(
             xml.set("placement", rng.choice(("above", "below")))
             changed = True
     return changed
+
+
+@dataclass(frozen=True, slots=True)
+class FingeringVariants:
+    """Whole editions sharing a sampled absolute N6 target and other edits."""
+
+    target: int
+    primary: InjectionResult
+    omitted: InjectionResult | None
+    replaced: InjectionResult | None
+    moved: InjectionResult | None
+
+
+def _add_digits(edits: _Edits, item: Addition) -> None:
+    note = item.note
+    pitches = list(_note(note).pitches)
+    for offset, digit in enumerate(item.digits):
+        index = -1 - offset if note.staff == _TREBLE else offset
+        pitches[index] = replace(pitches[index], fingering=(digit,))
+    edits.pitches[note.ident] = tuple(pitches)
+    edits.record("N6", note, len(item.digits))
+
+
+def inject_fingering_variants(
+    score: AssembledScore,
+    *,
+    seed: str,
+    pattern: Pattern,
+    staff: int | None = None,
+    other_categories: Collection[str] = (),
+) -> FingeringVariants:
+    """Vary local coverage without resampling the rest of the score.
+
+    Draw the usual piece target. Fill at most the positive shortfall, on
+    either or both staves. Use short runs, scattered attacks or only singles
+    landing after a written leap of at least a fourth within one voice line.
+    Stack from the top on staff 1, from the bottom on staff 2. Verify the
+    actual printed membership separately.
+
+    If a single note receives a new digit, also omit or replace that digit
+    against the same background. Reserve a neighboring blank for moving it
+    when two eligible singles are contiguous. Return None for unavailable
+    controls. All editions retain native markings.
+    """
+    base = _checked_input(score)
+    enabled = frozenset(other_categories)
+    if enabled.difference(_RATES):
+        msg = "Expected only known non-fingering categories"
+        raise ValueError(msg)
+    planner = _Planner(
+        base,
+        seed=seed,
+        fingers=_FingeringPolicy(
+            distinct=True,
+            single_voice=True,
+            outer_voice=False,
+            prefer_staff_order=False,
+            separate_staves=False,
+            always_outside=True,
+        ),
+    )
+    target = planner.plan(enabled)
+    common = planner.edits
+    # Do not compete with an injected arpeggio or change an ottava rewrite.
+    blocked = {
+        site
+        for site, flags in common.flags.items()
+        if any(isinstance(f, Arpeggiate) for f in flags)
+    }
+    selection = select_fingerings(
+        planner.events,
+        blocked=blocked.union(common.pitches),
+        seed=seed,
+        limit=target - planner.native["N6"],
+        pattern=pattern,
+        staff=staff,
+    )
+    for item in selection.background:
+        _add_digits(common, item)
+
+    def edition(change: Addition | None) -> InjectionResult:
+        # Only pitches and counts are written after the common plan.
+        planner.edits = replace(
+            common,
+            pitches=common.pitches.copy(),
+            counts=defaultdict(
+                Counter, {m: c.copy() for m, c in common.counts.items()}
+            ),
+        )
+        if change is not None:
+            _add_digits(planner.edits, change)
+        return _finish_injection(score, planner)
+
+    return FingeringVariants(
+        target=target,
+        primary=edition(selection.focus),
+        omitted=edition(None) if selection.focus else None,
+        replaced=edition(selection.replacement)
+        if selection.replacement
+        else None,
+        moved=edition(selection.moved) if selection.moved else None,
+    )
 
 
 @dataclass(frozen=True, slots=True)
