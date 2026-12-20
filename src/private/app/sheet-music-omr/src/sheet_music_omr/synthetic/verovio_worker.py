@@ -313,6 +313,41 @@ def controls(
     return tagged, suppressed.replace(_BEAT_TAG, 'opacity="0"'), targets
 
 
+_NOTE_MARK = re.compile(
+    r'(<g id="[^"]+" class="(accid|keyAccid|clef|rest|mRest|dots|flag|stem)")>'
+)
+_BEAM_STRIPS = re.compile(
+    r'(<g id="[^"]+" class="beam">)((?:\s*<polygon [^<>]*/>)+)'
+)
+
+
+def note_drawings(svg: str) -> tuple[str, str]:
+    """Retain heads and staff lines while isolating other printed cues.
+
+    Operate on Verovio's unboxed output without rewriting text, transforms
+    or definitions. Only the beam polygons, not the enclosing group with
+    its notes, may disappear in the suppressed copy.
+    """
+    green = 'fill="#00ff00" color="#00ff00"'
+    red = 'fill="#ff0000" color="#ff0000"'
+
+    def paint(m: re.Match[str]) -> str:
+        color = green if m[2] == "stem" else red
+        return f"{m[1]} {color}>"
+
+    def strips(text: str, attributes: str) -> str:
+        return _BEAM_STRIPS.sub(
+            lambda m: (
+                m[1] + m[2].replace("<polygon ", f"<polygon {attributes} ")
+            ),
+            text,
+        )
+
+    tagged = strips(_NOTE_MARK.sub(paint, svg), green)
+    hidden = _NOTE_MARK.sub(r'\1 opacity="0">', svg)
+    return tagged, strips(hidden, 'opacity="0"')
+
+
 def _rasterizer(fonts: str) -> Callable[[str], bytes]:
     resvg = import_module("resvg")
     options = resvg.usvg.Options.default()
@@ -359,7 +394,12 @@ def _layouts(opts: str, path: Path) -> Callable[..., Any]:
 
 def main() -> None:
     """Write geometry, MEI and numbered pages in the caller's scratch area."""
-    opts, path, limit, vrv_version, svg_version, budget, fonts = sys.argv[1:]
+    opts, path, limit, vrv_version, svg_version, budget, fonts, *extra = (
+        sys.argv[1:]
+    )
+    if extra and (not fonts or extra != ["--note-controls"]):
+        msg = "Unexpected Verovio control mode"
+        raise ValueError(msg)
     if version("verovio") != vrv_version or version("resvg") != svg_version:
         msg = "Unexpected renderer version"
         raise RuntimeError(msg)
@@ -387,16 +427,17 @@ def main() -> None:
     if clean.getPageCount() != count:
         msg = "Native page counts differ"
         raise ValueError(msg)
-    _paint(clean, count, draw, write, controlled=bool(fonts))
+    _paint(clean, count, draw, write, controlled=bool(fonts), notes=bool(extra))
 
 
-def _paint(
+def _paint(  # noqa: PLR0913 - two opt-in layers share the same layout
     tool: Any,  # noqa: ANN401
     count: int,
     draw: Callable[[str], bytes],
     write: Callable[[str, bytes], None],
     *,
     controlled: bool,
+    notes: bool = False,
 ) -> None:
     links: dict[str, tuple[str, str, str]] = {}
     tempos: dict[str, tuple[str, ET.Element]] = {}
@@ -421,6 +462,10 @@ def _paint(
             write(f"cut-{page}.png", draw(suppressed))
             payload = {"fingers": targets, "beat": beat}
             write(f"marks-{page}.json", json.dumps(payload).encode())
+            if notes:
+                colored, hidden = note_drawings(svg)
+                write(f"notes-{page}.png", draw(colored))
+                write(f"hidden-{page}.png", draw(hidden))
         write(f"score-{page}.png", draw(svg))
 
 

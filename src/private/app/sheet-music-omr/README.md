@@ -457,6 +457,21 @@ A digit above a vertical triad cannot label just its lowest note. This
 conservative check can also reject legible marks, including staggered or
 side-by-side placements. It does not search for untagged digits.
 
+Set `verify_notes=True` for a separate [written note check](src/sheet_music_omr/synthetic/note_checks.py).
+You can use both options together. For example, an F sharp in the key
+signature does not require a sharp on the next F. A printed natural on
+that F does need its own sign. The check compares the written staff
+position, chord membership, opening clef and key, and explicit accidentals.
+It checks duration cues including open heads, stems, flags, dot columns,
+rests and which consecutive stems each beam joins.
+
+The worker colors and suppresses those additional marks on copies of
+the same drawing. The check requires local contrast through the same
+views, including the processor images you supply. A failed check holds
+the entire edition. This conservative subset requires fixed ordinary
+clefs and does not handle in-system key changes. It does not establish
+sounding pitch, complete voice and tuplet interpretation, ties or text.
+
 These are candidates, not an ingestion manifest. Ink contrast does not prove
 unique attachment or legibility of every symbol. Keep rights, work groups,
 input hashes, failures and remaining visibility checks with the batch. The

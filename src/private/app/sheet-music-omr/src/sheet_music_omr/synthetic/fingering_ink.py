@@ -217,7 +217,7 @@ def _locations(
     digits: dict[str, tuple[float, float]] = {}
     seen = {}
     for mark in traces:
-        if mark.tempo_part is not None:
+        if mark.tempo_part is not None or mark.notation_kind is not None:
             if mark.digit is not None or mark.head_site is not None:
                 msg = "Conflicting metronome and fingering evidence"
                 raise RenderRejected(msg)
