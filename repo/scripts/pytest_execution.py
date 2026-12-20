@@ -223,6 +223,8 @@ def receive(verdict: Verdict, work: Path, record: dict, answer: bytes) -> None:
     ):
         raise ValueError("Inconsistent pytest execution status.")
     record["admitted"] = True
+    label = "pytest execution" if project == "." else "pytest execution " + project
+    verdict.ledger.admit(label, workers)
 
 
 def observations(

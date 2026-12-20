@@ -16,12 +16,14 @@ attempt), fresh compact UUID, absolute CLI path and assembly hash,
 history completeness and independently confirmed commits. Keep the
 order separate from the projected observations. Bindings include:
 
-- `selections` and `outcomes`: per-suite seals at selection and
+- `selections`, `outcomes` and `subtests`: per-suite seals at selection and
   observation time; `codes`: the distinct observed exits per process,
   first observation first.
 - `deliveries`: per-command seals of admitted .NET and Node records
   including the issued order, actual exit, receipt and any verified
-  command and output references. `nodeRuntimes` binds the runtime
+  command and output references. For each admitted pytest batch,
+  seal the `workers` array with all session and timing evidence.
+  `nodeRuntimes` binds the runtime
   by version before install. `nodeListings` binds each test label to
   the SHA-256 of its dynamic Vitest list before dispatch.
 - `sections`: seals of admitted plan, trace and declaration fields,

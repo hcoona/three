@@ -158,6 +158,9 @@ class Verdict:
 
         if children:
             self.subtests[name] = dict(children)
+            self.ledger.subtests.setdefault(
+                name, assessment.digest(assessment.encode(self.subtests[name]))
+            )
         for item, counts in children.items():
             if item not in parents:
                 self.gaps.add(f"{name} {item}")

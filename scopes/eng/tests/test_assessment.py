@@ -20,7 +20,7 @@ NODE = "node 24 Store test"
 
 def coherent(job):
     """New observations sealed before submission, not corruption in transit."""
-    for name in ("selections", "outcomes"):
+    for name in ("selections", "outcomes", "subtests"):
         setattr(
             job.ledger,
             name,
@@ -34,6 +34,9 @@ def coherent(job):
         k: assessment.digest(assessment.encode(v))
         for k, v in (job.dotnet_executions | job.node_executions).items()
     }
+    for project, batch in job.pytest_executions.items():
+        name = "pytest execution" if project == "." else "pytest execution " + project
+        job.ledger.admit(name, batch["workers"])
 
 
 @pytest.mark.tlc
@@ -140,9 +143,7 @@ def test_assessment_fault(fault: str, tmp_path: Path):
     ],
 )
 def test_post_seal_loss(tmp_path: Path, eng_assembly: Path, fault: str):
-    job = sample(eng_assembly)
-    if fault == "subtest":
-        job.subtests[SUITE] = {ITEM: Counter(passed=2)}
+    job = sample(eng_assembly, children=fault == "subtest")
     seal(job)
     if fault == "message":
         del job.exits["message " + job.expansion.commits.pop()]
@@ -192,6 +193,9 @@ def test_children_and_exit_conflicts(state: str, tmp_path: Path, eng_assembly: P
         del job.outcomes[SUITE][ITEM]
     if state == "skipped":
         job.subtests[SUITE][ITEM]["skipped"] = 1
+    job.ledger.subtests[SUITE] = assessment.digest(
+        assessment.encode(job.subtests[SUITE])
+    )
     if state == "extra":
         job.exit("unknown", 0)
         job.exit("unknown", 9)
@@ -334,3 +338,24 @@ def test_admission_before_checkpoint(fault: str, eng_assembly: Path, tmp_path: P
     result = assess(job, eng_assembly, tmp_path)
     assert not result["passed"] and result["gaps"] and not result["failures"]
     assert not result["checks"]["integrity"]["gaps"]
+
+
+@pytest.mark.parametrize("fault", ["ok", "runtime", "timing", "overlap", "subtest"])
+def test_worker_facts_before_checkpoint(fault: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly, children=True)
+    workers = job.pytest_executions["."]["workers"]
+    assert job.subtests[SUITE][ITEM] == {"passed": 2}
+    if fault == "runtime":
+        del workers[0]["session"]["runtime"]["executable"]
+    if fault == "timing":
+        del workers[0]["endedMs"]
+    if fault == "overlap":
+        workers[1]["startedMs"] = workers[0]["startedMs"]
+    if fault == "subtest":
+        job.subtests[SUITE][ITEM]["passed"] -= 1
+    result = assess(job, eng_assembly, tmp_path)
+    assert result["passed"] == (fault == "ok") and not result["failures"]
+    assert bool(result["gaps"]) == (fault != "ok")
+    if fault in ("runtime", "timing", "overlap"):
+        coherent(job)
+        assert "pytest execution" in assess(job, eng_assembly, tmp_path)["gaps"]

@@ -38,6 +38,15 @@ internal sealed partial class Assessment
         }
     }
 
+    private static bool WorkerSchedule(JsonElement[] workers, bool shared)
+    {
+        var models = workers.FirstOrDefault(w => w.Field("slot").Text() == "models");
+        var barrier = models.Field("startedMs").Number();
+        return workers.All(w => w.Field("startedMs").Number() is int start && start >= 0
+            && w.Field("endedMs").Number() is int end && end >= start
+            && (!shared || w.Field("slot").Text() == "models" || end <= barrier));
+    }
+
     private void PythonBatches()
     {
         var batches = evidence.Field("pytestExecutions");
@@ -53,6 +62,7 @@ internal sealed partial class Assessment
             var name = "pytest execution" + suffix;
             var record = batches.Field(project);
             var request = record.Field("order");
+            var runtime = request.Field("runtime");
             var slots = request.Field("assignments");
             var workers = record.Field("workers").Items().ToArray();
             var closed = record.Field("closed");
@@ -61,7 +71,14 @@ internal sealed partial class Assessment
             if (!Current(request) || !SameTool(request) || !SamePayload("eng build " + name)
                 || request.Field("checkout").Text() != order.Checkout || request.Field("project").Text() != project
                 || !Guid.TryParseExact(request.Field("invocation").Text(), "N", out _)
-                || request.Field("runtime").Field("python").Text() is not { Length: > 0 } python
+                || !record.Field("workers").Sealed(order.Deliveries.GetValueOrDefault(name))
+                || !WorkerSchedule(workers, shared)
+                || runtime.Field("directory").Text() != (shared ? order.Checkout : Path.Join(order.Checkout, project))
+                || !Path.IsPathFullyQualified(runtime.Field("executable").Text())
+                || !Path.IsPathFullyQualified(runtime.Field("prefix").Text())
+                || !Path.IsPathFullyQualified(runtime.Field("plugin").Text())
+                || string.IsNullOrWhiteSpace(runtime.Field("pytest").Text())
+                || runtime.Field("python").Text() is not { Length: > 0 } python
                 || python != evidence.Field("tools").Field("pytest selection" + suffix).Text()
                 || record.Field("admitted").ValueKind != JsonValueKind.True
                 || record.Field("exit").Number() != (failed ? 1 : 0)
@@ -89,7 +106,9 @@ internal sealed partial class Assessment
                     || worker.Field("ticket").Text() != ticket || session.Field("ticket").Text() != ticket
                     || worker.Field("drained").ValueKind != JsonValueKind.True
                     || worker.Field("gaps").ValueKind != JsonValueKind.Array || worker.Field("gaps").GetArrayLength() != 0
-                    || !JsonElement.DeepEquals(request.Field("runtime"), session.Field("runtime"))
+                    || worker.Field("failed").ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+                    || (code != 0 && worker.Field("failed").ValueKind != JsonValueKind.True)
+                    || !SameFields(request, session, ["runtime"])
                     || session.Field("finish").Number() != code || session.Field("returned").Number() != code
                     || !slots.Field(slot).NonemptyNames() || !slots.Field(slot).SameSet(session.Field("cases"))
                     || !worker.Field("phaseHash").IsDigest() || !worker.Field("configurationHash").IsDigest()

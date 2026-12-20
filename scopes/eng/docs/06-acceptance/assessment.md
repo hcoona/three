@@ -11,5 +11,9 @@ not only invalid hashes. Vary duplicates, conflicts, child findings,
 unknown history, extra items, a stale receipt, missing work and manual
 obligations. Repeat with a changed projection after selection. Removing
 a case together with its result or a confirmed message together with
-its exit cannot pass. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
+its exit cannot pass. Between admission and stage closure, substitute
+a sibling .NET command, lose the Node runtime or discovery identity,
+remove a worker timing or interpreter path, or change a projected
+child count. Check the actual acquisition seals and fresh contradictory
+records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

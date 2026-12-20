@@ -21,7 +21,12 @@ DIGEST = "d" * 64
 
 
 def sample(
-    entry: Path, *, failure=False, root: Path = ROOT, request: dict = REQUEST
+    entry: Path,
+    *,
+    failure=False,
+    children=False,
+    root: Path = ROOT,
+    request: dict = REQUEST,
 ) -> ci.Verdict:
     """Two inner builds, a helper, an isolated suite, two Node versions and a review."""
     payload = ci.eng_payload(ci.build_info(entry))
@@ -106,7 +111,14 @@ def sample(
     def suite(label, items):
         job.select(label, items)
         job.exit(label, 0)
-        job.coverage(label, items, [(item, "passed") for item in items])
+        if children and label == "repository":
+            rows = [
+                json.dumps([*item.rsplit(" ", 1), "passed", False]) for item in items
+            ]
+            rows.extend([json.dumps([OTHER, "call", "passed", True])] * 2)
+            job.pytest_coverage(label, items, rows)
+        else:
+            job.coverage(label, items, [(item, "passed") for item in items])
 
     for project, assignments in [
         (".", {"repository": [CASE, OTHER], "models": [MODEL]}),
@@ -118,7 +130,15 @@ def sample(
         job.exit("pytest selection" + suffix, 0)
         job.inputs["eng build " + label] = payload.copy()
         job.tools["pytest selection" + suffix] = "3.15"
-        runtime = {"python": "3.15"}
+        prefix = root / project / ".venv"
+        runtime = {
+            "directory": str(root / project),
+            "python": "3.15",
+            "pytest": "9.2",
+            "prefix": str(prefix),
+            "executable": str(prefix / "bin/python"),
+            "plugin": str(root / "repo/tests/ci_pytest.py"),
+        }
         token = uuid.uuid4().hex
         order = dict(
             **subject,
@@ -156,6 +176,8 @@ def sample(
                     **seal,
                     slot=slot,
                     ticket=session["ticket"],
+                    startedMs=2 * len(workers),
+                    endedMs=2 * len(workers) + 1,
                     failed=False,
                     exit=0,
                     gaps=[],
@@ -163,6 +185,7 @@ def sample(
                     session=session,
                 )
             )
+        job.ledger.admit(label, workers)
         job.pytest_executions[project] = dict(
             order=order,
             admitted=True,

@@ -17,7 +17,8 @@ internal sealed record AssessmentOrder(AssessmentRequest Request, string Checkou
     string Invocation, bool FullHistory, string[] Commits, Dictionary<string, string> Sections,
     Dictionary<string, string> Expansion, Dictionary<string, string> Tools, Dictionary<string, string> Inputs,
     Dictionary<string, string> Selections, Dictionary<string, string> Outcomes, Dictionary<string, int[]> Codes,
-    Dictionary<string, string> Deliveries, Dictionary<string, string> NodeRuntimes, Dictionary<string, string> NodeListings);
+    Dictionary<string, string> Deliveries, Dictionary<string, string> Subtests,
+    Dictionary<string, string> NodeRuntimes, Dictionary<string, string> NodeListings);
 
 // Missing observations are data, not exceptions that should cancel unrelated checks.
 internal static class EvidenceJson

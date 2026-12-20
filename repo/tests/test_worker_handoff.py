@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci, pytest_execution
+from repo.scripts import assessment, ci, pytest_execution
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT
 from scopes.eng.tests.test_execution import (
@@ -91,6 +91,11 @@ def test_receipt_oracle(git_worktree: Path, tmp_path: Path, eng_assembly: Path) 
         with job.checking("pytest execution"):
             pytest_execution.receive(job, work, record, json.dumps(answer).encode())
         assert record["admitted"] == bool(admitted), line
+        assert job.ledger.deliveries == (
+            {"pytest execution": assessment.digest(assessment.encode(workers))}
+            if admitted
+            else {}
+        )
         assert bool(job.gaps) != bool(admitted), line
         assert job.failures == ({"files"} if failed else set()), line
         assert job.finish() == int(bool(failed) or not admitted)

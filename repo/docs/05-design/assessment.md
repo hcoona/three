@@ -16,7 +16,9 @@ declarations before tests. Each suite binds its selection before
 dispatch; record projected outcomes when observed and process codes
 independently. Seal each Node clone and its tools when selected,
 each Vitest list when read, and each Node and .NET receipt upon
-admission. At stage closure protect the entire normalized projection.
+admission. Bind the pytest workers when their sessions close, and
+child counts at projection, before the next environment runs. At
+stage closure protect the entire normalized projection.
 A stage snapshot alone would not catch a changed command or a shared
 runtime object modified between receipt validation and closure.
 

@@ -47,6 +47,7 @@ class Ledger:
     inputs: dict[str, str] = field(default_factory=dict)
     selections: dict[str, str] = field(default_factory=dict)
     outcomes: dict[str, str] = field(default_factory=dict)
+    subtests: dict[str, str] = field(default_factory=dict)
     deliveries: dict[str, str] = field(default_factory=dict)
     node_runtimes: dict[str, str] = field(default_factory=dict)
     node_listings: dict[str, str] = field(default_factory=dict)
@@ -63,8 +64,8 @@ class Ledger:
         if code not in values:
             values.append(code)
 
-    def admit(self, name: str, record: dict) -> None:
-        """Keep the first verified native receipt, including its order and command."""
+    def admit(self, name: str, record: object) -> None:
+        """Bind each verified native command record or pytest worker list at admission."""
         self.deliveries.setdefault(name, digest(encode(record)))
 
     def checkpoint(self, job: Verdict, stage: str) -> None:
@@ -112,6 +113,7 @@ class Ledger:
             "tools": self.tools,
             "selections": self.selections,
             "outcomes": self.outcomes,
+            "subtests": self.subtests,
             "deliveries": self.deliveries,
             "nodeRuntimes": self.node_runtimes,
             "nodeListings": self.node_listings,

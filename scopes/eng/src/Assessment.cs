@@ -125,6 +125,7 @@ internal sealed partial class Assessment(AssessmentOrder order, JsonElement evid
         }
         Table("selected", order.Selections);
         Table("outcomes", order.Outcomes);
+        Table("subtests", order.Subtests);
         Table("tools", order.Tools);
         Table("inputs", order.Inputs);
         Table("expansion", order.Expansion);
