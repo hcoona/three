@@ -67,7 +67,9 @@ use a nonempty fixed-form `reason` only for a corrective response.
 | [Antigravity CLI](https://antigravity.google/docs/hooks/) | `SessionStart`, `Stop`: `hookEventName`, `cwd`, top-level `conversationId=rootConversationId`; fully idle, `NO_TOOL_CALL`, `executionNum=0`, `continuationActive=false` | `continue` |
 
 Do not continue an inactive, cancelled, subagent, repeated or ambiguous
-event. Reject mixed lifecycle indicators before session access.
+event. Reject mixed lifecycle indicators before session access. In particular,
+Antigravity starts do not carry the other clients' `source` field;
+never treat a mixed resume as a fresh baseline.
 Give failure and gap counts only for a matching observed decision. A neutral output, activation failure, unsupported host, timeout,
 interruption, unreadable event or unavailable launcher supplies **no**
 verification. The host controls actual invocation and delivery. Review

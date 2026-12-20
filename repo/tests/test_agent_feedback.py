@@ -369,3 +369,21 @@ def test_unobserved_counts(
     else:
         assert state in reason and "not observed" in reason
     assert "failures:" not in reason and "gaps:" not in reason
+
+
+@pytest.mark.parametrize("source", ["resume", "compact"])
+def test_mixed_start_no_anchor(
+    tmp_path: Path, git_worktree: Path, eng_assembly: Path, source: str
+):
+    root = git_worktree
+    (root / "file").touch()
+    commit(root)
+    cache = tmp_path / "state"
+    payload = event(root, "agy", "id", start=True) | {"source": source}
+    result = hook(root, eng_assembly, cache, payload, start=True)
+    assert result.returncode == 1 and json.loads(result.stdout) == {}
+    assert not cache.exists()
+    # Without a trusted initial observation the first ordinary stop
+    # still has to warn, not treat the current tree as the original.
+    assert control(root, eng_assembly, cache, "agy", "id") == 1
+    assert control(root, eng_assembly, cache, "agy", "id") == 0

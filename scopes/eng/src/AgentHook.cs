@@ -30,7 +30,7 @@ internal sealed record AgentHook(string Host, string Session, string Turn, bool 
         var main = !fields.Overlaps(["agentId", "agent_id", "parentAgentId", "parent_agent_id",
             "agentType", "agent_type", "agent_transcript_path"]);
         if (fields.Overlaps(["stop_reason", "stopHookActive", "turnId"])
-            || (!start && fields.Contains("source"))
+            || ((!start || conversation) && fields.Contains("source"))
             || ((start || !conversation) && fields.Overlaps(["terminationReason", "fullyIdle",
                 "executionNum", "continuationActive"]))
             || ((start || conversation) && fields.Contains("stop_hook_active"))
