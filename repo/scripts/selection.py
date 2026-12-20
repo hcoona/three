@@ -392,8 +392,25 @@ def reconcile(verdict: Verdict) -> None:
             kind = matrix.builds.get(name)
             if kind == "tests":
                 suites.add(name)
+                supervisor = "eng " + name
+                exits.add(supervisor)
+                receipt = verdict.dotnet_executions.get(name)
+                if not receipt or receipt.get("admitted") is not True:
+                    verdict.gaps.add(supervisor)
+                elif verdict.plan is not None:
+                    subject = verdict.plan["impact"]["subject"]
+                    order = receipt["order"]
+                    if (
+                        order["candidate"] != subject["checkout"]
+                        or order["attempt"] != subject["attempt"]
+                        or order["project"] != project
+                        or order["framework"] != framework
+                    ):
+                        verdict.gaps.add(supervisor)
             elif kind != "helper":
                 verdict.gaps.add(name + " build")
+    for extra in verdict.dotnet_executions.keys() - (targets & suites):
+        verdict.gaps.add(extra + " unexpected .NET execution")
     for name in matrix.builds.keys() - targets:
         verdict.gaps.add(name + " unexpected build")
     for version in matrix.members.keys() - set(verdict.node_versions):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import acceptance, bootstrap, ci
+from repo.scripts import acceptance, bootstrap, ci, dotnet_setup, trx
 from repo.tests.worktrees import copy_working_files
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,7 +125,9 @@ def test_no_native_suite_is_a_gap(git_worktree: Path, tmp_path: Path) -> None:
     assert verdict.gaps == {"native scopes/eng/tests/Eng.Tests/Eng.Tests.csproj"}
 
 
-def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> None:
+def test_two_native_suites_and_a_helper(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path
+) -> None:
     """Identical assembly names and test IDs must not hide a second suite."""
     root = git_worktree
     # Use the real locked test build with small, independent scenario inputs.
@@ -174,12 +176,17 @@ def test_two_native_suites_and_a_helper(git_worktree: Path, tmp_path: Path) -> N
             for key, path in (("RIGHT-001", correct), ("WRONG-001", wrong))
         ]
     )
-    ci.native(root, tmp_path / "native", verdict)
+    ci.native(
+        root, tmp_path / "native", verdict, (eng_assembly, ci.build_info(eng_assembly))
+    )
     assert verdict.gaps == {"C# test input other group/eng/tests/Uncompiled.cs"}
-    assert len(verdict.failures) == 2  # Failed case and process exit.
-    assert all(
-        name.startswith("native other group/eng/tests/Eng.Tests/Eng.Tests.csproj")
-        for name in verdict.failures
+    failed = "native other group/eng/tests/Eng.Tests/Eng.Tests.csproj [net11.0]"
+    (item,) = verdict.selections[failed]
+    assert verdict.failures == {failed, "eng " + failed, failed + " " + item}
+    assert verdict.dotnet_executions[failed]["admitted"]
+    assert (
+        verdict.expansion.builds["native tests/Support/Support.csproj [net11.0]"]
+        == "helper"
     )
     verdict.bind()
     assert verdict.requirements[0]["checks"]
@@ -231,7 +238,7 @@ def test_vstest_selection_preserves_theory_rows() -> None:
     cases = ["Example.Read", 'Example.Write(text: "a(b)")', 'Example.Write(text: "b")']
     header = "VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n"
     listed = header + "".join(f"    {case}\n" for case in cases)
-    assert ci.vstest_cases(methods, listed) == cases
+    assert dotnet_setup.vstest_cases(methods, listed) == cases
     for malformed in (
         listed.replace("Tests", "Items"),
         listed + "warning\n",
@@ -240,7 +247,7 @@ def test_vstest_selection_preserves_theory_rows() -> None:
         listed + "    Example.Unknown\n",
     ):
         with pytest.raises(ValueError):
-            ci.vstest_cases(methods, malformed)
+            dotnet_setup.vstest_cases(methods, malformed)
     verdict = ci.Verdict()
     verdict.select("xunit", cases)
     verdict.coverage("xunit", cases, [(case, "passed") for case in cases[:2]])
@@ -251,7 +258,7 @@ def test_ambiguous_vstest_display_names_identify_the_method() -> None:
     header = "VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n"
     row = '    Cases.Endpoint(value: "truncated"···)\n'
     with pytest.raises(ValueError, match=r"Duplicate .*Cases\.Endpoint"):
-        ci.vstest_cases(["Cases.Endpoint"], header + row + row)
+        dotnet_setup.vstest_cases(["Cases.Endpoint"], header + row + row)
 
 
 def test_deferred_vstest_rows_do_not_replace_discovery() -> None:
@@ -271,34 +278,24 @@ def test_deferred_vstest_rows_do_not_replace_discovery() -> None:
 
 
 @pytest.mark.parametrize(("xunit", "key"), [(True, "testName"), (False, "testId")])
-def test_native_result_identity(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, xunit: bool, key: str
-) -> None:
+def test_native_result_identity(tmp_path: Path, xunit: bool, key: str) -> None:
     assembly = tmp_path / "test.dll"
     assembly.touch()
     names = ["Cases.First", "Cases.Second"]
-
-    def run(
-        root: Path, work: Path, executable: Path, *, select, locate: bool = False
-    ) -> tuple[list[str] | ci.native_locations.MtpDiscovery, int]:
-        assert not locate
-        select(names)
-        # The other TRX field cannot supply a missing identity.
-        other = "testId" if xunit else "testName"
-        (work / "tests.trx").write_text(
-            "<TestRun><Results>"
-            f'<UnitTestResult {key}="Cases.First" {other}="Cases.Second" outcome="Passed"/>'
-            "</Results></TestRun>"
-        )
-        if xunit:
-            return names, 0
-        return ci.native_locations.MtpDiscovery(
-            [{"uid": case} for case in names], False
-        ), 0
-
-    monkeypatch.setattr(ci, "vstest" if xunit else "mtp", run)
+    # The other TRX field cannot supply a missing identity.
+    other = "testId" if xunit else "testName"
+    uid = names[1 if xunit else 0]
+    data = (
+        f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
+        f'<UnitTestResult {key}="Cases.First" {other}="Cases.Second" executionId="run" outcome="Passed"/>'
+        f'</Results><TestDefinitions><UnitTest id="{uid}"><Execution id="run"/>'
+        f'<TestMethod codeBase="{assembly}"/></UnitTest></TestDefinitions>'
+        '<ResultSummary outcome="Completed"><Counters total="1" passed="1" executed="1" failed="0"/></ResultSummary></TestRun>'
+    ).encode()
     verdict = ci.Verdict()
-    ci.native_suite(tmp_path, tmp_path, verdict, "suite [net11.0]", assembly, xunit)
+    suite = "suite [net11.0]"
+    verdict.select(suite, names)
+    trx.project(verdict, suite, assembly, "vstest" if xunit else "mtp", names, data)
     assert not verdict.failures
     assert verdict.gaps == {"suite [net11.0] Cases.Second"}
 

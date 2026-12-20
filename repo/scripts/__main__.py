@@ -32,7 +32,12 @@ def main() -> int:
     checks.add_parser("protect-inputs", help="Inspect a pre-tool event from stdin.")
     title = checks.add_parser("commit-title", help="Check APA title case.")
     title.add_argument("message_file", type=Path, help="Git commit message file")
-    checks.add_parser("test-dotnet", help="Build and verify all native .NET suites.")
+    dotnet = checks.add_parser(
+        "test-dotnet", help="Build and verify all native .NET suites."
+    )
+    dotnet.add_argument(
+        "--report", type=Path, help="New JSON evidence file outside the checkout"
+    )
     checks.add_parser("test-python", help="Check shared and owner-local pytest suites.")
     node = checks.add_parser("test-node", help="Check the committed pnpm workspace.")
     node.add_argument(
@@ -92,10 +97,7 @@ def main() -> int:
             case "test-node":
                 return ci.check_node(root, args.report)
             case "test-dotnet":
-                verdict = ci.Verdict()
-                with TemporaryDirectory() as work:
-                    ci.native(root, Path(work), verdict)
-                return verdict.finish()
+                return ci.check_dotnet(root, args.report)
             case "review-scope":
                 print(json.dumps(ci.review_scope(root, args.base), indent=2))
             case "ci":

@@ -29,6 +29,7 @@ still carry useful findings.
 - app: [ENG-009](06-acceptance/planning.md#eng-009) — [test_impact_oracle](../tests/test_impact.py)
 - app: [ENG-010](06-acceptance/pytest.md#eng-010) — [test_worker_oracle](../tests/test_execution.py)
 - app: [ENG-011](06-acceptance/node.md#eng-011) — [test_node_oracle](../tests/test_node_execution.py)
+- app: [ENG-012](06-acceptance/dotnet.md#eng-012) — [test_dotnet_oracle](../tests/test_dotnet_execution.py)
 
 For a [verified scope view](04-contracts/scopes.md) use
 `eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
@@ -50,6 +51,9 @@ That operation does not evaluate the catalog or decide the whole job.
 
 For a committed pnpm workspace the [Node driver](../../../repo/docs/05-design/node.md)
 uses [execute node](04-contracts/node.md) for each selected member command.
+
+The [.NET driver](../../../repo/docs/05-design/dotnet.md) uses
+[execute dotnet](04-contracts/dotnet.md) for a discovered test assembly.
 
 ## Intent and constraints
 
@@ -136,3 +140,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-009 · Planning](03-requirements/planning.md#eng-009) | [Change impact and full selection](../verification/README.md#impact-and-planning) | [Impact.Analyze](../src/Impact.cs) → [CLI comparison](../tests/test_impact.py) | [Prior and current scopes](06-acceptance/planning.md#eng-009) |
 | [ENG-010 · Pytest](03-requirements/pytest.md#eng-010) | [Worker batches](../verification/README.md#worker-batches) | [Supervision](05-design/pytest.md) → [native comparison](../tests/test_execution.py) | [Session closure](06-acceptance/pytest.md#eng-010) |
 | [ENG-011 · Node](03-requirements/node.md#eng-011) | [Member step](../verification/README.md#node-steps) | [Supervision](05-design/node.md) → [process comparison](../tests/test_node_execution.py) | [Runtime and output](06-acceptance/node.md#eng-011) |
+| [ENG-012 · .NET](03-requirements/dotnet.md#eng-012) | [Test target](../verification/README.md#dotnet-targets) | [Supervision](05-design/dotnet.md) → [process comparison](../tests/test_dotnet_execution.py) | [Inner build and TRX](06-acceptance/dotnet.md#eng-012) |

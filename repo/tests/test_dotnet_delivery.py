@@ -1,0 +1,397 @@
+"""PLATFORM-008: check target identity and completion via real CLI processes."""
+
+import json
+import os
+import subprocess
+import sys
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+
+from repo.scripts import ci, dotnet_execution, dotnet_setup, process_receipt, trx
+from repo.tests.tlc import expect_invariant, expect_states, run_tlc
+from repo.tests.worktrees import ROOT, copy_working_files
+from scopes.eng.tests.test_dotnet_execution import calls, environment, git
+
+FIRST = f"native {ci.ENG_TESTS} [net10.0]"
+SECOND = f"native {ci.ENG_TESTS} [net11.0]"
+SUPPORT = "tests/Support/Support.csproj"
+HELPER = f"native {SUPPORT} [net11.0]"
+CASE = "Prices.Read"
+
+
+def workspace(root):
+    for path in (ci.ENG_TESTS, SUPPORT):
+        project = root / path
+        project.parent.mkdir(parents=True)
+        project.write_text("<Project />\n")
+        project.with_suffix(".cs").write_text("class Test {}\n")
+
+
+def exercise(root, base, entry, kind, patch):
+    base.mkdir()
+    env = environment(base, kind)
+    for key in ("NET_LOG", "NET_FAULT", "REAL_HOST", "PATH"):
+        patch.setenv(key, env[key])
+    patch.setenv("NET_MULTIPLE", "1")
+    original = process_receipt.receive
+
+    def deliver(job, name, record, reply, output, **kwargs):
+        if name == FIRST:
+            if kind == "lost":
+                reply = b""
+            else:
+                doc = json.loads(reply)
+                receipt = doc["dotnetExecution"]
+                if kind == "missing":
+                    del receipt["nativeExit"]
+                if kind == "other":
+                    receipt["order"]["framework"] = "net11.0"
+                if kind == "prior":
+                    receipt["order"]["attempt"] = "old"
+                if kind == "selection":
+                    receipt["order"]["cases"] = ["Prices.Different"]
+                if kind == "wrongExit":
+                    record["exit"] = 1
+                if kind == "bytes":
+                    receipt["outputHash"] = "0" * 64
+                if kind == "wrongCommand":
+                    receipt["command"][2] = "another assembly"
+                reply = json.dumps(doc).encode()
+        original(job, name, record, reply, output, **kwargs)
+
+    patch.setattr(process_receipt, "receive", deliver)
+    job = ci.Verdict()
+    tool = None if kind == "noTool" else (entry, ci.build_info(entry))
+    ci.native(root, base / "job", job, tool)
+    return job
+
+
+def launched(base):
+    return [
+        cmd
+        for _, cmd in calls(base)
+        if any(x.startswith("--Logger:") or x == "--report-trx" for x in cmd)
+    ]
+
+
+@pytest.mark.tlc
+def test_dotnet_delivery_oracle(
+    git_worktree: Path,
+    eng_assembly: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    output = tmp_path / "observations"
+    expect_states(
+        run_tlc(
+            ROOT / "repo",
+            tmp_path,
+            "DotnetDeliveryOracle",
+            "DotnetDeliveryOracle",
+            trace=output,
+        ),
+        240,
+    )
+    remaining = set(
+        "ok failed build discovery helper lost missing other wrongExit prior selection bytes foreign partial both noTool".split()
+    )
+    for line in output.read_text().splitlines():
+        kind, passed, failed, gap, first = json.loads("[" + line[2:-2] + "]")
+        remaining.remove(kind)
+        base = tmp_path / kind
+        with monkeypatch.context() as patch:
+            job = exercise(git_worktree, base, eng_assembly, kind, patch)
+        commands = launched(base)
+        assert (
+            not job.finish(),
+            bool(job.failures),
+            bool(job.gaps),
+            len(commands),
+        ) == (bool(passed), bool(failed), bool(gap), 1 + first), line
+        assert job.outcomes[SECOND] == {CASE: ["passed"]} and job.exits[SECOND] == 0
+        assert [Path(cmd[2]).parent.name for cmd in commands] == (
+            ["net10.0"] if first else []
+        ) + ["net11.0"]
+        assert HELPER not in job.exits and HELPER not in job.selections
+        if kind != "helper":
+            assert job.expansion.builds[HELPER] == "helper"
+        if kind in ("build", "discovery"):
+            assert FIRST not in job.exits and FIRST not in job.selections
+        if kind in ("failed", "both"):
+            assert (
+                job.outcomes[FIRST] == {CASE: ["failed"]}
+                and FIRST + " " + CASE in job.failures
+            )
+        if kind == "lost":
+            assert FIRST not in job.exits and job.exits["eng " + FIRST] == 0
+        if kind == "noTool":
+            assert not any(name.startswith("eng ") for name in job.exits)
+            assert not any(row["admitted"] for row in job.dotnet_executions.values())
+    assert not remaining
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    "fault,prop",
+    [
+        ("RetryTarget", "OneDispatch"),
+        ("TrustTargetExit", "ExactDelivery"),
+        ("TrustTrxRows", "ExactDelivery"),
+        ("StopAfterFailure", "Eventual"),
+    ],
+)
+def test_dotnet_delivery_fault(fault: str, prop: str, tmp_path: Path):
+    result = run_tlc(ROOT / "repo", tmp_path, "DotnetDeliveryOracle", fault)
+    if prop == "Eventual":
+        assert (
+            result.returncode == 13
+            and "Temporal properties were violated" in result.stdout
+        )
+        assert "Stuttering" in result.stdout
+    else:
+        expect_invariant(result, prop)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["restore", "methods", "absentFailed", "interrupted", "wrongCommand", "mtpFailure"],
+)
+def test_target_continuity(
+    fault: str,
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    job = exercise(git_worktree, tmp_path / "run", eng_assembly, fault, monkeypatch)
+    assert job.finish() == 1 and job.expansion.builds[HELPER] == "helper"
+    if fault in ("restore", "methods"):
+        assert FIRST not in job.exits
+        assert job.failures == {
+            ("native " + ci.ENG_TESTS + " restore")
+            if fault == "restore"
+            else FIRST + " methods"
+        }
+    if fault != "restore":
+        assert job.exits[SECOND] == 0 and job.dotnet_executions[SECOND]["admitted"]
+    if fault == "wrongCommand":
+        assert "eng " + FIRST in job.gaps and FIRST not in job.outcomes
+    if fault in ("absentFailed", "interrupted"):
+        assert FIRST in job.failures and "eng " + FIRST in job.gaps
+        assert job.exits[FIRST] == (143 if fault == "interrupted" else 1)
+    if fault == "mtpFailure":
+        assert job.failures == {"eng " + FIRST, FIRST, FIRST + " id"} and not job.gaps
+        assert job.outcomes[FIRST] == {"id": ["failed"]}
+
+
+def test_unbound_discovery(
+    monkeypatch: pytest.MonkeyPatch,
+    git_worktree: Path,
+    eng_assembly: Path,
+    tmp_path: Path,
+):
+    workspace(git_worktree)
+    original = subprocess.run
+
+    def substitute(args, *pos, **options):
+        if "--ListTests" in args and "net11.0" in args[2]:
+            args[2] = args[2].replace("net11.0", "net10.0")
+        return original(args, *pos, **options)
+
+    monkeypatch.setattr(subprocess, "run", substitute)
+    work = tmp_path / "test"
+    job = exercise(git_worktree, work, eng_assembly, "ok", monkeypatch)
+    assert job.gaps and not job.failures
+    assert job.exits[FIRST] == 0 and SECOND not in job.exits
+    assert len(launched(work)) == 1
+    lists = [cmd for _, cmd in calls(work) if "--ListTests" in cmd]
+    assert len(lists) == 2 and lists[0] == lists[1]
+
+
+def test_target_closure(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    job = exercise(git_worktree, tmp_path / "run", eng_assembly, "ok", monkeypatch)
+    assert not job.finish()
+    request = {
+        "candidate": "worktree",
+        "attempt": job.dotnet_setup[ci.ENG_TESTS]["attempt"],
+    }
+    projects = {ci.ENG_TESTS, SUPPORT}
+    for kind in (
+        "missing",
+        "exit",
+        "extra",
+        "tool",
+        "subject",
+        "runtime",
+        "cases",
+        "items",
+        "helper",
+        "hash",
+        "helperEvidence",
+        "listInput",
+        "setup",
+        "build",
+    ):
+        v = deepcopy(job)
+        record = v.dotnet_executions[FIRST]
+        if kind == "missing":
+            del v.dotnet_executions[FIRST]
+        if kind == "exit":
+            del v.exits[FIRST]
+        if kind == "extra":
+            v.dotnet_executions[HELPER] = record
+        if kind == "tool":
+            v.inputs["eng " + FIRST].pop()
+        if kind == "subject":
+            record["order"]["attempt"] = "another"
+        if kind == "runtime":
+            record["order"]["framework"] = "net11.0"
+        if kind == "cases":
+            v.selections[FIRST] = ["Other"]
+        if kind == "items":
+            v.outcomes[FIRST].clear()
+        if kind == "helper":
+            del v.expansion.builds[HELPER]
+        if kind == "hash":
+            record["receipt"]["outputHash"] = "1" * 64
+        if kind == "helperEvidence":
+            del v.dotnet_setup[SUPPORT]["targets"]["net11.0"]["build"]["hash"]
+        if kind == "listInput":
+            record["order"]["listCommand"][2] = "sibling.dll"
+        if kind == "setup":
+            v.dotnet_setup[ci.ENG_TESTS]["restore"]["exit"] = 1
+        if kind == "build":
+            v.dotnet_setup[ci.ENG_TESTS]["targets"]["net10.0"]["build"]["hash"] = (
+                "0" * 64
+            )
+        dotnet_execution.close(
+            v,
+            git_worktree,
+            request,
+            (eng_assembly, ci.build_info(eng_assembly)),
+            projects,
+        )
+        assert v.gaps and v.finish() == 1, kind
+
+
+def test_lost_target_does_not_repeat_or_replace(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    read = dotnet_setup.read_output
+
+    def replace(file):
+        data = read(file)
+        if file.name == "tests.trx":
+            file.write_bytes(b"later")
+            if file.parent.name == "0":
+                return data.replace(b"Passed", b"Failed")
+        return data
+
+    monkeypatch.setattr(dotnet_setup, "read_output", replace)
+    base = tmp_path / "run"
+    job = exercise(git_worktree, base, eng_assembly, "ok", monkeypatch)
+    assert "eng " + FIRST in job.gaps and FIRST not in job.outcomes
+    assert not job.failures and job.outcomes[SECOND] == {CASE: ["passed"]}
+    assert len(launched(base)) == 2
+
+
+@pytest.mark.parametrize(
+    "issue", ["foreign", "swap", "aborted", "counters", "doctype", "repeated"]
+)
+def test_native_definitions(issue: str):
+    path = Path("/tmp/Prices.dll")
+    source = str(path) if issue != "foreign" else "/tmp/Other.dll"
+    identifier = "2" if issue != "swap" else "1"
+    second = f'<UnitTestResult testName="B" testId="{identifier}" executionId="b" outcome="Passed"/>'
+    xml = (
+        ("<!DOCTYPE TestRun>" if issue == "doctype" else "")
+        + f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
+        '<UnitTestResult testName="A" testId="1" executionId="a" outcome="Failed"/>'
+        + second
+        * (2 if issue == "repeated" else 1)
+        + f'</Results><TestDefinitions><UnitTest id="1"><Execution id="a"/><TestMethod codeBase="{path}"/></UnitTest>'
+        f'<UnitTest id="2"><Execution id="b"/><TestMethod codeBase="{source}"/></UnitTest></TestDefinitions>'
+        '<ResultSummary outcome="Failed"><Counters total="2" passed="1" failed="1" executed="2"/></ResultSummary></TestRun>'
+    )
+    if issue == "counters":
+        xml = xml.replace('total="2"', 'total="1"')
+    if issue == "aborted":
+        xml = xml.replace(
+            'ResultSummary outcome="Failed"', 'ResultSummary outcome="Aborted"'
+        )
+    job = ci.Verdict()
+    job.select(FIRST, ["A", "B"])
+    with job.checking(FIRST):
+        trx.project(job, FIRST, path, "vstest", ["A", "B"], xml.encode())
+    if issue == "doctype":
+        assert job.gaps == {FIRST} and not job.outcomes
+        return
+    assert job.failures == {FIRST + " A"}
+    assert bool(job.gaps) == (issue != "repeated")
+    if issue in ("foreign", "swap"):
+        assert FIRST + " B" in job.gaps and "B" not in job.outcomes[FIRST]
+
+
+def test_worktree_test_dotnet(git_worktree: Path, tmp_path: Path):
+    root = git_worktree
+    copy_working_files(
+        ROOT,
+        root,
+        "global.json",
+        "repo/__init__.py",
+        "repo/scripts",
+        "scopes/eng/src",
+        ci.ENG_TESTS,
+        "scopes/eng/tests/Eng.Tests/packages.lock.json",
+    )
+    file = (root / ci.ENG_TESTS).with_name("Example.cs")
+    file.write_text(
+        "using Microsoft.VisualStudio.TestTools.UnitTesting;\n[TestClass] public sealed class Example {\n[TestMethod] public void Check()=>Assert.IsTrue(true);\n}\n"
+    )
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "test: Prepare Suite")
+    head = git(root, "rev-parse", "HEAD")
+    env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("PYTHONPATH", None)
+    args = [sys.executable, "-m", "repo.scripts", "test-dotnet"]
+    subprocess.run(args, cwd=root, env=env, check=True)
+    file.write_text(file.read_text().replace("true", "false"))
+    loose = file.parents[1] / "Loose.cs"
+    loose.write_text("class Loose {}\n")
+    report = tmp_path / "local.json"
+    command = [*args, "--report", report]
+    assert subprocess.run(command, cwd=root, env=env).returncode == 1
+    assert git(root, "rev-parse", "HEAD") == head
+    data = report.read_bytes()
+    result = json.loads(data)
+    assert result["request"]["candidate"] == "worktree" and "plan" not in result
+    assert result["gaps"] == ["C# test input " + str(loose.relative_to(root))]
+    assert result["exits"][SECOND] != 0 and result["exits"]["eng " + SECOND] == 1
+    (case,) = result["selected"][SECOND]
+    assert result["outcomes"][SECOND] == {case: ["failed"]}
+    assert SECOND + " " + case in result["failures"]
+    assert (
+        subprocess.run(command, cwd=root, env=env).returncode == 1
+        and report.read_bytes() == data
+    )
+    assert (
+        subprocess.run(
+            [*args, "--report", root / "out.json"], cwd=root, env=env
+        ).returncode
+        == 1
+    )
+    assert not (root / "out.json").exists()

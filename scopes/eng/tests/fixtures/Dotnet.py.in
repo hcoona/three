@@ -1,0 +1,116 @@
+"""Process double installed in a private test directory. No engineering policy."""
+import json
+import os
+from pathlib import Path
+import sys
+from xml.sax.saxutils import quoteattr
+
+args = sys.argv[1:]
+host = Path(sys.argv[0])
+fault = os.getenv("NET_FAULT", "")
+with Path(os.environ["NET_LOG"]).open("a", encoding="utf-8") as stream:
+    print(json.dumps([str(Path.cwd()), [str(host), *args]]), file=stream)
+
+if args[1:] == ["execute", "dotnet"]:
+    os.execv(os.environ["REAL_HOST"], [os.environ["REAL_HOST"], *args])
+
+if args == ["--version"]:
+    print("11.0.101")
+    if fault == "launch":
+        assert host.parent.name == "host"
+        host.chmod(0o600)
+    sys.exit(0)
+
+
+def option(key):
+    (value,) = [x[len(key):] for x in args if x.startswith(key)]
+    return value
+
+
+def output(path, value):
+    with path.open("x", encoding="utf-8") as f:
+        json.dump(value, f)
+
+
+if args[0] == "msbuild":
+    project = Path(args[1])
+    directory = Path(option("-p:ArtifactsPath="))
+    path = Path(option("-getResultOutputFile:"))
+    helper = project.stem == "Support"
+    assert "-p:RestoreLockedMode=true" in args and "-p:Configuration=Release" in args
+    properties = dict(ArtifactsPath=str(directory), MSBuildProjectFullPath=str(project),
+        NETCoreSdkVersion="11.0.101", Configuration="Release", RestoreLockedMode="true")
+    result = {"Properties": properties}
+    if "-target:Restore" in args:
+        if fault == "restore" and not helper:
+            sys.exit(8)
+        properties.update(TargetFrameworks="net11.0" if helper else "net10.0;net11.0", TargetFramework="")
+    else:
+        assert "-target:Build" in args
+        framework = option("-p:TargetFramework=")
+        if (fault == "helper" and helper) or (fault == "build" and framework == "net10.0"):
+            sys.exit(9)
+        base = directory / "bin" / framework
+        base.mkdir(parents=True)
+        dll = base / "Same.dll"
+        dll.write_text(framework)
+        (base / "Dependency.dll").write_text("selected")
+        properties.update(TargetFramework=framework, TargetPath=str(dll), IsTestProject=str(not helper),
+            IsTestingPlatformApplication="", UsingMSTestSdk="")
+        packages = [] if helper or fault.startswith("mtp") else [{"Identity":"xunit.runner.visualstudio"}]
+        result["Items"] = {"Compile":[{"FullPath":str(project.with_suffix(".cs"))}], "PackageReference":packages}
+    output(path, result)
+    sys.exit(0)
+
+vs = args[0] == "vstest"
+app = Path(args[1 if vs else 0])
+assert app.is_absolute() and app.is_file()
+if app.parent.name == "net11.0" and os.getenv("NET_MULTIPLE"):
+    fault = ""
+if vs and "--ListFullyQualifiedTests" in args:
+    if fault == "methods":
+        sys.exit(7)
+    file = Path(option("--ListTestsTargetPath:"))
+    file.write_text("Prices.Read\n", encoding="utf-8-sig")
+    if any(x.startswith("--Diag:") for x in args):
+        Path(option("--Diag:")).write_text("missing packets\n")
+    sys.exit(0)
+if vs and "--ListTests" in args:
+    assert os.environ["VSLANG"]=="1033" and os.environ["DOTNET_CLI_UI_LANGUAGE"]=="en-US"
+    if fault == "discovery":
+        sys.exit(6)
+    print("VSTest version 18.12.0 (x64)\n\nThe following Tests are available:\n    Prices.Read")
+    sys.exit(0)
+if not vs and "--list-tests" in args:
+    assert args[1:]==["--list-tests","json"]
+    if "NET_PACKET" in os.environ:
+        sys.stdout.buffer.write(Path(os.environ["NET_PACKET"]).read_bytes())
+    else:
+        print(json.dumps({"schemaVersion":1,"tests":[{"uid":"id","displayName":"Prices.Read"}]}))
+    sys.exit(0)
+
+if vs:
+    assert args[2]=="--Logger:trx;LogFileName=tests.trx"
+    folder = Path(option("--ResultsDirectory:"))
+else:
+    assert args[1]=="--results-directory" and args[3:]==["--report-trx","--report-trx-filename","tests.trx"]
+    folder = Path(args[2])
+
+print("Native test stdout",flush=True)
+print("Native test stderr",file=sys.stderr,flush=True)
+uid = os.getenv("NET_UID","id")
+bad = fault in {"failed","both","absentFailed","mtpFailure"}
+status = "Failed" if bad else "Passed"
+summary = "Failed" if bad else "Completed"
+if fault == "foreign":
+    app = app.with_name("Foreign.dll")
+if fault not in {"absent","absentFailed"}:
+    trx = folder/"tests.trx"
+    with trx.open("x") as f:
+        f.write('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010" id="run">')
+        f.write(f'<Results><UnitTestResult testName="Prices.Read" testId="{uid}" executionId="run" outcome="{status}"/></Results>')
+        f.write(f'<TestDefinitions><UnitTest id="{uid}"><Execution id="run"/><TestMethod codeBase={quoteattr(str(app))}/></UnitTest></TestDefinitions>')
+        if fault not in {"partial","both"}:
+            f.write(f'<ResultSummary outcome="{summary}"><Counters total="1" executed="1" passed="{int(not bad)}" failed="{int(bad)}"/></ResultSummary>')
+        f.write('</TestRun>')
+sys.exit(143 if fault == "interrupted" else int(bad))

@@ -90,8 +90,8 @@ execution, or qualify an attempt that requires a verified plan.
 The [job](../05-design/pytest.md) still selects environments, checks the
 actual delivery and accounts for cases and subtests. The CLI supervises
 the workers and decides session integrity. No Python execution path can
-supply a passing session without that handoff. The .NET runner and whole-attempt
-judgment have not moved.
+supply a passing session without that handoff. The job retains
+whole-attempt judgment.
 
 ## Node boundary
 
@@ -110,6 +110,18 @@ and the join to the original obligations. It keeps a bounded
 [diagnostic](../03-requirements/engineering-platform.md#platform-007)
 in the attempt, not a raw reporter file. The local and CI paths
 share this check; an unverified run cannot supply a passing receipt.
+
+## .NET boundary
+
+Two inner builds may have different executable bytes but the same
+assembly name and case IDs. A plan, pytest session or Node command
+cannot tell whether the selected test executable ran.
+[PLATFORM-008](../03-requirements/engineering-platform.md#platform-008)
+therefore uses [one native test order](../../../scopes/eng/docs/04-contracts/dotnet.md)
+per inner test target. The CLI verifies the launch inputs and closes
+the process and TRX, without reading the catalog. The [driver](../05-design/dotnet.md)
+keeps locked MSBuild setup, native discovery, source and case
+interpretation, helper accounting and final reconciliation.
 
 ## Cutover
 

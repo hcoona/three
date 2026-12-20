@@ -108,6 +108,7 @@ def tlc_cases() -> list[tuple[str, str, str, int | str]]:
         ("eng", "CheckJobTool", "PlanConsumers", 1878),
         ("eng", "CheckJobTool", "ExecutionConsumers", 46878),
         ("eng", "CheckJobTool", "NodeConsumers", 234378),
+        ("eng", "CheckJobTool", "DotnetConsumers", 1171878),
         ("eng", "CheckJobTool", "RebuildForWorker", "OneBuild"),
         ("eng", "CheckJobTool", "TrustJobPath", "ExactHandoff"),
         ("eng", "CheckJobTool", "ForgetBuildExit", "ExactExit"),
@@ -285,6 +286,21 @@ def test_model_inventory() -> None:
             "SkipLooseFiles",
             "SkipRegistered",
             "LiteralSlotOnly",
+        )
+    )
+    # ENG-012 / PLATFORM-008 exercise physical and logical target binding.
+    selected.extend(
+        ("eng", name)
+        for name in ("DotnetOracle", "IgnoreTarget", "ReuseResult", "CloseOnExit")
+    )
+    selected.extend(
+        (".", name)
+        for name in (
+            "DotnetDeliveryOracle",
+            "RetryTarget",
+            "TrustTargetExit",
+            "TrustTrxRows",
+            "StopAfterFailure",
         )
     )
     # ENG-011 / PLATFORM-006 replay native step and delivery boundaries.

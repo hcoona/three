@@ -40,7 +40,8 @@ selections determine execution.
   before dispatch. For each inner build distinguish a build-only helper
   from a test executable. Require the build even without a test exit.
   Discover case IDs before execution. Never let a union of compiled
-  inputs stand in for one framework's work.
+  inputs stand in for one framework's work. Match [both exits and
+  the TRX](dotnet.md#transfer-and-closure) to that target.
 - For Node, compare the selected runtime list with the job tool inventory.
   Each version needs a frozen workspace and pnpm's own member list.
   Record every member's applicable command set before dispatch, including

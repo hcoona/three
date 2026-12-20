@@ -6,7 +6,7 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
-        var execute = args is ["execute", "pytest" or "node"];
+        var execute = args is ["execute", "pytest" or "node" or "dotnet"];
         var planning = PlanRequest.Parse(args);
         var trace = planning != null || args is ["verify", "trace"] or ["trace", _];
         var layout = args is ["verify", "layout"];
@@ -17,7 +17,7 @@ internal static class Program
                 + " | eng verify trace | eng trace <path> | eng impact --snapshot"
                 + " | eng impact --base REV [--prior-stdin] | eng plan --base REV [--prior-stdin]"
                 + " | eng plan --base BASE --head HEAD --candidate MERGE --attempt LABEL"
-                + " | eng execute pytest | eng execute node";
+                + " | eng execute pytest | eng execute node | eng execute dotnet";
             if (args is ["--help"] or ["-h"])
             {
                 Console.WriteLine(usage);
@@ -33,6 +33,7 @@ internal static class Program
         {
             ["execute", "pytest"] => await PytestExecution.RunAsync(Console.OpenStandardInput()),
             ["execute", "node"] => await NodeExecution.RunAsync(Console.OpenStandardInput()),
+            ["execute", "dotnet"] => await DotnetExecution.RunAsync(Console.OpenStandardInput()),
             _ => await RunAsync(args[0] is "context" or "trace" ? args[1] : null, Environment.CurrentDirectory,
                 ProcessRunner.RunAsync, new Disk(), includeScopes, layout, trace ? TraceReader.ReadAsync : null, planning),
         };

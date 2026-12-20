@@ -183,3 +183,23 @@ the exact affected file, case and location. A failed file still needs
 an explicit detail state when the assertion list is malformed. A sibling runtime passing
 the same test must not inherit a diagnostic. Check that names and
 failures survive even when the text is unavailable.
+
+## PLATFORM-008
+
+Refines [PLATFORM-008](../03-requirements/engineering-platform.md#platform-008) via [close](../../scripts/dotnet_execution.py): compare restore, each inner target, discovery, supervision and the projected cases without accepting results from a sibling or retry.
+TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verification/DotnetDeliveryOracle.cfg)
+
+- [Replay](../../tests/test_dotnet_delivery.py) two frameworks with
+  the same case names plus a build-only helper. Fail a prerequisite,
+  test or helper, or lose a response. Preserve earlier findings, do
+  not invent a test exit and still attempt later independent work.
+- Substitute discovery or execution alone. Change a report after
+  closure. Associate a row with the wrong test definition, keep only
+  a partial summary or erase a receipt. Passing rows and exits cannot
+  repair the gap. Keep any independently attributable failure.
+- Preserve the [CI controls](ci.md#ci-001), including the real
+  same-named suites, [metadata failures](../../tests/test_native_locations.py),
+  duplicate identities and the compiled-file comparison. Exercise
+  the uncommitted working tree with a failing edit and an untracked
+  omitted C# source. Compare the public callers, real locked suites
+  and the [supervisor](../../../scopes/eng/docs/06-acceptance/dotnet.md#eng-012).

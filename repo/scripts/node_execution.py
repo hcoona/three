@@ -1,6 +1,5 @@
 """PLATFORM-006. Bind native member steps to the selected supervisor and runtime."""
 
-import hashlib
 import json
 import shutil
 import subprocess
@@ -9,8 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import bootstrap, node_diagnostics
-from .trace_input import unique
+from . import bootstrap, node_diagnostics, process_receipt
 
 if TYPE_CHECKING:
     from .ci import Verdict
@@ -69,81 +67,17 @@ def observe(path: Path | None) -> bytes | None:
 def receive(
     verdict: Verdict, label: str, record: dict, reply: bytes, output: bytes | None
 ) -> None:
-    """Match the actual response and bytes used for projection, even on a failed command."""
-    if not record["order"].get("tool") or not record["order"].get("assemblyHash"):
-        raise ValueError("No selected tool for Node execution.")
-    try:
-        document = json.loads(reply.decode("utf-8"), object_pairs_hook=unique)
-    except RecursionError as exc:
-        raise ValueError("Invalid nested Node response.") from exc
-    # Establish the subject before using even a failure. An outer
-    # envelope error must neither discard its exit nor hide a conflict
-    # between the receipt and the bytes actually supplied.
-    match document:
-        case {"nodeExecution": {"order": actual} as receipt} if (
-            actual == record["order"]
-        ):
-            pass
-        case _:
-            raise ValueError("Missing or foreign Node receipt.")
-    code = receipt.get("nativeExit")
-    if type(code) is int:
-        verdict.exit(label, code)
-    if "receipt" in record:
-        record["admitted"] = False
-        raise ValueError("Repeated Node receipt.")
-    status = document.get("status")
-    diagnostics = document.get("diagnostics")
-    if status in ("failed", "incomplete", "ok"):
-        record["status"] = status
-    facts: dict = {}
-    if type(code) is int:
-        facts["nativeExit"] = code
-    if type(receipt.get("drained")) is bool:
-        facts["drained"] = receipt["drained"]
-    if (
-        isinstance(digest := receipt.get("outputHash"), str)
-        and len(digest) == 64
-        and all(c in "0123456789abcdef" for c in digest)
-    ):
-        facts["outputHash"] = digest
-    record["receipt"] = facts
-    # An unusable seal leaves the same diagnostic evidence as a lost
-    # answer. Only an attributable mismatch excludes the output itself.
-    if (
-        output is not None
-        and "outputHash" in facts
-        and facts["outputHash"] != hashlib.sha256(output).hexdigest()
-    ):
-        record["rejectedOutput"] = True
-        raise ValueError("Different native output bytes.")
-    required = record["order"]["step"] == "test" or bool(record["order"]["files"])
-    expected = {"order", "nativeExit", "drained"}
-    if required:
-        expected.add("outputHash")
-    if (
-        document.keys() != {"nodeExecution", "status", "diagnostics"}
-        or not isinstance(diagnostics, list)
-        or receipt.keys() != expected
-        or type(code) is not int
-        or not 0 <= code < 128
-        or receipt["drained"] is not True
-        or (output is not None) != required
-        or ("outputHash" in facts) != required
-        or type(record.get("exit")) is not int
-        or record["exit"] != int(bool(code))
-        or status != ("failed" if code else "ok")
-        or len(diagnostics) != int(bool(code))
-        or not all(
-            isinstance(d, dict)
-            and d.get("code") == "node-failed"
-            and d.get("path") == actual["member"]
-            and isinstance(d.get("message"), str)
-            for d in diagnostics
-        )
-    ):
-        raise ValueError("Incomplete Node command or changed native output.")
-    record["admitted"] = True
+    order = record["order"]
+    process_receipt.receive(
+        verdict,
+        label,
+        record,
+        reply,
+        output,
+        operation="node",
+        path=order["member"],
+        required=order["step"] == "test" or bool(order["files"]),
+    )
 
 
 def diagnose(

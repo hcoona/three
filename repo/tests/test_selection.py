@@ -75,6 +75,20 @@ def sample(*, failure=False):
     for prefix, steps in matrix.commands.items():
         for step in steps:
             job.exit("eng " + prefix + " " + step, 0)
+    for project, frameworks in matrix.frameworks.items():
+        for framework in frameworks:
+            label = f"native {project} [{framework}]"
+            if matrix.builds[label] == "tests":
+                job.exit("eng " + label, 0)
+                job.dotnet_executions[label] = {
+                    "admitted": True,
+                    "order": {
+                        "candidate": "merge",
+                        "attempt": "one",
+                        "project": project,
+                        "framework": framework,
+                    },
+                }
     for suite in (
         "repository",
         "models",
@@ -122,6 +136,8 @@ def test_plan_oracle(tmp_path: Path):
             job.selections.pop(label)
             job.outcomes.pop(label)
             job.exits.pop(label)
+            job.exits.pop("eng " + label)
+            job.dotnet_executions.pop(label)
         if scenario == "helper":
             job.expansion.builds.pop("native Helper.csproj [net11.0]")
         if scenario == "isolated":

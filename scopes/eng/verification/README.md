@@ -525,3 +525,14 @@ TrustNodeList, ExitFirst and AnyOutput must violate ExactStep.
 [NodeConsumers](NodeConsumers.cfg) adds a representative member
 dispatch to the job tool model (234,378 states), not a bound on the
 number of scripts. Check every use in the real job.
+
+## Dotnet targets
+
+[DotnetTarget](../specs/DotnetTarget.tla) binds discovery and execution
+to a single inner build. [DotnetOracle](DotnetOracle.tla) explores
+21 input, slot and completion scenarios (120 states). Compare launch,
+failure and receipt closure at the [CLI](../tests/test_dotnet_execution.py).
+IgnoreTarget, ReuseResult and CloseOnExit violate ExactTarget.
+[DotnetConsumers](DotnetConsumers.cfg) adds a representative target
+to the job-tool model (1,171,878 states). Real targets are not bounded
+by that model.

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from repo.scripts import ci, native_locations
+from scopes.eng.tests.test_dotnet_execution import calls, setup
 
 
 @pytest.mark.parametrize(
@@ -110,30 +111,20 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
 
 
 def test_unavailable_location_preserves_native_failures(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, eng_assembly: Path
 ) -> None:
     source = "Shop/tests/Prices/Quote.cs"
     name = "native Prices [net11.0]"
-    assembly = tmp_path / "Prices.dll"
-    assembly.touch()
     verdict = ci.Verdict(
         routes=[{"owner": "Shop", "id": "PRICE-001", "test": source, "witness": "Read"}]
     )
     verdict.inputs[name] = [source]
 
-    def run(root, work, app, *, locate, select):
-        assert locate and app == assembly
-        select(["Prices.Read"])
-        (work / "tests.trx").write_text(
-            '<TestRun><Results><UnitTestResult testName="Prices.Read" outcome="Failed"/></Results></TestRun>'
-        )
-        return ["Prices.Read"], 1
-
-    monkeypatch.setattr(ci, "vstest", run)
-    ci.native_suite(tmp_path, tmp_path, verdict, name, assembly, True)
+    native_probe(tmp_path, monkeypatch, eng_assembly, verdict, name)
     verdict.bind()
+    assert verdict.dotnet_executions[name]["admitted"]
     assert verdict.exits[name] == 1
-    assert verdict.failures == {name, name + " Prices.Read"}
+    assert verdict.failures == {name, "eng " + name, name + " Prices.Read"}
     assert verdict.gaps == {
         name + " source locations",
         f"Shop PRICE-001 test {source}::Read",
@@ -146,13 +137,11 @@ def test_unavailable_location_preserves_native_failures(
     ["none", "file", "methodName", "location", "type", "displayName", "missing"],
 )
 def test_mtp_original_discovery(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, eng_assembly: Path
 ) -> None:
     name = "native Prices [net11.0]"
     source = "Shop/tests/Prices/Quote.cs"
     other = "Shop/tests/Prices/Other.cs"
-    assembly = tmp_path / "Prices.dll"
-    assembly.touch()
     verdict = ci.Verdict(
         routes=[{"owner": "Shop", "id": "PRICE-001", "test": source, "witness": "Read"}]
     )
@@ -161,7 +150,7 @@ def test_mtp_original_discovery(
         "uid": "selected",
         "displayName": "Prices.Read",
         "type": {"methodName": "Read"},
-        "location": {"file": str(tmp_path / source)},
+        "location": {"file": str(tmp_path / "target/working copy" / source)},
     }
     if fault == "missing":
         del case["location"]
@@ -169,40 +158,27 @@ def test_mtp_original_discovery(
     if fault not in {"none", "missing"}:
         # A last-value-wins parse would retain only the claimed evidence.
         first = {
-            "file": str(tmp_path / other),
+            "file": str(tmp_path / "target/working copy" / other),
             "methodName": "Write",
             "type": {"methodName": "Write"},
-            "location": {"file": str(tmp_path / other)},
+            "location": {"file": str(tmp_path / "target/working copy" / other)},
             "displayName": "Prices.Write",
         }[fault]
         key = json.dumps(fault) + ":"
         assert packet.count(key) == 1
         packet = packet.replace(key, key + json.dumps(first) + "," + key)
 
-    def discover(command, *, cwd):
-        assert (
-            command == ["dotnet", assembly, "--list-tests", "json"] and cwd == tmp_path
-        )
-        return packet.encode()
-
-    def run(command, *, cwd):
-        assert command[:2] == ["dotnet", assembly] and cwd == tmp_path
-        assert verdict.selections[name] == ["selected"] and name not in verdict.exits
-        (tmp_path / "tests.trx").write_text(
-            '<TestRun><Results><UnitTestResult testId="selected" outcome="Failed"/></Results></TestRun>'
-        )
-        return subprocess.CompletedProcess(command, 1)
-
-    monkeypatch.setattr(subprocess, "check_output", discover)
-    monkeypatch.setattr(subprocess, "run", run)
-    ci.native_suite(tmp_path, tmp_path, verdict, name, assembly, False)
+    native_probe(tmp_path, monkeypatch, eng_assembly, verdict, name, packet.encode())
     verdict.bind()
     saved = json.loads(
         verdict.save(tmp_path / "saved.json", {"attempt": "one"}).read_bytes()
     )
+    assert saved["dotnetExecutions"][name]["admitted"]
     assert saved["selected"][name] == ["selected"]
     assert saved["outcomes"][name] == {"selected": ["failed"]}
-    assert saved["exits"][name] == 1 and saved["failures"] == [name, name + " selected"]
+    assert saved["exits"][name] == 1 and saved["failures"] == sorted(
+        [name, "eng " + name, name + " selected"]
+    )
     if fault == "none":
         assert not saved["gaps"]
         assert saved["requirements"][0]["checks"] == {name: ["selected"]}
@@ -230,18 +206,111 @@ def test_mtp_original_discovery(
     ids=["uid", "tests", "version", "boolean"],
 )
 def test_mtp_ambiguous_selection(
-    data: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    data: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, eng_assembly: Path
 ) -> None:
-    monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: data)
-    monkeypatch.setattr(
-        subprocess,
-        "run",
-        lambda *args, **kwargs: pytest.fail("ran ambiguous selection"),
-    )
-    with pytest.raises(ValueError):
-        ci.mtp(
+    verdict = ci.Verdict()
+    with pytest.raises(ValueError, match="Invalid MTP discovery schema or selection"):
+        native_probe(
             tmp_path,
-            tmp_path,
-            tmp_path / "Prices.dll",
-            select=lambda _: pytest.fail("invalid selection"),
+            monkeypatch,
+            eng_assembly,
+            verdict,
+            "native Prices [net11.0]",
+            data,
         )
+    assert not verdict.selections and not verdict.exits
+    assert any("--list-tests" in cmd for _, cmd in calls(tmp_path / "target"))
+    assert not any("--report-trx" in cmd for _, cmd in calls(tmp_path / "target"))
+
+
+def native_probe(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    eng_assembly: Path,
+    job: ci.Verdict,
+    name: str,
+    packet: bytes | None = None,
+):
+    # Exercise native selection, admission, actual command and report projection.
+    order, env = setup(
+        tmp_path / "target", eng_assembly, "vstest" if packet is None else "mtp"
+    )
+    root = Path(order["checkout"])
+    work = Path(order["directory"])
+    for file in ("selection.json", "listing.txt", "names.txt"):
+        (work / file).unlink(missing_ok=True)
+    if packet is not None:
+        source = tmp_path / "packet.json"
+        source.write_bytes(packet)
+        env.update(NET_PACKET=str(source), NET_UID="selected")
+    for key in ("PATH", "REAL_HOST", "NET_LOG", "NET_PACKET", "NET_UID"):
+        if key in env:
+            monkeypatch.setenv(key, env[key])
+    monkeypatch.setenv("NET_FAULT", "failed")
+    target = {
+        k: order[k]
+        for k in (
+            "assembly",
+            "framework",
+            "runner",
+            "targetHash",
+            "payloadHash",
+            "directory",
+        )
+    }
+    target["build"] = {"hash": order["buildHash"]}
+    order["restore"] = {"hash": order["restoreHash"]}
+    communicate = subprocess.Popen.communicate
+
+    def before(process, *args, **kwargs):
+        if process.args[2:] == ["execute", "dotnet"]:
+            assert job.selections[name] == (
+                ["Prices.Read"] if packet is None else ["selected"]
+            )
+            assert name not in job.exits
+        return communicate(process, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", before)
+    ci.native_suite(
+        root,
+        work,
+        job,
+        name,
+        Path(order["assembly"]),
+        packet is None,
+        order,
+        target,
+        (eng_assembly, ci.build_info(eng_assembly)),
+    )
+    if name + " selection" not in job.gaps:
+        assert job.dotnet_executions[name]["admitted"]
+    commands = [cmd for cwd, cmd in calls(tmp_path / "target") if cwd == str(root)]
+    if packet is None:
+        assert any(
+            "--ListFullyQualifiedTests" in cmd
+            and f"--Diag:{work / 'discovery.log'}" in cmd
+            for cmd in commands
+        )
+    else:
+        assert [
+            order["host"]["path"],
+            order["assembly"],
+            "--list-tests",
+            "json",
+        ] in commands
+
+
+def test_mtp_duplicate_rows_preserve_other_failures(
+    tmp_path: Path, eng_assembly: Path, monkeypatch: pytest.MonkeyPatch
+):
+    name = "native Prices [net11.0]"
+    job = ci.Verdict()
+    packet = b'{"schemaVersion":1,"tests":[{"uid":"repeat"},{"uid":"selected"},{"uid":"repeat"}]}'
+    with job.checking(name):
+        native_probe(tmp_path, monkeypatch, eng_assembly, job, name, packet)
+    assert job.gaps and job.exits.get(name) == 1
+    assert job.failures == {name, name + " selected"}
+    assert (
+        not job.dotnet_executions[name]["admitted"] and "eng " + name not in job.exits
+    )
+    assert sum("--report-trx" in cmd for _, cmd in calls(tmp_path / "target")) == 1

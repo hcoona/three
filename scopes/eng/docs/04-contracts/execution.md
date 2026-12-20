@@ -5,8 +5,9 @@ still match. Commands that interpret the catalog require Git and Pkl in the
 caller's environment. [Pytest execution](pytest.md) consumes a sealed
 native selection, not the catalog. It needs the selected Python
 environment and, for isolated projects, uv. [Node commands](node.md)
-consume the selected member step and environment without reading the
-catalog.
+consume the selected member step and environment. [.NET targets](dotnet.md)
+use the selected SDK, inner build and native discovery. Neither
+interprets the catalog.
 See [local setup](../../../../README.md#local-checks).
 
 ## Repository checks
@@ -75,8 +76,9 @@ In CI, validate the exact candidate, including a merge revision when
 applicable. Use a known matching artifact or build once for the job.
 For the direct verification CLI, the repository and model workers are
 two consumers in one job, not two build jobs. The same selection
-also supervises [pytest execution](pytest.md) for each project and
-[Node execution](node.md) for each selected member check. Establish one selection
+also supervises [pytest execution](pytest.md) for each project,
+[Node execution](node.md) for each selected member check and
+[.NET execution](dotnet.md) for each test target. Establish one selection
 outside their runner-specific environments. Before using it, each
 worker must match the entry path and the complete recorded payload.
 A failed or missing selection cannot be repaired by rebuilding in a

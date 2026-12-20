@@ -7,7 +7,7 @@ import sys
 import tomllib
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Callable, Generator, Iterable
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -18,7 +18,8 @@ from . import (
     acceptance,
     adr_index,
     bootstrap,
-    native_locations,
+    dotnet_execution,
+    dotnet_setup,
     node,
     node_execution,
     pytest_execution,
@@ -49,6 +50,10 @@ class Verdict:
     # Transient: the verified bytes, not a later read, supply case findings.
     verified_phases: dict[str, bytes] = field(default_factory=dict, repr=False)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    # Transient fingerprints of the pre-dispatch restore and build facts, including helpers.
+    verified_setup: dict[str, str] = field(default_factory=dict, repr=False)
+    dotnet_setup: dict[str, dict] = field(default_factory=dict)
+    dotnet_executions: dict[str, dict] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
     node_setup: dict[str, dict] = field(default_factory=dict)
     node_executions: dict[str, dict] = field(default_factory=dict)
@@ -197,7 +202,8 @@ class Verdict:
                 matches = [
                     item
                     for item in items
-                    if display.get(item, item).partition("(")[0].split(".")[-1] == name
+                    if item in self.outcomes.get(suite, {})
+                    and display.get(item, item).partition("(")[0].split(".")[-1] == name
                     and observed.get(item) == {"file": file, "method": name}
                 ]
             else:
@@ -278,6 +284,10 @@ class Verdict:
             )
         if self.pytest_executions:
             result["pytestExecutions"] = self.pytest_executions
+        if self.dotnet_setup or self.dotnet_executions:
+            result.update(
+                dotnetSetup=self.dotnet_setup, dotnetExecutions=self.dotnet_executions
+            )
         if self.native_locations:
             result["nativeLocations"] = self.native_locations
         if self.bases:
@@ -902,9 +912,14 @@ def eng_payload(build: str) -> list[str]:
 ENG_TESTS = "scopes/eng/tests/Eng.Tests/Eng.Tests.csproj"
 
 
-def native(root: Path, work: Path, verdict: Verdict) -> None:
-    # Test roots may also contain helpers. MSBuild decides which outputs
-    # are test applications. Ownership is checked separately by eng.
+def native(
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    tool: dotnet_execution.Tool | None = None,
+    request: dict[str, str] | None = None,
+) -> None:
+    # Git defines the input inventory, MSBuild supplies the per-target expansion.
     projects = {
         path.relative_to(root).as_posix()
         for path in sources(root, ":(glob,icase)**/tests/**/*.csproj")
@@ -913,127 +928,63 @@ def native(root: Path, work: Path, verdict: Verdict) -> None:
     compiled: set[Path] = set()
     if ENG_TESTS not in projects:
         verdict.gaps.add(f"native {ENG_TESTS}")
-    for index, project in enumerate(sorted(projects)):
-        name = f"native {project}"
-        with verdict.checking(name):
-            directory = work / str(index)
-            directory.mkdir(parents=True)
-            build = [
-                "dotnet",
-                "msbuild",
-                str(root / project),
-                "-p:Configuration=Release",
-                "-p:RestoreLockedMode=true",
-                f"-p:ArtifactsPath={directory}",
-            ]
-            # The outer build may have none of the test properties.
-            frameworks = restore_frameworks(root, build, directory)
-            verdict.expansion.frameworks[project] = frameworks.copy()
-            for number, framework in enumerate(frameworks):
-                target = f"{name} [{framework}]"
-                with verdict.checking(target):
-                    output = directory / str(number)
-                    output.mkdir()
-                    inputs: set[Path] = set()
-                    suite = native_build(root, build, output, framework, inputs)
-                    verdict.expansion.builds[target] = (
-                        "helper" if suite is None else "tests"
-                    )
-                    compiled.update(inputs)
-                    if suite is not None:
-                        verdict.inputs[target] = sorted(
-                            p.relative_to(root).as_posix() for p in inputs & required
+    subject = request or {
+        "candidate": "worktree",
+        "attempt": "local-" + uuid.uuid4().hex,
+    }
+    if projects:
+        host = dotnet_setup.program(root, verdict)
+        for path in sorted(projects):
+            name = f"native {path}"
+            with verdict.checking(name):
+                project = dotnet_setup.prepare(root, work, verdict, path, host, subject)
+                frameworks = project.restore()
+                seen = set()
+                for number, framework in enumerate(frameworks):
+                    target = f"{name} [{framework}]"
+                    with verdict.checking(target):
+                        output = project.directory / str(number)
+                        build, inputs = project.build(
+                            target, output, framework, required
                         )
-                        native_suite(root, output, verdict, target, *suite)
-                    elif project == ENG_TESTS:
-                        verdict.gaps.add(target)
-                    else:
-                        print(f"Build only: {target}", flush=True)
+                        compiled.update(inputs)
+                        if build["kind"] == "helper":
+                            if path == ENG_TESTS:
+                                verdict.gaps.add(target)
+                            else:
+                                print(f"Build only: {target}", flush=True)
+                            continue
+                        assembly = Path(build["assembly"])
+                        if assembly in seen:
+                            raise ValueError(
+                                "Shared executable path across test frameworks."
+                            )
+                        seen.add(assembly)
+                        native_suite(
+                            root,
+                            output,
+                            verdict,
+                            target,
+                            assembly,
+                            build["runner"] == "vstest",
+                            project.record,
+                            build,
+                            tool,
+                        )
     check_inputs(root, verdict, "C# test input", required, compiled)
-
-
-def restore_frameworks(root: Path, build: list[str], work: Path) -> list[str]:
-    report = work / "restore.json"
-    subprocess.run(
-        [
-            *build,
-            "-target:Restore",
-            "-getProperty:TargetFramework,TargetFrameworks",
-            f"-getResultOutputFile:{report}",
-        ],
-        cwd=root,
-        check=True,
-    )
-    props = report_object(report.read_bytes(), "MSBuild").get("Properties")
-    keys = ("TargetFramework", "TargetFrameworks")
-    if not isinstance(props, dict) or not all(
-        isinstance(props.get(key), str) for key in keys
-    ):
-        raise ValueError("Missing target framework properties.")
-    declared = props["TargetFrameworks"] or props["TargetFramework"]
-    frameworks = [item.strip() for item in declared.split(";")]
-    if not all(frameworks) or len(set(frameworks)) != len(frameworks):
-        raise ValueError("Expected distinct, nonempty target frameworks.")
-    return frameworks
-
-
-def native_build(
-    root: Path, build: list[str], work: Path, framework: str, compiled: set[Path]
-) -> tuple[Path, bool] | None:
-    report = work / "build.json"
-    flags = ("IsTestProject", "IsTestingPlatformApplication", "UsingMSTestSdk")
-    subprocess.run(
-        [
-            *build,
-            "-target:Build",
-            f"-p:TargetFramework={framework}",
-            "-getProperty:TargetPath,TargetFramework," + ",".join(flags),
-            "-getItem:PackageReference,Compile",
-            f"-getResultOutputFile:{report}",
-        ],
-        cwd=root,
-        check=True,
-    )
-    result = report_object(report.read_bytes(), "MSBuild")
-    props = result.get("Properties")
-    if (
-        not isinstance(props, dict)
-        or props.get("TargetFramework") != framework
-        or not isinstance(props.get("TargetPath"), str)
-        or not all(isinstance(props.get(key), str) for key in flags)
-    ):
-        raise ValueError("Invalid MSBuild test properties.")
-    values = {props[key].lower() for key in flags}
-    if not values <= {"", "true", "false"}:
-        raise ValueError(f"Invalid test flags: {values}")
-    items = result.get("Items")
-    files = items.get("Compile") if isinstance(items, dict) else None
-    if not isinstance(files, list) or not all(
-        isinstance(file, dict)
-        and isinstance(file.get("FullPath"), str)
-        and Path(file["FullPath"]).is_absolute()
-        for file in files
-    ):
-        raise ValueError("Missing MSBuild compile inputs.")
-    compiled.update(Path(file["FullPath"]) for file in files)
-    if "true" not in values:
-        return None
-    assembly = Path(props["TargetPath"]).resolve()
-    if not assembly.is_relative_to(work.parent.resolve()) or not assembly.is_file():
-        raise ValueError(f"Missing test executable for {framework}.")
-    references = items.get("PackageReference") if isinstance(items, dict) else None
-    if not isinstance(references, list) or not all(
-        isinstance(ref, dict) and isinstance(ref.get("Identity"), str)
-        for ref in references
-    ):
-        raise ValueError("Missing MSBuild package reference list.")
-    # Select before discovery. The xUnit v3 MTP UID is not its TRX GUID.
-    packages = {ref["Identity"].lower() for ref in references}
-    return assembly, "xunit.runner.visualstudio" in packages
+    dotnet_execution.close(verdict, root, subject, tool, projects)
 
 
 def native_suite(
-    root: Path, work: Path, verdict: Verdict, name: str, assembly: Path, xunit: bool
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    name: str,
+    assembly: Path,
+    xunit: bool,
+    setup: dict,
+    target: dict,
+    tool: dotnet_execution.Tool | None,
 ) -> None:
     print(build_info(assembly), flush=True)
     locate = any(
@@ -1041,139 +992,40 @@ def native_suite(
         and route["test"] in verdict.inputs.get(name, [])
         for route in verdict.routes
     )
-
-    def select(cases: list[str]) -> None:
-        verdict.select(name, cases)
-
-    discovery = None
-    if xunit:
-        expected, code = vstest(root, work, assembly, locate=locate, select=select)
-        key = "testName"
-    else:
-        discovery, code = mtp(root, work, assembly, select=select)
-        expected = [case["uid"] for case in discovery.cases]
-        verdict.display_names[name] = {
-            case["uid"]: case["displayName"]
-            for case in discovery.cases
-            if isinstance(case.get("displayName"), str)
-        }
-        key = "testId"
-    verdict.exit(name, code)
-    if name not in verdict.selections:
-        verdict.gaps.add(name + " selection")
-    results = ElementTree.parse(work / "tests.trx").iterfind(
-        "./{*}Results/{*}UnitTestResult"
-    )
-    verdict.coverage(
+    cases = dotnet_setup.discover(
+        root,
+        work,
+        verdict,
         name,
-        expected,
-        ((case.get(key, ""), case.get("outcome", "").lower()) for case in results),
+        assembly,
+        xunit,
+        target,
+        setup["host"]["path"],
+        locate,
+    )
+    dotnet_execution.dispatch(
+        verdict,
+        name,
+        work,
+        dotnet_execution.order_for(setup, target, cases),
+        tool if dotnet_setup.unique_cases(cases) else None,
     )
 
-    if locate:
-        with verdict.checking(name + " source locations"):
-            verdict.native_locations[name] = (
-                native_locations.vstest(
-                    root, work / "discovery.log", assembly, expected
-                )
-                if discovery is None
-                else native_locations.mtp(root, discovery, expected)
-            )
 
-
-def vstest_cases(methods: list[str], listing: str) -> list[str]:
-    """Keep xUnit theory rows distinct; the SDK's FQN file collapses them."""
-    lines = listing.splitlines()
-    if (
-        not lines
-        or not lines[0].startswith("VSTest version ")
-        or lines[1:3] != ["", "The following Tests are available:"]
-    ):
-        raise ValueError("Unrecognized VSTest discovery header.")
-    names = []
-    for line in lines[3:]:
-        if not line.startswith("    ") or not line.strip():
-            raise ValueError(f"Unexpected VSTest discovery line: {line!r}")
-        names.append(line[4:])
-    owners = {name.partition("(")[0] for name in names}
-    if not methods or len(set(methods)) != len(methods):
-        raise ValueError("Expected distinct, nonempty VSTest method selection.")
-    duplicates = {
-        n.partition("(")[0] for n, count in Counter(names).items() if count > 1
-    }
-    if duplicates:
-        raise ValueError(
-            f"Duplicate VSTest display names in {sorted(duplicates)}. "
-            "Use distinct, serializable theory arguments; long names may be truncated."
-        )
-    if owners != set(methods):
-        raise ValueError(
-            f"VSTest method mismatch: missing={sorted(set(methods) - owners)}, "
-            f"unexpected={sorted(owners - set(methods))}"
-        )
-    return names
-
-
-def vstest(
-    root: Path,
-    work: Path,
-    assembly: Path,
-    *,
-    locate: bool = False,
-    select: Callable[[list[str]], None],
-) -> tuple[list[str], int]:
-    command = ["dotnet", "vstest", assembly]
-    selection = work / "names.txt"
-    subprocess.run(
-        [
-            *command,
-            "--ListFullyQualifiedTests",
-            f"--ListTestsTargetPath:{selection}",
-            *([f"--Diag:{work / 'discovery.log'}"] if locate else []),
-        ],
-        cwd=root,
-        check=True,
-    )
-    methods = selection.read_text(encoding="utf-8-sig").splitlines()
-    listing = subprocess.check_output(
-        [*command, "--ListTests"],
-        cwd=root,
-        env={**os.environ, "DOTNET_CLI_UI_LANGUAGE": "en-US", "VSLANG": "1033"},
-        encoding="utf-8",
-    )
-    expected = vstest_cases(methods, listing)
-    select(expected)
-    for case in expected:
-        print("Native test", case)
-    tests = subprocess.run(
-        [*command, "--Logger:trx;LogFileName=tests.trx", f"--ResultsDirectory:{work}"],
-        cwd=root,
-    )
-    return expected, tests.returncode
-
-
-def mtp(
-    root: Path, work: Path, assembly: Path, *, select: Callable[[list[str]], None]
-) -> tuple[native_locations.MtpDiscovery, int]:
-    command = ["dotnet", assembly]
-    discovery = native_locations.discover_mtp(
-        subprocess.check_output([*command, "--list-tests", "json"], cwd=root)
-    )
-    select([case["uid"] for case in discovery.cases])
-    for case in discovery.cases:
-        print("Native test", case["uid"], case.get("displayName", ""))
-    tests = subprocess.run(
-        [
-            *command,
-            "--results-directory",
-            work,
-            "--report-trx",
-            "--report-trx-filename",
-            "tests.trx",
-        ],
-        cwd=root,
-    )
-    return discovery, tests.returncode
+def check_dotnet(root: Path, report: Path | None = None) -> int:
+    """Verify the working tree, including uncommitted test inputs."""
+    check_report(root, report)
+    request = {"candidate": "worktree", "attempt": "local-" + uuid.uuid4().hex}
+    verdict = Verdict()
+    with TemporaryDirectory() as directory:
+        work = Path(directory)
+        selected = prepare_eng(root, work, verdict)
+        tool = (work / ENG_ENTRY, selected) if selected else None
+        with verdict.checking("native"):
+            native(root, work / "native", verdict, tool, request)
+    if report is not None:
+        print(f"Evidence: {verdict.save(report, request)}")
+    return verdict.finish()
 
 
 def node_suites(
@@ -1322,11 +1174,11 @@ def check(
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
         python_workers(root, work, verdict, selected, request)
+        tool = (work / ENG_ENTRY, selected) if selected is not None else None
         with verdict.checking("native"):
-            native(root, work / "native", verdict)
+            native(root, work / "native", verdict, tool, request)
         with verdict.checking("node workspace"):
             if node.required(root):
-                tool = (work / ENG_ENTRY, selected) if selected is not None else None
                 node_suites(root, work / "node", verdict, request=request, tool=tool)
         with verdict.checking("plan coverage"):
             reconcile(verdict)

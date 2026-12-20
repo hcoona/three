@@ -392,3 +392,13 @@ RetryStep violates NoReplay. StopOnFailure must violate Eventual
 with stuttering, not just fail to parse or report a deadlock.
 The actual pnpm member list, script semantics and diagnostic
 projection require separate native and consumer checks.
+
+## .NET delivery
+
+[DotnetDelivery](../specs/DotnetDelivery.tla) uses the shared attempt
+and completion rules with two test frameworks and a helper.
+[DotnetDeliveryOracle](DotnetDeliveryOracle.tla) exports 16 scenarios
+(240 states) to the [driver tests](../tests/test_dotnet_delivery.py).
+RetryTarget violates OneDispatch. TrustTargetExit and TrustTrxRows
+violate ExactDelivery. StopAfterFailure violates Eventual by leaving
+an independent target undispatched. Progress assumes terminating work.

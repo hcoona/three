@@ -111,3 +111,20 @@ or file and its exact identity. Distinguish unavailable, withheld and
 shortened detail. Do not upload raw reports, unrelated environment
 data or arbitrary log streams. Missing detail cannot cancel a failure
 or repair a gap. See the [diagnostic cases](../06-acceptance/engineering-platform.md#platform-007).
+
+## PLATFORM-008
+
+The developer running .NET checks and the reviewer assessing a merge
+need each selected target's own evidence. This applies
+[CI-001 through CI-003](ci.md) and [the job tool rule](../../../scopes/eng/docs/03-requirements/first-version.md#eng-004)
+to the [.NET execution handoff](../../../scopes/eng/docs/03-requirements/dotnet.md#eng-012).
+The handoff is an engineering choice under ADR-0014.
+
+Retain the locked restore, all inner builds including helpers, actual
+compiler inputs, native discovery, test exits and attributable results.
+Do not use a setup exit as a test exit, infer a selection from the TRX,
+or credit another target's observations even if every case ID matches.
+A missing handoff prevents success. Keep current failures and continue
+independent work without replaying a sent request. Cover the
+[local and CI callers](../06-acceptance/engineering-platform.md#platform-008)
+without requiring a clean commit for a working-tree test.

@@ -142,6 +142,11 @@ has the same pre-dispatch behavior. Use `node-failed` for a failed
 script and `node-incomplete` for missing process or output evidence.
 Check both the operation and the native exit.
 
+[.NET test targets](dotnet.md) use `dotnetExecution`. An invalid order
+or unavailable prerequisite cannot supply a receipt. A failed native
+test process gives `dotnet-failed`; missing process or output evidence
+gives `dotnet-incomplete`. Preserve both when applicable.
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

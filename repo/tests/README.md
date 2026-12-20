@@ -165,6 +165,12 @@ each tracked or non-ignored `*.csproj` below a `tests/` directory in
 Release with locked restore, including helpers. Use templates such as
 [Project.csproj.in](fixtures/Project.csproj.in) for fixture data.
 
+For local evidence append `--report PATH` with a fresh external path.
+The [driver](../docs/05-design/dotnet.md) checks your working tree,
+including uncommitted changes. It uses one matching CLI build for
+[every test target](../../scopes/eng/docs/04-contracts/dotnet.md).
+This is not whole-attempt verification.
+
 The runner compares Git's C# sources under `tests/` with the union of
 the test and helper builds' MSBuild `Compile` inputs across frameworks.
 A loose test beside its project is a gap even when all discovered cases

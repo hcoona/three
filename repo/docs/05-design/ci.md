@@ -63,7 +63,7 @@ failure in one package does not cancel independent steps. The
 pytest operations. A clean tree
 afterward cannot establish that a package hook never wrote to a file.
 
-For .NET, select the runner before discovery. For Microsoft.Testing.Platform,
+For .NET, [bind each inner target](dotnet.md) and select the runner before discovery. For Microsoft.Testing.Platform,
 match the IDs from `--list-tests json` against `testId` in the
 [TRX report](https://learn.microsoft.com/en-us/dotnet/core/testing/microsoft-testing-platform-extensions-test-reports#visual-studio-test-reports-trx).
 The xUnit v3 runner can report a UID different from the TRX GUID. For
@@ -228,6 +228,7 @@ Compare `request` with the live parents, candidate and attempt. Check
 suite key. Python case IDs include the phase. Do not count phases or
 runtime subtests as additional selected cases. `subtests` records counts
 of child reports by suite, parent phase and outcome, not parameter values.
+For .NET inspect [dotnetSetup and dotnetExecutions](dotnet.md#transfer-and-closure).
 For a Node workspace inspect [nodeSetup, nodeExecutions and
 nodeDiagnostics](node.md#reading-a-report). Both the native command
 and its supervisor need an exit. The reporter projection is not
