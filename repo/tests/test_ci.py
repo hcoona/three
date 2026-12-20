@@ -288,7 +288,7 @@ def test_native_result_identity(tmp_path: Path, xunit: bool, key: str) -> None:
     data = (
         f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
         f'<UnitTestResult {key}="Cases.First" {other}="Cases.Second" executionId="run" outcome="Passed"/>'
-        f'</Results><TestDefinitions><UnitTest id="{uid}"><Execution id="run"/>'
+        f'</Results><TestDefinitions><UnitTest id="{uid}" name="Cases.First"><Execution id="run"/>'
         f'<TestMethod codeBase="{assembly}"/></UnitTest></TestDefinitions>'
         '<ResultSummary outcome="Completed"><Counters total="1" passed="1" executed="1" failed="0"/></ResultSummary></TestRun>'
     ).encode()

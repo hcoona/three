@@ -9,7 +9,9 @@ TLA+: [Publish](../../specs/DotnetTarget.tla) → [ExactTarget](../../verificati
 Compare MTP with VSTest, including their different fixed argument
 lists. Substitute the same-named assembly built for another framework,
 the host, SDK, tool, project, dependency, runner, discovery or sealed
-request. Try an occupied report without a launch marker and a marker
+request. Keep all of them consistent with a sibling while only
+MSBuild's original target disagrees. An earlier non-executable file
+on PATH must not hide the selected host. Try an occupied report without a launch marker and a marker
 without the report. Reject a build-only helper. Check a failed test
 with and without output, interruption, failure to launch and failed
 log drainage. A missing native exit is not zero.

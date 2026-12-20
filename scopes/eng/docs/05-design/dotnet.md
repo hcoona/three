@@ -8,7 +8,8 @@ the CLI checks its sealed inputs, not the semantics of a second parser.
 
 1. Decoding and observing identity stutter. Compare the selected host,
    SDK, tool and project, the restore ordinal, evaluated properties,
-   payload and discovery files. Equal case names do not establish
+   payload and discovery files. On Linux require execute access for
+   the host selected from PATH, not merely a matching basename. Equal case names do not establish
    `SameTarget`. A changed selection or occupied output cannot reserve
    a launch.
 2. The exclusive marker commits `Reserve`. Use fixed arguments and

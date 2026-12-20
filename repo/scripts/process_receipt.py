@@ -36,10 +36,10 @@ def receive(
     receipt = document.get(key) if isinstance(document, dict) else None
     if not isinstance(receipt, dict) or receipt.get("order") != record["order"]:
         raise ValueError("Missing or foreign execution receipt.")
-    if command is not None and receipt.get("command") != command:
-        if isinstance(receipt.get("command"), list):
-            record["rejectedOutput"] = True
-        raise ValueError("Unconfirmed native invocation.")
+    observed = receipt.get("command")
+    if command is not None and isinstance(observed, list) and observed != command:
+        record["rejectedOutput"] = True
+        raise ValueError("Different native invocation.")
     code = receipt.get("nativeExit")
     if type(code) is int:
         verdict.exit(label, code)
@@ -73,6 +73,9 @@ def receive(
         raise ValueError("Different native output bytes.")
     expected = {"order", "nativeExit", "drained"}
     if command is not None:
+        # An absent invocation cannot hide a positive output conflict.
+        if observed != command:
+            raise ValueError("Unconfirmed native invocation.")
         expected.add("command")
         facts["command"] = command
     if required:

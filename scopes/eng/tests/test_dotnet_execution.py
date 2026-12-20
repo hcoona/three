@@ -300,3 +300,38 @@ def test_installed_dotnet_target(tmp_path: Path):
         len([cmd for _, cmd in calls(tmp_path / "target") if "--report-trx" in cmd])
         == 1
     )
+
+
+def test_original_target_path(tmp_path: Path, eng_assembly: Path):
+    # The command, discoveries, hash and payload all agree on the other
+    # executable. Only the independent inner build still says net11.
+    base = tmp_path / "target"
+    order, env = setup(base, eng_assembly)
+    work = Path(order["directory"])
+    other = work.parent / "bin/net10.0/Same.dll"
+    order["assembly"] = str(other)
+    order["targetHash"] = digest(other)
+    order["listCommand"][2] = order["methodsCommand"][2] = str(other)
+    (work / "payload.json").write_text(json.dumps({other.name: digest(other)}))
+    order["payloadHash"] = digest(work / "payload.json")
+    (work / "selection.json").write_bytes(json.dumps(order).encode())
+    result = run(order, env)
+    assert result.returncode == 1 and "dotnetExecution" not in json.loads(result.stdout)
+    assert not (work / "test.started").exists() and not any(
+        "--Logger:trx;LogFileName=tests.trx" in cmd for _, cmd in calls(base)
+    )
+
+
+def test_non_executable_predecessor(eng_assembly: Path, tmp_path: Path):
+    order, env = setup(tmp_path / "target", eng_assembly)
+    ignored = tmp_path / "ignored"
+    ignored.mkdir()
+    (ignored / "dotnet").write_text("not an executable")
+    env["PATH"] = str(ignored) + os.pathsep + env["PATH"]
+    assert shutil.which("dotnet", path=env["PATH"]) == order["host"]["path"]
+    result = run(order, env)
+    assert (
+        result.returncode == 0
+        and json.loads(result.stdout)["dotnetExecution"]["command"][0]
+        == order["host"]["path"]
+    )

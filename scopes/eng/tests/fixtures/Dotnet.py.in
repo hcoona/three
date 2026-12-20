@@ -109,7 +109,7 @@ if fault not in {"absent","absentFailed"}:
     with trx.open("x") as f:
         f.write('<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010" id="run">')
         f.write(f'<Results><UnitTestResult testName="Prices.Read" testId="{uid}" executionId="run" outcome="{status}"/></Results>')
-        f.write(f'<TestDefinitions><UnitTest id="{uid}"><Execution id="run"/><TestMethod codeBase={quoteattr(str(app))}/></UnitTest></TestDefinitions>')
+        f.write(f'<TestDefinitions><UnitTest id="{uid}" name="Prices.Read"><Execution id="run"/><TestMethod codeBase={quoteattr(str(app))}/></UnitTest></TestDefinitions>')
         if fault not in {"partial","both"}:
             f.write(f'<ResultSummary outcome="{summary}"><Counters total="1" executed="1" passed="{int(not bad)}" failed="{int(bad)}"/></ResultSummary>')
         f.write('</TestRun>')

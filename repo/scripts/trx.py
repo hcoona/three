@@ -30,7 +30,9 @@ def project(
 
     # storage is lowercased even on Linux. Join each row to its exact
     # definition, not just to a plausible case or file somewhere in the run.
-    definitions: dict[tuple[str, str], list[str]] = defaultdict(list)
+    key_field = "testName" if runner == "vstest" else "testId"
+    definition_field = "name" if runner == "vstest" else "id"
+    definitions: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
     for definition in document.findall(f"{NS}TestDefinitions/{NS}UnitTest"):
         executions = definition.findall(NS + "Execution")
         methods = definition.findall(NS + "TestMethod")
@@ -38,18 +40,21 @@ def project(
             job.gaps.add(name + " definition")
             continue
         key = (definition.get("id", ""), executions[0].get("id", ""))
-        definitions[key].append(methods[0].get("codeBase", ""))
+        definitions[key].append(
+            (methods[0].get("codeBase", ""), definition.get(definition_field, ""))
+        )
 
-    key_field = "testName" if runner == "vstest" else "testId"
     rows = set()
     observed = set()
     for row in document.findall(f"{NS}Results/{NS}UnitTestResult"):
         key = (row.get("testId", ""), row.get("executionId", ""))
-        if not all(key) or definitions.get(key) != [str(assembly)]:
+        # A valid pair of IDs can belong to another case in this same DLL.
+        item = row.get(key_field, "")
+        if not all(key) or not item or definitions.get(key) != [(str(assembly), item)]:
             job.gaps.add(name + " definition")
             continue
         observed.add(key)
-        rows.add((key, row.get(key_field, ""), row.get("outcome", "").lower()))
+        rows.add((key, item, row.get("outcome", "").lower()))
     job.coverage(name, cases, ((item, state) for _, item, state in rows))
     if (
         len(document.findall(NS + "Results")) != 1

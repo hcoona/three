@@ -56,6 +56,10 @@ def exercise(root, base, entry, kind, patch):
                     record["exit"] = 1
                 if kind == "bytes":
                     receipt["outputHash"] = "0" * 64
+                if kind == "lostCommand":
+                    del receipt["command"]
+                if kind == "damagedCommand":
+                    receipt["command"] = 1
                 if kind == "wrongCommand":
                     receipt["command"][2] = "another assembly"
                 reply = json.dumps(doc).encode()
@@ -284,7 +288,9 @@ def test_target_closure(
         assert v.gaps and v.finish() == 1, kind
 
 
+@pytest.mark.parametrize("fault", ["ok", "lostCommand", "damagedCommand"])
 def test_lost_target_does_not_repeat_or_replace(
+    fault: str,
     git_worktree: Path,
     tmp_path: Path,
     eng_assembly: Path,
@@ -303,8 +309,9 @@ def test_lost_target_does_not_repeat_or_replace(
 
     monkeypatch.setattr(dotnet_setup, "read_output", replace)
     base = tmp_path / "run"
-    job = exercise(git_worktree, base, eng_assembly, "ok", monkeypatch)
+    job = exercise(git_worktree, base, eng_assembly, fault, monkeypatch)
     assert "eng " + FIRST in job.gaps and FIRST not in job.outcomes
+    assert job.dotnet_executions[FIRST]["rejectedOutput"]
     assert not job.failures and job.outcomes[SECOND] == {CASE: ["passed"]}
     assert len(launched(base)) == 2
 
@@ -323,8 +330,8 @@ def test_native_definitions(issue: str):
         '<UnitTestResult testName="A" testId="1" executionId="a" outcome="Failed"/>'
         + second
         * (2 if issue == "repeated" else 1)
-        + f'</Results><TestDefinitions><UnitTest id="1"><Execution id="a"/><TestMethod codeBase="{path}"/></UnitTest>'
-        f'<UnitTest id="2"><Execution id="b"/><TestMethod codeBase="{source}"/></UnitTest></TestDefinitions>'
+        + f'</Results><TestDefinitions><UnitTest id="1" name="A"><Execution id="a"/><TestMethod codeBase="{path}"/></UnitTest>'
+        f'<UnitTest id="2" name="B"><Execution id="b"/><TestMethod codeBase="{source}"/></UnitTest></TestDefinitions>'
         '<ResultSummary outcome="Failed"><Counters total="2" passed="1" failed="1" executed="2"/></ResultSummary></TestRun>'
     )
     if issue == "counters":
@@ -395,3 +402,23 @@ def test_worktree_test_dotnet(git_worktree: Path, tmp_path: Path):
         == 1
     )
     assert not (root / "out.json").exists()
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_swapped_definitions(failed: bool):
+    # Exchange *both* IDs. Every key remains valid and all rows refer to one DLL.
+    status = "Failed" if failed else "Passed"
+    summary = "Failed" if failed else "Completed"
+    xml = (
+        f'<TestRun xmlns="{trx.NS[1:-1]}"><Results>'
+        f'<UnitTestResult testName="A" testId="2" executionId="b" outcome="{status}"/>'
+        '<UnitTestResult testName="B" testId="1" executionId="a" outcome="Passed"/>'
+        '</Results><TestDefinitions><UnitTest id="1" name="A"><Execution id="a"/><TestMethod codeBase="/tmp/A.dll"/></UnitTest>'
+        '<UnitTest id="2" name="B"><Execution id="b"/><TestMethod codeBase="/tmp/A.dll"/></UnitTest></TestDefinitions>'
+        f'<ResultSummary outcome="{summary}"><Counters total="2" executed="2" passed="{2 - int(failed)}" failed="{int(failed)}"/></ResultSummary></TestRun>'
+    )
+    job = ci.Verdict()
+    job.select(FIRST, ["A", "B"])
+    trx.project(job, FIRST, Path("/tmp/A.dll"), "vstest", ["A", "B"], xml.encode())
+    assert FIRST + " definition" in job.gaps
+    assert not job.outcomes[FIRST] and not job.failures

@@ -50,10 +50,12 @@ tool or switch adapters. Continue later targets even after a failure.
 Progress assumes finite native work and eventual scheduling and EOF.
 
 Consume the TRX snapshot once. Compare the supervisor's digest with
-those bytes, not a later read. A conflicting seal excludes the output.
+those bytes, not a later read. A conflicting seal excludes the output,
+even if command evidence is also missing.
 For each result check its execution and test ID against the corresponding
 definition and exact `TestMethod` code base, not the lowercased storage
-name. Use the selected runner's comparison key. Require terminal run
+name. For VSTest also match the definition name to the complete
+reported test name. Keep MTP on its selected UID, not the display name. Require terminal run
 evidence as well as complete case coverage. Do not accept DTDs or
 import general external reports. Preserve attributable failures even
 when another row, the summary or the delivery is incomplete.
