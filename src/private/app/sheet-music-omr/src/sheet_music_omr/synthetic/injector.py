@@ -71,6 +71,7 @@ from sheet_music_omr.writer import write_document, write_event
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Iterator
     from pathlib import Path
+    from types import UnionType
     from typing import Literal
 
     from sheet_music_omr.model import Direction, Event, NoteFlag, TupletItem
@@ -437,7 +438,7 @@ class _Planner:
             if isinstance(p.event, Note) and not p.is_grace
         ]
         self.native = _native_counts(self.events)
-        self.style = _pedal_style(self.events, self.rng)
+        self.style: _PedalStyle = _pedal_style(self.events, self.rng)
         self.labels = count(max(base.relations.relations, default=0) + 1)
         self.edits = _Edits()
         self.spans = [
@@ -539,7 +540,9 @@ class _Planner:
             if not limit:
                 break
 
-    def _anchors(self, kind: type, *, boundary: bool) -> Iterator[Placed]:
+    def _anchors(
+        self, kind: type | UnionType, *, boundary: bool
+    ) -> Iterator[Placed]:
         blocked = {
             (p.staff, p.time) for p in self.events if isinstance(p.event, kind)
         }
@@ -737,7 +740,7 @@ class _Planner:
             if not limit:
                 break
 
-    def _flag_candidates(self, flags: type) -> Iterator[Placed]:
+    def _flag_candidates(self, flags: type | UnionType) -> Iterator[Placed]:
         return (
             p
             for p in self.notes
@@ -1093,6 +1096,157 @@ def _place_slurs(
     return changed
 
 
+@dataclass(frozen=True, slots=True)
+class MarkContrast:
+    """One whole-score control, before checking the actual printed system.
+
+    The word, if any, opens the given measure on staff 1. The bass site
+    stays fixed even when there is no added digit. Onsets are in whole notes.
+    """
+
+    word: str | None
+    word_measure: int | None
+    finger_measure: int
+    finger_onset: Fraction
+    digit: int | None
+    variant: InjectionResult
+
+
+def _direct_positions(events: Iterable[Event]) -> Iterator[bool]:
+    """Use the timeline's leaf numbering, even after nested tuplets."""
+    for event in events:
+        if isinstance(event, Tuplet):
+            for _ in _direct_positions(event.items):
+                yield False
+        else:
+            yield True
+
+
+def _contrast_sites(
+    base: Analysis, measure: int, staff: int
+) -> Iterator[Placed]:
+    lines = [
+        line for line in base.timeline.lines if line.frame.measure == measure
+    ]
+    own = [line for line in lines if line.line.staff == staff]
+    if len(own) != 1 or own[0].line.voice != 1:
+        return
+    line = own[0]
+    events = [p for other in lines for p in other.events]
+    attacks = Counter(
+        p.onset
+        for p in events
+        if p.displayed_staff == staff and isinstance(p.event, Note)
+    )
+    if staff == _TREBLE and any(
+        not p.onset
+        and (p.is_direction or p.is_grace or p.staff != p.displayed_staff)
+        for p in events
+    ):
+        return
+    direct = _direct_positions(line.line.events)
+    for placed, outside in zip(line.events, direct, strict=True):
+        note = placed.event
+        if (
+            not outside
+            or not isinstance(note, Note)
+            or placed.is_grace
+            or placed.displayed_staff != staff
+            or attacks[placed.onset] != 1
+            or not _safe_start(placed)
+        ):
+            continue
+        if staff == _TREBLE:
+            if not placed.onset:
+                yield placed
+        elif len(note.pitches) == 1 and not note.pitches[0].fingering:
+            yield placed
+
+
+def inject_mark_contrasts(
+    score: AssembledScore, *, seed: str, first_measure: int
+) -> tuple[MarkContrast, ...]:
+    """Cross one expression with one later fingering, without resampling.
+
+    Choose three consecutive measures (one-based) before rendering. Require
+    two plain treble openings and a single, unmarked bass note in the third
+    bar. Use the last eligible bass attack. Each site needs a sole voice 1
+    on its own staff. Never replace an existing mark or a tied continuation.
+
+    Return no variants for unavailable sites or a nonpositive sampled
+    shortfall in either category. Otherwise return nine controls in row
+    order: no word, then the same word in the first or second bar; within
+    each row, no digit then two distinct digits. These sparse interventions
+    are not samples from the bulk density distribution. The caller must
+    verify the printed sites, actual breaks and effective supervision.
+    """
+    base = _checked_input(score)
+    if (
+        type(first_measure) is not int
+        or not 1 <= first_measure <= len(score.blocks) - 2
+    ):
+        msg = "Expected three consecutive source measures"
+        raise ValueError(msg)
+    planner = _Planner(
+        base,
+        seed=seed,
+        fingers=_FingeringPolicy(
+            distinct=False,
+            single_voice=True,
+            outer_voice=False,
+            prefer_staff_order=False,
+            separate_staves=True,
+        ),
+    )
+    for category in ("N6", "N3"):
+        demand = round(_rate(planner.rng, category) * len(score.blocks))
+        if demand <= planner.native[category]:
+            return ()
+
+    first = next(_contrast_sites(base, first_measure, _TREBLE), None)
+    second = next(_contrast_sites(base, first_measure + 1, _TREBLE), None)
+    bass = list(_contrast_sites(base, first_measure + 2, _BASS))
+    if first is None or second is None or not bass:
+        return ()
+    site = bass[-1]
+    word = planner.rng.choice(_WORDS)
+    digits = planner.rng.sample(range(_MIN_FINGERING, _MAX_FINGERING + 1), 2)
+    results = []
+    for where in (None, first, second):
+        for digit in (None, *digits):
+            edits = _Edits()
+            planner.edits = edits
+            if where is not None:
+                edits.directions[where.ident].append(Words(word))
+                edits.record("N3", where)
+            if digit is not None:
+                (pitch,) = _note(site).pitches
+                edits.pitches[site.ident] = (
+                    replace(pitch, fingering=(digit,)),
+                )
+                edits.record("N6", site)
+            results.append(
+                MarkContrast(
+                    word if where else None,
+                    where.frame.measure if where else None,
+                    site.frame.measure,
+                    site.onset,
+                    digit,
+                    _finish_injection(score, planner),
+                )
+            )
+    return tuple(results)
+
+
+def _checked_input(score: AssembledScore) -> Analysis:
+    base = analyze(score)
+    if base.diagnostics:
+        raise TextScoreError(base.diagnostics)
+    if markers := review_markers(score):
+        raise ReviewRequiredError(markers)
+    return base
+
+
 def inject_annotations(  # noqa: PLR0913
     score: AssembledScore,
     *,
@@ -1114,11 +1268,7 @@ def inject_annotations(  # noqa: PLR0913
     new digits outside the grand staff on a lone attack opposite a note
     onset on the other staff. All preserve native markings.
     """
-    base = analyze(score)
-    if base.diagnostics:
-        raise TextScoreError(base.diagnostics)
-    if markers := review_markers(score):
-        raise ReviewRequiredError(markers)
+    base = _checked_input(score)
     enabled = frozenset(
         _CATEGORIES if enabled_categories is None else enabled_categories
     )
@@ -1137,6 +1287,12 @@ def inject_annotations(  # noqa: PLR0913
         ),
     )
     planner.plan(enabled)
+    return _finish_injection(score, planner)
+
+
+def _finish_injection(
+    score: AssembledScore, planner: _Planner
+) -> InjectionResult:
     injected, labels = _renumber(planner.edits.apply(score))
     if diagnostics := validate_document(injected):
         raise TextScoreError(diagnostics)
@@ -1148,7 +1304,7 @@ def inject_annotations(  # noqa: PLR0913
     musicxml = to_musicxml(parsed)
     if planner.edits.counts:
         musicxml = _with_engraving_hints(
-            musicxml, parsed, planner, labels, seed
+            musicxml, parsed, planner, labels, planner.seed
         )
     totals: Counter[str] = Counter(dict.fromkeys(_CATEGORIES, 0))
     for per_measure in planner.edits.counts.values():
