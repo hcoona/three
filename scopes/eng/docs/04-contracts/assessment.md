@@ -19,6 +19,9 @@ order separate from the projected observations. Bindings include:
 - `selections`, `outcomes` and `subtests`: per-suite seals at selection and
   observation time; `codes`: the distinct observed exits per process,
   first observation first.
+- `setups`: per-field seals for each locked .NET restore and inner
+  build before discovery. Include every target's compiler inputs,
+  even an empty list for a build-only target.
 - `deliveries`: per-command seals of admitted .NET and Node records
   including the issued order, actual exit, receipt and any verified
   command and output references. For each admitted pytest batch,

@@ -213,7 +213,7 @@ def close(
         if (
             not frameworks
             or dotnet_setup.fingerprint(setup)
-            != job.verified_setup.get("native " + path)
+            != job.ledger.setups.get("native " + path)
             or setup.get("project") != path
             or setup.get("checkout") != str(root)
             or setup.get("candidate") != request["candidate"]
@@ -231,7 +231,7 @@ def close(
             kind = job.expansion.builds.get(name)
             if (
                 kind not in ("helper", "tests")
-                or dotnet_setup.fingerprint(target) != job.verified_setup.get(name)
+                or dotnet_setup.fingerprint(target) != job.ledger.setups.get(name)
                 or target.get("kind") != kind
                 or target.get("framework") != framework
                 or target.get("build", {}).get("exit") != 0

@@ -14,6 +14,9 @@ a case together with its result or a confirmed message together with
 its exit cannot pass. Between admission and stage closure, substitute
 a sibling .NET command, lose the Node runtime or discovery identity,
 remove a worker timing or interpreter path, or change a projected
-child count. Check the actual acquisition seals and fresh contradictory
+child count. Remove a helper's input inventory even when other
+targets cover the same files. Repeating a valid TLC observation
+keeps one link without losing a journal row.
+Check the actual acquisition seals and fresh contradictory
 records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

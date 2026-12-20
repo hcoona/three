@@ -6,8 +6,19 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import assessment
-from repo.tests.attempt import CASE, OTHER, SOURCE, assess, invoke, packet, sample, seal
+from repo.scripts import assessment, dotnet_setup
+from repo.tests.attempt import (
+    CASE,
+    CONFIG,
+    MODEL,
+    OTHER,
+    SOURCE,
+    assess,
+    invoke,
+    packet,
+    sample,
+    seal,
+)
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, install_tool
 
@@ -359,3 +370,52 @@ def test_worker_facts_before_checkpoint(fault: str, eng_assembly: Path, tmp_path
     if fault in ("runtime", "timing", "overlap"):
         coherent(job)
         assert "pytest execution" in assess(job, eng_assembly, tmp_path)["gaps"]
+
+
+def test_repeated_model_observation(eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
+    actual = job.pytest_executions["."]["configurations"]["models"]
+    actual.append([CONFIG, MODEL])
+    job.model_cases[CONFIG].append(("models", MODEL + " call"))
+    job.requirements.clear()
+    job.bind()
+    decision = assess(job, eng_assembly, tmp_path)
+    assert decision["passed"] and not decision["gaps"]
+    assert actual == [[CONFIG, MODEL], [CONFIG, MODEL]]
+    assert job.requirements[0]["modelChecks"] == {"models": [MODEL + " call"]}
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["ok", "missing", "emptyString", "added", "buildHash", "command", "restore"],
+)
+def test_setup_retention(change: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
+    setup = job.dotnet_setup["Helper.csproj"]
+    helper = setup["targets"]["net11.0"]
+    assert helper["inputs"] == []
+    if change == "missing":
+        del helper["inputs"]
+    if change == "emptyString":
+        helper["inputs"] = [""]
+    if change == "added":
+        # A genuine input of the other targets, already in the union.
+        helper["inputs"] = ["tests/Case.cs"]
+    if change == "buildHash":
+        helper["build"]["hash"] = "7" * 64
+    if change == "command":
+        del helper["build"]["command"]
+    if change == "restore":
+        setup["restore"]["command"][-1] = "-target:Build"
+    decision = assess(job, eng_assembly, tmp_path)
+    assert decision["passed"] == (change == "ok") and not decision["failures"]
+    if change != "ok":
+        assert any("Helper.csproj" in g for g in decision["gaps"])
+    if change in ("missing", "emptyString", "command"):
+        job.ledger.setups["native Helper.csproj [net11.0]"] = dotnet_setup.fingerprint(
+            helper
+        )
+        assert (
+            "native Helper.csproj [net11.0] build"
+            in assess(job, eng_assembly, tmp_path)["gaps"]
+        )

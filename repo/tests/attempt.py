@@ -6,7 +6,14 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from repo.scripts import assessment, bootstrap, ci, dotnet_execution, selection
+from repo.scripts import (
+    assessment,
+    bootstrap,
+    ci,
+    dotnet_execution,
+    dotnet_setup,
+    selection,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = "b" * 40
@@ -207,20 +214,37 @@ def sample(
             invocation=uuid.uuid4().hex,
         )
         targets = {}
+        msbuild = [host["path"], "msbuild", str(root / path)]
         job.dotnet_setup[path] = dict(
             **identity,
-            restore={"exit": 0, "hash": DIGEST},
+            restore={
+                "exit": 0,
+                "hash": DIGEST,
+                "command": [*msbuild, "-target:Restore"],
+            },
             targets=targets,
             frameworks=frameworks.copy(),
+        )
+        job.ledger.setups["native " + path] = dotnet_setup.fingerprint(
+            job.dotnet_setup[path]
         )
         for tfm in frameworks:
             label = f"native {path} [{tfm}]"
             kind = matrix.builds[label]
             target: dict = dict(
-                framework=tfm, kind=kind, build={"exit": 0, "hash": DIGEST}, inputs=[]
+                framework=tfm,
+                kind=kind,
+                directory="/build/" + tfm,
+                build={
+                    "exit": 0,
+                    "hash": DIGEST,
+                    "command": [*msbuild, "-target:Build", "-p:TargetFramework=" + tfm],
+                },
+                inputs=[],
             )
             targets[tfm] = target
             if kind == "helper":
+                job.ledger.setups[label] = dotnet_setup.fingerprint(target)
                 continue
             launch = dict(
                 directory="/build/" + tfm,
@@ -240,6 +264,7 @@ def sample(
                 listing={"exit": 0, "hash": DIGEST, "command": listing},
                 inputs=["tests/Case.cs"],
             )
+            job.ledger.setups[label] = dotnet_setup.fingerprint(target)
             job.inputs[label] = target["inputs"].copy()
             job.inputs["eng " + label] = payload.copy()
             suite(label, ["read"])

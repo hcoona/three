@@ -48,6 +48,7 @@ class Ledger:
     selections: dict[str, str] = field(default_factory=dict)
     outcomes: dict[str, str] = field(default_factory=dict)
     subtests: dict[str, str] = field(default_factory=dict)
+    setups: dict[str, dict[str, str]] = field(default_factory=dict)
     deliveries: dict[str, str] = field(default_factory=dict)
     node_runtimes: dict[str, str] = field(default_factory=dict)
     node_listings: dict[str, str] = field(default_factory=dict)
@@ -114,6 +115,7 @@ class Ledger:
             "selections": self.selections,
             "outcomes": self.outcomes,
             "subtests": self.subtests,
+            "setups": self.setups,
             "deliveries": self.deliveries,
             "nodeRuntimes": self.node_runtimes,
             "nodeListings": self.node_listings,

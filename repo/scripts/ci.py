@@ -54,8 +54,6 @@ class Verdict:
     # Transient: the verified bytes, not a later read, supply case findings.
     verified_phases: dict[str, bytes] = field(default_factory=dict, repr=False)
     model_cases: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
-    # Transient fingerprints of the pre-dispatch restore and build facts, including helpers.
-    verified_setup: dict[str, str] = field(default_factory=dict, repr=False)
     dotnet_setup: dict[str, dict] = field(default_factory=dict)
     dotnet_executions: dict[str, dict] = field(default_factory=dict)
     node_versions: list[str] = field(default_factory=list)
@@ -249,7 +247,8 @@ class Verdict:
             models: dict[str, list[str]] = {}
             checks: dict[str, list[str]] = {}
             if config := route.get("config"):
-                for suite, item in self.model_cases.get(config, []):
+                # Keep every journal row but credit a given witness only once.
+                for suite, item in dict.fromkeys(self.model_cases.get(config, [])):
                     selected = self.selections.get(suite, [])
                     if item in selected and item in self.outcomes.get(suite, {}):
                         models.setdefault(suite, []).append(item)

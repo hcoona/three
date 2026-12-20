@@ -14,7 +14,9 @@ Record the confirmed incoming commit IDs and completeness before message
 dispatch. Retain the admission of trace, plan, reviewed inputs and
 declarations before tests. Each suite binds its selection before
 dispatch; record projected outcomes when observed and process codes
-independently. Seal each Node clone and its tools when selected,
+independently. Retain the original per-field restore and build
+fingerprints through assessment, including helper compiler inputs.
+Seal each Node clone and its tools when selected,
 each Vitest list when read, and each Node and .NET receipt upon
 admission. Bind the pytest workers when their sessions close, and
 child counts at projection, before the next environment runs. At
@@ -23,7 +25,9 @@ A stage snapshot alone would not catch a changed command or a shared
 runtime object modified between receipt validation and closure.
 
 Native adapters establish case identity, physical completeness, child
-projection and source attribution. The driver records witness links
+projection and source attribution. Keep every repeated TLC observation
+in its worker record. Count each distinct configuration, suite and
+parent call once when binding the route. The driver records witness links
 and negative findings even when verification cannot finish. The
 [assessment](../../../scopes/eng/docs/05-design/assessment.md) joins
 the work to these observations. No positive answer comes from counting

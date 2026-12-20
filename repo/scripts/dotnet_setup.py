@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import bootstrap, native_locations
+from . import assessment, bootstrap, native_locations
 from .trace_input import unique
 
 if TYPE_CHECKING:
@@ -77,11 +77,13 @@ def run(
     return result.stdout or b""
 
 
-def fingerprint(row: dict) -> str:
-    """The target roster and discovery are added *after* the respective MSBuild steps."""
-    return bootstrap.identity(
-        {k: v for k, v in row.items() if k not in ("targets", "methods", "listing")}
-    )
+def fingerprint(row: dict) -> dict[str, str]:
+    """Seal each field supplied by MSBuild, before targets or discovery are added."""
+    return {
+        k: assessment.digest(assessment.encode(v))
+        for k, v in row.items()
+        if k not in ("targets", "methods", "listing")
+    }
 
 
 @dataclass
@@ -157,7 +159,9 @@ class Project:
         if not all(frameworks) or len(set(frameworks)) != len(frameworks):
             raise ValueError("Expected distinct, nonempty target frameworks.")
         self.record["frameworks"] = frameworks.copy()
-        self.job.verified_setup["native " + self.path] = fingerprint(self.record)
+        self.job.ledger.setups.setdefault(
+            "native " + self.path, fingerprint(self.record)
+        )
         self.job.expansion.frameworks[self.path] = frameworks.copy()
         return frameworks
 
@@ -216,7 +220,7 @@ class Project:
                 payloadHash=write(work / "payload.json", payload(assembly)),
             )
             self.job.inputs[name] = inputs.copy()
-        self.job.verified_setup[name] = fingerprint(target)
+        self.job.ledger.setups.setdefault(name, fingerprint(target))
         self.job.expansion.builds[name] = target["kind"]
         return target, compiled
 

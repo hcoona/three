@@ -243,6 +243,15 @@ def test_target_closure(
         for name, record in job.dotnet_executions.items()
     }
     projects = {ci.ENG_TESTS, SUPPORT}
+    assert set(job.ledger.setups) == {"native " + path for path in projects} | {
+        FIRST,
+        SECOND,
+        HELPER,
+    }
+    helper = job.dotnet_setup[SUPPORT]["targets"]["net11.0"]
+    assert job.ledger.setups[HELPER]["inputs"] == assessment.digest(
+        assessment.encode(helper["inputs"])
+    )
     for kind in (
         "missing",
         "exit",

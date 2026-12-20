@@ -175,7 +175,8 @@ def test_worker_closure(
 
 
 @pytest.mark.parametrize(
-    "fault", ["ok", "cross", "stale", "wrong", "unknown", "late", "lost-phases"]
+    "fault",
+    ["ok", "repeat", "cross", "stale", "wrong", "unknown", "late", "lost-phases"],
 )
 def test_configuration_needs_its_worker(
     git_worktree: Path,
@@ -199,7 +200,7 @@ def pytest_runtest_call():
     if SLOT == {"models" if fault == "cross" else "independent"!r}:
         ticket = ("before" if {fault == "stale"} else os.environ["CI_PYTEST_TICKET"].partition(":")[0])
         data = [ticket + ":independent", {str(root / path)!r}, {case!r}]
-        Path(os.environ["CI_TLC_REPORT"]).write_text(json.dumps(data) + "\\n")
+        Path(os.environ["CI_TLC_REPORT"]).write_text((json.dumps(data) + "\\n") * {2 if fault == "repeat" else 1})
 """)
     order, env = collect(root, tmp_path / "job", eng_assembly)
     result = execute(root, order, env)
@@ -221,6 +222,21 @@ def pytest_runtest_call():
     if fault == "ok":
         assert not job.gaps and job.model_cases == {path: [("models", PLAIN + " call")]}
         assert record["configurations"] == {"independent": [[path, PLAIN]]}
+    elif fault == "repeat":
+        job.routes = [
+            {
+                "owner": ".",
+                "id": "EXAMPLE-001",
+                "config": path,
+                "test": PLAIN.partition("::")[0],
+                "witness": "test_tlc",
+            }
+        ]
+        job.bind()
+        assert not job.gaps and record["configurations"] == {
+            "independent": [[path, PLAIN]] * 2
+        }
+        assert job.requirements[0]["modelChecks"] == {"models": [PLAIN + " call"]}
     elif fault == "lost-phases":
         # The original verified call and its unchanged configuration
         # observation are still findings. The edited delivery cannot pass.

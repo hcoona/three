@@ -182,11 +182,24 @@ internal sealed partial class Assessment
                 [host, .. DotnetExecution.Arguments(runner, assembly, directory)]);
     }
 
+    // The outer restore acquires its targets later. Only test builds
+    // acquire discovery records; all other fields must still be present.
+    private bool SameSetup(string name, JsonElement row, params string[] later) =>
+        order.Setups.TryGetValue(name, out var fields) && fields != null
+        && fields.Keys.ToHashSet().SetEquals(row.Keys().Except(later))
+        && fields.All(p => row.Field(p.Key).Sealed(p.Value));
+
+    private static bool Built(JsonElement step) => step.Field("exit").Number() == 0
+        && step.Field("hash").IsDigest() && step.Field("command").Items().Any()
+        && step.Field("command").Names().All(v => v.Length != 0);
+
     private void TestTargets()
     {
         var setups = evidence.Field("dotnetSetup");
         var executions = evidence.Field("dotnetExecutions");
         var required = new HashSet<string>();
+        var expected = new HashSet<string>();
+        var compiled = new HashSet<string>();
         if (!setups.Keys().SetEquals(expansion.Field("frameworks").Keys()))
         {
             Check("delivery").Gaps.Add(".NET setup");
@@ -195,12 +208,14 @@ internal sealed partial class Assessment
         {
             var setup = setups.Field(project);
             var targets = setup.Field("targets");
-            if (!Current(setup) || setup.Field("project").Text() != project
+            expected.Add("native " + project);
+            if (!SameSetup("native " + project, setup, "targets")
+                || !Current(setup) || setup.Field("project").Text() != project
                 || setup.Field("checkout").Text() != order.Checkout
                 || !Guid.TryParseExact(setup.Field("invocation").Text(), "N", out _)
                 || !setup.Field("projectHash").IsDigest() || !ProgramIdentity(setup.Field("host"))
                 || setup.Field("host").Field("version").Text() != evidence.Field("tools").Field("dotnet --version").Text()
-                || !setup.Field("restore").Field("hash").IsDigest() || setup.Field("restore").Field("exit").Number() != 0
+                || !Built(setup.Field("restore"))
                 || !frameworks.SameSet(setup.Field("frameworks")) || !frameworks.SameSet(targets.Keys()))
             {
                 Check("delivery").Gaps.Add("native " + project + " setup");
@@ -210,8 +225,12 @@ internal sealed partial class Assessment
                 var name = $"native {project} [{framework}]";
                 var target = targets.Field(framework);
                 var kind = expansion.Field("builds").Field(name).Text();
-                if (target.Field("kind").Text() != kind || target.Field("framework").Text() != framework
-                    || target.Field("build").Field("exit").Number() != 0 || !target.Field("build").Field("hash").IsDigest())
+                expected.Add(name);
+                compiled.UnionWith(target.Field("inputs").Names());
+                if (!SameSetup(name, target, kind == "tests" ? ["listing", "methods"] : [])
+                    || !target.Field("inputs").UniqueNames() || !Path.IsPathFullyQualified(target.Field("directory").Text())
+                    || target.Field("kind").Text() != kind || target.Field("framework").Text() != framework
+                    || !Built(target.Field("build")))
                 {
                     Check("delivery").Gaps.Add(name + " build");
                 }
@@ -238,6 +257,14 @@ internal sealed partial class Assessment
                     Check("eng " + name).Gaps.Add("eng " + name);
                 }
             }
+        }
+        foreach (var extra in order.Setups.Keys.Except(expected))
+        {
+            Check("delivery").Gaps.Add(extra + " unexpected .NET setup");
+        }
+        if (!inputs.Field("C# test input observed").SameSet(compiled))
+        {
+            Check("delivery").Gaps.Add("C# test input inventory");
         }
         foreach (var extra in executions.Keys().Except(required))
         {
