@@ -167,6 +167,30 @@ finger is a separate question about the distribution of examples. A native
 digit is not a prerequisite for teaching the printed shape of an injected one.
 Neither origin waives [image qualification](synthetic-protocol.md#qualify-the-actual-image-and-target-together).
 
+### Vary marks within an edition
+
+**Decision:** Mix marked and unmarked notes in the same system. Keep the
+extremes as controls, not the whole distribution. Vary how heavily an
+edition is annotated, where marks cluster and which individual notes carry
+them. For example, leave one staff bare, mark a short run on the other,
+then repeat the phrase with just a few finger numbers. Otherwise a reader
+could learn the editor's general habit instead of checking each note.
+
+On four successive notes, compare `1 2 · ·` with `1 · 2 ·` (a dot means
+no digit). Same count, same digits, different answer. Keep other markings
+fixed. Check omissions and additions separately from wrong values, wrong
+attachments and changes outside the edited passage. Confirm actual breaks
+and ink: moving a number can also change spacing or the scan. For a
+partial stack, follow the [printed side and head order](text-format.md#marks-and-words);
+do not hide a choice of inner note in the source.
+
+Use [local variants](../README.md#vary-fingering-coverage) for these questions.
+Count intact editions, matched changes and complete sets separately.
+If only the version with the moved digit is clipped, exclude that comparison.
+The original version can still be checked on its own. No variant adds an
+independent work. A distribution change is not a scan-only comparison
+or evidence of better recognition.
+
 ### Choose sources by the question
 
 Separate three questions:
