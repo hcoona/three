@@ -116,16 +116,26 @@ class FontError(RuntimeError):
     """A required font or text control was unavailable."""
 
 
+def _face(directory: Path, filename: str) -> bytes:
+    digest = _FACES[filename]
+    try:
+        data = (directory / filename).read_bytes()
+    except OSError as exc:
+        raise FontError(filename) from exc
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise FontError(filename)
+    return data
+
+
+def fingering_font(directory: Path) -> bytes:
+    """Return the pinned face for the independent fingering shape check."""
+    return _face(directory, "DejaVuSerif-Bold.ttf")
+
+
 def load_fonts(options: Any, directory: Path) -> None:  # noqa: ANN401
     """Use verified font bytes, not a second lookup via the host database."""
-    for filename, digest in _FACES.items():
-        try:
-            data = (directory / filename).read_bytes()
-        except OSError as exc:
-            raise FontError(filename) from exc
-        if hashlib.sha256(data).hexdigest() != digest:
-            raise FontError(filename)
-        options.load_font_data(data)
+    for filename in _FACES:
+        options.load_font_data(_face(directory, filename))
     if options.list_fonts() != [_FAMILY]:
         msg = "Unexpected font database"
         raise FontError(msg)

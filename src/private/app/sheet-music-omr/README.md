@@ -442,6 +442,21 @@ The factory checks local ink on both pages and crops. Call
 `pair.check_processor_images(clean_rgb, scan_rgb)` on the actual full-frame
 input reconstructions, not thumbnails.
 
+For an additional [fingering screen](src/sheet_music_omr/synthetic/fingering_ink.py),
+pass `verify_fingerings=True` to `prepare_verovio_pairs`. The same screen
+then runs on clean and scanned pages, normalized crops and the two
+reconstructions supplied to `check_processor_images`. If any check fails,
+withhold the **whole edition**, not just the affected view.
+
+For example, a gray stroke can extend beyond the solid black foot of a
+printed `1`. The screen projects all pixels changed by suppressing that
+digit. It reads the original rectangle, not a mask in the shape of the
+expected number. It compares all five shapes drawn separately from the
+pinned bold font, then checks the answer and [head order](docs/text-format.md#marks-and-words).
+A digit above a vertical triad cannot label just its lowest note. This
+conservative check can also reject legible marks, including staggered or
+side-by-side placements. It does not search for untagged digits.
+
 These are candidates, not an ingestion manifest. Ink contrast does not prove
 unique attachment or legibility of every symbol. Keep rights, work groups,
 input hashes, failures and remaining visibility checks with the batch. The

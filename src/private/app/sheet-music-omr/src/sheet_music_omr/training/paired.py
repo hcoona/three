@@ -22,6 +22,7 @@ from sheet_music_omr.musicxml_reverse import from_musicxml
 from sheet_music_omr.review import review_markers
 from sheet_music_omr.synthetic import degrade, ink, renderers
 from sheet_music_omr.synthetic.degrade import PairedScanKey
+from sheet_music_omr.synthetic.fingering_ink import FingeringProbe
 from sheet_music_omr.synthetic.renderers import RenderRejected
 from sheet_music_omr.training import packaging
 from sheet_music_omr.training.decoding import build_system_prompt_state
@@ -68,6 +69,7 @@ class SystemPair:
     traces: tuple[InkTrace, ...]
     clean: SystemView
     scan: SystemView
+    fingerings: FingeringProbe | None = None
 
     @property
     def category_supervision_mask(self) -> dict[str, bool]:
@@ -83,7 +85,13 @@ class SystemPair:
         was a whole-frame resize, without padding or further crops.
         """
         for image, view in ((clean, self.clean), (scan, self.scan)):
-            ink.check_ink(self.traces, image, view.box, view.displacement)
+            ink.check_ink(
+                self.traces,
+                image,
+                view.box,
+                view.displacement,
+                fingerings=self.fingerings,
+            )
 
 
 def _check_source(variant: InjectionResult) -> None:
@@ -180,6 +188,7 @@ def _views(  # noqa: PLR0913
     measures: tuple[PixelBox, ...],
     *,
     marks: tuple[tuple[InkTrace, ...], ...],
+    fingerings: FingeringProbe | None,
 ) -> tuple[SystemView, ...]:
     spacing = _estimate_page_staff_space_blind(image.convert("L"))
     fingerprint = hashlib.sha256(image.tobytes()).hexdigest()
@@ -199,9 +208,15 @@ def _views(  # noqa: PLR0913
         ):
             msg = "Measure anchor outside its own crop"
             raise RenderRejected(msg)
-        ink.check_ink(traces, image, (0, 0, image.width, image.height), field)
+        ink.check_ink(
+            traces,
+            image,
+            (0, 0, image.width, image.height),
+            field,
+            fingerings=fingerings,
+        )
         crop = _resample_blind_crop_14px(image, box, spacing)
-        ink.check_ink(traces, crop, box, field)
+        ink.check_ink(traces, crop, box, field, fingerings=fingerings)
         stream = io.BytesIO()
         crop.save(stream, format="PNG")
         result.append(
@@ -216,6 +231,7 @@ def _crops(
     page: renderers.RenderedPage,
     marks: tuple[tuple[InkTrace, ...], ...],
     key: PairedScanKey,
+    fingerings: FingeringProbe | None,
 ) -> tuple[tuple[SystemView, ...], tuple[SystemView, ...]]:
     with Image.open(io.BytesIO(page.png), formats=["PNG"]) as im:
         clean = degrade.on_white_paper(im).convert("RGB")
@@ -231,7 +247,9 @@ def _crops(
     ).passed:
         msg = "Clean page overlay rejected"
         raise RenderRejected(msg)
-    original = _views(page, clean, field, boxes, measures, marks=marks)
+    original = _views(
+        page, clean, field, boxes, measures, marks=marks, fingerings=fingerings
+    )
     scan = degrade.apply_paired_scan(
         clean, systems, [m.box for m in g.measures], key=key
     )
@@ -242,6 +260,7 @@ def _crops(
         scan.system_boxes,
         scan.measure_boxes,
         marks=marks,
+        fingerings=fingerings,
     )
     return original, scanned
 
@@ -260,11 +279,14 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     max_pages: int,
     max_scratch_bytes: int,
     count_rasters: Callable[[int], None] | None = None,
+    verify_fingerings: bool = False,
 ) -> tuple[SystemPair, ...]:
     """Render an already authorized variant once, then scan its actual pages.
 
     Call in the isolated W9c preparation process. The ledger is the native
     symbolic gate, not a count of systems passing downstream ink checks.
+    Set verify_fingerings for an additional digit and vertical stack screen
+    on both pages, crops and subsequent processor reconstructions.
     Keep the caller's timing, provenance and rejected-variant records separate.
     """
     key = PairedScanKey(
@@ -278,6 +300,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     )
     key.seeds()
     _check_source(variant)
+    probe = FingeringProbe(text_fonts) if verify_fingerings else None
     xml = variant.musicxml.decode()
     staged = renderers.stage_verovio_subprocess(
         xml,
@@ -318,7 +341,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
             raise RenderRejected(msg)
         page_key = replace(key, page=number)
         marks = ink.trace_page(measures, svg, page, control)
-        clean, scan = _crops(page, marks, page_key)
+        clean, scan = _crops(page, marks, page_key, probe)
         for original, scanned, traces in zip(clean, scan, marks, strict=True):
             i = len(pairs)
             doc = docs[i]
@@ -334,6 +357,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
                     traces,
                     original,
                     scanned,
+                    probe,
                 )
             )
             prior = doc
