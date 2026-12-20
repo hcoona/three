@@ -27,6 +27,7 @@
 | Check a pytest worker's completion | [Execution and evidence](05-design/pytest.md) and [attempt records](05-design/ci.md#case-evidence) |
 | Inspect a pnpm step or failed Vitest assertion | [Node execution and diagnostics](05-design/node.md) |
 | Match a .NET test result to its inner build | [Target selection and handoff](05-design/dotnet.md) |
+| Decide whether one full job passed | [Automated assessment](05-design/assessment.md) and [the evidence order](../../scopes/eng/docs/04-contracts/assessment.md) |
 | Place code, tests, specifications or documentation | [Architecture](02-architecture/README.md) |
 | Look up a design choice or propose a new one | [Architecture decision records](02-architecture/adr/README.md) |
 
@@ -57,4 +58,5 @@
 - repository: [PLATFORM-006](06-acceptance/engineering-platform.md#platform-006) — [test_node_delivery_oracle](../tests/test_node_delivery.py)
 - repository: [PLATFORM-007](06-acceptance/engineering-platform.md#platform-007) — [test_diagnostic_projection](../tests/test_node_delivery.py)
 - repository: [PLATFORM-008](06-acceptance/engineering-platform.md#platform-008) — [test_dotnet_delivery_oracle](../tests/test_dotnet_delivery.py)
+- repository: [PLATFORM-009](06-acceptance/engineering-platform.md#platform-009) — [test_handoff_oracle](../tests/test_assessment_handoff.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

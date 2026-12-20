@@ -53,7 +53,7 @@ selections determine execution.
 seal a request before work, collect completions and reconcile the
 expected items at closure. A selection cannot be changed by the results.
 Recording outcomes cannot create or replace a missing selection.
-Compare process identities in both directions. An unexpected build or
+[Assessment](assessment.md) compares process identities in both directions. An unexpected build or
 process exit leaves a gap. Keep conflicting codes in `conflictingExits`;
 a later success cannot cancel a prior failure. An auxiliary failure
 such as an unsuccessful restore remains visible even when the process

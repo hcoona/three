@@ -1,0 +1,364 @@
+"""Small normalized job for exercising eng assessment, never a CI report source."""
+
+import json
+import os
+import subprocess
+import uuid
+from pathlib import Path
+
+from repo.scripts import assessment, bootstrap, ci, selection
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = "b" * 40
+REQUEST = {"base": "a" * 40, "head": SOURCE, "candidate": "c" * 40, "attempt": "one"}
+PROJECT = "scopes/Price/tests"
+CASE = "repo/tests/test_example.py::test_one"
+OTHER = "repo/tests/test_example.py::test_two"
+CONFIG = "repo/verification/Example.cfg"
+MODEL = "repo/tests/test_example.py::test_model"
+STAGES = ("scope", "python", "dotnet", "node", "links")
+DIGEST = "d" * 64
+
+
+def sample(
+    entry: Path, *, failure=False, root: Path = ROOT, request: dict = REQUEST
+) -> ci.Verdict:
+    """Two inner builds, a helper, an isolated suite, two Node versions and a review."""
+    payload = ci.eng_payload(ci.build_info(entry))
+    source = request["head"]
+    matrix = selection.Expansion(
+        commits=[source],
+        python={
+            "": ["repo/tests/test_example.py"],
+            PROJECT: [PROJECT + "/test_read.py"],
+        },
+        frameworks={"A.csproj": ["net10.0", "net11.0"], "Helper.csproj": ["net11.0"]},
+        builds={
+            "native A.csproj [net10.0]": "tests",
+            "native A.csproj [net11.0]": "tests",
+            "native Helper.csproj [net11.0]": "helper",
+        },
+        members={"24": ["Store"], "26": ["Store"]},
+        commands={
+            "node 24 Store": ["test", "test:delivery"],
+            "node 26 Store": ["test", "test:delivery"],
+        },
+    )
+    values: dict = {
+        "dotnetProjects": list(matrix.frameworks),
+        "dotnetSources": ["tests/Case.cs"],
+        "pytestModules": [f for files in matrix.python.values() for f in files],
+        "configurations": [CONFIG],
+        "pytestManifests": [PROJECT + "/pyproject.toml"],
+        "nodeTests": [],
+        "nodeWorkspace": True,
+    }
+    tools = dict.fromkeys(
+        ["python", "uv", "hk", "apm", "shfmt", "pkl", "github:tlaplus/tlaplus", "java"],
+        "selected",
+    )
+    tools.update(
+        {
+            "node": "24, 26",
+            "pnpm": "12",
+            "dotnet": "11",
+            "dotnet --version": "11",
+            "dotnet --list-runtimes": "11",
+        }
+    )
+    job = ci.Verdict(
+        expansion=matrix,
+        tools=tools,
+        node_versions=["24", "26"],
+        plan={
+            "plan": {
+                "coverage": "full",
+                "inputs": values,
+                "steps": dict.fromkeys(selection.STEPS, "required"),
+            },
+            "impact": {
+                "subject": {
+                    "target": "commit",
+                    "checkout": request["candidate"],
+                    "attempt": request["attempt"],
+                    "head": source,
+                    "base": request["base"],
+                }
+            },
+        },
+    )
+    job.ledger.history(matrix.commits, True)
+    for field in ("criteria", "automation", "deleted"):
+        job.inputs[field] = []
+    for suffix in ("", " trace", " plan", " models", " repository", " assessment"):
+        job.inputs["eng build" + suffix] = payload.copy()
+    for name, field in (
+        ("C# test input", "dotnetSources"),
+        ("TLC configuration", "configurations"),
+    ):
+        job.inputs[name] = values[field].copy()
+        job.inputs[name + " observed"] = values[field].copy()
+    for label in ("files", "trace", "plan", "eng build", "message " + source):
+        job.exit(label, int(failure and label == "files"))
+    command = {"tool": str(entry), "assemblyHash": bootstrap.digest(entry)}
+    subject = {"candidate": request["candidate"], "attempt": request["attempt"]}
+
+    def suite(label, items):
+        job.select(label, items)
+        job.exit(label, 0)
+        job.coverage(label, items, [(item, "passed") for item in items])
+
+    for project, assignments in [
+        (".", {"repository": [CASE, OTHER], "models": [MODEL]}),
+        (PROJECT, {"isolated": ["test_read.py::test_read"]}),
+    ]:
+        suffix = "" if project == "." else " " + project
+        label = "pytest execution" + suffix
+        job.exit(label, 0)
+        job.exit("pytest selection" + suffix, 0)
+        job.inputs["eng build " + label] = payload.copy()
+        job.tools["pytest selection" + suffix] = "3.15"
+        runtime = {"python": "3.15"}
+        token = uuid.uuid4().hex
+        order = dict(
+            **subject,
+            **command,
+            checkout=str(root),
+            project=project,
+            invocation=token,
+            assignments=assignments,
+            runtime=runtime,
+        )
+        workers = []
+        closed = {}
+        for slot, nodes in assignments.items():
+            logical = "python " + project if slot == "isolated" else slot
+            suite(
+                logical,
+                [
+                    node + " " + p
+                    for node in nodes
+                    for p in ("setup", "call", "teardown")
+                ],
+            )
+            seal = {"phaseHash": DIGEST, "configurationHash": DIGEST}
+            closed[slot] = seal.copy()
+            session = dict(
+                ticket=token + ":" + slot,
+                phaseHash=DIGEST,
+                runtime=runtime,
+                cases=nodes,
+                finish=0,
+                returned=0,
+            )
+            workers.append(
+                dict(
+                    **seal,
+                    slot=slot,
+                    ticket=session["ticket"],
+                    failed=False,
+                    exit=0,
+                    gaps=[],
+                    drained=True,
+                    session=session,
+                )
+            )
+        job.pytest_executions[project] = dict(
+            order=order,
+            admitted=True,
+            status="ok",
+            exit=0,
+            closed=closed,
+            workers=workers,
+            configurations={"models": [[CONFIG, MODEL]]} if project == "." else {},
+        )
+
+    for path, frameworks in matrix.frameworks.items():
+        identity = dict(
+            **subject,
+            checkout=str(root),
+            project=path,
+            projectHash=DIGEST,
+            host={"version": "11"},
+            invocation=uuid.uuid4().hex,
+        )
+        targets = {}
+        job.dotnet_setup[path] = dict(
+            **identity,
+            restore={"exit": 0, "hash": DIGEST},
+            targets=targets,
+            frameworks=frameworks.copy(),
+        )
+        for tfm in frameworks:
+            label = f"native {path} [{tfm}]"
+            kind = matrix.builds[label]
+            target: dict = dict(
+                framework=tfm, kind=kind, build={"exit": 0, "hash": DIGEST}, inputs=[]
+            )
+            targets[tfm] = target
+            if kind == "helper":
+                continue
+            launch = dict(
+                directory=tfm,
+                assembly=tfm + "/Price.dll",
+                targetHash=DIGEST,
+                payloadHash=DIGEST,
+                runner="mtp",
+            )
+            target.update(
+                launch, listing={"exit": 0, "hash": DIGEST}, inputs=["tests/Case.cs"]
+            )
+            job.inputs[label] = target["inputs"].copy()
+            job.inputs["eng " + label] = payload.copy()
+            suite(label, ["read"])
+            job.exit("eng " + label, 0)
+            record = dict(
+                **identity,
+                **command,
+                **launch,
+                framework=tfm,
+                cases=["read"],
+                restoreHash=DIGEST,
+                buildHash=DIGEST,
+                listingHash=DIGEST,
+            )
+            job.dotnet_executions[label] = dict(
+                admitted=True,
+                order=record,
+                exit=0,
+                status="ok",
+                observedHash=DIGEST,
+                receipt=dict(
+                    drained=True,
+                    nativeExit=0,
+                    outputHash=DIGEST,
+                    command=["dotnet", launch["assembly"]],
+                ),
+            )
+
+    for version in job.node_versions:
+        prefix = "node " + version + " Store"
+        runtime = dict(
+            **subject,
+            node={"version": version},
+            pnpm={"version": "12"},
+            invocation=uuid.uuid4().hex,
+        )
+        member = dict(
+            path="Store",
+            manifestHash=DIGEST,
+            steps=matrix.commands[prefix].copy(),
+            tests=["tests/read.test.ts"],
+        )
+        job.node_setup[version] = dict(
+            runtime=runtime,
+            members=[member],
+            discovery={"Store": 0},
+            installExit=0,
+            membersExit=0,
+        )
+        for step in matrix.commands[prefix]:
+            label = prefix + " " + step
+            job.inputs["eng " + label] = payload.copy()
+            job.exit("eng " + label, 0)
+            receipt: dict = dict(nativeExit=0, drained=True)
+            if step == "test":
+                suite(label, ["read"])
+                receipt["outputHash"] = DIGEST
+            else:
+                job.exit(label, 0)
+                job.inputs[label] = ["Store/tests/delivery.mjs"]
+            job.node_executions[label] = dict(
+                admitted=True,
+                order=dict(
+                    **command,
+                    runtime=runtime,
+                    member="Store",
+                    manifestHash=DIGEST,
+                    step=step,
+                    cases=["read"] if step == "test" else [],
+                ),
+                status="ok",
+                exit=0,
+                receipt=receipt,
+            )
+    job.routes = [
+        dict(
+            owner=".",
+            id="TEST-001",
+            test="repo/tests/test_example.py",
+            witness="test_one",
+            config=CONFIG,
+            requirement="test.md",
+        ),
+        dict(
+            owner=".",
+            id="TEST-002",
+            manual="inspect the consumer",
+            requirement="review.md",
+        ),
+    ]
+    job.bases = {r["requirement"]: ["requirement.md"] for r in job.routes}
+    job.decisions = [{"owner": ".", "id": "ADR-0001", "mode": "Test"}]
+    job.trace = dict(
+        guides=[{"owner": {"root": "."}}],
+        observations={"files": {}, "scopes": []},
+        requirements=[
+            {"declaration": r.copy(), "bases": job.bases[r["requirement"]]}
+            for r in job.routes
+        ],
+        decisions=[{"declaration": d.copy()} for d in job.decisions],
+    )
+    job.model_cases = {CONFIG: [("models", MODEL + " call")]}
+    job.bind()
+    return job
+
+
+def seal(job):
+    for stage in STAGES:
+        job.ledger.checkpoint(job, stage)
+
+
+def packet(job, root, entry, request=REQUEST):
+    seal(job)
+    body = assessment.snapshot(job, request)
+    return job.ledger.order(root, request, entry), body
+
+
+def invoke(root, directory, entry, order, body, *, installed=None, raw=None):
+    directory.mkdir(exist_ok=True)
+    (directory / "order.json").write_bytes(assessment.encode(order))
+    return subprocess.run(
+        [*([installed] if installed else ["dotnet", entry]), "assess"],
+        cwd=root,
+        env={**os.environ, "CI_ASSESS_WORK": str(directory)},
+        input=assessment.encode(body) if raw is None else raw,
+        capture_output=True,
+        timeout=40,
+    )
+
+
+def assess(
+    job: ci.Verdict,
+    entry: Path,
+    work: Path,
+    *,
+    root: Path = ROOT,
+    request: dict = REQUEST,
+):
+    order, body = packet(job, root, entry, request)
+    directory = work / ("assessment-" + order["invocation"])
+    result = invoke(root, directory, entry, order, body)
+    response = json.loads(result.stdout)
+    assert "assessment" in response, response
+    assert result.stdout == (directory / "decision.json").read_bytes() + b"\n"
+    decision = response["assessment"]
+    assert decision["orderHash"] == bootstrap.digest(directory / "order.json")
+    assert decision["evidenceHash"] == assessment.digest(assessment.encode(body))
+    assert decision["request"] == request
+    assert decision["invocation"] == order["invocation"]
+    assert result.returncode == int(not decision["passed"])
+    assert response["status"] == (
+        "incomplete" if decision["gaps"] else "failed" if decision["failures"] else "ok"
+    )
+    return decision

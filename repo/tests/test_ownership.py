@@ -288,6 +288,28 @@ def test_model_inventory() -> None:
             "LiteralSlotOnly",
         )
     )
+    # ENG-013 / PLATFORM-009 compare the decision and its actual use.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "AssessmentOracle",
+            "AssumeScope",
+            "ForgetPartial",
+            "MissExit",
+            "TrustExtras",
+            "LateAttempt",
+        )
+    )
+    selected.extend(
+        (".", name)
+        for name in (
+            "HandoffOracle",
+            "StaleDecision",
+            "ReplyAlone",
+            "SkipPublication",
+            "ResendOrder",
+        )
+    )
     # ENG-012 / PLATFORM-008 exercise physical and logical target binding.
     selected.extend(
         ("eng", name)

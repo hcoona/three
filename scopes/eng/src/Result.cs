@@ -9,7 +9,8 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
     public bool Incomplete => Code is "checkout-unavailable" or "catalog-evaluation" or "incomplete-scan"
         or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
         or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable" or "planning-unavailable"
-        or "execution-unavailable" or "pytest-incomplete" or "node-incomplete" or "dotnet-incomplete";
+        or "execution-unavailable" or "pytest-incomplete" or "node-incomplete" or "dotnet-incomplete"
+        or "assessment-unavailable" or "evidence-incomplete";
 }
 
 internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
@@ -23,7 +24,8 @@ internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Test
 
 internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null,
     TraceInfo? Trace = null, ImpactInfo? Impact = null, VerificationPlan? Plan = null, BaseSnapshot? Snapshot = null,
-    PytestBatch? Execution = null, NodeReceipt? NodeExecution = null, DotnetReceipt? DotnetExecution = null)
+    PytestBatch? Execution = null, NodeReceipt? NodeExecution = null, DotnetReceipt? DotnetExecution = null,
+    AttemptDecision? Assessment = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {

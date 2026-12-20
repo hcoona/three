@@ -1,0 +1,238 @@
+using System.Text.Json;
+
+namespace Eng;
+
+// The paid-for work is the full plan and its actual native expansion,
+// never a projection of whichever receipts happened to arrive.
+internal sealed class AttemptPlan
+{
+    public HashSet<string> Processes { get; } = ["eng build", "trace", "plan", "files", "pytest selection"];
+    public HashSet<string> Suites { get; } = ["repository", "models"];
+    public HashSet<string> Gaps { get; } = [];
+    public bool Known { get; private set; } = true;
+
+    private void Unknown(string issue)
+    {
+        Gaps.Add(issue);
+        Known = false;
+    }
+
+    public static AttemptPlan Reconcile(AssessmentOrder order, JsonElement evidence)
+    {
+        var result = new AttemptPlan();
+        var expansion = evidence.Field("expansion");
+        var plan = evidence.Field("plan");
+        var inputs = plan.Field("inputs");
+        var steps = plan.Field("steps");
+        if (plan.Field("coverage").Text() != "full" || !inputs.IsObject()
+            || !steps.Keys().SetEquals(VerificationPlan.FullSteps().Keys)
+            || steps.Fields().Any(p => string.IsNullOrWhiteSpace(p.Value.Text()))
+            || !order.Request.Matches(evidence.Field("impact").Field("subject"), merge: true))
+        {
+            result.Unknown("plan");
+        }
+        if (!order.FullHistory)
+        {
+            result.Unknown("message scope");
+        }
+        if (!expansion.Field("commits").SameSet(order.Commits))
+        {
+            result.Gaps.Add("message inventory");
+        }
+        foreach (var commit in order.Commits)
+        {
+            result.Processes.Add("message " + commit);
+        }
+        var observed = evidence.Field("inputs");
+        foreach (var (key, name) in new[] { ("configurations", "TLC configuration"), ("dotnetSources", "C# test input") })
+        {
+            var required = inputs.Field(key);
+            if (inputs.IsObject() && (!required.SameSet(observed.Field(name))
+                || !required.SameSet(observed.Field(name + " observed"))))
+            {
+                result.Gaps.Add(name + " plan");
+            }
+        }
+
+        result.Python(inputs, expansion, evidence.Field("pytestExecutions"));
+        result.Dotnet(inputs, expansion);
+        result.Node(inputs, expansion, evidence.Field("tools"));
+        result.Processes.UnionWith(result.Suites);
+        var exits = evidence.Field("exits").Keys();
+        foreach (var missing in result.Processes.Except(exits))
+        {
+            result.Gaps.Add(missing + " exit");
+        }
+        foreach (var extra in exits.Except(result.Processes))
+        {
+            result.Gaps.Add(extra + " unexpected exit");
+        }
+        var selected = evidence.Field("selected");
+        var outcomes = evidence.Field("outcomes");
+        foreach (var name in result.Suites.Union(selected.Keys()).Union(outcomes.Keys()))
+        {
+            var cases = selected.Field(name);
+            if (!result.Suites.Contains(name) || !cases.NonemptyNames())
+            {
+                result.Unknown(name + " cases");
+            }
+            else if (!cases.SameSet(outcomes.Field(name).Keys()))
+            {
+                result.Gaps.Add(name + " cases");
+            }
+        }
+        return result;
+    }
+
+    private void Python(JsonElement inputs, JsonElement expansion, JsonElement batches)
+    {
+        var projects = expansion.Field("python");
+        if (!projects.Keys().Contains(""))
+        {
+            Unknown("pytest projects");
+        }
+        var manifests = inputs.Field("pytestManifests");
+        if (inputs.IsObject() && (!manifests.UniqueNames()
+            || projects.Fields().Any(p => !p.Value.UniqueNames())
+            || !inputs.Field("pytestModules").SameSet(projects.Fields().SelectMany(p => p.Value.Names()))))
+        {
+            Unknown("pytest module inventory");
+        }
+        foreach (var project in projects.Keys())
+        {
+            var shared = project == "";
+            if (!shared && inputs.IsObject() && !manifests.Names().Contains(project + "/pyproject.toml"))
+            {
+                Unknown("unexpected pytest project " + project);
+            }
+            var suffix = shared ? "" : " " + project;
+            Processes.Add("pytest selection" + suffix);
+            Processes.Add("pytest execution" + suffix);
+            if (!shared)
+            {
+                Suites.Add("python " + project);
+            }
+            else if (batches.Field(".").Field("order").Field("assignments").Keys().Contains("independent"))
+            {
+                Processes.Add("independent");
+            }
+        }
+    }
+
+    private void Dotnet(JsonElement inputs, JsonElement expansion)
+    {
+        var frameworks = expansion.Field("frameworks");
+        var builds = expansion.Field("builds");
+        if (inputs.IsObject())
+        {
+            var projects = inputs.Field("dotnetProjects");
+            if (!projects.NonemptyNames())
+            {
+                Unknown(".NET project inventory");
+            }
+            foreach (var missing in projects.Names().Except(frameworks.Keys()))
+            {
+                Unknown("restore " + missing);
+            }
+            foreach (var extra in frameworks.Keys().Except(projects.Names()))
+            {
+                Unknown("unexpected restore " + extra);
+            }
+        }
+        HashSet<string> targets = [];
+        foreach (var (project, choices) in frameworks.Fields())
+        {
+            if (!choices.NonemptyNames())
+            {
+                Unknown("restore " + project);
+            }
+            foreach (var framework in choices.Names())
+            {
+                var name = $"native {project} [{framework}]";
+                if (!targets.Add(name))
+                {
+                    Unknown(name + " duplicate target");
+                }
+                switch (builds.Field(name).Text())
+                {
+                    case "tests":
+                        Suites.Add(name);
+                        Processes.Add("eng " + name);
+                        break;
+                    case "helper":
+                        break;
+                    default:
+                        Unknown(name + " build");
+                        break;
+                }
+            }
+        }
+        foreach (var extra in builds.Keys().Except(targets))
+        {
+            Unknown(extra + " unexpected build");
+        }
+    }
+
+    private void Node(JsonElement inputs, JsonElement expansion, JsonElement tools)
+    {
+        var versions = expansion.Field("nodeVersions");
+        var members = expansion.Field("members");
+        var commands = expansion.Field("commands");
+        if (inputs.IsObject())
+        {
+            var files = inputs.Field("nodeTests");
+            var workspace = inputs.Field("nodeWorkspace");
+            if (!files.UniqueNames() || workspace.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                Unknown("node inventory");
+            }
+            else if (workspace.ValueKind == JsonValueKind.True || files.Names().Length != 0)
+            {
+                if (!versions.NonemptyNames() || !versions.SameSet(tools.Field("node").Text().Split(", ")))
+                {
+                    Unknown("node runtime selection");
+                }
+            }
+            else if (!versions.UniqueNames() || versions.Names().Length != 0)
+            {
+                Unknown("unexpected node selection");
+            }
+        }
+        HashSet<string> projects = [];
+        foreach (var version in versions.Names())
+        {
+            var packages = members.Field(version);
+            if (!packages.NonemptyNames())
+            {
+                Unknown("node " + version + " members");
+            }
+            foreach (var member in packages.Names())
+            {
+                var prefix = $"node {version} {member}";
+                var steps = commands.Field(prefix);
+                if (!projects.Add(prefix) || !steps.UniqueNames())
+                {
+                    Unknown(prefix + " commands");
+                }
+                foreach (var step in steps.Names())
+                {
+                    var label = prefix + " " + step;
+                    Processes.Add(label);
+                    Processes.Add("eng " + label);
+                    if (step == "test")
+                    {
+                        Suites.Add(label);
+                    }
+                }
+            }
+        }
+        foreach (var extra in members.Keys().Except(versions.Names()))
+        {
+            Unknown("unexpected runtime " + extra);
+        }
+        foreach (var extra in commands.Keys().Except(projects))
+        {
+            Unknown(extra + " unexpected member");
+        }
+    }
+}

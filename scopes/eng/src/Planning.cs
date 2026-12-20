@@ -64,19 +64,21 @@ internal sealed partial record VerificationPlan(string Coverage, Dictionary<stri
             Select(p => p.Name.EndsWith(".cfg", StringComparison.Ordinal) && p.Parent.Name == "verification"),
             Select(p => Native(p, ".csproj")), Select(p => Native(p, ".cs")),
             Select(p => NodeTest().IsMatch(p.Name)), files.Contains("pnpm-workspace.yaml"));
-        return new("full", new()
-        {
-            ["files"] = "All shared file checks on the candidate.",
-            ["messages"] = "All incoming commits from complete history; exclude the verification merge.",
-            ["trace"] = "Qualify all declarations and accepted decisions with the selected tool.",
-            ["repository"] = "Collect the complete shared pytest suite, including delivery and installation checks.",
-            ["models"] = "Run the TLC partition and account for every configuration.",
-            ["isolated"] = "Resolve test projects and run every isolated pytest environment with its own lock.",
-            ["dotnet"] = "Restore all test-tree projects; build every framework and discover cases on test targets.",
-            ["node"] = "When present, resolve every runtime, workspace member, declared step and Vitest case.",
-            ["review"] = "Inspect the full diff, earlier obligations and consumer evidence; retain manual work.",
-        }, inputs);
+        return new("full", FullSteps(), inputs);
     }
+
+    public static Dictionary<string, string> FullSteps() => new()
+    {
+        ["files"] = "All shared file checks on the candidate.",
+        ["messages"] = "All incoming commits from complete history; exclude the verification merge.",
+        ["trace"] = "Qualify all declarations and accepted decisions with the selected tool.",
+        ["repository"] = "Collect the complete shared pytest suite, including delivery and installation checks.",
+        ["models"] = "Run the TLC partition and account for every configuration.",
+        ["isolated"] = "Resolve test projects and run every isolated pytest environment with its own lock.",
+        ["dotnet"] = "Restore all test-tree projects; build every framework and discover cases on test targets.",
+        ["node"] = "When present, resolve every runtime, workspace member, declared step and Vitest case.",
+        ["review"] = "Inspect the full diff, earlier obligations and consumer evidence; retain manual work.",
+    };
 }
 
 internal static class Planning

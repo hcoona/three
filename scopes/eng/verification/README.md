@@ -536,3 +536,15 @@ IgnoreTarget, ReuseResult and CloseOnExit violate ExactTarget.
 [DotnetConsumers](DotnetConsumers.cfg) adds a representative target
 to the job-tool model (1,171,878 states). Real targets are not bounded
 by that model.
+
+## Assessment
+
+[AttemptVerdict](../specs/AttemptVerdict.tla) uses the repository's
+[CIProtocol](../../../repo/specs/CIProtocol.tla) with one current
+request. [AssessmentOracle](AssessmentOracle.tla) explores 2,534 states
+across 19 scenarios. Compare [CLI observations](../tests/test_assessment.py)
+for scope, success, failure and gaps with the exported results.
+AssumeScope, ForgetPartial, MissExit, TrustExtras and LateAttempt
+violate ExactVerdict. The [caller](../../../repo/verification/README.md#assessment-handoff)
+checks the final job tool and publication after the earlier consumers;
+assessment does not run concurrently with them.

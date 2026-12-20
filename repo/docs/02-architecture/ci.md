@@ -38,9 +38,9 @@ a model retry can start after the result was computed.
    the results of each [expected item](../04-contracts/ci.md#coverage)
    separately. Two different cases can legitimately have different
    outcomes. A conflict on the same case leaves its outcome unsettled.
-3. Pass the check summaries to [`Assess`](../../specs/CIEvidence.tla)
+3. In [eng assess](../../../scopes/eng/docs/05-design/assessment.md), pass the check summaries to [`Assess`](../../specs/CIEvidence.tla)
    and retain the exact request alongside the verdict.
-4. Use the verdict only for that request. If the request changed,
+4. [Use the verdict](../05-design/assessment.md#using-the-result) only for that request. If the request changed,
    reassess against the new selection, retaining observations that
    still match. A result displayed as historical evidence cannot
    settle the new request.

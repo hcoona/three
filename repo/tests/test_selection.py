@@ -7,105 +7,24 @@ from pathlib import Path
 import pytest
 
 from repo.scripts import ci, selection
+from repo.tests.attempt import SOURCE, assess, sample
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT
 from scopes.eng.tests.test_impact import call, commit, git, prepare, write
 
 
-def sample(*, failure=False):
-    matrix = selection.Expansion(
-        commits=["source"],
-        python={"": [], "scopes/Price/tests": []},
-        frameworks={"A.csproj": ["net10.0", "net11.0"], "Helper.csproj": ["net11.0"]},
-        builds={
-            "native A.csproj [net10.0]": "tests",
-            "native A.csproj [net11.0]": "tests",
-            "native Helper.csproj [net11.0]": "helper",
-        },
-        members={"24": ["Store"], "26": ["Store"]},
-        commands={
-            "node 24 Store": ["test", "test:delivery"],
-            "node 26 Store": ["test", "test:delivery"],
-        },
-    )
-    inputs = {
-        "dotnetProjects": list(matrix.frameworks),
-        "dotnetSources": [],
-        "pytestModules": [],
-        "configurations": [],
-        "pytestManifests": ["scopes/Price/tests/pyproject.toml"],
-        "nodeTests": [],
-        "nodeWorkspace": True,
-    }
-    job = ci.Verdict(
-        expansion=matrix,
-        plan={
-            "plan": {"inputs": inputs},
-            "impact": {"subject": {"checkout": "merge", "attempt": "one"}},
-        },
-        node_versions=["24", "26"],
-        tools={"node": "24, 26"},
-    )
-    for project in (".", "scopes/Price/tests"):
-        job.pytest_executions[project] = {
-            "admitted": True,
-            "order": {
-                "assignments": {},
-                "candidate": "merge",
-                "attempt": "one",
-                "project": project,
-            },
-        }
-    for name in ("C# test input", "TLC configuration"):
-        job.inputs[name] = job.inputs[name + " observed"] = []
-    for label in (
-        "files",
-        "trace",
-        "plan",
-        "eng build",
-        "message source",
-        "pytest selection",
-        "pytest selection scopes/Price/tests",
-        "pytest execution",
-        "pytest execution scopes/Price/tests",
-        "node 24 Store test:delivery",
-        "node 26 Store test:delivery",
-    ):
-        job.exit(label, int(failure and label == "files"))
-    for prefix, steps in matrix.commands.items():
-        for step in steps:
-            job.exit("eng " + prefix + " " + step, 0)
-    for project, frameworks in matrix.frameworks.items():
-        for framework in frameworks:
-            label = f"native {project} [{framework}]"
-            if matrix.builds[label] == "tests":
-                job.exit("eng " + label, 0)
-                job.dotnet_executions[label] = {
-                    "admitted": True,
-                    "order": {
-                        "candidate": "merge",
-                        "attempt": "one",
-                        "project": project,
-                        "framework": framework,
-                    },
-                }
-    for suite in (
-        "repository",
-        "models",
-        "python scopes/Price/tests",
-        "native A.csproj [net10.0]",
-        "native A.csproj [net11.0]",
-        "node 24 Store test",
-        "node 26 Store test",
-    ):
-        job.select(suite, ["read"])
-        job.exit(suite, 0)
-        job.coverage(suite, ["read"], [("read", "passed")])
-    return job
+def reconcile(job, entry, directory):
+    # Exercise the real full assessor. Inspect plan gaps separately
+    # from any additional admission and per-item findings.
+    decision = assess(job, entry, directory)
+    job.gaps = set(decision["gaps"])
+    job.failures = set(decision["failures"])
+    assert (job.finish() == 0) == decision["passed"]
+    return decision
 
 
 @pytest.mark.tlc
-def test_plan_oracle(tmp_path: Path):
+def test_plan_oracle(tmp_path: Path, eng_assembly: Path):
     output = tmp_path / "rows"
     expect_states(
         run_tlc(ROOT / "repo", tmp_path, "PlanOracle", "PlanOracle", trace=output), 1436
@@ -129,7 +48,7 @@ def test_plan_oracle(tmp_path: Path):
     for line in output.read_text().splitlines():
         scenario, passing, missing, failures = json.loads("[" + line[2:-2] + "]")
         remaining.remove(scenario)
-        job = sample(failure=scenario in ("failed", "failedPartial"))
+        job = sample(eng_assembly, failure=scenario in ("failed", "failedPartial"))
         if scenario in ("framework", "failedPartial"):
             label = "native A.csproj [net10.0]"
             job.expansion.builds.pop(label)
@@ -162,8 +81,12 @@ def test_plan_oracle(tmp_path: Path):
             job.exits.pop("models")
         if scenario in ("attempt", "candidate", "payload"):
             job.plan = None
-        selection.reconcile(job)
-        assert (not job.finish(), len(job.gaps), len(job.failures)) == (
+        result = reconcile(job, eng_assembly, tmp_path)
+        assert (
+            result["passed"],
+            len(result["checks"]["scope"]["gaps"]),
+            len(job.failures),
+        ) == (
             bool(passing),
             missing,
             failures,
@@ -368,22 +291,22 @@ def roots_changed(impact):
     return {s["owner"]["root"] for s in impact["current"]["scopes"]}
 
 
-def test_dropped_expansion_keeps_failures():
-    job = sample(failure=True)
+def test_dropped_expansion_keeps_failures(eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly, failure=True)
     job.expansion.frameworks.pop("Helper.csproj")
     job.expansion.commands.pop("node 24 Store")
     job.expansion.members.pop("26")
-    job.exits.pop("message source")
+    job.exits.pop("message " + SOURCE)
     job.exits.pop("python scopes/Price/tests")
     job.selections.pop("python scopes/Price/tests")
     job.outcomes.pop("python scopes/Price/tests")
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     assert job.failures == {"files"}
     assert {
         "restore Helper.csproj",
         "node 24 Store commands",
         "node 26 members",
-        "message source exit",
+        f"message {SOURCE} exit",
         "python scopes/Price/tests exit",
         "python scopes/Price/tests cases",
     } <= job.gaps
@@ -408,13 +331,15 @@ def test_no_late_reselection():
     "suite", ["models", "node 24 Store test", "native A.csproj [net11.0]"]
 )
 @pytest.mark.parametrize("status", ["passed", "failed"])
-def test_results_cannot_establish_selection(suite: str, status: str, tmp_path: Path):
-    job = sample()
+def test_results_cannot_establish_selection(
+    suite: str, status: str, tmp_path: Path, eng_assembly: Path
+):
+    job = sample(eng_assembly)
     job.selections.pop(suite)
     job.outcomes.pop(suite)
     assert job.exits[suite] == 0
     job.coverage(suite, ["read"], [("read", status)])
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     report = json.loads(
         job.save(tmp_path / "late.json", {"attempt": "late"}).read_bytes()
     )
@@ -426,10 +351,12 @@ def test_results_cannot_establish_selection(suite: str, status: str, tmp_path: P
 
 @pytest.mark.parametrize("extra", ["message other", "node 26 Store build"])
 @pytest.mark.parametrize("code", [0, 1])
-def test_extra_process_is_a_gap(extra: str, code: int):
-    job = sample()
+def test_extra_process_is_a_gap(
+    extra: str, code: int, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly)
     job.exit(extra, code)
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     assert (extra in job.failures) == bool(code)
     assert job.gaps == {extra + " unexpected exit"}
 
@@ -472,7 +399,9 @@ def test_pytest_exit_cannot_replace_the_binding(
     assert bool(driver.finish()) == omit
 
 
-def test_unicode_discovery_order(git_worktree: Path, eng_assembly: Path) -> None:
+def test_unicode_discovery_order(
+    git_worktree: Path, eng_assembly: Path, tmp_path: Path
+) -> None:
     root = git_worktree
     base = prepare(root)
     for letter in ("\uff21", "\U00010400"):
@@ -498,15 +427,16 @@ def test_unicode_discovery_order(git_worktree: Path, eng_assembly: Path) -> None
     verdict.inputs["TLC configuration"] = verdict.inputs[
         "TLC configuration observed"
     ] = ci.discovery_inputs(root)["configurations"]
-    selection.reconcile(verdict)
-    assert "TLC configuration plan" not in verdict.gaps
+    verdict.ledger.history([head], True)
+    decision = assess(verdict, eng_assembly, tmp_path, root=root, request=request)
+    assert "TLC configuration plan" not in decision["gaps"]
 
 
 @pytest.mark.parametrize(
     "extra", ["restore", "build", "member", "command", "isolated", "exit"]
 )
-def test_unrequested_observation(extra: str):
-    job = sample()
+def test_unrequested_observation(extra: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
     if extra == "restore":
         job.expansion.frameworks["NotPlanned.csproj"] = ["net11.0"]
         job.expansion.builds["native NotPlanned.csproj [net11.0]"] = "helper"
@@ -525,41 +455,58 @@ def test_unrequested_observation(extra: str):
     if extra == "exit":
         job.exit("files", 1)
         job.exit("files", 0)
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     assert job.gaps and job.finish() == 1
     if extra == "exit":
         assert job.failures == {"files"}
         assert job.conflicting_exits == {"files": [0, 1]}
 
 
-def test_unexpected_node_expansion():
-    job = sample()
+def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
     assert job.plan
     inputs = job.plan["plan"]["inputs"]
     assert not inputs["nodeTests"]
     inputs["nodeWorkspace"] = False
     del job.tools["node"]
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     assert job.gaps == {"unexpected node selection"} and not job.failures
 
     # Preserve the non-Node case and its other actual checks.
     job.node_versions.clear()
+    job.node_executions.clear()
+    job.node_setup.clear()
     job.expansion.members.clear()
     job.expansion.commands.clear()
-    for table in (job.exits, job.selections, job.outcomes):
+    for table in (
+        job.exits,
+        job.selections,
+        job.outcomes,
+        job.inputs,
+        job.ledger.codes,
+        job.ledger.selections,
+        job.ledger.outcomes,
+    ):
         for key in list(table):
             if key.startswith(("node ", "eng node ")):
                 del table[key]
+    # This second observation models a separate, freshly sealed job.
     job.gaps.clear()
-    selection.reconcile(job)
+    job.ledger.sections.clear()
+    job.ledger.expansion.clear()
+    job.ledger.inputs.clear()
+    job.ledger.tools.clear()
+    reconcile(job, eng_assembly, tmp_path)
     assert not job.gaps and not job.failures
 
 
 @pytest.mark.parametrize("field", ["candidate", "attempt", "project"])
 @pytest.mark.parametrize("project", [".", "scopes/Price/tests"])
-def test_self_consistent_batch_for_another_job(project: str, field: str):
-    job = sample()
+def test_self_consistent_batch_for_another_job(
+    project: str, field: str, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly)
     job.pytest_executions[project]["order"][field] = "other"
-    selection.reconcile(job)
+    reconcile(job, eng_assembly, tmp_path)
     assert not job.failures
     assert job.gaps == {"pytest execution" + ("" if project == "." else " " + project)}

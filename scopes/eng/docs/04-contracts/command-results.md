@@ -147,6 +147,14 @@ or unavailable prerequisite cannot supply a receipt. A failed native
 test process gives `dotnet-failed`; missing process or output evidence
 gives `dotnet-incomplete`. Preserve both when applicable.
 
+## Assessment
+
+For [assess](assessment.md) use `assessment`, not an execution receipt.
+Include `checks-failed` for failures and `evidence-incomplete` for
+gaps, retaining both as applicable. Only a complete automated pass is
+`ok`. Invalid input (`invalid-assessment`) or an unavailable operation
+(`assessment-unavailable`) supplies no usable decision.
+
 ## Diagnostics
 
 Use `code` and `path` for programmatic handling. Use `message` for the

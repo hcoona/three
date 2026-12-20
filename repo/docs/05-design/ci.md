@@ -21,7 +21,8 @@ and without persisted credentials. Keep the event's merge commit as
 the candidate. Use [mise](https://github.com/jdx/mise-action) to install
 the locked tools and run the [CI command](../../scripts/ci.py).
 The [transitional driver](../02-architecture/engineering-platform.md#cutover)
-currently controls the run. Pass the following values as data.
+coordinates the run; [eng assess](assessment.md) decides the
+full automated verdict. Pass the following values as data.
 
 | Value | Source | Use |
 | --- | --- | --- |
@@ -156,7 +157,8 @@ Without it, keep the new temporary file named by `Evidence:`. An interrupted
 run without a complete report is not a pass. Keep the run log too; it
 identifies the built executables and other diagnostics.
 
-Use the report's `requirements` to locate a guarantee by owner and ID.
+Check the [assessment and its admission](assessment.md#reading-evidence)
+separately from individual adapter results. Use the report's `requirements` to locate a guarantee by owner and ID.
 The candidate's acceptance index defines representative checks before the
 run. Link them to actual selected cases or delivery exits and, for a TLA+
 route, an observed configuration. A missing binding leaves a gap even if

@@ -93,7 +93,7 @@ TLA+: [Admit](../../specs/TraceEvidence.tla) → [ExactEvidence](../../verificat
 
 ## PLATFORM-004
 
-Refines [PLATFORM-004](../03-requirements/engineering-platform.md#platform-004) via [reconcile](../../scripts/selection.py): compare the original requests with completed checks within one attempt, never reducing them to the observed subset.
+Refines [PLATFORM-004](../03-requirements/engineering-platform.md#platform-004) via [Reconcile](../../../scopes/eng/src/AttemptPlan.cs): compare the original requests with completed checks within one attempt, never reducing them to the observed subset.
 TLA+: [Close](../../specs/PlanHandoff.tla) → [ExactCoverage](../../verification/PlanOracle.cfg)
 
 1. Compare the [modeled handoff](../../verification/PlanOracle.tla) to
@@ -203,3 +203,23 @@ TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verifica
   the uncommitted working tree with a failing edit and an untracked
   omitted C# source. Compare the public callers, real locked suites
   and the [supervisor](../../../scopes/eng/docs/06-acceptance/dotnet.md#eng-012).
+
+## PLATFORM-009
+
+Refines [PLATFORM-009](../03-requirements/engineering-platform.md#platform-009) via [publish](../../scripts/assessment.py): bind the selected supervisor, adjudicated snapshot and live request to one exclusive delivery, with no alternate success.
+TLA+: [Use](../../specs/AssessmentHandoff.tla) → [ExactUse](../../verification/HandoffOracle.cfg)
+
+[Exercise the caller](../../tests/test_assessment_handoff.py) with a
+valid verdict, a complete failure, unknown scope and concurrent
+failure and incompleteness. Lose or damage the reply, change the
+order, snapshot, exit or tool, start a new attempt or change the
+candidate or history before use. Check each adverse condition
+independently. Do not resend an order or rebuild. Preserve independent
+failure findings even without an admissible answer. A failed or
+changed publication cannot deliver a pass.
+
+Compare real full jobs and [assessor controls](../../../scopes/eng/docs/06-acceptance/assessment.md#eng-013).
+Lose a confirmed commit before dispatch. Drop a selected case and
+all its phase outcomes together. Require rejection despite agreement
+between the lists left behind. Keep existing routes, manual work,
+inputs, process evidence and the original standalone checks.

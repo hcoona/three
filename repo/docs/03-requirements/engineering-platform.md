@@ -128,3 +128,21 @@ A missing handoff prevents success. Keep current failures and continue
 independent work without replaying a sent request. Cover the
 [local and CI callers](../06-acceptance/engineering-platform.md#platform-008)
 without requiring a clean commit for a working-tree test.
+
+## PLATFORM-009
+
+A CI caller may report an automated pass only from the
+[assessment](../../../scopes/eng/docs/03-requirements/assessment.md#eng-013)
+of the current closed attempt by the selected job tool. This implements
+[CI-001 through CI-003](ci.md) under [ADR-0014](../02-architecture/adr/0014-engineering-authority.md#decision).
+Keep the original request and selections separate from projected
+results. Verify the exact evidence, decision, process exit and live
+request at use, including the confirmed incoming commits and whether
+their history is complete. Publish that observation and verdict together.
+
+Missing, stale, damaged or undelivered evidence cannot pass, even after
+all native processes exit successfully. Do not retry an uncertain
+dispatch or rebuild, fall back to an installation or use a second
+whole-job verdict. Preserve independent negative findings and expose
+an unavailable assessment when possible. The [handoff cases](../06-acceptance/engineering-platform.md#platform-009)
+do not grant approval or extend a standalone check's scope.

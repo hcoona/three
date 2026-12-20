@@ -78,7 +78,8 @@ For the direct verification CLI, the repository and model workers are
 two consumers in one job, not two build jobs. The same selection
 also supervises [pytest execution](pytest.md) for each project,
 [Node execution](node.md) for each selected member check and
-[.NET execution](dotnet.md) for each test target. Establish one selection
+[.NET execution](dotnet.md) for each test target. Use it once more for
+[whole-attempt assessment](assessment.md). Establish one selection
 outside their runner-specific environments. Before using it, each
 worker must match the entry path and the complete recorded payload.
 A failed or missing selection cannot be repaired by rebuilding in a

@@ -16,7 +16,7 @@ design work; a design row is not a command to run.
 | Developer: which decisions and obligations should I inspect? | Enclosing guides and accepted constraints, direct and reverse links with evidence owners. | [trace and verify trace](../04-contracts/trace.md), ENG-008 |
 | Agent planning a change: what else could be affected? | Resolve owner, ancestors, decisions, participant links, old and new locations, reasons and unknowns. Missing inventory is not an empty change set. | [impact](../04-contracts/planning.md), ENG-009; review-scope remains a hint. |
 | Developer: what checks will run and why? | A plan names the subject, obligations, native discovery and manual work. A quick run makes no full claim. | [plan](../04-contracts/planning.md), full discovery; no affected-only verdict. |
-| Developer or CI: did the selected checks actually complete? | A verdict joins the plan to observations. A failed check and incomplete coverage can coexist. | [execute pytest](../04-contracts/pytest.md) for worker sessions, [execute node](../04-contracts/node.md) for member commands and [execute dotnet](../04-contracts/dotnet.md) for test assemblies; Python still decides the full attempt. |
+| Developer or CI: did the selected checks actually complete? | A verdict joins the plan to observations. A failed check and incomplete coverage can coexist. | [execute pytest](../04-contracts/pytest.md) for worker sessions, [execute node](../04-contracts/node.md) for member commands and [execute dotnet](../04-contracts/dotnet.md) for test assemblies; [assess](../04-contracts/assessment.md) decides the automated verdict. |
 | Maintainer investigating a regression: what evidence is still valid? | Reopen the exact attempt and its immutable inputs, identify invalidated evidence, preserve the distinguishing failure and rerun. | Design; current reports are [offline records](../../../../repo/docs/05-design/ci.md#case-evidence). |
 
 ## Internal boundaries
@@ -50,11 +50,11 @@ logic to a shell, a workflow environment or a test framework.
   obligations and publish the result once. A host uploads evidence; it
   cannot fill a missing result with its own successful exit.
 
-The first four boundaries exist today through discovery requests.
+The job uses [full assessment](../05-design/assessment.md) after collection.
 [Native expansion](../../../../repo/docs/05-design/planning.md),
 execution outside [pytest batches](../05-design/pytest.md),
-[Node member steps](../05-design/node.md) and [.NET test targets](../05-design/dotnet.md), and final
-assessment remain with the existing job. These responsibilities
+[Node member steps](../05-design/node.md) and [.NET test targets](../05-design/dotnet.md), and publication
+remain with the existing job. These responsibilities
 are not new packages or projects. Use existing Git, Pkl and native
 interfaces. Split a component only for an independent consumer contract.
 
@@ -79,7 +79,7 @@ A successful package build does not supply the missing runtime's test
 outcomes. A native process can fail after reporting passing cases. Preserve
 both. [CIProtocol](../../../../repo/specs/CIProtocol.tla) models the assessment
 boundary and [CheckoutExecution](../../specs/CheckoutExecution.tla) models
-build selection; neither proves a future end-to-end executor. Only change
+build selection; neither proves all end-to-end behavior. Only change
 the caller after the [cutover criteria](../../../../repo/docs/02-architecture/engineering-platform.md#cutover)
 hold. Avoid a cycle such as `hk → eng → hk` or `eng → CI → eng`:
 invoke leaf checks, never the trigger that invoked this operation.

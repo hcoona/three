@@ -1,0 +1,212 @@
+using System.Text.Json;
+
+namespace Eng;
+
+internal sealed partial class Assessment
+{
+    private static (string, string) Identity(JsonElement row) => (row.Field("owner").Text(), row.Field("id").Text());
+
+    private void Bindings()
+    {
+        var trace = evidence.Field("trace");
+        var gaps = Check("bindings").Gaps;
+        if (!trace.Field("requirements").Items().Any() || !trace.Field("guides").Items().Any()
+            || !trace.Field("observations").IsObject() || trace.Field("decisions").ValueKind != JsonValueKind.Array)
+        {
+            Unknown("trace");
+        }
+        var decisions = new Dictionary<(string, string), JsonElement>();
+        foreach (var row in trace.Field("decisions").Items())
+        {
+            var link = row.Field("declaration");
+            if (!decisions.TryAdd(Identity(link), link))
+            {
+                gaps.Add("duplicate decision");
+            }
+        }
+        foreach (var entry in evidence.Field("decisionDeclarations").Items())
+        {
+            if (!decisions.Remove(Identity(entry), out var expected) || !JsonElement.DeepEquals(entry, expected))
+            {
+                gaps.Add("unexpected decision");
+            }
+        }
+        if (decisions.Count != 0 || evidence.Field("decisionDeclarations").ValueKind != JsonValueKind.Array)
+        {
+            gaps.Add("decision inventory");
+        }
+
+        var runs = Configurations(gaps);
+        var declarations = new Dictionary<(string, string), JsonElement>();
+        var bases = evidence.Field("basisLinks");
+        var required = new HashSet<string>();
+        foreach (var row in trace.Field("requirements").Items())
+        {
+            var link = row.Field("declaration");
+            var (owner, id) = Identity(link);
+            var reference = link.Field("requirement").Text();
+            if (owner == "" || id == "" || reference == "" || !declarations.TryAdd((owner, id), link)
+                || !required.Add(reference) || !row.Field("bases").Items().Any()
+                || !SameBases(row.Field("bases"), bases.Field(reference)))
+            {
+                gaps.Add("requirement inventory");
+            }
+        }
+        if (!bases.Keys().SetEquals(required))
+        {
+            gaps.Add("basis inventory");
+        }
+        foreach (var row in evidence.Field("requirements").Items())
+        {
+            var key = Identity(row);
+            var label = key.Item1 + " " + key.Item2;
+            if (!declarations.Remove(key, out var link)
+                || !row.Keys().SetEquals(link.Keys().Concat(["checks", "modelChecks"]))
+                || !SameFields(row, link, [.. link.Keys()]))
+            {
+                gaps.Add(label + " declaration");
+                continue;
+            }
+            var config = link.Field("config").Text();
+            var models = row.Field("modelChecks");
+            var actual = models.Fields().SelectMany(p => p.Value.Names().Select(item => (p.Key, item))).ToArray();
+            var wanted = runs.GetValueOrDefault(config);
+            if (!models.IsObject() || models.Fields().Any(p => !p.Value.NonemptyNames())
+                || (config.Length == 0 ? actual.Length != 0 : wanted == null || !wanted.SetEquals(actual)))
+            {
+                gaps.Add(label + " model " + config);
+            }
+            if (!ValidChecks(row))
+            {
+                gaps.Add(label + " test " + link.Field("test").Text() + "::" + link.Field("witness").Text());
+            }
+        }
+        foreach (var (owner, id) in declarations.Keys)
+        {
+            gaps.Add(owner + " " + id + " declaration");
+        }
+    }
+
+    private static bool SameBases(JsonElement first, JsonElement second) =>
+        second.ValueKind == JsonValueKind.Array && JsonElement.DeepEquals(first, second);
+
+    private bool Observed(string suite, string item) => plan.Suites.Contains(suite)
+        && selected.Field(suite).Names().Contains(item)
+        && outcomes.Field(suite).Field(item).ValueKind == JsonValueKind.Array;
+
+    private Dictionary<string, HashSet<(string, string)>> Configurations(HashSet<string> gaps)
+    {
+        var runs = new Dictionary<string, HashSet<(string, string)>>();
+        foreach (var (project, batch) in evidence.Field("pytestExecutions").Fields())
+        {
+            foreach (var (slot, rows) in batch.Field("configurations").Fields())
+            {
+                var suite = project == "." ? "models" : "python " + project;
+                var assigned = batch.Field("order").Field("assignments").Field(slot).Names().ToHashSet();
+                foreach (var row in rows.Items())
+                {
+                    if (row.Names() is not [var config, var test] || !assigned.Contains(test)
+                        || !Observed(suite, test + " call"))
+                    {
+                        gaps.Add("TLC binding");
+                        continue;
+                    }
+                    if (!runs.ContainsKey(config))
+                    {
+                        runs.Add(config, []);
+                    }
+                    runs[config].Add((suite, test + " call"));
+                }
+            }
+        }
+        if (!inputs.Field("TLC configuration observed").SameSet(runs.Keys))
+        {
+            gaps.Add("TLC binding inventory");
+        }
+        return runs;
+    }
+
+    // Verify membership of a supplied binding without parsing source,
+    // discovering tests, or substituting a different passing witness.
+    private bool MatchesWitness(string file, string witness, string suite, string item)
+    {
+        if (file.EndsWith(".cs", StringComparison.Ordinal))
+        {
+            var location = evidence.Field("nativeLocations").Field(suite).Field(item);
+            return suite.StartsWith("native ", StringComparison.Ordinal)
+                && inputs.Field(suite).Names().Contains(file)
+                && location.Field("file").Text() == file && location.Field("method").Text() == witness;
+        }
+        if (file.EndsWith(".py", StringComparison.Ordinal))
+        {
+            if (!item.EndsWith(" call", StringComparison.Ordinal)
+                || !(suite is "repository" or "models" || suite.StartsWith("python ", StringComparison.Ordinal)))
+            {
+                return false;
+            }
+            var parts = item[..^5].Split('[', 2)[0].Split("::");
+            var prefix = suite.StartsWith("python ", StringComparison.Ordinal) ? suite[7..] + "/" : "";
+            return parts.Length > 1 && prefix + parts[0] == file && parts[^1] == witness;
+        }
+        var relative = file.Split("/tests/", 2);
+        var name = item.Split("::", 2);
+        return relative.Length == 2 && name.Length == 2 && name[0] == relative[1]
+            && name[1].Split(" > ")[^1] == witness;
+    }
+
+    private bool ValidChecks(JsonElement row)
+    {
+        var links = row.Field("checks");
+        if (!links.IsObject())
+        {
+            return false;
+        }
+        if (row.Field("manual").ValueKind != JsonValueKind.Undefined)
+        {
+            return !string.IsNullOrWhiteSpace(row.Field("manual").Text()) && links.Keys().Count == 0;
+        }
+        var file = row.Field("test").Text();
+        var witness = row.Field("witness").Text();
+        if (links.Keys().Count == 0 || file == "" || witness == "")
+        {
+            return false;
+        }
+        var delivery = witness == "test:delivery";
+        if (!file.EndsWith(".py", StringComparison.Ordinal) && !file.EndsWith(".cs", StringComparison.Ordinal))
+        {
+            var member = file.Split("/tests/")[0];
+            var step = delivery ? "test:delivery" : "test";
+            if (!links.Keys().SetEquals(expansion.Field("nodeVersions").Names().Select(v => $"node {v} {member} {step}")))
+            {
+                return false;
+            }
+        }
+        foreach (var (suite, items) in links.Fields())
+        {
+            if (!plan.Processes.Contains(suite) || exits.Field(suite).Number() == null || !items.UniqueNames())
+            {
+                return false;
+            }
+            if (delivery)
+            {
+                if (items.GetArrayLength() != 0 || !inputs.Field(suite).Names().Contains(file))
+                {
+                    return false;
+                }
+                continue;
+            }
+            if (!items.NonemptyNames())
+            {
+                return false;
+            }
+            foreach (var item in items.Names())
+            {
+                if (!Observed(suite, item) || !MatchesWitness(file, witness, suite, item))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+}

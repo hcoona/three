@@ -30,6 +30,7 @@ still carry useful findings.
 - app: [ENG-010](06-acceptance/pytest.md#eng-010) — [test_worker_oracle](../tests/test_execution.py)
 - app: [ENG-011](06-acceptance/node.md#eng-011) — [test_node_oracle](../tests/test_node_execution.py)
 - app: [ENG-012](06-acceptance/dotnet.md#eng-012) — [test_dotnet_oracle](../tests/test_dotnet_execution.py)
+- app: [ENG-013](06-acceptance/assessment.md#eng-013) — [test_assessment_oracle](../tests/test_assessment.py)
 
 For a [verified scope view](04-contracts/scopes.md) use
 `eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
@@ -54,6 +55,9 @@ uses [execute node](04-contracts/node.md) for each selected member command.
 
 The [.NET driver](../../../repo/docs/05-design/dotnet.md) uses
 [execute dotnet](04-contracts/dotnet.md) for a discovered test assembly.
+
+[eng assess](04-contracts/assessment.md) is the full job's decision
+boundary, not a way to admit an old report or launch tests.
 
 ## Intent and constraints
 
@@ -141,3 +145,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-010 · Pytest](03-requirements/pytest.md#eng-010) | [Worker batches](../verification/README.md#worker-batches) | [Supervision](05-design/pytest.md) → [native comparison](../tests/test_execution.py) | [Session closure](06-acceptance/pytest.md#eng-010) |
 | [ENG-011 · Node](03-requirements/node.md#eng-011) | [Member step](../verification/README.md#node-steps) | [Supervision](05-design/node.md) → [process comparison](../tests/test_node_execution.py) | [Runtime and output](06-acceptance/node.md#eng-011) |
 | [ENG-012 · .NET](03-requirements/dotnet.md#eng-012) | [Test target](../verification/README.md#dotnet-targets) | [Supervision](05-design/dotnet.md) → [process comparison](../tests/test_dotnet_execution.py) | [Inner build and TRX](06-acceptance/dotnet.md#eng-012) |
+| [ENG-013 · Assessment](03-requirements/assessment.md#eng-013) | [Attempt verdict](../verification/README.md#assessment) | [Decision](05-design/assessment.md) → [case and process probes](../tests/test_assessment.py) | [Complete evidence](06-acceptance/assessment.md#eng-013) |

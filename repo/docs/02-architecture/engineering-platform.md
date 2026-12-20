@@ -13,7 +13,7 @@ runs now. For physical placement see [ADR-0015](adr/0015-use-recursive-scope-slo
 | What does this checkout declare? | Typed Pkl export | Configuration and generation; declarations do not establish native identity or coverage. |
 | Who owns a path? What can be checked? | [eng](../../../scopes/eng/docs/02-architecture/platform.md) | Resolve facts from declarations and native observations. Only a complete catalog verdict can supply a verified inventory. |
 | What actually ran? | Native tools, through adapters | Preserve the native selection, environment, per-case outcomes, output identity and exit. Do not reimplement a compiler or runner. |
-| Did that cover the request? | Engineering verification, moving to eng | Apply [CI-001 through CI-003](../03-requirements/ci.md) to an independently established plan. Today the Python CI driver still performs this step. |
+| Did that cover the request? | [eng assess](#assessment-boundary) | Apply [CI-001 through CI-003](../03-requirements/ci.md) to the full plan and original selections. |
 | When and with what permissions? | Hook or workflow host | Pass event identity, start the chosen operation, retain reports even on failure. No parallel decision policy in YAML or an inline program. |
 | Is the change acceptable? | Independent reviewer and maintainer | Compare the previous commitment with the candidate, including checks changed together. A pass never grants permission. |
 
@@ -90,8 +90,8 @@ execution, or qualify an attempt that requires a verified plan.
 The [job](../05-design/pytest.md) still selects environments, checks the
 actual delivery and accounts for cases and subtests. The CLI supervises
 the workers and decides session integrity. No Python execution path can
-supply a passing session without that handoff. The job retains
-whole-attempt judgment.
+supply a passing session without that handoff. A session receipt
+cannot judge the whole attempt.
 
 ## Node boundary
 
@@ -121,7 +121,22 @@ therefore uses [one native test order](../../../scopes/eng/docs/04-contracts/dot
 per inner test target. The CLI verifies the launch inputs and closes
 the process and TRX, without reading the catalog. The [driver](../05-design/dotnet.md)
 keeps locked MSBuild setup, native discovery, source and case
-interpretation, helper accounting and final reconciliation.
+interpretation, helper accounting and target-specific receipt checks.
+
+## Assessment boundary
+
+A plan cannot observe completion. An adapter cannot tell whether
+another adapter ran. Removing a selected case and its outcome together
+or forgetting a confirmed commit can leave the final lists consistent.
+[PLATFORM-009](../03-requirements/engineering-platform.md#platform-009)
+therefore uses [one assessment](../../../scopes/eng/docs/04-contracts/assessment.md)
+against independent commitments for the whole automated attempt.
+
+The driver supplies admitted observations and attributable negative
+findings. It verifies the [handoff](../05-design/assessment.md), not
+a second possible pass. Do not use a standalone check or saved verdict
+when assessment is unavailable. The workflow still runs one job and
+retains its report even on failure.
 
 ## Cutover
 

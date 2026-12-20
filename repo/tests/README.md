@@ -157,6 +157,14 @@ For a local record add `--report /fresh/external/path.json` to
 establish a full merge verdict. The [process doubles](../../scopes/eng/tests/test_node_execution.py)
 need no installed Node. Only adopting a workspace requires those tools.
 
+## Whole-attempt coverage
+
+[Assessment](../docs/05-design/assessment.md) joins the original
+selections and actual observations, not just two sets of final labels.
+Inspect [plan reconciliation](test_selection.py), [judgment](../../scopes/eng/tests/test_assessment.py)
+and [delivery](test_assessment_handoff.py) separately. A standalone
+test command supplies evidence only for its own work.
+
 ## Native .NET suites
 
 Run `mise exec -- uv run --locked -m repo.scripts test-dotnet` at the root

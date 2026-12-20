@@ -402,3 +402,12 @@ and completion rules with two test frameworks and a helper.
 RetryTarget violates OneDispatch. TrustTargetExit and TrustTrxRows
 violate ExactDelivery. StopAfterFailure violates Eventual by leaving
 an independent target undispatched. Progress assumes terminating work.
+
+## Assessment handoff
+
+[AssessmentHandoff](../specs/AssessmentHandoff.tla) separates sealing,
+dispatch, receipt, possible live change and publication. [HandoffOracle](HandoffOracle.tla)
+has 110 states and 23 observations across 18 scenarios. [Test the caller](../tests/test_assessment_handoff.py)
+on both sides of each change. StaleDecision, ReplyAlone and SkipPublication
+violate ExactUse. ResendOrder violates SingleUse. Progress assumes the
+host eventually observes any loss; it is not a timeout guarantee.

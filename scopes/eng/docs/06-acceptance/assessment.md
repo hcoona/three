@@ -1,0 +1,15 @@
+# Full assessment cases
+
+## ENG-013
+
+Refines [ENG-013](../03-requirements/assessment.md#eng-013) via [Decide](../../src/Assessment.cs): reconcile the current full plan and sealed selections with all observed cases, process exits, links and adapter handoffs before issuing a single automated verdict.
+TLA+: [Decide](../../specs/AttemptVerdict.tla) → [ExactVerdict](../../verification/AssessmentOracle.cfg)
+
+[Compare actual assessments](../../tests/test_assessment.py) with the
+model. Submit freshly sealed passing, failed and incomplete observations,
+not only invalid hashes. Vary duplicates, conflicts, child findings,
+unknown history, extra items, a stale receipt, missing work and manual
+obligations. Repeat with a changed projection after selection. Removing
+a case together with its result or a confirmed message together with
+its exit cannot pass. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
+and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

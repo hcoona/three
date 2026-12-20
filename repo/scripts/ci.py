@@ -17,6 +17,7 @@ from xml.etree import ElementTree
 from . import (
     acceptance,
     adr_index,
+    assessment,
     bootstrap,
     dotnet_execution,
     dotnet_setup,
@@ -24,12 +25,15 @@ from . import (
     node_execution,
     pytest_execution,
 )
-from .selection import Expansion, admit, reconcile
+from .selection import Expansion, admit
 from .trace_report import trace_evidence
 
 
 @dataclass
 class Verdict:
+    """Native observations and negative facts. Only eng assesses a full job."""
+
+    ledger: assessment.Ledger = field(default_factory=assessment.Ledger, repr=False)
     failures: set[str] = field(default_factory=set)
     gaps: set[str] = field(default_factory=set)
     selections: dict[str, list[str]] = field(default_factory=dict)
@@ -79,6 +83,7 @@ class Verdict:
                 self.exit(name, error.returncode)
 
     def exit(self, name: str, code: int) -> None:
+        self.ledger.process(name, code)
         first = self.exits.setdefault(name, code)
         if code != first:
             self.gaps.add(name + " conflicting exits")
@@ -95,6 +100,9 @@ class Verdict:
         """A suite can only be bound once, before dispatch."""
         if name in self.selections or name in self.exits or name in self.outcomes:
             raise ValueError(f"Repeated or late selection for {name}.")
+        self.ledger.selections.setdefault(
+            name, assessment.digest(assessment.encode(items))
+        )
         self.selections[name] = items.copy()
 
     def coverage(
@@ -115,6 +123,9 @@ class Verdict:
             if status == "failed":
                 self.failures.add(f"{name} {item}")
         self.outcomes[name] = {key: sorted(states) for key, states in outcomes.items()}
+        self.ledger.outcomes.setdefault(
+            name, assessment.digest(assessment.encode(self.outcomes[name]))
+        )
         for item in wanted | outcomes.keys():
             if item not in wanted or outcomes.get(item) not in ({"passed"}, {"failed"}):
                 self.gaps.add(f"{name} {item}")
@@ -249,7 +260,7 @@ class Verdict:
                     self.gaps.add(missing)
             self.requirements.append({**route, "checks": checks, "modelChecks": models})
 
-    def save(self, path: Path | None, request: dict[str, str]) -> Path:
+    def observations(self, request: dict[str, str]) -> dict:
         """Only export normalized observations. Reports never supply runner inputs."""
         result: dict[str, object] = {
             "request": request,
@@ -296,20 +307,33 @@ class Verdict:
             result["decisionDeclarations"] = self.decisions
         if self.trace is not None:
             result["trace"] = self.trace
+        return result
+
+    def save(
+        self,
+        path: Path | None,
+        request: dict[str, str],
+        *,
+        publication: bytes | None = None,
+    ) -> Path:
+        """Use the exact frozen job bytes, or export a standalone observation."""
+        data = (
+            publication
+            if publication is not None
+            else assessment.encode(self.observations(request)) + b"\n"
+        )
         with (
-            path.open("x", encoding="utf-8")
+            path.open("xb")
             if path is not None
             else NamedTemporaryFile(
-                "w",
-                prefix="ci-evidence-",
-                suffix=".json",
-                encoding="utf-8",
-                delete=False,
+                "wb", prefix="ci-evidence-", suffix=".json", delete=False
             )
         ) as stream:
-            json.dump(result, stream, sort_keys=True)
-            stream.write("\n")
-            return Path(stream.name)
+            stream.write(data)
+            result = Path(stream.name)
+        if publication is None and (result.is_symlink() or result.read_bytes() != data):
+            raise ValueError("Changed evidence publication.")
+        return result
 
     def finish(self) -> int:
         for label, items in (("Failures", self.failures), ("Gaps", self.gaps)):
@@ -1153,6 +1177,7 @@ def check(
             observe_declarations(root, verdict)
         with verdict.checking("message scope"):
             commits, full = incoming(root, base, head)
+            verdict.ledger.history(commits, full)
             if not full:
                 print("Full history is required for message coverage.", flush=True)
                 verdict.gaps.add("message scope")
@@ -1167,6 +1192,7 @@ def check(
             verify_trace(root, work, selected, verdict)
         with verdict.checking("plan"):
             verify_plan(root, work, selected, verdict, request, paths)
+        verdict.ledger.checkpoint(verdict, "scope")
         with verdict.checking("files"):
             verdict.exit(
                 "files", subprocess.run(["hk", "check", "--all"], cwd=root).returncode
@@ -1174,18 +1200,18 @@ def check(
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
         python_workers(root, work, verdict, selected, request)
+        verdict.ledger.checkpoint(verdict, "python")
         tool = (work / ENG_ENTRY, selected) if selected is not None else None
         with verdict.checking("native"):
             native(root, work / "native", verdict, tool, request)
+        verdict.ledger.checkpoint(verdict, "dotnet")
         with verdict.checking("node workspace"):
             if node.required(root):
                 node_suites(root, work / "node", verdict, request=request, tool=tool)
-        with verdict.checking("plan coverage"):
-            reconcile(verdict)
+        verdict.ledger.checkpoint(verdict, "node")
         with verdict.checking("requirement evidence"):
             verdict.bind()
         with verdict.checking("final checkout"):
             check_checkout(root, candidate)
-    result = verdict.save(report, request)
-    print(f"Evidence: {result}")
-    return verdict.finish()
+        verdict.ledger.checkpoint(verdict, "links")
+        return assessment.publish(root, work, verdict, selected, request, report)

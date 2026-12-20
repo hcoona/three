@@ -77,7 +77,9 @@ observations explicitly when known. The order of reports has no meaning.
 
 ## Result
 
-Supply the request, whether its scope is known, the failed checks,
+The [full-job assessment](../../../scopes/eng/docs/04-contracts/assessment.md)
+and the [delivery check](../05-design/assessment.md#using-the-result)
+must agree before a pass can be used. Supply the request, whether its scope is known, the failed checks,
 the checks with gaps and the [overall verdict](../03-requirements/ci.md#ci-003).
 Keep the affected items and supporting references available so a reviewer
 can distinguish a failed test from a missing run. An earlier result

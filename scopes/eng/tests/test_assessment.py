@@ -1,0 +1,272 @@
+"""ENG-013. Distinguish actual adjudication from transport and seal failures."""
+
+import json
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from repo.scripts import assessment
+from repo.tests.attempt import CASE, OTHER, SOURCE, assess, invoke, packet, sample, seal
+from repo.tests.tlc import expect_invariant, expect_states, run_tlc
+from repo.tests.worktrees import ROOT, install_tool
+
+ENG = ROOT / "scopes/eng"
+SUITE = "repository"
+ITEM = OTHER + " call"
+NATIVE = "native A.csproj [net10.0]"
+NODE = "node 24 Store test"
+
+
+def coherent(job):
+    """New observations sealed before submission, not corruption in transit."""
+    for name in ("selections", "outcomes"):
+        setattr(
+            job.ledger,
+            name,
+            {
+                k: assessment.digest(assessment.encode(v))
+                for k, v in getattr(job, name).items()
+            },
+        )
+    job.ledger.codes = {name: [code] for name, code in job.exits.items()}
+
+
+@pytest.mark.tlc
+def test_assessment_oracle(tmp_path: Path, eng_assembly: Path):
+    out = tmp_path / "observations"
+    expect_states(
+        run_tlc(
+            ENG,
+            tmp_path,
+            "AssessmentOracle",
+            "AssessmentOracle",
+            trace=out,
+            participants=(ROOT / "repo",),
+        ),
+        2534,
+    )
+    remaining = set(
+        "pass failure missing skipped repeat conflict extra extraFailure noExit badExit badAndMissing noMessage history noPlan lostSelection stale receipt manual unlinked".split()
+    )
+    for row in out.read_text().splitlines():
+        kind, known, passed, failed, gap = json.loads("[" + row[2:-2] + "]")
+        remaining.remove(kind)
+        job = sample(eng_assembly)
+        observed = job.outcomes[SUITE]
+        if kind in ("failure", "badAndMissing"):
+            observed[CASE + " call"] = ["failed"]
+        if kind in ("missing", "badAndMissing", "lostSelection"):
+            del observed[ITEM]
+        if kind == "lostSelection":
+            job.selections[SUITE].remove(ITEM)
+        if kind == "repeat":
+            observed[ITEM] = ["passed", "passed"]
+        if kind == "skipped":
+            observed[ITEM] = ["skipped"]
+        if kind == "conflict":
+            observed[ITEM] = ["failed", "passed"]
+        if kind in ("extra", "extraFailure"):
+            observed["unselected"] = ["failed" if kind == "extraFailure" else "passed"]
+        if kind == "noExit":
+            del job.exits[SUITE]
+        if kind == "badExit":
+            job.exits["files"] = 2
+        if kind == "noMessage":
+            job.expansion.commits.clear()
+            del job.exits["message " + SOURCE]
+        if kind == "history":
+            job.ledger.full_history = False
+        if kind == "noPlan":
+            job.plan = None
+        if kind == "stale":
+            job.dotnet_executions[NATIVE]["order"]["attempt"] = "earlier"
+        if kind == "receipt":
+            del job.node_executions[NODE]["receipt"]
+        if kind == "manual":
+            job.requirements.pop()
+        if kind == "unlinked":
+            del job.pytest_executions["."]["closed"]["repository"]
+        assert not job.failures and not job.gaps
+        coherent(job)
+        result = assess(job, eng_assembly, tmp_path)
+        assert not result["checks"]["integrity"]["gaps"] or kind == "noPlan"
+        assert (
+            result["scopeKnown"],
+            result["passed"],
+            bool(result["failures"]),
+            bool(result["gaps"]),
+        ) == (bool(known), bool(passed), bool(failed), bool(gap)), (row, result)
+        if kind == "noMessage":
+            assert f"message {SOURCE} exit" in result["gaps"]
+        if kind == "extraFailure":
+            assert "repository unselected" in result["failures"]
+    assert not remaining
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    "fault", ["AssumeScope", "ForgetPartial", "MissExit", "TrustExtras", "LateAttempt"]
+)
+def test_assessment_fault(fault: str, tmp_path: Path):
+    expect_invariant(
+        run_tlc(
+            ENG, tmp_path, "AssessmentOracle", fault, participants=(ROOT / "repo",)
+        ),
+        "ExactVerdict",
+    )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "message",
+        "case",
+        "skipped",
+        "conflict",
+        "process",
+        "receipt",
+        "manual",
+        "helper",
+        "node",
+        "tool",
+        "trace",
+        "model",
+        "subtest",
+    ],
+)
+def test_post_seal_loss(tmp_path: Path, eng_assembly: Path, fault: str):
+    job = sample(eng_assembly)
+    if fault == "subtest":
+        job.subtests[SUITE] = {ITEM: Counter(passed=2)}
+    seal(job)
+    if fault == "message":
+        del job.exits["message " + job.expansion.commits.pop()]
+    if fault == "case":
+        for phase in ("setup", "call", "teardown"):
+            item = OTHER + " " + phase
+            job.selections[SUITE].remove(item)
+            del job.outcomes[SUITE][item]
+    if fault == "skipped":
+        job.outcomes[SUITE][ITEM] = ["skipped"]
+    if fault == "conflict":
+        job.outcomes[SUITE][ITEM] = ["failed", "passed"]
+    if fault == "process":
+        job.exits["files"] = 1
+    if fault == "receipt":
+        del job.dotnet_executions[NATIVE]["receipt"]
+    if fault == "manual":
+        job.requirements.pop()
+    if fault == "helper":
+        job.dotnet_setup["Helper.csproj"]["targets"]["net11.0"]["build"]["hash"] = (
+            "1" * 64
+        )
+    if fault == "node":
+        job.node_setup["24"]["runtime"]["attempt"] = "other"
+    if fault == "tool":
+        job.inputs["eng build models"] = []
+    if fault == "trace":
+        assert job.trace is not None
+        job.trace["guides"].clear()
+    if fault == "model":
+        job.requirements[0]["modelChecks"].clear()
+    if fault == "subtest":
+        job.subtests.clear()
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and decision["gaps"]
+    if fault == "conflict":
+        assert SUITE + " " + ITEM in decision["failures"]
+    if fault == "process":
+        assert decision["failures"] == ["files"]
+
+
+@pytest.mark.parametrize("state", ["mixed", "missing", "skipped", "extra"])
+def test_children_and_exit_conflicts(state: str, tmp_path: Path, eng_assembly: Path):
+    job = sample(eng_assembly)
+    job.subtests[SUITE] = {ITEM: Counter(passed=1, failed=1)}
+    if state == "missing":
+        del job.outcomes[SUITE][ITEM]
+    if state == "skipped":
+        job.subtests[SUITE][ITEM]["skipped"] = 1
+    if state == "extra":
+        job.exit("unknown", 0)
+        job.exit("unknown", 9)
+        job.failures.clear()
+        job.gaps.clear()
+    result = assess(job, eng_assembly, tmp_path)
+    assert SUITE + " " + ITEM in result["failures"]
+    assert bool(result["gaps"]) == (state != "mixed")
+    if state == "extra":
+        assert (
+            "unknown" in result["failures"]
+            and "unknown conflicting exits" in result["gaps"]
+        )
+
+
+@pytest.mark.parametrize(
+    "fault",
+    ["ticket", "tool", "checkout", "subject", "duplicate", "previous", "replay"],
+)
+def test_reject_bad_assessment(fault: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
+    order, body = packet(job, ROOT, eng_assembly)
+    work = tmp_path / ("assessment-" + order["invocation"])
+    raw = None
+    if fault == "ticket":
+        order["invocation"] = "old"
+    if fault == "tool":
+        order["assemblyHash"] = "0" * 64
+    if fault == "checkout":
+        order["checkout"] = str(tmp_path)
+    if fault == "subject":
+        body["request"]["attempt"] = "prior"
+    if fault == "duplicate":
+        raw = b'{"tools":{},' + assessment.encode(body)[1:]
+    if fault == "previous":
+        work.mkdir()
+        (work / "decision.json").write_text("{}")
+    if fault == "replay":
+        assert invoke(ROOT, work, eng_assembly, order, body).returncode == 0
+        (work / "decision.json").unlink()
+    result = invoke(ROOT, work, eng_assembly, order, body, raw=raw)
+    doc = json.loads(result.stdout)
+    assert result.returncode == 1 and "assessment" not in doc
+    assert doc["status"] in ("failed", "incomplete")
+
+
+def test_installed_assessment(tmp_path: Path):
+    installed = install_tool(
+        ROOT, tmp_path / "installed", Path("scopes/eng/src/eng.csproj"), "eng"
+    )
+    (entry,) = installed.parent.rglob("eng.dll")
+    for failing in (False, True):
+        job = sample(entry, failure=failing)
+        order, body = packet(job, ROOT, entry)
+        work = tmp_path / ("assessment-" + order["invocation"])
+        result = invoke(ROOT, work, entry, order, body, installed=installed)
+        decision = json.loads(result.stdout)["assessment"]
+        assert decision["passed"] is not failing and result.returncode == int(failing)
+        assert (
+            decision["failures"] == (["files"] if failing else [])
+            and not decision["gaps"]
+        )
+
+
+@pytest.mark.parametrize(
+    "fault", ["neighbour", "phase", "runtime", "lostReference", "testWithoutCommand"]
+)
+def test_bound_observations_only(fault: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
+    if fault == "neighbour":
+        job.requirements[0]["checks"][SUITE] = [ITEM]
+    if fault == "phase":
+        job.requirements[0]["checks"][SUITE] = [CASE + " setup"]
+    if fault == "runtime":
+        job.requirements[0]["checks"] = {NODE: ["read"]}
+    if fault == "lostReference":
+        del job.dotnet_executions[NATIVE]["receipt"]["outputHash"]
+    if fault == "testWithoutCommand":
+        job.dotnet_executions[NATIVE]["receipt"]["command"] = []
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and decision["gaps"] and not decision["failures"]
+    assert not decision["checks"]["integrity"]["gaps"]
