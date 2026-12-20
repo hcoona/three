@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci, native_locations
+from repo.scripts import assessment, ci, native_locations
 from scopes.eng.tests.test_dotnet_execution import calls, setup
 
 
@@ -181,6 +181,9 @@ def test_mtp_original_discovery(
     )
     if fault == "none":
         assert not saved["gaps"]
+        assert verdict.ledger.references == {
+            name: assessment.digest(assessment.encode(saved["nativeLocations"][name]))
+        }
         assert saved["requirements"][0]["checks"] == {name: ["selected"]}
         assert saved["nativeLocations"][name]["selected"] == {
             "file": source,

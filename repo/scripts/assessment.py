@@ -49,6 +49,7 @@ class Ledger:
     outcomes: dict[str, str] = field(default_factory=dict)
     subtests: dict[str, str] = field(default_factory=dict)
     setups: dict[str, dict[str, str]] = field(default_factory=dict)
+    references: dict[str, str] = field(default_factory=dict)
     deliveries: dict[str, str] = field(default_factory=dict)
     node_runtimes: dict[str, str] = field(default_factory=dict)
     node_listings: dict[str, str] = field(default_factory=dict)
@@ -68,6 +69,13 @@ class Ledger:
     def admit(self, name: str, record: object) -> None:
         """Bind each verified native command record or pytest worker list at admission."""
         self.deliveries.setdefault(name, digest(encode(record)))
+
+    def refer(self, name: str, links: dict) -> None:
+        """Keep the exact projected links, including repeated observations without a route."""
+        self.references.setdefault(name, digest(encode(links)))
+
+    def seal(self, section: str, value: object) -> None:
+        self.sections.setdefault(section, digest(encode(value)))
 
     def checkpoint(self, job: Verdict, stage: str) -> None:
         fields, parts = {
@@ -89,7 +97,7 @@ class Ledger:
         current = job.observations({})
         for key in fields:
             if key in current:
-                self.sections.setdefault(key, digest(encode(current[key])))
+                self.seal(key, current[key])
         for key in parts:
             self.expansion.setdefault(key, digest(encode(current["expansion"][key])))
         for table, contents in ((self.inputs, job.inputs), (self.tools, job.tools)):
@@ -115,6 +123,7 @@ class Ledger:
             "selections": self.selections,
             "outcomes": self.outcomes,
             "subtests": self.subtests,
+            "references": self.references,
             "setups": self.setups,
             "deliveries": self.deliveries,
             "nodeRuntimes": self.node_runtimes,
@@ -130,7 +139,7 @@ def snapshot(job: Verdict, request: dict[str, str]) -> dict:
         "gaps": sorted(job.ledger.gaps | set(data.pop("gaps"))),
     }
     data["findings"] = findings
-    job.ledger.sections.setdefault("findings", digest(encode(findings)))
+    job.ledger.seal("findings", findings)
     return data
 
 

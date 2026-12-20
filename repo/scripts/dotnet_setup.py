@@ -396,4 +396,5 @@ def discover(
                 if discovery is None
                 else native_locations.mtp(root, discovery, cases)
             )
+            job.ledger.refer(name, job.native_locations[name])
     return cases

@@ -26,8 +26,11 @@ runtime object modified between receipt validation and closure.
 
 Native adapters establish case identity, physical completeness, child
 projection and source attribution. Keep every repeated TLC observation
-in its worker record. Count each distinct configuration, suite and
-parent call once when binding the route. The driver records witness links
+in its worker record. Seal configuration and native source references
+at projection, even when no requirement names them. Count each
+distinct configuration, suite and parent call once when binding
+the route. Seal the resulting links before returning to the caller.
+The driver records witness links
 and negative findings even when verification cannot finish. The
 [assessment](../../../scopes/eng/docs/05-design/assessment.md) joins
 the work to these observations. No positive answer comes from counting

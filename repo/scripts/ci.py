@@ -261,6 +261,7 @@ class Verdict:
                 if not checks:
                     self.gaps.add(missing)
             self.requirements.append({**route, "checks": checks, "modelChecks": models})
+        self.ledger.seal("requirements", self.requirements)
 
     def observations(self, request: dict[str, str]) -> dict:
         """Only export normalized observations. Reports never supply runner inputs."""
@@ -631,6 +632,7 @@ def verify_trace(
         verdict.decisions,
         verdict.bases,
     )
+    verdict.ledger.seal("trace", verdict.trace)
     # The trace is authoritative. Preserve the earlier order for report consumers.
     qualified = {
         (d["owner"], d["id"]): d
@@ -702,6 +704,8 @@ def verify_plan(
         print(result.stdout.decode("utf-8", errors="replace"), flush=True)
         raise ValueError("Plan process failed.")
     verdict.plan = admit(result.stdout, request, verdict.trace, paths, inputs)
+    for key in ("plan", "impact"):
+        verdict.ledger.seal(key, verdict.plan[key])
 
 
 def prepare_eng(root: Path, work: Path, verdict: Verdict) -> str | None:

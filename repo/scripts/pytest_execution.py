@@ -326,6 +326,9 @@ def observations(
                     key = path.relative_to(root).as_posix()
                     links.setdefault(slot, []).append([key, case])
                     verdict.model_cases.setdefault(key, []).append((suite, item))
+    project = order["project"]
+    label = "pytest execution" if project == "." else "pytest execution " + project
+    verdict.ledger.refer(label, links)
     for suite, rows in reports.items():
         verdict.pytest_coverage(suite, verdict.selections.get(suite, []), rows)
 

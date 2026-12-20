@@ -32,6 +32,7 @@ def sample(
     *,
     failure=False,
     children=False,
+    references=False,
     root: Path = ROOT,
     request: dict = REQUEST,
 ) -> ci.Verdict:
@@ -56,11 +57,23 @@ def sample(
             "node 26 Store": ["test", "test:delivery"],
         },
     )
+    observations = [[CONFIG, MODEL]]
+    if references:
+        module = "scopes/eng/tests/test_assessment.py"
+        matrix.python[""].append(module)
+        for mutant in ("AssumeScope", "ForgetPartial"):
+            observations.append(
+                [
+                    f"scopes/eng/verification/{mutant}.cfg",
+                    f"{module}::test_assessment_fault[{mutant}]",
+                ]
+            )
+        observations.append(observations[1].copy())
     values: dict = {
         "dotnetProjects": list(matrix.frameworks),
         "dotnetSources": ["tests/Case.cs"],
         "pytestModules": [f for files in matrix.python.values() for f in files],
-        "configurations": [CONFIG],
+        "configurations": list(dict.fromkeys(path for path, _ in observations)),
         "pytestManifests": [PROJECT + "/pyproject.toml"],
         "nodeTests": [],
         "nodeWorkspace": True,
@@ -128,7 +141,13 @@ def sample(
             job.coverage(label, items, [(item, "passed") for item in items])
 
     for project, assignments in [
-        (".", {"repository": [CASE, OTHER], "models": [MODEL]}),
+        (
+            ".",
+            {
+                "repository": [CASE, OTHER],
+                "models": list(dict.fromkeys(case for _, case in observations)),
+            },
+        ),
         (PROJECT, {"isolated": ["test_read.py::test_read"]}),
     ]:
         suffix = "" if project == "." else " " + project
@@ -200,8 +219,9 @@ def sample(
             exit=0,
             closed=closed,
             workers=workers,
-            configurations={"models": [[CONFIG, MODEL]]} if project == "." else {},
+            configurations={"models": observations} if project == "." else {},
         )
+        job.ledger.refer(label, job.pytest_executions[project]["configurations"])
 
     for path, frameworks in matrix.frameworks.items():
         host = {"version": "11", "path": "/bin/dotnet", "digest": DIGEST}
@@ -267,14 +287,20 @@ def sample(
             job.ledger.setups[label] = dotnet_setup.fingerprint(target)
             job.inputs[label] = target["inputs"].copy()
             job.inputs["eng " + label] = payload.copy()
-            suite(label, ["read"])
+            ids = ["read", "write"] if references else ["read"]
+            if references:
+                job.native_locations[label] = {
+                    item: {"file": "tests/Case.cs", "method": item} for item in ids
+                }
+                job.ledger.refer(label, job.native_locations[label])
+            suite(label, ids)
             job.exit("eng " + label, 0)
             record = dict(
                 **identity,
                 **command,
                 **launch,
                 framework=tfm,
-                cases=["read"],
+                cases=ids.copy(),
                 restoreHash=DIGEST,
                 buildHash=DIGEST,
                 listingHash=DIGEST,
@@ -368,6 +394,16 @@ def sample(
             requirement="review.md",
         ),
     ]
+    if references:
+        job.routes.append(
+            dict(
+                owner=".",
+                id="TEST-003",
+                test="tests/Case.cs",
+                witness="read",
+                requirement="cases.md",
+            )
+        )
     job.bases = {r["requirement"]: ["requirement.md"] for r in job.routes}
     job.decisions = [{"owner": ".", "id": "ADR-0001", "mode": "Test"}]
     job.trace = dict(

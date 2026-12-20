@@ -19,6 +19,10 @@ order separate from the projected observations. Bindings include:
 - `selections`, `outcomes` and `subtests`: per-suite seals at selection and
   observation time; `codes`: the distinct observed exits per process,
   first observation first.
+- `references`: seal the configuration pairs for each pytest batch
+  and each reported native location map at projection. Include
+  repeated pairs, configurations outside requirement routes and
+  source records not used by any representative witness.
 - `setups`: per-field seals for each locked .NET restore and inner
   build before discovery. Include every target's compiler inputs,
   even an empty list for a build-only target.

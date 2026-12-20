@@ -217,6 +217,11 @@ def pytest_runtest_call():
             stream.write(" \n")
     used = set()
     pytest_execution.observations(job, tmp_path / "job", record, {root / path}, used)
+    assert job.ledger.references == {
+        "pytest execution": assessment.digest(
+            assessment.encode(record["configurations"])
+        )
+    }
     ci.check_inputs(root, job, "TLC configuration", {root / path}, used)
     assert not job.failures
     if fault == "ok":

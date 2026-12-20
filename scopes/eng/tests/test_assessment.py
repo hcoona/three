@@ -45,9 +45,16 @@ def coherent(job):
         k: assessment.digest(assessment.encode(v))
         for k, v in (job.dotnet_executions | job.node_executions).items()
     }
+    job.ledger.references = {}
+    job.ledger.sections["requirements"] = assessment.digest(
+        assessment.encode(job.requirements)
+    )
+    for label, locations in job.native_locations.items():
+        job.ledger.refer(label, locations)
     for project, batch in job.pytest_executions.items():
         name = "pytest execution" if project == "." else "pytest execution " + project
         job.ledger.admit(name, batch["workers"])
+        job.ledger.refer(name, batch["configurations"])
 
 
 @pytest.mark.tlc
@@ -379,6 +386,7 @@ def test_repeated_model_observation(eng_assembly: Path, tmp_path: Path):
     job.model_cases[CONFIG].append(("models", MODEL + " call"))
     job.requirements.clear()
     job.bind()
+    coherent(job)
     decision = assess(job, eng_assembly, tmp_path)
     assert decision["passed"] and not decision["gaps"]
     assert actual == [[CONFIG, MODEL], [CONFIG, MODEL]]
@@ -419,3 +427,26 @@ def test_setup_retention(change: str, eng_assembly: Path, tmp_path: Path):
             "native Helper.csproj [net11.0] build"
             in assess(job, eng_assembly, tmp_path)["gaps"]
         )
+
+
+@pytest.mark.parametrize(
+    "fault", ["ok", "sibling", "lostRepeat", "source", "lostWitness"]
+)
+def test_projected_links(fault: str, eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly, references=True)
+    rows = job.pytest_executions["."]["configurations"]["models"]
+    assert len(rows) == 4 and rows[1] == rows[3] and rows[1][1] != rows[2][1]
+    assert not any(route.get("config") == rows[1][0] for route in job.routes)
+    if fault == "sibling":
+        rows[1][1] = rows[2][1]
+    if fault == "lostRepeat":
+        rows.pop()
+    if fault == "source":
+        del job.native_locations[NATIVE]["write"]
+    if fault == "lostWitness":
+        links = job.requirements[-1]["checks"]
+        assert len(links) == 2 and links.pop(NATIVE) == ["read"]
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not job.failures and not job.gaps
+    assert decision["passed"] == (fault == "ok") and not decision["failures"]
+    assert bool(decision["gaps"]) == (fault != "ok")

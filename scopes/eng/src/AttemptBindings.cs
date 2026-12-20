@@ -36,6 +36,7 @@ internal sealed partial class Assessment
             gaps.Add("decision inventory");
         }
 
+        References(gaps);
         var runs = Configurations(gaps);
         var declarations = new Dictionary<(string, string), JsonElement>();
         var bases = evidence.Field("basisLinks");
@@ -93,6 +94,37 @@ internal sealed partial class Assessment
     private bool Observed(string suite, string item) => plan.Suites.Contains(suite)
         && selected.Field(suite).Names().Contains(item)
         && outcomes.Field(suite).Field(item).ValueKind == JsonValueKind.Array;
+
+    // The inventory and a valid sibling call cannot recover attribution
+    // or multiplicity. Check the projection before reducing links to sets.
+    private void References(HashSet<string> gaps)
+    {
+        var expected = order.References.Keys.ToHashSet();
+        void Match(string label, JsonElement links)
+        {
+            if (!expected.Remove(label) || !links.IsObject() || !links.Sealed(order.References.GetValueOrDefault(label)))
+            {
+                gaps.Add(label + " references");
+            }
+        }
+        foreach (var (project, batch) in evidence.Field("pytestExecutions").Fields())
+        {
+            Match(project == "." ? "pytest execution" : "pytest execution " + project, batch.Field("configurations"));
+        }
+        foreach (var (suite, locations) in evidence.Field("nativeLocations").Fields())
+        {
+            Match(suite, locations);
+            if (!suite.StartsWith("native ", StringComparison.Ordinal)
+                || !selected.Field(suite).SameSet(locations.Keys()))
+            {
+                gaps.Add(suite + " source locations");
+            }
+        }
+        foreach (var missing in expected)
+        {
+            gaps.Add(missing + " references");
+        }
+    }
 
     private Dictionary<string, HashSet<(string, string)>> Configurations(HashSet<string> gaps)
     {

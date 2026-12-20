@@ -433,6 +433,10 @@ def verify(
                         for arg in script.split()
                         if arg.removeprefix("./").startswith("tests/")
                     ]
+                    verdict.ledger.inputs.setdefault(
+                        label,
+                        assessment.digest(assessment.encode(verdict.inputs[label])),
+                    )
                 output = node_execution.dispatch(
                     verdict, label, owner, directory, env, order, step_tool
                 )
