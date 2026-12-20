@@ -116,6 +116,10 @@ components {
         primaryProject = "src/develop-behavior/apm.yml"
         contracts { ["apm"] = "private" }
     }
+    ["scopes/agent-completion"] {
+        primaryProject = "src/agent-completion/apm.yml"
+        contracts { ["apm"] = "private" }
+    }
     ["scopes/protect-inputs"] {
         primaryProject = "src/protect-inputs/apm.yml"
         contracts { ["apm"] = "private" }

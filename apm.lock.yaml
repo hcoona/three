@@ -5,6 +5,17 @@ manifest_targets:
 - codex
 - copilot
 dependencies:
+- repo_url: _local/agent-completion
+  name: agent-completion
+  version: 0.1.0
+  package_type: apm_package
+  deployed_files:
+  - .github/hooks/agent-completion-feedback.json
+  deployed_file_hashes:
+    .github/hooks/agent-completion-feedback.json: sha256:651fa5a39e7862a3497bc57b22d52eb9ccc6650929f0001c12b86bbd344a98c7
+  source: local
+  local_path: ./scopes/agent-completion/src/agent-completion
+  content_hash: sha256:0614705b1d9b6e4ad90648c0bc705f0a0f70db27e178a5cecc079e39ab5824b8
 - repo_url: _local/develop-behavior
   name: develop-behavior
   version: 0.1.0
@@ -850,6 +861,15 @@ deployments:
   - ./scopes/enterprise-translation-team/src/enterprise-translation-team
   active_owner: ./scopes/enterprise-translation-team/src/enterprise-translation-team
   content_hash: sha256:8c5db425cf379279b85ad4f13cccb82943650a12491a36eff86f59d9da515a52
+- kind: project-relative
+  target: copilot
+  value: .github/hooks/agent-completion-feedback.json
+  runtime: null
+  scope: project
+  owners:
+  - ./scopes/agent-completion/src/agent-completion
+  active_owner: ./scopes/agent-completion/src/agent-completion
+  content_hash: sha256:651fa5a39e7862a3497bc57b22d52eb9ccc6650929f0001c12b86bbd344a98c7
 - kind: project-relative
   target: copilot
   value: .github/hooks/protect-inputs-originals.json

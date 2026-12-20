@@ -5,6 +5,7 @@ dependencies:
     apm:
         - path: ./scopes/enterprise-translation-team/src/enterprise-translation-team
         - path: ./scopes/develop-behavior/src/develop-behavior
+        - path: ./scopes/agent-completion/src/agent-completion
         - path: ./scopes/protect-inputs/src/protect-inputs
         - path: ./scopes/review-adr/src/review-adr
         - path: ./scopes/review-docs/src/review-docs

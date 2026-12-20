@@ -1,0 +1,138 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace Eng;
+
+internal sealed record WorkState(string Head, bool Dirty, string Stamp);
+
+internal sealed partial class GitChanges
+{
+    // A clean diff against HEAD misses commits made since session start.
+    // A diff against the base alone also misses a staged edit undone on disk.
+    internal async Task<WorkState> ObserveAsync()
+    {
+        var head = await Pin("HEAD");
+        var index = await Git("ls-files", "--cached", "--stage", "-v", "-z");
+        foreach (var entry in Tokens(index))
+        {
+            if (!entry.StartsWith("H 100644 ", StringComparison.Ordinal)
+                && !entry.StartsWith("H 100755 ", StringComparison.Ordinal))
+            {
+                throw new InvalidDataException("Expected an ordinary visible index.");
+            }
+        }
+
+        var status = await Git("status", "--porcelain=v1", "-z", "--no-renames",
+            "--untracked-files=all", "--ignore-submodules=none");
+        var paths = new Paths(root, new Disk());
+        var parts = new List<string> { head, EvidenceJson.Digest(index), EvidenceJson.Digest(status) };
+        foreach (var item in Tokens(status))
+        {
+            if (item.Length < 4 || item[2] != ' ')
+            {
+                throw new InvalidDataException("Incomplete working change.");
+            }
+            var file = paths.Resolve(new(Name(item[3..])));
+            if (file.Missing)
+            {
+                parts.Add("absent");
+                continue;
+            }
+            if (file.Error != null || file.Directory)
+            {
+                throw new InvalidDataException("Cannot observe a changed file.");
+            }
+
+            // Keep only a digest. Re-editing a previously dirty file need
+            // not change either its path, length or Git status.
+            var path = Path.Join(root, file.Path.Value);
+            if (new FileInfo(path).Length == 0)
+            {
+                parts.Add("empty");
+                continue;
+            }
+            using var stream = File.OpenRead(path);
+            parts.Add(Convert.ToHexStringLower(SHA256.HashData(stream)));
+        }
+        return new(head, status.Length != 0, AgentFiles.Key([.. parts]));
+    }
+
+    internal async Task<bool> CoversAsync(string basis, WorkState work, AssessmentOrder order)
+    {
+        var request = order.Request;
+        if (work.Dirty || request.Base != basis || request.Head != work.Head
+            || request.Candidate.Length != basis.Length || !request.Candidate.All(char.IsAsciiHexDigitLower))
+        {
+            return false;
+        }
+
+        try
+        {
+            var merge = await Pin(request.Candidate);
+            await CheckMerge(new(basis, Head: work.Head, Candidate: request.Candidate, Attempt: request.Attempt),
+                basis, merge);
+            var trees = Utf8.GetString(await Git("rev-parse", merge + "^{tree}", work.Head + "^{tree}"));
+            var ids = trees.Split('\n');
+            if (ids.Length != 3 || ids[2] != "" || ids[0].Length != basis.Length || ids[0] != ids[1]
+                || Utf8.GetString(await Git("rev-parse", "--is-shallow-repository")) != "false\n")
+            {
+                return false;
+            }
+            var history = Utf8.GetString(await Git("rev-list", basis + ".." + work.Head, "--"))
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            return order.FullHistory && history.Length == order.Commits.Length
+                && history.ToHashSet().SetEquals(order.Commits);
+        }
+        catch (InvalidSubject)
+        {
+            return false;
+        }
+    }
+}
+
+// Private, stable Linux storage. No path is taken from an event or report.
+internal static class AgentFiles
+{
+    private const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    public static string Key(params string[] values) =>
+        EvidenceJson.Digest(JsonSerializer.SerializeToUtf8Bytes(values));
+
+    public static void CheckDirectory(string root, string path, bool create = false)
+    {
+        if (!OperatingSystem.IsLinux() || !Path.IsPathFullyQualified(path)
+            || Path.GetFullPath(path) != path || Path.TrimEndingDirectorySeparator(path) == root
+            || path.StartsWith(root + "/", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("Expected private external Linux storage.");
+        }
+        var chain = new Stack<DirectoryInfo>();
+        for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent) chain.Push(dir);
+        foreach (var dir in chain)
+        {
+            if (dir.LinkTarget != null) throw new InvalidDataException("Linked feedback directory.");
+        }
+        if (create) Directory.CreateDirectory(path, Private);
+        if (!Directory.Exists(path) || (File.GetUnixFileMode(path) & ~Private) != 0)
+        {
+            throw new InvalidDataException("Expected a private feedback directory.");
+        }
+    }
+
+    public static byte[] Read(string path, int limit = 65536)
+    {
+        var file = new FileInfo(path);
+        if (file.LinkTarget != null || file.Length <= 0 || file.Length > limit)
+        {
+            throw new InvalidDataException("Invalid or oversized feedback file.");
+        }
+        using var input = file.OpenRead();
+        var bytes = new byte[(int)file.Length];
+        input.ReadExactly(bytes);
+        if (input.ReadByte() != -1) throw new InvalidDataException("Feedback file changed.");
+        return bytes;
+    }
+
+    public static bool Unavailable(Exception ex) => Paths.IsAccessError(ex)
+        || ex is InvalidSubject or InvalidDataException or JsonException or InvalidOperationException;
+}

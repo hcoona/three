@@ -28,6 +28,13 @@ to run the existing Python entry point at the checkout root, including
 when the session starts below it. The package needs this checkout's
 scripts and tool configuration.
 
+The separate [agent-completion package](../../../scopes/agent-completion/docs/README.md)
+supplies the [session and stop events](../04-contracts/agent-feedback.md).
+Its commands can build and run the checked-out CLI and, on a supported
+host, request a further model turn. Review that code and the 30-second
+timeout before trusting it. The package does not run verification jobs
+or replace the original-input guard.
+
 Distinct package directory names avoid a [local dependency collision](https://github.com/microsoft/apm/issues/6544).
 APM 0.42.0 can deploy just one of two dependencies with the same final
 directory name when neither has an alias.
@@ -74,10 +81,10 @@ before trusting the checkout.
 
 | CLI | How to check local setup |
 | --- | --- |
-| [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | Start at the trusted repository root. Check `/env` for `.github/hooks/protect-inputs-originals.json`. Trusting just a subdirectory can skip repository hooks. |
-| [Codex CLI](https://developers.openai.com/codex/hooks/) | Open `/hooks` in a trusted project to review and trust the entry from `.codex/hooks.json`. Repeat when the definition changes. |
-| [Antigravity CLI](https://antigravity.google/docs/hooks/) | Inspect the `apm` group in `.agents/hooks.json` for `edit_file`, `write_file` and `run_command`. |
-| [Pi CLI](https://docs.pi.dev/latest/skills) | Use the shared skills and repository instructions. This package supplies no Pi [tool extension](https://docs.pi.dev/latest/extensions). |
+| [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | Start at the trusted repository root. Check `/env` for `.github/hooks/protect-inputs-originals.json` and `.github/hooks/agent-completion-feedback.json`. Trusting just a subdirectory can skip repository hooks. |
+| [Codex CLI](https://developers.openai.com/codex/hooks/) | Open `/hooks` in a trusted project to review and trust the entries from `.codex/hooks.json`. Repeat when the definition changes. |
+| [Antigravity CLI](https://antigravity.google/docs/hooks/) | Inspect the `apm` group in `.agents/hooks.json` for `edit_file`, `write_file`, `run_command` and the separate `SessionStart` and `Stop` commands. |
+| [Pi CLI](https://docs.pi.dev/latest/skills) | Use the shared skills, repository instructions and manual [agent status](../../../scopes/eng/docs/04-contracts/completion.md). These packages supply no Pi [tool extension](https://docs.pi.dev/latest/extensions). |
 
 ### Changing a package
 

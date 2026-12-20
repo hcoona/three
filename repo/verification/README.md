@@ -411,3 +411,30 @@ has 110 states and 23 observations across 18 scenarios. [Test the caller](../tes
 on both sides of each change. StaleDecision, ReplyAlone and SkipPublication
 violate ExactUse. ResendOrder violates SingleUse. Progress assumes the
 host eventually observes any loss; it is not a timeout guarantee.
+
+## Agent completion
+
+[FeedbackOracle](FeedbackOracle.tla) explores 15 finite sessions,
+54 distinct states, with one worktree, repeated deliveries, at most
+three observed work states and two named turns. `ExactFeedback`
+compares the sequence of requests to continue. `Terminates` assumes
+weak fairness for processing a finite sequence, not that the host
+will deliver a response. `RebaseOnResume`, `RepeatContinuation`,
+`RepeatNotice`, `IgnoreTurn` and `IgnoreWork` violate `ExactFeedback`.
+
+Use [session tests](../tests/test_agent_feedback.py) to compare real
+commands with the history tuples. Compare [status](../../scopes/eng/verification/README.md#completion-feedback)
+with an independently selected passing and failing job. Preserve old
+manual obligations and check the specific failed call and process
+exits rather than test totals.
+
+For actual host qualification, use a disposable clone, frozen APM
+installation, private profiles and a loopback text fixture without
+credentials. Inspect hook commands before enabling them. Have the
+fixture emit a premature completion, introduce an edit or commit
+and check for one corrective continuation. Confirm the next response
+can report gaps without looping. Try an unchanged session and an
+unavailable tool. Compare both the request count and event and response
+shapes. Measure launcher cost separately from the agent turn. Keep
+host admission, timeouts and the distinction between simulated events
+and observed client behavior explicit.

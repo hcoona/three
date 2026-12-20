@@ -1,0 +1,3 @@
+name: agent-completion
+version: 0.1.0
+description: Pin this checkout's session baseline and give bounded completion feedback.

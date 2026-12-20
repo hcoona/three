@@ -562,3 +562,20 @@ AssumeScope, ForgetPartial, MissExit, TrustExtras and LateAttempt
 violate ExactVerdict. The [caller](../../../repo/verification/README.md#assessment-handoff)
 checks the final job tool and publication after the earlier consumers;
 assessment does not run concurrently with them.
+
+## Completion feedback
+
+[CompletionOracle](CompletionOracle.tla) observes the
+[correlation contract](../docs/04-contracts/completion.md) in 58 distinct
+states: 18 profiles, including a selectable later attempt or edit
+before use, yield 20 terminal observations. Under weak fairness and
+terminating reads require `Eventually` and `ExactStatus`. Treating an
+old attempt as current, ignoring checkout differences, trusting only
+exit or borrowing a review of another report violates `ExactStatus`
+(`AdoptRetry`, `TrustSource`, `TrustJobExit`, `BorrowReview`).
+
+Compare [actual status](../tests/test_completion.py) with the terminal
+tuples. This is a bounded observation of supplied evidence, not an
+assessment of new work or proof of approval. Test filesystem and
+transport errors separately. Follow [host feedback](../../../repo/verification/README.md#agent-completion)
+for the delivery boundary.

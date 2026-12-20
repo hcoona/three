@@ -138,6 +138,19 @@ a second possible pass. Do not use a standalone check or saved verdict
 when assessment is unavailable. The workflow still runs one job and
 retains its report even on failure.
 
+## Agent feedback boundary
+
+The commit checks and original-input guard run before a possible
+completion claim. A comparison against HEAD alone misses a commit
+made during the session. Planning sees no execution and assessment
+cannot see edits after publication. [PLATFORM-011](../03-requirements/engineering-platform.md#platform-011)
+therefore adds [bounded lifecycle feedback](../05-design/agent-feedback.md).
+The host supplies the event; the matching CLI observes the comparison,
+the independently selected publication and a separate review reference.
+The [manual query](../../../scopes/eng/docs/04-contracts/completion.md)
+works without host activation. This is not approval, another CI verdict
+or a requirement to execute a matrix at turn end.
+
 ## Cutover
 
 Replace an observable capability, not a source file. Keep only one

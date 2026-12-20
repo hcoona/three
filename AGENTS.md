@@ -25,7 +25,9 @@ trace the requirement to its [acceptance checks](repo/docs/01-governance/traceab
 Compare with the agreed base using
 `mise exec -- uv run --locked -m repo.scripts review-scope --base <commit>`.
 Review the full diff, report any coverage loss and rerun affected checks
-on the final inputs. Separate observed results from unverified claims.
+on the final inputs. Use [agent status](scopes/eng/docs/04-contracts/completion.md)
+against the agreed base before claiming completion. Separate observed
+results from unverified claims; a quiet hook is not a pass.
 
 Choose the [review skill](repo/docs/02-architecture/apm-packages.md#source-and-consumer)
 for the task. Use `review-docs` for current guidance and `review-adr` for

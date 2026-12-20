@@ -7,7 +7,7 @@ expected results for acceptance tests.
 
 ## Process boundary
 
-For a recognized invocation, write exactly one UTF-8 JSON object to
+For an ordinary recognized invocation, write exactly one UTF-8 JSON object to
 stdout, including on a reported failure. Keep progress, logs and child
 process output off stdout. A caller needs a complete result and a
 matching process exit. A missing or malformed document, a failed
@@ -154,6 +154,14 @@ Include `checks-failed` for failures and `evidence-incomplete` for
 gaps, retaining both as applicable. Only a complete automated pass is
 `ok`. Invalid input (`invalid-assessment`) or an unavailable operation
 (`assessment-unavailable`) supplies no usable decision.
+
+## Completion feedback
+
+[Agent status](completion.md#reading-the-answer) uses this format.
+Only `eng agent hook start` and `eng agent hook stop` adapt to the
+[host response contract](../../../../repo/docs/04-contracts/agent-feedback.md#event-interface).
+Their exit 0 denotes a handled event even if the host is asked to
+continue. It is never a verification result.
 
 ## Diagnostics
 

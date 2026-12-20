@@ -39,7 +39,9 @@ can cover both. A passing check gives no evidence of review. Configuring
 the host to require approval is a separate enforcement choice.
 
 The [Git hooks](#before-a-commit) run at commit time. The
-[agent hook](#agent-write-checks) runs before supported tool calls.
+[write guard](#agent-write-checks) runs before supported tool calls.
+[Lifecycle events](../04-contracts/agent-feedback.md) provide separate
+best-effort feedback at session start and turn end.
 
 ## Feedback during development
 
@@ -60,8 +62,11 @@ narrow the suite.
   and in CI. For quick feedback use
   `mise exec -- uv run --locked -m repo.scripts check-acceptance`.
 - **Before claiming completion:** rerun the affected consumer and negative
-  cases on the final inputs. Give the revision, checks, observations and
-  unavailable work. A local subset cannot attest to a merge candidate.
+  cases on the final inputs. Inspect [agent status](../../../scopes/eng/docs/04-contracts/completion.md)
+  against the agreed base. Give the revision, checks, observations and
+  unavailable work, including manual review. A local subset cannot attest
+  to a merge candidate. Do not repeat a submitted job or change the
+  user's files just to silence a reminder.
 - **At review:** use [review-verification](../../../scopes/review-verification/src/review-verification/SKILL.md)
   on the full diff and the current attempt, especially when the author
   also changed the checks. Independent review must use the previous

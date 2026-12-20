@@ -240,3 +240,23 @@ case and retain its failure and repeated configuration links while
 the ordered consumer runs. Keep the [handoff controls](#platform-005).
 Compare measured worker intervals, the full matrix and artifacts on
 the same resources before claiming a saving.
+
+## PLATFORM-011
+
+Refines [PLATFORM-011](../03-requirements/engineering-platform.md#platform-011) via [StopAsync](../../../scopes/eng/src/AgentHook.cs): the [host events](../../../scopes/agent-completion/src/agent-completion/.apm/hooks/feedback.json) supply the session and continuation facts; reserve a bounded reminder for changed or uncertain work, not another CI verdict.
+TLA+: [Respond](../../specs/StopFeedback.tla) → [ExactFeedback](../../verification/FeedbackOracle.cfg)
+
+Replay [session histories](../../tests/test_agent_feedback.py) including
+pre-existing work, same-path re-edits, staging, new commits, duplicate
+delivery, missing or foreign anchors and a resume. A green result with
+no independent review reference still needs attention. Exercise host
+specific responses and suppression on continuation, cancellation and
+unsupported inputs. Do not send event text or filenames back as prompts.
+
+Follow the [consumer procedure](../../verification/README.md#agent-completion)
+on the [frozen deployment](../../../scopes/agent-completion/docs/06-acceptance/deployment.md#stop-001).
+Inspect timing, actual follow-up requests and the final response, not
+only exit codes. Break launch and retain the fast paths. Check the
+[status contrasts](../../../scopes/eng/docs/06-acceptance/completion.md#eng-015)
+with current reports from the full matrix. Confirm all earlier checks,
+manual obligations and independent review duties survive.

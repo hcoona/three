@@ -32,7 +32,10 @@ A [known installation](../../../scopes/eng/docs/04-contracts/execution.md#reposi
 can still be invoked directly. The task does not infer an installed
 build's identity from its path or version. CI selects from the exact
 candidate and keeps its [private handoff](../../../scopes/eng/verification/README.md#one-job-build)
-separate. Hooks do not call this task.
+separate. Neither the fast Git hooks nor the original-input guard calls
+this task. The [lifecycle package](agent-feedback.md) uses it at session
+start and turn end in an explicitly trusted checkout. These are not
+pre-commit or pre-write checks.
 
 See [selection](../05-design/bootstrap.md),
 [diagnosis and recovery](../07-operations/bootstrap.md) and

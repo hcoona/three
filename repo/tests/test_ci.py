@@ -1118,3 +1118,22 @@ def test_omitted():
         "pytest selection test_selected.py::test_omitted",
     }
     assert verdict.finish() == 1
+
+
+def test_hook_change_needs_review(git_worktree: Path) -> None:
+    root = git_worktree
+    hooks = root / "scopes/Delivery/src/example/.apm/hooks"
+    hooks.mkdir(parents=True)
+    first = hooks / "first.json"
+    first.touch()
+    ci.git(root, "add", ".")
+    tree = ci.git(root, "write-tree").decode().strip()
+    before = commit(root, tree, b"hook fixture")
+    ci.git(root, "update-ref", "HEAD", before)
+    first.rename(hooks / "next.json")
+    (root / "apm.lock.yaml").touch()
+    assert ci.review_scope(root, before)["automation"] == [
+        "apm.lock.yaml",
+        "scopes/Delivery/src/example/.apm/hooks/first.json",
+        "scopes/Delivery/src/example/.apm/hooks/next.json",
+    ]

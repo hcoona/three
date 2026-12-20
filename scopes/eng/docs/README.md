@@ -32,6 +32,7 @@ still carry useful findings.
 - app: [ENG-012](06-acceptance/dotnet.md#eng-012) — [test_dotnet_oracle](../tests/test_dotnet_execution.py)
 - app: [ENG-013](06-acceptance/assessment.md#eng-013) — [test_assessment_oracle](../tests/test_assessment.py)
 - app: [ENG-014](06-acceptance/pytest.md#eng-014) — [test_enrollment_oracle](../tests/test_enrollment.py)
+- app: [ENG-015](06-acceptance/completion.md#eng-015) — [test_completion_oracle](../tests/test_completion.py)
 
 For a [verified scope view](04-contracts/scopes.md) use
 `eng verify catalog --include-scopes`. See the [CLI design](02-architecture/platform.md)
@@ -59,6 +60,10 @@ The [.NET driver](../../../repo/docs/05-design/dotnet.md) uses
 
 [eng assess](04-contracts/assessment.md) is the full job's decision
 boundary, not a way to admit an old report or launch tests.
+
+Before handing back work, run [eng agent status --base REV](04-contracts/completion.md).
+The [lifecycle bindings](../../../repo/docs/04-contracts/agent-feedback.md)
+are optional and use host-native JSON. They do not replace verification.
 
 ## Intent and constraints
 
@@ -148,3 +153,4 @@ limits. Acceptance scenarios also include manual checks.
 | [ENG-012 · .NET](03-requirements/dotnet.md#eng-012) | [Test target](../verification/README.md#dotnet-targets) | [Supervision](05-design/dotnet.md) → [process comparison](../tests/test_dotnet_execution.py) | [Inner build and TRX](06-acceptance/dotnet.md#eng-012) |
 | [ENG-013 · Assessment](03-requirements/assessment.md#eng-013) | [Attempt verdict](../verification/README.md#assessment) | [Decision](05-design/assessment.md) → [case and process probes](../tests/test_assessment.py) | [Complete evidence](06-acceptance/assessment.md#eng-013) |
 | [ENG-014 · Model enrollment](03-requirements/pytest.md#eng-014) | [Gate](../verification/README.md#model-enrollment) | [Admission](05-design/pytest.md#admission-refinement) → [orders](../tests/test_enrollment.py) | [Authorization](06-acceptance/pytest.md#eng-014) |
+| [ENG-015 · Agent status](03-requirements/completion.md#eng-015) | [Current evidence](../verification/README.md#completion-feedback) | [Correlation](05-design/completion.md) → [CLI probes](../tests/test_completion.py) | [Completion feedback](06-acceptance/completion.md#eng-015) |

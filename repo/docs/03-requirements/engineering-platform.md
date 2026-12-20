@@ -163,3 +163,31 @@ obvious CLI argument alone cannot justify overlap. Keep other models
 in the ordered worker. Preserve every original case, configuration
 link, failure and gap under its own worker identity and the same
 [logical coverage](#platform-009). See [acceptance](../06-acceptance/engineering-platform.md#platform-010).
+
+## PLATFORM-011
+
+**Agent summary, 2026-12-20.** The maintainer asked to continue with
+the agent Stop hook and engineering feedback stage. The [workflow
+discussion](../01-governance/traceability.md#a-mixed-conversation)
+includes a question about constraint placement (user message
+`04177807-d15f-4750-838d-92e44720bd23`). The suggestion to catch
+premature stops, permit honest incomplete answers and invalidate old
+evidence is the assistant's (`9a09e9e8-9c75-5ff8-b220-8851a753db17`,
+sections 7 and 12). The trigger and formats are engineering choices.
+
+Give a working agent a bounded opportunity to correct an unsupported
+completion claim, including after it committed the change. A turn end
+alone is not a claim. Preserve the original comparison on resume. Do
+not repeatedly interrupt for an unchanged starting edit, the same
+outstanding work or a forced continuation. Distinguish unknown scope
+from no change. Do not use the message text to infer work or intent.
+
+Use the [same local observation](../../../scopes/eng/docs/03-requirements/completion.md#eng-015)
+with or without a hook. Give actionable feedback without starting
+checks, expanding permissions, forcing a commit or retrying a lost
+order. Keep [independent review](../01-governance/repository-checks.md#reviewing-changes-to-checks)
+and [input confirmation](original-inputs.md#input-004) explicit.
+An agent may stop with a clear account of incomplete work. Neither
+silence nor a reminder establishes completion. Keep the existing fast
+Git and pre-write paths independent of the CLI. See the
+[host cases](../06-acceptance/engineering-platform.md#platform-011).

@@ -1,12 +1,14 @@
 """Verify the workspace's locked local skill and hook deployments."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from repo.scripts import policy
+from scopes.eng.tests.test_impact import commit, git
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -95,3 +97,77 @@ def check_hooks(workspace: Path) -> None:
     (agy_hook,) = tools["hooks"]
     for hook in (entry, codex_hook, agy_hook):
         assert hook["command"] == "mise run --quiet --raw protect-inputs"
+
+
+@pytest.mark.apm
+def test_completion_install(apm_workspace: Path) -> None:
+    """STOP-001: the events must survive the same install as the write guard."""
+    root = apm_workspace
+    check_hooks(root)
+    task = "mise run --quiet --raw eng -- agent hook "
+    for file, section, start, stop in (
+        (
+            ".github/hooks/agent-completion-feedback.json",
+            "hooks",
+            "sessionStart",
+            "agentStop",
+        ),
+        (".codex/hooks.json", "hooks", "SessionStart", "Stop"),
+        (".agents/hooks.json", "apm", "SessionStart", "Stop"),
+    ):
+        target = root / file
+        assert target.is_file() and not target.is_symlink()
+        subprocess.run(["git", "check-ignore", "-q", file], cwd=root, check=True)
+        doc = json.loads(target.read_bytes())
+        events = doc[section]
+        for name, operation in ((start, "start"), (stop, "stop")):
+            command = {"type": "command", "command": task + operation}
+            if start == "sessionStart":
+                assert doc["version"] == 1
+                assert events[name] == [command | {"timeoutSec": 30}]
+            else:
+                expected = command | {"timeout": 30}
+                assert events[name] == (
+                    [{"hooks": [expected]}] if section == "hooks" else [expected]
+                )
+        assert events.keys() == (
+            {start, stop} if start == "sessionStart" else {start, stop, "PreToolUse"}
+        )
+
+    # Exercise the actual deployed command from the trusted project, not
+    # a source import. The host event is simulated; CI needs no account.
+    commit(root)
+    cwd = root / "repo"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("ENG_AGENT_")}
+    env.pop("VIRTUAL_ENV", None)
+    env.update(
+        MISE_TRUSTED_CONFIG_PATHS=str(root), XDG_CACHE_HOME=str(root.parent / "cache")
+    )
+    deployed = json.loads((root / ".codex/hooks.json").read_bytes())["hooks"]
+
+    def invoke(name, **values):
+        command = deployed[name][0]["hooks"][0]["command"].split()
+        payload = dict(
+            cwd=str(cwd), session_id="example", hook_event_name=name, **values
+        )
+        proc = subprocess.run(
+            command,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            timeout=30,
+            input=json.dumps(payload).encode(),
+            check=True,
+        )
+        return json.loads(proc.stdout)
+
+    assert invoke("SessionStart", source="startup") == {}
+    assert invoke("Stop", turn_id="one", stop_hook_active=False) == {}
+    (cwd / "tests/README.md").write_text("Different checkout.\n")
+    result = invoke("Stop", turn_id="two", stop_hook_active=False)
+    assert (
+        result["decision"] == "block"
+        and git(root, "rev-parse", "HEAD") in result["reason"]
+    )
+    assert invoke("Stop", turn_id="two", stop_hook_active=True) == {}
+    assert git(root, "status", "--porcelain") == "M repo/tests/README.md"

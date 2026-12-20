@@ -35,21 +35,29 @@ def sample(
     references=False,
     root: Path = ROOT,
     request: dict = REQUEST,
+    verified: dict | None = None,
 ) -> ci.Verdict:
     """Two inner builds, a helper, an isolated suite, two Node versions and a review."""
     payload = ci.eng_payload(ci.build_info(entry))
     source = request["head"]
+    # The status fixture uses a real checkout and qualified plan, so its
+    # native declarations must live below a registered test directory.
+    owner = "scopes/Price/" if verified is not None else ""
+    folder = owner + "tests/" if owner else ""
+    target_project = folder + "A.csproj"
+    helper = folder + "Helper.csproj"
+    case_file = owner + "tests/Case.cs"
     matrix = selection.Expansion(
         commits=[source],
         python={
             "": ["repo/tests/test_example.py"],
             PROJECT: [PROJECT + "/test_read.py"],
         },
-        frameworks={"A.csproj": ["net10.0", "net11.0"], "Helper.csproj": ["net11.0"]},
+        frameworks={target_project: ["net10.0", "net11.0"], helper: ["net11.0"]},
         builds={
-            "native A.csproj [net10.0]": "tests",
-            "native A.csproj [net11.0]": "tests",
-            "native Helper.csproj [net11.0]": "helper",
+            f"native {target_project} [net10.0]": "tests",
+            f"native {target_project} [net11.0]": "tests",
+            f"native {helper} [net11.0]": "helper",
         },
         members={"24": ["Store"], "26": ["Store"]},
         commands={
@@ -71,7 +79,7 @@ def sample(
         observations.append(observations[1].copy())
     values: dict = {
         "dotnetProjects": list(matrix.frameworks),
-        "dotnetSources": ["tests/Case.cs"],
+        "dotnetSources": [case_file],
         "pytestModules": [f for files in matrix.python.values() for f in files],
         "configurations": list(dict.fromkeys(path for path, _ in observations)),
         "pytestManifests": [PROJECT + "/pyproject.toml"],
@@ -282,7 +290,7 @@ def sample(
             target.update(
                 launch,
                 listing={"exit": 0, "hash": DIGEST, "command": listing},
-                inputs=["tests/Case.cs"],
+                inputs=[case_file],
             )
             job.ledger.setups[label] = dotnet_setup.fingerprint(target)
             job.inputs[label] = target["inputs"].copy()
@@ -290,7 +298,7 @@ def sample(
             ids = ["read", "write"] if references else ["read"]
             if references:
                 job.native_locations[label] = {
-                    item: {"file": "tests/Case.cs", "method": item} for item in ids
+                    item: {"file": case_file, "method": item} for item in ids
                 }
                 job.ledger.refer(label, job.native_locations[label])
             suite(label, ids)
@@ -399,7 +407,7 @@ def sample(
             dict(
                 owner=".",
                 id="TEST-003",
-                test="tests/Case.cs",
+                test=case_file,
                 witness="read",
                 requirement="cases.md",
             )
@@ -416,6 +424,15 @@ def sample(
         decisions=[{"declaration": d.copy()} for d in job.decisions],
     )
     job.model_cases = {CONFIG: [("models", MODEL + " call")]}
+    if verified is not None:
+        job.plan = {k: verified[k] for k in ("plan", "impact")}
+        trace = verified["trace"]
+        job.trace = trace
+        job.bases = {
+            r["declaration"]["requirement"]: r["bases"] for r in trace["requirements"]
+        }
+        job.routes = [r["declaration"] for r in trace["requirements"]]
+        job.decisions = [r["declaration"] for r in trace["decisions"]]
     job.bind()
     return job
 

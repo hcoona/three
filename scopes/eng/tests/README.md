@@ -28,6 +28,7 @@ mise exec -- uv run --locked pytest scopes/eng/tests
 | Ownership and inspection | [BoundaryTests](Eng.Tests/BoundaryTests.cs) covers nested scopes, same-name group and member projects, suites and guidance. [ReaderTests](Eng.Tests/ReaderTests.cs) exercises invalid exports, declarations and configuration. |
 | Checkout inventory | [InventoryTests](Eng.Tests/InventoryTests.cs) covers the [inventory matrix](../verification/CheckInventory.tla), distinguishing path resolution failures from unreadable file contents. |
 | Repository use | [Checkout checks](../../../repo/verification/catalog/README.md#checking-the-current-repository) exercise the real catalog and context example, partial staging and a fresh clone. |
+| ENG-015 | [Completion evidence](test_completion.py) checks published decisions with real Git and synthetic native observations. [Event tests](../../../repo/tests/test_agent_feedback.py) check session state and continuation. |
 | Command completion | [CompletionTests](Eng.Tests/CompletionTests.cs) controls the order of stream completion and evaluator exit. [Direct CLI tests](test_eng_cli.py) run Git and Pkl in temporary worktrees, including index changes, links and incomplete scans. |
 | ENG-003 and ENG-004 | [Delivery tests](test_eng_delivery.py) compare [two installations](../verification/README.md#execution-probe) and exercise checkout selection. |
 

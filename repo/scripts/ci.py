@@ -404,6 +404,7 @@ def review_scope(
             reader
             or file.parts[0] in {"scripts", ".github"}
             or file.is_relative_to("repo/scripts")
+            or file.parent.parts[-2:] == (".apm", "hooks")
             or file.name
             in {
                 "hk.pkl",
@@ -414,6 +415,7 @@ def review_scope(
                 "package.json",
                 "mise.toml",
                 "apm.yml",
+                "apm.lock.yaml",
                 "global.json",
             }
             or file.name.startswith(("tsconfig", "vitest.config"))

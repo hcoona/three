@@ -10,7 +10,8 @@ internal sealed record Diagnostic(string Code, string Message, string? Path = nu
         or "read-failed" or "invalid-declaration" or "unsupported-format" or "unresolved-evidence"
         or "test-root-unavailable" or "guidance-unavailable" or "trace-unavailable" or "planning-unavailable"
         or "execution-unavailable" or "pytest-incomplete" or "node-incomplete" or "dotnet-incomplete"
-        or "assessment-unavailable" or "evidence-incomplete";
+        or "assessment-unavailable" or "evidence-incomplete" or "completion-unavailable" or "review-incomplete"
+        or "job-missing" or "job-stale" or "job-unavailable";
 }
 
 internal sealed record OwnerInfo(string Kind, string Root, string? Id, string? PrimaryProject,
@@ -25,7 +26,7 @@ internal sealed record ScopeInfo(OwnerInfo Owner, string AssetRoot, string? Test
 internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = null, ScopeInfo[]? Scopes = null,
     TraceInfo? Trace = null, ImpactInfo? Impact = null, VerificationPlan? Plan = null, BaseSnapshot? Snapshot = null,
     PytestBatch? Execution = null, NodeReceipt? NodeExecution = null, DotnetReceipt? DotnetExecution = null,
-    AttemptDecision? Assessment = null)
+    AttemptDecision? Assessment = null, CompletionInfo? Completion = null)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -41,6 +42,8 @@ internal sealed record Result(Diagnostic[] Diagnostics, ContextInfo? Context = n
     public int ExitCode => Diagnostics.Length == 0 ? 0 : 1;
 
     public static Result Error(Diagnostic diagnostic) => new([diagnostic]);
+
+    internal static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value, Options);
 
     public byte[] Serialize() => JsonSerializer.SerializeToUtf8Bytes(this, Options);
 }

@@ -1,0 +1,26 @@
+{
+    "hooks": {
+        "SessionStart": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "mise run --quiet --raw eng -- agent hook start",
+                        "timeout": 30
+                    }
+                ]
+            }
+        ],
+        "Stop": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "mise run --quiet --raw eng -- agent hook stop",
+                        "timeout": 30
+                    }
+                ]
+            }
+        ]
+    }
+}

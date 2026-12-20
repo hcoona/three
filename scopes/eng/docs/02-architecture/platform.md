@@ -17,7 +17,8 @@ design work; a design row is not a command to run.
 | Agent planning a change: what else could be affected? | Resolve owner, ancestors, decisions, participant links, old and new locations, reasons and unknowns. Missing inventory is not an empty change set. | [impact](../04-contracts/planning.md), ENG-009; review-scope remains a hint. |
 | Developer: what checks will run and why? | A plan names the subject, obligations, native discovery and manual work. A quick run makes no full claim. | [plan](../04-contracts/planning.md), full discovery; no affected-only verdict. |
 | Developer or CI: did the selected checks actually complete? | A verdict joins the plan to observations. A failed check and incomplete coverage can coexist. | [execute pytest](../04-contracts/pytest.md) for worker sessions, [execute node](../04-contracts/node.md) for member commands and [execute dotnet](../04-contracts/dotnet.md) for test assemblies; [assess](../04-contracts/assessment.md) decides the automated verdict. |
-| Maintainer investigating a regression: what evidence is still valid? | Reopen the exact attempt and its immutable inputs, identify invalidated evidence, preserve the distinguishing failure and rerun. | Design; current reports are [offline records](../../../../repo/docs/05-design/ci.md#case-evidence). |
+| Agent handing back work: what evidence or review remains? | Relate a supplied job and review reference to the current change without judging it again. | [agent status](../04-contracts/completion.md) and [host feedback](../../../../repo/docs/04-contracts/agent-feedback.md) |
+| Maintainer investigating a regression: what evidence is still valid? | Reopen the exact attempt and its immutable inputs, identify invalidated evidence, preserve the distinguishing failure and rerun. | General reuse is not supported; inspect [per-attempt records](../../../../repo/docs/05-design/ci.md#case-evidence). |
 
 ## Internal boundaries
 

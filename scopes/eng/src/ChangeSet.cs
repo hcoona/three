@@ -23,7 +23,7 @@ internal sealed record ChangeSet(PlanSubject Subject, Delta[] Changes, HashSet<s
 internal sealed class InvalidSubject(string message) : Exception(message);
 
 // Use Git's view, not a recursive walk or a diff against the index alone.
-internal sealed class GitChanges(string root, RunProcess run)
+internal sealed partial class GitChanges(string root, RunProcess run)
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
@@ -39,7 +39,7 @@ internal sealed class GitChanges(string root, RunProcess run)
         return response.Output;
     }
 
-    private async Task<string> Pin(string value)
+    internal async Task<string> Pin(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
         {

@@ -122,6 +122,14 @@ Follow the [example from ENG-001 to the C# command](scopes/eng/verification/READ
 For a trusted checkout use the [trace commands](scopes/eng/docs/04-contracts/trace.md)
 to follow an obligation. A declared or verified link is not a passed test.
 
+Before claiming completion, run
+`mise run --quiet --raw eng -- agent status --base REV` with the agreed
+base commit. [Status](scopes/eng/docs/04-contracts/completion.md) shows
+outstanding evidence and manual work. The optional [session and stop
+events](repo/docs/04-contracts/agent-feedback.md) can build the checkout
+CLI and request a follow-up turn. Neither the command nor the hook
+approves a change.
+
 Use `$review-docs` to check whether readers can follow the current guidance
 and `$review-adr` to examine an architectural decision and its tradeoffs.
 Use [`$review-verification`](scopes/review-verification/docs/README.md) for

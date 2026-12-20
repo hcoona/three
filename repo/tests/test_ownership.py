@@ -288,6 +288,28 @@ def test_model_inventory() -> None:
             "LiteralSlotOnly",
         )
     )
+    # The completion checks replay the CLI and host observations separately.
+    selected.extend(
+        ("eng", name)
+        for name in (
+            "CompletionOracle",
+            "AdoptRetry",
+            "TrustSource",
+            "TrustJobExit",
+            "BorrowReview",
+        )
+    )
+    selected.extend(
+        (".", name)
+        for name in (
+            "FeedbackOracle",
+            "RebaseOnResume",
+            "RepeatContinuation",
+            "RepeatNotice",
+            "IgnoreTurn",
+            "IgnoreWork",
+        )
+    )
     # ENG-014 checks admission before the existing worker protocol.
     selected.extend(
         ("eng", name)

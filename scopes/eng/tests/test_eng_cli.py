@@ -357,6 +357,11 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
             "review-verification",
             True,
         ),
+        (
+            "scopes/agent-completion/src/agent-completion/apm.yml",
+            "agent-completion",
+            True,
+        ),
         ("scopes/protect-inputs/src/protect-inputs/apm.yml", "protect-inputs", True),
         (
             "scopes/develop-behavior/src/develop-behavior/apm.yml",
@@ -388,6 +393,7 @@ def check_workspace_roles(assembly: Path, root: Path) -> None:
         (".agents/skills/develop-behavior/SKILL.md", "deployment"),
         (".agents/skills/review-verification/SKILL.md", "deployment"),
         (".github/hooks/protect-inputs-originals.json", "deployment"),
+        (".github/hooks/agent-completion-feedback.json", "deployment"),
     ):
         context = run_eng(assembly, root, "context", path)["context"]
         assert context == {"path": path, "role": role, "guidance": []}
