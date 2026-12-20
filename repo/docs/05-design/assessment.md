@@ -40,7 +40,8 @@ closed order. Preparation and input checks precede dispatch. Send
 the frozen evidence once using the same job tool, not an installation
 or a second build. Wait for a complete result and process exit. Match
 the invocation, request, both input digests and the private decision.
-At use, recheck the checkout, selected tool, request and confirmed
+Check that each supplied process and suite has a summary, not just
+that the unions of failures and gaps agree. At use, recheck the checkout, selected tool, request and confirmed
 history. A change in completeness or incoming obligations invalidates
 the answer even with unchanged HEAD. Do not adopt an old answer or
 automatically retry. A new CI run starts a new whole attempt.

@@ -213,7 +213,19 @@ def receive(
             raise ValueError("Invalid or foreign assessment.")
     failures = labels(failed)
     gaps = labels(missing)
-    if not {"scope", "collection", "bindings", "integrity"} <= checks.keys():
+    # Require a summary for each supplied process and suite. Only
+    # the assessor can determine additional work owed by the plan.
+    observations = document(body)
+    summaries = {
+        "scope",
+        "collection",
+        "bindings",
+        "integrity",
+        *order["codes"],
+        *observations["selected"],
+        *observations["outcomes"],
+    }
+    if not summaries <= checks.keys():
         raise ValueError("Missing assessment summaries.")
     sets = {"failures": set(), "gaps": set()}
     for check in checks.values():
@@ -226,7 +238,7 @@ def receive(
         expected.append("checks-failed")
     if gaps:
         expected.append("evidence-incomplete")
-    findings = document(body)["findings"]
+    findings = observations["findings"]
     if (
         sets["failures"] != failures
         or sets["gaps"] != gaps

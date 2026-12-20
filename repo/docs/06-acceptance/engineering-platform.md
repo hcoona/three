@@ -214,7 +214,9 @@ valid verdict, a complete failure, unknown scope and concurrent
 failure and incompleteness. Lose or damage the reply, change the
 order, snapshot, exit or tool, start a new attempt or change the
 candidate or history before use. Check each adverse condition
-independently. Do not resend an order or rebuild. Preserve independent
+independently. Drop a check summary from both copies of the answer
+without changing the overall findings. Reject the delivery even when
+the two copies agree. Do not resend an order or rebuild. Preserve independent
 failure findings even without an admissible answer. A failed or
 changed publication cannot deliver a pass.
 

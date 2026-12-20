@@ -106,6 +106,13 @@ def check(work, root, tool, request, patch, kind, change, calls, passed, failed,
             doc["assessment"][key] = "different"
             answer = assessment.encode(doc) + b"\n"
             (directory / "decision.json").write_bytes(answer[:-1])
+        if kind.startswith("missing "):
+            # A serialization fault can damage the stored decision
+            # and stdout identically without changing the union.
+            doc = json.loads(answer)
+            del doc["assessment"]["checks"][kind.removeprefix("missing ")]
+            answer = assessment.encode(doc) + b"\n"
+            (directory / "decision.json").write_bytes(answer[:-1])
         if kind == "damaged":
             return answer[:-7]
         return answer
@@ -213,3 +220,28 @@ def test_failed_message_in_incomplete_history(
         and not result["assessment"]["decision"]["scopeKnown"]
     )
     assert result["failures"] == [label] and "message scope" in result["gaps"]
+
+
+@pytest.mark.parametrize("summary", ["files", "repository"])
+@pytest.mark.parametrize("failure", [False, True])
+def test_missing_summary(
+    eng_assembly: Path,
+    git_worktree: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    summary: str,
+    failure: bool,
+):
+    check(
+        tmp_path,
+        git_worktree,
+        eng_assembly,
+        request_for(git_worktree),
+        monkeypatch,
+        "missing " + summary,
+        0,
+        1,
+        False,
+        failure,
+        True,
+    )
