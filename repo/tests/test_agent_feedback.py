@@ -300,3 +300,72 @@ def test_missing_scope(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
         control(root, eng_assembly, cache, "copilot", "scope", stopReason="cancelled")
         == 0
     )
+
+
+def test_mode_change(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
+    root = git_worktree
+    git(root, "config", "core.filemode", "true")
+    file = root / "changed"
+    file.write_text("original")
+    file.chmod(0o644)
+    commit(root)
+    file.write_text("modified")
+    cache = tmp_path / "state"
+    args = (root, eng_assembly, cache, "copilot", "mode")
+    assert not control(*args, start=True)
+    assert not control(*args)
+    before = git(root, "status", "--porcelain")
+    file.chmod(0o755)
+    assert before == git(root, "status", "--porcelain")
+    assert "mode change 100644 => 100755" in git(root, "diff", "--summary")
+    assert control(*args) == 1
+    assert control(*args) == 0
+
+
+@pytest.mark.parametrize(
+    ("client", "flags"),
+    [
+        ("codex", {"stopReason": "cancelled"}),
+        ("codex", {"stop_reason": "cancelled"}),
+        ("copilot", {"continuationActive": True}),
+        ("copilot", {"terminationReason": "USER_CANCELED"}),
+        ("agy", {"agentId": "child"}),
+        ("agy", {"stop_hook_active": True}),
+    ],
+)
+def test_mixed_signals(
+    tmp_path: Path, git_worktree: Path, eng_assembly: Path, client: str, flags: dict
+):
+    root = git_worktree
+    cache = tmp_path / "unused"
+    result = hook(root, eng_assembly, cache, event(root, client, "mixed") | flags)
+    assert result.returncode in (0, 1)
+    assert "reason" not in json.loads(result.stdout)
+    assert not cache.exists()
+
+
+@pytest.mark.parametrize("state", ["unavailable", "stale", "scope"])
+def test_unobserved_counts(
+    tmp_path: Path, git_worktree: Path, eng_assembly: Path, state: str
+):
+    root = git_worktree
+    request, plan = prepare(root, eng_assembly)
+    slot = publish(root, eng_assembly, tmp_path / "proof", request, plan)
+    git(root, "switch", "-q", "--detach", request["head"])
+    if state == "unavailable":
+        (slot / "delivery.json").unlink()
+    elif state == "stale":
+        (root / "repo/tests/new").touch()
+    else:
+        # The same file outside the layout prevents even planning.
+        (root / "new").touch()
+    env = {"ENG_AGENT_HANDOFF": str(slot), "ENG_AGENT_BASE": request["base"]}
+    cache = tmp_path / "state"
+    assert not control(root, eng_assembly, cache, "copilot", "x", start=True, extra=env)
+    output = hook(root, eng_assembly, cache, event(root, "copilot", "x"), extra=env)
+    reason = json.loads(output.stdout)["reason"]
+    if state == "scope":
+        assert "Cannot confirm" in reason
+    else:
+        assert state in reason and "not observed" in reason
+    assert "failures:" not in reason and "gaps:" not in reason

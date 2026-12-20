@@ -12,7 +12,7 @@ expanding the duties of the original-input guard.
 one worktree. The host supplies fresh, resumed and ordinary or continued
 stop events. An immutable baseline captures a commit and a change
 fingerprint, not an answer. Include the actual index, Git-visible dirty
-paths and their contents, so a changed file already dirty on entry is
+paths, contents and owner execute bits, so a file already dirty on entry is
 not mistaken for the starting edit. A missing or damaged anchor means
 unknown, not the current HEAD. Use a private cache namespace keyed by
 worktree, host and session. Never store event text or transcript paths.

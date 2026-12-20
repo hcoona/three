@@ -11,6 +11,8 @@ Distinguish an idle checkout, edits after verification and a new
 commit with the same tree. Keep manual IDs and a review gap visible
 beside a passing job. Report a failure and a gap together. Try a late
 delivery after reselecting the attempt, a different merge or review,
-an altered receipt and a missing, damaged or linked file. Never infer
+an altered receipt and a missing, damaged, symbolic or hard-linked file.
+Remove a failure or gap from every summary but leave it in the sealed
+observations. Reject the contradiction even with a fresh digest. Never infer
 scope from a report when planning failed. Check the installed tool
 as well as the [host boundary](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-011).

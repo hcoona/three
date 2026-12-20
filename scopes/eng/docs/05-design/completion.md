@@ -15,7 +15,9 @@ conclusion of a second coverage algorithm.
    File reads and decoding are unobservable preparation. Match the
    observed job exit and report digest. Require admission, the same
    invocation and request, the original order and evidence seals,
-   compatible outcome, summaries and findings. Never reopen paths
+   compatible outcome, summaries and findings. The collection summary
+   must match the original sealed findings, not just agree with the
+   final totals. A retained gap cannot conceal a removed failure. Never reopen paths
    named inside the report, infer the denominator from observed cases,
    call `assess` again or borrow a missing response. `Delivered`
    abstracts these integrity checks.

@@ -40,7 +40,9 @@ in `status`. Missing scope cannot give an idle answer.
 Without `--handoff`, use `ENG_AGENT_HANDOFF` if set. Never search for
 the last successful report. The **trusted coordinator**, not an agent
 seeking approval, supplies a private absolute directory outside the
-checkout, with ordinary unlinked files. Use one directory per task,
+checkout (mode 0700), with ordinary single-link files. Require Linux
+[statx](https://man7.org/linux/man-pages/man2/statx.2.html) to confirm
+file type and link count. Use one directory per task,
 keep it stable while inspecting it and replace its selected request
 **before** starting a retry. Keep prior artifacts separately. Use
 UTF-8 JSON, no duplicate keys. Limit each control file to 64 KiB and

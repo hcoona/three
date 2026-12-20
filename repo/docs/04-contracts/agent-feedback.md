@@ -6,6 +6,25 @@ have shown a reply. A stop event is not proof that an agent claimed
 completion. The hook does not parse conversation text, run the matrix
 or direct an agent to exceed its authority.
 
+## Preflight
+
+In the trusted checkout, under the **same account, toolchain, cache
+locations and environment as the host**, complete [local setup](../../../README.md#local-checks)
+and run `mise run --quiet --raw eng -- --help` before enabling the
+events. Check the actual exit and usage. This can evaluate and build
+the locked CLI. NuGet may require HTTP metadata even when the package
+store is populated. Make the configured sources or valid caches
+available in that profile; do not disable restore checks. Recheck after
+tool or environment changes. Preparation is not verification.
+
+A cold restore can exceed the 30-second timeout on **each** invocation.
+A client can then finish with no baseline or feedback despite a frozen
+install. Check host activation and timeout logs. If unavailable, use
+[manual status](../../../scopes/eng/docs/04-contracts/completion.md)
+against the original base after resolving setup, or explicitly report
+that missing observation. Never take silence for success or keep
+retrying an unavailable tool.
+
 ## Trigger
 
 Use the [frozen package](../../../scopes/agent-completion/docs/README.md)
@@ -48,7 +67,8 @@ use a nonempty fixed-form `reason` only for a corrective response.
 | [Antigravity CLI](https://antigravity.google/docs/hooks/) | `SessionStart`, `Stop`: `hookEventName`, `cwd`, top-level `conversationId=rootConversationId`; fully idle, `NO_TOOL_CALL`, `executionNum=0`, `continuationActive=false` | `continue` |
 
 Do not continue an inactive, cancelled, subagent, repeated or ambiguous
-event. A neutral output, activation failure, unsupported host, timeout,
+event. Reject mixed lifecycle indicators before session access.
+Give failure and gap counts only for a matching observed decision. A neutral output, activation failure, unsupported host, timeout,
 interruption, unreadable event or unavailable launcher supplies **no**
 verification. The host controls actual invocation and delivery. Review
 the [protocol and limits](../05-design/agent-feedback.md) and [client checks](../../verification/README.md#agent-completion).

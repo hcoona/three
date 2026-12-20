@@ -23,8 +23,25 @@ internal sealed record AgentHook(string Host, string Session, string Turn, bool 
             value.Text() is { Length: <= 256 } text && !string.IsNullOrWhiteSpace(text) && !text.Any(char.IsControl)
                 ? text : throw new InvalidDataException("Missing session identity.");
 
+        // Recognize one deployed dialect. Do not accept a first stop
+        // with another host's cancellation or continuation indicators.
+        var conversation = fields.Contains("conversationId");
+        var codex = fields.Contains("session_id");
+        var main = !fields.Overlaps(["agentId", "agent_id", "parentAgentId", "parent_agent_id",
+            "agentType", "agent_type", "agent_transcript_path"]);
+        if (fields.Overlaps(["stop_reason", "stopHookActive", "turnId"])
+            || (!start && fields.Contains("source"))
+            || ((start || !conversation) && fields.Overlaps(["terminationReason", "fullyIdle",
+                "executionNum", "continuationActive"]))
+            || ((start || conversation) && fields.Contains("stop_hook_active"))
+            || ((start || codex || conversation) && fields.Contains("stopReason"))
+            || ((start || !codex) && fields.Contains("turn_id"))
+            || (!conversation && fields.Contains("rootConversationId")))
+        {
+            throw new InvalidDataException("Conflicting lifecycle indicators.");
+        }
         var source = message.Field("source").Text();
-        if (fields.Contains("conversationId"))
+        if (conversation)
         {
             var key = Id(message.Field("conversationId"));
             if (message.Field("hookEventName").Text() != name || fields.Contains("hook_event_name"))
@@ -34,17 +51,15 @@ internal sealed record AgentHook(string Host, string Session, string Turn, bool 
                 && message.Field("fullyIdle").ValueKind == JsonValueKind.True
                 && message.Field("executionNum").Number() == 0
                 && message.Field("continuationActive").ValueKind == JsonValueKind.False;
-            return new("agy", key, "", true, key == parent && (start || idle));
+            return new("agy", key, "", true, main && key == parent && (start || idle));
         }
 
-        var codex = fields.Contains("session_id");
         var session = Id(message.Field(codex ? "session_id" : "sessionId"));
         if (fields.Contains("hookEventName") ||
             (codex ? message.Field("hook_event_name").Text() != name : fields.Contains("hook_event_name")))
         {
             throw new InvalidDataException("Wrong session event.");
         }
-        var main = !fields.Overlaps(["agentId", "agent_id", "parentAgentId", "parent_agent_id"]);
         var host = codex ? "codex" : "copilot";
         if (start)
         {
@@ -169,8 +184,9 @@ internal sealed record AgentHook(string Host, string Session, string Turn, bool 
                 var result = await AgentStatus.InspectAsync(root, git, basis, work, folder, packet);
                 if (result.Completion is not { } info) throw new InvalidDataException("Unknown scope.");
                 if (info.State == "recorded") return null;
-                detail = $"Job: {info.Job.State}; failures: {info.Job.Failures?.Length ?? 0}; "
-                    + $"gaps: {info.Job.Gaps?.Length ?? 0}; review: {info.Review.State}.";
+                var summary = info.Job is { State: "matched", Failures: { } failed, Gaps: { } gaps }
+                    ? $"failures: {failed.Length}; gaps: {gaps.Length}" : "outcome not observed";
+                detail = $"Job: {info.Job.State}; {summary}; review: {info.Review.State}.";
             }
             marker = changed;
             explanation = $"{detail} Inspect: mise run --quiet --raw eng -- agent status --base {basis}.";

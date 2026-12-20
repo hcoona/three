@@ -432,7 +432,8 @@ For actual host qualification, use a disposable clone, frozen APM
 installation, private profiles and a loopback text fixture without
 credentials. Inspect hook commands before enabling them. Have the
 fixture emit a premature completion, introduce an edit or commit
-and check for one corrective continuation. Confirm the next response
+and check for one corrective continuation. Include a change of only
+executable permission on an already modified file. Confirm the next response
 can report gaps without looping. Try an unchanged session and an
 unavailable tool. Compare both the request count and event and response
 shapes. Measure launcher cost separately from the agent turn. Keep

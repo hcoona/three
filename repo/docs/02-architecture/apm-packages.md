@@ -79,6 +79,11 @@ Review the hook command, mise task
 and [write checks](../01-governance/repository-checks.md#agent-write-checks)
 before trusting the checkout.
 
+**Before enabling lifecycle hooks**, follow the [same-profile
+preflight](../04-contracts/agent-feedback.md#preflight). A frozen APM
+installation does not prepare the CLI. In particular a cold NuGet
+restore can outlast both event timeouts even with the packages cached.
+
 | CLI | How to check local setup |
 | --- | --- |
 | [Copilot CLI](https://docs.github.com/en/copilot/reference/hooks-reference) | Start at the trusted repository root. Check `/env` for `.github/hooks/protect-inputs-originals.json` and `.github/hooks/agent-completion-feedback.json`. Trusting just a subdirectory can skip repository hooks. |

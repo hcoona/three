@@ -87,9 +87,21 @@ internal sealed record AgentEvidence(byte[]? Request, byte[]? Report, byte[]? De
         var summaries = decision.Checks;
         var names = fixedChecks.Concat(order.Codes.Keys).Concat(report.Field("selected").Keys())
             .Concat(report.Field("outcomes").Keys());
-        Require(names.All(summaries.ContainsKey) && summaries.Values.All(c => c != null)
+        static bool Labels(string[] values) => !values.Any(string.IsNullOrEmpty)
+            && values.Distinct().Count() == values.Length;
+        Require(names.All(summaries.ContainsKey)
+            && summaries.Values.All(c => c != null && Labels(c.Failures) && Labels(c.Gaps))
             && decision.Failures.ToHashSet().SetEquals(summaries.Values.SelectMany(c => c.Failures))
             && decision.Gaps.ToHashSet().SetEquals(summaries.Values.SelectMany(c => c.Gaps)));
+
+        // The driver seals its findings before the assessment. Dropping
+        // one from every copy of a summary must not hide that observation.
+        var upstream = report.Field("findings");
+        var collection = summaries["collection"];
+        Require(upstream.Keys().SetEquals(["failures", "gaps"])
+            && upstream.Sealed(order.Sections.GetValueOrDefault("findings"))
+            && upstream.Field("failures").SameSet(collection.Failures)
+            && upstream.Field("gaps").SameSet(collection.Gaps));
         return receipt;
     }
 

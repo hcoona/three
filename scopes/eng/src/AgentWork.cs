@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -46,6 +47,9 @@ internal sealed partial class GitChanges
             // Keep only a digest. Re-editing a previously dirty file need
             // not change either its path, length or Git status.
             var path = Path.Join(root, file.Path.Value);
+            // Git tracks the owner's executable bit independently of content.
+            parts.Add(OperatingSystem.IsLinux() && File.GetUnixFileMode(path).HasFlag(UnixFileMode.UserExecute)
+                ? "executable" : "ordinary");
             if (new FileInfo(path).Length == 0)
             {
                 parts.Add("empty");
@@ -119,10 +123,33 @@ internal static class AgentFiles
         }
     }
 
+    // Linux statx(2) has a fixed 256-byte ABI. FileInfo.LinkTarget alone
+    // says nothing about other directory entries for a regular file.
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct FileStatus
+    {
+        [FieldOffset(0)] public uint Mask;
+        [FieldOffset(16)] public uint Links;
+        [FieldOffset(28)] public ushort Mode;
+    }
+
+    [DllImport("libc", EntryPoint = "statx", ExactSpelling = true)]
+    private static extern int Stat(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        int flags, uint mask, out FileStatus status);
+
+    private static bool SingleFile(string path)
+    {
+        const int current = -100, noFollow = 0x100;
+        const uint typeAndLinks = 0x1 | 0x4;
+        return OperatingSystem.IsLinux() && Stat(current, path, noFollow, typeAndLinks, out var status) == 0
+            && (status.Mask & typeAndLinks) == typeAndLinks && status.Links == 1
+            && (status.Mode & 0xf000) == 0x8000;
+    }
+
     public static byte[] Read(string path, int limit = 65536)
     {
         var file = new FileInfo(path);
-        if (file.LinkTarget != null || file.Length <= 0 || file.Length > limit)
+        if (file.LinkTarget != null || file.Length <= 0 || file.Length > limit || !SingleFile(path))
         {
             throw new InvalidDataException("Invalid or oversized feedback file.");
         }
@@ -134,5 +161,6 @@ internal static class AgentFiles
     }
 
     public static bool Unavailable(Exception ex) => Paths.IsAccessError(ex)
-        || ex is InvalidSubject or InvalidDataException or JsonException or InvalidOperationException;
+        || ex is InvalidSubject or InvalidDataException or JsonException or InvalidOperationException
+        or DllNotFoundException or EntryPointNotFoundException;
 }

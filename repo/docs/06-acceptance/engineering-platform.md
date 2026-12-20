@@ -247,11 +247,11 @@ Refines [PLATFORM-011](../03-requirements/engineering-platform.md#platform-011) 
 TLA+: [Respond](../../specs/StopFeedback.tla) → [ExactFeedback](../../verification/FeedbackOracle.cfg)
 
 Replay [session histories](../../tests/test_agent_feedback.py) including
-pre-existing work, same-path re-edits, staging, new commits, duplicate
+pre-existing work, same-path content or executable-bit edits, staging, new commits, duplicate
 delivery, missing or foreign anchors and a resume. A green result with
 no independent review reference still needs attention. Exercise host
 specific responses and suppression on continuation, cancellation and
-unsupported inputs. Do not send event text or filenames back as prompts.
+unsupported inputs. Mix cancellation or subagent indicators with a first stop; request no turn and create no state. Do not send event text or filenames back as prompts.
 
 Follow the [consumer procedure](../../verification/README.md#agent-completion)
 on the [frozen deployment](../../../scopes/agent-completion/docs/06-acceptance/deployment.md#stop-001).

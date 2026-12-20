@@ -241,3 +241,44 @@ def test_installed_status(tmp_path: Path, git_worktree: Path, eng_assembly: Path
             query(caller, tool, request["base"], slot, installed=True)["status"]
             == "incomplete"
         )
+
+
+@pytest.mark.parametrize("lost", ["failures", "gaps"])
+def test_upstream_finding(
+    tmp_path: Path, git_worktree: Path, eng_assembly: Path, lost: str
+):
+    root = git_worktree
+    request, plan = prepare(root, eng_assembly)
+    slot = publish(root, eng_assembly, tmp_path / "both", request, plan, "both")
+    git(root, "switch", "-q", "--detach", request["head"])
+
+    def conceal(data):
+        assert data["findings"] == {
+            "failures": ["files"],
+            "gaps": ["missing observation"],
+        }
+        # Rebind the publication to model a contradiction before the caller
+        # took the outer digest. The upstream evidence remains untouched.
+        decision = data["assessment"]["decision"]
+        data[lost] = []
+        decision[lost] = []
+        for item in decision["checks"].values():
+            item[lost] = []
+
+    rebind(slot, conceal)
+    answer = query(root, eng_assembly, request["base"], slot)
+    assert answer["completion"]["job"]["state"] == "unavailable", answer
+
+
+def test_aliased_publication(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
+    root = git_worktree
+    request, plan = prepare(root, eng_assembly)
+    slot = publish(root, eng_assembly, tmp_path / "delivery", request, plan)
+    git(root, "switch", "-q", "--detach", request["head"])
+    for name in ("report", "review", "delivery", "request"):
+        alias = tmp_path / "other"
+        alias.hardlink_to(slot / (name + ".json"))
+        result = query(root, eng_assembly, request["base"], slot)
+        assert result["status"] == "incomplete", name
+        alias.unlink()
+    assert query(root, eng_assembly, request["base"], slot)["status"] == "ok"
