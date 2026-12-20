@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import node_diagnostics, node_execution
+from . import assessment, node_diagnostics, node_execution
 from .trace_input import unique
 
 if TYPE_CHECKING:
@@ -300,6 +300,9 @@ def prepare(
         "attempt": request["attempt"],
         **tools,
     }
+    verdict.ledger.node_runtimes.setdefault(
+        version, assessment.digest(assessment.encode(runtime))
+    )
     setup["runtime"] = runtime
     if tools["pnpm"]["version"] != verdict.tools.get("pnpm"):
         raise ValueError("Missing or mismatched project pnpm version.")
@@ -484,6 +487,8 @@ def discover(
     raw = node_execution.observe(selection)
     if raw is None:
         raise ValueError("Missing Vitest list.")
+    digest = hashlib.sha256(raw).hexdigest()
+    verdict.ledger.node_listings.setdefault(label, digest)
     listing = decode(raw, "Vitest list")
     if not isinstance(listing, list):
         raise ValueError("Expected a Vitest list.")
@@ -503,7 +508,7 @@ def discover(
             except UnicodeEncodeError:
                 continue
         usable.append(row)
-    return usable, hashlib.sha256(raw).hexdigest(), len(usable) == len(listing)
+    return usable, digest, len(usable) == len(listing)
 
 
 def report_data(data: bytes, verdict: Verdict, label: str) -> object:

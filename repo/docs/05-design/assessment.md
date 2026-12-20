@@ -14,8 +14,11 @@ Record the confirmed incoming commit IDs and completeness before message
 dispatch. Retain the admission of trace, plan, reviewed inputs and
 declarations before tests. Each suite binds its selection before
 dispatch; record projected outcomes when observed and process codes
-independently. Protect the normalized adapter records at closure, not
-by hashing just the final report after work has disappeared.
+independently. Seal each Node clone and its tools when selected,
+each Vitest list when read, and each Node and .NET receipt upon
+admission. At stage closure protect the entire normalized projection.
+A stage snapshot alone would not catch a changed command or a shared
+runtime object modified between receipt validation and closure.
 
 Native adapters establish case identity, physical completeness, child
 projection and source attribution. The driver records witness links

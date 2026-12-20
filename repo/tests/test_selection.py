@@ -476,6 +476,8 @@ def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
     job.node_versions.clear()
     job.node_executions.clear()
     job.node_setup.clear()
+    job.ledger.node_runtimes.clear()
+    job.ledger.node_listings.clear()
     job.expansion.members.clear()
     job.expansion.commands.clear()
     for table in (
@@ -484,6 +486,7 @@ def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
         job.outcomes,
         job.inputs,
         job.ledger.codes,
+        job.ledger.deliveries,
         job.ledger.selections,
         job.ledger.outcomes,
     ):

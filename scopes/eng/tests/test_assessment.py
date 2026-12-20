@@ -30,6 +30,10 @@ def coherent(job):
             },
         )
     job.ledger.codes = {name: [code] for name, code in job.exits.items()}
+    job.ledger.deliveries = {
+        k: assessment.digest(assessment.encode(v))
+        for k, v in (job.dotnet_executions | job.node_executions).items()
+    }
 
 
 @pytest.mark.tlc
@@ -267,6 +271,66 @@ def test_bound_observations_only(fault: str, eng_assembly: Path, tmp_path: Path)
         del job.dotnet_executions[NATIVE]["receipt"]["outputHash"]
     if fault == "testWithoutCommand":
         job.dotnet_executions[NATIVE]["receipt"]["command"] = []
+    coherent(job)
     decision = assess(job, eng_assembly, tmp_path)
     assert not decision["passed"] and decision["gaps"] and not decision["failures"]
     assert not decision["checks"]["integrity"]["gaps"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "siblingCommand",
+        "wrongDiscovery",
+        "invocation",
+        "clone",
+        "missingProgram",
+        "noListing",
+        "otherListing",
+        "changedOutput",
+    ],
+)
+def test_admission_before_checkpoint(fault: str, eng_assembly: Path, tmp_path: Path):
+    """Lose or change a native fact between receipt validation and stage closure."""
+    job = sample(eng_assembly)
+    native = job.dotnet_executions[NATIVE]
+    sibling = job.dotnet_executions["native A.csproj [net11.0]"]
+    command = job.node_executions[NODE]
+    runtime = job.node_setup["24"]["runtime"]
+    assert runtime is command["order"]["runtime"]
+    if fault == "siblingCommand":
+        native["receipt"]["command"] = sibling["receipt"]["command"].copy()
+    if fault == "wrongDiscovery":
+        native["order"]["listCommand"] = sibling["order"]["listCommand"].copy()
+    if fault == "invocation":
+        del runtime["invocation"]
+    if fault == "clone":
+        del runtime["checkout"]
+    if fault == "missingProgram":
+        del runtime["pnpm"]["digest"]
+    if fault == "noListing":
+        del command["order"]["listingHash"]
+    if fault == "otherListing":
+        command["order"]["listingHash"] = "1" * 64
+    if fault == "changedOutput":
+        command["receipt"]["outputHash"] = "2" * 64
+    assert not job.gaps and not job.failures
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and not decision["failures"]
+    assert (
+        "eng " + (NATIVE if fault in ("siblingCommand", "wrongDiscovery") else NODE)
+        in decision["gaps"]
+    )
+    assert not decision["checks"]["integrity"]["gaps"]
+
+    if fault == "changedOutput":
+        # Only the admission seal knows the verified native bytes.
+        return
+    # Also require the cross-reference itself: even a freshly sealed
+    # delivery cannot identify another assembly, clone or listing.
+    coherent(job)
+    if fault in ("invocation", "clone", "missingProgram"):
+        job.ledger.node_runtimes["24"] = assessment.digest(assessment.encode(runtime))
+    result = assess(job, eng_assembly, tmp_path)
+    assert not result["passed"] and result["gaps"] and not result["failures"]
+    assert not result["checks"]["integrity"]["gaps"]

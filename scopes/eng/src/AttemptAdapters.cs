@@ -32,6 +32,10 @@ internal sealed partial class Assessment
         PythonBatches();
         TestTargets();
         MemberCommands();
+        foreach (var extra in order.Deliveries.Keys.Except(plan.Processes))
+        {
+            Check("delivery").Gaps.Add(extra + " unexpected receipt");
+        }
     }
 
     private void PythonBatches()
@@ -118,14 +122,45 @@ internal sealed partial class Assessment
     {
         var receipt = record.Field("receipt");
         var code = receipt.Field("nativeExit").Number();
-        return record.Field("admitted").ValueKind == JsonValueKind.True
+        return record.Sealed(order.Deliveries.GetValueOrDefault(name))
+            && record.Field("admitted").ValueKind == JsonValueKind.True
             && SameTool(record.Field("order")) && SamePayload("eng " + name)
             && code is >= 0 and < 128 && code == exits.Field(name).Number()
             && record.Field("exit").Number() == (code == 0 ? 0 : 1)
             && record.Field("exit").Number() == exits.Field("eng " + name).Number()
             && record.Field("status").Text() == (code == 0 ? "ok" : "failed")
             && receipt.Field("drained").ValueKind == JsonValueKind.True
-            && (!output || receipt.Field("outputHash").IsDigest());
+            && (output ? receipt.Field("outputHash").IsDigest()
+                : receipt.Field("outputHash").ValueKind == JsonValueKind.Undefined);
+    }
+
+    private static bool ProgramIdentity(JsonElement program) =>
+        Path.IsPathFullyQualified(program.Field("path").Text()) && program.Field("digest").IsDigest()
+        && !string.IsNullOrWhiteSpace(program.Field("version").Text());
+
+    private static bool TargetCommands(JsonElement launch, JsonElement target, JsonElement receipt)
+    {
+        var host = launch.Field("host").Field("path").Text();
+        var assembly = launch.Field("assembly").Text();
+        var directory = launch.Field("directory").Text();
+        var runner = launch.Field("runner").Text();
+        var methods = target.Field("methods");
+        return runner is "mtp" or "vstest"
+            && Path.IsPathFullyQualified(assembly) && Path.IsPathFullyQualified(directory)
+            && launch.Field("targetHash").IsDigest() && launch.Field("payloadHash").IsDigest()
+            && launch.Field("listCommand").Items().Any()
+            && target.Field("listing").Field("command").ValueKind == JsonValueKind.Array
+            && JsonElement.DeepEquals(launch.Field("listCommand"), target.Field("listing").Field("command"))
+            && (runner == "mtp"
+                ? launch.Field("methodsCommand").SameSet(Array.Empty<string>())
+                    && launch.Field("methodsHash").ValueKind == JsonValueKind.String
+                    && launch.Field("methodsHash").Text() == "" && methods.ValueKind == JsonValueKind.Undefined
+                : methods.Field("exit").Number() == 0 && launch.Field("methodsHash").IsDigest()
+                    && methods.Field("hash").Text() == launch.Field("methodsHash").Text()
+                    && launch.Field("methodsCommand").Items().Any() && methods.Field("command").Items().Any()
+                    && JsonElement.DeepEquals(launch.Field("methodsCommand"), methods.Field("command")))
+            && receipt.Field("command").Names().SequenceEqual(
+                [host, .. DotnetExecution.Arguments(runner, assembly, directory)]);
     }
 
     private void TestTargets()
@@ -143,6 +178,8 @@ internal sealed partial class Assessment
             var targets = setup.Field("targets");
             if (!Current(setup) || setup.Field("project").Text() != project
                 || setup.Field("checkout").Text() != order.Checkout
+                || !Guid.TryParseExact(setup.Field("invocation").Text(), "N", out _)
+                || !setup.Field("projectHash").IsDigest() || !ProgramIdentity(setup.Field("host"))
                 || setup.Field("host").Field("version").Text() != evidence.Field("tools").Field("dotnet --version").Text()
                 || !setup.Field("restore").Field("hash").IsDigest() || setup.Field("restore").Field("exit").Number() != 0
                 || !frameworks.SameSet(setup.Field("frameworks")) || !frameworks.SameSet(targets.Keys()))
@@ -177,7 +214,7 @@ internal sealed partial class Assessment
                     || !launch.Field("cases").SameSet(selected.Field(name))
                     || !target.Field("inputs").SameSet(inputs.Field(name))
                     || record.Field("receipt").Field("outputHash").Text() != record.Field("observedHash").Text()
-                    || !record.Field("receipt").Field("command").Items().Any())
+                    || !TargetCommands(launch, target, record.Field("receipt")))
                 {
                     Check("eng " + name).Gaps.Add("eng " + name);
                 }
@@ -199,16 +236,23 @@ internal sealed partial class Assessment
         var setups = evidence.Field("nodeSetup");
         var executions = evidence.Field("nodeExecutions");
         var required = new HashSet<string>();
-        if (!versions.SameSet(setups.Keys()))
+        if (!versions.SameSet(setups.Keys()) || !versions.SameSet(order.NodeRuntimes.Keys))
         {
             Check("delivery").Gaps.Add("node setup");
         }
+        var listings = new HashSet<string>();
         foreach (var version in versions.Names())
         {
             var setup = setups.Field(version);
             var runtime = setup.Field("runtime");
             var members = setup.Field("members").Items().ToArray();
-            if (!Current(runtime) || runtime.Field("node").Field("version").Text() != version
+            var clone = runtime.Field("checkout").Text();
+            var invocation = runtime.Field("invocation").Text();
+            if (!Current(runtime) || !runtime.Sealed(order.NodeRuntimes.GetValueOrDefault(version))
+                || !Guid.TryParseExact(invocation, "N", out _) || !Path.IsPathFullyQualified(clone)
+                || Path.GetFileName(clone) != "checkout-" + invocation
+                || !ProgramIdentity(runtime.Field("node")) || !ProgramIdentity(runtime.Field("pnpm"))
+                || runtime.Field("node").Field("version").Text() != version
                 || runtime.Field("pnpm").Field("version").Text() != evidence.Field("tools").Field("pnpm").Text()
                 || setup.Field("installExit").Number() != 0 || setup.Field("membersExit").Number() != 0
                 || !expansion.Field("members").Field(version).SameSet(members.Select(m => m.Field("path").Text())))
@@ -220,7 +264,9 @@ internal sealed partial class Assessment
                 var path = member.Field("path").Text();
                 var prefix = $"node {version} {path}";
                 var steps = expansion.Field("commands").Field(prefix);
-                if (!steps.UniqueNames() || !JsonElement.DeepEquals(steps, member.Field("steps")))
+                if (!steps.UniqueNames() || !member.Field("steps").UniqueNames()
+                    || !member.Field("tests").UniqueNames() || !member.Field("manifestHash").IsDigest()
+                    || !JsonElement.DeepEquals(steps, member.Field("steps")))
                 {
                     Check("delivery").Gaps.Add(prefix + " commands");
                 }
@@ -231,17 +277,32 @@ internal sealed partial class Assessment
                     var record = executions.Field(name);
                     var launch = record.Field("order");
                     var listing = step == "typecheck" && member.Field("tests").Names().Length > 0;
+                    if (step == "test")
+                    {
+                        listings.Add(name);
+                    }
                     if (!Completed(name, record, step == "test" || listing)
                         || !SameFields(launch, setup, ["runtime"]) || !SameFields(launch, member, ["manifestHash"])
                         || launch.Field("step").Text() != step || launch.Field("member").Text() != path
-                        || (listing && !launch.Field("files").SameSet(inputs.Field(name)))
-                        || (step == "test" && (!launch.Field("cases").SameSet(selected.Field(name))
-                            || setup.Field("discovery").Field(path).Number() != 0)))
+                        || (listing ? !launch.Field("files").SameSet(member.Field("tests"))
+                            || !launch.Field("files").SameSet(inputs.Field(name))
+                            : !launch.Field("files").SameSet(Array.Empty<string>()))
+                        || launch.Field("listingHash").ValueKind != JsonValueKind.String
+                        || (step == "test"
+                            ? !launch.Field("cases").SameSet(selected.Field(name))
+                                || !launch.Field("listingHash").IsDigest()
+                                || launch.Field("listingHash").Text() != order.NodeListings.GetValueOrDefault(name)
+                                || setup.Field("discovery").Field(path).Number() != 0
+                            : launch.Field("listingHash").Text() != "" || !launch.Field("cases").SameSet(Array.Empty<string>())))
                     {
                         Check("eng " + name).Gaps.Add("eng " + name);
                     }
                 }
             }
+        }
+        foreach (var extra in order.NodeListings.Keys.Except(listings))
+        {
+            Check("delivery").Gaps.Add(extra + " unexpected Node list");
         }
         foreach (var extra in executions.Keys().Except(required))
         {

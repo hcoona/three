@@ -6,7 +6,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from repo.scripts import assessment, bootstrap, ci, selection
+from repo.scripts import assessment, bootstrap, ci, dotnet_execution, selection
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = "b" * 40
@@ -174,12 +174,13 @@ def sample(
         )
 
     for path, frameworks in matrix.frameworks.items():
+        host = {"version": "11", "path": "/bin/dotnet", "digest": DIGEST}
         identity = dict(
             **subject,
             checkout=str(root),
             project=path,
             projectHash=DIGEST,
-            host={"version": "11"},
+            host=host,
             invocation=uuid.uuid4().hex,
         )
         targets = {}
@@ -199,14 +200,22 @@ def sample(
             if kind == "helper":
                 continue
             launch = dict(
-                directory=tfm,
-                assembly=tfm + "/Price.dll",
+                directory="/build/" + tfm,
+                assembly="/build/" + tfm + "/Price.dll",
                 targetHash=DIGEST,
                 payloadHash=DIGEST,
                 runner="mtp",
             )
+            listing = [
+                host["path"],
+                launch["assembly"],
+                "--list-tests",
+                "json",
+            ]
             target.update(
-                launch, listing={"exit": 0, "hash": DIGEST}, inputs=["tests/Case.cs"]
+                launch,
+                listing={"exit": 0, "hash": DIGEST, "command": listing},
+                inputs=["tests/Case.cs"],
             )
             job.inputs[label] = target["inputs"].copy()
             job.inputs["eng " + label] = payload.copy()
@@ -221,6 +230,9 @@ def sample(
                 restoreHash=DIGEST,
                 buildHash=DIGEST,
                 listingHash=DIGEST,
+                listCommand=listing.copy(),
+                methodsHash="",
+                methodsCommand=[],
             )
             job.dotnet_executions[label] = dict(
                 admitted=True,
@@ -232,17 +244,23 @@ def sample(
                     drained=True,
                     nativeExit=0,
                     outputHash=DIGEST,
-                    command=["dotnet", launch["assembly"]],
+                    command=dotnet_execution.command(record),
                 ),
             )
+            job.ledger.admit(label, job.dotnet_executions[label])
 
     for version in job.node_versions:
         prefix = "node " + version + " Store"
+        token = uuid.uuid4().hex
         runtime = dict(
             **subject,
-            node={"version": version},
-            pnpm={"version": "12"},
-            invocation=uuid.uuid4().hex,
+            node={"version": version, "path": "/bin/node", "digest": DIGEST},
+            pnpm={"version": "12", "path": "/bin/pnpm", "digest": DIGEST},
+            invocation=token,
+            checkout="/build/checkout-" + token,
+        )
+        job.ledger.node_runtimes[version] = assessment.digest(
+            assessment.encode(runtime)
         )
         member = dict(
             path="Store",
@@ -263,6 +281,7 @@ def sample(
             job.exit("eng " + label, 0)
             receipt: dict = dict(nativeExit=0, drained=True)
             if step == "test":
+                job.ledger.node_listings[label] = DIGEST
                 suite(label, ["read"])
                 receipt["outputHash"] = DIGEST
             else:
@@ -277,11 +296,14 @@ def sample(
                     manifestHash=DIGEST,
                     step=step,
                     cases=["read"] if step == "test" else [],
+                    files=[],
+                    listingHash=DIGEST if step == "test" else "",
                 ),
                 status="ok",
                 exit=0,
                 receipt=receipt,
             )
+            job.ledger.admit(label, job.node_executions[label])
     job.routes = [
         dict(
             owner=".",

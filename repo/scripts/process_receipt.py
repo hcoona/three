@@ -103,3 +103,4 @@ def receive(
     ):
         raise ValueError("Incomplete command or changed native output.")
     record["admitted"] = True
+    verdict.ledger.admit(label, record)

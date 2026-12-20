@@ -9,7 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import ci, dotnet_execution, dotnet_setup, process_receipt, trx
+from repo.scripts import (
+    assessment,
+    ci,
+    dotnet_execution,
+    dotnet_setup,
+    process_receipt,
+    trx,
+)
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, copy_working_files
 from scopes.eng.tests.test_dotnet_execution import calls, environment, git
@@ -228,6 +235,12 @@ def test_target_closure(
     request = {
         "candidate": "worktree",
         "attempt": job.dotnet_setup[ci.ENG_TESTS]["attempt"],
+    }
+    # No driver checkpoint has run. A later stage must not be able
+    # to substitute a sibling receipt, even for the same display ID.
+    assert job.ledger.deliveries == {
+        name: assessment.digest(assessment.encode(record))
+        for name, record in job.dotnet_executions.items()
     }
     projects = {ci.ENG_TESTS, SUPPORT}
     for kind in (

@@ -99,6 +99,10 @@ internal static class DotnetExecution
         TestTarget.Verify(order, bytes);
     }
 
+    internal static string[] Arguments(string runner, string assembly, string directory) => runner == "vstest"
+        ? ["vstest", assembly, "--Logger:trx;LogFileName=tests.trx", $"--ResultsDirectory:{directory}"]
+        : [assembly, "--results-directory", directory, "--report-trx", "--report-trx-filename", "tests.trx"];
+
     private static async Task<Result> ExecuteAsync(DotnetOrder order)
     {
         var start = new ProcessStartInfo(order.Host.Path)
@@ -108,10 +112,7 @@ internal static class DotnetExecution
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        string[] args = order.Runner == "vstest"
-            ? ["vstest", order.Assembly, "--Logger:trx;LogFileName=tests.trx", $"--ResultsDirectory:{order.Directory}"]
-            : [order.Assembly, "--results-directory", order.Directory, "--report-trx", "--report-trx-filename", "tests.trx"];
-        foreach (var arg in args)
+        foreach (var arg in Arguments(order.Runner, order.Assembly, order.Directory))
         {
             start.ArgumentList.Add(arg);
         }

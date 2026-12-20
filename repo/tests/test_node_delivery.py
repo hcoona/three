@@ -9,7 +9,14 @@ from pathlib import Path
 
 import pytest
 
-from repo.scripts import __main__, ci, node, node_diagnostics, node_execution
+from repo.scripts import (
+    __main__,
+    assessment,
+    ci,
+    node,
+    node_diagnostics,
+    node_execution,
+)
 from repo.tests.test_node import commit_workspace
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, copy_working_files
@@ -325,6 +332,21 @@ def test_step_progress(
         versions,
     )
     saved = json.loads(job.save(tmp_path / "job.json", request).read_bytes())
+    if fault == "ok":
+        # References exist before the host can checkpoint the whole stage.
+        assert job.ledger.deliveries == {
+            label: assessment.digest(assessment.encode(record))
+            for label, record in job.node_executions.items()
+        }
+        assert job.ledger.node_runtimes == {
+            v: assessment.digest(assessment.encode(job.node_setup[v]["runtime"]))
+            for v in versions
+        }
+        assert job.ledger.node_listings == {
+            label: record["order"]["listingHash"]
+            for label, record in job.node_executions.items()
+            if label.endswith(" test")
+        }
     assert saved["exits"]["node 22.0.0 reader test:delivery"] == 0
     assert saved["selected"]["node 22.0.0 reader test"] == [ITEM]
     assert not any("22.0.0" in x for x in saved["failures"] + saved["gaps"])

@@ -19,6 +19,11 @@ order separate from the projected observations. Bindings include:
 - `selections` and `outcomes`: per-suite seals at selection and
   observation time; `codes`: the distinct observed exits per process,
   first observation first.
+- `deliveries`: per-command seals of admitted .NET and Node records
+  including the issued order, actual exit, receipt and any verified
+  command and output references. `nodeRuntimes` binds the runtime
+  by version before install. `nodeListings` binds each test label to
+  the SHA-256 of its dynamic Vitest list before dispatch.
 - `sections`: seals of admitted plan, trace and declaration fields,
   closed adapter deliveries and projected requirements. `expansion`,
   `inputs` and `tools`: seals of individual fields at their acquisition

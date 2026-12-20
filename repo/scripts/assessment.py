@@ -47,6 +47,9 @@ class Ledger:
     inputs: dict[str, str] = field(default_factory=dict)
     selections: dict[str, str] = field(default_factory=dict)
     outcomes: dict[str, str] = field(default_factory=dict)
+    deliveries: dict[str, str] = field(default_factory=dict)
+    node_runtimes: dict[str, str] = field(default_factory=dict)
+    node_listings: dict[str, str] = field(default_factory=dict)
     codes: dict[str, list[int]] = field(default_factory=dict)
     failures: set[str] = field(default_factory=set)
     gaps: set[str] = field(default_factory=set)
@@ -59,6 +62,10 @@ class Ledger:
         values = self.codes.setdefault(name, [])
         if code not in values:
             values.append(code)
+
+    def admit(self, name: str, record: dict) -> None:
+        """Keep the first verified native receipt, including its order and command."""
+        self.deliveries.setdefault(name, digest(encode(record)))
 
     def checkpoint(self, job: Verdict, stage: str) -> None:
         fields, parts = {
@@ -105,6 +112,9 @@ class Ledger:
             "tools": self.tools,
             "selections": self.selections,
             "outcomes": self.outcomes,
+            "deliveries": self.deliveries,
+            "nodeRuntimes": self.node_runtimes,
+            "nodeListings": self.node_listings,
             "codes": self.codes,
         }
 
