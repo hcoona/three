@@ -73,6 +73,7 @@ from sheet_music_omr.synthetic.ledgers import (
     VEROVIO_VERSION,
     WORKER_TIMEOUT_SECONDS,
 )
+from sheet_music_omr.synthetic.verovio_worker import FONT_FAILURE, MEI_DIGIT_TAG
 from sheet_music_omr.writer import write_document
 
 if TYPE_CHECKING:
@@ -97,7 +98,6 @@ _SCALE_MPOS = 12.0
 _RASTER_INK_THRESHOLD = 180
 _VIEWBOX_FIELDS = 4
 _XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
-_MEI_DIGIT_TAG = "f" + "ing"
 
 
 class RenderRejected(ValueError):  # noqa: N818
@@ -1749,7 +1749,7 @@ def _mei_controls(  # noqa: C901, PLR0912
         tag = mark.tag
         raw_start = _fragment(mark.get("startid", ""))
         raw_end = _fragment(mark.get("endid", ""))
-        if tag in {_MEI_DIGIT_TAG, "tie"}:
+        if tag in {MEI_DIGIT_TAG, "tie"}:
             start = (
                 chord_map[raw_start][0] if raw_start in chord_map else raw_start
             )
@@ -1761,7 +1761,7 @@ def _mei_controls(  # noqa: C901, PLR0912
             _mei_staff(mark, positions, start)
             if tag
             in {
-                _MEI_DIGIT_TAG,
+                MEI_DIGIT_TAG,
                 "pedal",
                 "octave",
                 "slur",
@@ -1773,7 +1773,7 @@ def _mei_controls(  # noqa: C901, PLR0912
             }
             else 0
         )
-        if tag == _MEI_DIGIT_TAG:
+        if tag == MEI_DIGIT_TAG:
             facets["fingering"][ordinal, staff, start, _value(mark)] += 1
         elif tag == "dir":
             d_txt = _value(mark)
@@ -2082,7 +2082,7 @@ def _is_mei_owned_note_op(op: object) -> bool:
     if op_name in {"delarticulation", "insarticulation"}:
         a1 = list(getattr(obj1, "articulations", None) or ())
         a2 = list(getattr(obj2, "articulations", None) or ())
-        f_name = _MEI_DIGIT_TAG + "ering"
+        f_name = MEI_DIGIT_TAG + "ering"
         return [x for x in a1 if x != f_name] == [x for x in a2 if x != f_name]
     if op_name in {"delexpression", "insexpression"}:
         e1 = list(getattr(obj1, "expressions", None) or ())
@@ -2143,61 +2143,47 @@ def _musicdiff_mei(xml: str, mei: str) -> Counter[str]:
     return result
 
 
-_VEROVIO_WORKER = """
-import sys
-from pathlib import Path
-import json
-from importlib.metadata import version
-import resvg
-import verovio
+@dataclass(frozen=True, slots=True)
+class PrintControl:
+    """Same-SVG ink witnesses and tagged (note ID, staff, digit) order."""
 
-assert version("verovio") == sys.argv[4]
-assert version("resvg") == sys.argv[5]
-max_scratch_bytes = int(sys.argv[6]) if len(sys.argv) > 6 and sys.argv[6] else 0
-written_bytes = 0
+    tagged: bytes
+    suppressed: bytes
+    fingers: tuple[tuple[str, str, str], ...]
+    # One simple metronome per page: measure ID, written unit and rate.
+    beat: tuple[str, str, str] | None = None
 
 
-def _write_checked(path: Path, payload: bytes) -> None:
-    global written_bytes
-    written_bytes += len(payload)
-    if max_scratch_bytes > 0 and written_bytes > max_scratch_bytes:
-        sys.exit(93)
-    path.write_bytes(payload)
+def _read_control(work: Path, page: int) -> PrintControl:
+    try:
+        data = json.loads((work / f"marks-{page}.json").read_bytes())
+    except json.JSONDecodeError as exc:
+        msg = "Invalid print control encoding"
+        raise RenderRejected(msg) from exc
 
+    def triple(row: object) -> tuple[str, str, str]:
+        if not (
+            isinstance(row, list)
+            and len(row) == 3  # noqa: PLR2004
+            and all(isinstance(s, str) for s in row)
+        ):
+            msg = "Malformed Verovio print control row"
+            raise RenderRejected(msg)
+        return row[0], row[1], row[2]
 
-raw_opts = json.loads(sys.argv[1])
-xml_data = Path(sys.argv[2]).read_text(encoding="utf-8")
-tool = verovio.toolkit()
-box_opts = dict(raw_opts, svgBoundingBoxes=True, svgContentBoundingBoxes=True)
-assert tool.setOptions(box_opts)
-assert tool.loadData(xml_data)
-count = tool.getPageCount()
-assert 0 < count <= int(sys.argv[3])
-for page in range(1, count + 1):
-    _write_checked(
-        Path(f"score-{page}.svg"), tool.renderToSVG(page).encode("utf-8")
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"fingers", "beat"}
+        or not isinstance(data["fingers"], list)
+    ):
+        msg = "Malformed Verovio print control"
+        raise RenderRejected(msg)
+    return PrintControl(
+        (work / f"tag-{page}.png").read_bytes(),
+        (work / f"cut-{page}.png").read_bytes(),
+        tuple(triple(row) for row in data["fingers"]),
+        None if data["beat"] is None else triple(data["beat"]),
     )
-_write_checked(Path("score.mei"), tool.getMEI().encode("utf-8"))
-
-clean_tool = verovio.toolkit()
-clean_opts = dict(
-    raw_opts, svgBoundingBoxes=False, svgContentBoundingBoxes=False
-)
-assert clean_tool.setOptions(clean_opts)
-assert clean_tool.loadData(xml_data)
-assert clean_tool.getPageCount() == count
-opts = resvg.usvg.Options.default()
-opts.load_system_fonts()
-for page in range(1, count + 1):
-    clean_svg = clean_tool.renderToSVG(page)
-    tree = resvg.usvg.Tree.from_str(clean_svg, opts)
-    png = resvg.render(
-        tree,
-        (1.0, 0.0, 0.0, 0.0, 1.0, 0.0),
-        bg_color=(255, 255, 255, 255),
-    )
-    _write_checked(Path(f"score-{page}.png"), bytes(png))
-"""
 
 
 def _rendered_raster_count(directory: Path) -> int:
@@ -2258,6 +2244,24 @@ def _await_verovio_worker(
         raise StopConditionError(msg)
 
 
+def _remove_verovio_scratch(work: Path, *, controlled: bool) -> None:
+    if not controlled:
+        shutil.rmtree(work, ignore_errors=True)
+        return
+    msg = "Verovio print control scratch cleanup failed"
+    try:
+        shutil.rmtree(work)
+    except OSError as exc:
+        raise StopConditionError(msg) from exc
+    try:
+        work.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise StopConditionError(msg) from exc
+    raise StopConditionError(msg)
+
+
 def _run_verovio(  # noqa: PLR0913
     xml: str,
     style: LayoutStyle,
@@ -2267,11 +2271,13 @@ def _run_verovio(  # noqa: PLR0913
     max_pages: int,
     count_rasters: Callable[[int], None] | None,
     max_scratch_bytes: int = 0,
-) -> tuple[str, tuple[tuple[str, bytes], ...]]:
+    text_fonts: Path | None = None,
+) -> tuple[str, tuple[tuple[str, bytes], ...], tuple[PrintControl, ...]]:
     scratch_root = scratch_root.resolve()
     scratch_root.mkdir(parents=True, exist_ok=True)
     python = downloads.resolve() / "w4-synth-venv" / "bin" / "python"
     rendered: list[tuple[str, bytes]] = []
+    controls: tuple[PrintControl, ...] = ()
     mei = ""
     work = Path(tempfile.mkdtemp(prefix="vrv-", dir=scratch_root))
     unreaped = [False]
@@ -2292,14 +2298,15 @@ def _run_verovio(  # noqa: PLR0913
         proc = subprocess.Popen(  # noqa: S603
             [
                 str(python),
-                "-c",
-                _VEROVIO_WORKER,
+                "-IB",
+                str(Path(__file__).with_name("verovio_worker.py").resolve()),
                 json.dumps(dict(style.verovio_options)),
                 str(staged),
                 str(max_pages),
                 VEROVIO_VERSION,
                 RESVG_VERSION,
                 str(max(0, max_scratch_bytes)),
+                str(text_fonts.resolve()) if text_fonts is not None else "",
             ],
             cwd=work,
             env=env,
@@ -2321,6 +2328,9 @@ def _run_verovio(  # noqa: PLR0913
         if proc.returncode == 93:  # noqa: PLR2004
             msg = "Verovio scratch output exceeded byte budget"
             raise StopConditionError(msg)
+        if proc.returncode == FONT_FAILURE:
+            msg = "Verovio failed the pinned font or text-ink calibration"
+            raise StopConditionError(msg)
         reexport = work / "score.mei"
         if proc.returncode == 0 and reexport.is_file() and rasters > 0:
             with contextlib.suppress(
@@ -2337,6 +2347,11 @@ def _run_verovio(  # noqa: PLR0913
                     )
                     for page, png in enumerate(pngs, 1)
                 ]
+                if text_fonts is not None:
+                    controls = tuple(
+                        _read_control(work, page)
+                        for page in range(1, len(pngs) + 1)
+                    )
                 mei = mei_candidate
                 rendered = pairs
         returncode = proc.returncode
@@ -2350,11 +2365,11 @@ def _run_verovio(  # noqa: PLR0913
             raise StopConditionError(msg)
     finally:
         if not unreaped[0]:
-            shutil.rmtree(work, ignore_errors=True)
+            _remove_verovio_scratch(work, controlled=text_fonts is not None)
     if returncode or not mei or not rendered:
         msg = f"Verovio W4 job failed or was incomplete ({returncode})"
         raise RenderRejected(msg)
-    return mei, tuple(rendered)
+    return mei, tuple(rendered), controls
 
 
 def _verovio_pages(
@@ -2394,7 +2409,7 @@ def render_synthetic_probe_png(
     downloads_dir: Path, scratch_root: Path
 ) -> bytes:
     """Render one offline 2-measure grand-staff PNG for detector probes."""
-    _, pages = _run_verovio(
+    _, pages, _ = _run_verovio(
         _CALIBRATION_XML,
         sample_layout_and_style(1, 2),
         downloads_dir,
@@ -2414,6 +2429,7 @@ class StagedVerovio:
     categories: frozenset[str]
     mei: str
     rendered: tuple[tuple[str, bytes], ...]
+    controls: tuple[PrintControl, ...] = ()
 
 
 def stage_verovio_subprocess(  # noqa: PLR0913
@@ -2426,6 +2442,7 @@ def stage_verovio_subprocess(  # noqa: PLR0913
     max_pages: int = 5_000,
     count_rasters: Callable[[int], None] | None = None,
     max_scratch_bytes: int = 0,
+    text_fonts: Path | None = None,
 ) -> RenderResult | StagedVerovio:
     """Run the isolated Verovio subprocess and return raw SVG/PNG/MEI data."""
     engine = "verovio"
@@ -2448,7 +2465,7 @@ def stage_verovio_subprocess(  # noqa: PLR0913
                     "unchecked_or_disabled_facets",
                 ),
             )
-        mei, rendered = _run_verovio(
+        mei, rendered, controls = _run_verovio(
             encoded,
             style,
             downloads_dir,
@@ -2456,6 +2473,7 @@ def stage_verovio_subprocess(  # noqa: PLR0913
             max_pages=max_pages,
             count_rasters=count_rasters,
             max_scratch_bytes=max_scratch_bytes,
+            text_fonts=text_fonts,
         )
     except _SAMPLE_ERRORS:
         return _result(
@@ -2464,7 +2482,9 @@ def stage_verovio_subprocess(  # noqa: PLR0913
             categories,
             RenderGate("dropped", reason="render_structure_or_conversion"),
         )
-    return StagedVerovio(encoded, ids, frozenset(categories), mei, rendered)
+    return StagedVerovio(
+        encoded, ids, frozenset(categories), mei, rendered, controls
+    )
 
 
 def verify_verovio_outputs(

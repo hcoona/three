@@ -407,6 +407,47 @@ notation), `approve-overlays --overlays-sha256 SHA256 --note NOTE`,
 `run-copista` and `score-s0` (with `--formal` on `align`, `run-copista` and
 `score-s0` for clean-tree formal runs).
 
+### Prepare paired synthetic systems
+
+For an authorized [W9c fitting run](docs/synthetic-protocol.md#w9c-paired-score-and-image-qualification),
+use the [paired factory](src/sheet_music_omr/training/paired.py) inside the
+isolated preparation worker. Start with an eligible structured score, not a
+scan to transcribe. Freeze the result of `inject_annotations` (including
+its MusicXML, canonical text and injection log) before rendering it.
+
+```python
+pairs = prepare_verovio_pairs(
+    variant, style, downloads_dir, scratch_root, ledger,
+    text_fonts=dejavu_serif_dir, run_seed=run_seed,
+    layout_round=layout_round, view=1,
+    max_pages=max_pages, max_scratch_bytes=max_scratch_bytes,
+)
+```
+
+Each returned system has **one** `target_text_v2`, prompt and category mask
+for `clean.png` and `scan.png` (in-memory bytes). The factory splits the
+edited source at the actual printed breaks, checks full reassembly and
+withholds the whole rendering on failure. A change from finger 1 to 4 must
+not disappear in rasterization. The worker checks pinned font bytes and
+text probes, then tags heads and fingerings on copies of the same drawing.
+
+The controlled path also supports one plain numeric metronome per page
+with an undotted half, quarter or eighth note. It draws the beat from the
+installed Verovio outline, preserving its baseline and advance. It checks
+the beat, equals strokes and tempo digits separately from fingerings. Other
+inline music runs remain unsupported. Missing or changed pinned assets stop
+the job; do not substitute a host font or delete the mark.
+
+The factory checks local ink on both pages and crops. Call
+`pair.check_processor_images(clean_rgb, scan_rgb)` on the actual full-frame
+input reconstructions, not thumbnails.
+
+These are candidates, not an ingestion manifest. Ink contrast does not prove
+unique attachment or legibility of every symbol. Keep rights, work groups,
+input hashes, failures and remaining visibility checks with the batch. The
+[matched comparison](docs/training-protocol.md#w9c-matched-data-comparisons)
+separately requires effective supervision, exposure and evaluation checks.
+
 ## User and primary journey
 
 The user is the repository owner, who turns photographed pages of piano scores
