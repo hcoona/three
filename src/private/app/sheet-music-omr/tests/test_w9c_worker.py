@@ -189,3 +189,41 @@ def test_stacked_fingers_follow_svg_order_not_link_order():
     assert f'id="high" {_MARK} fill="#ff0100"' in tagged
     assert f'id="low" {_MARK} fill="#ff0200"' in tagged
     assert cut == svg.replace(_MARK, f'{_MARK} opacity="0"')
+
+
+@pytest.mark.parametrize(
+    "fault", ["", "missing"], ids=["complete", "incomplete"]
+)
+@pytest.mark.parametrize("failure", ["error", "leftover"])
+def test_controlled_scratch_cleanup_must_finish(
+    stage, monkeypatch, fault, failure
+):
+    """Neither a successful sample nor a dropped one may hide leftover files."""
+    cleanup = Mock()
+    if failure == "error":
+        cleanup.rmtree.side_effect = OSError("cannot delete")
+    monkeypatch.setattr(vr, "shutil", cleanup)
+    with pytest.raises(StopConditionError, match="scratch cleanup"):
+        stage(fault=fault)
+
+
+@pytest.mark.parametrize("fault", ["font", "missing"])
+def test_unconfirmed_worker_keeps_scratch(stage, monkeypatch, fault):
+    """Do not remove a directory that an unreaped group may still use."""
+    cleanup = Mock()
+    monkeypatch.setattr(vr, "shutil", cleanup)
+    monkeypatch.setattr(vr, "_reap_verovio_process", lambda _: False)
+    with pytest.raises(StopConditionError, match="unconfirmed"):
+        stage(fault=fault)
+    cleanup.rmtree.assert_not_called()
+
+
+def test_legacy_cleanup_remains_best_effort(stage, monkeypatch, tmp_path):
+    """Controlled success deletes scratch; legacy still tolerates leftovers."""
+    stage()
+    assert not list(tmp_path.glob("vrv-*"))
+    cleanup = Mock()
+    monkeypatch.setattr(vr, "shutil", cleanup)
+    assert stage(enabled=False).rendered == ((_SVG, _SVG.encode()),)
+    (work,) = tmp_path.glob("vrv-*")
+    cleanup.rmtree.assert_called_once_with(work, ignore_errors=True)

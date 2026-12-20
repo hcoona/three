@@ -422,6 +422,29 @@ def verify_warped_overlay(  # noqa: PLR0913
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _ProjectedLabels:
+    systems: tuple[PixelBox, ...]
+    measures: tuple[PixelBox, ...]
+    yolo: tuple[str, ...]
+
+
+def _project_labels(
+    system_boxes: Sequence[Box],
+    measure_boxes: Sequence[Box],
+    field: Displacement,
+) -> _ProjectedLabels:
+    # Check both clean bounds and clipped warp extents before raster work.
+    systems = tuple(_warp_box(box, field) for box in system_boxes)
+    measures = tuple(_warp_box(box, field) for box in measure_boxes)
+    yolo = tuple(
+        _yolo_row(cls, box, field.width, field.height)
+        for cls, group in enumerate((systems, measures))
+        for box in group
+    )
+    return _ProjectedLabels(systems, measures, yolo)
+
+
 def apply_paired_scan(
     page_im: Image.Image,
     system_boxes: Sequence[Box],
@@ -439,13 +462,14 @@ def apply_paired_scan(
         msg = "A paired scan requires system and measure boxes"
         raise ValueError(msg)
     rng = np.random.default_rng(seed)
-    clean = on_white_paper(page_im)
-    w, h = clean.size
+    w, h = page_im.size
     ax = rng.uniform(0.0006, 0.0016) * h
     ay = rng.uniform(0.0011, 0.0017) * h
     px, py = rng.uniform(0, math.tau, 2)
     tilt = rng.uniform(0.14, 0.34) * (-1 if rng.integers(2) else 1)
     field = Displacement(w, h, ax, ay, px, py, math.tan(math.radians(tilt)))
+    labels = _project_labels(system_boxes, measure_boxes, field)
+    clean = on_white_paper(page_im)
     warped = _resample(clean, field)
     page = _printed_paper(
         warped, rng, texture=np.random.default_rng(texture_seed)
@@ -454,7 +478,7 @@ def apply_paired_scan(
         clean,
         page,
         system_boxes,
-        measure_boxes,
+        labels,
         field,
         rng=rng,
         enable_clutter=False,
@@ -479,6 +503,7 @@ def apply_tier_r_degradation(  # noqa: PLR0913
     field = Displacement(
         w, h, ax, ay, px, py, math.tan(math.radians(rng.uniform(-0.10, 0.10)))
     )
+    labels = _project_labels(system_boxes, measure_boxes, field)
     if mirror_im is None:
         warped = _resample(page_im, field)
         warped_mirror = None
@@ -492,7 +517,7 @@ def apply_tier_r_degradation(  # noqa: PLR0913
         page_im,
         page,
         system_boxes,
-        measure_boxes,
+        labels,
         field,
         rng=rng,
         enable_clutter=enable_clutter,
@@ -504,19 +529,13 @@ def _finish_page(  # noqa: PLR0913
     page_im: Image.Image,
     page: Image.Image,
     system_boxes: Sequence[Box],
-    measure_boxes: Sequence[Box],
+    labels: _ProjectedLabels,
     field: Displacement,
     *,
     rng: np.random.Generator,
     enable_clutter: bool,
     paired: bool,
 ) -> TierRPage:
-    w, h = page_im.size
-    systems = tuple(_warp_box(box, field) for box in system_boxes)
-    measures = tuple(_warp_box(box, field) for box in measure_boxes)
-    yolo = tuple(_yolo_row(0, b, w, h) for b in systems) + tuple(
-        _yolo_row(1, b, w, h) for b in measures
-    )
     quality = int(rng.integers(78, 96))
     with io.BytesIO() as buffer:
         page.save(buffer, "JPEG", quality=quality)
@@ -524,14 +543,21 @@ def _finish_page(  # noqa: PLR0913
         with Image.open(buffer) as decoded:
             page = decoded.convert("RGB")
     check = verify_warped_overlay(
-        page_im, page, system_boxes, systems, field, reject_shared_ink=paired
+        page_im,
+        page,
+        system_boxes,
+        labels.systems,
+        field,
+        reject_shared_ink=paired,
     )
     if not check.passed:
         msg = f"Tier R overlay rejected: {check}"
         raise ValueError(msg)
     if enable_clutter:
         _draw_clutter(page, rng)
-    return TierRPage(page, systems, measures, yolo, field, check)
+    return TierRPage(
+        page, labels.systems, labels.measures, labels.yolo, field, check
+    )
 
 
 def crop_normalized_system(

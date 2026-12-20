@@ -185,8 +185,13 @@ def _finger(
     return observed[0], observed[2]
 
 
+def measure_index(encoded: str) -> tuple[Element, ...]:
+    """Index the labeled renderer input once, in source ordinal order."""
+    return tuple(_parse_xml(encoded).findall("part/measure"))
+
+
 def trace_page(
-    encoded: str,
+    encoded: str | tuple[Element, ...],
     svg: str,
     page: renderers.RenderedPage,
     control: renderers.PrintControl,
@@ -201,7 +206,7 @@ def trace_page(
         (geometry.width, geometry.height),
         root=True,
     )
-    source = _parse_xml(encoded).findall("part/measure")
+    source = measure_index(encoded) if isinstance(encoded, str) else encoded
     fingers = {
         key: (tag, staff, value)
         for tag, (key, staff, value) in enumerate(control.fingers, 1)
@@ -264,18 +269,23 @@ def check_ink(
         msg = "Invalid image projection"
         raise RenderRejected(msg)
 
-    def project(points: _Points) -> np.ndarray:
+    def project(points: _Points, *, foreground: bool) -> np.ndarray:
         x, y = field.forward(*points)
-        if not ((x >= left) & (x < right) & (y >= top) & (y < bottom)).all():
+        inside = (x >= left) & (x < right) & (y >= top) & (y < bottom)
+        if foreground and not inside.all():
             msg = "Projected mark clipped"
             raise RenderRejected(msg)
+        # A cropped white margin is not lost ink. Drop exterior references
+        # before integer conversion so they cannot alias a pixel in the crop.
+        if not foreground:
+            x, y = x[inside], y[inside]
         xx = ((x - left) * (image.width / (right - left))).astype(int)
         yy = ((y - top) * (image.height / (bottom - top))).astype(int)
         return np.unique(yy * image.width + xx)
 
     for mark in traces:
-        ink = project(mark.foreground)
-        back = np.setdiff1d(project(mark.background), ink)
+        ink = project(mark.foreground, foreground=True)
+        back = np.setdiff1d(project(mark.background, foreground=False), ink)
         if min(len(ink), len(back)) < _MIN_PIXELS or (
             np.median(gray.flat[back]) - np.median(gray.flat[ink])
             < _MIN_CONTRAST

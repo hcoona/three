@@ -505,3 +505,143 @@ def test_check_ink_contrast_and_crop_boundaries():
     image.paste(192, (1, 3, 5, 4))
     with pytest.raises(vr.RenderRejected, match="contrast"):
         ink.check_ink([trace], image, (0, 0, 10, 10), field)
+
+
+def test_check_ink_uses_only_in_crop_references():
+    """Exterior samples must not wrap into other rows of a resized crop."""
+    field = degrade.Displacement(24, 24, 0, 0, 0, 0, 0)
+    box = (4, 4, 20, 20)
+    image = Image.new("L", (8, 8), 255)
+    image.paste(191, (0, 2, 4, 3))
+    x = np.arange(4) * 2 + 4.5
+    front = (x, np.full(4, 8.5))
+
+    def check(bx, by):
+        trace = ink.InkTrace("n", "3", front, (bx, by))
+        ink.check_ink([trace], image, box, field)
+
+    # Exactly four references at contrast 64 despite losing all four margins.
+    bx = np.r_[x, 1.5, 20.5, 5.5, 5.5]
+    by = np.r_[np.full(6, 12.5), 3.5, 20.5]
+    check(bx, by)
+    image.paste(192, (0, 2, 4, 3))
+    with pytest.raises(vr.RenderRejected, match="contrast"):
+        check(bx, by)
+    image.paste(191, (0, 2, 4, 3))
+    # None of these can supply the fourth distinct nonforeground pixel.
+    for extra in ((1.5, 12.5), (20, 12.5), (5.5, 12.5), (5.5, 9.5)):
+        with pytest.raises(vr.RenderRejected, match="contrast"):
+            check(np.r_[x[:3], extra[0]], np.r_[np.full(3, 12.5), extra[1]])
+
+
+def test_check_ink_rejects_any_clipped_foreground():
+    """Four surviving black pixels cannot excuse losing one more."""
+    field = degrade.Displacement(12, 12, 0, 0, 0, 0, 0)
+    image = Image.new("L", (8, 8), 255)
+    image.paste(0, (0, 0, 4, 1))
+    x = np.arange(4) + 2
+    for a, b in ((1.5, 5), (10, 5), (5, 1.5), (5, 10)):
+        front = (np.r_[x, a], np.r_[np.full(4, 2), b])
+        trace = ink.InkTrace("n", "3", front, (x, np.full(4, 6)))
+        with pytest.raises(vr.RenderRejected, match="clipped"):
+            ink.check_ink([trace], image, (2, 2, 10, 10), field)
+
+
+def _scan(mode, page, systems, measures):
+    if mode == "paired":
+        return degrade.apply_paired_scan(page, systems, measures, key=_KEY)
+    return degrade.apply_tier_r_degradation(
+        page,
+        systems,
+        measures,
+        seed=1,
+        enable_clutter=False,
+        mirror_im=page if mode == "mirror" else None,
+    )
+
+
+@pytest.mark.parametrize("mode", ["paired", "legacy", "mirror"])
+@pytest.mark.parametrize("label", ["system", "measure"])
+def test_invalid_labels_precede_raster_work(monkeypatch, mode, label):
+    """Reject even a late bad label before touching pixels."""
+    page = Image.new("RGB", (100, 100))
+
+    def unexpected(*_args, **_kwargs):
+        pytest.fail("Raster work before label validation")
+
+    for name in ("on_white_paper", "_resample", "_resample_images"):
+        monkeypatch.setattr(degrade, name, unexpected)
+    monkeypatch.setattr(Image.Image, "resize", unexpected)
+    monkeypatch.setattr(
+        degrade.Displacement, "forward", lambda _, x, y: (x + 2, y)
+    )
+    good = [(10, 10, 60, 60)]
+    for bad, reason in (
+        ((0, 0, 101, 10), "invalid clean"),
+        ((0, 5, 10, 5), "invalid clean"),
+        ((0, 0, np.nan, 10), "invalid clean"),
+        ((99, 0, 100, 10), "entirely outside"),
+    ):
+        boxes = [*good, bad]
+        systems, measures = (
+            (boxes, good) if label == "system" else (good, boxes)
+        )
+        with pytest.raises(ValueError, match=reason):
+            _scan(mode, page, systems, measures)
+
+
+@pytest.mark.parametrize("mode", ["paired", "legacy"])
+def test_valid_labels_follow_projection(monkeypatch, mode):
+    """Both paths retain partially clipped extents and ordered label classes."""
+    page = Image.new("RGB", (100, 100), "white")
+    page.paste("black", (30, 30, 60, 60))
+    monkeypatch.setattr(
+        degrade.Displacement, "forward", lambda _, x, y: (x + 2, y)
+    )
+    systems = [(8, 10, 100, 90)]
+    measures = [(8, 20, 48, 80), (48, 20, 100, 80)]
+    result = _scan(mode, page, systems, measures)
+    assert result.system_boxes == ((10, 10, 100, 90),)
+    assert result.measure_boxes == ((10, 20, 50, 80), (50, 20, 100, 80))
+    assert result.yolo_rows == (
+        "0 0.550000000000 0.500000000000 0.900000000000 0.800000000000",
+        "1 0.300000000000 0.500000000000 0.400000000000 0.600000000000",
+        "1 0.750000000000 0.500000000000 0.500000000000 0.600000000000",
+    )
+    assert result.overlay_check == degrade.OverlayCheck(0, 0, 0)
+
+
+def test_ink_parses_labeled_score_once_per_variant(scene, prepare, monkeypatch):
+    """Reuse the score across pages, not across preparation calls."""
+    staged = scene[2]
+    parse = ink._parse_xml  # noqa: SLF001
+    scores = []
+
+    def observe(xml):
+        if xml == staged.encoded:
+            scores.append(xml)
+        return parse(xml)
+
+    monkeypatch.setattr(ink, "_parse_xml", observe)
+    for count in (1, 2):
+        first, middle, last = prepare()
+        assert len(scores) == count
+        assert [p.source_measure_ordinals for p in (first, middle, last)] == [
+            (1, 2),
+            (3, 3),
+            (4, 4),
+        ]
+        assert [(t.note_id, t.digit) for t in last.traces] == [
+            ("omr-event-4-1", None),
+            ("omr-event-4-1", "3"),
+            ("omr-event-4-2", None),
+        ]
+
+
+def test_later_page_rejects_wrong_measure_identity(scene, prepare):
+    """A valid first-page measure ID cannot identify the last bar."""
+    stage = scene[2]
+    first, (svg, png) = stage.rendered
+    wrong = svg.replace("omr-measure-4", "omr-measure-1")
+    with pytest.raises(vr.RenderRejected, match="Incorrect system measure"):
+        prepare(stage=replace(stage, rendered=(first, (wrong, png))))

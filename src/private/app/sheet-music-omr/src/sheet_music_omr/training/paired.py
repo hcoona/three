@@ -306,6 +306,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     ):
         raise RenderRejected(result.gate.reason or "Native export rejected")
     docs = _targets(variant.score, result)
+    measures = ink.measure_index(expected)
     digest = hashlib.sha256(variant.musicxml).hexdigest()
     pairs = []
     prior = None
@@ -316,7 +317,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
             msg = "Staged and verified rasters differ"
             raise RenderRejected(msg)
         page_key = replace(key, page=number)
-        marks = ink.trace_page(expected, svg, page, control)
+        marks = ink.trace_page(measures, svg, page, control)
         clean, scan = _crops(page, marks, page_key)
         for original, scanned, traces in zip(clean, scan, marks, strict=True):
             i = len(pairs)

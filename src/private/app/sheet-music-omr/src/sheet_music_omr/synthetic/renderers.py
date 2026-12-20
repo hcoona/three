@@ -2231,6 +2231,24 @@ def _await_verovio_worker(
         raise StopConditionError(msg)
 
 
+def _remove_verovio_scratch(work: Path, *, controlled: bool) -> None:
+    if not controlled:
+        shutil.rmtree(work, ignore_errors=True)
+        return
+    msg = "Verovio print control scratch cleanup failed"
+    try:
+        shutil.rmtree(work)
+    except OSError as exc:
+        raise StopConditionError(msg) from exc
+    try:
+        work.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise StopConditionError(msg) from exc
+    raise StopConditionError(msg)
+
+
 def _run_verovio(  # noqa: PLR0913
     xml: str,
     style: LayoutStyle,
@@ -2334,7 +2352,7 @@ def _run_verovio(  # noqa: PLR0913
             raise StopConditionError(msg)
     finally:
         if not unreaped[0]:
-            shutil.rmtree(work, ignore_errors=True)
+            _remove_verovio_scratch(work, controlled=text_fonts is not None)
     if returncode or not mei or not rendered:
         msg = f"Verovio W4 job failed or was incomplete ({returncode})"
         raise RenderRejected(msg)
