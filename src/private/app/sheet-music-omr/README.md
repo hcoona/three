@@ -448,6 +448,32 @@ input hashes, failures and remaining visibility checks with the batch. The
 [matched comparison](docs/training-protocol.md#w9c-matched-data-comparisons)
 separately requires effective supervision, exposure and evaluation checks.
 
+#### Isolate a mark before rendering
+
+For a controlled example, use
+[`inject_mark_contrasts`](src/sheet_music_omr/synthetic/injector.py) on
+the **same complete score**. Switching categories in the bulk sampler can
+change later random draws, even with the same seed. For example, adding
+fingerings can move an expression and change its spelling.
+
+```python
+cells = inject_mark_contrasts(score, seed=seed, first_measure=3)
+```
+
+Here the first row adds no expression. The next two add the same word
+at the upper opening of measure 3 or 4. In each row, the three columns
+leave one bass note in measure 5 unmarked or add one of two different
+digits there. Each `cell.variant` has its own full target, MusicXML and
+injection log. Native marks stay in place. An unavailable site or no
+sampled shortfall in either category gives an empty tuple.
+
+Choose the window before rendering. Check whether all three measures
+actually share the same system, context and other notation across the
+nine drawings. Verify the printed word and its
+[onset](docs/text-format.md#directions) separately: the paired factory
+does not check expression ink. Keep the failures. These are related
+controls, not nine works, an ordinary density sample or a training grant.
+
 ## User and primary journey
 
 The user is the repository owner, who turns photographed pages of piano scores
