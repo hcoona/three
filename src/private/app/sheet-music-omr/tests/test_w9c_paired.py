@@ -15,6 +15,7 @@ from sheet_music_omr.parser import parse_document
 from sheet_music_omr.synthetic import degrade, ink
 from sheet_music_omr.synthetic import renderers as vr
 from sheet_music_omr.synthetic.injector import inject_annotations
+from sheet_music_omr.training import paired
 from sheet_music_omr.training.paired import prepare_verovio_pairs
 from sheet_music_omr.writer import write_document
 
@@ -182,14 +183,15 @@ def _page(number, rows):
 
 
 @pytest.fixture
-def scene():
+def scene(request):
     """Stage a tied score with two native breaks and one unmarked system."""
+    tempo = getattr(request, "param", "")
     score = parse_document(
         "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
         "m 1\n1.1: C5f2/1\n2.1: C3f4/1\n"
         "m 2 time=3/4\n1.1: D5{tie@r1:start}/2.\n2.1: D3/2.\n"
         "m 3\n1.1: D5{tie@r1:end}/2.\n2.1: E3/2.\n"
-        "m 4\n1.1: E5f3/2.\n2.1: F3/2.\n"
+        f"m 4\n1.1: {tempo}E5f3/2.\n2.1: F3/2.\n"
     )
     assert isinstance(score, AssembledScore)
     variant = inject_annotations(score, seed="fixture", enabled_categories=())
@@ -201,6 +203,8 @@ def scene():
     texts = tuple(map(write_document, split_score(score, starts)))
     p1, s1, c1 = _page(1, ((1, 2), (3,)))
     p2, s2, c2 = _page(2, ((4,),))
+    if tempo:
+        p2, c2 = _tempo_page(p2, c2)
     staged = vr.StagedVerovio(
         xml,
         ids,
@@ -645,3 +649,146 @@ def test_later_page_rejects_wrong_measure_identity(scene, prepare):
     wrong = svg.replace("omr-measure-4", "omr-measure-1")
     with pytest.raises(vr.RenderRejected, match="Incorrect system measure"):
         prepare(stage=replace(stage, rendered=(first, (wrong, png))))
+
+
+# Separate ink islands, not drawings of readable glyphs.
+_TEMPO_BOXES = (
+    (110, 13, 118, 26),
+    (122, 15, 132, 18),
+    (122, 21, 132, 24),
+    (136, 13, 143, 26),
+    (148, 13, 155, 26),
+)
+_WITH_TEMPO = pytest.mark.parametrize(
+    "scene", ['<tempo "" q=96> '], indirect=True, ids=["quarter"]
+)
+
+
+def _tempo_page(page, control, boxes=_TEMPO_BOXES):
+    tag = Image.open(io.BytesIO(control.tagged))
+    for box in boxes:
+        tag.paste((255, 255, 0), box)
+    return replace(page, png=_png(tag.getchannel("B"))), replace(
+        control, tagged=_png(tag), beat=("omr-measure-4", "quarter", "96")
+    )
+
+
+@_WITH_TEMPO
+def test_metronome_ink_follows_own_system(prepare):
+    """Trace independent parts, then erase each on either resized view."""
+    first, middle, last = prepare()
+    assert not any(t.tempo_part for p in (first, middle) for t in p.traces)
+    assert "q=96" in last.target_text_v2
+    parts = [t for t in last.traces if t.tempo_part]
+    assert [(t.note_id, t.tempo_part) for t in parts] == [
+        ("omr-measure-4", name)
+        for name in (
+            "quarter",
+            "equals-top",
+            "equals-bottom",
+            "bpm-0:9",
+            "bpm-1:6",
+        )
+    ]
+    for part, (left, top, right, bottom) in zip(
+        parts, _TEMPO_BOXES, strict=True
+    ):
+        x, y = part.foreground
+        assert (x.min(), y.min(), x.max(), y.max()) == (
+            left + 0.5,
+            top + 0.5,
+            right - 0.5,
+            bottom - 0.5,
+        )
+    clean, scan = (
+        Image.open(io.BytesIO(view.png)).resize((340, 184))
+        for view in (last.clean, last.scan)
+    )
+    last.check_processor_images(clean, scan)
+    for left, top, right, bottom in _TEMPO_BOXES:
+        for side in (clean, scan):
+            erased = side.copy()
+            erased.paste("white", (left - 11, top - 9, right - 9, bottom - 7))
+            with pytest.raises(vr.RenderRejected, match="contrast"):
+                last.check_processor_images(
+                    erased if side is clean else clean,
+                    erased if side is scan else scan,
+                )
+
+
+@_WITH_TEMPO
+@pytest.mark.parametrize("side", ["clean", "scan"])
+def test_metronome_erasure_rejects_pair(prepare, monkeypatch, side):
+    """Erasing only the beat during crop normalization rejects the variant."""
+    crop = paired._resample_blind_crop_14px  # noqa: SLF001
+
+    def erase(image, box, spacing):
+        result = crop(image, box, spacing)
+        # The short page has one system. Its clean box starts at (10, 8).
+        view = "clean" if box == (10, 8, 350, 192) else "scan"
+        if image.size == (360, 200) and view == side:
+            w, h = result.size
+            result.paste(
+                "white",
+                (w * 98 // 340, h * 3 // 184, w * 110 // 340, h * 20 // 184),
+            )
+        return result
+
+    monkeypatch.setattr(paired, "_resample_blind_crop_14px", erase)
+    with pytest.raises(vr.RenderRejected, match="contrast"):
+        prepare()
+
+
+@_WITH_TEMPO
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("no-control", "Missing or ambiguous"),
+        ("no-source", "Missing or ambiguous"),
+        ("duplicate", "Missing or ambiguous"),
+        ("dotted", "mismatch"),
+        ("measure", "mismatch"),
+        ("unit", "mismatch"),
+        ("rate", "mismatch"),
+        ("split-beat", "mismatch"),
+        ("missing-stroke", "mismatch"),
+        ("joined-numbers", "mismatch"),
+        ("outside", "Ambiguous"),
+        ("offset-strokes", "Ambiguous"),
+        ("stacked-numbers", "Ambiguous"),
+    ],
+)
+def test_metronome_rejects_false_evidence(scene, change, reason):
+    """Keep native and suppressed layers consistent while challenging links."""
+    stage = scene[2]
+    page, svg, control = _page(2, ((4,),))
+    boxes = list(_TEMPO_BOXES)
+    if change == "split-beat":
+        boxes[0:1] = [(110, 13, 118, 18), (110, 21, 118, 26)]
+    elif change == "missing-stroke":
+        del boxes[2]
+    elif change == "joined-numbers":
+        boxes[3] = (136, 13, 148, 26)
+    elif change == "outside":
+        boxes[0] = (12, 13, 19, 26)
+    elif change == "offset-strokes":
+        boxes[2] = (132, 21, 135, 24)
+    elif change == "stacked-numbers":
+        boxes[3:] = [(136, 13, 143, 18), (136, 21, 143, 26)]
+    page, control = _tempo_page(page, control, boxes)
+    beats = {
+        "no-control": None,
+        "measure": ("omr-measure-1", "quarter", "96"),
+        "unit": ("omr-measure-4", "half", "96"),
+        "rate": ("omr-measure-4", "quarter", "69"),
+    }
+    control = replace(control, beat=beats.get(change, control.beat))
+    source = stage.encoded
+    if change == "no-source":
+        source = source.replace("metronome", "ignored")
+    elif change == "duplicate":
+        source = source.replace("</metronome>", "</metronome><metronome/>")
+    elif change == "dotted":
+        source = source.replace("</beat-unit>", "</beat-unit><beat-unit-dot/>")
+    with pytest.raises(vr.RenderRejected, match=reason):
+        ink.trace_page(source, svg, page, control)

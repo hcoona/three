@@ -429,10 +429,18 @@ for `clean.png` and `scan.png` (in-memory bytes). The factory splits the
 edited source at the actual printed breaks, checks full reassembly and
 withholds the whole rendering on failure. A change from finger 1 to 4 must
 not disappear in rasterization. The worker checks pinned font bytes and
-text probes, then tags noteheads and fingerings and suppresses digits on
-copies of the same drawing. The factory checks local ink on both pages and
-crops. Call `pair.check_processor_images(clean_rgb, scan_rgb)` on the actual
-full-frame input reconstructions, not thumbnails.
+text probes, then tags heads and fingerings on copies of the same drawing.
+
+The controlled path also supports one plain numeric metronome per page
+with an undotted half, quarter or eighth note. It draws the beat from the
+installed Verovio outline, preserving its baseline and advance. It checks
+the beat, equals strokes and tempo digits separately from fingerings. Other
+inline music runs remain unsupported. Missing or changed pinned assets stop
+the job; do not substitute a host font or delete the mark.
+
+The factory checks local ink on both pages and crops. Call
+`pair.check_processor_images(clean_rgb, scan_rgb)` on the actual full-frame
+input reconstructions, not thumbnails.
 
 These are candidates, not an ingestion manifest. Ink contrast does not prove
 unique attachment or legibility of every symbol. Keep rights, work groups,

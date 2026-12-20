@@ -2150,6 +2150,8 @@ class PrintControl:
     tagged: bytes
     suppressed: bytes
     fingers: tuple[tuple[str, str, str], ...]
+    # One simple metronome per page: measure ID, written unit and rate.
+    beat: tuple[str, str, str] | None = None
 
 
 def _read_control(work: Path, page: int) -> PrintControl:
@@ -2158,18 +2160,29 @@ def _read_control(work: Path, page: int) -> PrintControl:
     except json.JSONDecodeError as exc:
         msg = "Invalid print control encoding"
         raise RenderRejected(msg) from exc
-    if not isinstance(data, list) or not all(
-        isinstance(row, list)
-        and len(row) == 3  # noqa: PLR2004
-        and all(isinstance(s, str) for s in row)
-        for row in data
+
+    def triple(row: object) -> tuple[str, str, str]:
+        if not (
+            isinstance(row, list)
+            and len(row) == 3  # noqa: PLR2004
+            and all(isinstance(s, str) for s in row)
+        ):
+            msg = "Malformed Verovio print control row"
+            raise RenderRejected(msg)
+        return row[0], row[1], row[2]
+
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"fingers", "beat"}
+        or not isinstance(data["fingers"], list)
     ):
         msg = "Malformed Verovio print control"
         raise RenderRejected(msg)
     return PrintControl(
         (work / f"tag-{page}.png").read_bytes(),
         (work / f"cut-{page}.png").read_bytes(),
-        tuple((note, staff, digit) for note, staff, digit in data),
+        tuple(triple(row) for row in data["fingers"]),
+        None if data["beat"] is None else triple(data["beat"]),
     )
 
 

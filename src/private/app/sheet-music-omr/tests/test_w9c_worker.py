@@ -227,3 +227,186 @@ def test_legacy_cleanup_remains_best_effort(stage, monkeypatch, tmp_path):
     assert stage(enabled=False).rendered == ((_SVG, _SVG.encode()),)
     (work,) = tmp_path.glob("vrv-*")
     cleanup.rmtree.assert_called_once_with(work, ignore_errors=True)
+
+
+@pytest.fixture
+def tempo_tool(tmp_path):
+    """A schematic native text run; no installed font or renderer."""
+    tool = Mock()
+    tool.getOptions.return_value = {"fontFallback": "Leipzig"}
+    tool.getResourcePath.return_value = str(tmp_path)
+    tool.getMEI.return_value = (
+        '<mei xmlns="urn:toy"><measure xml:id="bar">'
+        '<tempo xml:id="t" mm.unit="4" mm="96">\ueca5 = 96</tempo>'
+        f'</measure><{_TAG} xml:id="a" startid="#n" staff="1">2</{_TAG}></mei>'
+    )
+    tool.renderToSVG.return_value = _SVG.replace(
+        "</svg>",
+        '<g id="t" class="tempo"><text x="11" y="32" font-size="0px">'
+        '<tspan id="r" class="rend"><tspan id="s" class="text">'
+        '<tspan font-family="Leipzig" font-size="500px">\ueca5</tspan>'
+        '</tspan></tspan><tspan id="e" class="text">'
+        '<tspan font-size="23px"> = </tspan></tspan>'
+        '<tspan id="n" class="text"><tspan font-size="21px">96</tspan>'
+        "</tspan></text></g></svg>",
+    )
+    return tool
+
+
+def _paint(tool, directory, *, controlled=True):
+    def write(name, blob):
+        (directory / name).write_bytes(blob)
+
+    worker._paint(tool, 1, str.encode, write, controlled=controlled)  # noqa: SLF001
+    return (directory / "score-1.png").read_text()
+
+
+@pytest.mark.parametrize(
+    "font",
+    [
+        ("Leipzig", (310, 302, 502)),
+        ("Bravura", (341, 332, 534)),
+        ("Leland", (425, 425, 712)),
+        ("Petaluma", (311, 310, 482)),
+        ("Gootville", (310, 302, 502)),
+    ],
+    ids=["leipzig", "bravura", "leland", "petaluma", "fallback"],
+)
+@pytest.mark.parametrize(
+    "beat",
+    [
+        ("\ueca3", "half", "2", 0),
+        ("\ueca5", "quarter", "4", 1),
+        ("\ueca7", "eighth", "8", 2),
+    ],
+    ids=["half", "quarter", "eighth"],
+)
+def test_metronome_outline_and_advance(
+    tempo_tool, tmp_path, monkeypatch, font, beat
+):
+    """Pin the resource choice, baseline, suffix and each half-em advance."""
+    family, advances = font
+    symbol, unit, number, index = beat
+    tool = tempo_tool
+    tool.getMEI.return_value = (
+        tool.getMEI()
+        .replace("\ueca5", symbol)
+        .replace('unit="4"', f'unit="{number}"')
+    )
+    svg = (
+        tool.renderToSVG().replace("\ueca5", symbol).replace("Leipzig", family)
+    )
+    tool.renderToSVG.return_value = svg
+    code = f"{ord(symbol):04X}"
+    source = "Leipzig" if family == "Gootville" else family
+    folder = tmp_path / source
+    folder.mkdir()
+    path = '<path d="M1 2L3 4"/>'
+    blob = f'<g id="{code}">{path}</g>'.encode()
+    (folder / f"{code}.xml").write_bytes(blob)
+    metrics = worker._BEAT_GLYPHS  # noqa: SLF001
+    key = (source, code)
+    monkeypatch.setitem(
+        metrics, key, (metrics[key][0], sha256(blob).hexdigest())
+    )
+
+    assert _paint(tool, tmp_path, controlled=False) == svg
+    assert not (tmp_path / "marks-1.json").exists()
+    printed = _paint(tool, tmp_path)
+    end = 11 + advances[index] / 2
+    suffix = svg[svg.index('<tspan id="e"') :]
+    prefix = svg[: svg.index('<g id="t"')].replace(
+        "Times, serif", "DejaVu Serif"
+    )
+    assert printed == prefix + (
+        '<g id="t" class="tempo" data-omr-beat="true">'
+        f'<g transform="translate(11 32) scale(0.5)">{path}</g>'
+        f'<text x="{end:g}" y="32" font-size="0px">{suffix}'
+    )
+    control = vr._read_control(tmp_path, 1)  # noqa: SLF001
+    assert control.beat == ("bar", unit, "96")
+    assert control.fingers == (("n", "1", "2"),)
+    assert (
+        control.tagged
+        == printed.replace(
+            'data-omr-beat="true"', 'fill="#ffff00" color="#ffff00"'
+        )
+        .replace(
+            'class="notehead"',
+            'class="notehead" fill="#00ff00" color="#00ff00"',
+        )
+        .replace(_MARK, f'{_MARK} fill="#ff0100" color="#ff0100"')
+        .encode()
+    )
+    assert (
+        control.suppressed
+        == printed.replace('data-omr-beat="true"', 'opacity="0"')
+        .replace(_MARK, f'{_MARK} opacity="0"')
+        .encode()
+    )
+
+
+def test_metronome_requires_pinned_outline(tempo_tool, tmp_path):
+    """Never substitute a host outline or an unverified fallback."""
+    with pytest.raises(worker.FontError, match="Unavailable"):
+        _paint(tempo_tool, tmp_path)
+    folder = tmp_path / "Leipzig"
+    folder.mkdir()
+    (folder / "ECA5.xml").write_bytes(b"changed")
+    with pytest.raises(worker.FontError, match="Changed"):
+        _paint(tempo_tool, tmp_path)
+    tempo_tool.getOptions.return_value = {"fontFallback": "Other"}
+    with pytest.raises(worker.FontError, match="fallback"):
+        _paint(tempo_tool, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ("mei", "</measure>", '<tempo xml:id="t"/></measure>', "Duplicate"),
+        ("mei", 'id="t"', 'id="other"', "Missing"),
+        ("mei", 'unit="4"', 'unit="8"', "Different"),
+        ("mei", 'mm="96"', 'mm="96" mm.dots="1"', "Different"),
+        ("mei", 'mm="96"', 'mm="97"', "Different"),
+        ("mei", "\ueca5", "\ueca7", "Different"),
+        ("svg", "Leipzig", "Other", "Unsupported metronome"),
+        ("svg", "\ueca5", "\ue001", "layout"),
+        ("svg", ">96<", ">96.5<", "layout"),
+        ("svg", ">96<", ">096<", "layout"),
+        ("svg", "</svg>", "\ue001</svg>", "layout"),
+    ],
+    ids=[
+        "duplicate",
+        "id",
+        "unit",
+        "dotted",
+        "rate",
+        "text",
+        "font",
+        "unknown",
+        "fraction",
+        "leading-zero",
+        "extra",
+    ],
+)
+def test_metronome_rejects_unmatched_drawing(tempo_tool, tmp_path, change):
+    """Reject disagreements and unsupported runs before loading a glyph."""
+    side, old, new, reason = change
+    method = tempo_tool.getMEI if side == "mei" else tempo_tool.renderToSVG
+    method.return_value = method().replace(old, new)
+    with pytest.raises(ValueError, match=reason):
+        _paint(tempo_tool, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "beat",
+    ['["bar","quarter",96]', '["bar","quarter"]', '"abc"', "false"],
+    ids=["numeric-rate", "short", "string", "boolean"],
+)
+def test_metronome_control_requires_typed_rows(tmp_path, beat):
+    """Never coerce worker payloads into string triples."""
+    (tmp_path / "marks-1.json").write_text('{"fingers":[],"beat":' + beat + "}")
+    for name in ("tag", "cut"):
+        (tmp_path / f"{name}-1.png").write_bytes(b"toy")
+    with pytest.raises(vr.RenderRejected, match="Malformed"):
+        vr._read_control(tmp_path, 1)  # noqa: SLF001

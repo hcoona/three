@@ -42,6 +42,74 @@ MEI_DIGIT_TAG = "f" + "ing"
 _FINGER = re.compile(rf'(<g id="([^"]+)" class="{MEI_DIGIT_TAG}")>')
 _MAX_TAG = 254
 _XML_ID = "{http://www.w3.org/XML/1998/namespace}id"
+# Verovio 6.4.1 wheel: <family>.xml advances in thousandths of an em,
+# and SHA-256 of <family>/<codepoint>.xml. No fonts are redistributed.
+_BEAT_GLYPHS = {
+    ("Leipzig", "ECA3"): (
+        310,
+        "fd7bae0f0a96efdeaeb26cf3e24a8340f240e9ea7a4188ef67d8e983dce6e085",
+    ),
+    ("Leipzig", "ECA5"): (
+        302,
+        "274082fbe79d78a75498481b88d840fd4f8f093d8caee9a126a6e50376af5d3f",
+    ),
+    ("Leipzig", "ECA7"): (
+        502,
+        "e0a00dc5abb02c50e3a4d6180e358d30624ba5b76b7c71b18aea6f1f3b2cc938",
+    ),
+    ("Bravura", "ECA3"): (
+        341,
+        "96fc59f89353d006319faf4c156e1af7b5d2cf4214d6e205aed7a7e746c0871b",
+    ),
+    ("Bravura", "ECA5"): (
+        332,
+        "4ea91c01f85ddddaadf6c3a8dc39f0ea7c0e00a31dde9216fee05456c6aa5cf6",
+    ),
+    ("Bravura", "ECA7"): (
+        534,
+        "a3c66922df4563703bcf6b663a2208940fbf61416fbded2cfc6005b0d5cee74d",
+    ),
+    ("Leland", "ECA3"): (
+        425,
+        "10367e4dcd3ef8035cd11f5959df7dd7bc8b4bc296106b615dffd18f50c5085f",
+    ),
+    ("Leland", "ECA5"): (
+        425,
+        "491e955e7da48c09f8e29ad6219ef1b66a09485a880e56695c6ff9e41441f5bf",
+    ),
+    ("Leland", "ECA7"): (
+        712,
+        "e50c0d6cf13d6d029fc1c55c9e3566e8903afc5aaa7213b6848d52dea150315c",
+    ),
+    ("Petaluma", "ECA3"): (
+        311,
+        "129df408ffdda0cc4c1bfac83c5fbd82e7da5669c1ad8c6d03330bfcf6f6db77",
+    ),
+    ("Petaluma", "ECA5"): (
+        310,
+        "60dfc24f257a4028a1a34d6d42d3d8ca205c3bb1cf54de811c0d2b4568ee49ce",
+    ),
+    ("Petaluma", "ECA7"): (
+        482,
+        "ca7f9cb062f14d8ccfac3f0c216b3c65f16406f39967590f2bd8fc71d09b2bb4",
+    ),
+}
+_UNITS = {"\ueca3": "half", "\ueca5": "quarter", "\ueca7": "eighth"}
+_MUSIC = re.compile(r"[\ue000-\uf8ff]")
+# Match only native, unboxed, left-aligned numeric metronome runs. Preserve
+# the suffix including the engraver's spaces, ordinary digits and sizes.
+_METRONOME = re.compile(
+    r'(?P<tag><g id="(?P<id>\w+)" class="tempo")>\s*'
+    r'<text x="(?P<x>-?\d+)" y="(?P<y>-?\d+)" font-size="0px">\s*'
+    r'<tspan id="\w+" class="rend">\s*<tspan id="\w+" class="text">\s*'
+    r'<tspan font-family="(?P<font>\w+)" font-size="(?P<size>[1-9]\d*)px">'
+    r"(?P<beat>[\ueca3\ueca5\ueca7])</tspan>\s*</tspan>\s*</tspan>"
+    r'(?P<suffix>\s*<tspan id="\w+" class="text">\s*'
+    r'<tspan font-size="[1-9]\d*px">\s*=\s*</tspan>\s*</tspan>\s*'
+    r'<tspan id="\w+" class="text">\s*<tspan font-size="[1-9]\d*px">'
+    r"(?P<rate>[1-9][0-9]*)</tspan>\s*</tspan>\s*</text>\s*</g>)"
+)
+_BEAT_TAG = 'data-omr-beat="true"'
 
 
 class FontError(RuntimeError):
@@ -72,7 +140,7 @@ def bind_text(svg: str) -> str:
         raise FontError(msg)
     # Embedded music fonts are not supported by this text rasterizer. A
     # missing tempo glyph must not silently become an ordinary text label.
-    if re.search(r"[\ue000-\uf8ff]", printed):
+    if _MUSIC.search(printed):
         msg = "Unsupported inline music font"
         raise ValueError(msg)
     return printed
@@ -96,9 +164,91 @@ def verify_text_ink(draw: Callable[[str], bytes]) -> None:
         raise FontError(msg)
 
 
-def _links(mei: str) -> dict[str, tuple[str, str, str]]:
+def _outline(data: Path, family: str, symbol: str) -> tuple[str, int]:
+    code = f"{ord(symbol):04X}"
+    # The installed Gootville has none of these three SMuFL glyphs.
+    if family == "Gootville":
+        family = "Leipzig"
+    metric = _BEAT_GLYPHS.get((family, code))
+    if metric is None:
+        msg = "Unsupported metronome font or beat"
+        raise ValueError(msg)
+    advance, digest = metric
+    try:
+        blob = (data / family / f"{code}.xml").read_bytes()
+    except OSError as exc:
+        msg = "Unavailable Verovio beat outline"
+        raise FontError(msg) from exc
+    if hashlib.sha256(blob).hexdigest() != digest:
+        msg = "Changed Verovio beat outline"
+        raise FontError(msg)
+    # Insert only the pinned paths, not a second copy of the glyph ID.
+    path = (
+        blob.decode()
+        .strip()
+        .removeprefix(f'<g id="{code}">')
+        .removesuffix("</g>")
+    )
+    return path, advance
+
+
+def outline_beat(
+    svg: str,
+    links: Mapping[str, tuple[str, ET.Element]],
+    data: Path,
+) -> tuple[str, tuple[str, str, str]]:
+    """Draw one simple SMuFL beat and move the suffix by its advance."""
+    matches = list(_METRONOME.finditer(svg))
+    if len(matches) != 1 or len(_MUSIC.findall(svg)) != 1:
+        msg = "Unsupported inline music layout"
+        raise ValueError(msg)
+    mark = matches[0]
+    if mark["id"] not in links:
+        msg = "Missing metronome link"
+        raise ValueError(msg)
+    bar, tempo = links[mark["id"]]
+    unit = _UNITS[mark["beat"]]
+    if (
+        tempo.get("mm.unit")
+        != {"half": "2", "quarter": "4", "eighth": "8"}[unit]
+        or tempo.get("mm.dots", "0") != "0"
+        or tempo.get("mm") != mark["rate"]
+        or "".join("".join(tempo.itertext()).split())
+        != mark["beat"] + "=" + mark["rate"]
+    ):
+        msg = "Different metronome in native MEI and drawing"
+        raise ValueError(msg)
+    path, advance = _outline(data, mark["font"], mark["beat"])
+    scale = int(mark["size"]) / 1000
+    end = int(mark["x"]) + advance * scale
+    group = (
+        f"{mark['tag']} {_BEAT_TAG}>"
+        f'<g transform="translate({mark["x"]} {mark["y"]}) '
+        f'scale({scale:.12g})">'
+        f'{path}</g><text x="{end:.12g}" y="{mark["y"]}" font-size="0px">'
+        f"{mark['suffix']}"
+    )
+    return (
+        svg[: mark.start()] + group + svg[mark.end() :],
+        (bar, unit, mark["rate"]),
+    )
+
+
+def _tempo_links(root: ET.Element) -> dict[str, tuple[str, ET.Element]]:
     links = {}
-    for node in ET.fromstring(mei).iter():  # noqa: S314 - native MEI output
+    for bar in root.findall(".//{*}measure"):
+        for tempo in bar.findall("{*}tempo"):
+            key = tempo.attrib[_XML_ID]
+            if key in links:
+                msg = "Duplicate metronome identity"
+                raise ValueError(msg)
+            links[key] = (bar.attrib[_XML_ID], tempo)
+    return links
+
+
+def _links(root: ET.Element) -> dict[str, tuple[str, str, str]]:
+    links = {}
+    for node in root.iter():
         if node.tag.rsplit("}", 1)[-1] != MEI_DIGIT_TAG:
             continue
         ident = node.attrib[_XML_ID]
@@ -146,7 +296,11 @@ def controls(
         '<g class="notehead">',
         '<g class="notehead" fill="#00ff00" color="#00ff00">',
     )
-    return tagged, _FINGER.sub(r'\1 opacity="0">', svg), targets
+    # Yellow shares zero blue with the green heads and red digit tags.
+    # The reserved green value 255 keeps beat components out of the digit map.
+    tagged = tagged.replace(_BEAT_TAG, 'fill="#ffff00" color="#ffff00"')
+    suppressed = _FINGER.sub(r'\1 opacity="0">', svg)
+    return tagged, suppressed.replace(_BEAT_TAG, 'opacity="0"'), targets
 
 
 def _rasterizer(fonts: str) -> Callable[[str], bytes]:
@@ -223,15 +377,40 @@ def main() -> None:
     if clean.getPageCount() != count:
         msg = "Native page counts differ"
         raise ValueError(msg)
-    links = _links(clean.getMEI()) if fonts else {}
+    _paint(clean, count, draw, write, controlled=bool(fonts))
+
+
+def _paint(
+    tool: Any,  # noqa: ANN401
+    count: int,
+    draw: Callable[[str], bytes],
+    write: Callable[[str, bytes], None],
+    *,
+    controlled: bool,
+) -> None:
+    links: dict[str, tuple[str, str, str]] = {}
+    tempos: dict[str, tuple[str, ET.Element]] = {}
+    if controlled:
+        root = ET.fromstring(tool.getMEI())  # noqa: S314 - native MEI
+        links = _links(root)
+        tempos = _tempo_links(root)
     for page in range(1, count + 1):
-        svg = clean.renderToSVG(page)
-        if fonts:
+        svg = tool.renderToSVG(page)
+        if controlled:
+            beat = None
+            if _MUSIC.search(svg):
+                if tool.getOptions().get("fontFallback") != "Leipzig":
+                    msg = "Unsupported music font fallback"
+                    raise FontError(msg)
+                svg, beat = outline_beat(
+                    svg, tempos, Path(tool.getResourcePath())
+                )
             svg = bind_text(svg)
             tagged, suppressed, targets = controls(svg, links)
             write(f"tag-{page}.png", draw(tagged))
             write(f"cut-{page}.png", draw(suppressed))
-            write(f"marks-{page}.json", json.dumps(targets).encode())
+            payload = {"fingers": targets, "beat": beat}
+            write(f"marks-{page}.json", json.dumps(payload).encode())
         write(f"score-{page}.png", draw(svg))
 
 

@@ -1,4 +1,4 @@
-"""Trace Verovio noteheads and fingering ink through an actual page transform.
+"""Trace printed heads, fingerings and metronomes through a page transform.
 
 A trace establishes local signal, not human legibility or a unique reading.
 Check the native export first. Only controls of the *same* SVG can be used.
@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import io
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -34,12 +35,17 @@ type _Points = tuple[np.ndarray, np.ndarray]
 
 @dataclass(frozen=True, slots=True, eq=False)
 class InkTrace:
-    """Native pixel centres in page coordinates; digit is absent for a head."""
+    """Native centres for a head, a fingering, or part of a metronome.
+
+    For tempo parts, note_id is the owning measure ID. A notehead has
+    neither a fingering digit nor a tempo part.
+    """
 
     note_id: str
     digit: str | None
     foreground: _Points
     background: _Points
+    tempo_part: str | None = None
 
 
 def _rgb(png: bytes) -> np.ndarray:
@@ -49,9 +55,9 @@ def _rgb(png: bytes) -> np.ndarray:
 
 def _layers(
     page: renderers.RenderedPage, control: renderers.PrintControl
-) -> tuple[np.ndarray, np.ndarray, dict[int, _Points]]:
-    # Both tag colours have zero blue. Removing the red digits on plain
-    # paper must recover exactly the red plane, including unrelated ink.
+) -> tuple[np.ndarray, np.ndarray, dict[int, _Points], list[_Points]]:
+    # All tags have zero blue. Suppressing red digits and yellow tempo
+    # components must recover the red plane, including unrelated ink.
     native = _rgb(page.png)
     tag = _rgb(control.tagged)
     cut = _rgb(control.suppressed)
@@ -65,14 +71,18 @@ def _layers(
         or np.any(red < blue)
         or np.any(green < blue)
     ):
-        msg = "Print control changed the page or a digit overlaps other ink"
+        msg = "Print control changed the page or a tagged mark overlaps ink"
         raise RenderRejected(msg)
     heads = (green == _WHITE) & (red == 0)
     digits = {}
+    beats = []
     for y, x in _components(red > blue):
         codes = np.unique(
             green[y, x][(red[y, x] == _WHITE) & (blue[y, x] == 0)]
         )
+        if len(codes) == 1 and int(codes[0]) == _WHITE:
+            beats.append((y, x))
+            continue
         if len(codes) != 1 or int(codes[0]) in digits:
             msg = "Merged or disconnected printed digits"
             raise RenderRejected(msg)
@@ -80,7 +90,7 @@ def _layers(
     if set(digits) != set(range(1, len(control.fingers) + 1)):
         msg = "Missing or extra digit ink"
         raise RenderRejected(msg)
-    return blue, heads, digits
+    return blue, heads, digits, beats
 
 
 def _components(mask: np.ndarray) -> Iterator[_Points]:
@@ -185,6 +195,76 @@ def _finger(
     return observed[0], observed[2]
 
 
+def _tempo_points(components: list[_Points], box: Box) -> list[_Points]:
+    # The beat anchors the group horizontally. The rate can overhang a bar.
+    head, one, two, *numbers = sorted(
+        components, key=lambda xy: int(xy[1].min())
+    )
+    top, bottom = sorted((one, two), key=lambda xy: int(xy[0].min()))
+    if not (
+        box[0] <= float(np.median(head[1] + 0.5)) < box[2]
+        and head[1].max() < one[1].min()
+        and two[1].min() <= one[1].max()
+        and top[0].max() < bottom[0].min()
+        and max(one[1].max(), two[1].max()) < numbers[0][1].min()
+        and all(a[1].max() < b[1].min() for a, b in pairwise(numbers))
+    ):
+        msg = "Ambiguous metronome components"
+        raise RenderRejected(msg)
+    return [head, top, bottom, *numbers]
+
+
+def _metronome(
+    source: tuple[Element, ...],
+    page: renderers.RenderedPage,
+    control: renderers.PrintControl,
+    components: list[_Points],
+    paper: np.ndarray,
+) -> dict[str, list[InkTrace]]:
+    """Bind the beat, both equals strokes and each tempo digit."""
+    first = page.geometry.systems[0].first_ordinal
+    last = page.geometry.systems[-1].last_ordinal
+    found = [
+        (bar.attrib["id"], m, measure.box)
+        for bar, measure in zip(
+            source[first - 1 : last], page.geometry.measures, strict=True
+        )
+        for m in bar.findall("direction/direction-type/metronome")
+    ]
+    if not found and not components and control.beat is None:
+        return {}
+    if len(found) != 1 or control.beat is None:
+        msg = "Missing or ambiguous metronome"
+        raise RenderRejected(msg)
+    ((bar_id, m, box),) = found
+    group, unit, rate = control.beat
+    if (
+        group != bar_id
+        or unit not in {"half", "quarter", "eighth"}
+        or not rate.isascii()
+        or not rate.isdecimal()
+        or rate.startswith("0")
+        or m.findtext("beat-unit") != unit
+        or m.find("beat-unit-dot") is not None
+        or m.findtext("per-minute") != rate
+        or len(components) != 3 + len(rate)
+    ):
+        msg = "Metronome ink or source mismatch"
+        raise RenderRejected(msg)
+    sequence = _tempo_points(components, box)
+    labels = [
+        unit,
+        "equals-top",
+        "equals-bottom",
+        *(f"bpm-{i}:{n}" for i, n in enumerate(rate)),
+    ]
+    traces = [
+        replace(_trace(paper, points, bar_id, None), tempo_part=name)
+        for points, name in zip(sequence, labels, strict=True)
+    ]
+    return {bar_id: traces}
+
+
 def measure_index(encoded: str) -> tuple[Element, ...]:
     """Index the labeled renderer input once, in source ordinal order."""
     return tuple(_parse_xml(encoded).findall("part/measure"))
@@ -197,7 +277,7 @@ def trace_page(
     control: renderers.PrintControl,
 ) -> tuple[tuple[InkTrace, ...], ...]:
     """Reconcile source events, drawing identities and paint on this page."""
-    paper, heads, digits = _layers(page, control)
+    paper, heads, digits, beats = _layers(page, control)
     geometry = page.geometry
     index = renderers._SvgIndex()  # noqa: SLF001
     index.visit(
@@ -207,6 +287,7 @@ def trace_page(
         root=True,
     )
     source = measure_index(encoded) if isinstance(encoded, str) else encoded
+    tempo = _metronome(source, page, control, beats, paper)
     fingers = {
         key: (tag, staff, value)
         for tag, (key, staff, value) in enumerate(control.fingers, 1)
@@ -222,6 +303,7 @@ def trace_page(
             if bar.get("id") != measure.get("id"):
                 msg = "Incorrect system measure"
                 raise RenderRejected(msg)
+            traces.extend(tempo.pop(bar.attrib["id"], ()))
             notes = {
                 n.attrib["id"]: n
                 for n in bar.findall("note")
@@ -247,7 +329,7 @@ def trace_page(
                 msg = "Source notes missing from engraving"
                 raise RenderRejected(msg)
         result.append(tuple(traces))
-    if fingers or digits or heads.any():
+    if fingers or digits or tempo or heads.any():
         msg = "Unassigned notehead or digit"
         raise RenderRejected(msg)
     return tuple(result)
