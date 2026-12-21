@@ -20,7 +20,7 @@ from sheet_music_omr.assembly import AssemblyStatus, assemble
 from sheet_music_omr.harness.systems import SystemStart, split_score
 from sheet_music_omr.musicxml_reverse import from_musicxml
 from sheet_music_omr.review import review_markers
-from sheet_music_omr.synthetic import degrade, ink, renderers
+from sheet_music_omr.synthetic import degrade, ink, note_checks, renderers
 from sheet_music_omr.synthetic.degrade import PairedScanKey
 from sheet_music_omr.synthetic.fingering_ink import FingeringProbe
 from sheet_music_omr.synthetic.renderers import RenderRejected
@@ -280,6 +280,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     max_scratch_bytes: int,
     count_rasters: Callable[[int], None] | None = None,
     verify_fingerings: bool = False,
+    verify_notes: bool = False,
 ) -> tuple[SystemPair, ...]:
     """Render an already authorized variant once, then scan its actual pages.
 
@@ -287,6 +288,8 @@ def prepare_verovio_pairs(  # noqa: PLR0913
     symbolic gate, not a count of systems passing downstream ink checks.
     Set verify_fingerings for an additional digit and vertical stack screen
     on both pages, crops and subsequent processor reconstructions.
+    Set verify_notes to trace written positions, signs and duration cues
+    through the same views. Neither option certifies a training example.
     Keep the caller's timing, provenance and rejected-variant records separate.
     """
     key = PairedScanKey(
@@ -309,6 +312,7 @@ def prepare_verovio_pairs(  # noqa: PLR0913
         scratch_root,
         ledger,
         text_fonts=text_fonts,
+        note_controls=verify_notes,
         max_pages=max_pages,
         count_rasters=count_rasters,
         max_scratch_bytes=max_scratch_bytes,
@@ -341,6 +345,8 @@ def prepare_verovio_pairs(  # noqa: PLR0913
             raise RenderRejected(msg)
         page_key = replace(key, page=number)
         marks = ink.trace_page(measures, svg, page, control)
+        if verify_notes:
+            marks = note_checks.trace_notes(measures, svg, page, control, marks)
         clean, scan = _crops(page, marks, page_key, probe)
         for original, scanned, traces in zip(clean, scan, marks, strict=True):
             i = len(pairs)

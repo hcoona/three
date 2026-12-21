@@ -37,11 +37,12 @@ type _Points = tuple[np.ndarray, np.ndarray]
 
 @dataclass(frozen=True, slots=True, eq=False)
 class InkTrace:
-    """Native centres for a head, a fingering, or part of a metronome.
+    """Native sample centres for one printed cue.
 
     For tempo parts, note_id is the owning measure ID. A notehead has
-    neither a fingering digit nor a tempo part. Foreground samples are
+    no digit, tempo part or notation kind. Head and digit samples are
     opaque; digit_pixels also covers antialiased paint from suppression.
+    Extra notation probes retain their owner and cue type.
     """
 
     note_id: str
@@ -51,6 +52,7 @@ class InkTrace:
     tempo_part: str | None = None
     digit_pixels: _Points | None = None
     head_site: HeadSite | None = None
+    notation_kind: str | None = None
 
 
 def _rgb(png: bytes) -> np.ndarray:
@@ -366,6 +368,31 @@ def _check_digit(
         raise RenderRejected(msg)
 
 
+def _contrast(
+    mark: InkTrace, gray: np.ndarray, ink: np.ndarray, back: np.ndarray
+) -> bool:
+    if min(len(ink), len(back)) < _MIN_PIXELS:
+        return False
+    paper = float(np.median(gray.flat[back]))
+    center = paper - np.median(gray.flat[ink])
+    if mark.notation_kind not in ("stem", "staff"):
+        return bool(center >= _MIN_CONTRAST)
+
+    # Resampling spreads a hairline across adjacent pixels. Integrate its
+    # signed cross section, still requiring ink at the projected center.
+    y, x = np.divmod(ink, gray.shape[1])
+    vertical = mark.notation_kind == "stem"
+    axis, extent = (x, gray.shape[1]) if vertical else (y, gray.shape[0])
+    if axis.min() == 0 or axis.max() >= extent - 1:
+        msg = "Projected stroke profile clipped"
+        raise RenderRejected(msg)
+    stride = 1 if vertical else gray.shape[1]
+    profile = sum(paper - gray.flat[ink + i] for i in (-stride, 0, stride))
+    return bool(
+        center >= _MIN_CONTRAST / 2 and np.median(profile) >= _MIN_CONTRAST
+    )
+
+
 def check_ink(
     traces: Sequence[InkTrace],
     image: Image.Image,
@@ -401,10 +428,7 @@ def check_ink(
     for mark in traces:
         ink = project(mark.foreground, foreground=True)
         back = np.setdiff1d(project(mark.background, foreground=False), ink)
-        if min(len(ink), len(back)) < _MIN_PIXELS or (
-            np.median(gray.flat[back]) - np.median(gray.flat[ink])
-            < _MIN_CONTRAST
-        ):
+        if not _contrast(mark, gray, ink, back):
             msg = "Insufficient local ink contrast"
             raise RenderRejected(msg)
         if fingerings is not None and mark.digit is not None:

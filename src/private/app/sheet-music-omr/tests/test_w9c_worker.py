@@ -410,3 +410,107 @@ def test_metronome_control_requires_typed_rows(tmp_path, beat):
         (tmp_path / f"{name}-1.png").write_bytes(b"toy")
     with pytest.raises(vr.RenderRejected, match="Malformed"):
         vr._read_control(tmp_path, 1)  # noqa: SLF001
+
+
+def test_note_controls_preserve_scene():
+    """Only the two direct strips disappear, not the notes inside the beam."""
+    marks = ("clef", "keyAccid", "accid", "flag", "rest", "mRest", "dots")
+
+    def scene(red="", green=""):
+        symbols = "".join(
+            f'<g id="x{i}" class="{kind}"{red}><use/></g>'
+            for i, kind in enumerate(marks)
+        )
+        return (
+            f'<svg>{symbols}<g id="b" class="beam">\n'
+            f'<polygon{green} points="1,2 3,4"/>'
+            f'<polygon{green} points="4,5 6,7"/>'
+            '<g class="note"><g class="notehead"><polygon points="2,3"/></g>'
+            f'<g id="s" class="stem"{green}><path/></g></g></g>'
+            '<g id="m" class="meterSig"><use/></g><text x="12">la</text></svg>'
+        )
+
+    tagged, cut = worker.note_drawings(scene())
+    assert tagged == scene(
+        ' fill="#ff0000" color="#ff0000"', ' fill="#00ff00" color="#00ff00"'
+    )
+    assert cut == scene(' opacity="0"', ' opacity="0"')
+
+
+@pytest.mark.parametrize(
+    "missing",
+    ["", "notes", "hidden"],
+    ids=["complete", "missing-tag", "missing-cut"],
+)
+def test_stage_requires_each_note_plane(tmp_path, monkeypatch, missing):
+    """Encode drawing strings instead of invoking a rasterizer or renderer."""
+    score = parse_document(
+        "format: text-score/2\nkey: 0\ntime: 4/4\nclefs: G2 F4\ncarry: octave\n"
+        "m 1\n1.1: G4/1\n2.1: B2/1\n"
+    )
+    assert isinstance(score, AssembledScore)
+    tool = Mock()
+    tool.getPageCount.return_value = 2
+    tool.getMEI.return_value = "<mei/>"
+
+    # Every fresh drawing has new IDs. The controls must retain the IDs
+    # on the clean page, not those of the geometry pass or a re-layout.
+    def drawing(n):
+        return (
+            '<svg class="definition-scale" font-family="Times, serif">'
+            f'<g id="c{n}" class="clef"><use/></g></svg>'
+        )
+
+    tool.renderToSVG.side_effect = (drawing(n) for n in range(1, 10))
+    monkeypatch.setattr(worker, "_layouts", lambda *_: lambda **_: tool)
+    monkeypatch.setattr(worker, "_rasterizer", lambda _: str.encode)
+    monkeypatch.setattr(
+        worker,
+        "version",
+        {"verovio": vr.VEROVIO_VERSION, "resvg": vr.RESVG_VERSION}.__getitem__,
+    )
+    monkeypatch.setattr(vr, "_reap_verovio_process", lambda _: True)
+
+    def launch(cmd, *, cwd, **_kwargs):
+        with monkeypatch.context() as ctx:
+            ctx.chdir(cwd)
+            ctx.setattr(sys, "argv", cmd[2:])
+            worker.main()
+        if missing:
+            (cwd / f"{missing}-2.png").rename(cwd / "absent")
+        return Mock(returncode=0)
+
+    monkeypatch.setattr(vr.subprocess, "Popen", launch)
+    args = (
+        to_musicxml_text(score),
+        vr.sample_layout_and_style(1, 1),
+        tmp_path,
+        tmp_path,
+        vr.RenderGateLedger("verovio"),
+    )
+    with pytest.raises(ValueError, match="pinned text fonts"):
+        vr.stage_verovio_subprocess(*args, note_controls=True)
+    result = vr.stage_verovio_subprocess(
+        *args, text_fonts=tmp_path, note_controls=True
+    )
+    if missing:
+        assert isinstance(result, vr.RenderResult)
+        assert result.gate.status == "dropped"
+        assert result.pages == ()
+    else:
+        assert isinstance(result, vr.StagedVerovio)
+        clean = [
+            drawing(n).replace("Times, serif", "DejaVu Serif").encode()
+            for n in (3, 4)
+        ]
+        assert [png for _, png in result.rendered] == clean
+        assert [c.notes for c in result.controls] == [
+            vr.NotePaint(
+                svg.replace(
+                    b'class="clef"',
+                    b'class="clef" fill="#ff0000" color="#ff0000"',
+                ),
+                svg.replace(b'class="clef"', b'class="clef" opacity="0"'),
+            )
+            for svg in clean
+        ]

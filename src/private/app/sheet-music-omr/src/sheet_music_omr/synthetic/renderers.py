@@ -2144,6 +2144,14 @@ def _musicdiff_mei(xml: str, mei: str) -> Counter[str]:
 
 
 @dataclass(frozen=True, slots=True)
+class NotePaint:
+    """Same-drawing color and suppression controls for written note cues."""
+
+    tagged: bytes
+    suppressed: bytes
+
+
+@dataclass(frozen=True, slots=True)
 class PrintControl:
     """Same-SVG ink witnesses and tagged (note ID, staff, digit) order."""
 
@@ -2152,9 +2160,12 @@ class PrintControl:
     fingers: tuple[tuple[str, str, str], ...]
     # One simple metronome per page: measure ID, written unit and rate.
     beat: tuple[str, str, str] | None = None
+    notes: NotePaint | None = None
 
 
-def _read_control(work: Path, page: int) -> PrintControl:
+def _read_control(
+    work: Path, page: int, *, note_controls: bool = False
+) -> PrintControl:
     try:
         data = json.loads((work / f"marks-{page}.json").read_bytes())
     except json.JSONDecodeError as exc:
@@ -2183,6 +2194,12 @@ def _read_control(work: Path, page: int) -> PrintControl:
         (work / f"cut-{page}.png").read_bytes(),
         tuple(triple(row) for row in data["fingers"]),
         None if data["beat"] is None else triple(data["beat"]),
+        NotePaint(
+            (work / f"notes-{page}.png").read_bytes(),
+            (work / f"hidden-{page}.png").read_bytes(),
+        )
+        if note_controls
+        else None,
     )
 
 
@@ -2272,6 +2289,7 @@ def _run_verovio(  # noqa: PLR0913
     count_rasters: Callable[[int], None] | None,
     max_scratch_bytes: int = 0,
     text_fonts: Path | None = None,
+    note_controls: bool = False,
 ) -> tuple[str, tuple[tuple[str, bytes], ...], tuple[PrintControl, ...]]:
     scratch_root = scratch_root.resolve()
     scratch_root.mkdir(parents=True, exist_ok=True)
@@ -2307,6 +2325,7 @@ def _run_verovio(  # noqa: PLR0913
                 RESVG_VERSION,
                 str(max(0, max_scratch_bytes)),
                 str(text_fonts.resolve()) if text_fonts is not None else "",
+                *(["--note-controls"] if note_controls else []),
             ],
             cwd=work,
             env=env,
@@ -2349,7 +2368,7 @@ def _run_verovio(  # noqa: PLR0913
                 ]
                 if text_fonts is not None:
                     controls = tuple(
-                        _read_control(work, page)
+                        _read_control(work, page, note_controls=note_controls)
                         for page in range(1, len(pngs) + 1)
                     )
                 mei = mei_candidate
@@ -2443,8 +2462,12 @@ def stage_verovio_subprocess(  # noqa: PLR0913
     count_rasters: Callable[[int], None] | None = None,
     max_scratch_bytes: int = 0,
     text_fonts: Path | None = None,
+    note_controls: bool = False,
 ) -> RenderResult | StagedVerovio:
     """Run the isolated Verovio subprocess and return raw SVG/PNG/MEI data."""
+    if note_controls and text_fonts is None:
+        msg = "Note controls require pinned text fonts"
+        raise ValueError(msg)
     engine = "verovio"
     _require_ledger(ledger, engine)
     categories: set[str] = set()
@@ -2474,6 +2497,7 @@ def stage_verovio_subprocess(  # noqa: PLR0913
             count_rasters=count_rasters,
             max_scratch_bytes=max_scratch_bytes,
             text_fonts=text_fonts,
+            note_controls=note_controls,
         )
     except _SAMPLE_ERRORS:
         return _result(
