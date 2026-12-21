@@ -55,7 +55,13 @@ the protocol. The read-only observers never delete a lock.
 recovery to one `RecoverAndReconcileStores` action. A busy verify or a
 Git read error must fail the command and preserve `committing` with
 the request and its single coordinator event. Those attempts stutter
-for this projection. After a successful retry, exit 1 from Git ancestry
+for this projection. Sample the competing writer's lock after Git
+acknowledges prepare, at the blocked verify and again before closing
+the holder. Keep the original file descriptor open across the call
+to prevent inode recycling. A missing or replaced lock fails the
+observation even if the proposal is unchanged. The samples cover
+the local files backend, not continuous surveillance of the ref.
+After a successful retry, exit 1 from Git ancestry
 means **not landed**, not an unreadable ref: reopen the proposal. Exit 0
 means integrated. In both cases clear the request once, append one event,
 and leave the target untouched. The interrupted epoch closes as

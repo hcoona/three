@@ -97,7 +97,16 @@ prepare, an unreadable ancestry query and a successful retry. Repeating
 finalization must return the same failed verdict, attempt and target.
 An absent recovery acknowledgment remains incomplete even with a final
 guard. A changed transaction, wrong OID, early release, lost event,
-premature settlement or second publication must be rejected.
+premature settlement or second publication must be rejected. At both
+crash cuts require the competing writer's lock to survive the failed
+call. Reject a lost lock or a blocked verify reporting another lock.
+
+Bind the receipt to the exact immutable NDJSON bytes supplied to
+[replay](../../tests/lite_workspace/replay.py), not the contents first
+found at teardown. Substitute the after-CAS trace for the before-CAS
+trace between classification and sealing: even though both were accepted,
+publication must fail. Changing an already sealed file must also fail
+the retained-evidence check.
 
 ## Deductive checks
 

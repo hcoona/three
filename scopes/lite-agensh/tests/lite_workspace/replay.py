@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from repo.scripts.trace_input import unique
 from repo.tests.tlc import run_tlc
 
 from .evidence import INCOMPLETE, OWNER, SUMMARY, WITNESS, diagnostic
@@ -39,8 +40,8 @@ def _require(condition: bool, message: str) -> None:  # noqa: FBT001
         raise ValueError(message)
 
 
-def _records(trace: Path) -> list[dict]:
-    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+def _records(raw: bytes) -> list[dict]:
+    rows = [json.loads(line, object_pairs_hook=unique) for line in raw.splitlines()]
     _require(bool(rows), "Empty trace")
     run = rows[0]["run"]
     _require(isinstance(run, str) and bool(ATOM.fullmatch(run)), "Invalid run")
@@ -149,6 +150,13 @@ def _validate_check(check: dict) -> None:
 def _recovery(calls: list[dict], oid: Callable[[object], int]) -> list[dict]:
     """Keep each public call and the acknowledgments within that call separate."""
     _require(len(calls) in (2, 4), "Missing finalize attempts")
+    if len(calls) == 4:
+        busy = calls[0]
+        _require(
+            all(isinstance(busy[field], str) for field in ("lockBefore", "lockAfter"))
+            and isinstance(busy["log"][0]["lock"], str),
+            "Missing competing lock observation",
+        )
     for call in calls:
         reply = call["reply"]
         if call["code"] == "ok":
@@ -185,11 +193,10 @@ def _recovery(calls: list[dict], oid: Callable[[object], int]) -> list[dict]:
     return calls
 
 
-def replay(trace: Path, work: Path) -> str:
+def replay(raw: bytes, log: Path, work: Path) -> str:
     """Accept only the full witness, never a checker error or another invariant."""
-    log = trace.with_suffix(".tlc.log")
     try:
-        records = _records(trace)
+        records = _records(raw)
     except (KeyError, ValueError, TypeError, IndexError) as error:
         # Keep the specific missing-evidence distinction for the controls.
         message = str(error)
@@ -211,4 +218,4 @@ def replay(trace: Path, work: Path) -> str:
         return "accepted"
     if result.returncode == 0 and (SUMMARY in result.stdout.splitlines()):
         return "rejected"
-    raise AssertionError(f"{trace.name}: incomplete TLC run\n{result.stdout[-2000:]}")
+    raise AssertionError(f"{log.name}: incomplete TLC run\n{result.stdout[-2000:]}")

@@ -42,6 +42,9 @@ EXTRA = {
     "lost_event": "before_cas",
     "premature_settlement": "before_cas_retry",
     "repeat_publication": "after_cas_retry",
+    "lost_lock_before": "before_cas_retry",
+    "lost_lock_after": "after_cas_retry",
+    "wrong_blocked_lock": "after_cas_retry",
 }
 INCOMPLETE = {
     "truncated": "Missing or unexpected end",
@@ -143,7 +146,13 @@ def _check(folder: Path, cases: tuple[str, ...]) -> None:
     assert rows == [{"id": name, "status": "passed"} for name in cases], rows
 
 
-def _seal(directory: Path, files: list[Path], *, publish: bool) -> None:
+def _seal(
+    directory: Path,
+    files: list[Path],
+    *,
+    publish: bool,
+    captured: dict[str, str] | None = None,
+) -> None:
     manifest = directory / "receipt.json"
     current = {
         "attempt": directory.parents[1].name
@@ -151,6 +160,8 @@ def _seal(directory: Path, files: list[Path], *, publish: bool) -> None:
         else directory.parent.name,
         "files": _hashes(directory, files),
     }
+    if captured is not None and current["files"] != captured:
+        raise ValueError("Workspace evidence changed before sealing")
     if publish:
         with manifest.open("x") as stream:
             json.dump(current, stream, sort_keys=True)
@@ -177,7 +188,7 @@ def verify_model(folder: Path, config: str, *, publish: bool = False) -> None:
     _seal(folder, [output, folder / "verification-cases.json"], publish=publish)
 
 
-def verify_traces(folder: Path, *, publish: bool = False) -> None:
+def verify_traces(folder: Path, *, captured: dict[str, str] | None = None) -> None:
     calibration = folder / "observer-calibration.json"
     probe = json.loads(calibration.read_bytes())
     assert probe["old"] != probe["new"] == probe["observed"] and probe["events"] == [
@@ -203,4 +214,4 @@ def verify_traces(folder: Path, *, publish: bool = False) -> None:
                 assert lines[0] == "TLC exit: 12" and WITNESS in lines
             else:
                 assert lines[0] == "TLC exit: 0" and SUMMARY in lines
-    _seal(folder, files, publish=publish)
+    _seal(folder, files, publish=captured is not None, captured=captured)

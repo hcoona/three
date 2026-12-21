@@ -37,6 +37,8 @@ Transient(r, busy, unreadable) ==
     /\ busy.code = "git" /\ busy.row = Pending(r)
     /\ Len(busy.log) = 1 /\ busy.log[1].kind = "blocked"
     /\ busy.log[1].target = r.target /\ busy.log[1].row = Pending(r)
+    /\ busy.lockBefore # "" /\ busy.lockAfter = busy.lockBefore
+    /\ busy.log[1].lock = busy.lockBefore
     /\ unreadable.code = "git" /\ unreadable.row = Pending(r)
     /\ Len(unreadable.log) = 4 /\ ReadUnderGuard(r, unreadable.log, FALSE)
 

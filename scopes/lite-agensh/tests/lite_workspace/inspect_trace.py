@@ -9,8 +9,7 @@ from .replay import replay
 def test_recording(tmp_path: Path) -> None:
     source = Path(os.environ["LITEAGENSH_TRACE"])
     assert source.is_file() and source.stat().st_size <= 1024 * 1024
-    copy = tmp_path / "recording.ndjson"
-    copy.write_bytes(source.read_bytes())
-    classification = replay(copy, tmp_path)
+    log = tmp_path / "recording.tlc.log"
+    classification = replay(source.read_bytes(), log, tmp_path)
     print(classification, flush=True)
-    assert classification == "accepted", copy.with_suffix(".tlc.log").read_text()
+    assert classification == "accepted", log.read_text()

@@ -367,7 +367,26 @@ class Run:
                     or holder.stdout.readline() != "prepare: ok\n"
                 ):
                     raise _CaptureError("Cannot hold the competing target lock")
-                self._finalize("git")
+                lock = self.repo / ".git" / (self.target + ".lock")
+                # Pin the inode until after the blocked invocation. A recreated
+                # path must not look like the original writer's lock.
+                with lock.open("rb") as held:
+                    before = os.fstat(held.fileno())
+                    self._finalize("git")
+                    try:
+                        after = lock.lstat()
+                    except FileNotFoundError:
+                        after = None
+                    self.recovery[-1].update(
+                        lockBefore=str(before.st_ino),
+                        lockAfter=str(after.st_ino) if after else "",
+                    )
+                    if (
+                        holder.poll() is not None
+                        or after is None
+                        or not os.path.samestat(before, after)
+                    ):
+                        raise _CaptureError("Competing target lock lost or replaced")
             finally:
                 holder.stdin.close()
                 holder.wait(timeout=10)
