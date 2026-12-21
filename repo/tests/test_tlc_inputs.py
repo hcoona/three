@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -97,11 +99,17 @@ def test_invalid_config(owner: Path, tmp_path: Path) -> None:
 def test_no_launch_receipt(
     owner: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # An empty successful launcher did not establish either input.
-    launcher = tmp_path / "java"
-    launcher.symlink_to("/usr/bin/true")
+    # Return a real empty process response instead of depending on a Unix
+    # executable at a fixed location. Other cases run the locked checker.
+    empty = subprocess.run(
+        [sys.executable, "-I", "-S", "-"],
+        input="",
+        text=True,
+        capture_output=True,
+        check=True,
+    )
     tla_jar()
-    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: empty)
     result = run_tlc(owner, tmp_path, "Sample", "Check.Case")
     assert result.returncode == 0 and not result.stdout
     assert uses(owner) == 0
@@ -203,6 +211,10 @@ def test_parallel_progress(owner: Path, tmp_path: Path) -> None:
 
 
 def test_worker_limits(owner: Path, tmp_path: Path) -> None:
+    trace = tmp_path / "out"
+    with pytest.raises(ValueError, match="either"):
+        run_tlc(owner, tmp_path, "Sample", "Check.Case", replay=[{"x": 1}], trace=trace)
+    assert not trace.exists()
     for count in (0, 5, True):
         with pytest.raises(ValueError, match="workers"):
             run_tlc(owner, tmp_path, "Sample", "Check.Case", workers=count)
