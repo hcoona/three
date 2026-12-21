@@ -114,3 +114,41 @@ Unqualified sessions may retain phase findings but cannot supply
 missing model links. Raw process text stays in the job log. Absolute
 paths identify the environment at observation time, not locations
 to reopen or execute later.
+
+## TLC inputs
+
+[PLATFORM-012](../03-requirements/engineering-platform.md#platform-012)
+protects the native observation before the worker seals its journal.
+With TLA+ Tools 1.7.4, passing an absolute path to a generated module
+can make the checker read a configuration next to that module instead
+of the one in the working directory. The two runs can even have the same
+state count. Use [run_tlc](../../tests/tlc.py) with simple stems and
+the owner's `verification/` as the working directory. Keep the selected
+regular configuration there. Resolve local modules in that directory
+and `specs/`, adding only explicit participant specs. Reject ambiguous
+module names. Use a private JVM directory for each call.
+
+To replay observations, pass `replay=` a nonempty list of records, not
+a path or TLA+ source. Use identifier keys, booleans, small integers,
+simple strings (ASCII letters, digits, hyphens and underscores, including
+the empty string), lists and nonempty nested records. The helper adds
+a fresh private `TlcReplay` module extending the requested model and
+defining `RecordedRows`. Bind it with e.g. `Records <- RecordedRows` in
+the owner's configuration. For a finite witness search, put
+`CHECK_DEADLOCK FALSE` there only when exhaustion means no match.
+The test must check the exact witness property and exit; an arbitrary
+violation or tool failure is not a witness.
+
+Replay and `trace=` output are separate single-worker modes. For
+large exhaustive checks `workers=2` through `4` use that many native
+threads with `-lncheck final`, still checking temporal properties. Keep
+the normal TLC defaults otherwise. Neither option starts a pytest
+session or expands enrollment.
+
+A configuration link records use, not a pass. On the locked checker
+require parsing of the expected module paths and either completion or a
+native violation (exit 0 or 10 through 14). An invocation alone, a parse
+failure or a timeout does not count. Preserve the
+process result for the caller. This relies on the selected tools, a
+stable checkout and trusted tests, not on authenticating the producer.
+Review the property, input projection and coverage against the contract.

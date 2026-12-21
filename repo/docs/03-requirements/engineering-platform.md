@@ -191,3 +191,19 @@ An agent may stop with a clear account of incomplete work. Neither
 silence nor a reminder establishes completion. Keep the existing fast
 Git and pre-write paths independent of the CLI. See the
 [host cases](../06-acceptance/engineering-platform.md#platform-011).
+
+## PLATFORM-012
+
+For [model coverage](ci.md#ci-001), a recorded configuration must be
+the one TLC actually used. In a trusted, stable checkout a test giving
+TLC fresh observations must not redirect lookup to a stale copy beside a
+generated module. A missing or ambiguous input cannot earn a link. Keep
+a genuine counterexample attributable to the current case even when the
+test expected success. The case, not the presence of a link, determines
+whether that outcome was expected.
+
+This applies [CI-002](ci.md#ci-002) to the native test boundary. The
+[replay convention and worker limit](../05-design/pytest.md#tlc-inputs)
+are engineering choices informed by the [Three workspace checks](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/src/private/app/lite-agensh/docs/verification.md#workspace-trace-replay).
+They do not change the [pytest partitions](#platform-010) or qualify
+a product without [its own evidence](../06-acceptance/engineering-platform.md#platform-012).

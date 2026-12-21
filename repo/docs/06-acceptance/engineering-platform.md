@@ -260,3 +260,20 @@ only exit codes. Break launch and retain the fast paths. Check the
 [status contrasts](../../../scopes/eng/docs/06-acceptance/completion.md#eng-015)
 with current reports from the full matrix. Confirm all earlier checks,
 manual obligations and independent review duties survive.
+
+## PLATFORM-012
+
+Refines [PLATFORM-012](../03-requirements/engineering-platform.md#platform-012) via [run_tlc](../../tests/tlc.py): the owner supplies the configuration, never the temporary input directory or a participant.
+Predicate: for a fixed checkout, request and native result, match the launch directory, names, module search path and configuration use. Other calls cannot change this relation. [CI-002](ci.md#ci-002) covers the attempt and [worker closure](../05-design/pytest.md#closure) separately.
+
+Exercise the [real checker](../../tests/test_tlc_inputs.py). A passing
+copy of a failing configuration beside an absolute model must not stand
+in for the original. Require the original violation with the local name;
+a bad configuration, ambiguous wrapper or resolution failure supplies no
+use. Confirm that repeated checks retain separate observations.
+
+Change only the final observation of a replay. Distinguish the named
+invariant witness from an exhausted search, a different violation and
+a deadlock. Check a temporal counterexample with four TLC workers.
+Keep [participant lookup and output traces](../../tests/test_ownership.py)
+and compare the full selection and configuration links on acceptance.
