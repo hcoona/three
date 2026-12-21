@@ -18,3 +18,10 @@ Run `mise exec -- uv run --locked pytest scopes/WebHdfs.Extensions.FileProviders
 to verify the package, the [model bounds](../docs/05-design/provider-semantics.md#finite-tla-model-suite)
 and nine specific counterexamples. These checks model protocol outcomes;
 they do not establish the behavior of a particular server.
+
+Only the two exhaustive polling searches use four TLC workers and
+the [final temporal check](../../../repo/docs/05-design/pytest.md#tlc-inputs).
+Keep the full graph and all six temporal branches for
+[quiescent notification](../verification/PollingChangeTokenLiveness.cfg).
+All nine fault cases remain single-worker runs. This changes neither
+pytest enrollment nor the model bounds.

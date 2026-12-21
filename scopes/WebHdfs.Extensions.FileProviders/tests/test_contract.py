@@ -84,9 +84,19 @@ def test_model_inventory() -> None:
 def test_provider_semantics(
     tmp_path: Path, model: str, config: str, expected: int | str
 ) -> None:
-    result = run_tlc(OWNER, tmp_path, model, config)
+    # Keep counterexample traces single-threaded. The two full polling
+    # searches need only the final graph, including all six liveness branches.
+    polling = config in {"PollingChangeToken", "PollingChangeTokenLiveness"}
+    result = run_tlc(
+        OWNER, tmp_path, model, config, workers=4 if polling else 1
+    )
     if isinstance(expected, int):
         expect_states(result, expected)
+        if config == "PollingChangeTokenLiveness":
+            assert (
+                "Checking 6 branches of temporal properties for the complete state space"
+                in result.stdout
+            ), result.stdout
     else:
         expect_invariant(
             result, expected, initial=model == "PathAndProjectionDecisions"
