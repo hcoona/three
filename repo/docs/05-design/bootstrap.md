@@ -54,9 +54,10 @@ Load the launcher's source before observing a reusable identity.
 The [task](../../../mise.toml) disables bytecode writes and directs the
 cache prefix at a regular file in the task directory, so no cached
 module can be read there. Disabling writes alone still permits reads.
-For direct delimiter calls the [entry module](../../scripts/__main__.py)
-also isolates imports before loading the recipe. Include the entry
-and recipe bytes in the key. This excludes records from the previous
+For direct CPython delimiter calls, [package initialization](../../scripts/__init__.py)
+sets a non-directory prefix before loading the [entry module](../../scripts/__main__.py)
+or build recipe. Refuse reuse and publication without that initialization.
+Include the package initializer, entry and recipe bytes in the key. This excludes records from the previous
 import policy without modifying a user's cache.
 
 In [bootstrap.py](../../scripts/bootstrap.py):

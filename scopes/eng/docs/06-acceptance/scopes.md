@@ -16,7 +16,10 @@ A blocked suite cannot supply an apparently complete view. Register a
 valid primary project under a competing root `repo` or `Repo`. Catalog
 verification alone must reject the conflict, not publish `repo/tests`
 twice. A lookup cannot supply the disputed owner. Check an unrelated
-owner separately.
+owner separately. Vary the host's case sensitivity: a published
+repository suite must resolve back to the same owner and guidance
+using the actual on-disk spelling. An independently addressable
+sibling is not part of that suite.
 
 In [PublishPartial](../../verification/PublishPartial.cfg) a failed check
 leaks scope data. [TrustDirectory](../../verification/TrustDirectory.cfg)

@@ -169,6 +169,13 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
                 var assets = rootPath == RepoPath.Root ? catalog.Repository.AssetRoot : rootPath;
                 suite = paths.DirectoryAt(assets.Suite);
             }
+            else if (file.Role == FileRole.Ordinary && directory.Ancestors().Any(p =>
+                p.Value.Equals(catalog.Repository.AssetRoot.Suite.Value, StringComparison.OrdinalIgnoreCase)))
+            {
+                // A case-insensitive match is only a reason to probe. The
+                // resolved suite must actually enclose this query.
+                suite = paths.DirectoryAt(catalog.Repository.AssetRoot.Suite);
+            }
         }
 
         var guidance = new List<string>();
@@ -227,10 +234,6 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
 
         var filesInGit = layout ? new HashSet<RepoPath>() : null;
         CollectNames(git.Output, candidates, problems, filesInGit);
-        if (filesInGit != null)
-        {
-            problems.AddRange(Topology.Check(catalog, filesInGit));
-        }
 
         // Repository tests can supply shared evidence, but the repository
         // is not a fallback registration for unowned files.
@@ -257,6 +260,12 @@ internal sealed class Checkout(string root, string caller, RunProcess run, IFile
             {
                 problems.Add(suite.Error);
             }
+        }
+
+        if (filesInGit != null)
+        {
+            problems.AddRange(Topology.Check(catalog, filesInGit,
+                suites.TryGetValue(RepoPath.Root, out var repositorySuite) ? repositorySuite : null));
         }
 
         var inspected = new Dictionary<RepoPath, Inspection>();

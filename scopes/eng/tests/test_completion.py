@@ -292,6 +292,34 @@ def test_aliased_publication(tmp_path: Path, git_worktree: Path, eng_assembly: P
     assert query(root, eng_assembly, request["base"], slot)["status"] == "ok"
 
 
+@pytest.mark.parametrize("to_directory", [True, False])
+def test_staged_file_directory_replacement(
+    git_worktree: Path, eng_assembly: Path, to_directory: bool
+):
+    root = git_worktree
+    base = impact_workspace(root)
+    path = root / OLD
+    child = path / "item.txt"
+    path.unlink()
+    path.mkdir()
+    child.write_text("item")
+    git(root, "add", "-A")
+    if not to_directory:
+        git(root, "commit", "-qm", "test: Start With a Directory")
+        base = git(root, "rev-parse", "HEAD")
+        child.unlink()
+        path.rmdir()
+        path.write_text("replacement")
+        git(root, "add", "-A")
+    summary = query(root, eng_assembly, base)["completion"]
+    assert summary["dirty"] and summary["state"] == "attention"
+    assert summary["changedPaths"] == 2
+    assert any(
+        row["owner"] == str(path.parent.relative_to(root))
+        for row in summary["affected"]
+    )
+
+
 def test_index_only_changes(git_worktree: Path, eng_assembly: Path):
     root = git_worktree
     base = impact_workspace(root)

@@ -302,6 +302,26 @@ def test_missing_scope(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
     )
 
 
+def test_replacement_child_changes_feedback(
+    tmp_path: Path, git_worktree: Path, eng_assembly: Path
+):
+    root = git_worktree
+    path = root / "prior"
+    path.write_text("original")
+    commit(root)
+    path.unlink()
+    path.mkdir()
+    child = path / "item.txt"
+    child.write_text("first")
+    git(root, "add", "-A")
+    args = (root, eng_assembly, tmp_path / "state", "copilot", "replace")
+    assert not control(*args, start=True)
+    assert not control(*args)
+    child.write_text("later")
+    assert control(*args) == 1
+    assert control(*args) == 0
+
+
 def test_mode_change(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
     root = git_worktree
     git(root, "config", "core.filemode", "true")

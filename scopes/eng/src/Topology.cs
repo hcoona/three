@@ -7,7 +7,7 @@ internal static class Topology
 
     // Root entries consumed by hosts and native tools. A new root exception
     // requires a discovery reason and a corresponding placement test.
-    private static bool RepositoryPath(RepoPath path, bool directory)
+    private static bool RepositoryPath(RepoPath path, bool directory, RepoPath? repositorySuite)
     {
         if (directory)
         {
@@ -29,7 +29,8 @@ internal static class Topology
         }
 
         var container = directory ? path : path.Parent;
-        return container.Ancestors().Any(p => p.Value is "repo/docs" or "repo/specs"
+        return repositorySuite?.Contains(container) == true
+            || container.Ancestors().Any(p => p.Value is "repo/docs" or "repo/specs"
             or "repo/verification" or "repo/tests" or "repo/scripts" or "repo/build"
             or ".github/workflows" or "LICENSES");
     }
@@ -37,7 +38,7 @@ internal static class Topology
     public static bool InChildSlot(RepoPath root, RepoPath path) =>
         path.Ancestors().Any(p => p.Parent == root && p.Name.Equals("scopes", StringComparison.OrdinalIgnoreCase));
 
-    public static RepoPath? LocalRoot(Registrations catalog, Location query, FileRole role)
+    public static RepoPath? LocalRoot(Registrations catalog, Location query, FileRole role, Location? suite = null)
     {
         if (catalog.Boundary(query.Container) is { } root)
         {
@@ -46,10 +47,12 @@ internal static class Topology
             return InChildSlot(root, query.Path) ? null : root;
         }
 
-        return role == FileRole.Ordinary && RepositoryPath(query.Path, query.Directory) ? RepoPath.Root : null;
+        return role == FileRole.Ordinary && RepositoryPath(query.Path, query.Directory,
+            suite is { Error: null } ? suite.Path : null) ? RepoPath.Root : null;
     }
 
-    public static IEnumerable<Diagnostic> Check(Registrations catalog, IEnumerable<RepoPath> files)
+    public static IEnumerable<Diagnostic> Check(Registrations catalog, IEnumerable<RepoPath> files,
+        RepoPath? repositorySuite)
     {
         foreach (var root in catalog.Roots.Select(g => g.Key))
         {
@@ -72,7 +75,7 @@ internal static class Topology
                     continue;
                 }
             }
-            else if (RepositoryPath(path, directory: false))
+            else if (RepositoryPath(path, directory: false, repositorySuite))
             {
                 continue;
             }

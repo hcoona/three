@@ -182,7 +182,7 @@ internal sealed class Ownership
             return new(local.Gaps, new(path.Value, role, local.Guidance));
         }
 
-        var boundary = Topology.LocalRoot(catalog, local.Query, local.File.Role);
+        var boundary = Topology.LocalRoot(catalog, local.Query, local.File.Role, local.Suite);
         var problems = catalog.PrimaryFiles.Select(p => declarations[p])
             .Where(f => f.HidesIdentity).Select(f => f.Error!).ToList();
         if (local.File.Role == FileRole.Project)

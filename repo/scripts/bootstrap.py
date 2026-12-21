@@ -327,6 +327,7 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
         [
             digest(Path(__file__)),
             digest(Path(__file__).with_name("__main__.py")),
+            digest(Path(__file__).with_name("__init__.py")),
             OPTIONS,
             props,
             paths,
@@ -450,6 +451,10 @@ def acquire(
 
 
 def launch(root: Path, args: list[str]) -> int:
+    if not sys.dont_write_bytecode or sys.pycache_prefix != str(
+        Path(__file__).with_name("__init__.py")
+    ):
+        raise ValueError("Expected isolated launcher imports. Use the mise eng task.")
     caller = Path(os.environ.get("MISE_ORIGINAL_CWD", os.getcwd()))
 
     def git_path(option: str) -> Path:

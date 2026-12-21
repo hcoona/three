@@ -12,6 +12,8 @@ commit with the same tree. Stage an edit and restore the working bytes
 without unstaging. Against HEAD, retain the path, current owner and
 linked requirement even with no net diff. Count a staged addition
 removed on disk without claiming to have verified its contents.
+Replace a file by a directory and vice versa. Keep the deletion and
+new path distinct and detect subsequent changes to the child.
 Keep manual IDs and a review gap visible
 beside a passing job. Report a failure and a gap together. Try a late
 delivery after reselecting the attempt, a different merge or review,

@@ -26,8 +26,16 @@ internal sealed partial class GitChanges
         var status = await Status();
         var paths = new Paths(root, new Disk());
         var parts = new List<string> { head, EvidenceJson.Digest(index), EvidenceJson.Digest(status) };
-        foreach (var name in StatusPaths(status))
+        foreach (var (name, deleted) in StatusEntries(status))
         {
+            // A replacement directory (or file at a former ancestor) is
+            // not the deleted file. Its Git-visible additions have their
+            // own status entries, including untracked same-path files.
+            if (deleted)
+            {
+                parts.Add("absent");
+                continue;
+            }
             var file = paths.Resolve(new(name));
             if (file.Missing)
             {

@@ -299,6 +299,11 @@ def test_nested_comments_cannot_supply_model_evidence(
             "missing enabled property Preserved",
         ),
         (
+            config,
+            "INVARIANTS Other CONSTRAINT Preserved\n",
+            "missing enabled property Preserved",
+        ),
+        (
             spec,
             prefix + operator.replace("Quote", "Qu(* not one token *)ote") + suffix,
             "missing TLA+ operator Quote",

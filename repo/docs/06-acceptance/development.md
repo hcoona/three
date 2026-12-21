@@ -14,6 +14,7 @@ Predicate: this is a relation between finite inventories at one revision; requir
    methods. Reject each independently. Include nested block comments in
    both the module and configuration. Keep unrelated live names; a block
    opener inside a string or line comment must not hide later code.
+   A constraint after an invariant on the same line is not an assertion.
 4. Leave a test file present but rename the mapped test. A passing sibling
    must not satisfy the route. The [report](../05-design/ci.md#case-evidence)
    must distinguish selected observations and manual work from missing ones.

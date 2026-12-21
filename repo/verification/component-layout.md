@@ -86,7 +86,7 @@ run each command separately.
 ```sh
 uv run --locked --all-packages python -m pytest Orders/tests
 uv run --locked --all-packages python -m pytest Orders/Rules/tests
-uv run --locked --all-packages python -m pytest repo/tests
+uv run --locked --all-packages python -m pytest tests
 ```
 
 With uv 0.13.15 and pytest 9.2.0 each command ran one case.

@@ -37,8 +37,8 @@ internal sealed class Workspace(bool ignoreCase = false) : IFiles
         }
     }
 
-    public Task<Result> Run(string? query, string caller = ".", bool includeScopes = false) =>
-        Eng.Program.RunAsync(query, Path.Join(Root, caller), RunChild, this, includeScopes);
+    public Task<Result> Run(string? query, string caller = ".", bool includeScopes = false, bool layout = false) =>
+        Eng.Program.RunAsync(query, Path.Join(Root, caller), RunChild, this, includeScopes || layout, layout);
 
     public Task<Result> Trace(ReadDocuments reader, string? query = null) =>
         Eng.Program.RunAsync(query, Root, RunChild, this, documents: reader);

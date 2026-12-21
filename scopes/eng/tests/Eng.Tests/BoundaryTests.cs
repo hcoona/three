@@ -170,6 +170,42 @@ public class BoundaryTests
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
+    public async Task RepositorySuiteRoundTripsWithDiskSpelling(bool ignoreCase)
+    {
+        var ws = new Workspace(ignoreCase);
+        ws.MakeDirectory("repo/Tests");
+        if (!ignoreCase) ws.MakeDirectory("repo/tests");
+        var expected = ignoreCase ? "repo/Tests" : "repo/tests";
+        var empty = await ws.Run(null, layout: true);
+        Assert.AreEqual(expected, empty.Scopes!.Single().Tests);
+        var query = await ws.Run(expected);
+        Assert.AreEqual("ok", query.Status);
+        Assert.AreEqual(".", query.Context!.Owner?.Root);
+        Assert.AreEqual(expected, query.Context.Tests);
+
+        ws.Add("repo/Tests/README.md", "");
+        var view = await ws.Run(null, includeScopes: true);
+        Assert.AreEqual(expected, view.Scopes!.Single().Tests);
+        var file = await ws.Run("repo/Tests/README.md");
+        var placed = await ws.Run(null, layout: true);
+        if (ignoreCase)
+        {
+            Assert.AreEqual("ok", placed.Status);
+            Assert.AreEqual(expected, placed.Scopes!.Single().Tests);
+            Assert.AreEqual(".", file.Context!.Owner?.Root);
+            Assert.AreEqual(expected, file.Context.Tests);
+            Assert.Contains("repo/Tests/README.md", file.Context.Guidance);
+        }
+        else
+        {
+            Assert.AreEqual("no-owner", file.Diagnostics.Single().Code);
+            Assert.AreEqual("invalid-layout", placed.Diagnostics.Single().Code);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
     public async Task TestPlacementUsesTheResolvedSuite(bool ignoreCase)
     {
         var ws = new Workspace(ignoreCase);

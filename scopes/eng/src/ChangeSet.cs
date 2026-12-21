@@ -81,7 +81,7 @@ internal sealed partial class GitChanges(string root, RunProcess run)
     private Task<byte[]> Status() => Git("status", "--porcelain=v1", "-z", "--no-renames",
         "--untracked-files=all", "--ignore-submodules=none");
 
-    private static IEnumerable<string> StatusPaths(byte[] status)
+    private static IEnumerable<(string Path, bool Deleted)> StatusEntries(byte[] status)
     {
         foreach (var item in Tokens(status))
         {
@@ -90,7 +90,7 @@ internal sealed partial class GitChanges(string root, RunProcess run)
             {
                 throw new InvalidDataException("Unsupported working change.");
             }
-            yield return Name(item[3..]);
+            yield return (Name(item[3..]), item[0] == 'D' || item[1] == 'D');
         }
     }
 
@@ -185,7 +185,8 @@ internal sealed partial class GitChanges(string root, RunProcess run)
         var subject = new PlanSubject(basis, checkout, pinned ? "commit" : "worktree", request.Head, request.Attempt);
         // The comparison is a net diff. A staged edit can be undone on
         // disk and still require review, even with no base-to-file delta.
-        string[] pending = pinned ? [] : StatusPaths(await Status()).Except(changes.Select(c => c.Path))
+        string[] pending = pinned ? [] : StatusEntries(await Status()).Select(e => e.Path)
+            .Except(changes.Select(c => c.Path))
             .Order(StringComparer.Ordinal).ToArray();
         return new(subject, [.. changes.OrderBy(c => c.Path, StringComparer.Ordinal)], old, tracked, pending);
     }

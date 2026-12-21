@@ -308,6 +308,50 @@ def test_launcher_ignores_timestamp_bytecode(
     assert list(cache.rglob("receipt.json")) == [receipt]
 
 
+def test_stale_entry_cannot_publish_a_stale_recipe(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    caller = checkout(root)
+    env = instrument(tmp_path)
+    env.pop("VIRTUAL_ENV", None)
+    env.pop("PYTHONPYCACHEPREFIX", None)
+    monkeypatch.setattr(sys, "pycache_prefix", None)
+    entry = root / "repo/scripts/__main__.py"
+    recipe = entry.with_name("bootstrap.py")
+    # Prime an older entry that relied on the ordinary import cache.
+    current = entry.read_bytes()
+    previous = (
+        b"from pathlib import Path\nimport sys\nfrom . import bootstrap\n"
+        b"sys.exit(bootstrap.launch(Path(__file__).resolve().parents[2], sys.argv[2:]))\n"
+    )
+    entry.write_bytes(previous.ljust(len(current)))
+    for path in (entry, recipe):
+        py_compile.compile(
+            str(path),
+            doraise=True,
+            invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+        )
+    for path, body in (
+        (entry, current),
+        (recipe, recipe.read_bytes().replace(b"-target:Build", b"-target:BadXX")),
+    ):
+        stamp = path.stat()
+        assert stamp.st_size == len(body)
+        path.write_bytes(body)
+        os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    bare = [sys.executable, "-m", "repo.scripts", "--"]
+    # No cleanup between calls: neither may publish or borrow a success.
+    for command, cwd in ((bare, root), (TASK, caller)):
+        result = subprocess.run(
+            [*command, "--help"], cwd=cwd, env=env, capture_output=True
+        )
+        assert result.returncode and not result.stdout and b"BadXX" in result.stderr, (
+            result
+        )
+        assert not list((tmp_path / "cache/eng").rglob("receipt.json"))
+
+
 def test_runner_delimiter_only(git_worktree: Path) -> None:
     copy_working_files(ROOT, git_worktree, "repo/scripts")
     runner = [sys.executable, "-m", "repo.scripts"]

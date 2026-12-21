@@ -284,14 +284,11 @@ def tla_code(path: Path) -> str:
 def enabled(config: Path, prop: str) -> bool:
     # Only count enabled invariants/properties, never a comment or a constant.
     active = False
-    for row in tla_code(config).splitlines():
-        words = row.split()
-        if not words:
-            continue
-        if words[0] in {"INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES"}:
+    # TLC directives, not newlines, delimit sections.
+    for word in tla_code(config).split():
+        if word in {"INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES"}:
             active = True
-            words = words[1:]
-        elif words[0] in {
+        elif word in {
             "SPECIFICATION",
             "INIT",
             "NEXT",
@@ -304,11 +301,13 @@ def enabled(config: Path, prop: str) -> bool:
             "CHECK_DEADLOCK",
             "ACTION_CONSTRAINT",
             "ACTION_CONSTRAINTS",
+            "TYPE",
+            "TYPE_CONSTRAINT",
             "ALIAS",
             "POSTCONDITION",
         }:
             active = False
-        if active and prop in words:
+        elif active and prop == word:
             return True
     return False
 
