@@ -144,6 +144,67 @@ def test_environment():
     patch.setattr(subprocess, "Popen", include_pytest)
 
 
+def test_unavailable_manifest_keeps_other_projects(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    root = git_worktree
+    workspace(root)
+    (root / "fault").write_text("failure")
+    add_locked_project(root, monkeypatch)
+    broken = root / "bad/tests"
+    broken.mkdir(parents=True)
+    (broken / "pyproject.toml").write_text("[project\n")
+    (broken / "test_unresolved.py").write_text(
+        "raise AssertionError('unexpected collection')\n"
+    )
+
+    result = run_ci(root, tmp_path, eng_assembly, monkeypatch)
+    assert "repository " + REGULAR + " call" in result["failures"]
+    assert result["exits"]["models"] == result["exits"]["independent"] == 0
+    assert result["pytestExecutions"][LOCKED]["admitted"]
+    assert result["exits"]["python " + LOCKED] == 0
+    assert result["expansion"]["python"]["bad/tests"] == [
+        "bad/tests/test_unresolved.py"
+    ]
+    assert "pytest selection bad/tests/pyproject.toml" in result["gaps"]
+    assert "bad/tests" not in result["pytestExecutions"]
+    assert "pytest selection bad/tests" not in result["exits"]
+
+
+def test_prerequisite_does_not_supply_a_leaf_exit(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    real = ci.git
+    job = ci.Verdict()
+    label = "message " + "1" * 40
+
+    def missing(root, *args):
+        if args[0] in {"cat-file", "ls-files"}:
+            raise subprocess.CalledProcessError(7, ["git", *args])
+        return real(root, *args)
+
+    monkeypatch.setattr(ci, "git", missing)
+    ci.messages(git_worktree, tmp_path / "message", ["1" * 40], job)
+    with job.checking("plan"):
+        ci.verify_plan(git_worktree, tmp_path, "unreached", job, {}, {})
+    assert job.gaps == {label, "plan"}
+    assert not job.exits and not job.ledger.codes
+    assert job.failures == {
+        label + " prerequisite exited 7",
+        "plan prerequisite exited 7",
+    }
+
+
+def test_failed_build_has_its_own_exit(git_worktree: Path, tmp_path: Path):
+    job = ci.Verdict()
+    assert ci.prepare_eng(git_worktree, tmp_path, job) is None
+    assert job.exits["eng build"] != 0
+    assert job.failures == job.gaps == {"eng build"}
+
+
 def exercise(root: Path, work: Path, entry: Path, patch: pytest.MonkeyPatch):
     """Use real shared children and diagnostic paths; control adjacent producers."""
     profile = root.name

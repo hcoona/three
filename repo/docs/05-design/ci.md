@@ -111,7 +111,11 @@ require a separate lock and run collection and execution with the same
 temporary uv environment. Keep the shared test runner and scripts on
 the repository Python version. Match module paths to the nearest test
 project, and use the shared environment for the remaining modules.
-A failed collection doesn't cancel other environments.
+A failed collection doesn't cancel other environments. Keep modules
+under an unreadable or malformed test manifest in a separate unresolved
+partition. Name the manifest in the gap, skip its dispatch and continue
+known environments. An unsuccessful prerequisite such as reading the
+commit object is a failure, not an exit for an unstarted message hook.
 
 The [execution adapter](pytest.md) supervises these phases. Check
 `pytestExecutions` for the sealed assignments, command and native

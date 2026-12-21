@@ -73,7 +73,10 @@ its native tests in an independently locked project at
 `<owner>/tests/pyproject.toml`. Declare `[project]`, its interpreter and
 test dependencies, and `[tool.pytest]` with the test paths. Register this
 manifest under the owner. Commit an adjacent `uv.lock`. Keep it out of
-the shared uv workspace and out of the root pytest selection. The project
+the shared uv workspace and out of the root pytest selection. Use Python
+3.11 or later for `tomllib` and lock a compatible pytest 9 with its
+pluggy dependency: the plugin observes `pytest.SubtestReport` and whole
+hook calls. Recheck those interfaces on upgrades. The project
 is for native tests, not a second environment for repository automation.
 
 Run `mise exec -- uv run --locked -m repo.scripts test-python` at the repository

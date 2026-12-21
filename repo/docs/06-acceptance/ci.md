@@ -21,6 +21,7 @@ TLA+: [Required](../../specs/CIEvidence.tla) → [FullScope](../../verification/
 | Change a declared entry point while leaving source-level unit tests green | The owner's consumer check fails on the actual built or installed product. Repeat with the entry restored. |
 | Remove the acceptance index or break a contract's criterion link in a nested member | The shared file check reports the owner and the missing mapping. A parent index cannot replace it. |
 | A has a malformed subject, B has a valid one and the files pass | Identify A's failed message check. Repeat with a valid prefix and an incorrect APA title. |
+| Fail the commit read before the message hook or the Git inventory before planning | Retain the prerequisite failure and check gap. Do not record an exit for a process that never started. |
 | Check only B and the temporary merge message | A still lacks a result. The merge message cannot take its place. |
 | Reorder or repeat the same reports | Preserve the verdict and the identity of each missing check. Count only distinct items actually reported, not missing ones. |
 | Establish that no commits need message checks, then make the history unavailable | Only the known empty set can satisfy message coverage without reports. The file and test checks still apply in both cases. |
@@ -80,6 +81,7 @@ TLA+: [Summary](../../specs/CIProtocol.tla) → [ExactResult](../../verification
 | [One subtest passes and another fails](../../tests/test_ci.py), then repeat with a skipped sibling or a missing parent | The complete mixed run fails without a gap. Each incomplete variation preserves the failure and adds a gap. Passing children cannot supply the parent phase. |
 | A required test is skipped, cancelled or inconclusive | Report its gap in each case. A successful surrounding process cannot fill it. |
 | Give an owner a locked pytest project under `tests/` and remove the lock | Mark the isolated selection incomplete. A [duplicate collection by the root](../../tests/test_ci.py) cannot supply the missing scoped results. |
+| Break an isolated manifest beside a failed shared test and another locked project | Identify the unresolved manifest, retain the shared failure and finish the other project. |
 | Add a member test and a group test without updating pytest configuration | [Identify both missing modules](../../tests/test_ci.py) even if all configured roots pass. Include both suites and check that both gaps close. |
 | Misspell one configured test root while another supplies passing repository and model tests | Report the missing root. Neither suite can compensate. |
 | Filter out every test during discovery | Record the failed selection and preserve the known omitted IDs. |

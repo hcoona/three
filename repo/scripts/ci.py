@@ -77,7 +77,9 @@ class Verdict:
             print(f"{name}: {error}", flush=True)
             self.gaps.add(name)
             if isinstance(error, subprocess.CalledProcessError):
-                self.exit(name, error.returncode)
+                # A prerequisite failed. Only the actual launch site can
+                # attribute an exit to the requested check.
+                self.failures.add(f"{name} prerequisite exited {error.returncode}")
 
     def exit(self, name: str, code: int) -> None:
         self.ledger.process(name, code)
@@ -484,7 +486,9 @@ def report_object(data: bytes, source: str) -> dict:
     return value
 
 
-def pytest_plan(root: Path) -> dict[Path, set[Path]]:
+def pytest_plan(
+    root: Path, *, unresolved: set[Path] | None = None
+) -> dict[Path, set[Path]]:
     """Assign conventional test modules before any environment is collected."""
     plan: dict[Path, set[Path]] = {root: set()}
     if not (root / ".git").exists():
@@ -507,8 +511,17 @@ def pytest_plan(root: Path) -> dict[Path, set[Path]]:
         if path.name != "pyproject.toml":
             modules.add(path)
         elif path.is_file():
-            with path.open("rb") as stream:
-                data = tomllib.load(stream)
+            try:
+                with path.open("rb") as stream:
+                    data = tomllib.load(stream)
+            except OSError, ValueError, RecursionError:
+                if unresolved is None:
+                    raise
+                # Keep its modules visible, but never lend them to the
+                # enclosing project or launch an unknown environment.
+                unresolved.add(path.parent)
+                plan[path.parent] = set()
+                continue
             if (
                 "project" in data
                 and isinstance(data.get("tool"), dict)
@@ -575,7 +588,13 @@ def build_eng(root: Path, work: Path, verdict: Verdict | None = None) -> Path:
         if verdict is not None:
             verdict.exit("eng build", code)
 
-    entry, _ = bootstrap.build(root, work, worker_environment(), on_success=completed)
+    try:
+        entry, _ = bootstrap.build(
+            root, work, worker_environment(), on_success=completed
+        )
+    except subprocess.CalledProcessError as error:
+        completed(error.returncode)
+        raise ValueError(f"eng build exited {error.returncode}.") from error
     return entry
 
 
@@ -758,7 +777,8 @@ def pytest_suites(
     during_wait: Callable[[], None] | None = None,
 ) -> None:
     configs = sources(root, ":(glob)**/verification/*.cfg")
-    plan = pytest_plan(root)
+    unresolved: set[Path] = set()
+    plan = pytest_plan(root, unresolved=unresolved)
     verdict.expansion.python = {
         "" if project == root else project.relative_to(root).as_posix(): sorted(
             p.relative_to(root).as_posix() for p in modules
@@ -770,6 +790,9 @@ def pytest_suites(
     for index, (project, modules) in enumerate(plan.items()):
         label = "" if project == root else project.relative_to(root).as_posix()
         selection = f"pytest selection {label}".rstrip()
+        if project in unresolved:
+            verdict.gaps.add(f"{selection}/pyproject.toml")
+            continue
         with verdict.checking(selection):
             directory = work / f"python-{index}"
             directory.mkdir()
