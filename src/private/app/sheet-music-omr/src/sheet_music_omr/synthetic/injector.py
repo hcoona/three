@@ -1276,6 +1276,77 @@ def _contrast_sites(
             yield placed
 
 
+def _contrast_planner(base: Analysis, seed: str) -> _Planner:
+    return _Planner(
+        base,
+        seed=seed,
+        fingers=_FingeringPolicy(
+            distinct=False,
+            single_voice=True,
+            outer_voice=False,
+            prefer_staff_order=False,
+            separate_staves=True,
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class MetronomeContrast:
+    """One whole edition and the mark added at the requested opening."""
+
+    measure: int
+    mark: Metronome | None
+    variant: InjectionResult
+
+
+def inject_metronome_contrasts(
+    score: AssembledScore, *, seed: str, measure: int, per_minute: int
+) -> tuple[MetronomeContrast, ...]:
+    """Hold the printed number fixed while varying the beat unit.
+
+    Return the control without a new mark, then half, quarter and eighth
+    beats at the same upper-staff opening. The sounding tempi differ.
+    Keep native directions in every edition. Return no controls for a
+    measure with a tempo, an unsuitable opening or no sampled N4 shortfall.
+    This isolated draw is not the bulk sampler's sequence of random draws.
+    Verify actual printed placement, ink and breaks separately.
+    """
+    base = _checked_input(score)
+    if type(measure) is not int or not 1 <= measure <= len(score.blocks):
+        msg = "Expected a one-based source measure"
+        raise ValueError(msg)
+    if type(per_minute) is not int or per_minute < 1:
+        msg = "Expected a positive integer per_minute"
+        raise ValueError(msg)
+
+    planner = _contrast_planner(base, seed)
+    target = round(_rate(planner.rng, "N4") * len(score.blocks))
+    if target <= planner.native["N4"] or any(
+        p.frame.measure == measure and isinstance(p.event, Tempo)
+        for p in planner.events
+    ):
+        return ()
+    site = next(_contrast_sites(base, measure, _TREBLE), None)
+    if site is None:
+        return ()
+
+    original = _finish_injection(score, planner)
+    results = [MetronomeContrast(measure, None, original)]
+    for unit in (
+        MetronomeUnit.HALF,
+        MetronomeUnit.QUARTER,
+        MetronomeUnit.EIGHTH,
+    ):
+        mark = Metronome(unit, per_minute)
+        planner.edits = _Edits()
+        planner.edits.directions[site.ident].append(Tempo("", mark))
+        planner.edits.record("N4", site)
+        results.append(
+            MetronomeContrast(measure, mark, _finish_injection(score, planner))
+        )
+    return tuple(results)
+
+
 def inject_mark_contrasts(
     score: AssembledScore, *, seed: str, first_measure: int
 ) -> tuple[MarkContrast, ...]:
@@ -1300,17 +1371,7 @@ def inject_mark_contrasts(
     ):
         msg = "Expected three consecutive source measures"
         raise ValueError(msg)
-    planner = _Planner(
-        base,
-        seed=seed,
-        fingers=_FingeringPolicy(
-            distinct=False,
-            single_voice=True,
-            outer_voice=False,
-            prefer_staff_order=False,
-            separate_staves=True,
-        ),
-    )
+    planner = _contrast_planner(base, seed)
     for category in ("N6", "N3"):
         demand = round(_rate(planner.rng, category) * len(score.blocks))
         if demand <= planner.native[category]:
