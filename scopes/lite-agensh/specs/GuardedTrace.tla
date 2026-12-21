@@ -58,7 +58,23 @@ Guarded(r) ==
     /\ n = 4 => Transient(r, r.recovery[1], r.recovery[2])
     /\ Published(r, r.recovery[n-1], r.recovery[n])
 
+\* The pause occurs between durable precommit and forwarding Git commit.
+\* Inspect both sides of that stop, the Git acknowledgment and settlement.
+SettlingCut(r) ==
+    LET s == r.pause IN
+    /\ r.event = "precommit" /\ Len(s) = 4
+    /\ s[1].phase = "Open" /\ s[1].active /\ ~s[1].fenced
+    /\ \A i \in 2..4 :
+          /\ s[i].phase = "Settling" /\ s[i].reason = "Paused"
+          /\ s[i].fenced /\ ~s[i].active
+    /\ \A i \in 1..4 :
+          /\ s[i].target = (IF i < 3 THEN r.target ELSE r.head)
+          /\ s[i].status = (IF i < 4 THEN "committing" ELSE "integrated")
+          /\ s[i].requested = (i < 4)
+
 GuardedNext ==
     /\ TraceNext
-    /\ LET r == Records[cursor + 1] IN r.event = "recover" => Guarded(r)
+    /\ LET r == Records[cursor + 1] IN
+       /\ r.event = "recover" => Guarded(r)
+       /\ r.pause # <<>> => SettlingCut(r)
 =============================================================================

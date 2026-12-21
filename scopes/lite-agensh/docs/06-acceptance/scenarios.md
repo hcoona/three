@@ -55,10 +55,12 @@ fencing and native process containment.
       and `verify`), `channel:<peer>` MCP helper `(pid, start_ticks)`
       self-registration and bottom-up settlement, timeout cancellation, and
       root write-ahead `Ambiguous` blocking (`#1756`, `#1862`).
-4. **Live Windows native observation (Delivery Wave gated):**
-    - Live multi-peer Copilot CLI/SDK runs require an accepted
-      [Delivery Wave](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/docs/delivery-wave.md) grant and operational
-      protocol.
+4. **Live Windows native observation (separate authorization):**
+    - The upstream [Delivery Wave restriction](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/docs/delivery-wave.md)
+      remains a constraint, not a grant. Do not start a live multi-peer
+      Copilot CLI/SDK run without a refreshed protocol and explicit new
+      authorization. [The audit](https://github.com/hcoona/three/issues/1552)
+      is suspended.
 
 ## Required scenario matrix
 

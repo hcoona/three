@@ -29,13 +29,17 @@ upstream's container topology or per-service glue tables:
 
 ## Relied-on external interface findings and rechecks
 
-The following public package and documentation findings establish external API
-surfaces; runtime behavior still requires [validation](../06-acceptance/scenarios.md) evidence:
+The [current lock](../../src/packages.lock.json) selects
+`Microsoft.Data.Sqlite` 11.0.1, `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5,
+`GitHub.Copilot.SDK` 1.0.34 and `ModelContextProtocol` 2.4.1.
+The earlier package findings below describe the versions inspected at
+the time. They are not archive checks of newer patch releases or
+[runtime evidence](../06-acceptance/scenarios.md).
 
 - **SQLite (`Microsoft.Data.Sqlite`):** [Transactions][sqlite-transactions],
   [busy timeouts][sqlite-errors], and [synchronous ADO.NET execution][sqlite-async]
   provide single-writer ACID serialization and WAL reader concurrency without
-  parallel writers. The [locked provider](../../src/packages.lock.json) selects
+  parallel writers. The earlier baseline used
   `Microsoft.Data.Sqlite` 11.0.0 with `SQLitePCLRaw.bundle_e_sqlite3` 3.0.5;
   Microsoft's [bundle description][sqlite-bundle] includes FTS5. SQLite
   documents the [external-content index and query grammar][sqlite-fts5];
@@ -74,7 +78,7 @@ surfaces; runtime behavior still requires [validation](../06-acceptance/scenario
   on 2026-11-15, retaining `--no-auto-update`). Per owner policy in
   [implementation contracts](../04-contracts/runtime.md#application-and-dependencies),
   CLI versions are recorded as provenance rather than gated by allowlists.
-- **MCP C# SDK (`ModelContextProtocol` 2.4.0):** [Release `v2.4.0`][mcp240-release]
+- **Earlier MCP C# SDK (`ModelContextProtocol` 2.4.0):** [Release `v2.4.0`][mcp240-release]
   (`4cbf42ef107763f0bc75c358af8cb2dfe47a769a`, [main][mcp240-package] SHA-256
   `163fe0d45ae6a0ee906f65afac21e5c01088ace5c5bec5b603dcb25e26df7cad`,
   [Core][mcp240-core-package] SHA-256
@@ -82,11 +86,12 @@ surfaces; runtime behavior still requires [validation](../06-acceptance/scenario
   low-level [`ListToolsHandler`/`CallToolHandler`][mcp240-handlers] and
   [`StdioServerTransport`][mcp240-stdio].
 
-**Recheck trigger (`GOV-007`):** Before relying on a newly upgraded SDK/MCP
-package or changed CLI behavior, the implementer rechecks the affected official
-contract and `research-evidence-review` verifies the update in the governing PR
-(with the next PR or Wave entry touching LiteAgensh native/MCP/SQLite boundaries
-as the fallback review).
+**When changing an interface:** Before relying on a new SDK, MCP or
+SQLite package or a changed CLI behavior, recheck the relevant official
+contract. Supply versioned sources and consumer observations for
+[independent review](../../../../repo/docs/01-governance/repository-checks.md#reviewing-changes-to-checks).
+The former `GOV-007` process belongs to the historical source, not
+this checkout. A controlled run does not authorize a live audit.
 
 [upstream]: https://github.com/microsoft/Agensh/tree/2dae4e14a653da48549fd9aa093f834841475d6c
 [cli107]: https://github.com/github/copilot-cli/releases/tag/v1.0.107

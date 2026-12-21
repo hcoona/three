@@ -117,6 +117,17 @@
   "RunAdmissionTests.InitializationSnapshotsInputsAndLeavesUserCheckoutUntouched": [
     "1bbdff63-0fce-8ca4-a96d-798dc59eb283"
   ],
+  "CheckTreeTests.DeadlineStopsTheTreeAndTheAttempt": [
+    "1378922a-20fb-81d5-9fd8-50f391671ee1"
+  ],
+  "CheckTreeTests.ParentExitAloneCannotAdmitTheNextCommand": [
+    "1f691650-caae-849b-8585-2ec277008c93"
+  ],
+  "ProtectedDiffTests.ReviewFollowsTheNetChangeAtBothEndpoints": [
+    "1dafb967-d3d5-8bfb-9dab-107477ed1a6d",
+    "1f72fa0c-d40b-8b2f-964f-108e245245b8",
+    "1a27958b-f54a-8761-8e15-28fc34f23199"
+  ],
   "VerificationProcessTests.FinalizeRunsRealCheckAgainstLabeledHeadAndSettlesVerifyScope": [
     "1136b896-f5b3-81d8-87e6-5672b70df91f"
   ]

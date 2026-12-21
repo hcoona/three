@@ -92,6 +92,10 @@ on failure, separately from CI JSON. Expect synthetic traces, bounded
 TLC diagnostics and explicit case results. Missing or stale output cannot
 supply a result. A partial archive is diagnostic only.
 
+Under `extensions/`, the [settling case](../05-design/settlement.md#additional-boundaries)
+runs the controller's stop transaction after durable precommit. Reject
+a late stop or a missing cohort fence. The observer uses a second
+test process to take that step; this is not a live controller session.
 The two death points also run under `extensions/` with a busy Git
 prepare, an unreadable ancestry query and a successful retry. Repeating
 finalization must return the same failed verdict, attempt and target.
@@ -267,7 +271,7 @@ nano-AIU deltas within its representation and preserves indeterminate spend.
 The TLAPS safety theorems quantify over their stated parameters. The temporal
 progress results run under the finite TLC configurations. The SQLite adapter,
 Git, OS kernel, native SDK, compiler, PAL translation and proof backends lie
-in the trusted boundary for their respective results. The five original cases and two retry traces sample
+in the trusted boundary for their respective results. The five original cases, two retries and settling trace sample
 one fast-forward proposal, two controlled peers and a killed evaluator on
 Linux. Divergent merges, arbitrary interleavings, power loss, Windows process
 death and cross-component liveness need their own evidence. Live native

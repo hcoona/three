@@ -73,13 +73,20 @@ TLA+: [RecoverAndReconcileStores](../../specs/WorkspaceCas.tla) → [RequestReso
 The [failure histories](../05-design/settlement.md) include busy and failed
 reads, both crash cuts and a competing tip. Check divergent ancestry
 in [native scenarios](../../tests/LiteAgensh.Tests/ProposalRecoveryTests.cs);
-the replay only witnesses the stated fast-forward histories. A request
+the replay only witnesses the stated fast-forward histories. At durable
+precommit pause the epoch, then observe the target and proposal settle
+with the cohort still fenced. A request
 can resolve by reopening, not necessarily by a successful integration.
 
 ## LA-REQ-012
 
 Refines [LA-REQ-012](../03-requirements/organization.md#la-req-012) via [EvaluateAdmittedAsync](../../src/Workspace/WorkspaceIntegrator.cs): check the [actual merge](../../src/Workspace/GitWorkspace.cs), not the reviewer patch. Exercise approval changes, staged checks, interference and [divergence](../../tests/LiteAgensh.Tests/GitDivergenceTests.cs).
 TLA+: [CompleteVerificationAndPreCommit](../../specs/WorkspaceCas.tla) → [MonotonicVerifiedCasStep](../../verification/WorkspaceCas.cfg)
+
+With global review off, [rename either endpoint across the protected
+boundary](../../tests/LiteAgensh.Tests/ProtectedDiffTests.cs). Both need peer
+approval. Reverting the protected edit while keeping a public change
+must not require a review of a nonexistent protected diff.
 
 ## LA-REQ-013
 
@@ -95,6 +102,12 @@ TLA+: [CompletePeerTurn](../../specs/EpochLifecycle.tla) → [FencedEpochAndMete
 
 Refines [LA-REQ-015](../03-requirements/organization.md#la-req-015) via [FinalizeAsync](../../src/Workspace/WorkspaceIntegrator.cs): a stored verdict returns the same attempt. Interrupted checks do not publish; cleanup uses a durable [ownership intent](../../src/Storage/RunContext.cs).
 TLA+: [CompleteVerifyFinal](../../specs/EpochLifecycle.tla) → [AtomicLifecycleSpecRefinement](../../verification/EpochLifecycle.cfg)
+
+Use [real check processes](../../tests/LiteAgensh.Tests/CheckTreeTests.cs)
+to distinguish a stopped parent from a settled subtree. Exercise the
+[runner](../../src/Platform/VerificationRunner.cs) through `finalize`.
+Require a released child lease before the next command; a timed-out
+command instead forbids the next command and yields a failed verdict.
 
 ## LA-REQ-016
 

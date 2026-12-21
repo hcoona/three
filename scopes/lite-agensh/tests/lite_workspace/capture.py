@@ -48,6 +48,7 @@ class Run:
         self.env["GIT_DEFAULT_REF_FORMAT"] = "files"
         self.rows: list[dict] = []
         self.recovery: list[dict] = []
+        self.pause: list[dict] = []
         proxy = root / "bin"
         launcher = install_proxy(proxy)
         (root / "goal.md").write_text("Exercise proposal integration.\n")
@@ -288,7 +289,35 @@ class Run:
             message = f"Evaluator exited {process.returncode}\n{log.read_text()}"
             raise _CaptureError(message)
         else:
-            self._observe("settle" if case == "normal" else "rejected")
+            self._observe("settle" if case in {"normal", "settling"} else "rejected")
+            if case == "settling":
+                self._pause_cut()
+                precommit = next(r for r in self.rows if r["event"] == "precommit")
+                precommit["pause"] = self.pause
+
+    def _pause_cut(self) -> None:
+        with closing(
+            sqlite3.connect((self.state / "run.sqlite").as_uri() + "?mode=ro", uri=True)
+        ) as db:
+            db.execute("BEGIN")
+            phase, reason = db.execute(
+                "SELECT phase, stop_reason FROM epochs ORDER BY epoch DESC LIMIT 1"
+            ).fetchone()
+            status, requested = db.execute(
+                "SELECT status, requested FROM proposals WHERE id=1"
+            ).fetchone()
+            peers = db.execute("SELECT chan_token, turn_snap FROM peers").fetchall()
+        self.pause.append(
+            dict(
+                phase=phase,
+                reason=reason,
+                status=status,
+                requested=bool(requested),
+                active=peers == [(1, 0), (1, 0)],
+                fenced=peers == [(-1, -1), (-1, -1)],
+                target=self._git(self.repo, "rev-parse", self.target),
+            )
+        )
 
     def _serve_checkpoints(
         self, case: str, server: socket.socket, process: subprocess.Popen
@@ -308,6 +337,12 @@ class Run:
                 self._observe(**checkpoint)
                 if event == "checking":
                     self._act_during_check(case)
+                if case == "settling" and event == "precommit":
+                    self._pause_cut()
+                    self._driver_call("stop")
+                    self._pause_cut()
+                if case == "settling" and event == "cas":
+                    self._pause_cut()
                 if (case.removesuffix("_retry"), event) in {
                     ("before_cas", "precommit"),
                     ("after_cas", "cas"),
@@ -479,6 +514,7 @@ class Run:
         points = [row["event"] for row in self.rows]
         expected = {
             "normal": ["checking", "prepared", "precommit", "cas", "settle"],
+            "settling": ["checking", "prepared", "precommit", "cas", "settle"],
             "before_cas": [
                 "checking",
                 "prepared",

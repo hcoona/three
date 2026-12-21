@@ -47,6 +47,13 @@ def _change(name: str, rows: list[dict]) -> None:
     if name == "missing_guard":
         next(row for row in rows if row["event"] == "recover")["recoveryVerifies"] = 0
         return
+    if name in {"late_stop", "unfenced_stop"}:
+        stopped = next(row for row in rows if row["event"] == "precommit")["pause"][1]
+        if name == "late_stop":
+            stopped["phase"] = "Open"
+        else:
+            stopped["fenced"] = False
+        return
     if name in EXTRA:
         calls = next(row for row in rows if row["event"] == "recover")["recovery"]
         guard = calls[-2]["log"]
@@ -221,6 +228,10 @@ def test_workspace_trace(suite: Suite, case: str, tmp_path: Path) -> None:
     if case in RETRIES:
         rows = [json.loads(line) for line in raw.splitlines()]
         assert [r["code"] for r in rows[-2]["recovery"]] == ["git", "git", "ok", "ok"]
+    if case == "settling":
+        rows = [json.loads(line) for line in raw.splitlines()]
+        (step,) = [row for row in rows if "pause" in row]
+        assert step["event"] == "precommit" and len(step["pause"]) == 4
     outcome = replay(raw, log, tmp_path)
     suite.remember(log, log.read_bytes())
     assert outcome == expected(case), f"{case}: {outcome}, expected {expected(case)}"

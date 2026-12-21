@@ -17,6 +17,11 @@ switch (args[0])
             JsonNode.Parse(args[3])!.AsObject()
         );
         break;
+    case "stop":
+        // The checker pauses the in-flight Git command while the controller
+        // enters settlement. Use the actual epoch transaction and cohort fence.
+        run.Store.Write(db => EpochState.Stop(db, "Paused"));
+        break;
     case "evaluate":
         using (run.AcquireController())
         {

@@ -45,6 +45,8 @@ EXTRA = {
     "lost_lock_before": "before_cas_retry",
     "lost_lock_after": "after_cas_retry",
     "wrong_blocked_lock": "after_cas_retry",
+    "late_stop": "settling",
+    "unfenced_stop": "settling",
 }
 INCOMPLETE = {
     "truncated": "Missing or unexpected end",
@@ -53,7 +55,7 @@ INCOMPLETE = {
     "final_guard_only": "Missing prepared recovery guard",
 }
 ORIGINAL = (*OBSERVED, *CONTROLS)
-EXTENDED = (*RETRIES, *EXTRA)
+EXTENDED = (*RETRIES, "settling", *EXTRA)
 SUMMARY = "Model checking completed. No error has been found."
 WITNESS = "Error: Invariant NoCompleteWitness is violated."
 
@@ -120,7 +122,7 @@ def location(folder: Path, name: str) -> Path:
 def expected(name: str) -> str:
     if name in INCOMPLETE:
         return "incomplete"
-    return "accepted" if name in OBSERVED or name in RETRIES else "rejected"
+    return "accepted" if name in (*OBSERVED, *RETRIES, "settling") else "rejected"
 
 
 def report(folder: Path, results: dict[str, str]) -> None:

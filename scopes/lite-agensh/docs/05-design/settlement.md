@@ -69,6 +69,33 @@ and leave the target untouched. The interrupted epoch closes as
 even if the proposal landed. Repetition must preserve the attempt, target,
 verdict and settlement.
 
+## Additional boundaries
+
+These [controlled regressions](https://github.com/hcoona/three/issues/2588)
+distinguish the following refinements:
+
+- [ProtectedDiff](../../specs/WorkspaceCas.tla) compares the protected
+  entries in the target and candidate trees. A rename into or out of the
+  protected set changes one endpoint. A protected edit and its full
+  withdrawal leave that entry unchanged, even with a public change still
+  to land. Compare the actual approval decision, not the commit subjects.
+- [Composed precommit](../../specs/AgenshOrganization.tla) cannot
+  succeed once settling starts. In the opposite order, the observer
+  pauses Git **after** SQLite publishes `committing` but **before**
+  forwarding the commit command. The test driver invokes the real
+  [epoch stop](../../src/Runtime/EpochState.cs). Fencing the cohort
+  stutters for the workspace. Both the Git update and metadata
+  settlement must still finish. [GuardedTrace](../../specs/GuardedTrace.tla)
+  checks the four sampled cuts, not an arbitrary lifecycle trace.
+- [SpawnVerifyDescendant and VerifyDescendantExit](../../specs/OsScopeRefinement.tla)
+  delimit the lifetime of a check's child. A file held exclusively by
+  the child makes its survival visible. Parent exit alone cannot justify
+  starting the next command. Check a normal return and a deadline;
+  the latter must stop the attempt and record `TimedOut` without
+  inventing a successful exit. The final verdict follows settlement
+  of the verify scope. Finite host delays and an owned process tree are
+  assumptions, not guarantees about unrelated or escaping processes.
+
 ## Distinguishing failures
 
 In [the equality control](../../verification/UseTip.cfg), two independent

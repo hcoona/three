@@ -59,6 +59,8 @@ def _records(raw: bytes) -> list[dict]:
 
     records = []
     for seq, row in enumerate(rows, 1):
+        pause = row.pop("pause", [])
+        _require(isinstance(pause, list), "Invalid pause history")
         _require(set(row) == FIELDS, f"Invalid field set at row {seq}")
         _require(type(row["seq"]) is int and row["seq"] == seq, "Sequence gap")
         _require(row["run"] == run, "Mixed run identities")
@@ -101,6 +103,9 @@ def _records(raw: bytes) -> list[dict]:
             "replacement",
         ):
             record[key] = oid(row[key])
+        record["pause"] = pause
+        for cut in pause:
+            cut["target"] = oid(cut["target"])
         for key in ("reviewer", "decision"):
             _require(row[key] is None or isinstance(row[key], str), f"Invalid {key}")
             record[key] = "" if row[key] is None else row[key]
