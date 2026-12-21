@@ -31,6 +31,14 @@ components {
         additionalProjects { "examples/hexo-site/package.json" }
         contracts { ["lib"] = "public" }
     }
+    ["scopes/lite-agensh"] {
+        primaryProject = "src/LiteAgensh.csproj"
+        additionalProjects {
+            "tests/LiteAgensh.Tests/LiteAgensh.Tests.csproj"
+            "tests/LiteAgensh.WorkspaceTrace/LiteAgensh.WorkspaceTrace.csproj"
+        }
+        contracts { ["app"] = "private" }
+    }
     ["scopes/qidian-novel-downloader"] {
         primaryProject = "src/QidianNovelDownloader.csproj"
         additionalProjects { "tests/Hcoona.QidianNovelDownloader.Tests/Hcoona.QidianNovelDownloader.Tests.csproj" }

@@ -1,0 +1,16 @@
+<Project>
+  <Import Project="../../repo/build/dotnet/cli/Directory.Packages.props" />
+  <ItemGroup>
+    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'LiteAgensh' or '$(MSBuildProjectName)' == 'LiteAgensh.Tests'">
+    <PackageVersion Include="GitHub.Copilot.SDK" Version="1.0.34" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsingMSTestSdk)' == 'true'">
+    <!-- The SDK supplies both reporter versions. -->
+    <PackageVersion Remove="Microsoft.Testing.Extensions.CodeCoverage;Microsoft.Testing.Extensions.TrxReport" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,568 @@
+-------------------------- MODULE WorkspaceCasProof --------------------------
+EXTENDS WorkspaceCas, TLAPS, SequenceTheorems
+
+\* Step obligations for the existing WorkspaceCas -> AtomicOrganization
+\* mapping. The premises expose the state properties each branch needs,
+\* including a unique durable committing row and append-only Git ancestry.
+\* These proofs do not establish induction over every WorkspaceCas action
+\* or prove Git's locking protocol, SQLite durability, or C# execution.
+\* The bundled SequenceTheorems supply standard sequence facts.
+CommitRows == {i \in 1..Len(proposals) : proposals[i].status = "committing"}
+
+PendingFacts ==
+    /\ eval.stage = "cas_pending"
+    /\ eval.propId \in 1..Len(proposals)
+    /\ CommitRows = {eval.propId}
+    /\ proposals[eval.propId].head = eval.snapHead
+    /\ proposals[eval.propId].requested
+    /\ ApprovalSatisfied(proposals[eval.propId], eval.touchesProtected)
+    /\ eval.snapHead \notin ancestors[eval.snapTarget]
+    /\ ~externalAdvanced => targetRef = eval.snapTarget
+
+\* The new Git object stores reflexive, transitive commit ancestry. The
+\* numeric bound is the abstraction's fresh object index, not a Git OID order.
+GraphFacts ==
+    /\ ancestors \in Seq(SUBSET Nat)
+    /\ Len(ancestors) \in Nat
+    /\ targetRef \in 1..Len(ancestors)
+    /\ \A i \in 1..Len(ancestors) :
+        /\ i \in ancestors[i]
+        /\ ancestors[i] \subseteq 1..i
+        /\ \A j \in ancestors[i] : ancestors[j] \subseteq ancestors[i]
+    /\ \A i \in 1..Len(proposals) : proposals[i].head \in 1..Len(ancestors)
+
+RowSet ==
+    [author : Peers, head : Nat, status : ProposalStatuses, requested : BOOLEAN, approved : BOOLEAN]
+
+EvalSet ==
+    [stage : EvalStages, propId : Nat, snapTarget : Nat, snapHead : Nat, touchesProtected : BOOLEAN]
+
+RowImage(row, history, up) ==
+    IF row.status = "committing"
+    THEN [row EXCEPT !.status = IF row.head \in history THEN "integrated" ELSE "open",
+                     !.requested = up /\ row.head \notin history]
+    ELSE row
+
+THEOREM RowImageIdentity ==
+    ASSUME NEW row \in RowSet, NEW history, NEW up \in BOOLEAN, row.status # "committing"
+    PROVE  RowImage(row, history, up) = row
+BY SMT DEF RowImage
+
+Project(rows, history, up) ==
+    [i \in 1..Len(rows) |->
+        [rows[i] EXCEPT
+            !.status = IF @ = "committing"
+                       THEN IF rows[i].head \in history THEN "integrated" ELSE "open"
+                       ELSE @,
+            !.requested = IF rows[i].status = "committing"
+                          THEN up /\ rows[i].head \notin history
+                          ELSE @]]
+
+THEOREM MappingBridge ==
+    /\ MappedProposals = Project(proposals, ancestors[targetRef], controllerUp)
+    /\ MappedProposals' = Project(proposals', ancestors'[targetRef'], controllerUp')
+BY SMT DEF MappedProposals, Project
+
+THEOREM ProjectAt ==
+    ASSUME NEW rows, NEW history, NEW up \in BOOLEAN,
+           NEW i \in 1..Len(rows), rows[i] \in RowSet
+    PROVE  /\ Project(rows, history, up)[i] = RowImage(rows[i], history, up)
+           /\ Project(rows, history, up)[i] \in RowSet
+<1>1. CASE rows[i].status = "committing"
+    BY <1>1, SMT DEF Project, RowImage, RowSet, ProposalStatuses
+<1>2. CASE rows[i].status # "committing"
+    BY <1>2, SMT DEF Project, RowImage, RowSet
+<1> QED BY <1>1, <1>2
+
+THEOREM ProjectLen ==
+    ASSUME NEW rows \in Seq(RowSet), NEW history, NEW up \in BOOLEAN
+    PROVE  /\ Project(rows, history, up) \in Seq(RowSet)
+           /\ Len(Project(rows, history, up)) = Len(rows)
+<1> DEFINE mapped == Project(rows, history, up)
+<1>1. Len(rows) \in Nat
+    BY LenProperties
+<1>2. \A i \in 1..Len(rows) : mapped[i] \in RowSet
+    BY ElementOfSeq, ProjectAt, SMT
+<1>3. /\ mapped \in Seq(RowSet)
+       /\ DOMAIN mapped = 1..Len(rows)
+    <2>1. mapped = [i \in 1..Len(rows) |-> mapped[i]]
+        BY SMT DEF Project
+    <2> QED BY <2>1, <1>1, <1>2, IsASeq, SMT
+<1>4. DOMAIN mapped = 1..Len(mapped)
+    BY <1>3, LenProperties
+<1> QED BY <1>1, <1>3, <1>4, LenProperties, SMT
+
+THEOREM MapAt ==
+    /\ (\A i \in 1..Len(proposals) :
+           proposals[i] \in RowSet /\ controllerUp \in BOOLEAN =>
+               MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp))
+    /\ (\A i \in 1..Len(proposals') :
+           proposals'[i] \in RowSet /\ controllerUp' \in BOOLEAN =>
+               MappedProposals'[i] = RowImage(proposals'[i], ancestors'[targetRef'], controllerUp'))
+BY MappingBridge, ProjectAt, SMT
+
+THEOREM MapLen ==
+    /\ (proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN =>
+           /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = Len(proposals))
+    /\ (proposals' \in Seq(RowSet) /\ controllerUp' \in BOOLEAN =>
+           /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = Len(proposals'))
+BY MappingBridge, ProjectLen, SMT
+
+THEOREM PendingProjection ==
+    ASSUME PendingFacts, controllerUp = TRUE, proposals \in Seq(RowSet)
+    PROVE  /\ targetRef = eval.snapTarget =>
+                /\ MappedProposals[eval.propId].status = "open"
+                /\ MappedProposals[eval.propId].requested
+                /\ MappedProposals[eval.propId].head = eval.snapHead
+                /\ HighWorkspace!ApprovalSatisfied(MappedProposals[eval.propId], eval.touchesProtected)
+           /\ \A i \in 1..Len(proposals) \ {eval.propId} :
+                    MappedProposals[i] = proposals[i]
+<1> DEFINE id == eval.propId
+<1>1. ASSUME targetRef = eval.snapTarget
+      PROVE  /\ MappedProposals[id].status = "open" /\ MappedProposals[id].requested
+             /\ MappedProposals[id].head = eval.snapHead
+             /\ HighWorkspace!ApprovalSatisfied(MappedProposals[id], eval.touchesProtected)
+    <2>1. /\ id \in 1..Len(proposals) /\ proposals[id].status = "committing"
+           /\ proposals[id].head \notin ancestors[targetRef]
+        BY <1>1, SMT DEF PendingFacts, CommitRows
+    <2>2. proposals[id] \in RowSet BY <2>1, ElementOfSeq
+    <2>3. MappedProposals[id] = RowImage(proposals[id], ancestors[targetRef], controllerUp)
+        BY <2>1, <2>2, MapAt, SMT
+    <2> QED BY <1>1, <2>1, <2>2, <2>3, SMT DEF RowImage, RowSet, PendingFacts,
+                                                ApprovalSatisfied, HighWorkspace!ApprovalSatisfied
+<1>2. ASSUME NEW i \in 1..Len(proposals) \ {id}
+      PROVE MappedProposals[i] = proposals[i]
+    <2>1. /\ i \in 1..Len(proposals) /\ proposals[i].status # "committing"
+        BY SMT DEF PendingFacts, CommitRows
+    <2>2. proposals[i] \in RowSet BY <2>1, ElementOfSeq
+    <2> QED BY <2>1, <2>2, MapAt, RowImageIdentity, SMT
+<1> QED BY <1>1, <1>2
+
+\* These are the admission facts used for a specific verifying row. They
+\* exclude changed heads from precommit; cancellation is a separate stutter
+\* or rejection before this successful branch.
+THEOREM AcceptedPrecommitEstablishesPending ==
+    ASSUME NEW passed \in BOOLEAN, CompleteVerificationAndPreCommit(passed),
+           eval'.stage = "cas_pending", controllerUp = TRUE,
+           proposals \in Seq(RowSet), eval.propId \in 1..Len(proposals),
+           eval \in EvalSet, CommitRows = {}, proposals[eval.propId].requested = TRUE,
+           eval.snapHead \notin ancestors[eval.snapTarget]
+    PROVE  passed = TRUE /\ PendingFacts'
+<1> DEFINE id == eval.propId
+           locked == [proposals[id] EXCEPT !.status = "committing"]
+<1>1. /\ UNCHANGED <<controllerUp, dagVars, externalAdvanced>>
+       /\ passed = TRUE /\ targetRef = eval.snapTarget
+       /\ proposals[id].head = eval.snapHead
+       /\ ApprovalSatisfied(proposals[id], eval.touchesProtected)
+       /\ eval' = [eval EXCEPT !.stage = "cas_pending"]
+       /\ proposals' = [proposals EXCEPT ![id] = locked]
+    BY SMT DEF CompleteVerificationAndPreCommit, IdleEval, locked
+<1>2. proposals[id] \in RowSet BY ElementOfSeq
+<1>3. locked \in RowSet BY <1>2, SMT DEF locked, RowSet, ProposalStatuses
+<1>4. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) : proposals'[i] = IF i = id THEN locked ELSE proposals[i]
+    BY <1>1, <1>3, ExceptSeq, SMT
+<1>5. CommitRows' = {id}
+    BY <1>4, <1>2, SMT DEF CommitRows, locked, RowSet
+<1>6. /\ eval'.propId = id /\ eval'.snapHead = eval.snapHead /\ eval'.snapTarget = eval.snapTarget
+       /\ eval'.touchesProtected = eval.touchesProtected
+    BY <1>1, SMT DEF EvalSet
+<1> QED BY <1>1, <1>2, <1>4, <1>5, <1>6, SMT DEF PendingFacts, dagVars, locked,
+                                                  ApprovalSatisfied, RowSet
+
+\* Approval, revocation, update, and re-request lose the race after the
+\* metadata commits. No abstract decision about their actor survives this
+\* status guard.
+THEOREM PendingRowFencesPeers ==
+    ASSUME PendingFacts, NEW actor \in Peers
+    PROVE  /\ ~UpdateProposalHead(actor, eval.propId)
+           /\ ~ApproveProposal(actor, eval.propId)
+           /\ ~RevokeApproval(actor, eval.propId)
+           /\ ~RequestIntegration(actor, eval.propId)
+BY SMT DEF PendingFacts, CommitRows, UpdateProposalHead, ApproveProposal, RevokeApproval, RequestIntegration
+
+THEOREM InitializationRefines ==
+    ASSUME Init
+    PROVE  HighWorkspace!WorkspaceInit
+<1>1. proposals = <<>> /\ Len(proposals) = 0
+    BY EmptySeq, SMT DEF Init
+<1>2. MappedProposals = <<>>
+    BY <1>1, SMT DEF MappedProposals
+<1> QED BY <1>2, SMT DEF Init, HighWorkspace!WorkspaceInit, BaseCid, HighWorkspace!BaseCid
+
+\* While the Git prepare lock holds the expected target, metadata precommit
+\* changes an open row to committing. The projected row keeps the same head,
+\* request, and approval until the Git update.
+THEOREM MetadataPreCommitStutters ==
+    ASSUME NEW passed \in BOOLEAN, CompleteVerificationAndPreCommit(passed),
+           eval'.stage = "cas_pending", controllerUp = TRUE,
+           proposals \in Seq(RowSet), eval.propId \in 1..Len(proposals),
+           CommitRows = {}, proposals[eval.propId].requested = TRUE,
+           eval.snapHead \notin ancestors[eval.snapTarget]
+    PROVE  UNCHANGED HighWorkspace!workspaceVars
+<1> DEFINE id == eval.propId
+           locked == [proposals[id] EXCEPT !.status = "committing"]
+<1>1. /\ UNCHANGED <<controllerUp, dagVars, externalAdvanced>>
+       /\ targetRef = eval.snapTarget
+       /\ proposals[id].status = "open" /\ proposals[id].head = eval.snapHead
+       /\ proposals' = [proposals EXCEPT ![id] = locked]
+    BY SMT DEF CompleteVerificationAndPreCommit, IdleEval, locked
+<1>2. proposals[id] \in RowSet BY ElementOfSeq
+<1>3. locked \in RowSet BY <1>2, SMT DEF locked, RowSet, ProposalStatuses
+<1>4. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) : proposals'[i] = IF i = id THEN locked ELSE proposals[i]
+    BY <1>1, <1>3, ExceptSeq, SMT
+<1>5. \A i \in 1..Len(proposals) : MappedProposals'[i] = MappedProposals[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = MappedProposals[i]
+        <3>1. proposals[i] \in RowSet /\ proposals'[i] \in RowSet
+            BY <1>4, ElementOfSeq, SMT
+        <3>2. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+               /\ MappedProposals'[i] = RowImage(proposals'[i], ancestors'[targetRef'], controllerUp')
+            BY <1>1, <1>4, <3>1, MapAt, SMT DEF dagVars
+        <3>3. CASE i = id
+            BY <3>3, <1>1, <1>2, <1>4, <3>2, SMT DEF dagVars, locked, RowImage, RowSet
+        <3>4. CASE i # id
+            BY <3>4, <1>1, <1>4, <3>2, SMT DEF dagVars
+        <3> QED BY <3>3, <3>4
+    <2> QED BY <2>1
+<1>6. MappedProposals' = MappedProposals
+    BY <1>1, <1>4, <1>5, MapLen, SeqEqual, SMT
+<1> QED BY <1>1, <1>6, SMT DEF dagVars, HighWorkspace!workspaceVars
+
+THEOREM AppendedMergeContainsHead ==
+    ASSUME GraphFacts,
+           NEW head \in 1..Len(ancestors), NEW oldTarget \in 1..Len(ancestors)
+    PROVE head \in Append(ancestors,
+                           ancestors[oldTarget] \cup ancestors[head] \cup {Len(ancestors) + 1})
+                          [Len(ancestors) + 1]
+<1> DEFINE newCid == Len(ancestors) + 1
+           merged == ancestors[oldTarget] \cup ancestors[head] \cup {newCid}
+<1>1. merged \in SUBSET Nat
+    BY SMT DEF GraphFacts, merged, newCid
+<1>2. Append(ancestors, merged)[newCid] = merged
+    BY <1>1, AppendProperties, SMT DEF GraphFacts, newCid
+<1> QED BY <1>2, SMT DEF GraphFacts, merged
+
+THEOREM SuccessfulCasContainsHead ==
+    ASSUME GraphFacts, PendingFacts, ExecuteArtifactCas, targetRef = eval.snapTarget
+    PROVE eval.snapHead \in ancestors'[targetRef']
+<1>1. /\ eval.snapTarget \in 1..Len(ancestors)
+       /\ eval.snapHead \in 1..Len(ancestors)
+    BY SMT DEF GraphFacts, PendingFacts
+<1>2. CASE eval.snapTarget \in ancestors[eval.snapHead]
+    BY <1>2, <1>1, SMT DEF ExecuteArtifactCas, GraphFacts
+<1>3. CASE eval.snapTarget \notin ancestors[eval.snapHead]
+    BY <1>3, <1>1, AppendedMergeContainsHead, SMT DEF ExecuteArtifactCas
+<1> QED BY <1>2, <1>3
+
+THEOREM SubsumingAdvanceContainsHead ==
+    ASSUME GraphFacts, PendingFacts, OutOfBandTargetAdvance(TRUE)
+    PROVE eval.snapHead \in ancestors'[targetRef']
+<1>1. /\ eval.snapTarget \in 1..Len(ancestors)
+       /\ eval.snapHead \in 1..Len(ancestors)
+    BY SMT DEF GraphFacts, PendingFacts, OutOfBandTargetAdvance
+<1> QED BY <1>1, AppendedMergeContainsHead, SMT DEF OutOfBandTargetAdvance
+
+THEOREM LandedProjection ==
+    ASSUME PendingFacts, controllerUp = TRUE, UNCHANGED <<proposals, controllerUp>>,
+           proposals \in Seq(RowSet), eval.snapHead \in ancestors'[targetRef']
+    PROVE MappedProposals' =
+          [MappedProposals EXCEPT ![eval.propId].status = "integrated", ![eval.propId].requested = FALSE]
+<1> DEFINE id == eval.propId
+           landed == [MappedProposals[id] EXCEPT !.status = "integrated", !.requested = FALSE]
+           abstractPost == [MappedProposals EXCEPT ![id] = landed]
+<1>1. /\ id \in 1..Len(proposals)
+       /\ proposals[id].status = "committing" /\ proposals[id].head = eval.snapHead
+    BY SMT DEF PendingFacts, CommitRows
+<1>2. /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = Len(proposals)
+    BY MapLen, SMT
+<1>3. MappedProposals[id] \in RowSet
+    BY <1>1, <1>2, ElementOfSeq, SMT
+<1>4. landed \in RowSet
+    BY <1>3, SMT DEF landed, RowSet, ProposalStatuses
+<1>5. /\ abstractPost \in Seq(RowSet) /\ Len(abstractPost) = Len(proposals)
+       /\ \A i \in 1..Len(proposals) :
+           abstractPost[i] = IF i = id THEN landed ELSE MappedProposals[i]
+    BY <1>1, <1>2, <1>4, ExceptSeq, SMT DEF abstractPost
+<1>6. \A i \in 1..Len(proposals) : MappedProposals'[i] = abstractPost[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = abstractPost[i]
+        <3>1. proposals[i] \in RowSet BY ElementOfSeq
+        <3>2. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+               /\ MappedProposals'[i] = RowImage(proposals[i], ancestors'[targetRef'], controllerUp)
+            BY <3>1, MapAt, SMT
+        <3>3. CASE i = id
+            BY <3>3, <1>1, <1>5, <3>1, <3>2, SMT DEF landed, RowImage, RowSet
+        <3>4. CASE i # id
+            BY <3>4, <1>5, <3>1, <3>2, SMT DEF PendingFacts, CommitRows, RowImage
+        <3> QED BY <3>3, <3>4
+    <2> QED BY <2>1
+<1>7. MappedProposals' = abstractPost
+    BY <1>2, <1>5, <1>6, SeqEqual, SMT
+<1> QED BY <1>1, <1>2, <1>7, LenProperties, SMT DEF abstractPost, landed
+
+\* Git advances the target at commit, after SQLite has durably selected the
+\* exact proposal head. A fast-forward reads an existing reflexive ancestry
+\* set; a merge adds the head and previous target's ancestor sets to a fresh
+\* object. Here the premises spell out only those Git facts used by the map.
+THEOREM SuccessfulCasLinearizes ==
+    ASSUME PendingFacts, controllerUp = TRUE, GraphFacts, ExecuteArtifactCas,
+           targetRef = eval.snapTarget, proposals \in Seq(RowSet),
+           eval.touchesProtected \in BOOLEAN
+    PROVE  HighWorkspace!AtomicIntegrate(eval.propId, eval.touchesProtected)
+<1> DEFINE id == eval.propId
+<1>1. /\ MappedProposals[id].status = "open"
+       /\ MappedProposals[id].requested
+       /\ MappedProposals[id].head = eval.snapHead
+       /\ HighWorkspace!ApprovalSatisfied(MappedProposals[id], eval.touchesProtected)
+    BY PendingProjection
+<1>2. eval.snapHead \in ancestors'[targetRef']
+    BY SuccessfulCasContainsHead
+<1>3. MappedProposals' =
+       [MappedProposals EXCEPT ![id].status = "integrated", ![id].requested = FALSE]
+    BY <1>2, LandedProjection, SMT DEF ExecuteArtifactCas
+<1> QED
+    BY <1>1, <1>3, MapLen, SMT DEF ExecuteArtifactCas, HighWorkspace!AtomicIntegrate, PendingFacts
+
+\* The expected-old update can also return without touching the target. The
+\* still-durable committing row is settled independently using ancestry.
+THEOREM LostCasStutters ==
+    ASSUME ExecuteArtifactCas, targetRef # eval.snapTarget
+    PROVE  UNCHANGED HighWorkspace!workspaceVars
+BY SMT DEF ExecuteArtifactCas, MappedProposals, HighWorkspace!workspaceVars
+
+\* An external Git writer advancing from the old target without the proposal
+\* head is an atomic external advance. The pending request remains available
+\* in the mapping until rejection, a later landing, or crash settlement.
+THEOREM OrdinaryAdvanceRefines ==
+    ASSUME OutOfBandTargetAdvance(FALSE), GraphFacts, proposals \in Seq(RowSet),
+           controllerUp \in BOOLEAN
+    PROVE  HighWorkspace!AtomicExternalAdvance(0)
+<1> DEFINE newCid == Len(ancestors) + 1
+           newHistory == ancestors[targetRef] \cup {newCid}
+<1>1. /\ ancestors' = Append(ancestors, newHistory) /\ targetRef' = newCid
+       /\ UNCHANGED <<controllerUp, peerRef, proposals, eval>>
+    BY SMT DEF OutOfBandTargetAdvance, newHistory
+<1>2. newHistory \in SUBSET Nat
+    BY SMT DEF GraphFacts, newCid, newHistory
+<1>3. ancestors'[targetRef'] = newHistory
+    BY <1>1, <1>2, AppendProperties, SMT DEF GraphFacts, newCid
+<1>4. \A i \in 1..Len(proposals) :
+           proposals[i].head \in ancestors'[targetRef'] <=> proposals[i].head \in ancestors[targetRef]
+    BY <1>3, SMT DEF GraphFacts, newHistory, newCid
+<1>5. \A i \in 1..Len(proposals) : MappedProposals'[i] = MappedProposals[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = MappedProposals[i]
+        <3>1. proposals[i] \in RowSet BY ElementOfSeq
+        <3>2. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+               /\ MappedProposals'[i] = RowImage(proposals[i], ancestors'[targetRef'], controllerUp)
+            BY <1>1, <3>1, MapAt, SMT
+        <3> QED BY <1>4, <3>2, SMT DEF RowImage
+    <2> QED BY <2>1
+<1>6. MappedProposals' = MappedProposals
+    BY <1>1, <1>5, MapLen, SeqEqual, SMT
+<1>7. 0 \in 0..Len(MappedProposals)
+    BY MapLen, LenProperties, SMT
+<1> QED BY <1>6, <1>7, SMT DEF OutOfBandTargetAdvance, HighWorkspace!AtomicExternalAdvance
+
+\* This is an external landing, not a successful execution of our Git CAS.
+\* The same durable committing row linearizes at the external ref update.
+THEOREM SubsumingAdvanceRefines ==
+    ASSUME OutOfBandTargetAdvance(TRUE), PendingFacts, controllerUp = TRUE,
+           GraphFacts, proposals \in Seq(RowSet)
+    PROVE  HighWorkspace!AtomicExternalAdvance(eval.propId)
+<1> DEFINE id == eval.propId
+<1>1. /\ targetRef = eval.snapTarget
+       /\ MappedProposals[id].status = "open"
+       /\ MappedProposals[id].requested
+       /\ MappedProposals[id].head = eval.snapHead
+    BY PendingProjection DEF PendingFacts, OutOfBandTargetAdvance
+<1>2. eval.snapHead \in ancestors'[targetRef']
+    BY SubsumingAdvanceContainsHead
+<1>3. MappedProposals' =
+       [MappedProposals EXCEPT ![id].status = "integrated", ![id].requested = FALSE]
+    BY <1>2, LandedProjection, SMT DEF OutOfBandTargetAdvance
+<1> QED
+    BY <1>1, <1>3, MapLen, SMT DEF OutOfBandTargetAdvance, HighWorkspace!AtomicExternalAdvance, PendingFacts
+
+\* Both recovery crash windows preserve the projected row. In the first,
+\* losing the controller has already hidden a request whose head did not
+\* land. In the second, target ancestry has already exposed integration.
+THEOREM RecoveryStutters ==
+    ASSUME RecoverAndReconcileStores, proposals \in Seq(RowSet), controllerUp \in BOOLEAN
+    PROVE  UNCHANGED HighWorkspace!workspaceVars
+<1>1. /\ controllerUp = FALSE /\ controllerUp' = TRUE
+       /\ UNCHANGED <<dagVars, eval, externalAdvanced>>
+    BY SMT DEF RecoverAndReconcileStores
+<1>2. DEFINE settled(i) == IF proposals[i].status = "committing"
+                           THEN RowImage(proposals[i], ancestors[targetRef], FALSE)
+                           ELSE proposals[i]
+<1>3. proposals' = [i \in 1..Len(proposals) |-> settled(i)]
+    BY <1>1, SMT DEF RecoverAndReconcileStores, RowImage
+<1>4. \A i \in 1..Len(proposals) : proposals'[i] \in RowSet /\ proposals'[i].status # "committing"
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  proposals'[i] \in RowSet /\ proposals'[i].status # "committing"
+        <3>1. proposals[i] \in RowSet BY ElementOfSeq
+        <3> QED BY <1>3, <3>1, SMT DEF settled, RowImage, RowSet, ProposalStatuses
+    <2> QED BY <2>1
+<1>5. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+    <2>1. Len(proposals) \in Nat BY LenProperties
+    <2>2. proposals' \in Seq(RowSet)
+        BY <1>3, <1>4, <2>1, IsASeq, SMT
+    <2>3. DOMAIN proposals' = 1..Len(proposals') BY <2>2, LenProperties
+    <2> QED BY <1>3, <2>1, <2>2, <2>3, LenProperties, SMT
+<1>6. \A i \in 1..Len(proposals) : MappedProposals'[i] = MappedProposals[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = MappedProposals[i]
+        <3>1. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+               /\ MappedProposals'[i] = RowImage(proposals'[i], ancestors'[targetRef'], controllerUp')
+            BY <1>1, <1>4, <1>5, MapAt, ElementOfSeq, SMT
+        <3> QED BY <1>1, <1>3, <1>4, <3>1, RowImageIdentity, SMT DEF settled
+    <2> QED BY <2>1
+<1>7. MappedProposals' = MappedProposals
+    BY <1>1, <1>5, <1>6, MapLen, SeqEqual, SMT
+<1> QED BY <1>1, <1>7, SMT DEF dagVars, HighWorkspace!workspaceVars
+
+\* Both losing the coordinator before Git commits, and explicitly settling
+\* a live failed CAS, clear at most the affected projected request.
+THEOREM NestedRequestUpdate ==
+    ASSUME NEW indices, NEW f \in [indices -> RowSet], NEW id \in indices
+    PROVE  [f EXCEPT ![id].requested = FALSE] =
+           [f EXCEPT ![id] = [f[id] EXCEPT !.requested = FALSE]]
+BY SMT DEF RowSet
+
+THEOREM RequestClearingRefines ==
+    ASSUME NEW id \in 1..Len(MappedProposals), MappedProposals \in Seq(RowSet),
+           UNCHANGED <<ancestors, targetRef, peerRef, externalAdvanced>>,
+           MappedProposals' = [MappedProposals EXCEPT ![id].requested = FALSE],
+           MappedProposals[id].requested => MappedProposals[id].status = "open"
+    PROVE  \/ UNCHANGED HighWorkspace!workspaceVars
+           \/ HighWorkspace!AtomicRejectRequest(id)
+<1>1. CASE MappedProposals[id].requested = TRUE
+    BY <1>1, SMT DEF HighWorkspace!AtomicRejectRequest
+<1>2. CASE MappedProposals[id].requested # TRUE
+    <2>1. MappedProposals[id] \in RowSet
+        BY ElementOfSeq
+    <2>2. MappedProposals[id].requested = FALSE
+        BY <1>2, <2>1, SMT DEF RowSet
+    <2>3. DOMAIN MappedProposals = 1..Len(MappedProposals)
+        BY LenProperties
+    <2> QED BY <2>1, <2>2, <2>3, SMT DEF HighWorkspace!workspaceVars, RowSet
+<1> QED BY <1>1, <1>2
+
+THEOREM LiveSettlementRefines ==
+    ASSUME CompleteMetadataPostCas, controllerUp = TRUE, proposals \in Seq(RowSet),
+           eval.propId \in 1..Len(proposals), CommitRows = {eval.propId}
+    PROVE  \/ UNCHANGED HighWorkspace!workspaceVars
+           \/ HighWorkspace!AtomicRejectRequest(eval.propId)
+<1> DEFINE id == eval.propId
+           row == proposals[id]
+           settled == RowImage(row, ancestors[targetRef], FALSE)
+           abstractPost == [MappedProposals EXCEPT ![id] = settled]
+<1>1. /\ row.status = "committing" /\ row \in RowSet
+    BY ElementOfSeq, SMT DEF CommitRows
+<1>2. /\ UNCHANGED <<controllerUp, dagVars, externalAdvanced>>
+       /\ proposals' = [proposals EXCEPT ![id] = settled]
+    BY <1>1, SMT DEF CompleteMetadataPostCas, settled, RowImage
+<1>3. settled \in RowSet /\ settled.status # "committing"
+    BY <1>1, SMT DEF settled, RowImage, RowSet, ProposalStatuses
+<1>4. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) :
+           proposals'[i] = IF i = id THEN settled ELSE proposals[i]
+    BY <1>2, <1>3, ExceptSeq, SMT
+<1>5. /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = Len(proposals)
+    BY <1>2, <1>4, MapLen, SMT
+<1>6. /\ (MappedProposals[id].requested => MappedProposals[id].status = "open")
+       /\ [MappedProposals[id] EXCEPT !.requested = FALSE] = settled
+    BY <1>1, MapAt, SMT DEF RowSet, RowImage, settled
+<1>7. /\ abstractPost \in Seq(RowSet) /\ Len(abstractPost) = Len(proposals)
+       /\ \A i \in 1..Len(proposals) :
+           abstractPost[i] = IF i = id THEN settled ELSE MappedProposals[i]
+    BY <1>3, <1>5, ExceptSeq, SMT DEF abstractPost
+<1>8. \A i \in 1..Len(proposals) : MappedProposals'[i] = abstractPost[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = abstractPost[i]
+        <3>1. proposals[i] \in RowSet /\ proposals'[i] \in RowSet
+            BY <1>4, ElementOfSeq, SMT
+        <3>2. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], TRUE)
+               /\ MappedProposals'[i] = RowImage(proposals'[i], ancestors[targetRef], TRUE)
+            BY <1>2, <1>4, <3>1, MapAt, SMT DEF dagVars
+        <3>3. CASE i = id
+            BY <3>3, <1>3, <1>4, <1>7, <3>2, RowImageIdentity, SMT
+        <3>4. CASE i # id
+            BY <3>4, <1>4, <1>7, <3>2, SMT
+        <3> QED BY <3>3, <3>4
+    <2> QED BY <2>1
+<1>9. MappedProposals' = abstractPost
+    BY <1>5, <1>7, <1>8, SeqEqual, SMT
+<1>10. MappedProposals' = [MappedProposals EXCEPT ![id].requested = FALSE]
+    BY <1>5, <1>6, <1>9, LenProperties, NestedRequestUpdate, SMT DEF abstractPost
+<1> QED BY <1>2, <1>5, <1>6, <1>10, RequestClearingRefines, SMT DEF dagVars
+
+THEOREM CrashWithoutCommitStutters ==
+    ASSUME CrashController, CommitRows = {}, controllerUp = TRUE, proposals \in Seq(RowSet)
+    PROVE UNCHANGED HighWorkspace!workspaceVars
+<1>1. /\ UNCHANGED <<dagVars, proposals, externalAdvanced>> /\ controllerUp' = FALSE
+    BY SMT DEF CrashController
+<1>2. \A i \in 1..Len(proposals) : MappedProposals'[i] = MappedProposals[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = MappedProposals[i]
+        <3>1. proposals[i] \in RowSet /\ proposals[i].status # "committing"
+            BY ElementOfSeq, SMT DEF CommitRows
+        <3> QED BY <1>1, <3>1, MapAt, RowImageIdentity, SMT
+    <2> QED BY <2>1
+<1>3. MappedProposals' = MappedProposals
+    BY <1>1, <1>2, MapLen, SeqEqual, SMT
+<1> QED BY <1>1, <1>3, SMT DEF dagVars, HighWorkspace!workspaceVars
+
+THEOREM CrashWithCommitRefines ==
+    ASSUME CrashController, NEW id \in 1..Len(proposals), CommitRows = {id},
+           controllerUp = TRUE, proposals \in Seq(RowSet)
+    PROVE  \/ UNCHANGED HighWorkspace!workspaceVars
+           \/ HighWorkspace!AtomicRejectRequest(id)
+<1> DEFINE row == proposals[id]
+           abstractPost == [MappedProposals EXCEPT ![id] = MappedProposals'[id]]
+<1>1. /\ UNCHANGED <<dagVars, proposals, externalAdvanced>> /\ controllerUp' = FALSE
+    BY SMT DEF CrashController
+<1>2. /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = Len(proposals)
+    BY <1>1, MapLen, SMT
+<1>3. row \in RowSet /\ row.status = "committing"
+    BY ElementOfSeq, SMT DEF CommitRows
+<1>4. /\ (MappedProposals[id].requested => MappedProposals[id].status = "open")
+       /\ [MappedProposals[id] EXCEPT !.requested = FALSE] = MappedProposals'[id]
+    <2>1. /\ MappedProposals[id] = RowImage(row, ancestors[targetRef], TRUE)
+           /\ MappedProposals'[id] = RowImage(row, ancestors[targetRef], FALSE)
+        BY <1>1, <1>3, MapAt, SMT DEF dagVars
+    <2> QED BY <1>3, <2>1, SMT DEF RowImage, RowSet
+<1>5. MappedProposals'[id] \in RowSet
+    BY <1>2, ElementOfSeq, SMT
+<1>6. /\ abstractPost \in Seq(RowSet) /\ Len(abstractPost) = Len(proposals)
+       /\ \A i \in 1..Len(proposals) :
+           abstractPost[i] = IF i = id THEN MappedProposals'[id] ELSE MappedProposals[i]
+    BY <1>2, <1>5, ExceptSeq, SMT DEF abstractPost
+<1>7. \A i \in 1..Len(proposals) : MappedProposals'[i] = abstractPost[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE  MappedProposals'[i] = abstractPost[i]
+        <3>1. CASE i = id BY <3>1, <1>6, SMT
+        <3>2. CASE i # id
+            <4>1. proposals[i] \in RowSet /\ proposals[i].status # "committing"
+                BY <3>2, ElementOfSeq, SMT DEF CommitRows
+            <4> QED BY <3>2, <1>1, <1>6, <4>1, MapAt, RowImageIdentity, SMT
+        <3> QED BY <3>1, <3>2
+    <2> QED BY <2>1
+<1>8. MappedProposals' = abstractPost
+    BY <1>2, <1>6, <1>7, SeqEqual, SMT
+<1>9. MappedProposals' = [MappedProposals EXCEPT ![id].requested = FALSE]
+    BY <1>2, <1>4, <1>8, LenProperties, NestedRequestUpdate, SMT DEF abstractPost
+<1> QED BY <1>1, <1>2, <1>4, <1>9, RequestClearingRefines, SMT DEF dagVars
+
+\* If neither store changes (for example, Git's busy ref, unreadable objects,
+\* or an ambiguous containment error), do not infer a CAS result.
+THEOREM ReadErrorStutters ==
+    UNCHANGED vars => UNCHANGED HighWorkspace!workspaceVars
+BY SMT DEF vars, dagVars, MappedProposals, HighWorkspace!workspaceVars
+=============================================================================

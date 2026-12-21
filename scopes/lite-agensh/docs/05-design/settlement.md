@@ -1,0 +1,81 @@
+# From a run directory to an integrated proposal
+
+The [runtime contract](../04-contracts/runtime.md) and
+[organization design](../02-architecture/organization.md) describe the
+peers, epochs, scopes and meter. These are the observable commit points
+for [initialization](../03-requirements/organization.md#la-req-017)
+and [integration](../03-requirements/organization.md#la-req-011).
+
+## Admission
+
+[RunAdmission](../../specs/RunAdmission.tla) begins with a fresh, invalid
+or occupied request. The local probe starts with an existing Git base.
+Parsing or refusing an occupied state root cannot admit a new run.
+[Initialize](../../src/Storage/RunContext.cs) reserves the directory
+before binding: that directory alone is **not** a runnable state.
+The first metadata transaction persists configuration, goal and base
+before [worktree creation](../../src/Workspace/GitWorkspace.cs).
+The second publishes readiness with the initial peers, epoch and task.
+Only then do the workspace and stream models apply. Interruptions can
+leave evidence requiring inspection, not permission to resume initialization.
+The finite model abstracts away directory disposal, Git errors, and
+the contents of configuration. Check them through native scenarios
+and the actual published command.
+
+## Integration and recovery
+
+[WorkspaceCas](../../specs/WorkspaceCas.tla) begins at one base.
+A peer request is not integration. During verification the peer or
+target can move. The candidate and integration commands check distinct
+stages of one attempt even when their commits coincide. A failed guard
+must not overwrite a competing advance or clear a different head's request.
+A prepared Git update is still a stutter at the abstract workspace.
+[EvaluateAdmittedAsync](../../src/Workspace/WorkspaceIntegrator.cs)
+commits the proposal's `committing` metadata and event before telling
+Git to commit. Once that happens, cancellation does not authorize
+abandoning completion. A successful expected-old update implements
+`ExecuteArtifactCas` and linearizes [AtomicIntegrate](../../specs/AtomicOrganization.tla).
+`MappedProposals` projects pending metadata using ancestry. The row in
+SQLite by itself does not tell whether the update happened.
+
+After process death, recover from the actual target, not a guessed
+outcome. The prepared **verify** must cover the ancestry operation
+and the SQLite row-plus-event commit. A guard acquired only to label
+the final verdict is too late ([#2586](https://github.com/hcoona/three/issues/2586)).
+The [proxy](../../tests/lite_workspace/git_proxy.py) records Git's
+prepare acknowledgment before delivering it, the guard transaction
+and lock identity, ancestry arguments and outcome, and a separate WAL
+snapshot before forwarding EOF or a release. These observations refer
+to the disposable Linux files backend. A missing recovery acknowledgment
+does not qualify; a wrong identity or release before settlement contradicts
+the protocol. The read-only observers never delete a lock.
+
+[GuardedTrace](../../specs/GuardedTrace.tla) conjoins the evidence with
+[WorkspaceTrace](../../specs/WorkspaceTrace.tla). It projects a successful
+recovery to one `RecoverAndReconcileStores` action. A busy verify or a
+Git read error must fail the command and preserve `committing` with
+the request and its single coordinator event. Those attempts stutter
+for this projection. After a successful retry, exit 1 from Git ancestry
+means **not landed**, not an unreadable ref: reopen the proposal. Exit 0
+means integrated. In both cases clear the request once, append one event,
+and leave the target untouched. The interrupted epoch closes as
+`FaultedClosed`; the public command returns a stored **Failed** verdict
+even if the proposal landed. Repetition must preserve the attempt, target,
+verdict and settlement.
+
+## Distinguishing failures
+
+In [the equality control](../../verification/UseTip.cfg), two independent
+branches land in sequence. A merge has both ancestors, but the second
+head is not the tip. A crash before metadata settlement followed by
+equality-based recovery violates the abstract workspace action. Check
+the four [native ancestry scenarios](../../tests/LiteAgensh.Tests/ProposalRecoveryTests.cs)
+with and without a further target advance. These start from a seeded
+row, not a replayed process death. The [abandoned precommit](../../verification/AbandonPending.cfg)
+control keeps fairness but replaces recovery with stuttering. A stranded
+`committing` row violates `RequestResolutionLiveness`. The positive
+[finite configuration](../../verification/WorkspaceCas.cfg) assumes
+weak fairness and eventually no further crashes or requests. Real
+progress needs a retrying operator or controller, settled predecessor
+scopes, forward-moving history and available stores. No claim covers
+permanent outages, power loss, force-rewritten refs or arbitrary schedules.

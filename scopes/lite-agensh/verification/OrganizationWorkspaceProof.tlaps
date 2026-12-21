@@ -1,0 +1,248 @@
+---------------------- MODULE OrganizationWorkspaceProof ----------------------
+EXTENDS AgenshOrganization, TLAPS
+
+\* The workspace instance includes WsControllerUp, so an unchanged proposal
+\* and Git state alone is insufficient to show a scheduler step stutters.
+PhaseTyped == phase \in LifecyclePlane!Phases
+
+WorkspaceFrame == UNCHANGED <<WsControllerUp, workspaceOnlyVars>>
+WorkspaceProjectionStep == [WorkspacePlane!Next]_WorkspacePlane!vars
+TypedProjectionStep == PhaseTyped' /\ WorkspaceProjectionStep
+
+THEOREM WorkspaceFrameStutters ==
+    WorkspaceFrame => WorkspaceProjectionStep
+BY SMT DEF WorkspaceFrame, WorkspaceProjectionStep, WorkspacePlane!vars,
+           WorkspacePlane!dagVars, workspaceOnlyVars
+
+THEOREM CombinedInitializationProjects ==
+    Init => PhaseTyped /\ WorkspacePlane!Init
+BY SMT DEF Init, PhaseTyped, LifecyclePlane!Init, LifecyclePlane!Phases
+
+THEOREM DirectWorkspaceStep ==
+    ASSUME PhaseTyped, UNCHANGED phase, WorkspacePlane!Next
+    PROVE TypedProjectionStep
+BY SMT DEF PhaseTyped, TypedProjectionStep, WorkspaceProjectionStep
+
+THEOREM FrameStep ==
+    ASSUME PhaseTyped, UNCHANGED phase, WorkspaceFrame
+    PROVE TypedProjectionStep
+BY WorkspaceFrameStutters, SMT DEF PhaseTyped, TypedProjectionStep
+
+THEOREM ActivationProjects ==
+    ASSUME ComposedActivateEpoch
+    PROVE TypedProjectionStep
+<1>1. PhaseTyped'
+    BY SMT DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, PhaseTyped, LifecyclePlane!Phases
+<1>2. CASE runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"}
+    <2>1. WorkspacePlane!RecoverAndReconcileStores
+        BY <1>2, SMT DEF ComposedActivateEpoch
+    <2> QED BY <1>1, <2>1, SMT DEF TypedProjectionStep, WorkspaceProjectionStep, WorkspacePlane!Next
+<1>3. CASE ~(runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"})
+    <2>1. WorkspaceFrame
+        BY <1>3, SMT DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, WorkspaceFrame, WsControllerUp
+    <2> QED BY <1>1, <2>1, WorkspaceFrameStutters, SMT DEF TypedProjectionStep
+<1> QED BY <1>2, <1>3
+
+THEOREM InterruptedSettlementProjects ==
+    ASSUME ComposedSettleCrashedOrganization
+    PROVE TypedProjectionStep
+<1>1. PhaseTyped'
+    BY SMT DEF ComposedSettleCrashedOrganization, LifecyclePlane!SettleInterruptedEpochRecord,
+               PhaseTyped, LifecyclePlane!Phases
+<1>2. WorkspacePlane!RecoverAndReconcileStores
+    BY SMT DEF ComposedSettleCrashedOrganization
+<1> QED BY <1>1, <1>2, SMT DEF TypedProjectionStep, WorkspaceProjectionStep, WorkspacePlane!Next
+
+THEOREM CrashProjects ==
+    ASSUME PhaseTyped, ComposedCrashController
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED phase
+    BY SMT DEF ComposedCrashController, LifecyclePlane!CrashController
+<1>2. CASE phase \in {"Open", "Draining", "Settling"}
+    <2>1. WorkspacePlane!CrashController
+        BY <1>2, SMT DEF ComposedCrashController
+    <2>2. WorkspacePlane!Next
+        BY <2>1, SMT DEF WorkspacePlane!Next
+    <2> QED BY <1>1, <2>2, DirectWorkspaceStep
+<1>3. CASE phase \notin {"Open", "Draining", "Settling"}
+    <2>1. phase \in {"Idle", "Quiescent"}
+        BY <1>3, SMT DEF PhaseTyped, LifecyclePlane!Phases
+    <2>2. WorkspaceFrame
+        BY <1>3, <2>1, <1>1, SMT DEF ComposedCrashController, WorkspaceFrame, WsControllerUp
+    <2> QED BY <1>1, <2>2, FrameStep
+<1> QED BY <1>2, <1>3
+
+THEOREM RuntimeSettlementProjects ==
+    ASSUME ComposedSettleRuntimeEpoch
+    PROVE TypedProjectionStep
+<1>1. PhaseTyped'
+    BY SMT DEF ComposedSettleRuntimeEpoch, LifecyclePlane!SettleParentRuntimeAndEpoch,
+               PhaseTyped, LifecyclePlane!Phases
+<1>2. WorkspaceFrame
+    BY SMT DEF ComposedSettleRuntimeEpoch, LifecyclePlane!SettleParentRuntimeAndEpoch,
+               WorkspaceFrame, WsControllerUp
+<1> QED BY <1>1, <1>2, WorkspaceFrameStutters, SMT DEF TypedProjectionStep
+
+THEOREM EvaluationProjects ==
+    ASSUME PhaseTyped, NEW id \in 1..MaxProposals, NEW mergeOk \in BOOLEAN,
+           NEW protected \in BOOLEAN, ComposedBeginEvaluation(id, mergeOk, protected)
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED phase
+    BY SMT DEF ComposedBeginEvaluation, LifecyclePlane!BeginSubordinateVerify, lifecycleOnlyVars
+<1>2. WorkspacePlane!Next
+    BY SMT DEF ComposedBeginEvaluation, WorkspacePlane!Next
+<1> QED BY <1>1, <1>2, DirectWorkspaceStep
+
+THEOREM VerificationEndProjects ==
+    ASSUME PhaseTyped, NEW passed \in BOOLEAN, ComposedCompleteVerificationAndPreCommit(passed)
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED phase
+    BY SMT DEF ComposedCompleteVerificationAndPreCommit, LifecyclePlane!EndSubordinateVerify
+<1>2. WorkspacePlane!Next
+    BY SMT DEF ComposedCompleteVerificationAndPreCommit, WorkspacePlane!Next
+<1> QED BY <1>1, <1>2, DirectWorkspaceStep
+
+\* Begin/end of final verification manipulates controllerActive in Quiescent.
+\* WsControllerUp therefore stays true across these scheduler-only steps.
+THEOREM FinalVerificationProjects ==
+    ASSUME PhaseTyped,
+           ComposedBeginVerifyFinal \/
+             (\E ok \in BOOLEAN : LifecyclePlane!CompleteVerifyFinal(ok)
+                                  /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+    PROVE TypedProjectionStep
+<1>1. /\ phase = "Quiescent" /\ UNCHANGED phase
+       /\ UNCHANGED workspaceOnlyVars
+    BY SMT DEF ComposedBeginVerifyFinal, LifecyclePlane!BeginVerifyFinal,
+               LifecyclePlane!CompleteVerifyFinal, LifecyclePlane!VerifyingFinal
+<1>2. WorkspaceFrame BY <1>1, SMT DEF WorkspaceFrame, WsControllerUp
+<1> QED BY <1>1, <1>2, FrameStep
+
+SchedulerStable ==
+    \/ \E p \in Peers : ComposedRegisterReservedChannelScope(p)
+    \/ \E p \in Peers, idleWake \in BOOLEAN : ComposedBeginTurn(p, idleWake)
+    \/ \E p \in Peers, ok \in BOOLEAN : ComposedStopChannelInSettlement(p, ok)
+    \/ \E p \in Peers, c \in 1..MaxChan, imm \in BOOLEAN, k \in StreamPlane!LogKeys :
+         ComposedPeerTool(p, c, TRUE, StreamPlane!AllTarget, imm, k)
+    \/ \E p \in Peers, c \in 1..MaxChan :
+         ComposedPeerTool(p, c, FALSE, StreamPlane!AllTarget, FALSE, StreamPlane!NoKey)
+    \/ (LifecyclePlane!CleanupResources /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+    \/ \E s \in LifecyclePlane!Scopes :
+         LifecyclePlane!ObserveOrphanOrWitnessScopeStopped(s)
+         /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    \/ (LifecyclePlane!TerminalHalted /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+
+THEOREM StableSchedulerProjects ==
+    ASSUME PhaseTyped, SchedulerStable
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED <<controllerActive, phase, workspaceOnlyVars>>
+    BY SMT DEF SchedulerStable, ComposedRegisterReservedChannelScope,
+       LifecyclePlane!RegisterReservedChannelScope, ComposedBeginTurn,
+       LifecyclePlane!BeginPeerTurn, ComposedStopChannelInSettlement,
+       LifecyclePlane!StopPeerChannelInSettlement, ComposedPeerTool, lifecycleOnlyVars,
+       LifecyclePlane!CleanupResources, LifecyclePlane!ObserveOrphanOrWitnessScopeStopped,
+       LifecyclePlane!TerminalHalted, LifecyclePlane!vars
+<1>2. WorkspaceFrame BY <1>1, SMT DEF WorkspaceFrame, WsControllerUp
+<1> QED BY <1>1, <1>2, FrameStep, SMT
+
+SchedulerInEpoch ==
+    \/ \E p \in Peers, ok \in BOOLEAN : ComposedReserveOrCheckSavedPeer(p, ok)
+    \/ \E p \in Peers : ComposedCompleteTurn(p)
+    \/ \E p \in Peers, ok \in BOOLEAN : ComposedAbortTurn(p, ok)
+    \/ \E reason \in {"GoalConverged", "Paused", "TimeLimit"} : ComposedSignalStop(reason)
+    \/ ComposedEndDrain
+
+THEOREM EpochSchedulerProjects ==
+    ASSUME PhaseTyped, SchedulerInEpoch
+    PROVE TypedProjectionStep
+<1>1. /\ controllerActive /\ controllerActive'
+       /\ UNCHANGED workspaceOnlyVars
+       /\ (phase' = phase \/ phase' \in {"Draining", "Settling"})
+    BY SMT DEF SchedulerInEpoch, ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+       ComposedCompleteTurn, LifecyclePlane!CompletePeerTurn, ComposedAbortTurn, LifecyclePlane!AbortPeerTurn,
+       ComposedSignalStop, LifecyclePlane!SignalStop, ComposedEndDrain, LifecyclePlane!EndDrain
+<1>2. WorkspaceFrame /\ PhaseTyped'
+    BY <1>1, SMT DEF WorkspaceFrame, WsControllerUp, PhaseTyped, LifecyclePlane!Phases
+<1> QED BY <1>2, WorkspaceFrameStutters, SMT DEF TypedProjectionStep
+
+GitWorkspaceSteps ==
+    \/ \E p \in Peers :
+         WorktreeActive(p) /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+         /\ WorkspacePlane!AuthorCommit(p)
+    \/ \E p \in Peers :
+         WorktreeActive(p) /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+         /\ WorkspacePlane!PeerSyncMerge(p)
+    \/ \E sub \in BOOLEAN :
+         UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+         /\ WorkspacePlane!OutOfBandTargetAdvance(sub)
+    \/ (controllerActive /\ phase \in {"Open", "Draining", "Settling"}
+        /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!ExecuteArtifactCas)
+    \/ (controllerActive /\ phase \in {"Open", "Draining", "Settling"}
+        /\ UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        /\ WorkspacePlane!CompleteMetadataPostCas)
+
+THEOREM GitStepsProject ==
+    ASSUME PhaseTyped, GitWorkspaceSteps
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED phase BY SMT DEF GitWorkspaceSteps, lifecycleOnlyVars
+<1>2. WorkspacePlane!Next BY SMT DEF GitWorkspaceSteps, WorkspacePlane!Next
+<1> QED BY <1>1, <1>2, DirectWorkspaceStep
+
+PeerWorkspaceSteps ==
+    \/ \E p \in Peers, c \in 1..MaxChan : FencedWsCall(p, c, WorkspacePlane!OpenProposal(p))
+    \/ \E p \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+         FencedWsCall(p, c, WorkspacePlane!UpdateProposalHead(p, id))
+    \/ \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+         FencedWsCall(r, c, WorkspacePlane!ApproveProposal(r, id))
+    \/ \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+         FencedWsCall(r, c, WorkspacePlane!RevokeApproval(r, id))
+    \/ \E q \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+         FencedWsCall(q, c, WorkspacePlane!RequestIntegration(q, id))
+
+THEOREM PeerWorkspaceStepsProject ==
+    ASSUME PhaseTyped, PeerWorkspaceSteps
+    PROVE TypedProjectionStep
+<1>1. UNCHANGED phase BY SMT DEF PeerWorkspaceSteps, FencedWsCall, lifecycleOnlyVars
+<1>2. WorkspacePlane!Next BY SMT DEF PeerWorkspaceSteps, FencedWsCall, WorkspacePlane!Next
+<1> QED BY <1>1, <1>2, DirectWorkspaceStep
+
+THEOREM CombinedNextProjects ==
+    ASSUME PhaseTyped, Next \/ UNCHANGED vars
+    PROVE TypedProjectionStep
+<1>1. CASE ComposedActivateEpoch BY <1>1, ActivationProjects
+<1>2. CASE ComposedSettleCrashedOrganization BY <1>2, InterruptedSettlementProjects
+<1>3. CASE ComposedCrashController BY <1>3, CrashProjects
+<1>4. CASE ComposedSettleRuntimeEpoch BY <1>4, RuntimeSettlementProjects
+<1>5. CASE \E id \in 1..MaxProposals, m \in BOOLEAN, tp \in BOOLEAN : ComposedBeginEvaluation(id, m, tp)
+    BY <1>5, EvaluationProjects, SMT
+<1>6. CASE \E ok \in BOOLEAN : ComposedCompleteVerificationAndPreCommit(ok)
+    BY <1>6, VerificationEndProjects, SMT
+<1>7. CASE ComposedBeginVerifyFinal \/
+            (\E ok \in BOOLEAN : LifecyclePlane!CompleteVerifyFinal(ok)
+                                 /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+    BY <1>7, FinalVerificationProjects
+<1>8. CASE SchedulerStable BY <1>8, StableSchedulerProjects
+<1>9. CASE SchedulerInEpoch BY <1>9, EpochSchedulerProjects
+<1>10. CASE GitWorkspaceSteps BY <1>10, GitStepsProject
+<1>11. CASE PeerWorkspaceSteps BY <1>11, PeerWorkspaceStepsProject
+<1>12. CASE UNCHANGED vars
+    BY <1>12, FrameStep, SMT DEF vars, lifecycleOnlyVars, WorkspaceFrame, WsControllerUp
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, <1>11, <1>12, SMT
+           DEF Next, SchedulerStable, SchedulerInEpoch, GitWorkspaceSteps, PeerWorkspaceSteps
+
+THEOREM OrganizationWorkspaceRefinement ==
+    Init /\ [][Next]_vars => WorkspaceSafetyRefinement
+<1>1. Init => PhaseTyped BY CombinedInitializationProjects, SMT
+<1>2. PhaseTyped /\ [Next]_vars => PhaseTyped'
+    BY CombinedNextProjects, SMT DEF TypedProjectionStep
+<1>3. Init /\ [][Next]_vars => []PhaseTyped
+    BY <1>1, <1>2, PTL
+<1>4. Init => WorkspacePlane!Init BY CombinedInitializationProjects, SMT
+<1>5. PhaseTyped /\ [Next]_vars => WorkspaceProjectionStep
+    BY CombinedNextProjects, SMT DEF TypedProjectionStep
+<1> QED BY <1>3, <1>4, <1>5, PTL DEF WorkspaceProjectionStep, WorkspaceSafetyRefinement, WorkspacePlane!SafetySpec
+
+THEOREM SpecProjectsToWorkspace ==
+    Spec => WorkspaceSafetyRefinement
+BY OrganizationWorkspaceRefinement, PTL DEF Spec
+=============================================================================

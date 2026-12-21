@@ -50,6 +50,7 @@ select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
 search-path = [
     ".",
     "scopes/html-sm-processor/src",
+    "scopes/lite-agensh",
     "scopes/nbgv-python/library/src",
     "scopes/nbgv-python/samples/nbgv-hatch-demo/src",
 ]
@@ -67,6 +68,7 @@ project-includes = [
     "scopes/document-translator-cli/tests/**/*.py",
     "scopes/eng/tests/**/*.py",
     "scopes/hexo-renderer-asciidoc/tests/**/*.py",
+    "scopes/lite-agensh/tests/**/*.py",
     "scopes/qidian-novel-downloader/tests/**/*.py",
     "scopes/review-adr/tests/**/*.py",
     "scopes/steam-account-history-to-csv/tests/**/*.py",
@@ -104,6 +106,7 @@ independent-tlc = [
     "scopes/eng/tests/test_scope_tree.py::test_tree_controls",
     "scopes/eng/tests/test_trace.py::test_trace_fault",
     "scopes/hexo-renderer-asciidoc/tests/test_models.py::test_semantics",
+    "scopes/lite-agensh/tests/test_models.py::test_exhaustive",
     "scopes/nbgv-python/tests/test_specifications.py::test_counterexample",
     "scopes/nbgv-python/tests/test_specifications.py::test_state_space",
 ]
@@ -127,6 +130,7 @@ testpaths = [
     "scopes/enterprise-translation-team/tests",
     "scopes/hexo-renderer-asciidoc/tests",
     "scopes/html-sm-processor/tests",
+    "scopes/lite-agensh/tests",
     "scopes/nbgv-python/tests",
     "scopes/qidian-novel-downloader/tests",
     "scopes/review-adr/tests",

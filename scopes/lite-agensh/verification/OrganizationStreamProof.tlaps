@@ -1,0 +1,319 @@
+----------------------- MODULE OrganizationStreamProof ------------------------
+EXTENDS AgenshOrganization, TLAPS
+
+OrganizationSafety == Init /\ [][Next]_vars
+\* Completion uses the current positive channel as its stream action witness.
+ChannelRange == chan \in [Peers -> -MaxChan..MaxChan]
+\* Lifecycle activation unbinds every channel, including on fresh start and resume.
+ClosedChannels == phase \in {"Idle", "Quiescent"} => \A p \in Peers : chan[p] <= 0
+StreamFenceInv == ChannelRange /\ ClosedChannels
+StreamStep == [StreamPlane!Next]_StreamPlane!vars
+OpenPeers == {p \in Peers : StreamPlane!InTurn(p) \/ chan[p] > 0}
+
+LEMMA InitialProjection ==
+    ASSUME Init, MaxChan \in Nat
+    PROVE StreamFenceInv /\ StreamPlane!Init
+BY SMT DEF Init, StreamPlane!Init, LifecyclePlane!Init, StreamFenceInv, ChannelRange, ClosedChannels
+
+LEMMA NoPositiveChannelUnbind ==
+    ASSUME ChannelRange, \A p \in Peers : chan[p] <= 0
+    PROVE [p \in Peers |-> LifecyclePlane!UnbindVal(chan[p])] = chan
+<1>1. ASSUME NEW p \in Peers
+      PROVE LifecyclePlane!UnbindVal(chan[p]) = chan[p]
+    BY SMT DEF ChannelRange, LifecyclePlane!UnbindVal
+<1> QED BY SMT, <1>1 DEF ChannelRange, LifecyclePlane!UnbindVal
+
+LEMMA NoOpenChannels ==
+    ASSUME ChannelRange, OpenPeers = {}
+    PROVE \A p \in Peers : chan[p] <= 0
+<1>1. ASSUME NEW p \in Peers PROVE ~(chan[p] > 0)
+    BY SMT DEF OpenPeers
+<1>2. ASSUME NEW p \in Peers PROVE chan[p] <= 0
+    BY SMT, <1>1 DEF ChannelRange
+<1> QED BY SMT, <1>2
+
+LEMMA ProjectionStutter ==
+    UNCHANGED <<sharedFenceVars, streamOnlyVars>> => StreamStep
+BY SMT DEF sharedFenceVars, streamOnlyVars, StreamStep, StreamPlane!vars,
+           StreamPlane!fenceVars, StreamPlane!cursorVars
+
+LEMMA ClosedStutter ==
+    ClosedChannels /\ UNCHANGED <<phase, chan>> => ClosedChannels'
+BY SMT DEF ClosedChannels
+
+LEMMA ChannelBoundsAfterStreamStep ==
+    ASSUME MaxChan \in Nat, ChannelRange, StreamStep
+    PROVE ChannelRange'
+<1>1. CASE UNCHANGED chan
+    BY SMT, <1>1 DEF ChannelRange
+<1>2. CASE \E p \in Peers, r \in BOOLEAN : StreamPlane!BindChannel(p, r)
+    <2>1. PICK p \in Peers, r \in BOOLEAN : StreamPlane!BindChannel(p, r)
+        BY SMT, <1>2
+    <2> QED BY SMT, <2>1 DEF ChannelRange, StreamPlane!BindChannel, StreamPlane!LastChan
+<1>3. CASE chan' = [p \in Peers |-> StreamPlane!UnbindVal(chan[p])]
+    BY SMT, <1>3 DEF ChannelRange, StreamPlane!UnbindVal
+<1>4. CASE \E S \in SUBSET Peers :
+        chan' = [p \in Peers |-> IF p \in S THEN StreamPlane!UnbindVal(chan[p]) ELSE chan[p]]
+    <2>1. PICK S \in SUBSET Peers :
+          chan' = [p \in Peers |-> IF p \in S THEN StreamPlane!UnbindVal(chan[p]) ELSE chan[p]]
+        BY SMT, <1>4
+    <2> QED BY SMT, <2>1 DEF ChannelRange, StreamPlane!UnbindVal
+<1> QED BY SMT, <1>1, <1>2, <1>3, <1>4
+    DEF StreamStep, StreamPlane!Next, StreamPlane!vars, StreamPlane!fenceVars,
+        StreamPlane!cursorVars, StreamPlane!AppendLogItem, StreamPlane!PeerToolCall,
+        StreamPlane!RotateContexts, StreamPlane!BeginTurn, StreamPlane!CommitTurn,
+        StreamPlane!UnbindChannels, StreamPlane!TerminalQuiescent
+
+LEMMA UnbindStep ==
+    ASSUME NEW S, StreamPlane!UnbindChannels(S)
+    PROVE StreamStep
+BY SMT DEF StreamStep, StreamPlane!Next, StreamPlane!UnbindChannels
+LEMMA RotateStep ==
+    ASSUME NEW S, StreamPlane!RotateContexts(S)
+    PROVE StreamStep
+BY SMT DEF StreamStep, StreamPlane!Next, StreamPlane!RotateContexts
+LEMMA BindStep ==
+    ASSUME NEW p \in Peers, NEW r \in BOOLEAN, StreamPlane!BindChannel(p, r)
+    PROVE StreamStep
+BY SMT DEF StreamStep, StreamPlane!Next
+
+LEMMA ActivateStep ==
+    ASSUME StreamFenceInv, ComposedActivateEpoch
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. phase' = "Open"
+    BY SMT DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch
+<1>2. CASE runEpoch > 0 /\ phase = "Quiescent" /\ stopReason = "Paused"
+    BY SMT, <1>1, <1>2, RotateStep DEF ComposedActivateEpoch, ClosedChannels
+<1>3. CASE runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"} /\ OpenPeers # {}
+    BY SMT, <1>1, <1>3, UnbindStep DEF ComposedActivateEpoch, ClosedChannels, OpenPeers
+<1>4. CASE ~(runEpoch > 0 /\ phase = "Quiescent" /\ stopReason = "Paused")
+             /\ ~(runEpoch > 0 /\ phase \in {"Open", "Draining", "Settling"} /\ OpenPeers # {})
+    <2>1. phase = "Idle" \/ OpenPeers = {}
+        BY SMT, <1>4 DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, OpenPeers
+    <2>2. chan' = chan
+        BY SMT, <2>1, NoOpenChannels, NoPositiveChannelUnbind
+           DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, StreamFenceInv, ClosedChannels
+    <2> QED BY SMT, <1>1, <1>4, <2>2, ProjectionStutter
+        DEF ComposedActivateEpoch, LifecyclePlane!ActivateEpoch, ClosedChannels, OpenPeers, sharedFenceVars
+<1> QED BY SMT, <1>2, <1>3, <1>4
+
+LEMMA ReserveStep ==
+    ASSUME StreamFenceInv, NEW p \in Peers, NEW ok \in BOOLEAN, ComposedReserveOrCheckSavedPeer(p, ok)
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. phase' \in {"Open", "Settling"}
+    BY SMT DEF ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer
+<1> DEFINE hasSaved == LifecyclePlane!HasSavedSession(p)
+           newCost == IF peerExec[p] = "Unmeasured" /\ ok /\ hasSaved
+                      THEN LifecyclePlane!AddCost(meter, 1) ELSE meter
+           willSettle == (hasSaved /\ ~ok /\ peerExec[p] = "Unmeasured")
+                         \/ ((~hasSaved \/ ok) /\ newCost >= SoftCostLimit)
+           willReset == hasSaved /\ ~ok /\ peerExec[p] # "Unmeasured"
+<1>2. CASE ~willSettle
+    <2>1. willReset \in BOOLEAN /\ StreamPlane!BindChannel(p, willReset)
+        BY SMT, <1>2 DEF ComposedReserveOrCheckSavedPeer, willSettle, willReset, newCost, hasSaved
+    <2> QED BY SMT, <1>1, <2>1, BindStep DEF ClosedChannels
+<1>3. CASE willSettle /\ OpenPeers # {}
+    BY SMT, <1>1, <1>3, UnbindStep
+       DEF ComposedReserveOrCheckSavedPeer, ClosedChannels, OpenPeers, willSettle, newCost, hasSaved
+<1>4. CASE willSettle /\ OpenPeers = {}
+    <2>1. chan' = [q \in Peers |-> LifecyclePlane!UnbindVal(chan[q])] /\ UNCHANGED needsBootstrap
+        BY SMT, <1>4 DEF ComposedReserveOrCheckSavedPeer, LifecyclePlane!ReserveOrCheckSavedPeer,
+                          willSettle, newCost, hasSaved
+    <2>2. chan' = chan
+        BY SMT, <1>4, <2>1, NoOpenChannels, NoPositiveChannelUnbind DEF StreamFenceInv
+    <2> QED BY SMT, <1>1, <1>4, <2>1, <2>2, ProjectionStutter
+        DEF ComposedReserveOrCheckSavedPeer, ClosedChannels, sharedFenceVars, OpenPeers,
+            willSettle, newCost, hasSaved
+<1> QED BY SMT, <1>2, <1>3, <1>4
+
+LEMMA CompleteStep ==
+    ASSUME StreamFenceInv, NEW p \in Peers, ComposedCompleteTurn(p)
+    PROVE StreamStep /\ ClosedChannels'
+<1> DEFINE settleAll == phase = "Open" /\ LifecyclePlane!AddCost(meter, 1) >= SoftCostLimit
+<1>1. chan[p] \in 1..MaxChan /\ settleAll \in BOOLEAN /\ StreamPlane!CommitTurn(p, chan[p], settleAll)
+    BY SMT DEF ComposedCompleteTurn, LifecyclePlane!CompletePeerTurn, StreamFenceInv, ChannelRange, settleAll
+<1>2. StreamStep
+    BY SMT, <1>1 DEF StreamStep, StreamPlane!Next
+<1>3. ClosedChannels'
+    BY SMT DEF ClosedChannels, ComposedCompleteTurn, LifecyclePlane!CompletePeerTurn
+<1> QED BY SMT, <1>2, <1>3
+
+LEMMA AbortStep ==
+    ASSUME NEW p \in Peers, NEW ok \in BOOLEAN, ComposedAbortTurn(p, ok)
+    PROVE StreamStep /\ ClosedChannels'
+BY SMT, UnbindStep DEF ComposedAbortTurn, ClosedChannels, LifecyclePlane!AbortPeerTurn
+
+LEMMA SignalStep ==
+    ASSUME StreamFenceInv, NEW reason, ComposedSignalStop(reason)
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. phase' \in {"Draining", "Settling"} /\ UNCHANGED needsBootstrap
+    BY SMT DEF ComposedSignalStop, LifecyclePlane!SignalStop
+<1>2. CASE reason \in {"GoalConverged", "Paused"} /\ OpenPeers # {}
+    BY SMT, <1>1, <1>2, UnbindStep DEF ComposedSignalStop, OpenPeers, ClosedChannels
+<1>3. CASE reason = "TimeLimit"
+    BY SMT, <1>1, <1>3, ProjectionStutter
+       DEF ComposedSignalStop, LifecyclePlane!SignalStop, ClosedChannels, sharedFenceVars
+<1>4. CASE OpenPeers = {} /\ reason \in {"GoalConverged", "Paused"}
+    <2>1. chan' = chan
+        BY SMT, <1>4, NoOpenChannels, NoPositiveChannelUnbind
+           DEF ComposedSignalStop, LifecyclePlane!SignalStop, StreamFenceInv
+    <2> QED BY SMT, <1>1, <1>4, <2>1, ProjectionStutter
+        DEF ComposedSignalStop, OpenPeers, sharedFenceVars, ClosedChannels
+<1> QED BY SMT, <1>2, <1>3, <1>4 DEF ComposedSignalStop, LifecyclePlane!SignalStop
+
+LEMMA StopChannelStep ==
+    ASSUME StreamFenceInv, NEW p \in Peers, NEW ok \in BOOLEAN, ComposedStopChannelInSettlement(p, ok)
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. phase' = "Settling" /\ UNCHANGED needsBootstrap
+    BY SMT DEF ComposedStopChannelInSettlement, LifecyclePlane!StopPeerChannelInSettlement
+<1>2. CASE StreamPlane!InTurn(p) \/ chan[p] > 0
+    BY SMT, <1>1, <1>2, UnbindStep DEF ComposedStopChannelInSettlement, ClosedChannels
+<1>3. CASE ~StreamPlane!InTurn(p) /\ ~(chan[p] > 0)
+    <2>1. chan' = chan
+        BY SMT, <1>3 DEF ComposedStopChannelInSettlement, LifecyclePlane!StopPeerChannelInSettlement,
+                          LifecyclePlane!UnbindVal, StreamFenceInv, ChannelRange
+    <2> QED BY SMT, <1>1, <1>3, <2>1, ProjectionStutter
+        DEF ComposedStopChannelInSettlement, ClosedChannels, sharedFenceVars
+<1> QED BY SMT, <1>2, <1>3
+
+\* Drain and both settlement paths share this stream effect.
+LEMMA CohortUnbindStep ==
+    ASSUME StreamFenceInv,
+        chan' = [p \in Peers |-> LifecyclePlane!UnbindVal(chan[p])],
+        UNCHANGED needsBootstrap,
+        IF OpenPeers # {} THEN StreamPlane!UnbindChannels(OpenPeers) ELSE UNCHANGED streamOnlyVars
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. \A p \in Peers : chan'[p] <= 0
+    BY SMT DEF StreamFenceInv, ChannelRange, LifecyclePlane!UnbindVal
+<1>2. CASE OpenPeers # {}
+    BY SMT, <1>1, <1>2, UnbindStep DEF ClosedChannels
+<1>3. CASE OpenPeers = {}
+    BY SMT, <1>1, <1>3, NoOpenChannels, NoPositiveChannelUnbind, ProjectionStutter
+       DEF StreamFenceInv, ClosedChannels, sharedFenceVars
+<1> QED BY SMT, <1>2, <1>3
+
+LEMMA PeerToolStep ==
+    ASSUME ClosedChannels, NEW p \in Peers, NEW c \in 1..MaxChan, NEW e \in BOOLEAN,
+           NEW t, NEW m \in BOOLEAN, NEW k \in StreamPlane!LogKeys,
+           ComposedPeerTool(p, c, e, t, m, k),
+           ~e => t = StreamPlane!AllTarget /\ m = FALSE /\ k = StreamPlane!NoKey
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. UNCHANGED <<phase, chan>>
+    BY SMT DEF ComposedPeerTool, StreamPlane!PeerToolCall, StreamPlane!fenceVars, lifecycleOnlyVars
+<1>2. StreamStep
+    BY SMT DEF ComposedPeerTool, StreamPlane!PeerToolCall, StreamStep, StreamPlane!Next
+<1> QED BY SMT, <1>1, <1>2, ClosedStutter
+
+LEMMA FencedWorkspaceStep ==
+    ASSUME ClosedChannels, NEW p \in Peers, NEW c \in 1..MaxChan, NEW ACTION Act,
+           FencedWsCall(p, c, Act)
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. UNCHANGED <<phase, chan>>
+    BY SMT DEF FencedWsCall, lifecycleOnlyVars, sharedFenceVars, StreamPlane!PeerToolCall, StreamPlane!fenceVars
+<1>2. StreamStep
+    BY SMT, ProjectionStutter DEF FencedWsCall, StreamStep, StreamPlane!Next
+<1> QED BY SMT, <1>1, <1>2, ClosedStutter
+
+LEMMA BeginStep ==
+    ASSUME ClosedChannels, NEW p \in Peers, NEW w \in BOOLEAN, ComposedBeginTurn(p, w)
+    PROVE StreamStep /\ ClosedChannels'
+<1>1. UNCHANGED <<phase, chan>>
+    BY SMT DEF ComposedBeginTurn, LifecyclePlane!BeginPeerTurn, StreamPlane!BeginTurn, StreamPlane!fenceVars
+<1>2. StreamStep
+    BY SMT DEF ComposedBeginTurn, StreamStep, StreamPlane!Next
+<1> QED BY SMT, <1>1, <1>2, ClosedStutter
+
+LEMMA StreamAndFenceStep ==
+    ASSUME MaxChan \in Nat, StreamFenceInv, [Next]_vars
+    PROVE StreamStep /\ StreamFenceInv'
+<1>1. StreamStep /\ ClosedChannels'
+    <2>1. CASE ComposedActivateEpoch
+        BY SMT, <2>1, ActivateStep
+    <2>2. CASE \E p \in Peers, ok \in BOOLEAN : ComposedReserveOrCheckSavedPeer(p, ok)
+        BY SMT, <2>2, ReserveStep
+    <2>3. CASE \E p \in Peers, w \in BOOLEAN : ComposedBeginTurn(p, w)
+        BY SMT, <2>3, BeginStep DEF StreamFenceInv
+    <2>4. CASE \E p \in Peers : ComposedCompleteTurn(p)
+        BY SMT, <2>4, CompleteStep
+    <2>5. CASE \E p \in Peers, ok \in BOOLEAN : ComposedAbortTurn(p, ok)
+        BY SMT, <2>5, AbortStep
+    <2>6. CASE \E p \in Peers, c \in 1..MaxChan, imm \in BOOLEAN, k \in StreamPlane!LogKeys :
+            ComposedPeerTool(p, c, TRUE, StreamPlane!AllTarget, imm, k)
+        BY SMT, <2>6, PeerToolStep DEF StreamFenceInv
+    <2>7. CASE \E p \in Peers, c \in 1..MaxChan :
+            ComposedPeerTool(p, c, FALSE, StreamPlane!AllTarget, FALSE, StreamPlane!NoKey)
+        BY SMT, <2>7, PeerToolStep DEF StreamFenceInv, StreamPlane!LogKeys, StreamPlane!NoKey
+    <2>8. CASE \E p \in Peers, c \in 1..MaxChan : FencedWsCall(p, c, WorkspacePlane!OpenProposal(p))
+        BY SMT, <2>8, FencedWorkspaceStep DEF StreamFenceInv
+    <2>9. CASE \E p \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+            FencedWsCall(p, c, WorkspacePlane!UpdateProposalHead(p, id))
+        BY SMT, <2>9, FencedWorkspaceStep DEF StreamFenceInv
+    <2>10. CASE \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+            FencedWsCall(r, c, WorkspacePlane!ApproveProposal(r, id))
+        BY SMT, <2>10, FencedWorkspaceStep DEF StreamFenceInv
+    <2>11. CASE \E r \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+            FencedWsCall(r, c, WorkspacePlane!RevokeApproval(r, id))
+        BY SMT, <2>11, FencedWorkspaceStep DEF StreamFenceInv
+    <2>12. CASE \E q \in Peers, c \in 1..MaxChan, id \in 1..MaxProposals :
+            FencedWsCall(q, c, WorkspacePlane!RequestIntegration(q, id))
+        BY SMT, <2>12, FencedWorkspaceStep DEF StreamFenceInv
+    <2>13. CASE \E r \in {"GoalConverged", "Paused", "TimeLimit"} : ComposedSignalStop(r)
+        BY SMT, <2>13, SignalStep
+    <2>14. CASE ComposedEndDrain \/ ComposedSettleRuntimeEpoch \/ ComposedSettleCrashedOrganization
+        BY SMT, <2>14, CohortUnbindStep
+           DEF ComposedEndDrain, LifecyclePlane!EndDrain,
+               ComposedSettleRuntimeEpoch, LifecyclePlane!SettleParentRuntimeAndEpoch,
+               ComposedSettleCrashedOrganization, LifecyclePlane!SettleInterruptedEpochRecord, OpenPeers
+    <2>15. CASE \E p \in Peers, ok \in BOOLEAN : ComposedStopChannelInSettlement(p, ok)
+        BY SMT, <2>15, StopChannelStep
+    <2>16. CASE \E p \in Peers : ComposedRegisterReservedChannelScope(p)
+        BY SMT, <2>16, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, ComposedRegisterReservedChannelScope, LifecyclePlane!RegisterReservedChannelScope,
+               sharedFenceVars
+    <2>17. CASE \E id \in 1..MaxProposals, mOk \in BOOLEAN, tp \in BOOLEAN :
+            ComposedBeginEvaluation(id, mOk, tp)
+        BY SMT, <2>17, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, ComposedBeginEvaluation, LifecyclePlane!BeginSubordinateVerify,
+               lifecycleOnlyVars, sharedFenceVars
+    <2>18. CASE \E ok \in BOOLEAN : ComposedCompleteVerificationAndPreCommit(ok)
+        BY SMT, <2>18, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, ComposedCompleteVerificationAndPreCommit,
+               LifecyclePlane!EndSubordinateVerify, sharedFenceVars
+    <2>19. CASE ComposedBeginVerifyFinal \/ ComposedCrashController
+        BY SMT, <2>19, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, ComposedBeginVerifyFinal, LifecyclePlane!BeginVerifyFinal,
+               ComposedCrashController, LifecyclePlane!CrashController, sharedFenceVars
+    <2>20. CASE \E ok \in BOOLEAN : LifecyclePlane!CompleteVerifyFinal(ok) /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+        BY SMT, <2>20, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, LifecyclePlane!CompleteVerifyFinal, sharedFenceVars
+    <2>21. CASE LifecyclePlane!CleanupResources /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+        BY SMT, <2>21, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, LifecyclePlane!CleanupResources, sharedFenceVars
+    <2>22. CASE \E s \in LifecyclePlane!Scopes :
+            LifecyclePlane!ObserveOrphanOrWitnessScopeStopped(s) /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+        BY SMT, <2>22, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, LifecyclePlane!ObserveOrphanOrWitnessScopeStopped, sharedFenceVars
+    <2>23. CASE LifecyclePlane!TerminalHalted /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+        BY SMT, <2>23, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, LifecyclePlane!TerminalHalted, LifecyclePlane!vars, LifecyclePlane!endVars,
+               sharedFenceVars
+    <2>24. CASE UNCHANGED <<lifecycleOnlyVars, sharedFenceVars, streamOnlyVars>>
+        BY SMT, <2>24, ProjectionStutter, ClosedStutter
+           DEF StreamFenceInv, lifecycleOnlyVars, sharedFenceVars
+    <2> QED BY SMT, <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7, <2>8, <2>9,
+                     <2>10, <2>11, <2>12, <2>13, <2>14, <2>15, <2>16, <2>17, <2>18,
+                     <2>19, <2>20, <2>21, <2>22, <2>23, <2>24 DEF Next, vars
+<1>2. ChannelRange'
+    BY SMT, <1>1, ChannelBoundsAfterStreamStep DEF StreamFenceInv
+<1> QED BY SMT, <1>1, <1>2 DEF StreamFenceInv
+
+\* MaxChan \in Nat is the existing organization parameter assumption.
+THEOREM OrganizationSafetyRefinesCausalStream ==
+    ASSUME MaxChan \in Nat, OrganizationSafety
+    PROVE StreamPlane!SafetySpec
+<1>1. OrganizationSafety => []StreamFenceInv
+    BY PTL, InitialProjection, StreamAndFenceStep DEF OrganizationSafety
+<1>2. OrganizationSafety => [][StreamPlane!Next]_StreamPlane!vars
+    BY PTL, <1>1, StreamAndFenceStep DEF OrganizationSafety, StreamStep
+<1> QED BY PTL, InitialProjection, <1>2 DEF OrganizationSafety, StreamStep, StreamPlane!SafetySpec
+=============================================================================

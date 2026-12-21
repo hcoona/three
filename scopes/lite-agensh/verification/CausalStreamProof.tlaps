@@ -1,0 +1,306 @@
+-------------------------- MODULE CausalStreamProof --------------------------
+EXTENDS CausalStream, TLAPS
+LOCAL INSTANCE SequenceTheorems_proofs
+
+\* The invariant retains the log's sequence type and the concrete cursor
+\* coherence needed to interpret each peer's durable acknowledgment range.
+LogItems == [author : AllActors, target : Targets, imm : BOOLEAN, key : LogKeys]
+CursorState ==
+    /\ needsBootstrap \in [Peers -> BOOLEAN]
+    /\ chan \in [Peers -> Int]
+    /\ baseCursor \in [Peers -> Nat]
+    /\ immCursor \in [Peers -> Nat]
+    /\ turnSnap \in [Peers -> Int]
+    /\ inflightImm \in [Peers -> Nat]
+
+StreamInv == log \in Seq(LogItems) /\ Len(log) \in Nat /\ CursorState /\ CursorCoherence
+
+LEMMA InitialState == ASSUME Init PROVE StreamInv /\ HighStream!StreamInit
+<1>1. log \in Seq(LogItems) /\ Len(log) = 0
+    BY SMT, EmptySeq DEF Init
+<1>2. CursorState /\ CursorCoherence
+    BY SMT, <1>1 DEF Init, CursorState, CursorCoherence, InTurn
+<1>3. 1..0 = {}
+    BY SMT
+<1>4. MappedAcked = [p \in Peers |-> {}]
+    <2>1. ASSUME NEW p \in Peers PROVE MappedAcked[p] = {}
+        BY SMT, <1>3 DEF Init, MappedAcked
+    <2> QED BY SMT, <2>1 DEF MappedAcked
+<1>5. MappedBootstrapped = [p \in Peers |-> FALSE]
+    BY SMT DEF Init, MappedBootstrapped
+<1> QED BY SMT, <1>1, <1>2, <1>4, <1>5 DEF Init, StreamInv, HighStream!StreamInit
+
+LogExtends ==
+    /\ Len(log') \in Nat
+    /\ Len(log') >= Len(log)
+    /\ \A i \in 1..Len(log) : log'[i] = log[i]
+
+LEMMA AppendFacts ==
+    ASSUME StreamInv, NEW item \in LogItems, log' = Append(log, item)
+    PROVE  /\ log' \in Seq(LogItems) /\ Len(log') \in Nat
+           /\ Len(log') = Len(log) + 1 /\ LogExtends
+BY SMT, AppendProperties DEF StreamInv, LogExtends
+
+\* Entries above a durable cursor cannot affect the mapped acknowledgments.
+LEMMA DurablePrefix ==
+    ASSUME StreamInv, LogExtends, UNCHANGED <<baseCursor, immCursor>>
+    PROVE UNCHANGED MappedAcked
+<1>1. ASSUME NEW p \in Peers
+      PROVE MappedAcked'[p] = MappedAcked[p]
+    <2>1. immCursor[p] \in Nat /\ immCursor[p] <= Len(log)
+        BY SMT DEF StreamInv, CursorState, CursorCoherence
+    <2>2. ASSUME NEW i \in 1..immCursor[p]
+          PROVE i <= Len(log) /\ i <= Len(log') /\ log'[i] = log[i]
+        <3>1. i \in 1..Len(log)
+            BY SMT, <2>1 DEF StreamInv
+        <3> QED BY SMT, <3>1 DEF StreamInv, LogExtends
+    <2>3. ASSUME NEW i PROVE i \in MappedAcked'[p] <=> i \in MappedAcked[p]
+        <3>1. CASE i \in 1..immCursor[p]
+            BY SMT, <3>1, <2>2 DEF MappedAcked, VisibleTo
+        <3>2. CASE i \notin 1..immCursor[p]
+            BY SMT, <3>2 DEF MappedAcked
+        <3> QED BY SMT, <3>1, <3>2
+    <2> QED BY SMT, <2>3, SetExtensionality
+<1> QED BY SMT, <1>1 DEF MappedAcked
+
+LEMMA StablePeerAck ==
+    ASSUME NEW p \in Peers, UNCHANGED log,
+           baseCursor'[p] = baseCursor[p], immCursor'[p] = immCursor[p]
+    PROVE MappedAcked'[p] = MappedAcked[p]
+<1>1. ASSUME NEW i PROVE i \in MappedAcked'[p] <=> i \in MappedAcked[p]
+    BY SMT DEF MappedAcked, VisibleTo
+<1> QED BY IsaWithSetExtensionality, <1>1
+
+LEMMA StableAckProjection ==
+    ASSUME UNCHANGED <<log, baseCursor, immCursor>>
+    PROVE UNCHANGED MappedAcked
+<1>1. ASSUME NEW p \in Peers PROVE MappedAcked'[p] = MappedAcked[p]
+    BY SMT, StablePeerAck
+<1> QED BY SMT, <1>1 DEF MappedAcked
+
+LEMMA StableProjection ==
+    ASSUME UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>>
+    PROVE UNCHANGED HighStream!streamVars
+<1>1. UNCHANGED MappedAcked
+    BY SMT, StableAckProjection
+<1> QED BY SMT, <1>1 DEF HighStream!streamVars, MappedBootstrapped
+
+LEMMA ResetProjection ==
+    ASSUME NEW S \in (SUBSET Peers) \ {{}},
+           needsBootstrap' = [p \in Peers |-> IF p \in S THEN TRUE ELSE needsBootstrap[p]],
+           UNCHANGED <<log, baseCursor, immCursor>>
+    PROVE HighStream!AtomicResetBootstrap(S)
+<1>1. ASSUME NEW p \in Peers
+      PROVE MappedBootstrapped'[p] = IF p \in S THEN FALSE ELSE MappedBootstrapped[p]
+    BY SMT DEF MappedBootstrapped
+<1>2. MappedBootstrapped' = [p \in Peers |-> IF p \in S THEN FALSE ELSE MappedBootstrapped[p]]
+    BY SMT, <1>1 DEF MappedBootstrapped
+<1> QED BY SMT, <1>2, StableAckProjection DEF HighStream!AtomicResetBootstrap
+
+LEMMA AppendedStreamStep ==
+    ASSUME NEW a \in AllActors, NEW m \in BOOLEAN, NEW k \in HighStream!LogKeys,
+           NEW t \in HighStream!Targets \ {a}, HighStream!AtomicAppendLog(a, t, m, k)
+    PROVE HighStream!StreamNext
+BY SMT DEF HighStream!StreamNext
+
+LEMMA ObservedStreamStep ==
+    ASSUME NEW p \in Peers, NEW T \in 0..Len(log), NEW I \in T..Len(log),
+           HighStream!AtomicObserveTurn(p, T, I)
+    PROVE HighStream!StreamNext
+BY SMT DEF HighStream!StreamNext
+
+LEMMA ExternalAppendStep ==
+    ASSUME StreamInv, NEW a \in AllActors \ Peers, NEW t \in Targets \ {a},
+           NEW m \in BOOLEAN, NEW k \in LogKeys, AppendLogItem(a, t, m, k)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. [author |-> a, target |-> t, imm |-> m, key |-> k] \in LogItems
+    BY SMT DEF LogItems
+<1>2. /\ log' \in Seq(LogItems) /\ Len(log') \in Nat /\ LogExtends
+    BY SMT, <1>1, AppendFacts DEF AppendLogItem
+<1>3. UNCHANGED MappedAcked
+    BY DurablePrefix, <1>2 DEF AppendLogItem, cursorVars
+<1>4. StreamInv'
+    BY SMT, <1>2 DEF StreamInv, CursorState, CursorCoherence, InTurn, LogExtends,
+                     AppendLogItem, fenceVars, cursorVars
+<1>5. HighStream!AtomicAppendLog(a, t, m, k)
+    BY SMT, <1>3 DEF AppendLogItem, fenceVars, HighStream!AtomicAppendLog, MappedBootstrapped,
+                     HighStream!Targets, HighStream!LogKeys, HighStream!AllTarget, HighStream!NoKey,
+                     Targets, LogKeys, AllTarget, NoKey
+<1>6. HighStream!StreamNext
+    BY SMT, <1>5, AppendedStreamStep DEF HighStream!Targets, HighStream!LogKeys, HighStream!AllTarget,
+                                        HighStream!NoKey, Targets, LogKeys, AllTarget, NoKey
+<1> QED BY SMT, <1>4, <1>6
+
+LEMMA PeerToolStep ==
+    ASSUME Peers \subseteq AllActors, StreamInv, NEW p \in Peers, NEW c, NEW e \in BOOLEAN, NEW t,
+           NEW m, NEW k, PeerToolCall(p, c, e, t, m, k)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. /\ log' \in Seq(LogItems) /\ Len(log') \in Nat /\ LogExtends
+      /\ Len(log') = IF e THEN Len(log) + 1 ELSE Len(log)
+    <2>1. CASE e
+        <3>1. [author |-> p, target |-> t, imm |-> m, key |-> k] \in LogItems
+            BY SMT, <2>1 DEF PeerToolCall, LogItems
+        <3> QED BY SMT, <2>1, <3>1, AppendFacts DEF PeerToolCall
+    <2>2. CASE ~e
+        BY SMT, <2>2 DEF StreamInv, PeerToolCall, LogExtends
+    <2> QED BY SMT, <2>1, <2>2
+<1>2. UNCHANGED MappedAcked
+    BY DurablePrefix, <1>1 DEF PeerToolCall
+<1>3. StreamInv'
+    BY SMT, <1>1 DEF StreamInv, CursorState, CursorCoherence, InTurn, LogExtends,
+                     PeerToolCall, fenceVars
+<1>4. CASE e
+    <2>1. HighStream!AtomicAppendLog(p, t, m, k)
+        BY SMT, <1>2, <1>4 DEF PeerToolCall, HighStream!AtomicAppendLog, fenceVars, MappedBootstrapped,
+            HighStream!Targets, HighStream!LogKeys, HighStream!AllTarget, HighStream!NoKey,
+            Targets, LogKeys, AllTarget, NoKey
+    <2> QED BY SMT, <1>3, <2>1 DEF HighStream!StreamNext, HighStream!AtomicAppendLog
+<1>5. CASE ~e
+    BY SMT, <1>2, <1>3, <1>5 DEF PeerToolCall, HighStream!streamVars, fenceVars, MappedBootstrapped
+<1> QED BY SMT, <1>4, <1>5
+
+LEMMA BindStep ==
+    ASSUME StreamInv, NEW p \in Peers, NEW r \in BOOLEAN, BindChannel(p, r)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn,
+               BindChannel, LastChan, cursorVars
+<1>2. CASE r
+    <2>1. needsBootstrap' = [q \in Peers |-> IF q \in {p} THEN TRUE ELSE needsBootstrap[q]]
+        BY SMT, <1>2 DEF BindChannel, StreamInv, CursorState
+    <2>2. HighStream!AtomicResetBootstrap({p})
+        BY SMT, <2>1, ResetProjection DEF BindChannel, cursorVars
+    <2> QED BY SMT, <1>1, <2>2 DEF HighStream!StreamNext
+<1>3. CASE ~r
+    <2>1. UNCHANGED HighStream!streamVars
+        BY SMT, <1>3, StableProjection DEF BindChannel, cursorVars
+    <2> QED BY SMT, <1>1, <2>1
+<1> QED BY SMT, <1>2, <1>3
+
+LEMMA RotateStep ==
+    ASSUME StreamInv, NEW S, RotateContexts(S)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, RotateContexts, cursorVars
+<1>2. HighStream!AtomicResetBootstrap(S)
+    BY SMT, ResetProjection DEF RotateContexts, cursorVars
+<1>3. HighStream!StreamNext
+    BY SMT, <1>2 DEF RotateContexts, HighStream!StreamNext
+<1> QED BY SMT, <1>1, <1>3
+
+LEMMA BeginStep ==
+    ASSUME StreamInv, NEW p \in Peers, NEW w, BeginTurn(p, w)
+    PROVE StreamInv' /\ UNCHANGED HighStream!streamVars
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, BeginTurn, fenceVars
+<1>2. UNCHANGED HighStream!streamVars
+    BY SMT, StableProjection DEF BeginTurn, fenceVars
+<1> QED BY SMT, <1>1, <1>2
+
+LEMMA UnbindStep ==
+    ASSUME StreamInv, NEW S, UnbindChannels(S)
+    PROVE StreamInv' /\ UNCHANGED HighStream!streamVars
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, UnbindChannels, UnbindVal
+<1>2. UNCHANGED HighStream!streamVars
+    BY SMT, StableProjection DEF UnbindChannels
+<1> QED BY SMT, <1>1, <1>2
+
+LEMMA CommitObservation ==
+    ASSUME StreamInv, NEW p \in Peers, NEW c, NEW sa, CommitTurn(p, c, sa)
+    PROVE StreamInv' /\ HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, CommitTurn, UnbindVal
+<1>2. /\ turnSnap[p] \in 0..Len(log)
+      /\ inflightImm[p] \in turnSnap[p]..Len(log)
+      /\ \A j \in MappedAcked[p] : IF log[j].imm THEN j <= inflightImm[p] ELSE j <= turnSnap[p]
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, CommitTurn, MappedAcked
+<1>3. MappedAcked' =
+       [MappedAcked EXCEPT ![p] = @ \cup
+           {i \in 1..inflightImm[p] : VisibleTo(p, log[i]) /\ (i <= turnSnap[p] \/ log[i].imm)}]
+    <2> DEFINE Observed ==
+        {i \in 1..inflightImm[p] : VisibleTo(p, log[i]) /\ (i <= turnSnap[p] \/ log[i].imm)}
+    <2>1. MappedAcked[p] \subseteq Observed
+        BY SMT, <1>2 DEF StreamInv, CursorState, CursorCoherence, InTurn, CommitTurn, MappedAcked, Observed
+    <2>2. MappedAcked'[p] = Observed
+        BY SMT, <1>2 DEF StreamInv, CursorState, CommitTurn, MappedAcked, Observed
+    <2>3. ASSUME NEW q \in Peers, q # p PROVE MappedAcked'[q] = MappedAcked[q]
+        <3>1. /\ UNCHANGED log
+              /\ baseCursor'[q] = baseCursor[q]
+              /\ immCursor'[q] = immCursor[q]
+            BY SMT, <2>3 DEF StreamInv, CursorState, CommitTurn
+        <3> QED BY SMT, <3>1, StablePeerAck
+    <2>4. MappedAcked[p] \cup Observed = Observed
+        BY SMT, <2>1, SetExtensionality
+    <2> DEFINE Updated == [MappedAcked EXCEPT ![p] = @ \cup Observed]
+    <2>5. ASSUME NEW q \in Peers
+          PROVE Updated[q] = IF q = p THEN MappedAcked[p] \cup Observed ELSE MappedAcked[q]
+        BY SMT DEF Updated, MappedAcked
+    <2>6. ASSUME NEW q \in Peers PROVE MappedAcked'[q] = Updated[q]
+        BY SMT, <2>2, <2>3, <2>4, <2>5
+    <2> QED BY SMT, <2>6 DEF Updated, MappedAcked, Observed
+<1>4. MappedBootstrapped' = [MappedBootstrapped EXCEPT ![p] = TRUE]
+    BY SMT DEF StreamInv, CursorState, CommitTurn, MappedBootstrapped
+<1> QED BY SMT, <1>1, <1>2, <1>3, <1>4
+    DEF HighStream!AtomicObserveTurn, CommitTurn, VisibleTo, HighStream!VisibleTo,
+        AllTarget, HighStream!AllTarget
+
+LEMMA CommitStep ==
+    ASSUME StreamInv, NEW p \in Peers, NEW c, NEW sa, CommitTurn(p, c, sa)
+    PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. StreamInv' /\ HighStream!AtomicObserveTurn(p, turnSnap[p], inflightImm[p])
+    BY SMT, CommitObservation
+<1>2. turnSnap[p] \in 0..Len(log) /\ inflightImm[p] \in turnSnap[p]..Len(log)
+    BY SMT, <1>1 DEF HighStream!AtomicObserveTurn
+<1>3. HighStream!StreamNext
+    BY SMT, <1>1, <1>2, ObservedStreamStep
+<1> QED BY SMT, <1>1, <1>3
+
+LEMMA StutterStep ==
+    ASSUME StreamInv, UNCHANGED vars
+    PROVE StreamInv' /\ UNCHANGED HighStream!streamVars
+<1>1. StreamInv'
+    BY SMT DEF StreamInv, CursorState, CursorCoherence, InTurn, vars, fenceVars, cursorVars
+<1>2. UNCHANGED HighStream!streamVars
+    BY SMT, StableProjection DEF vars, fenceVars, cursorVars
+<1> QED BY SMT, <1>1, <1>2
+
+LEMMA StreamStep ==
+    Peers \subseteq AllActors /\ StreamInv /\ [Next]_vars
+        => StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+<1>1. ASSUME Peers \subseteq AllActors, StreamInv, Next
+      PROVE StreamInv' /\ [HighStream!StreamNext]_HighStream!streamVars
+    <2>1. CASE \E a \in AllActors \ Peers, m \in BOOLEAN, k \in LogKeys :
+                    \E t \in Targets \ {a} : AppendLogItem(a, t, m, k)
+        BY SMT, <1>1, <2>1, ExternalAppendStep
+    <2>2. CASE (\E p \in Peers, c \in 1..MaxChan, m \in BOOLEAN, k \in LogKeys :
+                    \E t \in Targets \ {p} : PeerToolCall(p, c, TRUE, t, m, k))
+               \/ (\E p \in Peers, c \in 1..MaxChan : PeerToolCall(p, c, FALSE, AllTarget, FALSE, NoKey))
+        BY SMT, <1>1, <2>2, PeerToolStep
+    <2>3. CASE \E p \in Peers, r \in BOOLEAN : BindChannel(p, r)
+        BY SMT, <1>1, <2>3, BindStep
+    <2>4. CASE \E S \in (SUBSET Peers) \ {{}} : RotateContexts(S)
+        BY SMT, <1>1, <2>4, RotateStep
+    <2>5. CASE \E p \in Peers, w \in BOOLEAN : BeginTurn(p, w)
+        BY SMT, <1>1, <2>5, BeginStep
+    <2>6. CASE \E p \in Peers, c \in 1..MaxChan, sa \in BOOLEAN : CommitTurn(p, c, sa)
+        BY SMT, <1>1, <2>6, CommitStep
+    <2>7. CASE \E S \in (SUBSET Peers) \ {{}} : UnbindChannels(S)
+        BY SMT, <1>1, <2>7, UnbindStep
+    <2>8. CASE TerminalQuiescent
+        BY SMT, <1>1, <2>8, StutterStep DEF TerminalQuiescent
+    <2> QED BY SMT, <1>1, <2>1, <2>2, <2>3, <2>4, <2>5, <2>6, <2>7, <2>8 DEF Next
+<1>2. StreamInv /\ UNCHANGED vars => StreamInv' /\ UNCHANGED HighStream!streamVars
+    BY SMT, StutterStep
+<1> QED BY SMT, <1>1, <1>2
+
+\* Peers \subseteq AllActors is the CausalStream parameter assumption used by peer appends.
+THEOREM CausalStreamSafetyRefinesAtomicStream ==
+    ASSUME Peers \subseteq AllActors, SafetySpec
+    PROVE AtomicStreamSafetyRefinement
+<1>1. SafetySpec => []StreamInv
+    BY PTL, InitialState, StreamStep DEF SafetySpec
+<1>2. SafetySpec => [][HighStream!StreamNext]_HighStream!streamVars
+    BY PTL, <1>1, StreamStep DEF SafetySpec
+<1> QED BY PTL, InitialState, <1>2 DEF SafetySpec, AtomicStreamSafetyRefinement, HighStream!StreamSafetySpec
+=============================================================================

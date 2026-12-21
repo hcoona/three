@@ -1,0 +1,263 @@
+----------------------- MODULE OrganizationSafetyProof -----------------------
+EXTENDS OrganizationReachabilityProof
+
+\* The plane simulations establish the reachable-state facts. This proof
+\* then chooses one matching atomic action for each whole scheduler step.
+\* Combining three independent stuttering steps alone would allow an
+\* acknowledgment and its cost to be published at different times.
+
+AtomicStep == [HighOrg!Next]_HighOrg!vars
+DurableStreamFrame == UNCHANGED <<log, baseCursor, immCursor, needsBootstrap>>
+
+THEOREM StreamFrameMaps ==
+    DurableStreamFrame => UNCHANGED HighOrg!streamVars
+BY StableStream DEF DurableStreamFrame
+
+THEOREM WorkspaceFrameMaps ==
+    WorkspaceFrame => UNCHANGED HighOrg!workspaceVars
+BY StableWorkspace DEF WorkspaceFrame
+
+THEOREM StopSignalCase ==
+    ASSUME NEW r \in {"GoalConverged", "Paused", "TimeLimit"}, ComposedSignalStop(r)
+    PROVE HighOrg!AtomicSignalStop(r)
+BY SMT, StreamFrameMaps, WorkspaceFrameMaps
+   DEF ComposedSignalStop, LifecyclePlane!SignalStop, LifecyclePlane!Indeterminate, LifecyclePlane!endVars,
+       StreamPlane!UnbindChannels, DurableStreamFrame, streamOnlyVars, WorkspaceFrame, WsControllerUp,
+       HighOrg!AtomicSignalStop, HighOrg!Indeterminate
+
+THEOREM DrainCase ==
+    ComposedEndDrain => HighOrg!AtomicEndDrain
+BY SMT, StreamFrameMaps, WorkspaceFrameMaps
+   DEF ComposedEndDrain, LifecyclePlane!EndDrain, LifecyclePlane!endVars, StreamPlane!UnbindChannels,
+       DurableStreamFrame, streamOnlyVars, WorkspaceFrame, WsControllerUp, HighOrg!AtomicEndDrain
+
+THEOREM StopChannelCase ==
+    ASSUME LP!Inductive, NEW p \in Peers, NEW ok \in BOOLEAN, ComposedStopChannelInSettlement(p, ok)
+    PROVE HighOrg!AtomicSettlePeer(p, ok) \/ UNCHANGED HighOrg!vars
+<1>1. UNCHANGED <<HighOrg!streamVars, HighOrg!workspaceVars>>
+    BY StreamFrameMaps, WorkspaceFrameMaps, SMT
+       DEF ComposedStopChannelInSettlement, LifecyclePlane!StopPeerChannelInSettlement,
+           StreamPlane!UnbindChannels, DurableStreamFrame, streamOnlyVars, WorkspaceFrame, WsControllerUp
+<1>2. CASE peerExec[p] = "Idle"
+    BY <1>1, <1>2, SMT DEF LP!Inductive, ComposedStopChannelInSettlement,
+       LifecyclePlane!StopPeerChannelInSettlement, LifecyclePlane!AddCost, LifecyclePlane!Indeterminate,
+       LifecyclePlane!endVars, HighOrg!vars, HighOrg!lifecycleVars
+<1>3. CASE peerExec[p] # "Idle"
+    BY <1>1, <1>3, SMT DEF ComposedStopChannelInSettlement, LifecyclePlane!StopPeerChannelInSettlement,
+       LifecyclePlane!endVars, LifecyclePlane!AddCost, LifecyclePlane!Indeterminate,
+       HighOrg!AtomicSettlePeer, HighOrg!AddCost, HighOrg!Indeterminate
+<1> QED BY <1>2, <1>3
+
+THEOREM SettlementCase ==
+    ASSUME LP!Inductive, LP!DistinctScopeNames, ComposedSettleRuntimeEpoch
+    PROVE HighOrg!AtomicSettleEpoch
+<1>1. controllerActive /\ LifecyclePlane!ChildrenStopped(LifecyclePlane!RuntimeScope)
+    BY SMT DEF ComposedSettleRuntimeEpoch, LifecyclePlane!SettleParentRuntimeAndEpoch
+<1>2. \A p \in Peers : scopeState[p] = "Stopped"
+    BY <1>1, SMT DEF LifecyclePlane!ChildrenStopped, LifecyclePlane!ParentScope, LifecyclePlane!Scopes
+<1>3. \A p \in Peers : peerExec[p] = "Running" => scopeState[p] = "Active"
+    BY <1>1, SMT DEF LP!Inductive, LP!RunningHasActiveScope
+<1>4. \A p \in Peers : peerExec[p] # "Running"
+    BY <1>2, <1>3, SMT
+<1>5. LifecyclePlane!SettleParentRuntimeAndEpoch /\ UNCHANGED workspaceOnlyVars
+    BY DEF ComposedSettleRuntimeEpoch
+<1>6. UNCHANGED needsBootstrap /\ phase' = "Quiescent"
+    BY <1>5, SMT DEF LifecyclePlane!SettleParentRuntimeAndEpoch
+<1>7. ASSUME NEW S, StreamPlane!UnbindChannels(S)
+      PROVE UNCHANGED <<log,baseCursor,immCursor>>
+    BY <1>7, SMT DEF StreamPlane!UnbindChannels
+<1>8. UNCHANGED <<log,baseCursor,immCursor>>
+    BY <1>7, SMT DEF ComposedSettleRuntimeEpoch, streamOnlyVars
+<1>9. DurableStreamFrame /\ WorkspaceFrame
+    BY <1>1, <1>5, <1>6, <1>8, SMT DEF DurableStreamFrame, WorkspaceFrame, WsControllerUp
+<1>10. UNCHANGED <<HighOrg!streamVars, HighOrg!workspaceVars>>
+    BY <1>9, StreamFrameMaps, WorkspaceFrameMaps, SMT
+<1> QED BY <1>4, <1>5, <1>10, SMT DEF LifecyclePlane!SettleParentRuntimeAndEpoch,
+       LifecyclePlane!endVars, LifecyclePlane!HasUnmeasured, LifecyclePlane!Indeterminate,
+       HighOrg!AtomicSettleEpoch, HighOrg!HasUnmeasured, HighOrg!Indeterminate
+
+THEOREM InterruptedSettlementCase ==
+    ASSUME ComposedSettleCrashedOrganization, UNCHANGED HighOrg!workspaceVars
+    PROVE HighOrg!AtomicSettleCrashed
+BY StreamFrameMaps, SMT
+   DEF ComposedSettleCrashedOrganization, LifecyclePlane!SettleInterruptedEpochRecord,
+       LifecyclePlane!HasUnmeasured, LifecyclePlane!Indeterminate, LifecyclePlane!endVars,
+       StreamPlane!UnbindChannels, DurableStreamFrame, streamOnlyVars, HighOrg!AtomicSettleCrashed,
+       HighOrg!HasUnmeasured, HighOrg!Indeterminate
+
+THEOREM BeginFinalCase ==
+    ComposedBeginVerifyFinal => HighOrg!AtomicBeginVerifyFinal
+BY StreamFrameMaps, WorkspaceFrameMaps, SMT
+   DEF ComposedBeginVerifyFinal, LifecyclePlane!BeginVerifyFinal, DurableStreamFrame, streamOnlyVars,
+       WorkspaceFrame, WsControllerUp, HighOrg!AtomicBeginVerifyFinal
+
+THEOREM CompleteFinalCase ==
+    ASSUME NEW ok \in BOOLEAN, LifecyclePlane!CompleteVerifyFinal(ok), UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    PROVE HighOrg!AtomicCompleteVerifyFinal(ok)
+BY StreamFrameMaps, WorkspaceFrameMaps, SMT
+   DEF LifecyclePlane!CompleteVerifyFinal, LifecyclePlane!VerifyingFinal, LifecyclePlane!HasUnmeasured,
+       DurableStreamFrame, streamOnlyVars, WorkspaceFrame, WsControllerUp,
+       HighOrg!AtomicCompleteVerifyFinal, HighOrg!VerifyingFinal, HighOrg!HasUnmeasured
+
+THEOREM CleanupCase ==
+    ASSUME LifecyclePlane!CleanupResources, UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    PROVE HighOrg!AtomicCleanup
+BY StreamFrameMaps, WorkspaceFrameMaps, SMT
+   DEF LifecyclePlane!CleanupResources, DurableStreamFrame, streamOnlyVars, WorkspaceFrame,
+       WsControllerUp, HighOrg!AtomicCleanup
+
+THEOREM WorkspaceActionCase ==
+    ASSUME Parameters, ReachableFacts, [Next]_vars,
+           UNCHANGED <<HighOrg!streamVars, HighOrg!lifecycleVars>>
+    PROVE AtomicStep
+<1>1. [WorkspacePlane!Next]_WorkspacePlane!vars
+    BY CombinedNextProjects, SMT DEF ReachableFacts, TypedProjectionStep, WorkspaceProjectionStep
+<1>2. [HighOrg!WorkspaceNext]_HighOrg!workspaceVars
+    BY <1>1, WorkspaceStepProjectsAtomic, SMT DEF ReachableFacts, Parameters, WorkspaceParameters
+<1> QED BY <1>2, SMT DEF AtomicStep, HighOrg!Next, HighOrg!vars
+
+LEMMA FencedWorkspaceKeepsPeers ==
+    ASSUME NEW p, NEW c, NEW ACTION Act, FencedWsCall(p,c,Act)
+    PROVE UNCHANGED <<HighOrg!streamVars, HighOrg!lifecycleVars>>
+<1>1. UNCHANGED HighOrg!streamVars BY FencedWorkspaceStreamCase
+<1>2. UNCHANGED HighOrg!lifecycleVars
+    BY SMT DEF FencedWsCall, lifecycleOnlyVars, HighOrg!lifecycleVars
+<1> QED BY <1>1, <1>2, SMT
+
+THEOREM PeerWorkspaceFrame ==
+    PeerWorkspaceSteps => UNCHANGED <<HighOrg!streamVars, HighOrg!lifecycleVars>>
+BY FencedWorkspaceKeepsPeers, SMT DEF PeerWorkspaceSteps
+
+THEOREM EvaluationFrame ==
+    ( (\E id \in 1..MaxProposals, ok \in BOOLEAN, prot \in BOOLEAN : ComposedBeginEvaluation(id,ok,prot))
+      \/ (\E ok \in BOOLEAN : ComposedCompleteVerificationAndPreCommit(ok)) )
+    => UNCHANGED <<HighOrg!streamVars, HighOrg!lifecycleVars>>
+BY StreamFrameMaps, SMT DEF ComposedBeginEvaluation, ComposedCompleteVerificationAndPreCommit,
+   LifecyclePlane!BeginSubordinateVerify, LifecyclePlane!EndSubordinateVerify,
+   LifecyclePlane!endVars, lifecycleOnlyVars, streamOnlyVars, sharedFenceVars,
+   DurableStreamFrame, HighOrg!lifecycleVars
+
+THEOREM GitActionFrame ==
+    GitWorkspaceSteps => UNCHANGED <<HighOrg!streamVars, HighOrg!lifecycleVars>>
+BY StreamFrameMaps, SMT DEF GitWorkspaceSteps, streamOnlyVars, lifecycleOnlyVars, sharedFenceVars,
+                           DurableStreamFrame, HighOrg!lifecycleVars
+
+THEOREM InternalStepCase ==
+    ( (\E p \in Peers : ComposedRegisterReservedChannelScope(p))
+      \/ (\E s \in LifecyclePlane!Scopes : LifecyclePlane!ObserveOrphanOrWitnessScopeStopped(s)
+                       /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+      \/ (LifecyclePlane!TerminalHalted /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>)
+      \/ UNCHANGED vars )
+    => UNCHANGED HighOrg!vars
+BY StreamFrameMaps, WorkspaceFrameMaps, SMT
+   DEF ComposedRegisterReservedChannelScope, LifecyclePlane!RegisterReservedChannelScope,
+       LifecyclePlane!ObserveOrphanOrWitnessScopeStopped, LifecyclePlane!TerminalHalted,
+       LifecyclePlane!vars, LifecyclePlane!endVars, DurableStreamFrame, WorkspaceFrame, WsControllerUp,
+       vars, lifecycleOnlyVars, streamOnlyVars, sharedFenceVars, HighOrg!vars, HighOrg!lifecycleVars
+
+THEOREM ToolStepCase ==
+    ASSUME Parameters, ReachableFacts, NEW p \in Peers, NEW c \in 1..MaxChan,
+           NEW emit \in BOOLEAN, NEW imm \in BOOLEAN, NEW k \in StreamPlane!LogKeys,
+           ComposedPeerTool(p, c, emit, StreamPlane!AllTarget, imm, k)
+    PROVE AtomicStep
+<1>1. UNCHANGED <<HighOrg!workspaceVars, HighOrg!lifecycleVars>>
+    BY WorkspaceFrameMaps, SMT DEF ComposedPeerTool, WorkspaceFrame, WsControllerUp,
+                                   lifecycleOnlyVars, HighOrg!lifecycleVars
+<1>2. IF emit THEN HighOrg!AtomicAppendLog(p,StreamPlane!AllTarget,imm,k) ELSE UNCHANGED HighOrg!streamVars
+    BY PeerToolCase, SMT DEF Parameters, ReachableFacts, StreamParameters
+<1>3. CASE emit
+    <2>1. StreamPlane!AllTarget \in HighOrg!Targets \ {p} /\ k \in HighOrg!LogKeys
+        BY <1>2, <1>3, SMT DEF HighOrg!AtomicAppendLog
+    <2>2. HighOrg!StreamNext
+        BY <2>1, <1>2, <1>3 DEF HighOrg!StreamNext
+    <2> QED BY <2>2, <1>1 DEF AtomicStep, HighOrg!Next
+<1>4. CASE ~emit
+    BY <1>1, <1>2, <1>4, SMT DEF AtomicStep, HighOrg!vars
+<1> QED BY <1>3, <1>4
+
+THEOREM CoupledCompletion ==
+    ASSUME Parameters, ReachableFacts, NEW p \in Peers, ComposedCompleteTurn(p)
+    PROVE AtomicStep
+<1>1. HighOrg!AtomicCompleteTurn(p,turnSnap[p],inflightImm[p])
+    BY CompleteTurnCase, SMT DEF ReachableFacts, Parameters, StreamParameters
+<1>2. turnSnap[p] \in 0..Len(log) /\ inflightImm[p] \in turnSnap[p]..Len(log)
+    BY <1>1, SMT DEF HighOrg!AtomicCompleteTurn, HighOrg!AtomicObserveTurn
+<1> QED BY <1>1, <1>2 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+
+THEOREM ConcreteStepSimulatesOneAtomicStep ==
+    ASSUME Parameters, ReachableFacts, [Next]_vars
+    PROVE AtomicStep
+<1>1. CASE ComposedActivateEpoch
+    <2>1. UNCHANGED HighOrg!workspaceVars
+        BY <1>1, RecoveryPreservesAtomicWorkspace, SMT DEF Parameters, WorkspaceParameters, ReachableFacts
+    <2>2. HighOrg!AtomicActivateEpoch BY <2>1, <1>1, ActivateEpochCase
+    <2> QED BY <2>2 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>2. CASE \E p \in Peers, ok \in BOOLEAN : ComposedReserveOrCheckSavedPeer(p, ok)
+    <2>1. \E p \in Peers, ok \in BOOLEAN : HighOrg!AtomicReconcileOrFallback(p,ok)
+        BY <1>2, ReserveOrCheckSavedPeerCase, SMT DEF ReachableFacts
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>3. CASE \E p \in Peers, w \in BOOLEAN : ComposedBeginTurn(p,w)
+    <2>1. \E p \in Peers : HighOrg!AtomicBeginTurn(p) BY <1>3, BeginTurnCase, SMT
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>4. CASE \E p \in Peers : ComposedCompleteTurn(p)
+    BY <1>4, CoupledCompletion, SMT
+<1>5. CASE \E p \in Peers, ok \in BOOLEAN : ComposedAbortTurn(p,ok)
+    <2>1. \E p \in Peers, ok \in BOOLEAN : HighOrg!AtomicAbortTurn(p,ok) BY <1>5, AbortTurnCase, SMT
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>6. CASE \E p \in Peers, c \in 1..MaxChan, imm \in BOOLEAN, k \in StreamPlane!LogKeys :
+                 ComposedPeerTool(p,c,TRUE,StreamPlane!AllTarget,imm,k)
+    BY <1>6, ToolStepCase, SMT
+<1>7. CASE \E p \in Peers, c \in 1..MaxChan :
+                 ComposedPeerTool(p,c,FALSE,StreamPlane!AllTarget,FALSE,StreamPlane!NoKey)
+    BY <1>7, ToolStepCase, SMT DEF StreamPlane!LogKeys
+<1>8. CASE GitWorkspaceSteps \/ PeerWorkspaceSteps
+    BY <1>8, GitActionFrame, PeerWorkspaceFrame, WorkspaceActionCase, SMT
+<1>9. CASE (\E id \in 1..MaxProposals, m \in BOOLEAN, tp \in BOOLEAN : ComposedBeginEvaluation(id,m,tp))
+           \/ (\E ok \in BOOLEAN : ComposedCompleteVerificationAndPreCommit(ok))
+    BY <1>9, EvaluationFrame, WorkspaceActionCase, SMT
+<1>10. CASE \E r \in {"GoalConverged","Paused","TimeLimit"} : ComposedSignalStop(r)
+    <2>1. \E r \in {"GoalConverged","Paused","TimeLimit"} : HighOrg!AtomicSignalStop(r)
+        BY <1>10, StopSignalCase, SMT
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>11. CASE ComposedEndDrain
+    BY <1>11, DrainCase DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>12. CASE \E p \in Peers, ok \in BOOLEAN : ComposedStopChannelInSettlement(p,ok)
+    <2>1. (\E p \in Peers, ok \in BOOLEAN : HighOrg!AtomicSettlePeer(p,ok)) \/ UNCHANGED HighOrg!vars
+        BY <1>12, StopChannelCase, SMT DEF ReachableFacts
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>13. CASE ComposedSettleRuntimeEpoch
+    <2>1. LP!DistinctScopeNames BY SMT DEF Parameters, LP!DistinctScopeNames, LP!VerifyScope, LP!RuntimeScope
+    <2>2. HighOrg!AtomicSettleEpoch BY <2>1, <1>13, SettlementCase, SMT DEF ReachableFacts
+    <2> QED BY <2>2 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>14. CASE ComposedSettleCrashedOrganization
+    <2>1. UNCHANGED HighOrg!workspaceVars
+        BY <1>14, RecoveryPreservesAtomicWorkspace, SMT DEF Parameters, WorkspaceParameters, ReachableFacts
+    <2>2. HighOrg!AtomicSettleCrashed BY <2>1, <1>14, InterruptedSettlementCase
+    <2> QED BY <2>2 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>15. CASE ComposedBeginVerifyFinal
+    BY <1>15, BeginFinalCase DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>16. CASE \E ok \in BOOLEAN : LifecyclePlane!CompleteVerifyFinal(ok) /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    <2>1. \E ok \in BOOLEAN : HighOrg!AtomicCompleteVerifyFinal(ok) BY <1>16, CompleteFinalCase, SMT
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>17. CASE LifecyclePlane!CleanupResources /\ UNCHANGED <<streamOnlyVars, workspaceOnlyVars>>
+    BY <1>17, CleanupCase DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>18. CASE ComposedCrashController
+    <2>1. HighOrg!AtomicCrash
+        BY <1>18, ComposedCrashProjectsAtomic, SMT DEF Parameters, WorkspaceParameters, ReachableFacts, PhaseTyped
+    <2> QED BY <2>1 DEF AtomicStep, HighOrg!Next, HighOrg!LifecycleNext
+<1>19. CASE (\E p \in Peers : ComposedRegisterReservedChannelScope(p))
+           \/ (\E s \in LifecyclePlane!Scopes : LifecyclePlane!ObserveOrphanOrWitnessScopeStopped(s)
+                   /\ UNCHANGED <<streamOnlyVars,workspaceOnlyVars>>)
+           \/ (LifecyclePlane!TerminalHalted /\ UNCHANGED <<streamOnlyVars,workspaceOnlyVars>>)
+           \/ UNCHANGED vars
+    BY <1>19, InternalStepCase DEF AtomicStep
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, <1>11, <1>12,
+           <1>13, <1>14, <1>15, <1>16, <1>17, <1>18, <1>19, SMT DEF Next, GitWorkspaceSteps, PeerWorkspaceSteps
+
+THEOREM OrganizationRefinesAtomicSafety ==
+    ASSUME Parameters PROVE OrganizationSafety => HighOrg!SafetySpec
+<1>1. Init => HighOrg!Init BY AtomicInitialProjection
+<1>2. ReachableFacts /\ [Next]_vars => AtomicStep BY ConcreteStepSimulatesOneAtomicStep
+<1>3. OrganizationSafety => []ReachableFacts BY ReachableStateInvariants
+<1> QED BY <1>1, <1>2, <1>3, PTL DEF OrganizationSafety, AtomicStep, HighOrg!SafetySpec
+=============================================================================

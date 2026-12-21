@@ -1,0 +1,85 @@
+name: LiteAgensh scenarios
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.11.14
+          cache: false
+          install_args: --locked python uv
+      - name: Check all controlled scenarios
+        run: mise exec --locked python uv -- uv run --locked pytest -q -s scopes/lite-agensh/tests/supplemental.py::test_controlled
+
+  # The full Linux PR job already runs the suite and retains its evidence.
+  linux:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      MISE_DOTNET_ISOLATED: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+        with:
+          version: 2026.11.14
+          cache: false
+          install_args: --locked python uv dotnet java github:tlaplus/tlaplus
+      - name: Check all controlled scenarios
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+        run: mise exec -- uv run --locked pytest -q -s scopes/lite-agensh/tests/supplemental.py::test_controlled
+      - name: Check the component and record observations
+        if: ${{ !cancelled() }}
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+          LITEAGENSH_EVIDENCE: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: mise exec -- uv run --locked pytest -q scopes/lite-agensh/tests
+      - name: Check retained LiteAgensh observations
+        if: ${{ !cancelled() }}
+        env:
+          DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+          LITEAGENSH_EVIDENCE: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: mise exec -- uv run --locked pytest -q scopes/lite-agensh/tests/supplemental.py::test_evidence
+      - name: Retain synthetic workspace observations
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: >-
+            ${{ github.run_attempt == '1' && 'lite-agensh-workspace-traces'
+            || format('lite-agensh-workspace-traces-{0}', github.run_attempt) }}
+          path: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}/workspace
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain finite model diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lite-agensh-tlc-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}/models
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,1088 @@
+----------------------- MODULE WorkspaceCasSafetyProof -----------------------
+EXTENDS WorkspaceCasProof
+
+\* Additional invariants needed to lift the focused step lemmas to WorkspaceCas.
+ProposalStorage ==
+    /\ proposals \in Seq(RowSet)
+    /\ Len(proposals) \in Nat
+    /\ Len(proposals) <= MaxProposals
+
+PeerTips == peerRef \in [Peers -> 1..Len(ancestors)]
+
+AuthorHistory ==
+    \A i \in 1..Len(proposals) : proposals[i].head <= peerRef[proposals[i].author]
+
+VerifyingFacts ==
+    /\ eval.propId \in 1..Len(proposals)
+    /\ eval.snapTarget \in 1..Len(ancestors)
+    /\ eval.snapHead \in 1..Len(ancestors)
+    /\ eval.snapHead \notin ancestors[eval.snapTarget]
+    /\ proposals[eval.propId].status = "open"
+    /\ eval.snapHead <= proposals[eval.propId].head
+    /\ proposals[eval.propId].head = eval.snapHead => proposals[eval.propId].requested = TRUE
+
+ControllerFacts ==
+    /\ controllerUp \in BOOLEAN
+    /\ eval \in EvalSet
+    /\ controllerUp = FALSE => eval = IdleEval
+    /\ CommitRows = {} \/ \E i \in 1..Len(proposals) : CommitRows = {i}
+    /\ controllerUp = TRUE /\ eval.stage \in {"idle", "verifying"} => CommitRows = {}
+    /\ eval.stage = "verifying" => VerifyingFacts
+    /\ eval.stage = "cas_pending" => PendingFacts /\ eval.snapTarget \in 1..Len(ancestors)
+    /\ eval.stage = "post_cas" => eval.propId \in 1..Len(proposals) /\ CommitRows = {eval.propId}
+
+ProofFacts ==
+    /\ MaxProposals \in Nat
+    /\ externalAdvanced \in BOOLEAN
+    /\ ProposalStorage /\ GraphFacts /\ PeerTips /\ AuthorHistory /\ ControllerFacts
+
+THEOREM OpenProjection ==
+    ASSUME NEW id \in 1..Len(proposals), proposals \in Seq(RowSet),
+           controllerUp \in BOOLEAN, proposals[id].status # "committing"
+    PROVE MappedProposals[id] = proposals[id]
+BY ElementOfSeq, MapAt, RowImageIdentity, SMT
+
+\* Once a proposal row is open, checking or editing it is an ordinary
+\* row operation in both models. Other rows can still be committing.
+THEOREM UpdateOpenProjection ==
+    ASSUME NEW id \in 1..Len(proposals), NEW updated \in RowSet,
+           proposals \in Seq(RowSet), proposals[id].status # "committing",
+           updated.status # "committing", controllerUp \in BOOLEAN,
+           UNCHANGED <<controllerUp, ancestors, targetRef>>,
+           proposals' = [proposals EXCEPT ![id] = updated]
+    PROVE MappedProposals' = [MappedProposals EXCEPT ![id] = updated]
+<1> DEFINE abstractPost == [MappedProposals EXCEPT ![id] = updated]
+<1>1. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) : proposals'[i] = IF i = id THEN updated ELSE proposals[i]
+    BY ExceptSeq, SMT
+<1>2. /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = Len(proposals)
+    BY <1>1, MapLen, SMT
+<1>3. /\ abstractPost \in Seq(RowSet) /\ Len(abstractPost) = Len(proposals)
+       /\ \A i \in 1..Len(proposals) :
+           abstractPost[i] = IF i = id THEN updated ELSE MappedProposals[i]
+    BY <1>2, ExceptSeq, SMT DEF abstractPost
+<1>4. \A i \in 1..Len(proposals) : MappedProposals'[i] = abstractPost[i]
+    <2>1. ASSUME NEW i \in 1..Len(proposals) PROVE MappedProposals'[i] = abstractPost[i]
+        <3>1. proposals[i] \in RowSet /\ proposals'[i] \in RowSet
+            BY <1>1, ElementOfSeq, SMT
+        <3>2. /\ MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+               /\ MappedProposals'[i] = RowImage(proposals'[i], ancestors[targetRef], controllerUp)
+            BY <1>1, <3>1, MapAt, SMT
+        <3>3. CASE i = id
+            BY <3>3, <1>1, <1>3, <3>2, RowImageIdentity, SMT
+        <3>4. CASE i # id
+            BY <3>4, <1>1, <1>3, <3>2, SMT
+        <3> QED BY <3>3, <3>4
+    <2> QED BY <2>1
+<1> QED BY <1>2, <1>3, <1>4, SeqEqual, SMT DEF abstractPost
+
+THEOREM AppendOpenProjection ==
+    ASSUME NEW added \in RowSet, proposals \in Seq(RowSet), added.status # "committing",
+           controllerUp \in BOOLEAN, UNCHANGED <<controllerUp, ancestors, targetRef>>,
+           proposals' = Append(proposals, added)
+    PROVE MappedProposals' = Append(MappedProposals, added)
+<1> DEFINE n == Len(proposals)
+           abstractPost == Append(MappedProposals, added)
+<1>1. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = n + 1
+       /\ (\A i \in 1..n : proposals'[i] = proposals[i])
+       /\ proposals'[n + 1] = added
+    BY AppendProperties, SMT
+<1>2. /\ MappedProposals \in Seq(RowSet) /\ Len(MappedProposals) = n
+       /\ MappedProposals' \in Seq(RowSet) /\ Len(MappedProposals') = n + 1
+    BY <1>1, MapLen, SMT
+<1>3. /\ abstractPost \in Seq(RowSet) /\ Len(abstractPost) = n + 1
+       /\ (\A i \in 1..n : abstractPost[i] = MappedProposals[i])
+       /\ abstractPost[n + 1] = added
+    BY <1>2, AppendProperties, SMT DEF abstractPost
+<1>4. n \in Nat BY LenProperties
+<1>5. \A i \in 1..(n + 1) : MappedProposals'[i] = abstractPost[i]
+    <2>1. ASSUME NEW i \in 1..(n + 1) PROVE MappedProposals'[i] = abstractPost[i]
+        <3>1. CASE i \in 1..n
+            <4>1. proposals[i] \in RowSet /\ proposals'[i] \in RowSet
+                BY <3>1, <1>1, ElementOfSeq, SMT
+            <4> QED BY <3>1, <1>1, <1>3, <4>1, MapAt, SMT
+        <3>2. CASE i = n + 1
+            <4>1. i \in 1..Len(proposals') /\ proposals'[i] = added
+                BY <3>2, <1>1, <1>4, SMT
+            <4>2. MappedProposals'[i] = RowImage(added, ancestors[targetRef], controllerUp)
+                BY <4>1, MapAt, SMT
+            <4>3. RowImage(added, ancestors[targetRef], controllerUp) = added
+                BY RowImageIdentity
+            <4> QED BY <3>2, <1>3, <4>2, <4>3, SMT
+        <3> QED BY <3>1, <3>2, <1>4, SMT
+    <2> QED BY <2>1
+<1> QED BY <1>2, <1>3, <1>5, SeqEqual, SMT DEF abstractPost
+
+THEOREM EditHeadRefines ==
+    ASSUME NEW p \in Peers, NEW id, UpdateProposalHead(p, id), ProofFacts
+    PROVE HighWorkspace!AtomicUpdateProposalHead(p, id)
+<1> DEFINE edited == [proposals[id] EXCEPT !.head = peerRef[p],
+                                            !.requested = FALSE, !.approved = FALSE]
+<1>1. /\ id \in 1..Len(proposals) /\ proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN
+       /\ proposals[id].status = "open" /\ proposals' = [proposals EXCEPT ![id] = edited]
+       /\ UNCHANGED <<controllerUp, ancestors, targetRef, peerRef, externalAdvanced>>
+    BY SMT DEF UpdateProposalHead, ProofFacts, ProposalStorage, ControllerFacts, dagVars, edited
+<1>2. /\ edited \in RowSet /\ edited.status = "open"
+    BY <1>1, ElementOfSeq, SMT DEF edited, ProofFacts, PeerTips, RowSet
+<1>3. /\ MappedProposals[id] = proposals[id]
+       /\ Len(MappedProposals) = Len(proposals) /\ MappedProposals \in Seq(RowSet)
+       /\ MappedProposals' = [MappedProposals EXCEPT ![id] = edited]
+    BY <1>1, <1>2, OpenProjection, MapLen, UpdateOpenProjection, SMT
+<1> QED BY <1>1, <1>3, LenProperties, SMT DEF UpdateProposalHead, edited, HighWorkspace!AtomicUpdateProposalHead,
+                                              BaseCid, HighWorkspace!BaseCid
+
+THEOREM ReviewRefines ==
+    ASSUME NEW p \in Peers, NEW id, NEW v \in BOOLEAN, ProofFacts,
+           IF v THEN ApproveProposal(p, id) ELSE RevokeApproval(p, id)
+    PROVE HighWorkspace!AtomicSetApproval(p, id, v)
+<1> DEFINE edited == [proposals[id] EXCEPT !.approved = v]
+<1>1. /\ id \in 1..Len(proposals) /\ proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN
+       /\ proposals[id].status = "open" /\ proposals' = [proposals EXCEPT ![id] = edited]
+       /\ UNCHANGED <<controllerUp, ancestors, targetRef, peerRef, externalAdvanced>>
+    BY SMT DEF ApproveProposal, RevokeApproval, ProofFacts, ProposalStorage, ControllerFacts, dagVars, edited
+<1>2. /\ edited \in RowSet /\ edited.status = "open" /\ proposals[id].approved \in BOOLEAN
+    BY <1>1, ElementOfSeq, SMT DEF edited, RowSet
+<1>3. /\ MappedProposals[id] = proposals[id]
+       /\ Len(MappedProposals) = Len(proposals) /\ MappedProposals \in Seq(RowSet)
+       /\ MappedProposals' = [MappedProposals EXCEPT ![id] = edited]
+    BY <1>1, <1>2, OpenProjection, MapLen, UpdateOpenProjection, SMT
+<1> QED BY <1>1, <1>2, <1>3, LenProperties, SMT DEF ApproveProposal, RevokeApproval, edited,
+                                              HighWorkspace!AtomicSetApproval
+
+THEOREM RequestRefines ==
+    ASSUME NEW p \in Peers, NEW id, RequestIntegration(p, id), ProofFacts
+    PROVE HighWorkspace!AtomicRequestIntegration(p, id)
+<1> DEFINE edited == [proposals[id] EXCEPT !.requested = TRUE]
+<1>1. /\ id \in 1..Len(proposals) /\ proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN
+       /\ proposals[id].status = "open" /\ proposals' = [proposals EXCEPT ![id] = edited]
+       /\ UNCHANGED <<controllerUp, ancestors, targetRef, peerRef, externalAdvanced>>
+    BY SMT DEF RequestIntegration, ProofFacts, ProposalStorage, ControllerFacts, dagVars, edited
+<1>2. /\ edited \in RowSet /\ edited.status = "open"
+    BY <1>1, ElementOfSeq, SMT DEF edited, RowSet
+<1>3. /\ MappedProposals[id] = proposals[id]
+       /\ Len(MappedProposals) = Len(proposals) /\ MappedProposals \in Seq(RowSet)
+       /\ MappedProposals' = [MappedProposals EXCEPT ![id] = edited]
+    BY <1>1, <1>2, OpenProjection, MapLen, UpdateOpenProjection, SMT
+<1> QED BY <1>1, <1>3, LenProperties, SMT DEF RequestIntegration, edited, HighWorkspace!AtomicRequestIntegration
+
+THEOREM OpenRefines ==
+    ASSUME NEW p \in Peers, OpenProposal(p), ProofFacts
+    PROVE HighWorkspace!AtomicOpenProposal(p)
+<1> DEFINE added == [author |-> p, head |-> peerRef[p], status |-> "open",
+                     requested |-> FALSE, approved |-> FALSE]
+<1>1. /\ proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN
+       /\ added \in RowSet /\ added.status = "open"
+       /\ proposals' = Append(proposals, added)
+       /\ UNCHANGED <<controllerUp, ancestors, targetRef, peerRef, externalAdvanced>>
+    BY SMT DEF OpenProposal, ProofFacts, PeerTips, ProposalStorage, ControllerFacts, dagVars, added, RowSet,
+               ProposalStatuses
+<1>2. /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' = Append(MappedProposals, added)
+    BY <1>1, MapLen, AppendOpenProjection, SMT
+<1>3. \A i \in 1..Len(proposals) : MappedProposals[i].head = proposals[i].head
+    <2>1. ASSUME NEW i \in 1..Len(proposals) PROVE MappedProposals[i].head = proposals[i].head
+        <3>1. proposals[i] \in RowSet BY <1>1, ElementOfSeq
+        <3>2. MappedProposals[i] = RowImage(proposals[i], ancestors[targetRef], controllerUp)
+            BY <1>1, <3>1, MapAt, SMT
+        <3> QED BY <3>1, <3>2, SMT DEF RowImage, RowSet
+    <2> QED BY <2>1
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF OpenProposal, added, HighWorkspace!AtomicOpenProposal,
+                                      BaseCid, HighWorkspace!BaseCid
+\* New ref candidates extend the commit graph with the union of one or two
+\* parent histories, preserving all existing object OIDs and their histories.
+AncestorGraph(graph) ==
+    /\ graph \in Seq(SUBSET Nat)
+    /\ Len(graph) \in Nat
+    /\ \A i \in 1..Len(graph) :
+        /\ i \in graph[i]
+        /\ graph[i] \subseteq 1..i
+        /\ \A j \in graph[i] : graph[j] \subseteq graph[i]
+
+THEOREM AppendGraph ==
+    ASSUME NEW graph, AncestorGraph(graph),
+           NEW left \in 1..Len(graph), NEW right \in 1..Len(graph)
+    PROVE  LET fresh == Len(graph) + 1
+               parents == graph[left] \cup graph[right] \cup {fresh}
+               grown == Append(graph, parents)
+           IN /\ AncestorGraph(grown)
+              /\ Len(grown) = fresh
+              /\ (\A i \in 1..Len(graph) : grown[i] = graph[i])
+              /\ grown[fresh] = parents
+<1> DEFINE n == Len(graph)
+           fresh == n + 1
+           history == graph[left] \cup graph[right] \cup {fresh}
+           grown == Append(graph, history)
+<1>1. /\ graph \in Seq(SUBSET Nat)
+       /\ n \in Nat
+       /\ history \in SUBSET Nat
+       /\ history \subseteq 1..fresh
+       /\ fresh \in history
+    BY SMT DEF AncestorGraph, history, fresh
+<1>2. /\ grown \in Seq(SUBSET Nat)
+       /\ Len(grown) = fresh
+       /\ (\A i \in 1..n : grown[i] = graph[i])
+       /\ grown[fresh] = history
+    BY <1>1, AppendProperties, SMT DEF grown, fresh
+<1>3. \A i \in 1..fresh :
+        /\ i \in grown[i]
+        /\ grown[i] \subseteq 1..i
+        /\ \A j \in grown[i] : grown[j] \subseteq grown[i]
+    <2>1. ASSUME NEW i \in 1..fresh
+          PROVE  /\ i \in grown[i]
+                 /\ grown[i] \subseteq 1..i
+                 /\ \A j \in grown[i] : grown[j] \subseteq grown[i]
+        <3>1. CASE i \in 1..n
+            BY <3>1, <1>2, SMT DEF AncestorGraph
+        <3>2. CASE i = fresh
+            <4>1. \A j \in history : grown[j] \subseteq history
+                <5>1. ASSUME NEW j \in history PROVE grown[j] \subseteq history
+                    <6>1. CASE j = fresh
+                        BY <6>1, <1>2, SMT
+                    <6>2. CASE j \in graph[left]
+                        BY <6>2, <1>2, SMT DEF AncestorGraph, history
+                    <6>3. CASE j \in graph[right]
+                        BY <6>3, <1>2, SMT DEF AncestorGraph, history
+                    <6> QED BY <6>1, <6>2, <6>3, SMT DEF history
+                <5> QED BY <5>1
+            <4> QED BY <3>2, <1>1, <1>2, <4>1, SMT
+        <3> QED BY <3>1, <3>2, <1>1, SMT DEF fresh
+    <2> QED BY <2>1
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF AncestorGraph, fresh, grown, history
+
+THEOREM AppendOneGraph ==
+    ASSUME NEW graph, AncestorGraph(graph), NEW parent \in 1..Len(graph)
+    PROVE  LET fresh == Len(graph) + 1
+               parents == graph[parent] \cup {fresh}
+               grown == Append(graph, parents)
+           IN /\ AncestorGraph(grown)
+              /\ Len(grown) = fresh
+              /\ (\A i \in 1..Len(graph) : grown[i] = graph[i])
+              /\ grown[fresh] = parents
+<1> DEFINE fresh == Len(graph) + 1
+           parents == graph[parent] \cup graph[parent] \cup {fresh}
+           grown == Append(graph, parents)
+<1>1. /\ AncestorGraph(grown)
+       /\ Len(grown) = fresh
+       /\ (\A i \in 1..Len(graph) : grown[i] = graph[i])
+       /\ grown[fresh] = parents
+    BY AppendGraph
+<1>2. parents = graph[parent] \cup {fresh}
+    BY SMT DEF parents
+<1>3. grown = Append(graph, graph[parent] \cup {fresh})
+    BY <1>2, SMT DEF grown
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF fresh
+
+THEOREM UntouchedProjection ==
+    ASSUME UNCHANGED <<proposals, controllerUp>>,
+           ancestors'[targetRef'] = ancestors[targetRef]
+    PROVE MappedProposals' = MappedProposals
+BY MappingBridge, SMT
+
+THEOREM PeerCommitRefines ==
+    ASSUME NEW p \in Peers, AuthorCommit(p), ProofFacts
+    PROVE  HighWorkspace!AtomicAuthorCommit(p)
+<1>1. /\ AncestorGraph(ancestors)
+       /\ peerRef[p] \in 1..Len(ancestors) /\ targetRef \in 1..Len(ancestors)
+    BY SMT DEF AncestorGraph, ProofFacts, PeerTips, GraphFacts
+<1>2. ancestors'[targetRef'] = ancestors[targetRef]
+    BY <1>1, AppendOneGraph, SMT DEF AuthorCommit
+<1>3. MappedProposals' = MappedProposals
+    BY <1>2, UntouchedProjection, SMT DEF AuthorCommit
+<1> QED BY <1>3, SMT DEF AuthorCommit, HighWorkspace!AtomicAuthorCommit
+
+THEOREM PeerMergeRefines ==
+    ASSUME NEW p \in Peers, PeerSyncMerge(p), ProofFacts
+    PROVE  HighWorkspace!AtomicPeerSyncMerge(p)
+<1>1. /\ AncestorGraph(ancestors)
+       /\ peerRef[p] \in 1..Len(ancestors) /\ targetRef \in 1..Len(ancestors)
+    BY SMT DEF AncestorGraph, ProofFacts, PeerTips, GraphFacts
+<1>2. ancestors'[targetRef'] = ancestors[targetRef]
+    <2>1. CASE peerRef[p] \in ancestors[targetRef]
+        BY <2>1, SMT DEF PeerSyncMerge
+    <2>2. CASE peerRef[p] \notin ancestors[targetRef]
+        BY <2>2, <1>1, AppendGraph, SMT DEF PeerSyncMerge
+    <2> QED BY <2>1, <2>2
+<1>3. MappedProposals' = MappedProposals
+    BY <1>2, UntouchedProjection, SMT DEF PeerSyncMerge
+<1> QED BY <1>3, SMT DEF PeerSyncMerge, HighWorkspace!AtomicPeerSyncMerge
+
+THEOREM ClearOpenRequest ==
+    ASSUME NEW id \in 1..Len(proposals), proposals \in Seq(RowSet), controllerUp \in BOOLEAN,
+           proposals[id].status = "open",
+           proposals' = [proposals EXCEPT ![id].requested = FALSE],
+           UNCHANGED <<ancestors, targetRef, peerRef, externalAdvanced, controllerUp>>
+    PROVE  UNCHANGED HighWorkspace!workspaceVars \/ HighWorkspace!AtomicRejectRequest(id)
+<1> DEFINE edited == [proposals[id] EXCEPT !.requested = FALSE]
+<1>1. proposals \in [1..Len(proposals) -> RowSet] /\ proposals[id] \in RowSet
+    BY LenProperties, ElementOfSeq
+<1>2. edited \in RowSet /\ edited.status = "open"
+    BY <1>1, SMT DEF edited, RowSet
+<1>3. proposals' = [proposals EXCEPT ![id] = edited]
+    BY <1>1, NestedRequestUpdate, SMT DEF edited
+<1>4. /\ MappedProposals[id] = proposals[id] /\ MappedProposals \in Seq(RowSet)
+       /\ Len(MappedProposals) = Len(proposals)
+       /\ MappedProposals' = [MappedProposals EXCEPT ![id] = edited]
+    BY <1>2, <1>3, OpenProjection, MapLen, UpdateOpenProjection, SMT
+<1>5. MappedProposals' = [MappedProposals EXCEPT ![id].requested = FALSE]
+    BY <1>4, LenProperties, NestedRequestUpdate, SMT DEF edited
+<1> QED BY <1>4, <1>5, RequestClearingRefines, SMT
+
+THEOREM EvaluationAdmissionRefines ==
+    ASSUME NEW id, NEW mergeOk, NEW protected, BeginEvaluation(id, mergeOk, protected), ProofFacts
+    PROVE UNCHANGED HighWorkspace!workspaceVars \/ HighWorkspace!AtomicRejectRequest(id)
+<1>1. /\ id \in 1..Len(proposals) /\ proposals[id].status = "open"
+       /\ proposals \in Seq(RowSet) /\ controllerUp \in BOOLEAN
+       /\ UNCHANGED <<ancestors, targetRef, peerRef, externalAdvanced, controllerUp>>
+    BY SMT DEF BeginEvaluation, ProofFacts, ProposalStorage, ControllerFacts, dagVars
+<1>2. CASE proposals' = proposals
+    <2>1. MappedProposals' = MappedProposals
+        BY <1>2, <1>1, UntouchedProjection, SMT
+    <2> QED BY <1>1, <2>1, SMT DEF HighWorkspace!workspaceVars
+<1>3. CASE proposals' # proposals
+    <2>1. proposals' = [proposals EXCEPT ![id].requested = FALSE]
+        BY <1>3, SMT DEF BeginEvaluation
+    <2> QED BY <1>1, <2>1, ClearOpenRequest, SMT
+<1> QED BY <1>2, <1>3
+
+THEOREM VerificationEndRefines ==
+    ASSUME NEW passed \in BOOLEAN, CompleteVerificationAndPreCommit(passed), ProofFacts
+    PROVE UNCHANGED HighWorkspace!workspaceVars \/ HighWorkspace!AtomicRejectRequest(eval.propId)
+<1> DEFINE id == eval.propId
+<1>1. /\ proposals \in Seq(RowSet) /\ controllerUp = TRUE
+       /\ UNCHANGED <<ancestors, targetRef, peerRef, externalAdvanced, controllerUp>>
+       /\ CommitRows = {} /\ VerifyingFacts
+    BY SMT DEF CompleteVerificationAndPreCommit, ProofFacts, ProposalStorage, ControllerFacts, dagVars
+<1>2. CASE eval'.stage = "cas_pending"
+    <2>1. proposals[id].head = eval.snapHead
+        BY <1>2, SMT DEF CompleteVerificationAndPreCommit, IdleEval
+    <2> QED BY <1>1, <1>2, <2>1, MetadataPreCommitStutters, SMT DEF VerifyingFacts
+<1>3. CASE eval'.stage # "cas_pending" /\ proposals[id].head # eval.snapHead
+    BY <1>3, <1>1, MappingBridge, SMT DEF CompleteVerificationAndPreCommit, EvalSet,
+         ProofFacts, ControllerFacts, HighWorkspace!workspaceVars
+<1>4. CASE eval'.stage # "cas_pending" /\ proposals[id].head = eval.snapHead
+    <2>1. proposals' = [proposals EXCEPT ![id].requested = FALSE]
+        BY <1>4, SMT DEF CompleteVerificationAndPreCommit, ProofFacts, ControllerFacts, EvalSet
+    <2> QED BY <1>1, <2>1, ClearOpenRequest, SMT DEF VerifyingFacts
+<1> QED BY <1>2, <1>3, <1>4, SMT
+
+ProjectedStep == HighWorkspace!WorkspaceNext \/ UNCHANGED HighWorkspace!workspaceVars
+
+THEOREM ModelStepRefines ==
+    ASSUME ProofFacts, Next
+    PROVE ProjectedStep
+<1>1. CASE \E p \in Peers : AuthorCommit(p) \/ PeerSyncMerge(p) \/ OpenProposal(p)
+    BY <1>1, PeerCommitRefines, PeerMergeRefines, OpenRefines, SMT DEF ProjectedStep,
+                                                                      HighWorkspace!WorkspaceNext
+<1>2. CASE \E p \in Peers, id \in 1..MaxProposals : UpdateProposalHead(p, id)
+    BY <1>2, EditHeadRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>3. CASE \E p \in Peers, id \in 1..MaxProposals : ApproveProposal(p, id) \/ RevokeApproval(p, id)
+    <2>1. PICK p \in Peers, id \in 1..MaxProposals : ApproveProposal(p, id) \/ RevokeApproval(p, id)
+        BY <1>3
+    <2>2. CASE ApproveProposal(p, id)
+        <3>1. HighWorkspace!AtomicSetApproval(p, id, TRUE)
+            BY <2>1, <2>2, ReviewRefines, SMT
+        <3> QED BY <2>1, <3>1, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+    <2>3. CASE RevokeApproval(p, id)
+        <3>1. HighWorkspace!AtomicSetApproval(p, id, FALSE)
+            BY <2>1, <2>3, ReviewRefines, SMT
+        <3> QED BY <2>1, <3>1, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+    <2> QED BY <2>1, <2>2, <2>3
+<1>4. CASE \E p \in Peers, id \in 1..MaxProposals : RequestIntegration(p, id)
+    BY <1>4, RequestRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>5. CASE \E id \in 1..MaxProposals, m \in BOOLEAN, t \in BOOLEAN : BeginEvaluation(id, m, t)
+    BY <1>5, EvaluationAdmissionRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>6. CASE \E passed \in BOOLEAN : CompleteVerificationAndPreCommit(passed)
+    <2>1. eval.propId \in 1..MaxProposals
+        BY <1>6, SMT DEF CompleteVerificationAndPreCommit, ProofFacts, ProposalStorage, ControllerFacts, VerifyingFacts
+    <2> QED BY <1>6, <2>1, VerificationEndRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>7. CASE OutOfBandTargetAdvance(FALSE)
+    <2>1. HighWorkspace!AtomicExternalAdvance(0)
+        BY <1>7, OrdinaryAdvanceRefines, SMT DEF ProofFacts, ProposalStorage, ControllerFacts
+    <2>2. 0 \in 0..MaxProposals BY SMT DEF ProofFacts
+    <2> QED BY <2>1, <2>2, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>8. CASE OutOfBandTargetAdvance(TRUE)
+    <2>1. /\ controllerUp = TRUE /\ PendingFacts /\ eval.propId \in 1..MaxProposals
+           /\ GraphFacts /\ proposals \in Seq(RowSet)
+        BY <1>8, SMT DEF OutOfBandTargetAdvance, ProofFacts, ProposalStorage, ControllerFacts, PendingFacts,
+                      EvalSet, IdleEval
+    <2> QED BY <1>8, <2>1, SubsumingAdvanceRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>9. CASE ExecuteArtifactCas /\ targetRef = eval.snapTarget
+    <2>1. /\ controllerUp = TRUE /\ PendingFacts /\ eval.propId \in 1..MaxProposals
+           /\ GraphFacts /\ proposals \in Seq(RowSet) /\ eval.touchesProtected \in BOOLEAN
+        BY <1>9, SMT DEF ExecuteArtifactCas, ProofFacts, ProposalStorage, ControllerFacts, PendingFacts, EvalSet
+    <2> QED BY <1>9, <2>1, SuccessfulCasLinearizes, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>10. CASE ExecuteArtifactCas /\ targetRef # eval.snapTarget
+    BY <1>10, LostCasStutters DEF ProjectedStep
+<1>11. CASE CompleteMetadataPostCas
+    <2>1. /\ controllerUp = TRUE /\ eval.propId \in 1..Len(proposals)
+           /\ eval.propId \in 1..MaxProposals /\ CommitRows = {eval.propId}
+           /\ proposals \in Seq(RowSet)
+        BY <1>11, SMT DEF CompleteMetadataPostCas, ProofFacts, ProposalStorage, ControllerFacts
+    <2> QED BY <1>11, <2>1, LiveSettlementRefines, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+<1>12. CASE CrashController
+    <2>1. /\ controllerUp = TRUE /\ proposals \in Seq(RowSet)
+           /\ (CommitRows = {} \/ \E i \in 1..Len(proposals) : CommitRows = {i})
+           /\ Len(proposals) <= MaxProposals
+        BY <1>12, SMT DEF CrashController, ProofFacts, ProposalStorage, ControllerFacts, PendingFacts
+    <2>2. CASE CommitRows = {}
+        BY <1>12, <2>1, <2>2, CrashWithoutCommitStutters, SMT DEF ProjectedStep
+    <2>3. CASE \E i \in 1..Len(proposals) : CommitRows = {i}
+        <3>1. PICK i \in 1..Len(proposals) : CommitRows = {i}
+            BY <2>3
+        <3>2. i \in 1..MaxProposals
+            BY <3>1, <2>1, SMT DEF ProofFacts, ProposalStorage
+        <3>3. UNCHANGED HighWorkspace!workspaceVars \/ HighWorkspace!AtomicRejectRequest(i)
+            BY <1>12, <2>1, <3>1, CrashWithCommitRefines, SMT
+        <3> QED BY <3>2, <3>3, SMT DEF ProjectedStep, HighWorkspace!WorkspaceNext
+    <2> QED BY <2>1, <2>2, <2>3, SMT
+<1>13. CASE RecoverAndReconcileStores
+    BY <1>13, RecoveryStutters, SMT DEF ProjectedStep, ProofFacts, ProposalStorage, ControllerFacts
+<1>14. CASE TerminalQuiescent
+    BY <1>14, ReadErrorStutters, SMT DEF TerminalQuiescent, ProjectedStep
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, <1>11,
+           <1>12, <1>13, <1>14, SMT DEF Next
+
+RefContinuity ==
+    /\ AncestorGraph(ancestors')
+    /\ Len(ancestors) <= Len(ancestors')
+    /\ (\A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i])
+    /\ targetRef' \in 1..Len(ancestors')
+    /\ PeerTips'
+    /\ externalAdvanced' \in BOOLEAN
+    /\ \A p \in Peers : peerRef[p] <= peerRef'[p]
+
+THEOREM PreservedPeerTips ==
+    ASSUME PeerTips, Len(ancestors) \in Nat, NEW m \in Nat, Len(ancestors) <= m
+    PROVE peerRef \in [Peers -> 1..m]
+BY SMT DEF PeerTips
+
+THEOREM UpdatedPeerTips ==
+    ASSUME PeerTips, Len(ancestors) \in Nat, NEW p \in Peers, NEW id \in Nat, NEW m \in Nat,
+           id \in 1..m, peerRef[p] <= id, Len(ancestors) <= m
+    PROVE /\ [peerRef EXCEPT ![p] = id] \in [Peers -> 1..m]
+          /\ \A q \in Peers : peerRef[q] <= [peerRef EXCEPT ![p] = id][q]
+BY SMT DEF PeerTips
+
+THEOREM StableRefs ==
+    ASSUME ProofFacts, UNCHANGED <<dagVars, externalAdvanced>>
+    PROVE RefContinuity
+BY SMT DEF RefContinuity, ProofFacts, GraphFacts, AncestorGraph, PeerTips, dagVars
+
+THEOREM PeerCommitRefs ==
+    ASSUME NEW p \in Peers, AuthorCommit(p), ProofFacts
+    PROVE RefContinuity
+<1>1. /\ AncestorGraph(ancestors) /\ PeerTips
+       /\ peerRef[p] \in 1..Len(ancestors) /\ targetRef \in 1..Len(ancestors)
+    BY SMT DEF AncestorGraph, ProofFacts, PeerTips, GraphFacts
+<1>2. /\ AncestorGraph(ancestors')
+       /\ Len(ancestors') = Len(ancestors) + 1
+       /\ \A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i]
+    BY <1>1, AppendOneGraph, SMT DEF AuthorCommit
+<1> QED BY <1>1, <1>2, UpdatedPeerTips, SMT DEF AuthorCommit, RefContinuity, PeerTips, AncestorGraph, ProofFacts
+
+THEOREM PeerMergeRefs ==
+    ASSUME NEW p \in Peers, PeerSyncMerge(p), ProofFacts
+    PROVE RefContinuity
+<1>1. /\ AncestorGraph(ancestors) /\ PeerTips
+       /\ peerRef[p] \in 1..Len(ancestors) /\ targetRef \in 1..Len(ancestors)
+    BY SMT DEF AncestorGraph, ProofFacts, PeerTips, GraphFacts
+<1>2. CASE peerRef[p] \in ancestors[targetRef]
+    <2>1. peerRef[p] <= targetRef
+        BY <1>1, <1>2, SMT DEF AncestorGraph
+    <2> QED BY <1>1, <1>2, <2>1, UpdatedPeerTips, SMT DEF PeerSyncMerge, RefContinuity, PeerTips, AncestorGraph, ProofFacts
+<1>3. CASE peerRef[p] \notin ancestors[targetRef]
+    <2>1. /\ AncestorGraph(ancestors')
+           /\ Len(ancestors') = Len(ancestors) + 1
+           /\ \A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i]
+        BY <1>1, <1>3, AppendGraph, SMT DEF PeerSyncMerge
+    <2> QED BY <1>1, <1>3, <2>1, UpdatedPeerTips, SMT DEF PeerSyncMerge, RefContinuity, PeerTips, AncestorGraph, ProofFacts
+<1> QED BY <1>2, <1>3
+
+THEOREM TargetMoveRefs ==
+    ASSUME ProofFacts, ExecuteArtifactCas \/ \E sub \in BOOLEAN : OutOfBandTargetAdvance(sub)
+    PROVE RefContinuity
+<1>1. /\ AncestorGraph(ancestors) /\ PeerTips /\ targetRef \in 1..Len(ancestors)
+    BY SMT DEF AncestorGraph, ProofFacts, PeerTips, GraphFacts
+<1>2. CASE OutOfBandTargetAdvance(FALSE)
+    <2>1. /\ AncestorGraph(ancestors')
+           /\ Len(ancestors') = Len(ancestors) + 1 /\ Len(ancestors') = targetRef'
+           /\ \A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i]
+        BY <1>1, <1>2, AppendOneGraph, SMT DEF OutOfBandTargetAdvance
+    <2> QED BY <1>1, <1>2, <2>1, PreservedPeerTips, SMT DEF RefContinuity,
+                   OutOfBandTargetAdvance, PeerTips, AncestorGraph
+<1>3. CASE OutOfBandTargetAdvance(TRUE)
+    <2>1. eval.snapTarget \in 1..Len(ancestors) /\ eval.snapHead \in 1..Len(ancestors)
+        BY <1>3, SMT DEF OutOfBandTargetAdvance, ProofFacts, ControllerFacts, PendingFacts, GraphFacts, IdleEval
+    <2>2. /\ AncestorGraph(ancestors')
+           /\ Len(ancestors') = Len(ancestors) + 1 /\ Len(ancestors') = targetRef'
+           /\ \A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i]
+        BY <1>1, <1>3, <2>1, AppendGraph, SMT DEF OutOfBandTargetAdvance
+    <2> QED BY <1>1, <1>3, <2>2, PreservedPeerTips, SMT DEF RefContinuity,
+                   OutOfBandTargetAdvance, PeerTips, AncestorGraph
+<1>4. CASE ExecuteArtifactCas
+    <2>1. eval.snapTarget \in 1..Len(ancestors) /\ eval.snapHead \in 1..Len(ancestors)
+        BY <1>4, SMT DEF ExecuteArtifactCas, ProofFacts, ControllerFacts, PendingFacts, GraphFacts
+    <2>2. CASE targetRef # eval.snapTarget
+        BY <1>1, <1>4, <2>2, StableRefs, SMT DEF ExecuteArtifactCas, dagVars
+    <2>3. CASE targetRef = eval.snapTarget /\ eval.snapTarget \in ancestors[eval.snapHead]
+        BY <1>1, <1>4, <2>1, <2>3, SMT DEF RefContinuity, ExecuteArtifactCas, PeerTips, AncestorGraph, ProofFacts
+    <2>4. CASE targetRef = eval.snapTarget /\ eval.snapTarget \notin ancestors[eval.snapHead]
+        <3>1. /\ AncestorGraph(ancestors')
+               /\ Len(ancestors') = Len(ancestors) + 1 /\ Len(ancestors') = targetRef'
+               /\ \A i \in 1..Len(ancestors) : ancestors'[i] = ancestors[i]
+            BY <1>1, <1>4, <2>1, <2>4, AppendGraph, SMT DEF ExecuteArtifactCas
+        <3> QED BY <1>1, <1>4, <3>1, PreservedPeerTips, SMT DEF RefContinuity,
+                       ExecuteArtifactCas, PeerTips, AncestorGraph, ProofFacts
+    <2> QED BY <2>2, <2>3, <2>4, SMT
+<1> QED BY <1>2, <1>3, <1>4, SMT
+
+THEOREM NextRefContinuity ==
+    ASSUME ProofFacts, Next \/ UNCHANGED vars
+    PROVE RefContinuity
+<1>1. CASE \E p \in Peers : AuthorCommit(p)
+    BY <1>1, PeerCommitRefs, SMT
+<1>2. CASE \E p \in Peers : PeerSyncMerge(p)
+    BY <1>2, PeerMergeRefs, SMT
+<1>3. CASE ExecuteArtifactCas \/ \E sub \in BOOLEAN : OutOfBandTargetAdvance(sub)
+    BY <1>3, TargetMoveRefs, SMT
+<1>4. CASE UNCHANGED <<dagVars, externalAdvanced>>
+    BY <1>4, StableRefs
+<1> QED BY <1>1, <1>2, <1>3, <1>4, SMT DEF Next, OpenProposal, UpdateProposalHead, ApproveProposal,
+            RevokeApproval, RequestIntegration, BeginEvaluation, CompleteVerificationAndPreCommit,
+            CompleteMetadataPostCas, CrashController, RecoverAndReconcileStores, TerminalQuiescent, vars
+
+RowContinuity ==
+    /\ ProposalStorage'
+    /\ Len(proposals) <= Len(proposals')
+    /\ \A i \in 1..Len(proposals) :
+         /\ proposals'[i].author = proposals[i].author
+         /\ proposals'[i].head >= proposals[i].head
+    /\ AuthorHistory'
+    /\ \A i \in 1..Len(proposals') : 1 <= proposals'[i].head
+
+PreservedHeader(i, row) ==
+    /\ row.author = proposals[i].author
+    /\ row.head >= proposals[i].head
+    /\ row.head <= peerRef'[row.author]
+
+THEOREM HeaderStillReachable ==
+    ASSUME ProofFacts, RefContinuity, NEW i \in 1..Len(proposals)
+    PROVE proposals[i].head <= peerRef'[proposals[i].author]
+<1>1. proposals[i] \in RowSet /\ PeerTips /\ PeerTips'
+    BY ElementOfSeq, SMT DEF ProofFacts, ProposalStorage, RefContinuity
+<1>2. /\ proposals[i].author \in Peers /\ proposals[i].head \in Nat
+       /\ peerRef[proposals[i].author] \in Nat /\ peerRef'[proposals[i].author] \in Nat
+    BY <1>1, SMT DEF RowSet, PeerTips, ProofFacts, GraphFacts, RefContinuity, AncestorGraph
+<1>3. proposals[i].head <= peerRef[proposals[i].author]
+    BY SMT DEF ProofFacts, AuthorHistory
+<1>4. peerRef[proposals[i].author] <= peerRef'[proposals[i].author]
+    BY <1>2, SMT DEF RefContinuity
+<1> QED BY <1>2, <1>3, <1>4, SMT
+
+THEOREM RowsKeepHistory ==
+    ASSUME ProofFacts, RefContinuity, UNCHANGED proposals
+    PROVE RowContinuity
+<1>1. AuthorHistory'
+    BY HeaderStillReachable, SMT DEF AuthorHistory
+<1>2. \A i \in 1..Len(proposals) : proposals'[i].head >= proposals[i].head
+    BY ElementOfSeq, SMT DEF ProofFacts, ProposalStorage, RowSet
+<1>3. \A i \in 1..Len(proposals') : 1 <= proposals'[i].head
+    BY SMT DEF ProofFacts, GraphFacts
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF ProofFacts, ProposalStorage, RefContinuity, RowContinuity
+
+THEOREM RowsReplaceOne ==
+    ASSUME ProofFacts, RefContinuity, NEW i \in 1..Len(proposals), NEW row \in RowSet,
+           proposals' = [proposals EXCEPT ![i] = row], PreservedHeader(i, row)
+    PROVE RowContinuity
+<1>1. proposals \in Seq(RowSet)
+    BY SMT DEF ProofFacts, ProposalStorage
+<1>2. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+       /\ \A j \in 1..Len(proposals) : proposals'[j] = IF j = i THEN row ELSE proposals[j]
+    BY <1>1, ExceptSeq, SMT
+<1>3. \A j \in 1..Len(proposals) :
+          /\ proposals'[j].author = proposals[j].author
+          /\ proposals'[j].head >= proposals[j].head
+          /\ proposals'[j].head <= peerRef'[proposals'[j].author]
+    <2>1. ASSUME NEW j \in 1..Len(proposals)
+          PROVE /\ proposals'[j].author = proposals[j].author
+                /\ proposals'[j].head >= proposals[j].head
+                /\ proposals'[j].head <= peerRef'[proposals'[j].author]
+        <3>1. CASE j = i
+            BY <3>1, <1>2, SMT DEF PreservedHeader
+        <3>2. CASE j # i
+            <4>1. proposals[j] \in RowSet BY <1>1, ElementOfSeq
+            <4> QED BY <3>2, <4>1, <1>2, HeaderStillReachable, SMT DEF RowSet
+        <3> QED BY <3>1, <3>2
+    <2> QED BY <2>1
+<1>4. \A j \in 1..Len(proposals') : 1 <= proposals'[j].head
+    BY <1>2, <1>3, ElementOfSeq, SMT DEF ProofFacts, GraphFacts, RowSet
+<1> QED BY <1>2, <1>3, <1>4, SMT DEF ProofFacts, ProposalStorage, RowContinuity, AuthorHistory
+
+THEOREM RowsAppendOne ==
+    ASSUME ProofFacts, RefContinuity, NEW row \in RowSet,
+           Len(proposals) < MaxProposals, proposals' = Append(proposals, row),
+           1 <= row.head, row.head <= peerRef'[row.author]
+    PROVE RowContinuity
+<1> DEFINE n == Len(proposals)
+<1>1. proposals \in Seq(RowSet) /\ n \in Nat
+    BY SMT DEF ProofFacts, ProposalStorage
+<1>2. /\ proposals' \in Seq(RowSet) /\ Len(proposals') = n + 1
+       /\ (\A i \in 1..n : proposals'[i] = proposals[i])
+       /\ proposals'[n + 1] = row
+    BY <1>1, AppendProperties, SMT
+<1>3. \A i \in 1..Len(proposals') : proposals'[i].head <= peerRef'[proposals'[i].author]
+    <2>1. ASSUME NEW i \in 1..Len(proposals')
+          PROVE proposals'[i].head <= peerRef'[proposals'[i].author]
+        <3>1. CASE i \in 1..n
+            <4>1. proposals[i] \in RowSet
+                BY <3>1, <1>1, ElementOfSeq
+            <4> QED BY <3>1, <4>1, <1>2, HeaderStillReachable, SMT DEF RowSet
+        <3>2. CASE i = n + 1
+            <4>1. proposals'[i] = row BY <3>2, <1>2, SMT
+            <4> QED BY <4>1, SMT
+        <3> QED BY <1>1, <1>2, <3>1, <3>2, SMT
+    <2> QED BY <2>1
+<1>4. \A i \in 1..Len(proposals') : 1 <= proposals'[i].head
+    BY <1>1, <1>2, SMT DEF ProofFacts, GraphFacts
+<1> QED BY <1>1, <1>2, <1>3, <1>4, ElementOfSeq, SMT DEF RowContinuity, ProposalStorage,
+               AuthorHistory, ProofFacts, RowSet
+
+THEOREM RowsOpenAction ==
+    ASSUME NEW p \in Peers, ProofFacts, RefContinuity, OpenProposal(p)
+    PROVE RowContinuity
+<1> DEFINE added == [author |-> p, head |-> peerRef[p], status |-> "open",
+                     requested |-> FALSE, approved |-> FALSE]
+<1>1. /\ added \in RowSet /\ proposals' = Append(proposals, added)
+       /\ Len(proposals) < MaxProposals /\ 1 <= added.head /\ added.head <= peerRef'[added.author]
+    BY SMT DEF OpenProposal, added, ProofFacts, GraphFacts, PeerTips, dagVars, RowSet, ProposalStatuses
+<1> QED BY <1>1, RowsAppendOne, SMT
+
+THEOREM RowsHeadAction ==
+    ASSUME NEW p \in Peers, NEW i, ProofFacts, RefContinuity, UpdateProposalHead(p, i)
+    PROVE RowContinuity
+<1> DEFINE edited == [proposals[i] EXCEPT !.head = peerRef[p],
+                                            !.requested = FALSE, !.approved = FALSE]
+<1>1. /\ i \in 1..Len(proposals) /\ proposals \in Seq(RowSet)
+       /\ proposals[i].author = p /\ peerRef'[p] = peerRef[p]
+       /\ proposals' = [proposals EXCEPT ![i] = edited]
+    BY SMT DEF UpdateProposalHead, ProofFacts, ProposalStorage, dagVars, edited
+<1>2. proposals[i] \in RowSet
+    BY <1>1, ElementOfSeq, SMT
+<1>3. edited \in RowSet /\ PreservedHeader(i, edited)
+    BY <1>1, <1>2, SMT DEF AuthorHistory, ProofFacts, PeerTips, edited, PreservedHeader, RowSet
+<1> QED BY <1>1, <1>3, RowsReplaceOne, SMT
+
+THEOREM RowsRecovery ==
+    ASSUME ProofFacts, RefContinuity, RecoverAndReconcileStores
+    PROVE RowContinuity /\ CommitRows' = {}
+<1> DEFINE settled(i) == IF proposals[i].status = "committing"
+                          THEN RowImage(proposals[i], ancestors[targetRef], FALSE)
+                          ELSE proposals[i]
+<1>1. proposals \in Seq(RowSet) /\ Len(proposals) \in Nat
+    BY SMT DEF ProofFacts, ProposalStorage
+<1>2. proposals' = [i \in 1..Len(proposals) |-> settled(i)]
+    BY SMT DEF RecoverAndReconcileStores, settled, RowImage
+<1>3. \A i \in 1..Len(proposals) :
+          /\ proposals'[i] \in RowSet /\ proposals'[i].status # "committing"
+          /\ proposals'[i].head = proposals[i].head /\ proposals'[i].author = proposals[i].author
+    <2>1. ASSUME NEW i \in 1..Len(proposals)
+          PROVE /\ proposals'[i] \in RowSet /\ proposals'[i].status # "committing"
+                /\ proposals'[i].head = proposals[i].head /\ proposals'[i].author = proposals[i].author
+        <3>1. proposals[i] \in RowSet BY <1>1, ElementOfSeq
+        <3> QED BY <1>2, <3>1, SMT DEF settled, RowImage, RowSet, ProposalStatuses
+    <2> QED BY <2>1
+<1>4. proposals' \in Seq(RowSet) /\ Len(proposals') = Len(proposals)
+    <2>1. proposals' \in Seq(RowSet)
+        BY <1>1, <1>2, <1>3, IsASeq, SMT
+    <2>2. DOMAIN proposals' = 1..Len(proposals') BY <2>1, LenProperties
+    <2> QED BY <1>1, <1>2, <2>1, <2>2, LenProperties, SMT
+<1> QED BY <1>1, <1>3, <1>4, HeaderStillReachable, ElementOfSeq, SMT DEF RowContinuity,
+               ProposalStorage, AuthorHistory, ProofFacts, GraphFacts, RowSet, CommitRows
+
+PassiveController ==
+    /\ UNCHANGED <<controllerUp, eval>>
+    /\ CommitRows' = CommitRows
+    /\ (eval.stage = "cas_pending" => proposals'[eval.propId] = proposals[eval.propId])
+    /\ (externalAdvanced' = FALSE => targetRef' = targetRef /\ externalAdvanced' = externalAdvanced)
+    /\ (eval.stage = "verifying" =>
+         /\ proposals'[eval.propId].status = "open"
+         /\ (proposals'[eval.propId].head = proposals[eval.propId].head =>
+             (proposals[eval.propId].requested = TRUE => proposals'[eval.propId].requested = TRUE)))
+
+THEOREM PassiveControllerPreserves ==
+    ASSUME ProofFacts, RefContinuity, RowContinuity, PassiveController
+    PROVE ControllerFacts'
+<1>1. /\ UNCHANGED <<controllerUp, eval>>
+       /\ CommitRows' = CommitRows
+       /\ Len(proposals) <= Len(proposals')
+       /\ Len(ancestors) <= Len(ancestors')
+    BY SMT DEF PassiveController, RowContinuity, RefContinuity
+<1>2. eval.stage = "verifying" => VerifyingFacts'
+    <2>1. ASSUME eval.stage = "verifying"
+          PROVE VerifyingFacts'
+        <3>1. VerifyingFacts
+            BY <2>1, SMT DEF ProofFacts, ControllerFacts
+        <3>2. /\ eval.propId \in 1..Len(proposals')
+               /\ eval.snapTarget \in 1..Len(ancestors') /\ eval.snapHead \in 1..Len(ancestors')
+               /\ eval.snapHead \notin ancestors'[eval.snapTarget]
+            BY <1>1, <3>1, SMT DEF VerifyingFacts, RefContinuity, ProofFacts, ProposalStorage, RowContinuity, GraphFacts, AncestorGraph
+        <3>3. /\ proposals'[eval.propId].status = "open"
+               /\ eval.snapHead <= proposals'[eval.propId].head
+               /\ (proposals'[eval.propId].head = eval.snapHead => proposals'[eval.propId].requested = TRUE)
+            BY <2>1, <3>1, SMT DEF VerifyingFacts, PassiveController, RowContinuity, ProofFacts, ProposalStorage,
+                                    ControllerFacts, EvalSet, RowSet
+        <3> QED BY <1>1, <3>2, <3>3, SMT DEF VerifyingFacts
+    <2> QED BY <2>1
+<1>3. eval.stage = "cas_pending" => PendingFacts' /\ eval.snapTarget \in 1..Len(ancestors')
+    <2>1. ASSUME eval.stage = "cas_pending"
+          PROVE PendingFacts' /\ eval.snapTarget \in 1..Len(ancestors')
+        <3>1. PendingFacts /\ eval.snapTarget \in 1..Len(ancestors)
+            BY <2>1, SMT DEF ProofFacts, ControllerFacts
+        <3>2. /\ eval.propId \in 1..Len(proposals')
+               /\ eval.snapTarget \in 1..Len(ancestors')
+               /\ eval.snapHead \notin ancestors'[eval.snapTarget]
+            BY <1>1, <3>1, SMT DEF PendingFacts, RefContinuity, ProofFacts, ProposalStorage, RowContinuity, GraphFacts, AncestorGraph
+        <3>3. /\ proposals'[eval.propId] = proposals[eval.propId]
+               /\ (externalAdvanced' = FALSE => targetRef' = eval.snapTarget)
+            BY <2>1, <3>1, SMT DEF PendingFacts, PassiveController, ProofFacts, ControllerFacts
+        <3> QED BY <1>1, <3>1, <3>2, <3>3, SMT DEF PendingFacts, RefContinuity, ApprovalSatisfied
+    <2> QED BY <2>1
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF ProofFacts, ControllerFacts, ProposalStorage, RowContinuity
+
+THEOREM UnchangedRowsPassive ==
+    ASSUME ProofFacts, UNCHANGED <<controllerUp, eval, proposals>>,
+           externalAdvanced' = FALSE => UNCHANGED <<targetRef, externalAdvanced>>
+    PROVE PassiveController
+BY SMT DEF ProofFacts, ControllerFacts, PassiveController, CommitRows, VerifyingFacts
+
+THEOREM RowAppendPassive ==
+    ASSUME ProofFacts, RefContinuity, NEW added \in RowSet, added.status # "committing",
+           proposals' = Append(proposals, added),
+           UNCHANGED <<controllerUp, eval, targetRef, externalAdvanced>>
+    PROVE PassiveController
+<1>1. proposals \in Seq(RowSet) /\ Len(proposals) \in Nat
+    BY SMT DEF ProofFacts, ProposalStorage
+<1>2. /\ Len(proposals') = Len(proposals) + 1
+       /\ (\A i \in 1..Len(proposals) : proposals'[i] = proposals[i])
+       /\ proposals'[Len(proposals) + 1] = added
+    BY <1>1, AppendProperties, SMT
+<1>3. CommitRows' = CommitRows
+    BY <1>1, <1>2, SMT DEF CommitRows
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF ProofFacts, ControllerFacts, ProposalStorage, RowContinuity, PendingFacts, VerifyingFacts, PassiveController
+
+THEOREM OpenRowWritePassive ==
+    ASSUME ProofFacts, NEW id \in 1..Len(proposals), NEW changed \in RowSet,
+           proposals[id].status = "open", changed.status = "open",
+           proposals' = [proposals EXCEPT ![id] = changed],
+           changed.head = proposals[id].head => (proposals[id].requested = TRUE => changed.requested = TRUE),
+           UNCHANGED <<controllerUp, eval, targetRef, externalAdvanced>>
+    PROVE PassiveController
+<1>1. proposals \in Seq(RowSet)
+    BY SMT DEF ProofFacts, ProposalStorage
+<1>2. /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) : proposals'[i] = IF i = id THEN changed ELSE proposals[i]
+    BY <1>1, ExceptSeq, SMT
+<1>3. CommitRows' = CommitRows
+    BY <1>2, SMT DEF CommitRows
+<1>4. eval.stage = "cas_pending" => proposals'[eval.propId] = proposals[eval.propId]
+    <2>1. ASSUME eval.stage = "cas_pending" PROVE proposals'[eval.propId] = proposals[eval.propId]
+        <3>1. PendingFacts BY <2>1, SMT DEF ProofFacts, ControllerFacts
+        <3>2. eval.propId \in 1..Len(proposals) /\ proposals[eval.propId].status = "committing"
+            BY <3>1, SMT DEF PendingFacts, CommitRows
+        <3> QED BY <1>2, <3>2, SMT
+    <2> QED BY <2>1
+<1>5. eval.stage = "verifying" =>
+          /\ proposals'[eval.propId].status = "open"
+          /\ (proposals'[eval.propId].head = proposals[eval.propId].head =>
+              (proposals[eval.propId].requested = TRUE => proposals'[eval.propId].requested = TRUE))
+    BY <1>2, SMT DEF ProofFacts, ControllerFacts, VerifyingFacts
+<1> QED BY <1>3, <1>4, <1>5, SMT DEF PassiveController
+
+THEOREM CommitRowWritten ==
+    ASSUME NEW id \in 1..Len(proposals), NEW changed \in RowSet,
+           proposals \in Seq(RowSet), proposals' = [proposals EXCEPT ![id] = changed]
+    PROVE  CommitRows' = (CommitRows \ {id}) \cup (IF changed.status = "committing" THEN {id} ELSE {})
+<1>1. /\ Len(proposals') = Len(proposals)
+       /\ \A i \in 1..Len(proposals) : proposals'[i] = IF i = id THEN changed ELSE proposals[i]
+    BY ExceptSeq, SMT
+<1> QED BY <1>1, SMT DEF CommitRows
+
+THEOREM ProposalMetadataWrite ==
+    ASSUME NEW id \in 1..Len(proposals), NEW state \in ProposalStatuses,
+           NEW requested \in BOOLEAN, ProofFacts, RefContinuity,
+           proposals' = [proposals EXCEPT ![id].status = state, ![id].requested = requested]
+    PROVE RowContinuity /\
+          CommitRows' = (CommitRows \ {id}) \cup (IF state = "committing" THEN {id} ELSE {})
+<1> DEFINE changed == [proposals[id] EXCEPT !.status = state, !.requested = requested]
+<1>1. /\ proposals \in Seq(RowSet) /\ proposals[id] \in RowSet
+       /\ DOMAIN proposals = 1..Len(proposals)
+    BY ElementOfSeq, LenProperties, SMT DEF ProofFacts, ProposalStorage
+<1>2. /\ changed \in RowSet /\ changed.status = state
+       /\ changed.author = proposals[id].author /\ changed.head = proposals[id].head
+    BY <1>1, SMT DEF changed, RowSet
+<1>3. PreservedHeader(id, changed)
+    BY <1>1, <1>2, HeaderStillReachable, SMT DEF PreservedHeader, RowSet
+<1>4. proposals' = [proposals EXCEPT ![id] = changed]
+    BY <1>1, SMT DEF changed, RowSet
+<1> QED BY <1>1, <1>2, <1>3, <1>4, RowsReplaceOne, CommitRowWritten, SMT
+
+THEOREM EvaluationAdmissionPreserves ==
+    ASSUME NEW id, NEW mergeOk, NEW prot, BeginEvaluation(id, mergeOk, prot),
+           ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. /\ controllerUp = TRUE /\ CommitRows = {} /\ eval.stage = "idle"
+       /\ controllerUp' = TRUE /\ eval \in EvalSet /\ proposals \in Seq(RowSet)
+       /\ id \in 1..Len(proposals) /\ proposals[id].status = "open" /\ proposals[id].requested = TRUE
+       /\ UNCHANGED <<ancestors, targetRef>>
+    BY SMT DEF BeginEvaluation, ProofFacts, ControllerFacts, ProposalStorage, dagVars
+<1>2. CASE eval'.stage = "verifying"
+    <2>1. /\ proposals' = proposals
+           /\ eval' = [stage |-> "verifying", propId |-> id, snapTarget |-> targetRef,
+                        snapHead |-> proposals[id].head, touchesProtected |-> prot]
+           /\ proposals[id].head \notin ancestors[targetRef] /\ prot \in BOOLEAN
+        BY <1>2, <1>1, SMT DEF BeginEvaluation
+    <2>2. RowContinuity
+        BY <2>1, RowsKeepHistory
+    <2>3. eval' \in EvalSet /\ VerifyingFacts' /\ CommitRows' = {}
+        BY <1>1, <2>1, SMT DEF ProofFacts, GraphFacts, EvalSet, EvalStages, VerifyingFacts, CommitRows
+    <2> QED BY <1>1, <1>2, <2>2, <2>3, SMT DEF ControllerFacts
+<1>3. CASE eval'.stage # "verifying"
+    <2>1. /\ eval' = eval
+           /\ proposals' = [proposals EXCEPT ![id].requested = FALSE]
+        BY <1>3, SMT DEF BeginEvaluation
+    <2>2. proposals' = [proposals EXCEPT ![id].status = "open", ![id].requested = FALSE]
+        BY <1>1, <2>1, ElementOfSeq, LenProperties, SMT DEF RowSet
+    <2>3. RowContinuity /\ CommitRows' = {}
+        BY <1>1, <2>2, ProposalMetadataWrite, SMT DEF ProposalStatuses
+    <2> QED BY <1>1, <2>1, <2>3, SMT DEF ControllerFacts
+<1> QED BY <1>2, <1>3
+
+THEOREM VerificationEndPreserves ==
+    ASSUME NEW passed \in BOOLEAN, CompleteVerificationAndPreCommit(passed), ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1> DEFINE id == eval.propId
+<1>1. /\ controllerUp = TRUE /\ CommitRows = {} /\ VerifyingFacts
+       /\ controllerUp' = TRUE /\ eval \in EvalSet /\ proposals \in Seq(RowSet)
+    BY SMT DEF CompleteVerificationAndPreCommit, ProofFacts, ControllerFacts, ProposalStorage
+<1>2. CASE eval'.stage = "cas_pending"
+    <2>1. /\ eval' = [eval EXCEPT !.stage = "cas_pending"]
+           /\ proposals' = [proposals EXCEPT ![id].status = "committing"]
+           /\ proposals[id].head = eval.snapHead
+        BY <1>2, SMT DEF CompleteVerificationAndPreCommit, IdleEval
+    <2>2. proposals' = [proposals EXCEPT ![id].status = "committing", ![id].requested = TRUE]
+        BY <1>1, <2>1, ElementOfSeq, LenProperties, SMT DEF VerifyingFacts, RowSet
+    <2>3. RowContinuity
+        BY <1>1, <2>2, ProposalMetadataWrite, SMT DEF VerifyingFacts, ProposalStatuses
+    <2>4. PendingFacts'
+        BY <1>1, <1>2, <2>1, AcceptedPrecommitEstablishesPending, SMT DEF VerifyingFacts
+    <2>5. eval' \in EvalSet /\ eval'.snapTarget \in 1..Len(ancestors')
+        BY <1>1, <1>2, <2>1, SMT DEF VerifyingFacts, EvalSet, EvalStages,
+               RefContinuity, ProofFacts, GraphFacts, AncestorGraph
+    <2> QED BY <1>1, <1>2, <2>3, <2>4, <2>5, SMT DEF ControllerFacts, PendingFacts
+<1>3. CASE eval'.stage # "cas_pending"
+    <2>1. /\ eval' = IdleEval
+           /\ proposals' = IF proposals[id].head = eval.snapHead
+                           THEN [proposals EXCEPT ![id].requested = FALSE]
+                           ELSE proposals
+        BY <1>3, SMT DEF CompleteVerificationAndPreCommit, EvalSet, ProofFacts, ControllerFacts
+    <2>2. CASE proposals[id].head = eval.snapHead
+        <3>1. proposals' = [proposals EXCEPT ![id].status = "open", ![id].requested = FALSE]
+            BY <1>1, <2>1, <2>2, ElementOfSeq, LenProperties, SMT DEF VerifyingFacts, RowSet
+        <3> QED BY <1>1, <2>1, <3>1, ProposalMetadataWrite, SMT DEF VerifyingFacts, ProposalStatuses,
+                      ControllerFacts, EvalSet, EvalStages, BaseCid, IdleEval
+    <2>3. CASE proposals[id].head # eval.snapHead
+        BY <1>1, <2>1, <2>3, RowsKeepHistory, SMT DEF ControllerFacts, EvalSet, EvalStages,
+               CommitRows, BaseCid, IdleEval
+    <2> QED BY <2>2, <2>3, SMT
+<1> QED BY <1>2, <1>3
+
+THEOREM CasExecutionPreserves ==
+    ASSUME ExecuteArtifactCas, ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. /\ controllerUp' = TRUE /\ PendingFacts
+       /\ eval' = [IdleEval EXCEPT !.stage = "post_cas", !.propId = eval.propId]
+       /\ CommitRows' = CommitRows /\ Len(proposals') = Len(proposals)
+       /\ RowContinuity
+    BY RowsKeepHistory, SMT DEF ExecuteArtifactCas, ProofFacts, ControllerFacts, CommitRows
+<1> QED BY <1>1, SMT DEF PendingFacts, ControllerFacts, EvalSet, EvalStages, IdleEval, BaseCid
+
+THEOREM LiveSettlementPreserves ==
+    ASSUME CompleteMetadataPostCas, ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1> DEFINE id == eval.propId
+           state == IF proposals[id].head \in ancestors[targetRef] THEN "integrated" ELSE "open"
+<1>1. /\ controllerUp' = TRUE /\ id \in 1..Len(proposals) /\ CommitRows = {id}
+       /\ eval' = IdleEval
+       /\ state \in ProposalStatuses
+       /\ proposals' = [proposals EXCEPT ![id].status = state, ![id].requested = FALSE]
+    BY SMT DEF CompleteMetadataPostCas, ProofFacts, ControllerFacts, ControllerFacts, state, ProposalStatuses
+<1>2. RowContinuity /\ CommitRows' = {}
+    BY <1>1, ProposalMetadataWrite, SMT DEF state
+<1> QED BY <1>1, <1>2, SMT DEF ControllerFacts, EvalSet, EvalStages, IdleEval, BaseCid
+
+THEOREM CrashPreserves ==
+    ASSUME CrashController, ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. /\ controllerUp' = FALSE /\ eval' = IdleEval
+       /\ UNCHANGED proposals /\ CommitRows' = CommitRows /\ Len(proposals') = Len(proposals)
+    BY SMT DEF CrashController, CommitRows
+<1> QED BY <1>1, RowsKeepHistory, SMT DEF ProofFacts, ControllerFacts, EvalSet, EvalStages, IdleEval, BaseCid
+
+THEOREM RecoveryPreserves ==
+    ASSUME RecoverAndReconcileStores, ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. /\ controllerUp' = TRUE /\ eval' = IdleEval /\ RowContinuity /\ CommitRows' = {}
+    BY RowsRecovery, SMT DEF RecoverAndReconcileStores, ProofFacts, ControllerFacts
+<1> QED BY <1>1, SMT DEF ControllerFacts, EvalSet, EvalStages, IdleEval, BaseCid
+
+THEOREM PeerOpenPreserves ==
+    ASSUME NEW p \in Peers, OpenProposal(p), ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1> DEFINE added == [author |-> p, head |-> peerRef[p], status |-> "open",
+                     requested |-> FALSE, approved |-> FALSE]
+<1>1. /\ added \in RowSet /\ added.status # "committing"
+       /\ proposals' = Append(proposals, added)
+       /\ UNCHANGED <<controllerUp, eval, targetRef, externalAdvanced>>
+    BY SMT DEF OpenProposal, added, ProofFacts, PeerTips, dagVars, RowSet, ProposalStatuses
+<1>2. RowContinuity /\ PassiveController
+    BY <1>1, RowsOpenAction, RowAppendPassive, SMT
+<1> QED BY <1>2, PassiveControllerPreserves, SMT
+
+THEOREM PeerHeadEditPreserves ==
+    ASSUME NEW p \in Peers, NEW i, UpdateProposalHead(p, i), ProofFacts, RefContinuity
+    PROVE RowContinuity /\ ControllerFacts'
+<1> DEFINE edited == [proposals[i] EXCEPT !.head = peerRef[p],
+                                            !.requested = FALSE, !.approved = FALSE]
+<1>1. /\ i \in 1..Len(proposals) /\ proposals \in Seq(RowSet)
+       /\ proposals[i].status = "open" /\ peerRef[p] # proposals[i].head
+       /\ proposals' = [proposals EXCEPT ![i] = edited]
+       /\ UNCHANGED <<controllerUp, eval, targetRef, externalAdvanced>>
+    BY SMT DEF UpdateProposalHead, ProofFacts, ProposalStorage, dagVars, edited
+<1>2. /\ edited \in RowSet /\ edited.status = "open" /\ edited.head # proposals[i].head
+    BY <1>1, ElementOfSeq, SMT DEF edited, ProofFacts, PeerTips, RowSet
+<1>3. RowContinuity /\ PassiveController
+    BY <1>1, <1>2, RowsHeadAction, OpenRowWritePassive, SMT
+<1> QED BY <1>3, PassiveControllerPreserves, SMT
+
+THEOREM PeerDecisionPreserves ==
+    ASSUME NEW p \in Peers, NEW i, ProofFacts, RefContinuity,
+           ApproveProposal(p, i) \/ RevokeApproval(p, i) \/ RequestIntegration(p, i)
+    PROVE RowContinuity /\ ControllerFacts'
+<1> DEFINE changed == IF RequestIntegration(p, i) THEN [proposals[i] EXCEPT !.requested = TRUE]
+                      ELSE [proposals[i] EXCEPT !.approved = ~proposals[i].approved]
+<1>1. /\ i \in 1..Len(proposals) /\ proposals \in Seq(RowSet)
+       /\ proposals[i].status = "open"
+       /\ UNCHANGED <<controllerUp, eval, targetRef, externalAdvanced>>
+    BY SMT DEF ApproveProposal, RevokeApproval, RequestIntegration, ProofFacts, ProposalStorage, dagVars
+<1>2. proposals[i] \in RowSet /\ DOMAIN proposals = 1..Len(proposals)
+    BY <1>1, ElementOfSeq, LenProperties, SMT
+<1>3. proposals' = [proposals EXCEPT ![i] = changed]
+    <2>1. CASE RequestIntegration(p, i)
+        BY <2>1, <1>1, <1>2, SMT DEF RequestIntegration, changed, RowSet
+    <2>2. CASE ~RequestIntegration(p, i) /\ ApproveProposal(p, i)
+        BY <2>2, <1>1, <1>2, SMT DEF ApproveProposal, changed, RowSet
+    <2>3. CASE ~RequestIntegration(p, i) /\ RevokeApproval(p, i)
+        BY <2>3, <1>1, <1>2, SMT DEF RevokeApproval, changed, RowSet
+    <2> QED BY <2>1, <2>2, <2>3, SMT
+<1>4. /\ changed \in RowSet /\ changed.status = "open"
+       /\ changed.author = proposals[i].author /\ changed.head = proposals[i].head
+       /\ (proposals[i].requested = TRUE => changed.requested = TRUE)
+    BY <1>1, <1>2, SMT DEF changed, RowSet
+<1>5. /\ PreservedHeader(i, changed) /\ PassiveController
+    BY <1>1, <1>2, <1>3, <1>4, OpenRowWritePassive, HeaderStillReachable, SMT DEF PreservedHeader, RowSet
+<1>6. RowContinuity
+    BY <1>1, <1>3, <1>4, <1>5, RowsReplaceOne, SMT
+<1> QED BY <1>5, <1>6, PassiveControllerPreserves, SMT
+
+THEOREM UnchangedControllerRowsPreserve ==
+    ASSUME ProofFacts, RefContinuity, UNCHANGED <<controllerUp, eval, proposals>>,
+           externalAdvanced' = FALSE => UNCHANGED <<targetRef, externalAdvanced>>
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. PassiveController /\ RowContinuity BY UnchangedRowsPassive, RowsKeepHistory, SMT
+<1> QED BY <1>1, PassiveControllerPreserves, SMT
+
+THEOREM ControllerAndRowsStep ==
+    ASSUME ProofFacts, RefContinuity, Next \/ UNCHANGED vars
+    PROVE RowContinuity /\ ControllerFacts'
+<1>1. CASE \E p \in Peers : OpenProposal(p)
+    BY <1>1, PeerOpenPreserves, SMT
+<1>2. CASE \E p \in Peers, i \in 1..MaxProposals : UpdateProposalHead(p, i)
+    BY <1>2, PeerHeadEditPreserves, SMT
+<1>3. CASE \E p \in Peers, i \in 1..MaxProposals :
+                  ApproveProposal(p, i) \/ RevokeApproval(p, i) \/ RequestIntegration(p, i)
+    BY <1>3, PeerDecisionPreserves, SMT
+<1>4. CASE \E id \in 1..MaxProposals, m \in BOOLEAN, t \in BOOLEAN : BeginEvaluation(id, m, t)
+    BY <1>4, EvaluationAdmissionPreserves, SMT
+<1>5. CASE \E b \in BOOLEAN : CompleteVerificationAndPreCommit(b)
+    BY <1>5, VerificationEndPreserves, SMT
+<1>6. CASE ExecuteArtifactCas
+    BY <1>6, CasExecutionPreserves
+<1>7. CASE CompleteMetadataPostCas
+    BY <1>7, LiveSettlementPreserves
+<1>8. CASE CrashController
+    BY <1>8, CrashPreserves
+<1>9. CASE RecoverAndReconcileStores
+    BY <1>9, RecoveryPreserves
+<1>10. CASE UNCHANGED <<controllerUp, eval, proposals>>
+                 /\ (externalAdvanced' = FALSE => UNCHANGED <<targetRef, externalAdvanced>>)
+    BY <1>10, UnchangedControllerRowsPreserve, SMT
+<1> QED BY <1>1, <1>2, <1>3, <1>4, <1>5, <1>6, <1>7, <1>8, <1>9, <1>10, SMT
+           DEF Next, AuthorCommit, PeerSyncMerge, OutOfBandTargetAdvance, TerminalQuiescent, vars, dagVars
+
+THEOREM ProofFactsPreserved ==
+    ASSUME ProofFacts, Next \/ UNCHANGED vars
+    PROVE ProofFacts'
+<1>1. RefContinuity BY NextRefContinuity
+<1>2. RowContinuity /\ ControllerFacts' BY <1>1, ControllerAndRowsStep
+<1>3. \A i \in 1..Len(proposals') : proposals'[i].head \in 1..Len(ancestors')
+    <2>1. ASSUME NEW i \in 1..Len(proposals')
+          PROVE proposals'[i].head \in 1..Len(ancestors')
+        <3>1. proposals'[i] \in RowSet
+            BY <1>2, ElementOfSeq, SMT DEF RowContinuity, ProposalStorage
+        <3>2. /\ proposals'[i].head \in Nat /\ 1 <= proposals'[i].head
+               /\ peerRef'[proposals'[i].author] \in 1..Len(ancestors')
+               /\ proposals'[i].head <= peerRef'[proposals'[i].author]
+            BY <1>1, <1>2, <3>1, SMT DEF RefContinuity, RowContinuity, RowSet, PeerTips, AuthorHistory
+        <3> QED BY <1>1, <3>2, SMT DEF RefContinuity, AncestorGraph
+    <2> QED BY <2>1
+<1> QED BY <1>1, <1>2, <1>3, SMT DEF ProofFacts, GraphFacts, AncestorGraph, RefContinuity, RowContinuity
+
+THEOREM InitialProofFacts ==
+    ASSUME Init, MaxProposals \in Nat
+    PROVE ProofFacts
+<1>1. /\ proposals \in Seq(RowSet) /\ Len(proposals) = 0
+       /\ proposals = <<>>
+    BY EmptySeq, SMT DEF Init
+<1>2. /\ ancestors = <<{1}>> /\ Len(ancestors) = 1 /\ ancestors \in Seq(SUBSET Nat)
+    <2>1. ancestors = [i \in 1..1 |-> {1}]
+        BY SMT DEF Init, BaseCid
+    <2>2. ancestors \in Seq(SUBSET Nat)
+        BY <2>1, IsASeq, SMT
+    <2>3. DOMAIN ancestors = 1..Len(ancestors)
+        BY <2>2, LenProperties
+    <2> QED BY <2>1, <2>2, <2>3, LenProperties, SMT DEF Init, BaseCid
+<1>3. /\ GraphFacts /\ PeerTips
+    BY <1>1, <1>2, SMT DEF Init, GraphFacts, PeerTips, BaseCid
+<1>4. /\ ProposalStorage /\ AuthorHistory /\ ControllerFacts
+    BY <1>1, SMT DEF Init, ProposalStorage, AuthorHistory, ControllerFacts, IdleEval, BaseCid,
+               EvalSet, EvalStages, CommitRows
+<1> QED BY <1>3, <1>4, SMT DEF Init, ProofFacts
+
+THEOREM ProofFactsInvariant ==
+    MaxProposals \in Nat /\ SafetySpec => []ProofFacts
+<1>1. MaxProposals \in Nat /\ Init => ProofFacts
+    BY InitialProofFacts
+<1>2. ProofFacts /\ [Next]_vars => ProofFacts'
+    BY ProofFactsPreserved, SMT
+<1> QED BY <1>1, <1>2, PTL DEF SafetySpec
+
+THEOREM WorkspaceModelSafetyRefinement ==
+    MaxProposals \in Nat /\ SafetySpec => AtomicWorkspaceSafetyRefinement
+<1>1. Init => HighWorkspace!WorkspaceInit
+    BY InitializationRefines
+<1>2. ProofFacts /\ [Next]_vars => [HighWorkspace!WorkspaceNext]_HighWorkspace!workspaceVars
+    BY ModelStepRefines, ReadErrorStutters, SMT DEF ProjectedStep
+<1> QED BY <1>1, <1>2, ProofFactsInvariant, PTL
+           DEF SafetySpec, AtomicWorkspaceSafetyRefinement, HighWorkspace!WorkspaceSafetySpec
+=============================================================================

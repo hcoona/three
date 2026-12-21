@@ -1,0 +1,247 @@
+# Verify LiteAgensh
+
+The [inherited Linux and Windows obligations](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/src/private/app/lite-agensh/docs/verification.md)
+apply to the same source, including shared build inputs. Lost checks
+are not excused by a green Linux report. No step in this guide starts
+a live Copilot session.
+
+## Reproduce
+
+From the repository root, use the [locked toolchain](../../../../README.md#local-checks).
+On Linux x64 with Git and the .NET SDK:
+
+```sh
+mise exec -- uv run --locked pytest scopes/lite-agensh/tests
+mise exec -- uv run --locked pytest scopes/lite-agensh/tests/supplemental.py::test_controlled
+mise exec -- uv run --locked -m repo.scripts test-dotnet
+```
+
+The first command includes SANY, whitespace, locked restore, delivery,
+all seven [model checks](../../tests/test_models.py), admission and recovery
+controls, and Git/SQLite replay. The second runs just this component's
+controlled .NET scenarios. The third runs all native .NET suites through
+the [repository adapter](../../../../repo/tests/README.md#native-net-suites).
+The application, scenario project and replay host must all build.
+Compare discovery identities with the executed TRX rows; a skipped
+case or a missing report is not a successful comparison.
+
+For a focused Linux crash case:
+
+```sh
+mise exec -- uv run --locked pytest 'scopes/lite-agensh/tests/lite_workspace/test_trace.py::test_workspace_trace[after_cas_retry]'
+```
+
+## Candidate checks
+
+The [PR workflow](../../../../.github/workflows/ci.yml) requires the complete
+Linux matrix, including .NET, the [TLC configurations](../../verification/)
+and workspace replay. On main pushes and manual dispatch the
+[component workflow](../../../../.github/workflows/lite-agensh.yml)
+runs the component suite on Linux. The same workflow requires the
+controlled .NET suite on Windows on all three events. Windows is a separate
+platform check. Do not infer its result from `eng assess` or a local run.
+Host protection and permission to merge are separate.
+
+The Linux workflows set `LITEAGENSH_EVIDENCE` to a fresh external directory
+per candidate and run attempt. To retain local results, export the variable
+as an absolute path to an unused directory outside the checkout **before**
+running the complete component suite. With that same value, check the
+retained evidence again:
+
+```sh
+mise exec -- uv run --locked pytest scopes/lite-agensh/tests/supplemental.py::test_evidence
+```
+
+Inspect the [required names, categories and calibration](../../tests/lite_workspace/evidence.py).
+The original case report has exactly the 18 [adopted IDs](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/src/private/app/workflow-delivery/Repository/verification-presets/dotnet/lite-agensh-verification-v1.json).
+The seven exhaustive checks have private output directories; the host
+publishes model and workspace diagnostics, including available outputs
+on failure, separately from CI JSON. Expect synthetic traces, bounded
+TLC diagnostics and explicit case results. Missing or stale output cannot
+supply a result. A partial archive is diagnostic only.
+
+The two death points also run under `extensions/` with a busy Git
+prepare, an unreadable ancestry query and a successful retry. Repeating
+finalization must return the same failed verdict, attempt and target.
+An absent recovery acknowledgment remains incomplete even with a final
+guard. A changed transaction, wrong OID, early release, lost event,
+premature settlement or second publication must be rejected.
+
+## Deductive checks
+
+These remain separate [project proof jobs](../../../../.github/workflows/lite-agensh-deductive-proofs.yml)
+on changes to their inputs. They require Linux x64, access to the pinned
+public tools, and the .NET 10 consumer runtime for the scalar verifier.
+Run either explicitly; the default pytest selection does not make these
+downloads or count the jobs as passed.
+
+```sh
+mise exec -- uv run --locked pytest -s scopes/lite-agensh/tests/supplemental.py::test_model_proofs
+mise exec -- uv run --locked pytest -s scopes/lite-agensh/tests/supplemental.py::test_scalar_proofs
+```
+
+The [proof fixtures](../../tests/supplemental.py) check the pinned
+tools in private directories. Require proof-module SANY and a fresh
+strict TLAPS run on each of the twelve modules. Check the shipping
+scalar source, clean PAL-CS translation diagnostics, exact generated
+module set, postconditions and both F*/Pulse results without admissions.
+
+## Evidence by boundary
+
+- **System safety.** Under the organization parameters, every reachable
+  scheduler step either performs one atomic organization action or leaves
+  its abstract state unchanged. The proof covers the coupled publication of
+  a turn's acknowledgments and cost, and the crash that can clear a pending
+  integration request.
+  [Reachable states](../../verification/OrganizationReachabilityProof.tlaps) ·
+  [Whole-system safety theorem](../../verification/OrganizationSafetyProof.tlaps) ·
+  [Turn actions](../../verification/OrganizationTurnProof.tlaps) ·
+  [Crash and recovery actions](../../verification/OrganizationWorkspaceAtomicProof.tlaps)
+- **Composition.** Each combined scheduler action projects onto each
+  component protocol. The two organization TLC configurations also check
+  refinement of the abstract fairness specification and eventual settlement.
+  [Lifecycle projection](../../verification/OrganizationRefinementProof.tlaps) ·
+  [Stream projection](../../verification/OrganizationStreamProof.tlaps) ·
+  [Workspace projection](../../verification/OrganizationWorkspaceProof.tlaps)
+- **Observation.** Cursor coherence is inductive. A completed turn adds the
+  visible indices to the abstract acknowledgment set, including immediate
+  messages received after the turn started.
+  [Stream safety theorem](../../verification/CausalStreamProof.tlaps)
+- **Workspace.** Committing the expected-old Git ref update linearizes integration.
+  The invariants cover changes to the target, both crash windows and the
+  ancestry test that determines the recovered proposal status.
+  [CAS and recovery actions](../../verification/WorkspaceCasProof.tlaps) ·
+  [Workspace safety theorem](../../verification/WorkspaceCasSafetyProof.tlaps)
+- **Epoch and process scopes.** Every lifecycle step preserves the
+  running-peer invariant and matches an abstract action or stutter. The
+  process-scope model implements the lifecycle safety protocol under the
+  published scope-name assumptions.
+  [Epoch safety](../../verification/EpochLifecycleRefinementProof.tlaps) ·
+  [Process-scope safety](../../verification/OsScopeRefinementProof.tlaps)
+- **C# arithmetic contracts.** Pulse checks that `Reserve` produces a fresh
+  positive channel within its input bounds and that `Account` applies the
+  cumulative delta or returns the indeterminate sentinel for invalid readings
+  and overflow. These contracts apply to the source compiled into the executable.
+  [Shipping transitions](../../src/Kernel/Transitions.cs)
+- **Adapter execution.** Controlled scenarios exercise real WAL transactions,
+  Git ref locks and ancestry, the CLI, stdio MCP, process containment and
+  recovery. Controller scenarios supply turn outcomes and cumulative costs
+  through the peer-session interface. Separate tests pass typed SDK journal
+  pages through the production recovery qualifier. They cover dispatch and
+  reply identity, page continuity, terminal evidence and outstanding work.
+  Live SDK event ordering and host accounting belong to the operational audit.
+  [Scenarios](../../tests/LiteAgensh.Tests/)
+
+### How an implementation step becomes visible
+
+The SQLite write transaction owns both the state mutation and its causal
+notification. The peer's helper launch identity and current `turn_snap`
+gate delivery. A qualified turn completion installs the cursor pair and
+updates the saved session's meter in the same commit. An abort discards
+provisional delivery. When the soft limit is reached, the same transaction
+fences all peer tokens. SQL constraint-failure tests independently regress
+each cursor and check rollback of the charge, session and both cursors.
+
+Git and SQLite have distinct commit points. The coordinator prepares a Git
+transaction against the observed target, then verifies the current proposal
+and review in SQLite. A successful expected-old ref update linearizes
+integration. The durable `committing` row projects to `integrated` precisely
+when the target contains the proposal head. Recovery reads that relation and
+never replays the ref update. The receipt for a completed native dispatch
+likewise belongs to its original session and dispatch nonce.
+
+### Workspace trace replay
+
+The driver opens a fresh public `init` run, supplies two controlled peer
+channels, and submits the proposal, exact-head approval and integration request
+through the runtime's collaboration entry point. The production evaluator
+runs both configured check commands in its verification process. An external
+observer pauses the Git protocol before or after an acknowledgment, reads
+SQLite over a separate read-only connection, resolves refs and asks real Git
+whether the target contains the proposal head. Each NDJSON row carries the run
+identity, sequence, ref OIDs, linked review, request and verification attempts.
+Each completed check supplies both its intended SQLite commit and the actual
+HEAD that Git printed from the command's working directory.
+The old and new OIDs in a ref command come directly from its stdin.
+The shipping runtime has no trace hook. [Capture driver](../../tests/lite_workspace/capture.py)
+
+| Linux scenario          | Observation checked against the model                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Normal integration      | Exact-head checks pass in one attempt, SQLite enters `committing`, Git commits the expected-old update, then metadata settles.       |
+| Death before Git commit | The evaluator is killed as it sends `commit`, before Git receives it. Public `finalize` reopens the proposal.                        |
+| Death after Git commit  | The evaluator is killed after Git commits and before it sees Git's reply. Public `finalize` marks the proposal integrated.           |
+| Competing target writer | A separate writer advances the target during verification. Git rejects the stale expected-old OID and the competing commit survives. |
+| Approved head replaced  | A peer updates the proposal during verification. The old review and request clear, and the evaluator releases its prepared update.   |
+
+Replay assigns small integers to observed OIDs while preserving identity. The
+TLA+ wrapper calls the existing workspace actions and checks the observed
+post-state on every row. Git prepare acknowledgments constrain a stuttering
+step. Both crash windows require an [acknowledged recovery guard](../05-design/settlement.md#integration-and-recovery)
+observed through Git's ref-update interface. A count across the entire
+command cannot distinguish the unrelated guard on verdict publication.
+Count attempted mutations on the same interface.
+A calibration moves a separate disposable ref through the observer and checks
+that the new OID and the mutation record are both visible.
+The required replay retains the observations, named controls, TLC logs, case
+report and the calibration's before, expected and observed OIDs with the
+observer event. Look for `lite-agensh-workspace-traces` in the GitHub Actions
+candidate run. Reruns append the attempt number to the artifact name.
+[TraceSpec](../../specs/WorkspaceTrace.tla) · [Replay](../../tests/lite_workspace/replay.py)
+
+A trace is accepted only when TLC reaches its explicit final observation.
+Exhausting the finite search yields a rejection. Truncated input, mixed run
+identities, or a missing recovery guard yield an incomplete result. A checker error fails the case, even for a negative input. The suite exercises
+these distinctions with altered copies, including early ref publication, a
+missing expected-old OID, mixed verification attempts, wrong check worktrees,
+failed checks becoming successful, extra checks, retained stale approval,
+a lost competing update, incorrect recovery status and a recovery write.
+See the [controls](../../tests/lite_workspace/test_trace.py).
+For a fresh focused run use the [pytest node above](#reproduce).
+To inspect one retained synthetic NDJSON file, set `LITEAGENSH_TRACE`
+to its path and run:
+
+```sh
+mise exec -- uv run --locked pytest -qs scopes/lite-agensh/tests/lite_workspace/inspect_trace.py::test_recording
+```
+
+Only an accepted witness passes this diagnostic. Older recordings without
+the guard observations lack the required evidence. A replay on a copy or a
+partial run cannot qualify the original artifact set or a new attempt.
+
+#### Extending trace coverage
+
+- When capturing a divergent candidate (`C != H`), peer-side `PeerSyncMerge`,
+  concurrent authors or proposals, or a parent first observed after its child,
+  revisit how replay binds Git OIDs to model commits.
+  [Commit graph and replay cases (#2078)](https://github.com/hcoona/three/issues/2078)
+- When adding a second runtime trace driver, for example for `CausalStream` or
+  `EpochLifecycle`, consolidate the C# driver under the existing `tests/` tree.
+  [Shared test host and subprocess checks (#2079)](https://github.com/hcoona/three/issues/2079)
+
+### Scope and trusted operations
+
+The abstract model uses bounded histories, unit cost observations and explicit
+fairness assumptions. The concrete meter admits arbitrary nonnegative integral
+nano-AIU deltas within its representation and preserves indeterminate spend.
+The TLAPS safety theorems quantify over their stated parameters. The temporal
+progress results run under the finite TLC configurations. The SQLite adapter,
+Git, OS kernel, native SDK, compiler, PAL translation and proof backends lie
+in the trusted boundary for their respective results. The five original cases and two retry traces sample
+one fast-forward proposal, two controlled peers and a killed evaluator on
+Linux. Divergent merges, arbitrary interleavings, power loss, Windows process
+death and cross-component liveness need their own evidence. Live native
+evidence belongs to the separate
+[operational audit](https://github.com/hcoona/three/issues/1552).
+
+The previous generated scalar-to-model lemmas have been retired. The twelve
+TLAPS modules establish model-level safety and refinement. SQLite transactions
+and runtime admission and publication predicates are covered by the scenarios
+and, for the workspace paths above, finite trace witnesses. A proof covering
+every execution of the C# runtime remains open.
+
+The replay consumes independent observations from multiple processes. We tried
+the same NDJSON with the pinned TlaLink document reader. It requires its own
+trace envelope; a semantic comparison in TlaLink would also need a binding and
+capture integration. Reusing the locked TLC and workspace actions keeps that
+additional integration outside the application.
+[TlaLink trace document](https://github.com/microsoft/tlalink/blob/22d301426a5feb3ff53e47445dc669e1853345ea/src/tlalink/Common/TraceContracts.cs#L16-L28)

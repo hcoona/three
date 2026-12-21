@@ -17,6 +17,7 @@ the inherited guidance point to that revision, not to new Three requirements.
 - [Hexo AsciiDoc renderer](scopes/hexo-renderer-asciidoc/README.md) — public Node.js library and local sample site.
 - [Qidian Novel Downloader](scopes/qidian-novel-downloader/README.md) — private .NET application.
 - [Document Translator CLI](scopes/document-translator-cli/README.md) — private .NET application.
+- [LiteAgensh](scopes/lite-agensh/README.md) — private .NET coordinator for local coding peers.
 - [Scholarly Publication](scopes/scholarly-publication/README.md) — private PDF and print workflow plugin.
 - [Enterprise Translation Team](scopes/enterprise-translation-team/README.md) — private Copilot CLI plugin.
 - [Options change deduplication](scopes/MicrosoftExtensions.Options.DedupChangeExtensions/README.md) — public .NET library.
