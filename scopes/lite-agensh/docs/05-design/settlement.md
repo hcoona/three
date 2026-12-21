@@ -13,9 +13,10 @@ or occupied request. The local probe starts with an existing Git base.
 Parsing or refusing an occupied state root cannot admit a new run.
 [Initialize](../../src/Storage/RunContext.cs) reserves the directory
 before binding: that directory alone is **not** a runnable state.
-The first metadata transaction persists configuration, goal and base
-before [worktree creation](../../src/Workspace/GitWorkspace.cs).
-The second publishes readiness with the initial peers, epoch and task.
+After [creating the store and recording the run ID](../../src/Storage/RunStore.cs),
+the binding commit persists configuration, goal and base. The
+[worktree setup](../../src/Workspace/GitWorkspace.cs) records its own
+inventory. The readiness commit publishes the initial peers, epoch and task.
 Only then do the workspace and stream models apply. Interruptions can
 leave evidence requiring inspection, not permission to resume initialization.
 The finite model abstracts away directory disposal, Git errors, and
@@ -67,7 +68,11 @@ means integrated. In both cases clear the request once, append one event,
 and leave the target untouched. The interrupted epoch closes as
 `FaultedClosed`; the public command returns a stored **Failed** verdict
 even if the proposal landed. Repetition must preserve the attempt, target,
-verdict and settlement.
+verdict and settlement. In the same WAL snapshots check the separate
+publication guard: at prepare only `final_verdict = Unverified` may be
+present; before release, the verdict, attempt and target must already
+match the returned tuple. Publication outside either boundary is not
+a witness, even if a repeated command returns the expected reply.
 
 ## Additional boundaries
 
@@ -94,6 +99,11 @@ distinguish the following refinements:
   to race cancellation with the conditional write under the prepared
   ref lock. A clean refusal before publishing is distinct from a lost
   completion after `committing` becomes durable.
+  Independently, use a fixture-only SQLite trigger to expose the fenced
+  `Settling` state as soon as the precommit event is durable, without
+  cancelling the evaluator. This collapses two adjacent changes to
+  test the pre-call phase predicate. It does not model the actual
+  stop transaction; the wire schedule exercises that separately.
 - [SpawnVerifyDescendant and VerifyDescendantExit](../../specs/OsScopeRefinement.tla)
   delimit the lifetime of a check's child. A file held exclusively by
   the child makes its survival visible. Parent exit alone cannot justify

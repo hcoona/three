@@ -183,6 +183,13 @@ def _recovery(calls: list[dict], oid: Callable[[object], int]) -> list[dict]:
                 point["head"] = oid(point["head"])
         for snap in [call["row"], *(p["row"] for p in call["log"] if "row" in p)]:
             snap["head"] = oid(snap["head"])
+            publication = snap["publication"]
+            _require(
+                isinstance(publication, dict) and "final_verdict" in publication,
+                "Missing final publication observation",
+            )
+            if "final_oid" in publication:
+                publication["final_oid"] = oid(publication["final_oid"])
             for note in snap["events"]:
                 note["headOid"] = oid(note["headOid"])
 

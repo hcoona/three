@@ -80,6 +80,12 @@ def _change(name: str, rows: list[dict]) -> None:
             calls[0]["lockAfter"] = ""
         elif name == "wrong_blocked_lock":
             calls[0]["log"][0]["lock"] = "other"
+        elif name == "early_verdict":
+            guard[-2]["row"]["publication"] = guard[-1]["row"]["publication"]
+        elif name == "late_verdict":
+            guard[-1]["row"]["publication"] = guard[-2]["row"]["publication"]
+        elif name == "wrong_attempt":
+            guard[-1]["row"]["publication"]["final_attempt"] = "0" * 32
         return
     _change_observations(name, rows)
 

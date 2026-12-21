@@ -106,7 +106,9 @@ prepare, an unreadable ancestry query and a successful retry. Repeating
 finalization must return the same failed verdict, attempt and target.
 An absent recovery acknowledgment remains incomplete even with a final
 guard. A changed transaction, wrong OID, early release, lost event,
-premature settlement or second publication must be rejected. At both
+premature settlement or second publication must be rejected.
+Move the verdict tuple to before its guard, delay it past release
+or report a different stored attempt. Reject all three histories. At both
 crash cuts require the competing writer's lock to survive the failed
 call. Reject a lost lock or a blocked verify reporting another lock.
 

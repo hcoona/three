@@ -48,6 +48,9 @@ EXTRA = {
     "late_stop": "settling",
     "unfenced_stop": "settling",
     "uncancelled_stop": "settling",
+    "early_verdict": "before_cas",
+    "late_verdict": "after_cas",
+    "wrong_attempt": "before_cas_retry",
 }
 INCOMPLETE = {
     "truncated": "Missing or unexpected end",

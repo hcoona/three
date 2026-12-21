@@ -126,6 +126,9 @@
   "PrecommitCancellationTests.CancellationAtTheWriteCannotStrandPublishedWork": [
     "1400ab87-9fe0-8474-a2e8-9dedb2eea992"
   ],
+  "PrecommitCancellationTests.SettlingAtPublicationCannotSuppressTheGitCall": [
+    "1f48af81-faad-8e8f-b0ef-b5da346cc310"
+  ],
   "ProtectedDiffTests.ReviewFollowsTheNetChangeAtBothEndpoints": [
     "1dafb967-d3d5-8bfb-9dab-107477ed1a6d",
     "1f72fa0c-d40b-8b2f-964f-108e245245b8",

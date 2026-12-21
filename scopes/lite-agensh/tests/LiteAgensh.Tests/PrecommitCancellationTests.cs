@@ -7,7 +7,12 @@ namespace LiteAgensh.Tests;
 public sealed class PrecommitCancellationTests
 {
     [TestMethod]
-    public async Task CancellationAtTheWriteCannotStrandPublishedWork()
+    public Task CancellationAtTheWriteCannotStrandPublishedWork() => ExerciseAsync(false);
+
+    [TestMethod]
+    public Task SettlingAtPublicationCannotSuppressTheGitCall() => ExerciseAsync(true);
+
+    private static async Task ExerciseAsync(bool phaseOnly)
     {
         using var fixture = new V2RunFixture();
         await fixture.PrepareAsync("requirePeerReview: false\n").ConfigureAwait(false);
@@ -39,9 +44,33 @@ public sealed class PrecommitCancellationTests
         );
 
         using var lifetime = new CancellationTokenSource();
-        var clock = new CancelAtWrite(fixture, run.TargetRef, lifetime);
+        if (phaseOnly)
+        {
+            // Expose the stopped phase as the writer returns. Unlike the wire
+            // schedule, this fixture isolates a phase check before Commit().
+            run.Store.Write(db =>
+                db.Execute(
+                    """
+                    CREATE TRIGGER stop_on_precommit AFTER INSERT ON causal_log
+                    WHEN NEW.author='coordinator' AND NEW.kind='proposal'
+                      AND json_extract(NEW.meta_json,'$.status')='committing'
+                    BEGIN
+                        UPDATE epochs SET phase='Settling', stop_reason='Paused'
+                          WHERE epoch=(SELECT MAX(epoch) FROM epochs);
+                        UPDATE peers SET chan_token=-ABS(chan_token), turn_snap=-1,
+                          inflight_imm=MAX(imm_cursor,-1);
+                    END
+                    """
+                )
+            );
+        }
+        else
+        {
+            run = run with { Clock = new CancelAtWrite(fixture, run.TargetRef, lifetime) };
+        }
+
         var git = new GitWorkspace(fixture.Repository);
-        var evaluator = new WorkspaceIntegrator(run with { Clock = clock }, git, new NoChecks());
+        var evaluator = new WorkspaceIntegrator(run, git, new NoChecks());
         try
         {
             await evaluator
@@ -54,12 +83,25 @@ public sealed class PrecommitCancellationTests
             // Cancellation before the write may leave the request open.
         }
 
-        Assert.IsTrue(lifetime.IsCancellationRequested);
+        if (phaseOnly)
+        {
+            Assert.IsFalse(lifetime.IsCancellationRequested);
+            Assert.AreEqual("Settling", fixture.Scalar("SELECT phase FROM epochs"));
+            Assert.AreEqual(
+                2L,
+                fixture.Scalar("SELECT COUNT(*) FROM peers WHERE chan_token=-1 AND turn_snap=-1")
+            );
+        }
+        else
+        {
+            Assert.IsTrue(lifetime.IsCancellationRequested);
+        }
+
         var commits = (long)fixture.Scalar(
             "SELECT COUNT(*) FROM causal_log WHERE author='coordinator' AND kind='proposal' "
                 + "AND dedup_key='proposal:1' AND json_extract(meta_json,'$.status')='committing'"
         )!;
-        if (commits == 0)
+        if (!phaseOnly && commits == 0)
         {
             Assert.AreEqual("open", fixture.Scalar("SELECT status FROM proposals"));
             Assert.AreEqual(run.BaseCommit, git.ResolveTarget(run));

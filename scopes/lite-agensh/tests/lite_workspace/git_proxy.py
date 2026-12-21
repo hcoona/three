@@ -28,7 +28,7 @@ def _checkpoint(
 
 
 def snapshot(database: Path) -> dict:
-    """Read status and coordinator events in one independent WAL snapshot."""
+    """Read the proposal, events and final tuple in one independent WAL snapshot."""
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         head, status, requested, outcome = db.execute(
@@ -47,6 +47,12 @@ def snapshot(database: Path) -> dict:
             requested=bool(requested),
             outcome=outcome,
             events=events,
+            publication=dict(
+                db.execute(
+                    "SELECT key, value FROM meta "
+                    "WHERE key IN ('final_verdict', 'final_attempt', 'final_oid')"
+                )
+            ),
         )
 
 

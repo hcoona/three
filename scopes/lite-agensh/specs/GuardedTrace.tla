@@ -7,14 +7,23 @@ EXTENDS WorkspaceTrace
 Note(r, status, outcome) ==
     [proposalId |-> 1, headOid |-> r.head, status |-> status, outcome |-> outcome]
 
+Unpublished == [final_verdict |-> "Unverified"]
+
 Pending(r) ==
     [head |-> r.head, status |-> "committing", requested |-> TRUE,
-     outcome |-> "committing", events |-> <<Note(r, "committing", "committing")>>]
+     outcome |-> "committing", events |-> <<Note(r, "committing", "committing")>>,
+     publication |-> Unpublished]
 
 Settled(r) ==
     LET result == IF r.contains THEN "integrated" ELSE "cas_not_applied"
     IN [head |-> r.head, status |-> r.status, requested |-> FALSE,
-        outcome |-> result, events |-> Append(Pending(r).events, Note(r, r.status, result))]
+        outcome |-> result, events |-> Append(Pending(r).events, Note(r, r.status, result)),
+        publication |-> Unpublished]
+
+Final(r, reply) ==
+    [Settled(r) EXCEPT !.publication =
+        [final_verdict |-> reply.verdict, final_attempt |-> reply.attemptId,
+         final_oid |-> reply.targetOid]]
 
 Held(r, start, finish) ==
     /\ start.kind = "prepared" /\ finish.kind = "release"
@@ -43,10 +52,10 @@ Transient(r, busy, unreadable) ==
     /\ Len(unreadable.log) = 4 /\ ReadUnderGuard(r, unreadable.log, FALSE)
 
 Published(r, first, again) ==
-    /\ first.code = "ok" /\ first.row = Settled(r)
+    /\ first.code = "ok" /\ first.row = Final(r, first.reply)
     /\ Len(first.log) = 6 /\ ReadUnderGuard(r, first.log, TRUE)
     /\ Held(r, first.log[5], first.log[6])
-    /\ \A i \in 5..6 : first.log[i].row = Settled(r)
+    /\ first.log[5].row = Settled(r) /\ first.log[6].row = first.row
     /\ first.reply.verdict = "Failed" /\ first.reply.targetOid = r.target
     /\ first.reply.attemptId # ""
     /\ again.code = "ok" /\ again.log = <<>> /\ again.row = first.row
