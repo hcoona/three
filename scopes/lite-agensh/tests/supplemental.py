@@ -30,7 +30,12 @@ PAL = "68787f0d828dea85434e6ff75eab0c19f3fa17dc"
 
 
 def test_controlled(tmp_path: Path) -> None:
-    controlled.run(tmp_path, root(tmp_path) / "native", sys.platform)
+    controlled.run(
+        tmp_path,
+        root(tmp_path) / "native",
+        sys.platform,
+        candidate=os.environ.get("GITHUB_SHA"),
+    )
 
 
 def test_evidence(tmp_path: Path) -> None:

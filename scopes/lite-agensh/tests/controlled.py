@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -98,7 +99,7 @@ def execute(app: Path, filters: list[str], tmp_path: Path) -> int:
     return result.returncode
 
 
-def projection(raw: bytes, assembly: Path) -> bytes:
+def projection(raw: bytes, assembly: Path) -> tuple[bytes, list[str]]:
     """Keep TRX case evidence without machine names, paths, logs or stack traces."""
     xml = ET.fromstring(raw, parser=ET.XMLParser(target=trx.ReportTree()))
     keys = {
@@ -127,14 +128,33 @@ def projection(raw: bytes, assembly: Path) -> bytes:
 
     clean = ET.Element(trx.NS + "TestRun")
     transfer(xml, clean)
-    return ET.tostring(clean, encoding="utf-8", xml_declaration=True)
+    # This supplemental artifact requires one physical row, before
+    # general CI folds repeated identical outcomes into one observation.
+    counts = Counter(
+        row.get("testId", "")
+        for row in xml.findall(f"{trx.NS}Results/{trx.NS}UnitTestResult")
+    )
+    repeated = [uid for uid, count in counts.items() if count > 1]
+    return ET.tostring(clean, encoding="utf-8", xml_declaration=True), repeated
 
 
 def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def run(work: Path, folder: Path, platform: str) -> None:
+def checkout() -> tuple[str, bool]:
+    head = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+    ).strip()
+    changes = subprocess.check_output(
+        ["git", "status", "--porcelain", "-z", "--untracked-files=normal"], cwd=ROOT
+    )
+    return head, bool(changes)
+
+
+def run(
+    work: Path, folder: Path, platform: str, *, candidate: str | None = None
+) -> None:
     folder.mkdir(parents=True)
     files: dict[str, str] = {}
     receipt: dict = {
@@ -143,7 +163,7 @@ def run(work: Path, folder: Path, platform: str) -> None:
         "profile": platform,
         "files": files,
         "passed": False,
-        "stage": "build",
+        "stage": "checkout",
     }
     job = ci.Verdict()
 
@@ -153,9 +173,11 @@ def run(work: Path, folder: Path, platform: str) -> None:
             output.write(data)
 
     try:
-        receipt["candidate"] = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
-        ).strip()
+        head, dirty = checkout()
+        receipt.update(head=head, dirty=dirty)
+        if candidate is not None and (dirty or head != candidate):
+            raise ValueError("Expected a clean checkout of the supplied candidate")
+        receipt["stage"] = "build"
         receipt["sdk"] = subprocess.check_output(
             ["dotnet", "--version"], cwd=ROOT, text=True
         ).strip()
@@ -183,19 +205,29 @@ def run(work: Path, folder: Path, platform: str) -> None:
         receipt["stage"] = "report"
         report = (work / "controlled.trx").read_bytes()
         receipt["trxHash"] = digest(report)
-        retain("controlled.trx", projection(report, app))
+        cleaned, repeated = projection(report, app)
+        retain("controlled.trx", cleaned)
+        job.gaps.update(f"{LABEL} duplicate result {uid}" for uid in repeated)
         trx.project(job, LABEL, app, "mtp", ids, report)
         receipt["stage"] = "reconcile"
         assert not job.failures and not job.gaps, (code, job.failures, job.gaps)
+        receipt["stage"] = "retention"
         assert digest(app.read_bytes()) == receipt["assemblyHash"]
         assert all(
             digest((folder / name).read_bytes()) == value
             for name, value in files.items()
         )
+        if not dirty:
+            receipt["stage"] = "checkout"
+            if checkout() != (head, False):
+                raise ValueError("Controlled checkout changed during execution")
+            receipt["candidate"] = head
         receipt.update(passed=True, stage="complete")
     except Exception as exc:
         # Keep the failed stage and process status, never the stack or environment.
         receipt["error"] = type(exc).__name__
+        if receipt["stage"] != "reconcile":
+            job.gaps.add(f"{LABEL} {receipt['stage']}")
         if isinstance(exc, subprocess.CalledProcessError):
             receipt["commandExit"] = exc.returncode
         raise

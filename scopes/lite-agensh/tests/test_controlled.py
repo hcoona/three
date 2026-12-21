@@ -1,6 +1,7 @@
 """Separate platform applicability from outcome and delivery evidence."""
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -35,7 +36,10 @@ def test_platform_discovery(tmp_path: Path) -> None:
         "short",
         "swapped",
         "duplicate",
+        "duplicate-result",
+        "duplicate-failure",
         "missing",
+        "missing-failed",
         "skip",
         "failed",
         "exit",
@@ -77,9 +81,9 @@ def test_platform_delivery(
         assert json.loads((output / "discovery.json").read_bytes())["cases"] == expected
         if fault == "changed":
             (output / "discovery.json").write_bytes(b"{}")
-        if fault != "missing":
+        if fault not in {"missing", "missing-failed"}:
             report(app, expected, fault, work / "controlled.trx")
-        return 1 if fault in {"failed", "exit"} else 0
+        return int(fault in {"failed", "exit", "missing-failed", "duplicate-failure"})
 
     monkeypatch.setattr(controlled, "execute", execute)
     if fault == "none":
@@ -96,9 +100,15 @@ def test_platform_delivery(
         assert not calls and record["stage"] == "discovery"
         return
     assert calls == [controlled.options(platform)]
-    assert record["exit"] == int(fault in {"failed", "exit"})
-    if fault == "missing":
+    assert record["exit"] == int(
+        fault in {"failed", "exit", "missing-failed", "duplicate-failure"}
+    )
+    if fault in {"missing", "missing-failed"}:
         assert record["stage"] == "report"
+        assert record["gaps"] == ["LiteAgensh.Tests report"]
+        assert record["failures"] == (
+            ["LiteAgensh.Tests"] if fault == "missing-failed" else []
+        )
         return
     evidence = (output / "controlled.trx").read_bytes()
     assert b"private" not in evidence and str(assembly.parent).encode() not in evidence
@@ -108,13 +118,21 @@ def test_platform_delivery(
     trx.project(recovered, label, Path(assembly.name), "mtp", list(expected), evidence)
     assert record["outcomes"] == recovered.outcomes[label]
     last = list(expected)[-1]
-    if fault == "failed":
+    if fault in {"failed", "duplicate-failure"}:
         assert label + " " + last in record["failures"]
+    if fault in {"duplicate-result", "duplicate-failure"}:
+        # General CI counts the repeated observation once. The supplemental
+        # artifact contract also requires exactly one physical row per ID.
+        assert not recovered.gaps
+        assert record["gaps"] == [label + " duplicate result " + last]
     if fault == "skip":
         assert label + " " + last in record["gaps"]
 
 
 def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):
+    repeated = fault in {"duplicate-result", "duplicate-failure"}
+    if fault == "duplicate-failure":
+        fault = "failed"
     ns = trx.NS
     xml = ET.Element(ns + "TestRun", name="private")
     tests = ET.SubElement(xml, ns + "TestDefinitions")
@@ -134,6 +152,8 @@ def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):
             outcome=result if uid == ids[-1] else "Passed",
         )
         ET.SubElement(row, ns + "Output").text = "private"
+        if repeated and uid == ids[-1]:
+            results.append(row)
     summary = ET.SubElement(
         xml,
         ns + "ResultSummary",
@@ -148,3 +168,50 @@ def report(assembly: Path, expected: dict[str, str], fault: str, path: Path):
         failed=str(int(fault == "failed")),
     )
     path.write_bytes(ET.tostring(xml))
+
+
+@pytest.mark.parametrize("edit", ["staged", "unstaged", "new"])
+def test_dirty_receipt(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, edit: str
+) -> None:
+    def git(*args):
+        return subprocess.check_output(
+            ["git", *args], cwd=git_worktree, text=True
+        ).strip()
+
+    source = git_worktree / "Case.cs"
+    source.write_text("class Case {}")
+    git("add", "Case.cs")
+    git(
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "commit",
+        "-m",
+        "Base",
+    )
+    if edit == "new":
+        (git_worktree / "Another.cs").touch()
+    else:
+        source.write_text("class Changed {}")
+        if edit == "staged":
+            git("add", "Case.cs")
+    monkeypatch.setattr(controlled, "ROOT", git_worktree)
+    output = tmp_path / "evidence/native"
+
+    def fail_build(work):
+        raise FileNotFoundError
+
+    monkeypatch.setattr(controlled, "build", fail_build)
+    with pytest.raises(FileNotFoundError):
+        controlled.run(tmp_path, output, "linux")
+    record = json.loads((output / "receipt.json").read_bytes())
+    assert "candidate" not in record and record["dirty"]
+    assert record["head"] == git("rev-parse", "HEAD")
+    pinned = tmp_path / "hosted/native"
+    with pytest.raises(ValueError, match="clean checkout"):
+        controlled.run(tmp_path, pinned, "linux", candidate=record["head"])
+    rejected = json.loads((pinned / "receipt.json").read_bytes())
+    assert rejected["gaps"] == ["LiteAgensh.Tests checkout"]
+    assert "candidate" not in rejected and not rejected["passed"]

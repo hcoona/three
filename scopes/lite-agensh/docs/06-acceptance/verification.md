@@ -39,8 +39,10 @@ a general skip allowance.
 The [controlled check](../../tests/controlled.py) fixes the applicable
 UID-to-method map before dispatch. Compare sets regardless of report
 order. A row substitution, a missing or duplicate ID, a skip, a
-nonzero exit or an incomplete TRX cannot qualify. Keep both a failure
-and an independent gap. Requalify the [identity mapping](https://github.com/microsoft/testfx/blob/v4.5.3/src/Platform/Microsoft.Testing.Extensions.CtrfReport/PACKAGE.md)
+nonzero exit or an incomplete TRX cannot qualify. Require one physical
+result per UID, even though [general CI](../../../../repo/docs/04-contracts/ci.md)
+counts identical observations once. A missing report leaves a gap
+even if the process also failed. Keep both findings. Requalify the [identity mapping](https://github.com/microsoft/testfx/blob/v4.5.3/src/Platform/Microsoft.Testing.Extensions.CtrfReport/PACKAGE.md)
 when changing SDK, assembly, methods or data rows: a UID with the same
 row index cannot prove its arguments are unchanged. Compare the
 [actual filtered discoveries](../../tests/test_controlled.py) on Linux;
@@ -72,7 +74,9 @@ definition and execution IDs, outcomes, counters and assembly agreement,
 not host paths, process output or stacks. Record original byte digests
 separately. Inspect the failed stage even if later files are missing.
 For a local copy set `LITEAGENSH_EVIDENCE` as below before the controlled
-command. Never reuse its native directory.
+command. Never reuse its native directory. Local dirty inputs are
+working-tree observations, not results for the recorded HEAD. The
+workflow requires a clean checkout of the supplied candidate.
 
 The Linux workflows set `LITEAGENSH_EVIDENCE` to a fresh external directory
 per candidate and run attempt. To retain local results, export the variable
