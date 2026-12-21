@@ -7,7 +7,7 @@ import sys
 import tomllib
 import uuid
 from collections import Counter, defaultdict
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -733,11 +733,12 @@ def python_workers(
     verdict: Verdict,
     selected: str | None,
     request: dict[str, str] | None = None,
+    during_wait: Callable[[], None] | None = None,
 ) -> None:
     # A failed build must not suppress tests that don't need the CLI.
     with verdict.checking("pytest selection"):
         tool = (work / ENG_ENTRY, selected) if selected is not None else None
-        pytest_suites(root, work, verdict, tool, request)
+        pytest_suites(root, work, verdict, tool, request, during_wait)
     for suite in ("repository", "models"):
         with verdict.checking(f"eng build {suite}"):
             log = work / f"eng-{suite}.log"
@@ -754,6 +755,7 @@ def pytest_suites(
     verdict: Verdict,
     tool: tuple[Path, str] | None,
     request: dict[str, str] | None = None,
+    during_wait: Callable[[], None] | None = None,
 ) -> None:
     configs = sources(root, ":(glob)**/verification/*.cfg")
     plan = pytest_plan(root)
@@ -783,6 +785,7 @@ def pytest_suites(
                 subject,
                 configs,
                 used,
+                None if label else during_wait,
             )
     check_inputs(root, verdict, "TLC configuration", configs, used)
 
@@ -799,6 +802,7 @@ def pytest_project(
     request: dict[str, str],
     configs: set[Path],
     used: set[Path],
+    during_wait: Callable[[], None] | None = None,
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     env = worker_environment()
@@ -893,7 +897,9 @@ def pytest_project(
             else:
                 try:
                     with process:
-                        answer, _ = process.communicate(json.dumps(order).encode())
+                        answer = pytest_execution.exchange(
+                            process, json.dumps(order).encode(), during_wait
+                        )
                 finally:
                     if process.returncode is not None:
                         verdict.exit(execution, process.returncode)
@@ -1136,6 +1142,40 @@ def check_node(root: Path, report: Path | None = None) -> int:
     return verdict.finish()
 
 
+def collect_suites(
+    root: Path,
+    work: Path,
+    verdict: Verdict,
+    selected: str | None,
+    request: dict[str, str],
+) -> None:
+    """PLATFORM-013: one caller records all stages, even without a shared launch."""
+    pending = True
+
+    def collect_native() -> None:
+        nonlocal pending
+        if not pending:
+            raise ValueError("Repeated native dispatch.")
+        pending = False
+        tool = (work / ENG_ENTRY, selected) if selected is not None else None
+        with verdict.checking("native"):
+            native(root, work / "native", verdict, tool, request)
+        verdict.ledger.checkpoint(verdict, "dotnet")
+        with verdict.checking("node workspace"):
+            if node.required(root):
+                node_suites(root, work / "node", verdict, request=request, tool=tool)
+        verdict.ledger.checkpoint(verdict, "node")
+
+    # Timing hint only. node.required must still check for loose tests.
+    overlap = (root / "pnpm-workspace.yaml").is_file()
+    python_workers(
+        root, work, verdict, selected, request, collect_native if overlap else None
+    )
+    verdict.ledger.checkpoint(verdict, "python")
+    if pending:
+        collect_native()
+
+
 def check(
     root: Path,
     base: str,
@@ -1206,16 +1246,7 @@ def check(
             )
         with verdict.checking("messages"):
             messages(root, work / "message", verdict.expansion.commits.copy(), verdict)
-        python_workers(root, work, verdict, selected, request)
-        verdict.ledger.checkpoint(verdict, "python")
-        tool = (work / ENG_ENTRY, selected) if selected is not None else None
-        with verdict.checking("native"):
-            native(root, work / "native", verdict, tool, request)
-        verdict.ledger.checkpoint(verdict, "dotnet")
-        with verdict.checking("node workspace"):
-            if node.required(root):
-                node_suites(root, work / "node", verdict, request=request, tool=tool)
-        verdict.ledger.checkpoint(verdict, "node")
+        collect_suites(root, work, verdict, selected, request)
         with verdict.checking("requirement evidence"):
             verdict.bind()
         with verdict.checking("final checkout"):

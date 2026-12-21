@@ -277,3 +277,28 @@ invariant witness from an exhausted search, a different violation and
 a deadlock. Check a temporal counterexample with four TLC workers.
 Keep [participant lookup and output traces](../../tests/test_ownership.py)
 and compare the full selection and configuration links on acceptance.
+
+## PLATFORM-013
+
+Refines [PLATFORM-013](../03-requirements/engineering-platform.md#platform-013) via [collect_suites](../../scripts/ci.py): claim the native work once, join the [shared exchange](../../scripts/pytest_execution.py) before isolated work and retain each producer's evidence before binding.
+TLA+: [Join](../../specs/NativeWindow.tla) → [ExactWindow](../../verification/WindowOracle.cfg)
+
+Check temporal completion and replay the [stage histories](../../tests/test_native_window.py).
+Distinguish failed collection, missing tools, failed child and thread
+starts, and a reply lost after execution. Reject a second dispatch,
+joining before drain, starting isolation early or dropping pending work.
+Exercise both completion orders and transfers larger than a pipe.
+Without a root workspace, check synchronous execution with and without
+a loose Node test. The scheduler must not decide Node coverage.
+
+Gate a real shared case on .NET and Node through the public CI command.
+Keep the case failure with missing native coverage and the native failure
+with missing shared delivery. Compare sealed observations and the
+[final assessment](../05-design/assessment.md) separately.
+
+For the [full job](../05-design/ci.md#native-overlap), compare original
+and new case identities, worker assignments, configuration links,
+commands, exits and retained artifacts. Measure elapsed time, actual
+overlap, CPU and memory on matched resources. Separate new tests from
+a schedule-only comparison. Local timing cannot establish the hosted
+budget.

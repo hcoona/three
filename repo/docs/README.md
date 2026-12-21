@@ -63,4 +63,5 @@
 - repository: [PLATFORM-010](06-acceptance/engineering-platform.md#platform-010) — [test_model_assignment](../tests/test_model_assignment.py)
 - repository: [PLATFORM-011](06-acceptance/engineering-platform.md#platform-011) — [test_feedback_oracle](../tests/test_agent_feedback.py)
 - repository: [PLATFORM-012](06-acceptance/engineering-platform.md#platform-012) — [test_configuration_binding](../tests/test_tlc_inputs.py)
+- repository: [PLATFORM-013](06-acceptance/engineering-platform.md#platform-013) — [test_window_oracle](../tests/test_native_window.py)
 - repository: [RELOAD-001](06-acceptance/reload.md#reload-001) — [test_watched_options](../tests/test_reload.py)

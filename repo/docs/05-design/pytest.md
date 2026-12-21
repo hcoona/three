@@ -21,6 +21,9 @@ additional lane may run only explicitly isolated model checks without a
 CLI fixture. Its JVMs already have private temporary and state directories.
 Do not split an isolated project. This is bounded overlap, not a cache
 or a permission to skip tests.
+The full caller may [overlap native work](ci.md#native-overlap) with
+the shared exchange. This adds no pytest worker and never applies to
+isolated projects or standalone `test-python`.
 
 ## Model enrollment
 

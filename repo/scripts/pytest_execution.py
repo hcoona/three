@@ -5,6 +5,8 @@ import json
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -86,6 +88,27 @@ def start(
         # initiate dispatch, never retry after that boundary.
         print(f"Supervisor not started: {error}", flush=True)
         return None
+
+
+def exchange(
+    process: subprocess.Popen[bytes],
+    packet: bytes,
+    during_wait: Callable[[], None] | None,
+) -> bytes:
+    if during_wait is None:
+        return process.communicate(packet)[0]
+
+    # Only the transport crosses threads. Keep the mutable observations,
+    # their seals and the .NET -> Node sequence on the calling thread.
+    with ThreadPoolExecutor(max_workers=1) as pump:
+        try:
+            delivery = pump.submit(process.communicate, packet)
+        except RuntimeError as error:
+            # A child already exists. Its context closes the pipes and
+            # reaps it. Never send another order to recover this exchange.
+            raise ValueError("Cannot start pytest transport.") from error
+        during_wait()
+        return delivery.result()[0]
 
 
 def matched(work: Path, order: dict, row: dict, phases: bytes) -> bool:

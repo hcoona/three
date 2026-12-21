@@ -121,7 +121,7 @@ independent exit too. The case and configuration bindings remain in
 the original logical suites.
 
 Pytest emits a `SubtestReport` with the same node ID and phase as its
-parent. At process exit, [pytest_coverage](../../scripts/ci.py) maps the
+parent. When projecting the journals, [pytest_coverage](../../scripts/ci.py) maps the
 reports to the phase outcomes used by [Summary](../../specs/CIProtocol.tla).
 A lone parent pass establishes completion. Replace that pass with any
 non-passing child outcomes. Keep conflicting parent outcomes and report
@@ -152,6 +152,47 @@ install all tools with `mise install --locked` and run
 `mise exec -- uv run --locked -m repo.scripts ci --base BASE --head HEAD --candidate MERGE --attempt LOCAL`.
 Substitute full object IDs and a distinct local run label. Keep the log.
 This exercises the command independently of [host acceptance](../06-acceptance/ci.md#github-integration).
+
+## Native overlap
+
+[PLATFORM-013](../03-requirements/engineering-platform.md#platform-013)
+changes the full caller's wait, not the [plan](./planning.md), native
+commands or standalone checks. [NativeWindow](../../specs/NativeWindow.tla)
+starts with native work pending and no shared request sent.
+
+Use the presence of a root `pnpm-workspace.yaml` file as a timing
+hint (`MayOverlap`). A mixed matrix can have a long native stage.
+Avoid adding contention by default for .NET alone. The hint proves
+nothing about a workspace. Always use [node.required](../../scripts/node.py)
+at the native stage, even with no valid plan or no workspace file.
+
+- `Start` distinguishes a created pytest supervisor from a missing
+  launch. `Submit` initiates one exchange. On the serial path the
+  caller uses `communicate` directly. For overlap, submit that call to
+  one private I/O thread. If thread startup fails, close the pipes,
+  reap the child and retain the gap and observed exit. Do not rerun
+  the tests to obtain a receipt.
+- The foreground [caller](../../scripts/ci.py) claims the work before
+  invoking either adapter. `Dotnet` and `Node` record the existing stage
+  checkpoints, including when the workspace check finds no Node work.
+  The same caller owns all mutable observations. The transport has only
+  the process and serialized order. `Drain` ends that exchange, possibly
+  before either checkpoint. A transport error cannot count as a reply.
+- `Join` ends shared collection. Wait for the transport and child,
+  record the exit, check any answer and project the [worker evidence](./pytest.md#closure).
+  Retain the existing diagnostic path only for definite pre-dispatch
+  failures. `Isolate` represents all later Python projects in sequence,
+  possibly none. On the serial path or if the shared exchange could
+  not start, run the pending native stages after Python. `Bind` links
+  the closed stages before [assessment](./assessment.md). Internal
+  adapter steps do not advance these stage boundaries.
+
+Use a stable, trusted checkout and one immutable job tool. Keep .NET
+build outputs private and Node installs in their own clones. Review
+shared pytest consumers for conflicting writes and dependencies on
+native side effects. Human log lines can interleave; check each
+structured result by identity. Progress assumes eventual scheduling,
+finite commands and pipe closure, not a resource or time guarantee.
 
 ## Case evidence
 

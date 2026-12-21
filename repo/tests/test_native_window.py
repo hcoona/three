@@ -1,0 +1,422 @@
+"""PLATFORM-013: exercise the full caller and replay the bounded stage histories."""
+
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from repo.scripts import __main__, assessment, ci, node_execution, pytest_execution
+from repo.tests.test_node import commit_workspace
+from repo.tests.tlc import expect_invariant, expect_states, run_tlc
+from repo.tests.worktrees import ROOT, copy_working_files
+from scopes.eng.tests.test_execution import ASSIGNED, REGULAR, workspace
+from scopes.eng.tests.test_node_execution import VERSION, git, member, programs
+
+
+def run_ci(
+    root: Path,
+    tmp_path: Path,
+    eng_assembly: Path | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> dict:
+    """Real merge, public entry, and supervision. Control host tools and use a copy of the selected CLI."""
+    (root / ".gitignore").write_text("ran\n__pycache__/\n.pytest_cache/\n")
+    base = commit_workspace(root)
+    tree = git(root, "rev-parse", "HEAD^{tree}")
+    head = git(root, "commit-tree", tree, "-p", base, "-m", "test: Run Checks")
+    merge = git(root, "commit-tree", tree, "-p", base, "-p", head, "-m", "merge")
+    git(root, "update-ref", "HEAD", merge)
+    env = programs(tmp_path)
+    tools = tmp_path / "native programs"
+    for name in ("mise", "hk"):
+        shutil.copy2(tools / "pnpm", tools / name)
+    for key in ("PATH", "VERSION", "CALLS", "FAULT"):
+        monkeypatch.setenv(key, env[key])
+    monkeypatch.setenv("PYTHONPATH", str(ROOT))
+    monkeypatch.setattr(__main__, "__file__", str(root / "repo/scripts/__main__.py"))
+
+    def build(root, work, job):
+        if eng_assembly is None:
+            raise OSError("No selected CLI")
+        entry = work / ci.ENG_ENTRY
+        shutil.copytree(eng_assembly.parent, entry.parent)
+        job.exit("eng build", 0)
+        return entry
+
+    monkeypatch.setattr(ci, "build_eng", build)
+    report = tmp_path / "report.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "repo.scripts",
+            "ci",
+            "--base",
+            base,
+            "--head",
+            head,
+            "--candidate",
+            merge,
+            "--attempt",
+            "probe",
+            "--report",
+            str(report),
+        ],
+    )
+    # Missing catalog in this fixture. The failed plan cannot cancel work.
+    assert __main__.main() == 1
+    return json.loads(report.read_bytes())
+
+
+@pytest.mark.tlc
+def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
+    trace = tmp_path / "schedules"
+    result = run_tlc(
+        ROOT / "repo", tmp_path, "WindowOracle", "WindowOracle", trace=trace
+    )
+    expect_states(result, 91)
+    assert "Checking temporal properties for the complete state space" in result.stdout
+    remaining = {
+        "ready",
+        "nativeFailure",
+        "lost",
+        "both",
+        "collection",
+        "unavailable",
+        "diagnostic",
+        "noThread",
+        "solo",
+        "loose",
+    }
+    for line in trace.read_text().splitlines():
+        profile, calls, *findings = json.loads(
+            line.replace("<<", "[").replace(">>", "]")
+        )
+        remaining.remove(profile)
+        root = git_worktree / profile
+        git(git_worktree, "init", "-q", str(root))
+        with pytest.MonkeyPatch.context() as patch:
+            actual = exercise(root, tmp_path / profile, eng_assembly, patch)
+        assert actual == (calls, findings), profile
+    assert not remaining
+
+
+def exercise(root: Path, work: Path, entry: Path, patch: pytest.MonkeyPatch):
+    """Use real shared children and diagnostic paths; control adjacent producers."""
+    profile = root.name
+    workspace(root)
+    serial = profile in ("solo", "loose")
+    if not serial:
+        member(root)
+    elif profile == "loose":
+        (root / "orphan.test.js").touch()
+    # The shared test double has two CLI consumers. Exercise their actual
+    # job-tool checks. A missing isolated lock marks the next boundary.
+    with (root / "conftest.py").open("a") as f:
+        f.write("""
+def pytest_sessionstart():
+    if "CI_ENG_LOG" in os.environ:
+        from repo.scripts import ci
+        ci.worker_eng(Path(os.environ["CI_ENG_LOG"]))
+""")
+    isolated = root / "other/tests"
+    isolated.mkdir(parents=True)
+    (isolated / "pyproject.toml").write_text("[project]\n[tool.pytest]\n")
+    if profile == "collection":
+        (root / "repo/tests/test_broken.py").write_text("raise ValueError()\n")
+    if profile in ("diagnostic", "unavailable"):
+        (root / "diagnose").touch()
+    if profile in ("diagnostic", "both"):
+        (root / "fault").write_text("failure")
+    work.mkdir()
+    caller = threading.current_thread()
+    calls = []
+    started = threading.Event()
+    returned = threading.Event()
+    children = []
+    attempts = []
+    senders = []
+    required = ci.node.required
+    spawn = pytest_execution.start
+    project = ci.pytest_project
+
+    def start(root, directory, order, env):
+        attempts.append(order["invocation"])
+        assert len(attempts) == 1
+        if profile == "unavailable":
+            env = env | {"PATH": ""}
+        child = spawn(root, directory, order, env)
+        if child is None:
+            assert profile == "unavailable"
+            return None
+        children.append(child)
+        calls.append("start")
+        send = child.communicate
+
+        def exchange(packet):
+            senders.append(threading.current_thread())
+            assert json.loads(packet) == order and not started.is_set()
+            calls.append("send")
+            started.set()
+            answer = send(packet)
+            returned.set()
+            if profile == "lost":
+                raise OSError("Lost after dispatch")
+            if profile == "both":
+                return b"{}", None
+            return answer
+
+        patch.setattr(child, "communicate", exchange)
+        return child
+
+    def no_thread(thread):
+        assert children and not started.is_set()
+        raise RuntimeError("No transport thread")
+
+    def observe(checkout, root, directory, job, label, *args):
+        if label:
+            calls.append("isolated")
+            return project(checkout, root, directory, job, label, *args)
+        project(checkout, root, directory, job, label, *args)
+        for child in children:
+            assert child.returncode == job.exits["pytest execution"]
+            assert child.stdin is not None and child.stdout is not None
+            assert child.stdin.closed and child.stdout.closed
+            if profile == "noThread":
+                assert not started.is_set()
+                calls.append("reap")
+            else:
+                assert returned.is_set()
+        calls.append("shared")
+
+    def native(root, work, job, *args):
+        assert threading.current_thread() is caller
+        if children and profile != "noThread":
+            assert started.wait(30)
+        if profile == "ready":
+            assert returned.wait(30)  # shared finishes first
+        calls.append("dotnet")
+        if profile == "both":
+            raise OSError("Missing native observation")
+        job.exit("target", int(profile in ("nativeFailure", "diagnostic")))
+
+    def required_node(root):
+        assert "dotnet" in calls
+        needed = required(root)
+        assert needed == (profile != "solo")
+        if not needed:
+            calls.append("noNode")
+        return needed
+
+    def node(root, work, job, **kwargs):
+        assert threading.current_thread() is caller
+        assert "builds" in job.ledger.expansion
+        calls.append("node")
+        job.exit("member", int(profile in ("noThread", "both")))
+
+    patch.setattr(pytest_execution, "start", start)
+    if profile == "noThread":
+        patch.setattr(threading.Thread, "start", no_thread)
+    patch.setattr(ci, "pytest_project", observe)
+    patch.setattr(ci, "native", native)
+    patch.setattr(ci.node, "required", required_node)
+    patch.setattr(ci, "node_suites", node)
+    jobs = []
+    bind = ci.Verdict.bind
+
+    def link(job):
+        assert threading.current_thread() is caller
+        assert {"python", "builds", "commands"} <= job.ledger.expansion.keys()
+        assert "pytest selection other/tests" in job.gaps
+        calls.append("bind")
+        jobs.append(job)
+        bind(job)
+
+    patch.setattr(ci.Verdict, "bind", link)
+    result = run_ci(root, work, None if profile == "diagnostic" else entry, patch)
+    (job,) = jobs
+    assert len(attempts) == int(profile not in ("collection", "diagnostic"))
+    if started.is_set():
+        (sender,) = senders
+        assert (sender is caller) == serial
+    assert result["assessment"]["admitted"] == (profile != "diagnostic")
+    ran = root / "ran"
+    if profile in ("noThread", "collection"):
+        assert not ran.exists()
+    else:
+        assert sorted(ran.read_text().splitlines()) == sorted(ASSIGNED)
+    if profile in ("diagnostic", "both"):
+        assert "repository " + REGULAR + " call" in job.failures
+    if profile in ("ready", "nativeFailure", "solo", "loose"):
+        assert job.pytest_executions["."]["admitted"]
+        assert job.gaps - {"requirements", "trace", "plan"} == {
+            "pytest selection other/tests"
+        }
+    shared = {"pytest selection", "pytest execution", "repository"}
+    return calls, [
+        bool(shared & job.failures),
+        "target" in job.failures,
+        "member" in job.failures,
+        bool(shared & job.gaps),
+        "native" in job.gaps,
+    ]
+
+
+@pytest.mark.tlc
+@pytest.mark.parametrize(
+    ("fault", "action"),
+    [
+        ("ResendBatch", "Start"),
+        ("ForgetDrain", "Join"),
+        ("RaceIsolation", "Isolate"),
+        ("LoseFallback", "Bind"),
+        ("ForceWindow", "Dotnet"),
+        ("HideLooseNode", "Node"),
+    ],
+)
+def test_window_fault(tmp_path: Path, fault: str, action: str):
+    result = run_tlc(ROOT / "repo", tmp_path, "WindowOracle", fault)
+    expect_invariant(result, "ExactWindow")
+    assert f": <{action} " in result.stdout.rsplit("\nState ", 1)[-1]
+
+
+def test_large_exchange():
+    # The peer can't exit unless the pump both writes and drains during the callback.
+    with subprocess.Popen(
+        ["tr", "x", "y"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as child:
+        exits = []
+
+        def observe():
+            exits.append(child.wait(timeout=30))
+
+        packet = b"x" * (4 << 20)
+        assert pytest_execution.exchange(child, packet, observe) == b"y" * len(packet)
+        assert exits == [0]
+
+
+@pytest.mark.parametrize("missing", ["native", "pytest"])
+def test_shared_window(
+    missing: str,
+    tmp_path: Path,
+    git_worktree: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real pytest case cannot finish before the .NET and Node commands."""
+    root = git_worktree
+    copy_working_files(
+        ROOT,
+        root,
+        "global.json",
+        "scopes/eng/src",
+        "scopes/eng/tests/Eng.Tests/*.csproj",
+        "scopes/eng/tests/Eng.Tests/packages.lock.json",
+    )
+    loose = "scopes/eng/tests/Loose.cs"
+    if missing == "native":
+        (root / loose).touch()
+        (tmp_path / "fail-shared").touch()
+    body = 'Assert.Fail("Known failure");' if missing == "pytest" else ""
+    (root / ci.ENG_TESTS).with_suffix(".cs").write_text(
+        "using Microsoft.VisualStudio.TestTools.UnitTesting;\n"
+        "[TestClass] public sealed class Prices {\n"
+        f"    [TestMethod] public void Read() {{ {body} }}\n"
+        "}\n"
+    )
+    member(root)
+    (root / "pytest.ini").write_text(
+        "[pytest]\nmarkers = tlc\naddopts = -p repo.tests.worktrees\n"
+    )
+    path = root / "repo/tests/test_window.py"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        """from pathlib import Path
+import time
+import pytest
+
+def test_wait(eng_assembly):
+    state = Path.cwd().parent
+    (state / "started").touch()
+    deadline = time.monotonic() + 30
+    while not (state / "released").exists():
+        assert time.monotonic() < deadline, "Native work waited for pytest"
+        time.sleep(0.02)
+    (state / "continued").touch(exist_ok=False)
+    assert not (state / "fail-shared").exists()
+
+@pytest.mark.tlc
+def test_after(eng_assembly): pass
+"""
+    )
+    target = f"native {ci.ENG_TESTS} [net11.0]"
+    delivery = f"node {VERSION} reader test:delivery"
+    close = node_execution.close
+    native = ci.native
+    receive = pytest_execution.receive
+    bind = ci.Verdict.bind
+    stages = []
+
+    def enter(*args):
+        deadline = time.monotonic() + 30
+        while not (tmp_path / "started").exists():
+            assert time.monotonic() < deadline
+            time.sleep(0.02)
+        stages.append("dotnet")
+        native(*args)
+
+    def release(job, request, tool):
+        close(job, request, tool)
+        assert job.dotnet_executions[target]["admitted"]
+        assert job.ledger.sections["dotnetExecutions"] == assessment.digest(
+            assessment.encode(job.dotnet_executions)
+        )
+        assert job.node_executions[delivery]["admitted"]
+        assert (tmp_path / "started").is_file()
+        assert "pytest execution" not in job.exits
+        stages.append("node")
+        (tmp_path / "released").touch(exist_ok=False)
+
+    def answer(job, work, record, data):
+        stages.append("shared")
+        assert job.ledger.sections["nodeExecutions"] == assessment.digest(
+            assessment.encode(job.node_executions)
+        )
+        assert (tmp_path / "continued").exists()
+        receive(job, work, record, b"" if missing == "pytest" else data)
+
+    def link(job):
+        stages.append("bind")
+        assert job.ledger.sections["pytestExecutions"] == assessment.digest(
+            assessment.encode(job.pytest_executions)
+        )
+        bind(job)
+
+    monkeypatch.setattr(ci, "native", enter)
+    monkeypatch.setattr(node_execution, "close", release)
+    monkeypatch.setattr(pytest_execution, "receive", answer)
+    monkeypatch.setattr(ci.Verdict, "bind", link)
+    saved = run_ci(root, tmp_path, eng_assembly, monkeypatch)
+    assert "plan" in saved["gaps"] and saved["assessment"]["admitted"]
+    assert stages == ["dotnet", "node", "shared", "bind"]
+    assert saved["exits"][delivery] == 0
+    assert saved["pytestExecutions"]["."]["admitted"] == (missing != "pytest")
+    item = "repo/tests/test_window.py::test_wait call"
+    (case,) = saved["selected"][target]
+    if missing == "native":
+        assert "C# test input " + loose in saved["gaps"]
+        assert saved["outcomes"][target][case] == ["passed"]
+        assert saved["outcomes"]["repository"][item] == ["failed"]
+        assert "repository " + item in saved["failures"]
+        assert saved["exits"]["pytest execution"] == 1
+    else:
+        assert "pytest execution" in saved["gaps"]
+        assert saved["exits"]["pytest execution"] == 0
+        assert saved["outcomes"]["repository"][item] == ["passed"]
+        assert saved["outcomes"][target][case] == ["failed"]
+        assert target + " " + case in saved["failures"]

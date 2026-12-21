@@ -288,6 +288,18 @@ def test_model_inventory() -> None:
             "LiteralSlotOnly",
         )
     )
+    selected.extend(
+        (".", name)
+        for name in (
+            "WindowOracle",
+            "ResendBatch",
+            "ForgetDrain",
+            "RaceIsolation",
+            "LoseFallback",
+            "ForceWindow",
+            "HideLooseNode",
+        )
+    )
     # The completion checks replay the CLI and host observations separately.
     selected.extend(
         ("eng", name)

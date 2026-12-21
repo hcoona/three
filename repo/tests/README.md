@@ -22,6 +22,8 @@ In the shared suites both CLI consumers verify and use the
 [additional model lane](../docs/05-design/pytest.md) has no such fixture.
 Exercise the [worker handoff](test_worker_handoff.py) separately from
 the [native execution](../../scopes/eng/tests/test_execution.py).
+Test [overlap and fallback](test_native_window.py) through the full
+caller as well; standalone checks do not exercise that schedule.
 An ordinary pytest session builds its own tool on demand. Neither
 mode falls back to an installation on the search path.
 

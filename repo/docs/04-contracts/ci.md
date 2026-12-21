@@ -46,6 +46,11 @@ at this revision. A count alone cannot distinguish a missing case from
 a duplicate. An empty or unknown selection for a required suite leaves
 a gap even when the runner exits successfully.
 
+When [native stages overlap shared pytest](../05-design/ci.md#native-overlap),
+keep each producer's selection and completion separate. No isolated
+project may overlap that work. An uncertain delivery leaves a gap;
+it cannot authorize another dispatch or cancel independent checks.
+
 ## Observations
 
 The durable report for a completed merge check must bind the revision

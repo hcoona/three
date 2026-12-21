@@ -18,7 +18,9 @@ independently. Retain the original per-field restore and build
 fingerprints through assessment, including helper compiler inputs.
 Seal each Node clone and its tools when selected,
 each Vitest list when read, and each Node and .NET receipt upon
-admission. Bind the pytest workers when their sessions close, and
+admission. During [native overlap](ci.md#native-overlap) close each
+native stage separately, not the pending Python projection. Bind the
+pytest workers at receipt validation after session closure, and
 child counts at projection, before the next environment runs. At
 stage closure protect the entire normalized projection.
 A stage snapshot alone would not catch a changed command or a shared

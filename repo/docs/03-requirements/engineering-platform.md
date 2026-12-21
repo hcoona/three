@@ -207,3 +207,25 @@ This applies [CI-002](ci.md#ci-002) to the native test boundary. The
 are engineering choices informed by the [Three workspace checks](https://github.com/hcoona/three/blob/a13e978b7edc5e41c6ba9cd688ef5a8462c0fd7e/src/private/app/lite-agensh/docs/verification.md#workspace-trace-replay).
 They do not change the [pytest partitions](#platform-010) or qualify
 a product without [its own evidence](../06-acceptance/engineering-platform.md#platform-012).
+
+## PLATFORM-013
+
+To reduce the wait for [full verification](./ci.md#ci-001), overlap
+independent checks in mixed workspaces without reducing the selection
+or extending the workflow deadline. This schedule is an engineering
+choice under the [worker](#platform-005) and [assessment](#platform-009)
+contracts, not a new coverage rule.
+
+In a full attempt with a root pnpm workspace file, run the .NET stage
+and then the Node check while awaiting the shared pytest batch. The
+batch may finish first. Without that file or if the exchange cannot
+start, finish Python checks first. In both paths attempt the same native
+stages once, including checking for Node tests without a workspace.
+Never resend a possibly delivered order. Preserve [pytest limits](#platform-010)
+and run each isolated project alone.
+
+Keep failures and gaps from every stage, including a failed test
+beside a lost reply. Finish collecting all stages before linking
+evidence for the one automated decision. Compare [actual coverage
+and cost](../06-acceptance/engineering-platform.md#platform-013)
+before attributing savings to a schedule.
