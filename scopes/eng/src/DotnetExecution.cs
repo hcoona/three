@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -63,17 +62,6 @@ internal static class DotnetExecution
         return new UTF8Encoding(false, true).GetString(result.Output).TrimEnd('\r', '\n');
     }
 
-    // Match shutil.which on Linux. A regular file may be ineligible for
-    // this account even if another permission class has an execute bit.
-    [DllImport("libc", EntryPoint = "access", ExactSpelling = true)]
-    private static extern int Access([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int mode);
-
-    private static bool Executable(string path)
-    {
-        const int execute = 1; // POSIX X_OK
-        return File.Exists(path) && (!OperatingSystem.IsLinux() || Access(path, execute) == 0);
-    }
-
     private static async Task ValidateAsync(DotnetOrder order, byte[] bytes)
     {
         var root = Environment.CurrentDirectory;
@@ -91,8 +79,7 @@ internal static class DotnetExecution
         Require(git == (local ? root : $"{root}\n{order.Candidate}"), "checkout");
 
         var host = order.Host;
-        var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
-        var active = paths.Select(dir => Path.Combine(dir, "dotnet")).FirstOrDefault(Executable);
+        var active = ProcessRunner.ActiveProgram("dotnet");
         Require(Path.IsPathFullyQualified(host.Path) && host.Path == active && Hash(active) == host.Digest,
             "dotnet executable");
         Require(host.Version.Length > 0 && await ReadAsync(host.Path, "--version") == host.Version, "SDK");

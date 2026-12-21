@@ -6,7 +6,10 @@ the runtime and requested a member operation. The public boundary is
 
 1. Decoding and observing prerequisites stutter before sealing. Match
    the invocation, project, Git object, selected executable and effective
-   tool identities. Verify script and discovery inputs. A mismatch
+   tool identities. Use the same first executable on Linux as the
+   .NET supervisor, ignoring non-executable files. Verify script and
+   discovery inputs. A claimed delivery path must name a regular file
+   and the manifest must invoke it directly. A mismatch
    closes without dispatch or a fabricated native outcome.
 2. Construct the fixed native argument list. Start at most once.
    A refused launch supplies a gap. Never interpret a case ID as

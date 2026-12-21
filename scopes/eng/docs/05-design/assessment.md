@@ -12,6 +12,11 @@ its order stutter before the abstract decision.
    Derive every expected process and suite from the plan and native
    expansions, including separate supervisor exits. A helper contributes
    a build, never a test exit. Require both directions of the comparison.
+   On each Node runtime, match the full planned conventional file set
+   to the member test lists and the file parts of selected Vitest IDs.
+   A file must belong to one member, with both compiler and test steps.
+   Count the file once across its cases, not once across the runtimes.
+   Keep nonconventional dynamic cases in the case comparison.
 2. Match observations to the selected request and tool. Use the native
    adapters' admitted evidence and reported case identities. Compare
    assignment, delivery, exit and source links, not a second parser for
@@ -24,6 +29,9 @@ its order stutter before the abstract decision.
    links. The language adapters locate tests; only bound, selected and
    observed cases or delivery processes can support coverage. Manual
    obligations must survive with their reasons, not automatic approvals.
+   For Node, match the suite against the selected member on each runtime.
+   Require the direct delivery file in the admitted order and the
+   corresponding successful exit, or the matching Vitest observations.
    For a C# witness, treat each matching (suite, native ID) pair as a
    required item. On the fixed selection, each test target compiling
    that file must have a complete usable source map. Compare all pairs

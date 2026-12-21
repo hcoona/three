@@ -280,6 +280,17 @@ internal sealed partial class Assessment
         names.All(n => left.Field(n).ValueKind != JsonValueKind.Undefined
             && right.Field(n).ValueKind != JsonValueKind.Undefined && JsonElement.DeepEquals(left.Field(n), right.Field(n)));
 
+    private bool DeliveryInput(JsonElement launch, string step, string name, string member)
+    {
+        var file = launch.Field("deliveryFile");
+        if (file.ValueKind == JsonValueKind.Undefined)
+        {
+            return step != "test:delivery" || inputs.Field(name).SameSet(Array.Empty<string>());
+        }
+        return step == "test:delivery" && NodeExecution.DeliveryPath(file.Text())
+            && inputs.Field(name).SameSet(new[] { member + "/" + file.Text() });
+    }
+
     private void MemberCommands()
     {
         var versions = expansion.Field("nodeVersions");
@@ -334,6 +345,7 @@ internal sealed partial class Assessment
                     if (!Completed(name, record, step == "test" || listing)
                         || !SameFields(launch, setup, ["runtime"]) || !SameFields(launch, member, ["manifestHash"])
                         || launch.Field("step").Text() != step || launch.Field("member").Text() != path
+                        || !DeliveryInput(launch, step, name, path)
                         || (listing ? !launch.Field("files").SameSet(member.Field("tests"))
                             || !launch.Field("files").SameSet(inputs.Field(name))
                             : !launch.Field("files").SameSet(Array.Empty<string>()))

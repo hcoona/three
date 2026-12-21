@@ -38,7 +38,7 @@ def workspace(root):
 
 def exercise(root, base, entry, kind, patch):
     base.mkdir()
-    env = environment(base, kind)
+    env = environment(base, "failed" if kind == "duplicateFailed" else kind)
     for key in ("NET_LOG", "NET_FAULT", "REAL_HOST", "PATH"):
         patch.setenv(key, env[key])
     patch.setenv("NET_MULTIPLE", "1")
@@ -70,6 +70,8 @@ def exercise(root, base, entry, kind, patch):
                 if kind == "wrongCommand":
                     receipt["command"][2] = "another assembly"
                 reply = json.dumps(doc).encode()
+                if kind in ("duplicateFailed", "duplicateStatus"):
+                    reply = b'{"status":"ok",' + reply[1:]
         original(job, name, record, reply, output, **kwargs)
 
     patch.setattr(process_receipt, "receive", deliver)
@@ -310,7 +312,26 @@ def test_target_closure(
         assert v.gaps and v.finish() == 1, kind
 
 
-@pytest.mark.parametrize("fault", ["ok", "lostCommand", "damagedCommand"])
+def test_duplicate_status_keeps_target_failure(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    workspace(git_worktree)
+    base = tmp_path / "duplicate"
+    job = exercise(git_worktree, base, eng_assembly, "duplicateFailed", monkeypatch)
+    assert "eng " + FIRST in job.gaps and not job.dotnet_executions[FIRST]["admitted"]
+    assert job.exits[FIRST] == 1 and FIRST in job.failures
+    assert (
+        job.outcomes[FIRST] == {CASE: ["failed"]} and FIRST + " " + CASE in job.failures
+    )
+    assert job.dotnet_executions[SECOND]["admitted"] and len(launched(base)) == 2
+
+
+@pytest.mark.parametrize(
+    "fault", ["ok", "lostCommand", "damagedCommand", "duplicateStatus"]
+)
 def test_lost_target_does_not_repeat_or_replace(
     fault: str,
     git_worktree: Path,

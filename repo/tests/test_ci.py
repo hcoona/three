@@ -760,6 +760,7 @@ def test_route_requires_each_node_runtime() -> None:
     verdict = ci.Verdict(routes=[route])
     verdict.node_versions = ["22.0.0", "24.0.0"]
     for version, title in zip(verdict.node_versions, ["reads", "writes"], strict=True):
+        verdict.expansion.members[version] = ["Store"]
         name = f"node {version} Store test"
         case = f"api.test.ts::API > {title}"
         verdict.select(name, [case])

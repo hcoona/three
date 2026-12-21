@@ -169,6 +169,10 @@ TLA+: [Close](../../specs/NodeDelivery.tla) → [ExactDelivery](../../verificati
   discovery or a sibling name cannot be encoded. Keep unsuccessful
   runtime probes separate from scripts. Damage the response envelope
   without changing a failed receipt; require both the exit and the gap.
+  Duplicate an outer field with a conflicting output digest. Preserve
+  that exclusion, but never use a repeated execution key as evidence.
+  Contrast an actual direct delivery with a file mentioned only after
+  a successful command and `||`.
 - Exercise a real frozen workspace with multiple runtimes and members.
   Compare exact cases and outcomes, compiler inputs and delivery
   witnesses. The template alone needs no Node installation.
@@ -198,7 +202,9 @@ TLA+: [Close](../../specs/DotnetDelivery.tla) → [ExactDelivery](../../verifica
 - Substitute discovery or execution alone. Change a report after
   closure. Associate a row with the wrong test definition, keep only
   a partial summary or erase a receipt. Passing rows and exits cannot
-  repair the gap. Keep any independently attributable failure.
+  repair the gap. Keep any independently attributable failure. Repeat
+  with duplicate envelope status: keep a unique failed receipt and
+  exclude any TRX that contradicts its digest.
 - Preserve the [CI controls](ci.md#ci-001), including the real
   same-named suites, [metadata failures](../../tests/test_native_locations.py),
   duplicate identities and the compiled-file comparison. Exercise

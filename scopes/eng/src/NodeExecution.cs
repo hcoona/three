@@ -12,7 +12,7 @@ internal sealed record NodeRuntime(string Checkout, string Candidate, string Att
 internal sealed record NodeMember(string Path, string ManifestHash, string[] Steps, string[] Tests);
 internal sealed record NodeRoster(NodeRuntime Runtime, NodeMember[] Members);
 internal sealed record NodeOrder(NodeRuntime Runtime, string Member, string Step, string Tool, string AssemblyHash,
-    string ManifestHash, string[] Files, string[] Cases, string ListingHash);
+    string ManifestHash, string[] Files, string[] Cases, string ListingHash, string? DeliveryFile = null);
 internal sealed record NodeReceipt(NodeOrder Order, int? NativeExit, bool Drained, string? OutputHash);
 
 internal static class NodeExecution
@@ -66,10 +66,27 @@ internal static class NodeExecution
     private static void CheckProgram(NodeProgram program, string name)
     {
         // Use only the active PATH, never a program supplied on stdin.
-        var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
-        var first = paths.Select(dir => Path.Combine(dir, name)).FirstOrDefault(File.Exists);
+        var first = ProcessRunner.ActiveProgram(name);
         Check(Path.IsPathFullyQualified(program.Path) && first == program.Path
             && Hash(first) == program.Digest, name + " executable");
+    }
+
+    internal static bool DeliveryPath(string file) =>
+        file.StartsWith("tests/", StringComparison.Ordinal) && file.Split('/').All(part =>
+            part is not ("" or "." or "..") && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_'));
+
+    private static bool DirectDelivery(NodeOrder order, string script, string file)
+    {
+        // A file argument, comment or conditional alternative is not a
+        // witness. Check the script; never run a path supplied on stdin.
+        if (order.Step != "test:delivery" || !DeliveryPath(file)
+            || (script != "node " + file && script != "node ./" + file))
+        {
+            return false;
+        }
+        var path = new RepoPath(order.Member).Join(file);
+        return new Paths(order.Runtime.Checkout, new Disk()).Resolve(path).ForRegistration(path)
+            is { Directory: false, Error: null };
     }
 
     private static async Task<string> ValidateAsync(NodeOrder order)
@@ -109,7 +126,8 @@ internal static class NodeExecution
         Check(package.ValueKind == JsonValueKind.Object && package.TryGetProperty("scripts", out var scripts)
             && scripts.ValueKind == JsonValueKind.Object && scripts.TryGetProperty(order.Step, out var script)
             && script.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(script.GetString())
-            && (order.Step != "test" || script.GetString() == "vitest run"), "script");
+            && (order.Step != "test" || script.GetString() == "vitest run")
+            && (order.DeliveryFile == null || DirectDelivery(order, script.GetString()!, order.DeliveryFile)), "script");
         Check(order.Files.SequenceEqual(order.Step == "typecheck" ? selected.Tests : []), "compiler inputs");
         if (order.Step == "test")
         {
@@ -122,9 +140,9 @@ internal static class NodeExecution
 
         CheckProgram(runtime.Node, "node");
         CheckProgram(runtime.Pnpm, "pnpm");
-        Check(await ReadAsync("node", "--version") == "v" + runtime.Node.Version
-            && await ReadAsync("pnpm", "--version") == runtime.Pnpm.Version
-            && await ReadAsync("pnpm", "exec", "node", "--version") == "v" + runtime.Node.Version, "runtime");
+        Check(await ReadAsync(runtime.Node.Path, "--version") == "v" + runtime.Node.Version
+            && await ReadAsync(runtime.Pnpm.Path, "--version") == runtime.Pnpm.Version
+            && await ReadAsync(runtime.Pnpm.Path, "exec", "node", "--version") == "v" + runtime.Node.Version, "runtime");
         return directory;
     }
 
@@ -142,6 +160,8 @@ internal static class NodeExecution
             Check(row.ValueKind == JsonValueKind.Object && row.TryGetProperty("file", out var file)
                 && file.ValueKind == JsonValueKind.String && file.GetString() is string path
                 && path.StartsWith(prefix, StringComparison.Ordinal) && Path.GetFullPath(path) == path
+                && path.Length > prefix.Length && !path.EndsWith(':')
+                && !path[prefix.Length..].Contains("::", StringComparison.Ordinal)
                 && row.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String
                 && !string.IsNullOrEmpty(name.GetString()) && expected.Remove($"{path[prefix.Length..]}::{name.GetString()}"),
                 "case identity");

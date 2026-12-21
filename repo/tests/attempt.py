@@ -36,6 +36,8 @@ def sample(
     root: Path = ROOT,
     request: dict = REQUEST,
     verified: dict | None = None,
+    node_member: str = "Store",
+    conventional: bool = True,
 ) -> ci.Verdict:
     """Two inner builds, a helper, an isolated suite, two Node versions and a review."""
     payload = ci.eng_payload(ci.build_info(entry))
@@ -47,6 +49,12 @@ def sample(
     target_project = folder + "A.csproj"
     helper = folder + "Helper.csproj"
     case_file = owner + "tests/Case.cs"
+    # A dynamic Vitest selection may include files outside the conventional
+    # suffixes. The status fixture has no conventional Node files in Git.
+    node_file = "read.test.ts" if conventional else "read.case.ts"
+    node_case = node_file + "::read"
+    tests = ["tests/" + node_file] if conventional else []
+    steps = (["typecheck"] if conventional else []) + ["test", "test:delivery"]
     matrix = selection.Expansion(
         commits=[source],
         python={
@@ -59,10 +67,9 @@ def sample(
             f"native {target_project} [net11.0]": "tests",
             f"native {helper} [net11.0]": "helper",
         },
-        members={"24": ["Store"], "26": ["Store"]},
+        members={version: [node_member] for version in ("24", "26")},
         commands={
-            "node 24 Store": ["test", "test:delivery"],
-            "node 26 Store": ["test", "test:delivery"],
+            f"node {version} {node_member}": steps.copy() for version in ("24", "26")
         },
     )
     observations = [[CONFIG, MODEL]]
@@ -83,7 +90,7 @@ def sample(
         "pytestModules": [f for files in matrix.python.values() for f in files],
         "configurations": list(dict.fromkeys(path for path, _ in observations)),
         "pytestManifests": [PROJECT + "/pyproject.toml"],
-        "nodeTests": [],
+        "nodeTests": [node_member + "/" + path for path in tests],
         "nodeWorkspace": True,
     }
     tools = dict.fromkeys(
@@ -332,7 +339,7 @@ def sample(
             job.ledger.admit(label, job.dotnet_executions[label])
 
     for version in job.node_versions:
-        prefix = "node " + version + " Store"
+        prefix = f"node {version} {node_member}"
         token = uuid.uuid4().hex
         runtime = dict(
             **subject,
@@ -345,15 +352,15 @@ def sample(
             assessment.encode(runtime)
         )
         member = dict(
-            path="Store",
+            path=node_member,
             manifestHash=DIGEST,
             steps=matrix.commands[prefix].copy(),
-            tests=["tests/read.test.ts"],
+            tests=tests.copy(),
         )
         job.node_setup[version] = dict(
             runtime=runtime,
             members=[member],
-            discovery={"Store": 0},
+            discovery={node_member: 0},
             installExit=0,
             membersExit=0,
         )
@@ -364,27 +371,35 @@ def sample(
             receipt: dict = dict(nativeExit=0, drained=True)
             if step == "test":
                 job.ledger.node_listings[label] = DIGEST
-                suite(label, ["read"])
+                suite(label, [node_case])
+                receipt["outputHash"] = DIGEST
+            elif step == "typecheck":
+                job.exit(label, 0)
+                job.inputs[label] = tests.copy()
                 receipt["outputHash"] = DIGEST
             else:
                 job.exit(label, 0)
-                job.inputs[label] = ["Store/tests/delivery.mjs"]
+                job.inputs[label] = [node_member + "/tests/delivery.mjs"]
             job.node_executions[label] = dict(
                 admitted=True,
                 order=dict(
                     **command,
                     runtime=runtime,
-                    member="Store",
+                    member=node_member,
                     manifestHash=DIGEST,
                     step=step,
-                    cases=["read"] if step == "test" else [],
-                    files=[],
+                    cases=[node_case] if step == "test" else [],
+                    files=tests.copy() if step == "typecheck" else [],
                     listingHash=DIGEST if step == "test" else "",
                 ),
                 status="ok",
                 exit=0,
                 receipt=receipt,
             )
+            if step == "test:delivery":
+                job.node_executions[label]["order"]["deliveryFile"] = (
+                    "tests/delivery.mjs"
+                )
             job.ledger.admit(label, job.node_executions[label])
     job.routes = [
         dict(

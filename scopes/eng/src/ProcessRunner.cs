@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace Eng;
 
@@ -9,6 +10,23 @@ internal delegate Task<ProcessOutput> RunProcess(string cwd, string executable, 
 
 internal static class ProcessRunner
 {
+    // Match shutil.which on Linux. A regular file may be ineligible for
+    // this account even if another permission class has an execute bit.
+    [DllImport("libc", EntryPoint = "access", ExactSpelling = true)]
+    private static extern int Access([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int mode);
+
+    private static bool Executable(string path)
+    {
+        const int execute = 1; // POSIX X_OK
+        return File.Exists(path) && (!OperatingSystem.IsLinux() || Access(path, execute) == 0);
+    }
+
+    internal static string? ActiveProgram(string name)
+    {
+        var paths = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator);
+        return paths.Select(dir => Path.Combine(dir, name)).FirstOrDefault(Executable);
+    }
+
     public static Task<ProcessOutput> RunAsync(string cwd, string executable, params string[] arguments) =>
         ExchangeAsync(cwd, executable, null, arguments);
 

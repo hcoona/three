@@ -64,6 +64,11 @@ Neither a digest nor a command exit establishes semantic coverage.
   empty. `cases` and `listingHash`: unique IDs and digest of
   `cases.json` for testing, otherwise an empty list and string.
   Compare the complete native discovery, not a filtered request.
+- Optional `deliveryFile`: the member-relative file selected for
+  [direct delivery](../../../../repo/tests/README.md#nodejs-workspaces).
+  If supplied, only `test:delivery` is valid. Require the manifest to
+  run exactly that file with Node. Never turn the field into an
+  executable argument. An omitted field cannot authorize file credit.
 - `nodeExecution`: original `order`, `nativeExit` if observed,
   `drained` and `outputHash` for `results.json` or `types.txt`
   when available. The job consumes these bytes exactly once. Check

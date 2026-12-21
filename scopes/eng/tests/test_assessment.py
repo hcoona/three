@@ -260,6 +260,100 @@ def test_reject_bad_assessment(fault: str, eng_assembly: Path, tmp_path: Path):
     assert doc["status"] in ("failed", "incomplete")
 
 
+def test_sealed_plan_cannot_lose_a_node_file(eng_assembly: Path, tmp_path: Path):
+    job = sample(eng_assembly)
+    assert job.plan
+    job.plan["plan"]["inputs"]["nodeTests"].append("Store/tests/omitted.test.ts")
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and not decision["scopeKnown"]
+    assert not decision["checks"]["integrity"]["gaps"] and not decision["failures"]
+    assert set(decision["gaps"]) == {"node 24 test files", "node 26 test files"}
+
+
+@pytest.mark.parametrize("fault", ["case", "roster", "compiler", "extra"])
+def test_node_file_coverage_is_per_runtime(
+    fault: str, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly, failure=True)
+    if fault == "roster":
+        job.node_setup["24"]["members"][0]["tests"].clear()
+    elif fault == "compiler":
+        label = "node 24 Store typecheck"
+        job.expansion.commands["node 24 Store"].remove("typecheck")
+        job.node_setup["24"]["members"][0]["steps"].remove("typecheck")
+        del job.node_executions[label]
+        for key in (label, "eng " + label):
+            del job.inputs[key]
+            del job.exits[key]
+    else:
+        cases = ["other.test.ts::read"]
+        if fault == "extra":
+            cases.extend(job.selections[NODE])
+        job.selections[NODE] = cases
+        job.outcomes[NODE] = {case: ["passed"] for case in cases}
+        job.node_executions[NODE]["order"]["cases"] = cases.copy()
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and not decision["scopeKnown"]
+    assert (
+        decision["failures"] == ["files"]
+        and not decision["checks"]["integrity"]["gaps"]
+    )
+    assert decision["checks"]["scope"]["gaps"] == ["node 24 test files"]
+
+
+@pytest.mark.parametrize("member", ["Store", "scopes/tests"])
+@pytest.mark.parametrize("fault", ["ok", "missing-file", "missing-link", "other-file"])
+def test_node_witness_per_member(
+    member: str, fault: str, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly, node_member=member)
+    assert job.trace
+    for key, path, witness in (
+        ("NODE-001", "read.test.ts", "read"),
+        ("NODE-002", "delivery.mjs", "test:delivery"),
+    ):
+        row = dict(
+            owner=member,
+            id=key,
+            test=f"{member}/tests/{path}",
+            witness=witness,
+            requirement=key + ".md",
+        )
+        job.routes.append(row)
+        job.bases[row["requirement"]] = ["rule.md"]
+        job.trace["requirements"].append(
+            dict(declaration=row.copy(), bases=["rule.md"])
+        )
+    job.requirements.clear()
+    job.bind()
+    assert not job.gaps
+    assert job.requirements[-2]["checks"] == {
+        f"node {v} {member} test": ["read.test.ts::read"] for v in ("24", "26")
+    }
+    assert job.requirements[-1]["checks"] == {
+        f"node {v} {member} test:delivery": [] for v in ("24", "26")
+    }
+    label = f"node 26 {member} test:delivery"
+    order = job.node_executions[label]["order"]
+    if fault == "missing-file":
+        del order["deliveryFile"]
+    if fault == "other-file":
+        order["deliveryFile"] = "tests/neighbor.mjs"
+    if fault == "missing-link":
+        del job.requirements[-2]["checks"][f"node 24 {member} test"]
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["checks"]["integrity"]["gaps"] and not decision["failures"]
+    assert decision["passed"] == (fault == "ok")
+    if fault != "ok":
+        key = "NODE-001" if fault == "missing-link" else "NODE-002"
+        assert any(
+            gap.startswith(f"{member} {key} test ")
+            for gap in decision["checks"]["bindings"]["gaps"]
+        )
+
+
 def test_installed_assessment(tmp_path: Path):
     installed = install_tool(
         ROOT, tmp_path / "installed", Path("scopes/eng/src/eng.csproj"), "eng"
@@ -288,7 +382,7 @@ def test_bound_observations_only(fault: str, eng_assembly: Path, tmp_path: Path)
     if fault == "phase":
         job.requirements[0]["checks"][SUITE] = [CASE + " setup"]
     if fault == "runtime":
-        job.requirements[0]["checks"] = {NODE: ["read"]}
+        job.requirements[0]["checks"] = {NODE: ["read.test.ts::read"]}
     if fault == "lostReference":
         del job.dotnet_executions[NATIVE]["receipt"]["outputHash"]
     if fault == "testWithoutCommand":

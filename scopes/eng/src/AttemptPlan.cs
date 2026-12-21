@@ -56,7 +56,7 @@ internal sealed class AttemptPlan
 
         result.Python(inputs, expansion, evidence.Field("pytestExecutions"));
         result.Dotnet(inputs, expansion);
-        result.Node(inputs, expansion, evidence.Field("tools"));
+        result.Node(inputs, expansion, evidence);
         result.Processes.UnionWith(result.Suites);
         var exits = evidence.Field("exits").Keys();
         foreach (var missing in result.Processes.Except(exits))
@@ -173,8 +173,42 @@ internal sealed class AttemptPlan
         }
     }
 
-    private void Node(JsonElement inputs, JsonElement expansion, JsonElement tools)
+    // Reconcile the planned conventional files against *each* runtime,
+    // independently of case outcomes. One file can supply many test IDs.
+    private static bool NodeFiles(JsonElement files, JsonElement evidence, string version)
     {
+        var assigned = new List<string>();
+        foreach (var member in evidence.Field("nodeSetup").Field(version).Field("members").Items())
+        {
+            var path = member.Field("path").Text();
+            var suite = $"node {version} {path} test";
+            var discovered = new HashSet<string>();
+            foreach (var item in evidence.Field("selected").Field(suite).Names())
+            {
+                var id = item.Split("::", 2);
+                if (id is not [{ Length: > 0 }, { Length: > 0 }])
+                {
+                    return false;
+                }
+                if (VerificationPlan.NodeTest().IsMatch(id[0]))
+                {
+                    discovered.Add("tests/" + id[0]);
+                }
+            }
+            var steps = member.Field("steps").Names();
+            if (!member.Field("tests").SameSet(discovered)
+                || (discovered.Count > 0 && (!steps.Contains("test") || !steps.Contains("typecheck"))))
+            {
+                return false;
+            }
+            assigned.AddRange(discovered.Select(file => path + "/" + file));
+        }
+        return files.SameSet(assigned);
+    }
+
+    private void Node(JsonElement inputs, JsonElement expansion, JsonElement evidence)
+    {
+        var tools = evidence.Field("tools");
         var versions = expansion.Field("nodeVersions");
         var members = expansion.Field("members");
         var commands = expansion.Field("commands");
@@ -201,6 +235,10 @@ internal sealed class AttemptPlan
         HashSet<string> projects = [];
         foreach (var version in versions.Names())
         {
+            if (inputs.IsObject() && !NodeFiles(inputs.Field("nodeTests"), evidence, version))
+            {
+                Unknown("node " + version + " test files");
+            }
             var packages = members.Field(version);
             if (!packages.NonemptyNames())
             {

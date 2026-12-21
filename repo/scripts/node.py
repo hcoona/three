@@ -125,6 +125,11 @@ def members(root: Path, listing: object) -> list[Path]:
     return sorted(found)
 
 
+def ambiguous_case_file(relative: Path) -> bool:
+    # The first :: separates the file from the native title.
+    return "::" in relative.as_posix() + ":"
+
+
 def selected_cases(owner: Path, listing: object) -> tuple[set[Path], list[str]]:
     selected: set[Path] = set()
     expected = []
@@ -142,6 +147,8 @@ def selected_cases(owner: Path, listing: object) -> tuple[set[Path], list[str]]:
         relative = path.relative_to(owner / "tests")
         if ".." in relative.parts or not relative.parts or str(path) != item["file"]:
             raise ValueError("Test outside the owner's test directory.")
+        if ambiguous_case_file(relative):
+            raise ValueError("Ambiguous Vitest file name.")
         selected.add(path)
         expected.append(f"{relative.as_posix()}::{item['name']}")
 
@@ -173,6 +180,7 @@ def compare(
             or ".." in path.parts
             or str(path) != file["name"]
             or path == owner / "tests"
+            or ambiguous_case_file(path.relative_to(owner / "tests"))
         ):
             foreign = True
             malformed = True
@@ -331,6 +339,20 @@ def prepare(
     return {"runtime": runtime, "paths": selected}
 
 
+def direct_delivery(owner: Path, script: str) -> str | None:
+    """Request a file binding only for a literal invocation of a present file."""
+    direct = re.fullmatch(r"node (?:\./)?(tests/[a-zA-Z0-9._/-]+)", script)
+    if not direct or {"", ".", ".."}.intersection(direct[1].split("/")):
+        return None
+    path = owner / direct[1]
+    try:
+        present = path.is_file() and path.resolve(strict=True) == path
+    except OSError:
+        # Do not prevent the package's own command from reporting a failure.
+        return None
+    return direct[1] if present else None
+
+
 def verify(
     root: Path,
     work: Path,
@@ -428,11 +450,11 @@ def verify(
                         step_tool = None
                     order.update(cases=cases.copy(), listingHash=digest)
                 elif step == "test:delivery":
-                    verdict.inputs[label] = [
-                        (owner / arg).relative_to(root).as_posix()
-                        for arg in script.split()
-                        if arg.removeprefix("./").startswith("tests/")
-                    ]
+                    # The supervisor verifies this claim against the actual manifest.
+                    verdict.inputs[label] = []
+                    if delivery := direct_delivery(owner, script):
+                        order["deliveryFile"] = delivery
+                        verdict.inputs[label] = [member + "/" + delivery]
                     verdict.ledger.inputs.setdefault(
                         label,
                         assessment.digest(assessment.encode(verdict.inputs[label])),
@@ -510,6 +532,11 @@ def discover(
                 row["file"].encode("utf-8")
                 row["name"].encode("utf-8")
             except UnicodeEncodeError:
+                continue
+            path = Path(row["file"])
+            if path.is_relative_to(owner / "tests") and ambiguous_case_file(
+                path.relative_to(owner / "tests")
+            ):
                 continue
         usable.append(row)
     return usable, digest, len(usable) == len(listing)

@@ -67,6 +67,8 @@ def test_plan_oracle(tmp_path: Path, eng_assembly: Path):
             job.expansion.commands.pop("node 26 Store")
             job.selections.pop("node 26 Store test")
             job.outcomes.pop("node 26 Store test")
+            job.exits.pop("node 26 Store typecheck")
+            job.exits.pop("eng node 26 Store typecheck")
             job.exits.pop("node 26 Store test")
             job.exits.pop("node 26 Store test:delivery")
             job.exits.pop("eng node 26 Store test")
@@ -533,7 +535,7 @@ def test_unrequested_observation(extra: str, eng_assembly: Path, tmp_path: Path)
 
 
 def test_unexpected_node_expansion(eng_assembly: Path, tmp_path: Path):
-    job = sample(eng_assembly)
+    job = sample(eng_assembly, conventional=False)
     assert job.plan
     inputs = job.plan["plan"]["inputs"]
     assert not inputs["nodeTests"]

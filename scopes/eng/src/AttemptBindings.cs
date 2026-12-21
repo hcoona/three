@@ -177,23 +177,61 @@ internal sealed partial class Assessment
 
     // Verify membership of a supplied binding without parsing source,
     // discovering tests, or substituting a different passing witness.
-    private static bool MatchesWitness(string file, string witness, string suite, string item)
+    private static bool PythonWitness(string file, string witness, string suite, string item)
     {
-        if (file.EndsWith(".py", StringComparison.Ordinal))
+        if (!item.EndsWith(" call", StringComparison.Ordinal)
+            || !(suite is "repository" or "models" || suite.StartsWith("python ", StringComparison.Ordinal)))
         {
-            if (!item.EndsWith(" call", StringComparison.Ordinal)
-                || !(suite is "repository" or "models" || suite.StartsWith("python ", StringComparison.Ordinal)))
+            return false;
+        }
+        var parts = item[..^5].Split('[', 2)[0].Split("::");
+        var prefix = suite.StartsWith("python ", StringComparison.Ordinal) ? suite[7..] + "/" : "";
+        return parts.Length > 1 && prefix + parts[0] == file && parts[^1] == witness;
+    }
+
+    private bool NodeChecks(JsonElement links, string file, string witness)
+    {
+        var versions = expansion.Field("nodeVersions");
+        if (!versions.NonemptyNames() || links.Keys().Count != versions.GetArrayLength())
+        {
+            return false;
+        }
+        var delivery = witness == "test:delivery";
+        foreach (var version in versions.Names())
+        {
+            var members = expansion.Field("members").Field(version).Names()
+                .Where(m => file.StartsWith(m + "/tests/", StringComparison.Ordinal)).ToArray();
+            if (members is not [var member])
             {
                 return false;
             }
-            var parts = item[..^5].Split('[', 2)[0].Split("::");
-            var prefix = suite.StartsWith("python ", StringComparison.Ordinal) ? suite[7..] + "/" : "";
-            return parts.Length > 1 && prefix + parts[0] == file && parts[^1] == witness;
+            var suite = $"node {version} {member} test" + (delivery ? ":delivery" : "");
+            var items = links.Field(suite);
+            var record = evidence.Field("nodeExecutions").Field(suite);
+            if (!plan.Processes.Contains(suite) || exits.Field(suite).Number() is not int code
+                || record.Field("admitted").ValueKind != JsonValueKind.True)
+            {
+                return false;
+            }
+            if (delivery)
+            {
+                var path = record.Field("order").Field("deliveryFile").Text();
+                if (code != 0 || !items.SameSet(Array.Empty<string>()) || !NodeExecution.DeliveryPath(path)
+                    || member + "/" + path != file || !inputs.Field(suite).SameSet(new[] { file }))
+                {
+                    return false;
+                }
+                continue;
+            }
+            var matches = selected.Field(suite).Names().Where(item =>
+                item.Split("::", 2) is [var relative, var title] && member + "/tests/" + relative == file
+                && title.Split(" > ")[^1] == witness).ToArray();
+            if (matches.Length == 0 || !items.SameSet(matches) || matches.Any(item => !Observed(suite, item)))
+            {
+                return false;
+            }
         }
-        var relative = file.Split("/tests/", 2);
-        var name = item.Split("::", 2);
-        return relative.Length == 2 && name.Length == 2 && name[0] == relative[1]
-            && name[1].Split(" > ")[^1] == witness;
+        return true;
     }
 
     // A sealed list can still be a proper subset. A compiled file requires
@@ -249,37 +287,19 @@ internal sealed partial class Assessment
         {
             return NativeChecks(links, file, witness);
         }
-        var delivery = witness == "test:delivery";
         if (!file.EndsWith(".py", StringComparison.Ordinal))
         {
-            var member = file.Split("/tests/")[0];
-            var step = delivery ? "test:delivery" : "test";
-            if (!links.Keys().SetEquals(expansion.Field("nodeVersions").Names().Select(v => $"node {v} {member} {step}")))
-            {
-                return false;
-            }
+            return NodeChecks(links, file, witness);
         }
         foreach (var (suite, items) in links.Fields())
         {
-            if (!plan.Processes.Contains(suite) || exits.Field(suite).Number() == null || !items.UniqueNames())
-            {
-                return false;
-            }
-            if (delivery)
-            {
-                if (items.GetArrayLength() != 0 || !inputs.Field(suite).Names().Contains(file))
-                {
-                    return false;
-                }
-                continue;
-            }
-            if (!items.NonemptyNames())
+            if (!plan.Processes.Contains(suite) || exits.Field(suite).Number() == null || !items.NonemptyNames())
             {
                 return false;
             }
             foreach (var item in items.Names())
             {
-                if (!Observed(suite, item) || !MatchesWitness(file, witness, suite, item))
+                if (!Observed(suite, item) || !PythonWitness(file, witness, suite, item))
                 {
                     return false;
                 }

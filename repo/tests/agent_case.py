@@ -94,6 +94,7 @@ def publish(root, tool, directory, request, planned, kind="pass"):
         root=root,
         request=request,
         verified=planned,
+        conventional=False,
     )
     if kind in ("gap", "both"):
         job.gaps.add("missing observation")

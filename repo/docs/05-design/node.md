@@ -25,7 +25,10 @@ output bytes into the existing file, phase-independent case and
 delivery checks. Never attribute a discovery exit to a script that
 did not start. A decodable, subject-bound receipt can establish a
 native exit even if the surrounding response is malformed. Retain
-the exit and reject admission. An ambiguous or foreign order cannot
+the exit and reject admission. For example, a duplicate envelope status
+or diagnostic field cannot erase a unique receipt's exit or its positive
+output conflict. A repeated execution key or ambiguous receipt cannot
+supply that process. An ambiguous or foreign order cannot
 identify that process. Neither an output contradicting its sealed digest nor
 a failed foreign-clone report can supply a current case failure.
 An absent reply or unusable output digest can leave independent
@@ -37,6 +40,17 @@ to the member's tests. A report from a previous clone, even for the
 same commit, cannot supply an observation. The private storage and
 native tools are trusted, not authenticated by a hash.
 
+For a [direct delivery witness](../../tests/README.md#nodejs-workspaces),
+record the path before dispatch and require the supervisor to check
+the exact package script against that order. Bind only a successful
+admitted process on every selected runtime. Other scripts still run;
+neither a script argument nor a conditional branch proves that the file
+ran. This assumes ordinary pnpm and Node execution in the trusted
+workspace, not arbitrary command rewriting. For both delivery and
+Vitest, identify one selected member whose direct suite contains the
+file. Never split at a directory named `tests` in the owner or inside
+the suite.
+
 Close every issued step against the original job. Recheck the
 selected tool and payload, projected cases and compiler inputs,
 not only the presence of a process record. The local caller
@@ -47,8 +61,8 @@ Keep independent current failures and subsequent checks. With no
 selected tool or a definite failure to start the supervisor before
 sending an order, retain a permanent gap and run available independent
 checks only for diagnostics. If successful discovery produced
-duplicate IDs, an empty list or IDs that cannot cross the UTF-8
-boundary, preserve the gap. Keep identifiable cases; never repair
+duplicate IDs, an empty list, an ambiguous file separator or IDs that
+cannot cross the UTF-8 boundary, preserve the gap. Keep identifiable cases; never repair
 an invalid name into another case. Run the
 unfiltered native test script once for diagnostics. This retains
 independent failures without issuing an ambiguous order or giving

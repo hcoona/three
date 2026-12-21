@@ -310,6 +310,7 @@ def run_workspace(
         "members",
         "prerequisite",
         "unicode-list",
+        "delimiter",
         "duplicate",
         "empty",
         "discovery",
@@ -366,8 +367,8 @@ def test_step_progress(
         expected.remove("test")
     assert issued == expected
     assert (job.finish() == 0) == (fault == "ok")
-    if fault in ("duplicate", "empty", "unicode-list"):
-        if fault == "unicode-list":
+    if fault in ("duplicate", "empty", "unicode-list", "delimiter"):
+        if fault in ("unicode-list", "delimiter"):
             assert job.selections[TEST] == [ITEM]
         assert TEST + " selection" in job.gaps and job.exits[TEST] == 1
         assert TEST + " " + ITEM in job.failures
@@ -445,6 +446,57 @@ def test_node_lost_reply_and_immutable_projection(
     assert sum(args[:2] == ["run", "test"] for _, _, _, args in calls(tmp_path)) == 1
 
 
+@pytest.mark.parametrize(
+    "script,direct",
+    [
+        ("node tests/consumer.mjs", True),
+        ("node ./tests/consumer.mjs", True),
+        ("node tests/missing.mjs", False),
+        ("node tests/neighbor.mjs || node tests/consumer.mjs", False),
+        ("node tests/neighbor.mjs tests/consumer.mjs", False),
+        ("node tests/neighbor.mjs # tests/consumer.mjs", False),
+    ],
+)
+def test_delivery_witness_not_a_script_mention(
+    git_worktree: Path,
+    tmp_path: Path,
+    eng_assembly: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    script: str,
+    direct: bool,
+):
+    root = git_worktree
+    owner = member(root)
+    (owner / "tests/neighbor.mjs").touch()
+    package = owner / "package.json"
+    manifest = json.loads(package.read_bytes())
+    manifest["scripts"]["test:delivery"] = script
+    package.write_text(json.dumps(manifest))
+    request = {"attempt": "bound", "candidate": commit_workspace(root)}
+    env = programs(tmp_path)
+    monkeypatch.setattr(node, "versions", lambda _: [VERSION])
+    monkeypatch.setattr(node, "environment", lambda *_: env)
+    file = "reader/tests/consumer.mjs"
+    route = dict(owner="reader", id="CHECK-001", test=file, witness="test:delivery")
+    job = ci.Verdict(tools={"pnpm": "12.0.0"}, routes=[route])
+    ci.node_suites(
+        root,
+        tmp_path / "job",
+        job,
+        request=request,
+        tool=(eng_assembly, ci.build_info(eng_assembly)),
+    )
+    label = PREFIX + " test:delivery"
+    assert [args[1] for _, _, _, args in calls(tmp_path) if args[0] == "run"].count(
+        "test:delivery"
+    ) == 1
+    assert not job.gaps and not job.failures and job.exits[label] == 0
+    job.bind()
+    assert job.inputs[label] == ([file] if direct else [])
+    assert job.requirements[0]["checks"] == ({label: []} if direct else {})
+    assert (job.finish() == 0) == direct
+
+
 def test_current_receipt_only(
     git_worktree: Path,
     tmp_path: Path,
@@ -464,6 +516,8 @@ def test_current_receipt_only(
         "exit",
         "outcomes",
         "types",
+        "delivery",
+        "invalid-file",
         "order",
         "payload",
     ):
@@ -483,6 +537,12 @@ def test_current_receipt_only(
             bad.outcomes.pop(TEST)
         elif fault == "types":
             bad.inputs.pop(PREFIX + " typecheck")
+        elif fault == "delivery":
+            bad.inputs[PREFIX + " test:delivery"] = ["reader/tests/another.mjs"]
+        elif fault == "invalid-file":
+            bad.node_executions[PREFIX + " test:delivery"]["order"]["deliveryFile"] = (
+                None
+            )
         elif fault == "order":
             bad.node_executions[BUILD]["order"]["tool"] += "changed"
         elif fault == "payload":
@@ -550,6 +610,11 @@ def test_local_report_is_retained_and_exclusive(git_worktree: Path, tmp_path: Pa
         "wrong-input",
         "outer",
         "outer-and-bytes",
+        "duplicate-status",
+        "duplicate-status-and-bytes",
+        "duplicate-diagnostic",
+        "duplicate-exit",
+        "duplicate-subject",
         "bad-diagnostics",
     ],
 )
@@ -572,24 +637,37 @@ def test_unusable_reply_cannot_mask_an_exit(
         reply["diagnostics"] = None
     if damage == "status":
         reply["status"] = "ok"
-    if damage in ("wrong-input", "outer-and-bytes"):
+    if damage in ("wrong-input", "outer-and-bytes", "duplicate-status-and-bytes"):
         data += b" "
     raw = json.dumps(reply).encode()
     if damage == "truncated":
         raw = raw[:-1]
     if damage == "duplicate":
         raw = b'{"nodeExecution":{},' + raw[1:]
+    if damage in ("duplicate-status", "duplicate-status-and-bytes"):
+        raw = b'{"status":"ok",' + raw[1:]
+    if damage == "duplicate-diagnostic":
+        raw = raw.replace(b'"message":', b'"message":"other","message":', 1)
+    if damage == "duplicate-exit":
+        raw = raw.replace(b'"nativeExit":', b'"nativeExit":0,"nativeExit":', 1)
+    if damage == "duplicate-subject":
+        raw = raw.replace(b'"candidate":', b'"candidate":"prior","candidate":', 1)
     with job.checking("eng " + TEST):
         node_execution.receive(job, TEST, record, raw, data)
     assert job.gaps and job.finish() == 1
-    if damage not in ("truncated", "duplicate"):
-        assert TEST in job.failures
+    if damage == "conflict":
+        assert record["admitted"] and TEST in job.failures
+        assert job.exits[TEST] == 0 and job.conflicting_exits[TEST] == [0, 1]
+        return
+    assert not record["admitted"]
+    if damage in ("truncated", "duplicate", "duplicate-exit", "duplicate-subject"):
+        assert TEST not in job.exits
+    else:
+        assert job.exits[TEST] == 1 and TEST in job.failures
     if damage in ("outer", "outer-and-bytes", "bad-diagnostics"):
         assert job.exits[TEST] == 1 and record["admitted"] is False
-    if damage == "outer-and-bytes":
+    if damage in ("outer-and-bytes", "duplicate-status-and-bytes"):
         assert record["rejectedOutput"]
-    if damage == "conflict":
-        assert job.conflicting_exits[TEST] == [0, 1]
 
 
 def test_cancelled_command_cannot_supply_closure(eng_assembly: Path, tmp_path: Path):

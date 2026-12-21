@@ -143,6 +143,14 @@ each pnpm member's declared `lint`, `typecheck`, `test`, `build` and
 `test:delivery` scripts, in that order. Keep delivery checks local; they
 may consume a packed archive but must not publish it.
 
+To cite `test:delivery` as a file witness, use a single direct script
+such as `node tests/verify.mjs` (an initial `./` on the path is also
+accepted). Use an ordinary file under the selected member's `tests/`,
+with path segments made of ASCII letters, digits, dots, hyphens and
+underscores; no traversal. A command with options, redirection, shell
+operators, comments or other arguments still runs as a member step,
+but mentioning a file does not verify it.
+
 Members with tests must type-check them. End the `typecheck` script with
 the TypeScript compiler, forwarding `--listFiles --pretty false`. Keep
 conventional test files in that compilation. For JS tests use `allowJs`
@@ -156,7 +164,8 @@ on the [shared entry point](../scripts/__main__.py).
 
 Use `"test": "vitest run"` and Vitest 5 with tests under the member's
 `tests/`. CI collects dynamic cases, matches their relative files and
-nested names to the JSON report and requires each conventional
+nested names to the JSON report. Reserve `::` as the separator after
+the test file path. CI requires each conventional
 `*.test.*` or `*.spec.*` JavaScript or TypeScript file to contribute.
 A missing workspace, an excluded file, a duplicate case identifier or
 a skipped case cannot pass. Use non-test suffixes for fixture data.

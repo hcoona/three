@@ -56,6 +56,8 @@ elif name == "pnpm":
         listing = [{"file":str(cwd / "tests/example.test.ts"),"name":"first"}]
         if fault == "unicode-list":
             listing.append(dict(listing[0],name="broken-\ud800"))
+        if fault == "delimiter":
+            listing.append(dict(listing[0],file=str(cwd / "tests/ambiguous::name.test.ts")))
         if fault == "duplicate":
             listing.extend([dict(listing[0],name="ambiguous")]*2)
         if fault == "empty":
@@ -71,7 +73,7 @@ elif name == "pnpm":
                 sys.exit(1)
         elif args[1] == "test":
             assert args[2] == "--reporter=json" and args[3].startswith("--outputFile=")
-            failed = fault in ("failed","failedMissing","mixed","truncated","duplicate","empty","unicode-list")
+            failed = fault in ("failed","failedMissing","mixed","truncated","duplicate","empty","unicode-list","delimiter")
             assertion = {"title":"first","ancestorTitles":[],"status":"failed" if failed else "passed",
                          "failureMessages":["Error: missing detail\n    at "+str(cwd)+"/tests/example.test.ts:5:13"] if failed else []}
             file = {"name":str(cwd / "tests/example.test.ts"),

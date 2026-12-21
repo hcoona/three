@@ -46,7 +46,7 @@ internal sealed record Discovery(string[] PytestModules, string[] PytestManifest
 internal sealed partial record VerificationPlan(string Coverage, Dictionary<string, string> Steps, Discovery Inputs)
 {
     [GeneratedRegex(@"\.(test|spec)\.[cm]?[jt]sx?\z", RegexOptions.CultureInvariant)]
-    private static partial Regex NodeTest();
+    internal static partial Regex NodeTest();
 
     public static VerificationPlan Full(HashSet<string> files)
     {

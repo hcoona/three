@@ -182,12 +182,29 @@ class Verdict:
     def cases_for(self, file: str, name: str, missing: str) -> dict[str, list[str]]:
         checks: dict[str, list[str]] = {}
         if not file.endswith((".py", ".cs")):
-            package, _, test = file.partition("/tests/")
             for version in self.node_versions:
+                # A member or a subdirectory of its suite may itself be named tests.
+                owners = [
+                    member
+                    for member in self.expansion.members.get(version, [])
+                    if file.startswith(member + "/tests/")
+                ]
+                if len(owners) != 1:
+                    self.gaps.add(f"{missing} [{version}]")
+                    continue
+                package = owners[0]
+                test = file.removeprefix(package + "/tests/")
                 suite = f"node {version} {package} test"
                 if name == "test:delivery":
                     suite += ":delivery"
-                    if suite in self.exits and file in self.inputs.get(suite, []):
+                    record = self.node_executions.get(suite, {})
+                    if (
+                        self.exits.get(suite) == 0
+                        and record.get("admitted") is True
+                        and record.get("order", {}).get("deliveryFile")
+                        == "tests/" + test
+                        and self.inputs.get(suite) == [file]
+                    ):
                         checks[suite] = []
                 else:
                     matches = [

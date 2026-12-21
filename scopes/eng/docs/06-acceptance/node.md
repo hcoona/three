@@ -14,6 +14,9 @@ before it can authorize execution. Test an existing report without a
 launch marker, and a marker without the report. Keep arbitrary case text out of the
 arguments. Contrast a completed failed test with a missing or changed
 report. Exercise both stream orders and loss of the log destination.
+Place non-executable files before both programs on PATH. Require the
+selected executables. Claim a different delivery file from the script
+and require rejection before launch; restore the matching order.
 
 Compare the direct and installed CLI with the [job consumer](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-006).
 Native doubles exercise the protocol without adding Node as a template

@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import uuid
@@ -38,6 +39,7 @@ def member(root: Path, steps: list[str] = STEPS) -> Path:
     (root / "pnpm-workspace.yaml").write_text("packages: [reader]\n")
     (root / "input").write_text("committed")
     (owner / FILE).touch()
+    (owner / "tests/consumer.mjs").touch()
     manifest = {
         "scripts": {
             key: {"test": "vitest run", "test:delivery": "node tests/consumer.mjs"}.get(
@@ -344,6 +346,37 @@ def test_node_rejects_substitution(algorithm: str, tmp_path: Path, eng_assembly:
     assert result.stderr.count(bytes([1])) == result.stderr.count(bytes([2])) == 150000
     assert execute(original, env).returncode == 1
     assert len([r for r in calls(tmp_path) if r[3][0] == "run"]) == 1
+
+
+def test_node_skips_non_executable_predecessors(eng_assembly: Path, tmp_path: Path):
+    order, env = setup(tmp_path, eng_assembly)
+    ignored = tmp_path / "ignored"
+    ignored.mkdir()
+    env["PATH"] = str(ignored) + os.pathsep + env["PATH"]
+    for name in ("node", "pnpm"):
+        (ignored / name).write_text("not an executable")
+        assert shutil.which(name, path=env["PATH"]) == order["runtime"][name]["path"]
+    result = execute(order, env)
+    assert result.returncode == 0, result
+    assert json.loads(result.stdout)["nodeExecution"]["order"] == order
+    assert sum(args[0] == "run" for _, _, _, args in calls(tmp_path)) == 1
+
+
+def test_node_delivery_is_the_actual_invocation(eng_assembly: Path, tmp_path: Path):
+    order, env = setup(tmp_path, eng_assembly, "test:delivery")
+    order["deliveryFile"] = "tests/other.mjs"
+    owner = Path(order["runtime"]["checkout"]) / order["member"]
+    (owner / order["deliveryFile"]).touch()
+    bad = execute(order, env)
+    assert bad.returncode == 1 and "nodeExecution" not in json.loads(bad.stdout)
+    assert not (tmp_path / "reports/0/test:delivery.started").exists()
+    order["deliveryFile"] = "tests/consumer.mjs"
+    good = execute(order, env)
+    assert good.returncode == 0, good
+    assert json.loads(good.stdout)["nodeExecution"]["order"] == order
+    assert [a for _, _, _, a in calls(tmp_path) if a[0] == "run"] == [
+        ["run", "test:delivery"]
+    ]
 
 
 def test_node_installed(tmp_path: Path):

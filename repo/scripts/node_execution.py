@@ -204,6 +204,7 @@ def close(
                 wanted.add(label)
                 record = verdict.node_executions.get(label, {})
                 order = record.get("order", {})
+                delivery = order.get("deliveryFile")
                 if (
                     record.get("admitted") is not True
                     or order.get("runtime") != runtime
@@ -219,6 +220,19 @@ def close(
                     != verdict.exits.get(label)
                     or label not in verdict.exits
                     or "eng " + label not in verdict.exits
+                    or (
+                        "deliveryFile" in order
+                        and (
+                            step != "test:delivery"
+                            or not isinstance(delivery, str)
+                            or not delivery
+                        )
+                    )
+                    or (
+                        step == "test:delivery"
+                        and verdict.inputs.get(label)
+                        != ([member + "/" + delivery] if delivery else [])
+                    )
                     or (
                         step == "test"
                         and (
