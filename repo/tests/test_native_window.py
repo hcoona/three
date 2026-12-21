@@ -1,6 +1,7 @@
 """PLATFORM-013: exercise the full caller and replay the bounded stage histories."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -106,6 +107,43 @@ def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
     assert not remaining
 
 
+LOCKED = "renderer/tests"
+
+
+def add_locked_project(root: Path, patch: pytest.MonkeyPatch) -> None:
+    """Use a real offline lock and the caller's pytest in the fresh environment."""
+    with (root / "pytest.ini").open("a") as config:
+        config.write("testpaths = repo/tests\n")
+    directory = root / LOCKED
+    directory.mkdir(parents=True)
+    (directory / "pyproject.toml").write_text(
+        '[project]\nname = "isolated-tests"\nversion = "1"\nrequires-python = "==3.15.*"\n'
+        '[tool.pytest]\ntestpaths = ["."]\n'
+    )
+    subprocess.run(["uv", "lock", "--offline"], cwd=directory, check=True)
+    (directory / "test_environment.py").write_text(
+        """import os
+import sys
+
+
+def test_environment():
+    assert sys.prefix == os.environ["UV_PROJECT_ENVIRONMENT"]
+    assert os.environ["CI_PYTEST_TICKET"].endswith(":isolated")
+    assert "CI_ENG_LOG" not in os.environ
+"""
+    )
+    launch = subprocess.Popen
+
+    def include_pytest(command, **kwargs):
+        if kwargs.get("cwd") == directory:
+            kwargs["env"]["PYTHONPATH"] += os.pathsep + str(
+                Path(pytest.__file__).parents[1]
+            )
+        return launch(command, **kwargs)
+
+    patch.setattr(subprocess, "Popen", include_pytest)
+
+
 def exercise(root: Path, work: Path, entry: Path, patch: pytest.MonkeyPatch):
     """Use real shared children and diagnostic paths; control adjacent producers."""
     profile = root.name
@@ -127,6 +165,8 @@ def pytest_sessionstart():
     isolated = root / "other/tests"
     isolated.mkdir(parents=True)
     (isolated / "pyproject.toml").write_text("[project]\n[tool.pytest]\n")
+    if profile == "unavailable":
+        add_locked_project(root, patch)
     if profile == "collection":
         (root / "repo/tests/test_broken.py").write_text("raise ValueError()\n")
     if profile in ("diagnostic", "unavailable"):
@@ -140,12 +180,15 @@ def pytest_sessionstart():
     returned = threading.Event()
     children = []
     attempts = []
+    isolated_windows = []
     senders = []
     required = ci.node.required
     spawn = pytest_execution.start
     project = ci.pytest_project
 
     def start(root, directory, order, env):
+        if order["project"] == LOCKED:
+            return spawn(root, directory, order, env)
         attempts.append(order["invocation"])
         assert len(attempts) == 1
         if profile == "unavailable":
@@ -180,7 +223,10 @@ def pytest_sessionstart():
 
     def observe(checkout, root, directory, job, label, *args):
         if label:
-            calls.append("isolated")
+            if not isolated_windows:
+                calls.append("isolated")
+            # No isolated project may receive the final during_wait callback.
+            isolated_windows.append((label, args[-1]))
             return project(checkout, root, directory, job, label, *args)
         project(checkout, root, directory, job, label, *args)
         for child in children:
@@ -198,6 +244,15 @@ def pytest_sessionstart():
         assert threading.current_thread() is caller
         if children and profile != "noThread":
             assert started.wait(30)
+        if profile == "unavailable":
+            # No shared child: the fallback must wait through the locked exchange.
+            assert job.pytest_executions[LOCKED]["admitted"]
+            assert job.exits["pytest execution " + LOCKED] == 0
+            assert job.exits["python " + LOCKED] == 0
+            assert job.outcomes["python " + LOCKED][
+                "test_environment.py::test_environment call"
+            ] == ["passed"]
+            assert "pytestExecutions" in job.ledger.sections
         if profile == "ready":
             assert returned.wait(30)  # shared finishes first
         calls.append("dotnet")
@@ -241,6 +296,8 @@ def pytest_sessionstart():
     result = run_ci(root, work, None if profile == "diagnostic" else entry, patch)
     (job,) = jobs
     assert len(attempts) == int(profile not in ("collection", "diagnostic"))
+    projects = ["other/tests", LOCKED] if profile == "unavailable" else ["other/tests"]
+    assert isolated_windows == [(label, None) for label in projects]
     if started.is_set():
         (sender,) = senders
         assert (sender is caller) == serial
@@ -309,6 +366,8 @@ def test_shared_window(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A real pytest case cannot finish before the .NET and Node commands."""
+    import fcntl
+
     root = git_worktree
     copy_working_files(
         ROOT,
@@ -336,17 +395,22 @@ def test_shared_window(
     path = root / "repo/tests/test_window.py"
     path.parent.mkdir(parents=True)
     path.write_text(
-        """from pathlib import Path
+        """import fcntl
+from pathlib import Path
 import time
 import pytest
 
 def test_wait(eng_assembly):
     state = Path.cwd().parent
     (state / "started").touch()
-    deadline = time.monotonic() + 30
-    while not (state / "released").exists():
-        assert time.monotonic() < deadline, "Native work waited for pytest"
-        time.sleep(0.02)
+    for stage in ("dotnet", "node"):
+        deadline = time.monotonic() + 30
+        while not (state / (stage + ".entered")).exists():
+            assert time.monotonic() < deadline, f"Missing {stage} entry"
+            time.sleep(0.02)
+        with (state / stage).open("rb") as lease:
+            fcntl.flock(lease, fcntl.LOCK_SH)
+    assert (state / "released").is_file()
     (state / "continued").touch(exist_ok=False)
     assert not (state / "fail-shared").exists()
 
@@ -357,18 +421,26 @@ def test_after(eng_assembly): pass
     target = f"native {ci.ENG_TESTS} [net11.0]"
     delivery = f"node {VERSION} reader test:delivery"
     close = node_execution.close
-    native = ci.native
     receive = pytest_execution.receive
     bind = ci.Verdict.bind
     stages = []
 
-    def enter(*args):
-        deadline = time.monotonic() + 30
-        while not (tmp_path / "started").exists():
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        stages.append("dotnet")
-        native(*args)
+    def gated(stage, run):
+        def enter(*args, **kwargs):
+            if stage == "dotnet":
+                deadline = time.monotonic() + 30
+                while not (tmp_path / "started").exists():
+                    assert time.monotonic() < deadline, "Missing shared case entry"
+                    time.sleep(0.02)
+                stages.append(stage)
+            # Bound the rendezvous, not the native command. Closing the
+            # descriptor releases the case even if an adapter raises.
+            with (tmp_path / stage).open("xb") as lease:
+                fcntl.flock(lease, fcntl.LOCK_EX)
+                (tmp_path / (stage + ".entered")).touch(exist_ok=False)
+                run(*args, **kwargs)
+
+        return enter
 
     def release(job, request, tool):
         close(job, request, tool)
@@ -397,7 +469,8 @@ def test_after(eng_assembly): pass
         )
         bind(job)
 
-    monkeypatch.setattr(ci, "native", enter)
+    monkeypatch.setattr(ci, "native", gated("dotnet", ci.native))
+    monkeypatch.setattr(ci, "node_suites", gated("node", ci.node_suites))
     monkeypatch.setattr(node_execution, "close", release)
     monkeypatch.setattr(pytest_execution, "receive", answer)
     monkeypatch.setattr(ci.Verdict, "bind", link)

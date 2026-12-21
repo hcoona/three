@@ -290,8 +290,13 @@ joining before drain, starting isolation early or dropping pending work.
 Exercise both completion orders and transfers larger than a pipe.
 Without a root workspace, check synchronous execution with and without
 a loose Node test. The scheduler must not decide Node coverage.
+After an unavailable shared launch, check both a missing lock and an
+actual locked isolated session. Require the latter to finish before
+pending native work starts. Neither project receives the callback.
 
 Gate a real shared case on .NET and Node through the public CI command.
+On Linux, bound the wait for entry into each stage. Hold the case until
+that adapter returns without treating the time to build as a deadlock.
 Keep the case failure with missing native coverage and the native failure
 with missing shared delivery. Compare sealed observations and the
 [final assessment](../05-design/assessment.md) separately.
