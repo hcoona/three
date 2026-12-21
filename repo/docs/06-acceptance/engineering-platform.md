@@ -42,7 +42,9 @@ the selector. Test the [real task](../04-contracts/bootstrap.md) separately.
    fresh locked build. Include adding and removing configuration files.
    Check identical relative settings in linked worktrees with a populated
    store beside one and an unusable path beside the other. A warm cache
-   must never mask a fresh build error.
+   must never mask a fresh build error. Prime Python bytecode for the
+   launcher, change just its build target without changing length or
+   timestamp and require the failing target, no launch and no publication.
 3. Damage a dependency, interrupt publication, fail after writing output,
    remove an output and prevent launch. Replace a receipt with a FIFO
    on POSIX. Reject it without waiting for a writer. No stale answer may

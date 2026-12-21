@@ -12,8 +12,9 @@ zero. On a failed or incomplete check, retain diagnostics but omit
 `scopes`, never publish an empty or partial inventory instead. An
 unrecognized option is a usage error, not a reason to try an older tool.
 
-No registration can claim the repository suite at `repo/tests/` or
-one of its descendants (compare segments ignoring case). The projection
+No registration can claim the repository asset root `repo`, its suite
+`repo/tests/` or a descendant of that suite (compare segments ignoring
+case). The projection
 also observes that directory, requiring a usable suite or confirmed
 absence, and rejects owners under the former root-level `tests/`.
 A plain catalog pass is not evidence that a view was available.

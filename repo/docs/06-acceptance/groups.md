@@ -88,9 +88,9 @@ child source in the parent product. Start each case from this example.
 | Add a component named `Checkout` to the group of the same name | A lookup distinguishes tests owned by the component from those owned by the group. |
 | Change [MSBuild overrides](../02-architecture/repository-layout.md#msbuild-imports) for the parent library | Check both import chains. Only the library should receive its overrides. Moving the same overrides above its source directory must expose unintended inheritance in the test, helper and child evaluations. |
 | Add a file to a test and another to the child implementation | Inspect the parent's compile inputs or package contents. Neither file enters the product through implicit discovery. |
-| Select the tests owned by `Orders`, `Orders/Rules` and `Checkout` separately | Each run collects only its own suites. Compare the collected cases, including cases with identical filenames in different scopes. |
-| Remove only `Orders/tests/` | `Orders` has no local suite. A request for its tests must never count the child's tests as the parent's. |
-| Move the registration of `Orders/Rules` from the group map to the standalone map without moving the files | Reject the membership mismatch even though each registration is unique. |
+| Select the tests of the two members at group-relative keys `scopes/Orders` and `scopes/Orders/scopes/Rules` and the group `scopes/Checkout` separately | Each run collects only its own suites. Compare the collected cases, including cases with identical filenames in different scopes. |
+| Remove only `scopes/Checkout/scopes/Orders/tests/` | `Orders` has no local suite. A request for its tests must never count the child's tests as the parent's. |
+| Move `scopes/Orders/scopes/Rules` from the group map to the standalone map as `scopes/Checkout/scopes/Orders/scopes/Rules` without moving the files | Reject the membership mismatch even though each registration is unique. |
 | Register any owner at or below another owner's direct `tests/` | Reject the conflicting boundary. Check the [directory and file lookups](../../../scopes/eng/docs/06-acceptance/first-version.md#catalog-boundaries) separately. The [test and helper registrations](#project-registrations) remain valid. |
 
 Use the [native tool probes](../../verification/component-layout.md) to

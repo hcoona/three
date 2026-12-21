@@ -23,17 +23,12 @@ internal sealed partial class GitChanges
             }
         }
 
-        var status = await Git("status", "--porcelain=v1", "-z", "--no-renames",
-            "--untracked-files=all", "--ignore-submodules=none");
+        var status = await Status();
         var paths = new Paths(root, new Disk());
         var parts = new List<string> { head, EvidenceJson.Digest(index), EvidenceJson.Digest(status) };
-        foreach (var item in Tokens(status))
+        foreach (var name in StatusPaths(status))
         {
-            if (item.Length < 4 || item[2] != ' ')
-            {
-                throw new InvalidDataException("Incomplete working change.");
-            }
-            var file = paths.Resolve(new(Name(item[3..])));
+            var file = paths.Resolve(new(name));
             if (file.Missing)
             {
                 parts.Add("absent");

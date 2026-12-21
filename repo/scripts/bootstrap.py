@@ -324,7 +324,15 @@ def input_key(root: Path, work: Path, env: dict[str, str]) -> str | None:
     environment = {k: v for k, v in env.items() if k.upper() != "PATH"}
     store = nuget_store(root, env)
     return identity(
-        [digest(Path(__file__)), OPTIONS, props, paths, environment, str(store)]
+        [
+            digest(Path(__file__)),
+            digest(Path(__file__).with_name("__main__.py")),
+            OPTIONS,
+            props,
+            paths,
+            environment,
+            str(store),
+        ]
     )
 
 

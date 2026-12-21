@@ -110,7 +110,7 @@ sources and exercises a [second consumer](../../../scopes/review-adr/tests/test_
 
 Check out the desired producer revision alongside the consumer. Use a
 [local dependency](https://microsoft.github.io/apm/producer/test-packages/)
-such as `../producer/review-adr/src/review-adr` in the consumer. APM
+such as `../producer/scopes/review-adr/src/review-adr` in the consumer. APM
 locks the package contents. Replaying that lock still needs the checkout
 at the declared path.
 

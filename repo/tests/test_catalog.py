@@ -11,6 +11,7 @@ from repo.tests.worktrees import copy_catalog_modules
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "repo/verification/catalog"
+EMPTY_CATALOG = {"components": {}, "groups": {}, "jointContracts": {}}
 
 
 def render(path: Path) -> subprocess.CompletedProcess[str]:
@@ -65,11 +66,12 @@ def test_export_preserves_the_complete_example(checkout: Path) -> None:
 def test_lookalike_module_is_not_a_typed_catalog(checkout: Path) -> None:
     path = checkout / "repo/repoCatalog.pkl"
     path.write_text(
-        "components = new Dynamic {}\ngroups = new Dynamic {}\n", encoding="utf-8"
+        "components = new Dynamic {}\ngroups = new Dynamic {}\njointContracts = new Dynamic {}\n",
+        encoding="utf-8",
     )
     direct = render(path)
     assert direct.returncode == 0, direct.stderr
-    assert json.loads(direct.stdout) == {"components": {}, "groups": {}}
+    assert json.loads(direct.stdout) == EMPTY_CATALOG
     result = export_catalog(checkout)
     assert result.returncode != 0
     assert "Catalog" in result.stderr
@@ -83,10 +85,12 @@ def test_hook_checks_the_catalog_even_with_custom_output(checkout: Path) -> None
     path = checkout / "repo/repoCatalog.pkl"
     with path.open("a", encoding="utf-8") as file:
         file.write(orders('contracts { ["app"] = "unknown" }'))
-        file.write('\noutput { text = #"{"components":{},"groups":{}}"# }\n')
+        file.write(
+            '\noutput { text = #"{"components":{},"groups":{},"jointContracts":{}}"# }\n'
+        )
     direct = render(path)
     assert direct.returncode == 0, direct.stderr
-    assert json.loads(direct.stdout) == {"components": {}, "groups": {}}
+    assert json.loads(direct.stdout) == EMPTY_CATALOG
     result = subprocess.run(hook, cwd=checkout, capture_output=True, text=True)
     assert result.returncode != 0
     assert "unknown" in result.stderr + result.stdout

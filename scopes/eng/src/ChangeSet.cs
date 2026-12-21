@@ -19,7 +19,8 @@ internal sealed record PlanRequest(string? Base, bool Full = false, bool Prior =
 internal sealed record PlanSubject(string Base, string Checkout, string Target, string? Head, string? Attempt);
 internal sealed record Change(string Status, string Path, Site? Before, Site? After);
 internal sealed record Delta(string Status, string Path);
-internal sealed record ChangeSet(PlanSubject Subject, Delta[] Changes, HashSet<string> Old, HashSet<string> Current);
+internal sealed record ChangeSet(PlanSubject Subject, Delta[] Changes, HashSet<string> Old, HashSet<string> Current,
+    string[] Pending);
 internal sealed class InvalidSubject(string message) : Exception(message);
 
 // Use Git's view, not a recursive walk or a diff against the index alone.
@@ -77,6 +78,22 @@ internal sealed partial class GitChanges(string root, RunProcess run)
         return name;
     }
 
+    private Task<byte[]> Status() => Git("status", "--porcelain=v1", "-z", "--no-renames",
+        "--untracked-files=all", "--ignore-submodules=none");
+
+    private static IEnumerable<string> StatusPaths(byte[] status)
+    {
+        foreach (var item in Tokens(status))
+        {
+            if (item.Length < 4 || item[2] != ' ' || (item[..2] != "??" &&
+                (item[..2] == "  " || item[..2].Any(c => c is not (' ' or 'A' or 'D' or 'M' or 'T')))))
+            {
+                throw new InvalidDataException("Unsupported working change.");
+            }
+            yield return Name(item[3..]);
+        }
+    }
+
     private async Task CheckMerge(PlanRequest request, string basis, string checkout)
     {
         if (request.Base != basis || request.Candidate != checkout || string.IsNullOrWhiteSpace(request.Attempt))
@@ -104,8 +121,7 @@ internal sealed partial class GitChanges(string root, RunProcess run)
         var basis = request.Base is null or "HEAD" ? checkout : await Pin(request.Base);
         var pinned = request.Base == null || request.Candidate != null;
         if (request.Candidate != null) await CheckMerge(request, basis, checkout);
-        if (pinned && (await Git("status", "--porcelain=v1", "-z", "--untracked-files=all",
-            "--ignore-submodules=none")).Length != 0)
+        if (pinned && (await Status()).Length != 0)
         {
             throw new InvalidSubject("Expected a clean checkout for the snapshot or candidate.");
         }
@@ -167,6 +183,10 @@ internal sealed partial class GitChanges(string root, RunProcess run)
         changes.AddRange(additions.Select(p => new Delta("?", p)));
         tracked.UnionWith(additions);
         var subject = new PlanSubject(basis, checkout, pinned ? "commit" : "worktree", request.Head, request.Attempt);
-        return new(subject, [.. changes.OrderBy(c => c.Path, StringComparer.Ordinal)], old, tracked);
+        // The comparison is a net diff. A staged edit can be undone on
+        // disk and still require review, even with no base-to-file delta.
+        string[] pending = pinned ? [] : StatusPaths(await Status()).Except(changes.Select(c => c.Path))
+            .Order(StringComparer.Ordinal).ToArray();
+        return new(subject, [.. changes.OrderBy(c => c.Path, StringComparer.Ordinal)], old, tracked, pending);
     }
 }

@@ -13,7 +13,11 @@ using the arguments in [hk.pkl](../../../hk.pkl). Set its working directory
 to the sample checkout, including a space in the path. Capture stdout
 and stderr separately and wait for completion.
 
-Use positional records for the catalog, group and component.
+The original prototype used positional records for the catalog, group
+and component. For a replay with the current schema, also include the
+required `jointContracts` map and a joint contract record with
+`participants` and `projects` lists. A strict reader for only two maps
+would reject even the unmodified sample.
 Map paths and contracts with string-keyed dictionaries and paths in lists
 with `List<string>`. Use non-nullable constructor parameters. Compare
 two `System.Text.Json` configurations on the same inputs.
@@ -30,8 +34,12 @@ hold the prototype reader fixed while changing one input.
 
 | Checkout variation | Baseline | Strict |
 | --- | --- | --- |
-| Sample with the current export | One standalone component and one group | Same |
+| Sample at the time of the prototype | One standalone component and one group | Same |
 | Add a string property with a default to the component class | Ignored the new field | Rejected |
+
+For the current sample, expect both readers with the updated records
+to retain the additional joint contract. Compare with the [typed
+export test](../../../repo/tests/test_catalog.py).
 
 For a second control, vary a JSON document containing one component
 with `package.json` as its primary project, empty lists and empty maps.

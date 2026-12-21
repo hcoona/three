@@ -23,4 +23,5 @@ run = "uv run --locked --no-sync -m repo.scripts protect-inputs"
 [tasks.eng]
 dir = "{{config_root}}"
 raw_args = true
-run = "uv run --locked --no-sync -m repo.scripts --"
+# A regular file cannot contain a bytecode cache. -B alone still reads it.
+run = "uv run --locked --no-sync python -B -X pycache_prefix=mise.toml -m repo.scripts --"

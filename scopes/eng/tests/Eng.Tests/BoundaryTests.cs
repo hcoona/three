@@ -43,6 +43,49 @@ public class BoundaryTests
     }
 
     [TestMethod]
+    [DataRow("absent", "ok", "ok")]
+    [DataRow("suite-link", "incomplete", "failed")]
+    [DataRow("suite-denied", "incomplete", "incomplete")]
+    [DataRow("spelling", "ok", "failed")]
+    [DataRow("missing", "ok", "failed")]
+    [DataRow("linked", "ok", "failed")]
+    [DataRow("denied", "ok", "incomplete")]
+    public async Task ProjectlessDirectoryEvidence(string variation, string local, string verification)
+    {
+        var ws = new Workspace(ignoreCase: true);
+        foreach (var name in new[] { "Orders", "Billing" })
+        {
+            ws.Catalog.Components[name] = new($"{name}.csproj", [], []);
+            ws.Add($"{name}/{name}.csproj", "<Project />");
+        }
+        ws.Catalog.JointContracts[variation == "spelling" ? "team" : "Team"] = new(["Orders", "Billing"], []);
+        if (variation != "missing") ws.Add("Team/contract.md", "");
+        if (variation == "suite-link") ws.Links.Add("Orders/tests");
+        if (variation == "suite-denied") ws.Denied.Add("Orders/tests");
+        if (variation == "linked") ws.Links.Add("Team");
+        if (variation == "denied") ws.Denied.Add("Team");
+
+        var query = await ws.Run("Orders/Orders.csproj");
+        Assert.AreEqual(local, query.Status);
+        Assert.AreEqual("Orders", query.Context?.Owner?.Id);
+        Assert.IsNull(query.Context!.Tests);
+        var result = await ws.Run(null);
+        Assert.AreEqual(verification, result.Status);
+        if (verification != "ok")
+        {
+            var diagnostic = result.Diagnostics.Single();
+            Assert.AreEqual(variation.StartsWith("suite-", StringComparison.Ordinal) ? "Orders/tests" : "Team",
+                diagnostic.Path);
+            Assert.AreEqual(variation switch
+            {
+                "missing" => "missing-path",
+                "suite-denied" or "denied" => "read-failed",
+                _ => "prohibited-path",
+            }, diagnostic.Code);
+        }
+    }
+
+    [TestMethod]
     [DataRow("Team", "team", true)]
     [DataRow("Team/Orders.csproj", "Team/orders.csproj", false)]
     public void RegistrationRequiresDiskSpelling(string diskName, string declared, bool directory)

@@ -29,16 +29,16 @@ def test_frozen_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for repo in (producer, consumer, replay):
         subprocess.run(["git", "init", "-q", repo], check=True)
 
-    package = producer / "review-adr/src/review-adr"
+    package = producer / "scopes/review-adr/src/review-adr"
     shutil.copytree(Path(__file__).resolve().parents[1] / "src/review-adr", package)
     template = package / "templates/decision.md"
     template.parent.mkdir(exist_ok=True)
     template.write_text("# Example decision\n", encoding="utf-8")
-    test_file = producer / "review-adr/tests/test_install.py"
+    test_file = producer / "scopes/review-adr/tests/test_install.py"
     test_file.parent.mkdir()
     shutil.copyfile(__file__, test_file)
     # A consumer may also depend on a classic APM package rooted at src.
-    other = producer / "other/src"
+    other = producer / "scopes/other/src"
     other_skill = other / ".apm/skills/review-other"
     other_skill.mkdir(parents=True)
     (other / "apm.yml").write_text(
@@ -55,8 +55,8 @@ version: 0.1.0
 targets: [agent-skills]
 dependencies:
     apm:
-        - path: ../producer/review-adr/src/review-adr
-        - path: ../producer/other/src
+        - path: ../producer/scopes/review-adr/src/review-adr
+        - path: ../producer/scopes/other/src
 """,
         encoding="utf-8",
     )

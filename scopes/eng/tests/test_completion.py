@@ -234,6 +234,13 @@ def test_installed_status(tmp_path: Path, git_worktree: Path, eng_assembly: Path
         answer["completion"]["dirty"]
         and answer["completion"]["job"]["state"] == "stale"
     )
+    pending = query(caller, tool, "HEAD", installed=True)["completion"]
+    assert pending["changedPaths"] == 1 and pending["dirty"]
+    # The repository decision also points to its own review harness.
+    assert {(r["owner"], r["id"]): set(r["reasons"]) for r in pending["affected"]} == {
+        (".", "PRICE-001"): {"harness"},
+        ("scopes/Price", "PRICE-001"): {"scope", "reference"},
+    }
     git(root, "restore", "--staged", ".")
     if os.name == "posix":
         (slot / "delivery.json").unlink()
@@ -283,6 +290,36 @@ def test_aliased_publication(tmp_path: Path, git_worktree: Path, eng_assembly: P
         assert result["status"] == "incomplete", name
         alias.unlink()
     assert query(root, eng_assembly, request["base"], slot)["status"] == "ok"
+
+
+def test_index_only_changes(git_worktree: Path, eng_assembly: Path):
+    root = git_worktree
+    base = impact_workspace(root)
+    pending = "scopes/Spare/price.py"
+    new = "scopes/Spare/staged only\nnew.txt"
+    prior = (root / pending).read_bytes()
+    (root / pending).write_bytes(prior + b"\n")
+    (root / new).touch()
+    git(root, "add", pending, new)
+    (root / pending).write_bytes(prior)
+    (root / new).unlink()
+    assert not git(root, "diff", base, "--name-only")
+    result = query(root, eng_assembly, base)["completion"]
+    assert result["state"] == "attention" and result["dirty"]
+    assert result["changedPaths"] == 2
+    assert any(
+        row["owner"] == "scopes/Spare"
+        and row["id"] == "PRICE-001"
+        and row["references"] == [pending]
+        for row in result["affected"]
+    )
+    plan = call(root, eng_assembly, "plan", "--base", base)
+    assert plan["impact"]["changes"] == []
+    assert plan["impact"]["pending"] == [pending, new]
+    assert plan["impact"]["current"]["requirements"] == result["affected"]
+    assert "pending-without-site" in result["unknowns"]
+    git(root, "restore", "--staged", ".")
+    assert query(root, eng_assembly, base)["completion"]["state"] == "idle"
 
 
 def test_distinct_changed_paths(git_worktree: Path, eng_assembly: Path):

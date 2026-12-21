@@ -52,7 +52,8 @@ internal static class AgentStatus
             : await evidence.CorrelateAsync(git, basis, work, result);
         var review = evidence?.InspectReview(job) ?? new ReviewReference("unbound");
         var diagnostics = new List<Diagnostic>();
-        var idle = work.Head == basis && !work.Dirty && impact.Changes.Length == 0 && evidence == null;
+        var idle = work.Head == basis && !work.Dirty && impact.Changes.Length == 0
+            && impact.Pending == null && evidence == null;
         if (!idle)
         {
             if (job.State != "matched")
@@ -81,7 +82,7 @@ internal static class AgentStatus
             return Unavailable();
         }
         var state = idle ? "idle" : diagnostics.Count == 0 ? "recorded" : "attention";
-        var paths = impact.Changes.Select(c => c.Path).Distinct(StringComparer.Ordinal).Count();
+        var paths = impact.Changes.Select(c => c.Path).Union(impact.Pending ?? [], StringComparer.Ordinal).Count();
         return new([.. diagnostics], Completion: new(basis, work.Head, work.Dirty, paths,
             state, [.. plan.Steps.Keys], impact.Current.Requirements, impact.Unknowns, [.. manual], job, review));
     }

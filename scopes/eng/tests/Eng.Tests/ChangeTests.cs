@@ -17,6 +17,7 @@ public sealed class ChangeTests
     [DataRow("failed")]
     [DataRow("duplicate")]
     [DataRow("abbreviated")]
+    [DataRow("pending")]
     public async Task PartialDiffCannotBecomeAnEmptyPlan(string fault)
     {
         var id = new string('c', 40);
@@ -37,6 +38,7 @@ public sealed class ChangeTests
                     "mismatch" => "H y\0",
                     _ => "H x\0",
                 }),
+                "status" when fault == "pending" => Workspace.Output("MM x"),
                 "diff" => fault switch
                 {
                     "warning" => Workspace.Output("", stderr: "warning: incomplete"),

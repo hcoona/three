@@ -264,6 +264,56 @@ def test_trace_fault(tmp_path: Path, fault: str) -> None:
     )
 
 
+def test_nested_comments_cannot_supply_model_evidence(
+    eng_assembly: Path, git_worktree: Path
+) -> None:
+    root = git_worktree
+    workspace(root)
+    base = root / PEER
+    case = base / "docs/06-acceptance/items.md"
+    write(
+        case,
+        case.read_text().replace(
+            "Predicate: value equality; no shared state.",
+            "TLA+: [Quote](../../specs/Price.tla) → [Preserved](../../verification/Price.cfg)",
+        ),
+    )
+    spec = base / "specs/Price.tla"
+    config = base / "verification/Price.cfg"
+    prefix = '---- MODULE Price ----\nTag == "(*"\n\\* (* ignore this\nOther == TRUE\n'
+    operator = "Quote(x) == x\n"
+    suffix = "Preserved == Other\n====\n"
+    enabled = "INVARIANT Preserved\n"
+    write(spec, prefix + "(* active *)" + operator + suffix)
+    write(config, enabled)
+    run(root, ["dotnet", eng_assembly], *QUERY)
+    for file, text, reason in (
+        (
+            spec,
+            prefix + "(* archived (* note *)\n" + operator + "*)\n" + suffix,
+            "missing TLA+ operator Quote",
+        ),
+        (
+            config,
+            "INVARIANT Other\n(* archived (* note *)\n" + enabled + "*)\n",
+            "missing enabled property Preserved",
+        ),
+        (
+            spec,
+            prefix + operator.replace("Quote", "Qu(* not one token *)ote") + suffix,
+            "missing TLA+ operator Quote",
+        ),
+    ):
+        live = file.read_text()
+        write(file, text)
+        result = run(root, ["dotnet", eng_assembly], *QUERY, status="failed")
+        assert any(
+            d["code"] == "invalid-trace" and reason in d["message"]
+            for d in result["diagnostics"]
+        )
+        write(file, live)
+
+
 def test_trace_from_a_nested_suite(eng_assembly: Path, git_worktree: Path) -> None:
     root = git_worktree
     workspace(root)

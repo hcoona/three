@@ -131,6 +131,76 @@ def test_plan_matches_workspace(eng_assembly: Path) -> None:
     }
 
 
+@pytest.mark.parametrize("edit", ["import", "delete"])
+def test_indirect_catalog_input(
+    git_worktree: Path, eng_assembly: Path, edit: str
+) -> None:
+    root = git_worktree
+    prepare(root)
+    setting = "repo/verification/settings/Audience.pkl"
+    write(root / setting, 'audience = "private"\n')
+    if edit == "import":
+        catalog = root / "repo/repoCatalog.pkl"
+        write(
+            catalog,
+            catalog.read_text().replace(
+                'primaryProject = "Spare.csproj"',
+                'primaryProject = "Spare.csproj"; contracts { ["lib"] = import("verification/settings/Audience.pkl").audience }',
+            ),
+        )
+        guide = root / "scopes/Spare/docs/README.md"
+        write(guide, guide.read_text().replace("- component:", "- lib:"))
+    base = commit(root)
+    before = json.dumps(call(root, eng_assembly, "impact", "--snapshot")).encode()
+    if edit == "import":
+        write(root / setting, 'audience = "public"\n')
+    else:
+        (root / setting).unlink()
+    head = commit(root)
+    tree = git(root, "rev-parse", "HEAD^{tree}")
+    merge = git(root, "commit-tree", tree, "-p", base, "-p", head, "-m", "candidate")
+    git(root, "switch", "-q", "--detach", merge)
+    paths = {}
+    ci.review_scope(root, base, merge, inventory=paths)
+    assert paths == {setting: "M" if edit == "import" else "D"}
+    precise = call(root, eng_assembly, "impact", "--base", base, prior=before)
+    changes = precise["impact"]["comparison"]["registrations"]
+    if edit == "import":
+        (delta,) = changes
+        assert delta["before"]["contracts"] == {"lib": "private"}
+        assert delta["after"]["contracts"] == {"lib": "public"}
+    else:
+        assert not changes
+
+    request = dict(base=base, head=head, candidate=merge, attempt="catalog")
+    reply = call(
+        root,
+        eng_assembly,
+        "plan",
+        "--base",
+        base,
+        "--head",
+        head,
+        "--candidate",
+        merge,
+        "--attempt",
+        request["attempt"],
+    )
+    expected = ci.discovery_inputs(root)
+    trace = call(root, eng_assembly, "verify", "trace")["trace"]
+    selection.admit(json.dumps(reply).encode(), request, trace, paths, expected)
+    current = reply["impact"]["current"]
+    assert current["scopes"] == trace["observations"]["scopes"]
+    assert {
+        edge["root"] for edge in current["reasons"] if edge["reason"] == "catalog"
+    } == {s["owner"]["root"] for s in current["scopes"]}
+    current["reasons"] = [
+        edge for edge in current["reasons"] if edge["reason"] != "catalog"
+    ]
+    with pytest.raises(ValueError, match="scope explanations"):
+        selection.admit(json.dumps(reply).encode(), request, trace, paths, expected)
+
+
 def test_plan_handoff(
     git_worktree: Path,
     eng_assembly: Path,

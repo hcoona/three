@@ -2,6 +2,7 @@
 
 import json
 import os
+import py_compile
 import shutil
 import subprocess
 import sys
@@ -234,6 +235,77 @@ def test_checkout_bootstrap(
     (a.parent.parent / "receipt.json").write_bytes(b"{")
     invoke(caller, *query, stop=b"receipt.json")
     assert not subprocess.check_output(["git", "status", "--porcelain"], cwd=root)
+
+
+def test_launcher_ignores_timestamp_bytecode(
+    git_worktree: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = git_worktree
+    caller = checkout(root)
+    env = instrument(tmp_path)
+    env.pop("VIRTUAL_ENV", None)
+    env.pop("PYTHONPYCACHEPREFIX", None)
+    monkeypatch.setattr(sys, "pycache_prefix", None)
+    recipe = root / "repo/scripts/bootstrap.py"
+    warm = subprocess.check_output([*TASK, "--help"], cwd=caller, env=env)
+    cache = tmp_path / "cache/eng"
+    (receipt,) = cache.rglob("receipt.json")
+    # Even if the task does not write bytecode, other consumers can.
+    compiled = py_compile.compile(
+        str(recipe),
+        doraise=True,
+        invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+    )
+    assert compiled and Path(compiled).is_file()
+    source = recipe.read_bytes()
+    stamp = recipe.stat()
+    assert source.count(b"-target:Build") == 1
+    recipe.write_bytes(source.replace(b"-target:Build", b"-target:BadXX"))
+    os.utime(recipe, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert (
+        stamp.st_size == recipe.stat().st_size
+        and stamp.st_mtime_ns == recipe.stat().st_mtime_ns
+    )
+    for command, cwd in (
+        (TASK, caller),
+        ([sys.executable, "-m", "repo.scripts", "--"], root),
+    ):
+        (tmp_path / "calls").unlink()
+        result = subprocess.run(
+            [*command, "--help"], cwd=cwd, env=env, capture_output=True
+        )
+        assert result.returncode and not result.stdout and b"BadXX" in result.stderr, (
+            result
+        )
+        commands = [
+            json.loads(line) for line in (tmp_path / "calls").read_text().splitlines()
+        ]
+        assert sum("-target:BadXX" in cmd for cmd in commands) == 1
+        assert not any(Path(cmd[1]).name == "eng.dll" for cmd in commands)
+        assert list(cache.rglob("receipt.json")) == [receipt]
+    recipe.write_bytes(source)
+    # A task that only isolates imports inside __main__ may have already
+    # run cached entry code by the time the isolation takes effect.
+    entry = recipe.with_name("__main__.py")
+    py_compile.compile(
+        str(entry),
+        doraise=True,
+        invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+    )
+    stamp = entry.stat()
+    code = entry.read_bytes()
+    assert code.count(b"parents[2]") == 1
+    entry.write_bytes(code.replace(b"parents[2]", b"parents[1]"))
+    os.utime(entry, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    wrong = subprocess.run([*TASK, "--help"], cwd=caller, env=env, capture_output=True)
+    assert (
+        wrong.returncode
+        and not wrong.stdout
+        and b"Caller does not select" in wrong.stderr
+    ), wrong
+    entry.write_bytes(code)
+    assert subprocess.check_output([*TASK, "--help"], cwd=caller, env=env) == warm
+    assert list(cache.rglob("receipt.json")) == [receipt]
 
 
 def test_runner_delimiter_only(git_worktree: Path) -> None:

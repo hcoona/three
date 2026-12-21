@@ -75,10 +75,12 @@ the transitional Python surface. Replace one capability at a time with
 
 ## Consequences
 
-Existing script entry points remain usable during the transition. The
-current CI driver still owns the actual run verdict. Its replacement must
-not depend on an `eng` that only the replacement can build. Keep the name
-`eng` for compatibility with installations and callers.
+Existing script entry points remain usable during the transition. At
+adoption the CI driver owned the run verdict. The [current assessment
+boundary](../../05-design/assessment.md) assigns it to `eng assess`.
+The replacement must not depend on an `eng` that only the replacement
+can build. Keep the name `eng` for compatibility with installations and
+callers.
 
 ## Confirmation
 

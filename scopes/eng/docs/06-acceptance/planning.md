@@ -15,7 +15,10 @@ TLA+: [Plan](../../specs/ChangeImpact.tla) → [ExactPlan](../../verification/Im
   or dirty pinned checkout cannot publish partial answers.
 - Exercise [registration changes](../../../../repo/docs/06-acceptance/groups.md#comparing-revisions)
   with and without an explicit prior. An audience or helper edit is
-  visible without a component removal. A changed ID is not a move.
+  visible without a component removal. Change only an imported Pkl
+  audience setting outside the catalog directory. Without a prior,
+  inspect all scopes, including for a removed module; the candidate
+  receiver must reject a lost catalog reason. A changed ID is not a move.
   Creating an empty test directory changes availability, not registration.
   Include supplementary characters in the file inventory. A declared
   project hidden from Git cannot supply a clean planning snapshot.

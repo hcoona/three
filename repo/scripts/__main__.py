@@ -5,19 +5,19 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import (
-    acceptance,
-    adr_index,
-    bootstrap,
-    ci,
-    commit_title,
-    policy,
-    protect_inputs,
-    trace_input,
-)
-
 
 def main() -> int:
+    from . import (
+        acceptance,
+        adr_index,
+        bootstrap,
+        ci,
+        commit_title,
+        policy,
+        protect_inputs,
+        trace_input,
+    )
+
     parser = argparse.ArgumentParser(description="Check repository conventions.")
     checks = parser.add_subparsers(dest="command", required=True)
     checks.add_parser("adr-index", help="Check ADR indexes and accepted constraints.")
@@ -118,4 +118,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # The task isolates the entry module too. Keep direct delimiter calls
+    # from importing a stale recipe before it reads the source for its key.
+    if sys.argv[1:2] == ["--"]:
+        sys.dont_write_bytecode = True
+        sys.pycache_prefix = __file__
     sys.exit(main())

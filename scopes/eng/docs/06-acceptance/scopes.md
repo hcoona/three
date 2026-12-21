@@ -12,7 +12,11 @@ of repository, group and member suites. A directory in an unregistered
 container and a sibling's suite are always present. Neither may authorize
 an acceptance check. Require the same direct suite as a corresponding
 local lookup. An empty catalog with no suites still has a repository row.
-A blocked suite cannot supply an apparently complete view.
+A blocked suite cannot supply an apparently complete view. Register a
+valid primary project under a competing root `repo` or `Repo`. Catalog
+verification alone must reject the conflict, not publish `repo/tests`
+twice. A lookup cannot supply the disputed owner. Check an unrelated
+owner separately.
 
 In [PublishPartial](../../verification/PublishPartial.cfg) a failed check
 leaks scope data. [TrustDirectory](../../verification/TrustDirectory.cfg)

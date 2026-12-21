@@ -24,6 +24,15 @@ internal sealed class Ownership
         // for a healthier ancestor after choosing the deepest root.
         foreach (var child in catalog.Scopes)
         {
+            // A claim at the asset root would give two owners the same
+            // direct suite, even without a registration inside tests/.
+            if (child.Root.Value.Equals(catalog.Repository.AssetRoot.Value, StringComparison.OrdinalIgnoreCase))
+            {
+                suiteConflicts[catalog.Repository].Add(child);
+                conflicts[child].Add(new("root-conflict", $"{child} claims the repository asset root.",
+                    child.Root.Value, [catalog.Repository.Root.Value]));
+            }
+
             var suites = child.Root.Ancestors().Where(p => p.Name.Equals("tests", StringComparison.OrdinalIgnoreCase));
             foreach (var suite in suites)
             {

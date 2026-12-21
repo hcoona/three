@@ -95,9 +95,12 @@ commands and ensure no lookup borrows the target's instructions.
 
 ### Directory evidence
 
-Start with a valid Orders component, no test project and an empty
-registered group at `Team/`. Keep an ordinary tracked file in the group
-to preserve the directory. Reset between variations. Compare the
+In a catalog-only fixture, register standalone components `Orders` and
+`Billing` with matching IDs and no test projects. Register `Team/` as a
+joint contract with those two participants and no projects. Keep a
+tracked `Team/contract.md` to preserve the directory. Reset between
+variations. Compare the [directory cases](../../tests/Eng.Tests/BoundaryTests.cs)
+with the
 [local and verification results](../04-contracts/command-results.md).
 
 | Variation | Context for Orders source | Catalog verification |
@@ -105,7 +108,7 @@ to preserve the directory. Reset between variations. Compare the
 | No `Orders/tests/` | `ok`, owner without a suite | `ok` |
 | Replace its test directory with a link | `incomplete`, keep the owner and report the blocked test root | `failed`, identify the prohibited path |
 | Prevent inspection of the test directory | `incomplete`, keep the owner and report the gap | `incomplete` |
-| On a case-insensitive filesystem, register `team` for an empty `Team/` | Unchanged | Reject the registration and identify the on-disk spelling. |
+| On a case-insensitive filesystem, register the joint contract as `team` for `Team/` | Unchanged | Reject the registration and identify the on-disk spelling. |
 | Remove `Team/` or replace it with a link | Unchanged | `failed`, identify the registered root |
 | Prevent observation of `Team/` | Unchanged | `incomplete`, no inference of absence |
 

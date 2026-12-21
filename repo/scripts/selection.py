@@ -109,7 +109,7 @@ def check_links(
 
 
 def check_projection(
-    current: dict, trace: dict, changed: set[str], files: set[str]
+    current: dict, trace: dict, changed: set[str], paths: dict[str, str]
 ) -> None:
     """A projection must cite supplied observations. Do not discover additional edges."""
     observations = trace["observations"]
@@ -148,8 +148,8 @@ def check_projection(
         (root, "changed-file", None) for root in changed
     }
     if any(
-        p == "repo/repoCatalog.pkl" or p.startswith("repo/verification/catalog/")
-        for p in files
+        p.lower().endswith(".pkl") or p.startswith("repo/verification/catalog/")
+        for p in paths
     ):
         required.update(
             (s["owner"]["root"], "catalog", None) for s in observations["scopes"]
@@ -178,7 +178,9 @@ def check_projection(
         or roots != {r for r, _, _ in seen}
     ):
         raise ValueError("Inconsistent scope explanations.")
-    check_links(current, trace, roots, guided, files)
+    check_links(
+        current, trace, roots, guided, {p for p, k in paths.items() if k != "D"}
+    )
 
 
 def admit(
@@ -293,9 +295,7 @@ def admit(
     if not same_paths(unknowns, limits):
         raise ValueError("Inconsistent impact limits.")
     check_files(changed, scopes)
-    check_projection(
-        current, trace, set(changed.values()), {p for p, k in paths.items() if k != "D"}
-    )
+    check_projection(current, trace, set(changed.values()), paths)
     return {"impact": impact, "plan": plan}
 
 

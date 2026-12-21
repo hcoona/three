@@ -328,6 +328,47 @@ def test_scope_view(assembly: Path, git_worktree: Path, tmp_path: Path) -> None:
     assert not remaining
 
 
+@pytest.mark.parametrize("name", ["repo", "Repo"])
+def test_asset_root_cannot_claim_repository_suite(
+    checkout: Path, assembly: Path, name: str
+) -> None:
+    (checkout / "repo/tests").mkdir()
+    (checkout / "repo/tests/README.md").touch()
+    query = ("context", "repo/tests")
+    suite = run_eng(assembly, checkout, *query)["context"]
+    assert suite["owner"]["kind"] == "repository" and suite["tests"] == "repo/tests"
+
+    (checkout / name).mkdir(exist_ok=True)
+    (checkout / name / "App.csproj").write_text("<Project />")
+    (checkout / "repo/repoCatalog.pkl").write_text(
+        CATALOG.replace(
+            "components {",
+            f'components {{ ["{name}"] {{ primaryProject = "App.csproj" }}',
+        )
+    )
+    for args in (
+        (*VERIFY, "--include-scopes"),
+        VERIFY,
+        ("context", name + "/App.csproj"),
+    ):
+        result = run_eng(assembly, checkout, *args, status="failed")
+        assert "scopes" not in result and "context" not in result
+        if (
+            args[0] == "context"
+            and name == "Repo"
+            and (checkout / "repo/App.csproj").exists()
+        ):
+            assert result["diagnostics"][0]["code"] == "prohibited-path"
+            continue
+        assert any(
+            d["code"] == "root-conflict" and d["path"] == name
+            for d in result["diagnostics"]
+        )
+    if name == "repo":
+        assert "context" not in run_eng(assembly, checkout, *query, status="failed")
+    assert invoke(assembly, checkout, *SOURCE)["context"]["owner"]["id"] == "Orders"
+
+
 def test_repository_catalog(assembly: Path) -> None:
     assert run_eng(assembly, ROOT, *VERIFY) == {"status": "ok", "diagnostics": []}
     for test in Path(__file__).parent.glob("test_*.py"):

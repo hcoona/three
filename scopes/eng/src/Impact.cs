@@ -14,7 +14,7 @@ internal sealed record ReviewItem(string Owner, string Id, string[] Reasons, str
 internal sealed record ReviewView(ScopeInfo[] Scopes, Relation[] Reasons, Guide[] Guides,
     Constraint[] Decisions, ReviewItem[] Requirements);
 internal sealed record ImpactInfo(PlanSubject Subject, Change[] Changes, string[] Unknowns, ReviewView Current,
-    ReviewView? Prior, Comparison? Comparison);
+    ReviewView? Prior, Comparison? Comparison, string[]? Pending);
 
 internal static class Impact
 {
@@ -55,18 +55,28 @@ internal static class Impact
             c.Status == "D" ? null : current.Files[c.Path])).ToArray();
         var unknowns = new List<string> { "native-dependencies" };
         if (prior == null) unknowns.Add("prior-inventory");
-        if (changes.Any(c => c.Before is { Owner: null } || c.After is { Owner: null }))
+        if (diff.Pending.Any(p => !current.Files.ContainsKey(p))) unknowns.Add("pending-without-site");
+        if (changes.Any(c => c.Before is { Owner: null } || c.After is { Owner: null })
+            || diff.Pending.Any(p => current.Files.GetValueOrDefault(p) is { Owner: null }))
         {
             unknowns.Add("non-owner-input");
         }
         var after = changes.Where(c => c.After != null).Select(c => c.Path).ToHashSet();
         var before = changes.Where(c => c.Before != null).Select(c => c.Path).ToHashSet();
-        var currentView = Review(current, after, comparison?.Registrations.Select(c => c.After));
+        after.UnionWith(diff.Pending.Where(current.Files.ContainsKey));
+        // A checkout-local import can change a commitment without touching
+        // the catalog entry point. A removed module has no current site.
+        var catalog = prior == null && changes.Select(c => c.Path).Concat(diff.Pending).Any(p =>
+            p.EndsWith(".pkl", StringComparison.OrdinalIgnoreCase) ||
+            p.StartsWith("repo/verification/catalog/", StringComparison.Ordinal));
+        var currentView = Review(current, after, comparison?.Registrations.Select(c => c.After), catalog);
         var priorView = prior == null ? null : Review(prior, before, comparison!.Registrations.Select(c => c.Before));
-        return new(diff.Subject, changes, unknowns.ToArray(), currentView, priorView, comparison);
+        return new(diff.Subject, changes, unknowns.ToArray(), currentView, priorView, comparison,
+            diff.Pending.Length == 0 ? null : diff.Pending);
     }
 
-    private static ReviewView Review(Revision revision, HashSet<string> paths, IEnumerable<ScopeInfo?>? deltas)
+    private static ReviewView Review(Revision revision, HashSet<string> paths, IEnumerable<ScopeInfo?>? deltas,
+        bool catalog = false)
     {
         var scopes = revision.Scopes.ToDictionary(s => s.Owner.Root);
         var ids = revision.Scopes.Where(s => s.Owner.Id != null).ToDictionary(s => s.Owner.Id!, s => s.Owner.Root);
@@ -103,7 +113,7 @@ internal static class Impact
         {
             foreach (var changed in deltas.OfType<ScopeInfo>()) Add(new(changed.Owner.Root, "registration"));
         }
-        else if (paths.Any(p => p == "repo/repoCatalog.pkl" || p.StartsWith("repo/verification/catalog/", StringComparison.Ordinal)))
+        else if (catalog)
         {
             foreach (var root in scopes.Keys) Add(new(root, "catalog"));
         }

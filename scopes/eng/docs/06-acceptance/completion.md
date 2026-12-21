@@ -8,7 +8,11 @@ TLA+: [Describe](../../specs/CompletionEvidence.tla) → [ExactStatus](../../ver
 Compare [CLI observations](../../tests/test_completion.py) with the
 finite [model](../../verification/README.md#completion-feedback).
 Distinguish an idle checkout, edits after verification and a new
-commit with the same tree. Keep manual IDs and a review gap visible
+commit with the same tree. Stage an edit and restore the working bytes
+without unstaging. Against HEAD, retain the path, current owner and
+linked requirement even with no net diff. Count a staged addition
+removed on disk without claiming to have verified its contents.
+Keep manual IDs and a review gap visible
 beside a passing job. Report a failure and a gap together. Try a late
 delivery after reselecting the attempt, a different merge or review,
 an altered receipt and a missing, damaged, symbolic or hard-linked file.

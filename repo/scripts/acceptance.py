@@ -250,12 +250,42 @@ def bases(root: Path, files: set[Path], file: Path) -> list[str]:
     return sources
 
 
+# Outside blocks, consume a whole string or line comment before looking
+# for another opener. Inside blocks, only the nesting delimiters matter.
+TLA_TOKEN = re.compile(r'"(?:\\.|[^"\\\n])*"|\\\*.*|\(\*')
+TLA_BLOCK = re.compile(r"\(\*|\*\)")
+
+
+def tla_code(path: Path) -> str:
+    """Keep code lines and token boundaries for structural name checks."""
+    depth = 0
+    lines = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        parts = []
+        start = 0
+        while token := (TLA_BLOCK if depth else TLA_TOKEN).search(line, start):
+            if not depth and start < token.start():
+                parts.append(line[start : token.start()])
+            if token[0] == "(*":
+                depth += 1
+            elif token[0] == "*)":
+                depth -= 1
+            elif token[0].startswith('"'):
+                parts.append('""')
+            start = token.end()
+        if not depth:
+            parts.append(line[start:])
+        lines.append(" ".join(parts))
+    if depth:
+        raise ValueError(f"unterminated block comment in {path.name}")
+    return "\n".join(lines)
+
+
 def enabled(config: Path, prop: str) -> bool:
     # Only count enabled invariants/properties, never a comment or a constant.
-    text = re.sub(r"\(\*.*?\*\)", "", config.read_text(encoding="utf-8"), flags=re.S)
     active = False
-    for row in text.splitlines():
-        words = row.partition("\\*")[0].split()
+    for row in tla_code(config).splitlines():
+        words = row.split()
         if not words:
             continue
         if words[0] in {"INVARIANT", "INVARIANTS", "PROPERTY", "PROPERTIES"}:
@@ -354,9 +384,7 @@ def mapping(
     spec, cfg = local(root, record.parent, module), local(root, record.parent, config)
     if spec.parent != owner / "specs" or not present(root, files, spec):
         raise ValueError(f"missing owner model {spec}")
-    source = re.sub(
-        r"\(\*.*?\*\)", "", (root / spec).read_text(encoding="utf-8"), flags=re.S
-    )
+    source = tla_code(root / spec)
     if not re.search(rf"(?m)^{operator}\s*(?:\([^=\n]*\))?\s*==", source):
         raise ValueError(f"missing TLA+ operator {operator} in {spec}")
     if (

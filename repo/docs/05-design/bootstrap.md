@@ -50,6 +50,15 @@ old key to those builds. Build them once per invocation without caching
 until their inputs have been reviewed. In particular, do not derive
 a list of dependencies from a Git path prefix or `MSBuildAllProjects`.
 
+Load the launcher's source before observing a reusable identity.
+The [task](../../../mise.toml) disables bytecode writes and directs the
+cache prefix at a regular file in the task directory, so no cached
+module can be read there. Disabling writes alone still permits reads.
+For direct delimiter calls the [entry module](../../scripts/__main__.py)
+also isolates imports before loading the recipe. Include the entry
+and recipe bytes in the key. This excludes records from the previous
+import policy without modifying a user's cache.
+
 In [bootstrap.py](../../scripts/bootstrap.py):
 
 1. `input_key` limits reuse to `RECIPE`: SHA-256 of the project and

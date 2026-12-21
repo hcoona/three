@@ -593,6 +593,9 @@ def build_eng(root: Path, work: Path, verdict: Verdict | None = None) -> Path:
             root, work, worker_environment(), on_success=completed
         )
     except subprocess.CalledProcessError as error:
+        if verdict is None:
+            # Standalone builders receive the original native failure.
+            raise
         completed(error.returncode)
         raise ValueError(f"eng build exited {error.returncode}.") from error
     return entry

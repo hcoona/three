@@ -38,12 +38,18 @@ incomplete observations; `invalid-plan-request` means a rejected subject.
 (`A`, `D`, `M`, `T`, or `?` for a working addition). Moves have both paths;
 a tracked deletion with an untracked replacement can have both entries.
 Each observed side gives its role, owner root if owned, and guidance.
-A non-owner role is never a claim by the repository.
+A non-owner role is never a claim by the repository. For a local request,
+`impact.pending` lists additional dirty paths absent from the net diff,
+if any. They count toward current impact at their working locations,
+not as verified staged contents. `pending-without-site` flags paths
+without a current file, such as a staged addition removed on disk.
 
 `current` and, when supplied, `prior` explain their **own** sides:
 
 1. Start with changed owners and changed registrations. Without a prior
    inventory, flag a catalog edit for inspection across the current scopes.
+   Include every changed `.pkl` module and the catalog directory, even
+   deletions: the catalog can import other checkout-local modules.
 2. Follow direct membership and explicit joint participation in both
    directions to a fixed point. Report the reasons and the scope supplying
    each relation. These are potential consumers, not dependencies,

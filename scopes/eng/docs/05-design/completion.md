@@ -9,7 +9,8 @@ conclusion of a second coverage algorithm.
 1. Pin the base and current checkout using the same Git observations as
    [planning](planning.md). A changed commit, dirty index or working
    edit cannot disappear just because the net file diff is empty. Use
-   one full plan and trace; project the work and manual routes without
+   the union of net changes and pending paths from one full plan and
+   trace. Project the work and manual routes without
    promoting potential impact into a test selection.
 2. Read the independent selection, publication record and delivery.
    File reads and decoding are unobservable preparation. Match the

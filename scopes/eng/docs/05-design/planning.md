@@ -13,6 +13,10 @@ and [tool selection](../04-contracts/execution.md) remain preconditions.
    with the names on both sides. Refuse malformed, incomplete or unsupported
    observations; never publish a guessed empty change. This relies on
    faithful Git operations and stable files, not on the modification time.
+   For a local query also take the distinct porcelain status paths not
+   covered by the net diff. Join these to current sites only, not to a
+   hypothetical checkout of the index. Neither the snapshot nor a clean
+   candidate can carry pending paths.
 3. A clean base producer sends its verified view and observed file roles
    with the revision. A digest detects damage, not a dishonest producer.
    Reconcile against the requested base's Git names. Absent prior data
