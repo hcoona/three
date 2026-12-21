@@ -1,0 +1,123 @@
+{
+  "CausalLogTests.FenceAllRewindsProvisionalDeliveryAcrossSignedChannelTokens": [
+    "1f2d7198-fdeb-8c1f-802f-e94b335eacc5"
+  ],
+  "CausalLogTests.UnreadFoldsAcrossImmediateCursorAndPreservesUnkeyedRows": [
+    "11759755-9533-8d11-aa79-5bbdaf8fe5d7"
+  ],
+  "CollaborationScenarioTests.CompetingClaimsAndDirectedNotificationsSurviveAbortWithoutAcknowledgment": [
+    "1fa8fdff-5d15-8861-8508-02a5f89fbc8a"
+  ],
+  "CollaborationScenarioTests.ContextReplacementPreservesSearchableHistoryAndFullDetail": [
+    "1c657894-3c63-8617-aa4e-14e6e1c67a01"
+  ],
+  "CopilotJournalTests.QualifiesTheOriginalDispatchAcrossJournalPages": [
+    "137895b9-1b45-845d-a914-3555474067ec"
+  ],
+  "CopilotJournalTests.ForeignDispatchOrReplyCannotSettleOriginalWork": [
+    "1637b306-5b0f-8d81-863d-525442bb239c",
+    "176013b2-1721-8283-b2cc-ae1aaa01de65"
+  ],
+  "CopilotJournalTests.RequiresADurableContiguousIdle": [
+    "1051b652-1d04-8f8a-b0c8-0db7c034077b",
+    "1938e345-6b85-84c0-8382-57cbd0abddbe"
+  ],
+  "CopilotJournalTests.ADispatchWithoutAResponseNeedsAnExplicitAbort": [
+    "1e565461-5e7f-8a70-8dfe-082de21d1cae",
+    "126a8484-82c1-81ed-ae50-627de04beab9"
+  ],
+  "CopilotJournalTests.AStillOpenToolPreventsSettlement": [
+    "191fdfb9-281e-8892-942e-3c3a71e5a149"
+  ],
+  "CopilotJournalTests.WorkAfterAQualifiedIdleInvalidatesTheEvidence": [
+    "1132c18c-f4ea-8eac-a8d0-94df39135967"
+  ],
+  "CopilotJournalTests.ARepeatedPageCursorCannotQualifyAnEarlierIdle": [
+    "1438619d-38b7-8d66-9ac5-7f415280f81b"
+  ],
+  "EpochScenarioTests.AllowanceCrossingCommitsOnlyCompletingPeerCursorsAndFencesBoth": [
+    "1dcded9a-2bd5-8e5a-9610-333abfa05544"
+  ],
+  "EpochScenarioTests.RegressingCursorRollsBackCompletedTurnAndCharge": [
+    "1ea9d4fa-31ce-8551-86b1-949abb0cc72e",
+    "19f440eb-f103-859b-9823-b1e691f82c91"
+  ],
+  "EpochScenarioTests.InterruptedTurnCanOnlyBeAccountedFromQualifiedOriginalSession": [
+    "13dd26d1-eddb-8190-abaf-91cb67daf748",
+    "1ecd28ad-696f-8850-af63-ac34ad4e9dc8"
+  ],
+  "EpochScenarioTests.RampAdmitsPeersAtIntervalsAndIdlePeerWakesWithoutAnEvent": [
+    "1b040b3e-92af-8827-ae0c-b2a21ba35b6d"
+  ],
+  "EpochScenarioTests.PreflightOpensSeparateUnboundSessionsWithoutDispatchOrMeterWrites": [
+    "1d46b577-7aa0-869a-b9f4-bd39a455cf6e"
+  ],
+  "EpochScenarioTests.PausedContinuationRotatesChannelBootstrapsAndKeepsDeadline": [
+    "1b290e2e-c91e-8293-aad7-ff04b696cb3d"
+  ],
+  "FinalizationScenarioTests.FinalizeRerunsInterruptedChecksAndCleanupContinuesOwnedIntent": [
+    "1f533bfe-5205-890b-95b4-a3ffe33b5174"
+  ],
+  "FinalizationScenarioTests.PreflightRejectsMissingRegisteredWorktree": [
+    "1a542a1d-e57a-8b75-9b90-98b16a7c31e4"
+  ],
+  "FinalizationScenarioTests.PrePidAmbiguityBlocksControllerAndPreservesInterruptedState": [
+    "1bf92bd9-6699-8c03-b47d-96a8006419e1"
+  ],
+  "GitDivergenceTests.DivergentConflictsLeaveTargetAndCheckTreeUsable": [
+    "1b300e40-ebfa-870b-b654-319f24099f2a",
+    "14fc1f93-ef19-8f31-b3b8-c4d7b882a285"
+  ],
+  "GitDivergenceTests.CrissCrossHistoryCannotChooseAnArbitraryMergeBase": [
+    "1db1a700-e398-8142-bcd4-724665d65f29"
+  ],
+  "McpStdioTests.HelperRegistersListsToolsAndRejectsFencedMutationOverStdio": [
+    "1072405c-fa32-82cd-b187-118aeae9a2d6"
+  ],
+  "ProposalEvaluationTests.EvaluationRechecksHeadAndApprovalBeforeLanding": [
+    "149dd2f8-238d-84de-84de-d568f89495fc",
+    "1b9e6515-1e8b-879f-b9c9-0e6aca42e265",
+    "1697f2f4-b232-8b91-880e-9bf0d71c26fd",
+    "1f93cf66-e192-8192-8fd0-e9a552e8a9ff"
+  ],
+  "ProposalEvaluationTests.ProtectedPathRequiresPeerApprovalEvenWhenGlobalReviewIsDisabled": [
+    "17798f8f-290d-846e-8702-30bd913bd68a"
+  ],
+  "ProposalInterleavingTests.ProposalDetailKeepsImmutableLabelsOrRejectsWithoutDelivery": [
+    "1c7f00a5-fa0e-8ead-b460-985b9cac954a",
+    "109c02c6-5d2e-84ee-b2d8-72531e6bc8f8"
+  ],
+  "ProposalInterleavingTests.PreparedGuardReleasesAndFencedForwardDoesNotCommit": [
+    "148ce988-6735-88d3-be17-02e2545ea849",
+    "1391cb8b-5c01-8caa-b52c-5e1bcd828965"
+  ],
+  "ProposalRecoveryTests.ReconcileUsesObservedAncestryWithoutReplayingCas": [
+    "1a100705-8270-80e9-a41a-62cde6b88d9f",
+    "1b94c03c-2e5e-8450-8d73-4aa0d685a3e1",
+    "12b63623-517e-8d09-9122-1f64ccfb2e33",
+    "11b1c11a-6d4e-817c-8c5b-36fa9d85b106"
+  ],
+  "ProposalRecoveryTests.RevocationAfterPrecommitLeavesApprovalEventsAndImmediateCursorUntouched": [
+    "1a77d2be-ee43-8836-9644-d4b88778be14"
+  ],
+  "RunAdmissionTests.InvalidYamlLeavesNoRunState": [
+    "1b008725-3e2c-855a-8b9c-dc8113507efa",
+    "1d1239ef-2129-8e23-86ee-7037401bd4b7",
+    "1fbc7d31-b612-889a-9f5c-e2a437d28fdb",
+    "1f8c1e02-f6e7-8605-bcb8-bdedfe00e469",
+    "156940e5-3526-8b06-9fea-2c1e94f2d2c1",
+    "139471a5-566c-8cda-bd4a-7bebc4f41b83"
+  ],
+  "RunAdmissionTests.ExistingPartialStateIsNeverAdopted": [
+    "102fe30a-361d-8d6d-b0e9-d949a269c2f7"
+  ],
+  "RunAdmissionTests.MissingStateIsNeverCreatedByStatus": [
+    "18bc3b32-5796-83c3-832e-cfa5b63612c6"
+  ],
+  "RunAdmissionTests.InitializationSnapshotsInputsAndLeavesUserCheckoutUntouched": [
+    "1bbdff63-0fce-8ca4-a96d-798dc59eb283"
+  ],
+  "VerificationProcessTests.FinalizeRunsRealCheckAgainstLabeledHeadAndSettlesVerifyScope": [
+    "1136b896-f5b3-81d8-87e6-5672b70df91f"
+  ]
+}

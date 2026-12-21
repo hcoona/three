@@ -28,7 +28,17 @@ jobs:
           cache: false
           install_args: --locked python uv
       - name: Check all controlled scenarios
+        env:
+          LITEAGENSH_EVIDENCE: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: mise exec --locked python uv -- uv run --locked pytest -q -s scopes/lite-agensh/tests/supplemental.py::test_controlled
+      - name: Retain controlled Windows results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lite-agensh-native-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}/native
+          if-no-files-found: error
+          retention-days: 7
 
   # The full Linux PR job already runs the suite and retains its evidence.
   linux:
@@ -52,7 +62,16 @@ jobs:
       - name: Check all controlled scenarios
         env:
           DOTNET_ROOT: ${{ runner.temp }}/three-dotnet
+          LITEAGENSH_EVIDENCE: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
         run: mise exec -- uv run --locked pytest -q -s scopes/lite-agensh/tests/supplemental.py::test_controlled
+      - name: Retain controlled Linux results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lite-agensh-native-linux-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lite-agensh-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}/native
+          if-no-files-found: error
+          retention-days: 7
       - name: Check the component and record observations
         if: ${{ !cancelled() }}
         env:

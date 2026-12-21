@@ -25,6 +25,27 @@ The application, scenario project and replay host must all build.
 Compare discovery identities with the executed TRX rows; a skipped
 case or a missing report is not a successful comparison.
 
+### Controlled selection and delivery
+
+Use the [pinned scenario inventory](../../tests/controlled-cases.json) with
+the locked MSTest SDK. Linux includes every row. Windows omits only the
+two rows of `ProposalDetailKeepsImmutableLabelsOrRejectsWithoutDelivery`:
+the [diff barrier](../../tests/LiteAgensh.Tests/ProposalInterleavingTests.cs)
+requires a POSIX executable shim and is marked Linux-only. The two
+prepared-guard scenarios in the same class still apply on Windows.
+Use the same exact method exclusion for listing and execution, never
+a general skip allowance.
+
+The [controlled check](../../tests/controlled.py) fixes the applicable
+UID-to-method map before dispatch. Compare sets regardless of report
+order. A row substitution, a missing or duplicate ID, a skip, a
+nonzero exit or an incomplete TRX cannot qualify. Keep both a failure
+and an independent gap. Requalify the [identity mapping](https://github.com/microsoft/testfx/blob/v4.5.3/src/Platform/Microsoft.Testing.Extensions.CtrfReport/PACKAGE.md)
+when changing SDK, assembly, methods or data rows: a UID with the same
+row index cannot prove its arguments are unchanged. Compare the
+[actual filtered discoveries](../../tests/test_controlled.py) on Linux;
+this does not exercise Windows execution.
+
 For a focused Linux crash case:
 
 ```sh
@@ -41,6 +62,17 @@ runs the component suite on Linux. The same workflow requires the
 controlled .NET suite on Windows on all three events. Windows is a separate
 platform check. Do not infer its result from `eng assess` or a local run.
 Host protection and permission to merge are separate.
+
+Both supplemental jobs retain a separate native artifact for seven
+days, including available files on failure. Under `native/`, compare
+`discovery.json`, `controlled.trx` and `receipt.json` for the attempt,
+candidate, SDK, assembly, selection, exits and case outcomes. The TRX
+is a projection of the report checked by the native adapter: keep
+definition and execution IDs, outcomes, counters and assembly agreement,
+not host paths, process output or stacks. Record original byte digests
+separately. Inspect the failed stage even if later files are missing.
+For a local copy set `LITEAGENSH_EVIDENCE` as below before the controlled
+command. Never reuse its native directory.
 
 The Linux workflows set `LITEAGENSH_EVIDENCE` to a fresh external directory
 per candidate and run attempt. To retain local results, export the variable

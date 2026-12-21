@@ -5,12 +5,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-from repo.scripts import ci, native_locations, trx
-
+from . import controlled
 from .lite_workspace.evidence import MODELS, OWNER, root, verify_model, verify_traces
-from .test_inputs import ROOT, SCENARIOS, modules, sany
+from .test_inputs import ROOT, modules, sany
 
 PROOFS = (
     "CausalStreamProof",
@@ -30,53 +30,7 @@ PAL = "68787f0d828dea85434e6ff75eab0c19f3fa17dc"
 
 
 def test_controlled(tmp_path: Path) -> None:
-    """Require a native result for every selected row on this platform."""
-    output = tmp_path / "bin"
-    subprocess.run(
-        [
-            "dotnet",
-            "build",
-            SCENARIOS,
-            "-c",
-            "Release",
-            "-p:RestoreLockedMode=true",
-            "--artifacts-path",
-            tmp_path / "build",
-            "-o",
-            output,
-        ],
-        cwd=ROOT,
-        check=True,
-    )
-    app = output / "LiteAgensh.Tests.dll"
-    listing = subprocess.check_output(["dotnet", app, "--list-tests", "json"], cwd=ROOT)
-    found = native_locations.discover_mtp(listing)
-    ids = [case["uid"] for case in found.cases]
-    assert not found.ambiguous and len(ids) == len(set(ids)) >= 53
-    label = "LiteAgensh.Tests"
-    observed = ci.Verdict()
-    observed.select(label, ids)
-    result = subprocess.run(
-        [
-            "dotnet",
-            app,
-            "--report-trx",
-            "--report-trx-filename",
-            "controlled.trx",
-            "--results-directory",
-            tmp_path,
-        ],
-        cwd=ROOT,
-        check=False,
-    )
-    trx.project(
-        observed, label, app, "mtp", ids, (tmp_path / "controlled.trx").read_bytes()
-    )
-    assert result.returncode == 0 and not observed.failures and not observed.gaps, (
-        result.returncode,
-        observed.failures,
-        observed.gaps,
-    )
+    controlled.run(tmp_path, root(tmp_path) / "native", sys.platform)
 
 
 def test_evidence(tmp_path: Path) -> None:
