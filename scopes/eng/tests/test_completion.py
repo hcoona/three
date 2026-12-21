@@ -11,7 +11,8 @@ from repo.scripts import assessment
 from repo.tests.agent_case import prepare, publish, query, save
 from repo.tests.tlc import expect_invariant, expect_states, run_tlc
 from repo.tests.worktrees import ROOT, install_tool
-from scopes.eng.tests.test_impact import git
+from scopes.eng.tests.test_impact import OLD, call, git
+from scopes.eng.tests.test_impact import prepare as impact_workspace
 
 ENG = ROOT / "scopes/eng"
 
@@ -282,3 +283,17 @@ def test_aliased_publication(tmp_path: Path, git_worktree: Path, eng_assembly: P
         assert result["status"] == "incomplete", name
         alias.unlink()
     assert query(root, eng_assembly, request["base"], slot)["status"] == "ok"
+
+
+def test_distinct_changed_paths(git_worktree: Path, eng_assembly: Path):
+    root = git_worktree
+    base = impact_workspace(root)
+    git(root, "rm", "-q", "--cached", OLD)
+    plan = call(root, eng_assembly, "plan", "--base", base)
+    assert sorted((c["path"], c["status"]) for c in plan["impact"]["changes"]) == [
+        (OLD, "?"),
+        (OLD, "D"),
+    ]
+    result = query(root, eng_assembly, base)
+    assert result["status"] == "incomplete" and result["completion"]["dirty"]
+    assert result["completion"]["changedPaths"] == 1

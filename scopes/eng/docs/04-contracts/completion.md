@@ -17,9 +17,11 @@ and history. No tests, deployment or second assessment run here.
 
 Expect a [command result](command-results.md#process-boundary).
 `completion` identifies the base and head, dirtiness, the number of
-changed paths, full plan steps, potentially affected requirement IDs,
-unknowns and all manual obligations. Inspect [plan](./planning.md) for
-the full paths and reasons. Never narrow the matrix from these hints.
+distinct changed paths, full plan steps, potentially affected requirement IDs,
+unknowns and all manual obligations. Inspect [plan](./planning.md#reading-the-answer) for
+the full paths and reasons. An index deletion with an untracked file
+at the same path has two change records but counts as one path in the
+summary. Never narrow the matrix from these hints.
 
 - `idle`: a clean comparison with no new commit or selected handoff.
   No evidence or approval is implied.

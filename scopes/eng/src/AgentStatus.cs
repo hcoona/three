@@ -81,7 +81,8 @@ internal static class AgentStatus
             return Unavailable();
         }
         var state = idle ? "idle" : diagnostics.Count == 0 ? "recorded" : "attention";
-        return new([.. diagnostics], Completion: new(basis, work.Head, work.Dirty, impact.Changes.Length,
+        var paths = impact.Changes.Select(c => c.Path).Distinct(StringComparer.Ordinal).Count();
+        return new([.. diagnostics], Completion: new(basis, work.Head, work.Dirty, paths,
             state, [.. plan.Steps.Keys], impact.Current.Requirements, impact.Unknowns, [.. manual], job, review));
     }
 }
