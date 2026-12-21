@@ -481,6 +481,19 @@ def test_all_native_witness_rows(change: str, eng_assembly: Path, tmp_path: Path
     assert bool(decision["checks"]["bindings"]["gaps"]) == (not valid)
 
 
+@pytest.mark.parametrize("field", ["file", "method"])
+def test_unreadable_native_source(field: str, eng_assembly: Path, tmp_path: Path):
+    """An unpaired JSON surrogate in a sibling must not cancel the decision."""
+    job = sample(eng_assembly, references=True)
+    job.native_locations[NATIVE]["write"][field] = "\ud800"
+    job.outcomes[NATIVE]["write"] = ["failed"]
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["passed"] and not decision["checks"]["integrity"]["gaps"]
+    assert decision["failures"] == [NATIVE + " write"]
+    assert decision["checks"]["bindings"]["gaps"] == [NATIVE + " source locations"]
+
+
 @pytest.mark.parametrize(
     "fault", ["ok", "sibling", "lostRepeat", "source", "lostWitness"]
 )

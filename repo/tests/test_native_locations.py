@@ -148,6 +148,8 @@ def test_unavailable_location_preserves_native_failures(
         "title",
         "noTitle",
         "blankMethod",
+        "invalidFile",
+        "invalidMethod",
     ],
 )
 def test_mtp_original_discovery(
@@ -174,6 +176,10 @@ def test_mtp_original_discovery(
         del case["displayName"]
     if fault == "blankMethod":
         case["type"] = {"methodName": " "}
+    if fault == "invalidFile":
+        case["location"] = {"file": str(tmp_path / "target/working copy/\ud800.cs")}
+    if fault == "invalidMethod":
+        case["type"] = {"methodName": "\ud800"}
     packet = json.dumps({"schemaVersion": 1, "tests": [case]})
     if fault in {"file", "methodName", "location", "type", "displayName"}:
         # A last-value-wins parse would retain only the claimed evidence.

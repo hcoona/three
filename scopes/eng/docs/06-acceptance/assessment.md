@@ -23,9 +23,11 @@ bindings. These changes must not qualify.
 Also [seal a partial C# witness](../../tests/test_assessment.py)
 *before* the checkpoint. Omit one matching row, a target's links or
 its source map. A malformed sibling source is not a complete map.
-Require a binding gap even when integrity matches. Duplicating an ID
-must not qualify, but reordering the complete set must. Accept a complete
-map on which one target compiled the file but reports no such method.
+Give a failing sibling a file or method with an unpaired JSON surrogate.
+Require a decision with both its failure and a binding gap even when
+integrity matches. Reject duplicate IDs but accept a reordered set.
+Accept a complete map on which one target compiled the file but
+reports no such method.
 Check the actual acquisition seals and fresh contradictory
 records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

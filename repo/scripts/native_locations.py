@@ -10,6 +10,8 @@ MESSAGE = "TestRequestSender.OnDiscoveryMessageReceived: Received message: "
 
 
 def relative(root: Path, value: str) -> str:
+    # JSON can carry an unpaired surrogate. It is not a source path.
+    value.encode("utf-8")
     path = Path(value)
     if not path.is_absolute() or ".." in path.parts or not path.is_relative_to(root):
         raise ValueError(f"Unusable native source location: {value!r}")
@@ -137,6 +139,7 @@ def mtp(
                 "type": {"methodName": str(name)},
                 "location": {"file": str(path)},
             } if uid not in locations and name.strip():
+                name.encode("utf-8")
                 locations[uid] = {"file": relative(root, path), "method": name}
             case _:
                 raise ValueError("Missing or ambiguous MTP source observation.")

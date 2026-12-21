@@ -95,6 +95,20 @@ internal sealed partial class Assessment
         && selected.Field(suite).Names().Contains(item)
         && outcomes.Field(suite).Field(item).ValueKind == JsonValueKind.Array;
 
+    private static (string File, string Method) NativeSource(JsonElement location)
+    {
+        try
+        {
+            return (location.Field("file").Text(), location.Field("method").Text());
+        }
+        catch (InvalidOperationException)
+        {
+            // GetString rejects unpaired JSON surrogates on access, not at
+            // parse time. Lose this location, not the other execution facts.
+            return ("", "");
+        }
+    }
+
     // The inventory and a valid sibling call cannot recover attribution
     // or multiplicity. Check the projection before reducing links to sets.
     private void References(HashSet<string> gaps)
@@ -117,8 +131,8 @@ internal sealed partial class Assessment
             var files = inputs.Field(suite).Names().ToHashSet();
             if (!suite.StartsWith("native ", StringComparison.Ordinal)
                 || !selected.Field(suite).SameSet(locations.Keys())
-                || locations.Fields().Any(p => !files.Contains(p.Value.Field("file").Text())
-                    || string.IsNullOrWhiteSpace(p.Value.Field("method").Text())))
+                || locations.Fields().Select(p => NativeSource(p.Value))
+                    .Any(source => !files.Contains(source.File) || string.IsNullOrWhiteSpace(source.Method)))
             {
                 gaps.Add(suite + " source locations");
             }
@@ -198,8 +212,8 @@ internal sealed partial class Assessment
             {
                 return false;
             }
-            var ids = locations.Fields().Where(p => p.Value.Field("file").Text() == file
-                && p.Value.Field("method").Text() == witness).Select(p => p.Key).ToArray();
+            var ids = locations.Fields().Where(p => NativeSource(p.Value) == (file, witness))
+                .Select(p => p.Key).ToArray();
             if (ids.Length == 0)
             {
                 continue;

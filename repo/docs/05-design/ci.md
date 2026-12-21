@@ -85,7 +85,8 @@ of a UID as a method. Even two rows of one method may have unrelated
 labels, no label or the same label. Keep the label for diagnostics.
 Inspect the original discovery document before
 normalization. Reject ambiguous selection fields. If only metadata is
-ambiguous, run the identified cases and keep their outcomes and exit;
+ambiguous or unusable (for example, a file or method containing an
+unpaired surrogate), run the identified cases and keep their outcomes and exit;
 leave the source reference unavailable for [CI-002](../03-requirements/ci.md#ci-002).
 For the xUnit VSTest adapter, capture the selected
 SDK's [discovery messages](https://github.com/microsoft/vstest/blob/main/docs/RFCs/0007-Editors-API-Specification.md)
