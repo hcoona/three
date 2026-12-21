@@ -118,5 +118,5 @@ Predicate: given the same configuration and distribution, accept only deny or tr
 
 ## LA-REQ-017
 
-Refines [LA-REQ-017](../03-requirements/organization.md#la-req-017) via [Initialize](../../src/Storage/RunContext.cs): validate [configuration](../../src/Configuration/RunConfig.cs) before reserving state and commit the resolved inputs before Git setup. Also check the [example](../../examples/run.yaml) and the [schema](../../schemas/run.schema.json).
+Refines [LA-REQ-017](../03-requirements/organization.md#la-req-017) via [Initialize](../../src/Storage/RunContext.cs): validate [configuration](../../src/Configuration/RunConfig.cs) before reserving state, resolve the Git base and commit the inputs before creating worktrees or starting runtimes. Also check the [example](../../examples/run.yaml) and the [schema](../../schemas/run.schema.json).
 TLA+: [Bind](../../specs/RunAdmission.tla) → [SnapshotFirst](../../verification/RunAdmission.cfg)
