@@ -47,6 +47,7 @@ EXTRA = {
     "wrong_blocked_lock": "after_cas_retry",
     "late_stop": "settling",
     "unfenced_stop": "settling",
+    "uncancelled_stop": "settling",
 }
 INCOMPLETE = {
     "truncated": "Missing or unexpected end",

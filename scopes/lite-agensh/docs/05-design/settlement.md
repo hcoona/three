@@ -83,10 +83,17 @@ distinguish the following refinements:
   succeed once settling starts. In the opposite order, the observer
   pauses Git **after** SQLite publishes `committing` but **before**
   forwarding the commit command. The test driver invokes the real
-  [epoch stop](../../src/Runtime/EpochState.cs). Fencing the cohort
-  stutters for the workspace. Both the Git update and metadata
-  settlement must still finish. [GuardedTrace](../../specs/GuardedTrace.tla)
-  checks the four sampled cuts, not an arbitrary lifecycle trace.
+  [epoch stop](../../src/Runtime/EpochState.cs), cancels the evaluator's
+  lifetime token and acknowledges cancellation before Git proceeds.
+  Fencing the cohort stutters for the workspace. Both the Git update
+  and metadata settlement must still finish.
+  [GuardedTrace](../../specs/GuardedTrace.tla) checks the four sampled
+  cuts, not an arbitrary lifecycle trace. This wire pause comes too late
+  to expose a cancellation check just before calling Git. Also use the
+  [clock seam](../../tests/LiteAgensh.Tests/PrecommitCancellationTests.cs)
+  to race cancellation with the conditional write under the prepared
+  ref lock. A clean refusal before publishing is distinct from a lost
+  completion after `committing` becomes durable.
 - [SpawnVerifyDescendant and VerifyDescendantExit](../../specs/OsScopeRefinement.tla)
   delimit the lifetime of a check's child. A file held exclusively by
   the child makes its survival visible. Parent exit alone cannot justify

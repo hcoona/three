@@ -17,13 +17,10 @@ switch (args[0])
             JsonNode.Parse(args[3])!.AsObject()
         );
         break;
-    case "stop":
-        // The checker pauses the in-flight Git command while the controller
-        // enters settlement. Use the actual epoch transaction and cohort fence.
-        run.Store.Write(db => EpochState.Stop(db, "Paused"));
-        break;
+    case "settling":
     case "evaluate":
         using (run.AcquireController())
+        using (var lifetime = new CancellationTokenSource())
         {
             var epoch = run.Store.Read(EpochState.Current).Epoch;
             var evaluator = new WorkspaceIntegrator(
@@ -31,7 +28,22 @@ switch (args[0])
                 new GitWorkspace(run.Config.RepositoryPath),
                 new VerificationRunnerFactory(run)
             );
-            await evaluator.EvaluateAsync(epoch, 1, CancellationToken.None).ConfigureAwait(false);
+            var token = lifetime.Token;
+            var evaluation = evaluator.EvaluateAsync(epoch, 1, token);
+            if (args[0] == "settling")
+            {
+                // The proxy is holding the commit command at the wire.
+                if (Console.ReadLine() != "stop")
+                {
+                    throw new InvalidOperationException("Missing stop request.");
+                }
+
+                run.Store.Write(db => EpochState.Stop(db, "Paused"));
+                await lifetime.CancelAsync().ConfigureAwait(false);
+                Console.WriteLine(token.IsCancellationRequested ? "cancelled" : "active");
+            }
+
+            await evaluation.ConfigureAwait(false);
         }
         break;
     default:

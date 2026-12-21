@@ -74,9 +74,11 @@ The [failure histories](../05-design/settlement.md) include busy and failed
 reads, both crash cuts and a competing tip. Check divergent ancestry
 in [native scenarios](../../tests/LiteAgensh.Tests/ProposalRecoveryTests.cs);
 the replay only witnesses the stated fast-forward histories. At durable
-precommit pause the epoch, then observe the target and proposal settle
-with the cohort still fenced. A request
-can resolve by reopening, not necessarily by a successful integration.
+precommit pause the epoch, cancel the evaluator and observe the target
+and proposal settle with the cohort still fenced. Separately
+[race cancellation with publication](../../tests/LiteAgensh.Tests/PrecommitCancellationTests.cs).
+An interrupted attempt must not strand a precommit. A request can
+resolve by reopening, not necessarily by a successful integration.
 
 ## LA-REQ-012
 

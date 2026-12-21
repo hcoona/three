@@ -97,9 +97,10 @@ TLC diagnostics and explicit case results. Missing or stale output cannot
 supply a result. A partial archive is diagnostic only.
 
 Under `extensions/`, the [settling case](../05-design/settlement.md#additional-boundaries)
-runs the controller's stop transaction after durable precommit. Reject
-a late stop or a missing cohort fence. The observer uses a second
-test process to take that step; this is not a live controller session.
+runs the controller's stop transaction after durable precommit.
+The test-side evaluator acknowledges lifetime cancellation while
+Git is blocked. Reject a late stop, an absent cancellation or a
+missing cohort fence. This is not a live controller session.
 The two death points also run under `extensions/` with a busy Git
 prepare, an unreadable ancestry query and a successful retry. Repeating
 finalization must return the same failed verdict, attempt and target.

@@ -2,6 +2,7 @@
 
 import json
 import os
+import select
 import shutil
 import socket
 import sqlite3
@@ -49,6 +50,7 @@ class Run:
         self.rows: list[dict] = []
         self.recovery: list[dict] = []
         self.pause: list[dict] = []
+        self.cancelled = False
         proxy = root / "bin"
         launcher = install_proxy(proxy)
         (root / "goal.md").write_text("Exercise proposal integration.\n")
@@ -266,14 +268,17 @@ class Run:
 
     def _evaluate(self, case: str, server: socket.socket) -> None:
         log = self.root / "evaluation.log"
+        stopping = case == "settling"
+        operation = "settling" if stopping else "evaluate"
         with (
             log.open("w") as output,
             subprocess.Popen(  # noqa: S603 (fixture commands)
-                [self.dotnet, self.driver, "evaluate", self.state],
+                [self.dotnet, self.driver, operation, self.state],
                 cwd=self.root,
                 env=self.observed_env,
-                stdout=output,
-                stderr=subprocess.STDOUT,
+                stdin=subprocess.PIPE if stopping else subprocess.DEVNULL,
+                stdout=subprocess.PIPE if stopping else output,
+                stderr=output,
             ) as process,
         ):
             try:
@@ -315,6 +320,7 @@ class Run:
                 requested=bool(requested),
                 active=peers == [(1, 0), (1, 0)],
                 fenced=peers == [(-1, -1), (-1, -1)],
+                cancelled=self.cancelled,
                 target=self._git(self.repo, "rev-parse", self.target),
             )
         )
@@ -339,7 +345,13 @@ class Run:
                     self._act_during_check(case)
                 if case == "settling" and event == "precommit":
                     self._pause_cut()
-                    self._driver_call("stop")
+                    assert process.stdin and process.stdout
+                    process.stdin.write(b"stop\n")
+                    process.stdin.flush()
+                    readable, _, _ = select.select([process.stdout], [], [], 10)
+                    if not readable or process.stdout.readline(32) != b"cancelled\n":
+                        raise _CaptureError("No evaluator cancellation acknowledgment")
+                    self.cancelled = True
                     self._pause_cut()
                 if case == "settling" and event == "cas":
                     self._pause_cut()

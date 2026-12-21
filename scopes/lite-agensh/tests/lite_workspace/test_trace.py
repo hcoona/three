@@ -47,12 +47,14 @@ def _change(name: str, rows: list[dict]) -> None:
     if name == "missing_guard":
         next(row for row in rows if row["event"] == "recover")["recoveryVerifies"] = 0
         return
-    if name in {"late_stop", "unfenced_stop"}:
+    if name in {"late_stop", "unfenced_stop", "uncancelled_stop"}:
         stopped = next(row for row in rows if row["event"] == "precommit")["pause"][1]
         if name == "late_stop":
             stopped["phase"] = "Open"
-        else:
+        elif name == "unfenced_stop":
             stopped["fenced"] = False
+        else:
+            stopped["cancelled"] = False
         return
     if name in EXTRA:
         calls = next(row for row in rows if row["event"] == "recover")["recovery"]

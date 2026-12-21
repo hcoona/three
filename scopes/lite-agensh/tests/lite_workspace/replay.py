@@ -105,6 +105,7 @@ def _records(raw: bytes) -> list[dict]:
             record[key] = oid(row[key])
         record["pause"] = pause
         for cut in pause:
+            _require(type(cut.get("cancelled")) is bool, "Missing cancellation state")
             cut["target"] = oid(cut["target"])
         for key in ("reviewer", "decision"):
             _require(row[key] is None or isinstance(row[key], str), f"Invalid {key}")

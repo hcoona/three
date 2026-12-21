@@ -63,10 +63,10 @@ Guarded(r) ==
 SettlingCut(r) ==
     LET s == r.pause IN
     /\ r.event = "precommit" /\ Len(s) = 4
-    /\ s[1].phase = "Open" /\ s[1].active /\ ~s[1].fenced
+    /\ s[1].phase = "Open" /\ s[1].active /\ ~s[1].fenced /\ ~s[1].cancelled
     /\ \A i \in 2..4 :
           /\ s[i].phase = "Settling" /\ s[i].reason = "Paused"
-          /\ s[i].fenced /\ ~s[i].active
+          /\ s[i].fenced /\ ~s[i].active /\ s[i].cancelled
     /\ \A i \in 1..4 :
           /\ s[i].target = (IF i < 3 THEN r.target ELSE r.head)
           /\ s[i].status = (IF i < 4 THEN "committing" ELSE "integrated")
