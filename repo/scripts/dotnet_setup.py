@@ -321,6 +321,7 @@ def discover(
     ):
         raise ValueError("Changed test assembly or dependency.")
     discovery = None
+    display: dict[str, str] = {}
     if xunit:
         base = [host, "vstest", str(assembly)]
         selection = work / "names.txt"
@@ -365,7 +366,7 @@ def discover(
         target["listing"]["hash"] = write(work / "listing.txt", listing)
         discovery = native_locations.discover_mtp(listing)
         cases = [case["uid"] for case in discovery.cases]
-        job.display_names[name] = {
+        display = {
             case["uid"]: case["displayName"]
             for case in discovery.cases
             if isinstance(case.get("displayName"), str)
@@ -383,10 +384,7 @@ def discover(
         print(
             "Native test",
             case,
-            job.display_names.get(name, {})
-            .get(case, "")
-            .encode("utf-8", "backslashreplace")
-            .decode(),
+            display.get(case, "").encode("utf-8", "backslashreplace").decode(),
             flush=True,
         )
     if locate:

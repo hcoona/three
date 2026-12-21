@@ -16,6 +16,7 @@ from scopes.eng.tests.test_dotnet_execution import calls, setup
         "omitted",
         "duplicate",
         "changed",
+        "wrong-method",
         "assembly",
         "missing",
         "aborted",
@@ -82,6 +83,8 @@ def test_vstest_discovery_sources(fault: str, tmp_path: Path) -> None:
         packets.insert(0, first)
     elif fault == "changed":
         first["Payload"][0]["DisplayName"] = "Prices.Quote.Read(x: 3)"
+    elif fault == "wrong-method":
+        first["Payload"][0]["FullyQualifiedName"] = "Prices.Quote.Write"
     elif fault == "assembly":
         first["Payload"][0]["Source"] = str(tmp_path / "Another.dll")
     elif fault == "missing":
@@ -134,7 +137,18 @@ def test_unavailable_location_preserves_native_failures(
 
 @pytest.mark.parametrize(
     "fault",
-    ["none", "file", "methodName", "location", "type", "displayName", "missing"],
+    [
+        "none",
+        "file",
+        "methodName",
+        "location",
+        "type",
+        "displayName",
+        "missing",
+        "title",
+        "noTitle",
+        "blankMethod",
+    ],
 )
 def test_mtp_original_discovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str, eng_assembly: Path
@@ -154,8 +168,14 @@ def test_mtp_original_discovery(
     }
     if fault == "missing":
         del case["location"]
+    if fault == "title":
+        case["displayName"] = "Reader.Write(other)"
+    if fault == "noTitle":
+        del case["displayName"]
+    if fault == "blankMethod":
+        case["type"] = {"methodName": " "}
     packet = json.dumps({"schemaVersion": 1, "tests": [case]})
-    if fault not in {"none", "missing"}:
+    if fault in {"file", "methodName", "location", "type", "displayName"}:
         # A last-value-wins parse would retain only the claimed evidence.
         first = {
             "file": str(tmp_path / "target/working copy" / other),
@@ -179,7 +199,7 @@ def test_mtp_original_discovery(
     assert saved["exits"][name] == 1 and saved["failures"] == sorted(
         [name, "eng " + name, name + " selected"]
     )
-    if fault == "none":
+    if fault in {"none", "title", "noTitle"}:
         assert not saved["gaps"]
         assert verdict.ledger.references == {
             name: assessment.digest(assessment.encode(saved["nativeLocations"][name]))

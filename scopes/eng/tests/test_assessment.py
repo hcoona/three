@@ -430,6 +430,58 @@ def test_setup_retention(change: str, eng_assembly: Path, tmp_path: Path):
 
 
 @pytest.mark.parametrize(
+    "change",
+    [
+        "complete",
+        "conditional",
+        "reordered",
+        "row",
+        "duplicate",
+        "target",
+        "map",
+        "incomplete",
+        "blank",
+        "outside",
+        "unrelated",
+    ],
+)
+def test_all_native_witness_rows(change: str, eng_assembly: Path, tmp_path: Path):
+    """Reconcile freshly sealed claims, not just mutations after binding."""
+    job = sample(eng_assembly, references=True)
+    links = job.requirements[-1]["checks"]
+    sibling = job.native_locations[NATIVE]["write"]
+    if change == "conditional":
+        # The file compiles twice, but only one target reports this method.
+        job.native_locations[NATIVE]["read"]["method"] = "other"
+        del links[NATIVE]
+    elif change == "incomplete":
+        del job.native_locations[NATIVE]["write"]
+    elif change == "blank":
+        sibling["method"] = " "
+    elif change == "outside":
+        sibling["file"] = "Other.cs"
+    else:
+        if change != "unrelated":
+            sibling["method"] = "read"
+        if change != "row":
+            links[NATIVE].append("write")
+        if change == "reordered":
+            links[NATIVE].reverse()
+        if change == "duplicate":
+            links[NATIVE].append("read")
+        if change in {"target", "map"}:
+            del links[NATIVE]
+        if change == "map":
+            del job.native_locations[NATIVE]
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    valid = change in {"complete", "conditional", "reordered"}
+    assert decision["passed"] is valid and not decision["failures"]
+    assert not decision["checks"]["integrity"]["gaps"]
+    assert bool(decision["checks"]["bindings"]["gaps"]) == (not valid)
+
+
+@pytest.mark.parametrize(
     "fault", ["ok", "sibling", "lostRepeat", "source", "lostWitness"]
 )
 def test_projected_links(fault: str, eng_assembly: Path, tmp_path: Path):

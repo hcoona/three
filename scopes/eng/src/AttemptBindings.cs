@@ -114,8 +114,11 @@ internal sealed partial class Assessment
         foreach (var (suite, locations) in evidence.Field("nativeLocations").Fields())
         {
             Match(suite, locations);
+            var files = inputs.Field(suite).Names().ToHashSet();
             if (!suite.StartsWith("native ", StringComparison.Ordinal)
-                || !selected.Field(suite).SameSet(locations.Keys()))
+                || !selected.Field(suite).SameSet(locations.Keys())
+                || locations.Fields().Any(p => !files.Contains(p.Value.Field("file").Text())
+                    || string.IsNullOrWhiteSpace(p.Value.Field("method").Text())))
             {
                 gaps.Add(suite + " source locations");
             }
@@ -160,15 +163,8 @@ internal sealed partial class Assessment
 
     // Verify membership of a supplied binding without parsing source,
     // discovering tests, or substituting a different passing witness.
-    private bool MatchesWitness(string file, string witness, string suite, string item)
+    private static bool MatchesWitness(string file, string witness, string suite, string item)
     {
-        if (file.EndsWith(".cs", StringComparison.Ordinal))
-        {
-            var location = evidence.Field("nativeLocations").Field(suite).Field(item);
-            return suite.StartsWith("native ", StringComparison.Ordinal)
-                && inputs.Field(suite).Names().Contains(file)
-                && location.Field("file").Text() == file && location.Field("method").Text() == witness;
-        }
         if (file.EndsWith(".py", StringComparison.Ordinal))
         {
             if (!item.EndsWith(" call", StringComparison.Ordinal)
@@ -184,6 +180,38 @@ internal sealed partial class Assessment
         var name = item.Split("::", 2);
         return relative.Length == 2 && name.Length == 2 && name[0] == relative[1]
             && name[1].Split(" > ")[^1] == witness;
+    }
+
+    // A sealed list can still be a proper subset. A compiled file requires
+    // a source map even when that target reports no rows for this method.
+    private bool NativeChecks(JsonElement links, string file, string witness)
+    {
+        var expected = new HashSet<string>();
+        foreach (var suite in plan.Suites)
+        {
+            if (!suite.StartsWith("native ", StringComparison.Ordinal) || !inputs.Field(suite).Names().Contains(file))
+            {
+                continue;
+            }
+            var locations = evidence.Field("nativeLocations").Field(suite);
+            if (!locations.IsObject())
+            {
+                return false;
+            }
+            var ids = locations.Fields().Where(p => p.Value.Field("file").Text() == file
+                && p.Value.Field("method").Text() == witness).Select(p => p.Key).ToArray();
+            if (ids.Length == 0)
+            {
+                continue;
+            }
+            if (!plan.Processes.Contains(suite) || exits.Field(suite).Number() == null
+                || !links.Field(suite).SameSet(ids) || ids.Any(id => !Observed(suite, id)))
+            {
+                return false;
+            }
+            expected.Add(suite);
+        }
+        return expected.Count != 0 && links.Keys().SetEquals(expected);
     }
 
     private bool ValidChecks(JsonElement row)
@@ -203,8 +231,12 @@ internal sealed partial class Assessment
         {
             return false;
         }
+        if (file.EndsWith(".cs", StringComparison.Ordinal))
+        {
+            return NativeChecks(links, file, witness);
+        }
         var delivery = witness == "test:delivery";
-        if (!file.EndsWith(".py", StringComparison.Ordinal) && !file.EndsWith(".cs", StringComparison.Ordinal))
+        if (!file.EndsWith(".py", StringComparison.Ordinal))
         {
             var member = file.Split("/tests/")[0];
             var step = delivery ? "test:delivery" : "test";

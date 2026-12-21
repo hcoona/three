@@ -136,7 +136,7 @@ def mtp(
                 "uid": str(uid),
                 "type": {"methodName": str(name)},
                 "location": {"file": str(path)},
-            } if uid not in locations:
+            } if uid not in locations and name.strip():
                 locations[uid] = {"file": relative(root, path), "method": name}
             case _:
                 raise ValueError("Missing or ambiguous MTP source observation.")

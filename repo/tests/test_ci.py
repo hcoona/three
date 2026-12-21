@@ -203,6 +203,74 @@ def test_two_native_suites_and_a_helper(
     }
 
 
+def test_mtp_rows_bind_by_source_and_method(
+    git_worktree: Path, tmp_path: Path, eng_assembly: Path
+) -> None:
+    """All three matching UIDs count, including a failing custom-named row."""
+    root = git_worktree
+    copy_working_files(
+        ROOT,
+        root,
+        "global.json",
+        "scopes/eng/src",
+        "scopes/eng/tests/Eng.Tests/*.csproj",
+        "scopes/eng/tests/Eng.Tests/packages.lock.json",
+    )
+    directory = (root / ci.ENG_TESTS).parent
+    reader = directory / "Reader.cs"
+    reader.write_text(
+        """using Microsoft.VisualStudio.TestTools.UnitTesting;
+[TestClass]
+public sealed class Reader {
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2, DisplayName = "Sale price")]
+    [DataRow(3, DisplayName = "Prices.Write(other)")]
+    public void Read(int price) => Assert.AreNotEqual(2, price);
+
+    [TestMethod(DisplayName = "Reader.Read")]
+    public void Write() => Assert.IsTrue(true);
+}
+"""
+    )
+    (directory / "Other.cs").write_text(
+        """using Microsoft.VisualStudio.TestTools.UnitTesting;
+[TestClass]
+public sealed class Other {
+    [TestMethod] public void Read() => Assert.IsTrue(true);
+}
+"""
+    )
+    file = reader.relative_to(root).as_posix()
+    job = ci.Verdict(
+        routes=[
+            {"owner": "scopes/eng", "id": "READ-001", "test": file, "witness": "Read"}
+        ]
+    )
+    ci.native(
+        root, tmp_path / "native", job, (eng_assembly, ci.build_info(eng_assembly))
+    )
+    job.bind()
+    suite = f"native {ci.ENG_TESTS} [net11.0]"
+    selected = job.selections[suite]
+    assert len(selected) == 5 and not job.gaps
+    # Get the expected IDs from the original runner listing, independently
+    # of the normalized location map and without interpreting any title.
+    (listing,) = (tmp_path / "native").glob("project-*/0/listing.txt")
+    cases = json.loads(listing.read_bytes())["tests"]
+    assert [case["uid"] for case in cases] == selected
+    wanted = [
+        case["uid"]
+        for case in cases
+        if case["type"]["typeName"] == "Reader" and case["type"]["methodName"] == "Read"
+    ]
+    assert len(wanted) == 3
+    assert job.requirements[0]["checks"] == {suite: wanted}
+    (failed,) = [case["uid"] for case in cases if case["displayName"] == "Sale price"]
+    assert failed in wanted and job.outcomes[suite][failed] == ["failed"]
+    assert job.failures == {suite, "eng " + suite, f"{suite} {failed}"}
+
+
 def test_tlc_coverage_uses_owner_paths(
     eng_assembly: Path,
     git_worktree: Path,

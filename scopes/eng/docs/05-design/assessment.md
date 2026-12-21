@@ -24,6 +24,13 @@ its order stutter before the abstract decision.
    links. The language adapters locate tests; only bound, selected and
    observed cases or delivery processes can support coverage. Manual
    obligations must survive with their reasons, not automatic approvals.
+   For a C# witness, treat each matching (suite, native ID) pair as a
+   required item. On the fixed selection, each test target compiling
+   that file must have a complete usable source map. Compare all pairs
+   for the reported file and method, not one example. Another target
+   can legitimately report different methods for the same file. This
+   is a set comparison, independent of row order; the [runner](../../../../repo/docs/05-design/ci.md#work-within-one-attempt)
+   supplies the identity, not a title parsed during assessment.
 4. `Decide` combines the check summaries under the single current
    request. The exact subject, failures and gaps travel together.
    Serialization and output precede the [caller's use](../../../../repo/docs/05-design/assessment.md#using-the-result).

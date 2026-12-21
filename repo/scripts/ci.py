@@ -60,7 +60,6 @@ class Verdict:
     node_setup: dict[str, dict] = field(default_factory=dict)
     node_executions: dict[str, dict] = field(default_factory=dict)
     node_diagnostics: dict[str, dict] = field(default_factory=dict)
-    display_names: dict[str, dict[str, str]] = field(default_factory=dict)
     native_locations: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
 
     @contextmanager
@@ -209,13 +208,13 @@ class Verdict:
                     suite, []
                 ):
                     continue
-                display = self.display_names.get(suite, {})
+                # Only VSTest uses a display row as its key, verified at
+                # discovery. An MTP UID and its label need not name the method.
                 observed = self.native_locations.get(suite, {})
                 matches = [
                     item
                     for item in items
                     if item in self.outcomes.get(suite, {})
-                    and display.get(item, item).partition("(")[0].split(".")[-1] == name
                     and observed.get(item) == {"file": file, "method": name}
                 ]
             else:

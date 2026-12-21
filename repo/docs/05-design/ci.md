@@ -80,7 +80,10 @@ Don't switch comparison keys to make an incomplete run pass.
 For an indexed C# witness the assembly and its compile inputs alone
 are not sufficient. Bind only selected IDs with matching native method
 and file evidence. MTP schema 1 supplies optional `type.methodName`
-and `location.file`. Inspect the original discovery document before
+and `location.file`. Never parse an MTP display label or the spelling
+of a UID as a method. Even two rows of one method may have unrelated
+labels, no label or the same label. Keep the label for diagnostics.
+Inspect the original discovery document before
 normalization. Reject ambiguous selection fields. If only metadata is
 ambiguous, run the identified cases and keep their outcomes and exit;
 leave the source reference unavailable for [CI-002](../03-requirements/ci.md#ci-002).
