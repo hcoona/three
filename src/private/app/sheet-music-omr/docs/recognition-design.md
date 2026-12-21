@@ -191,6 +191,34 @@ The original version can still be checked on its own. No variant adds an
 independent work. A distribution change is not a scan-only comparison
 or evidence of better recognition.
 
+### Compare single edits on the same music
+
+**Decision:** Alongside balanced sampling, test related versions in which
+one written feature changes and the musical context stays fixed. A reader
+can learn a shortcut even when every symbol occurs equally often. For
+example, if a particular passage at 96 always shows a quarter note in its
+metronome mark, the passage and number together predict the beat unit.
+
+Compare the [same passage and printed number](../README.md#vary-the-metronome-beat)
+with a half, quarter or eighth beat. Keep a version with no mark. Changing
+the beat changes the playing speed, not the written staff notes. Check
+the unit, number and attachment separately. Count how often the reader
+gets the **whole set** right in one view, not just how often it reads
+each unit across unrelated tunes. Offering all three alternatives can
+cover the answer without ranking it first.
+
+Apply the same question to a chord: keep the outer notes and duration,
+omit the middle member or print it at either of two heights. Counting
+three heads cannot distinguish the two triads. Check for changes to
+other notes and later pitches too. Verify each version's actual ink and
+breaks; do not assume only a few pixels changed.
+
+When comparing training distributions, match the music, exposure budget
+and starting weights. Check what else changed, such as the range of
+numbers per tune, repeated images and the order of examples. Judge the
+frozen first reading on other works. These are comparisons to try, not
+default sampling proportions or a change to [qualification](training-protocol.md#w9c-matched-data-comparisons).
+
 ### Choose sources by the question
 
 Separate three questions:

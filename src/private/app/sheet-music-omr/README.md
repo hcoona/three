@@ -507,6 +507,31 @@ nine drawings. Verify the printed word and its
 does not check expression ink. Keep the failures. These are related
 controls, not nine works, an ordinary density sample or a training grant.
 
+#### Vary the metronome beat
+
+To [test whether the reader follows the printed beat](docs/recognition-design.md#compare-single-edits-on-the-same-music),
+choose the measure and number before rendering:
+
+```python
+cells = inject_metronome_contrasts(score, seed=seed, measure=1, per_minute=96)
+```
+
+The [injector](src/sheet_music_omr/synthetic/injector.py) returns four
+whole editions in order: no new mark, then an undotted half, quarter
+and eighth beat at the same printed number. Each `cell.mark` describes
+the addition or is `None`; `cell.variant` includes the full answer,
+MusicXML and injection counts. Existing marks stay in place.
+
+Invalid one-based measure numbers or nonpositive or noninteger rates
+raise `ValueError`. For valid inputs, the isolated N4 density draw must
+leave room for a new tempo. The measure must have no tempo and open
+with a note or chord outside a tuplet in the only upper voice (voice 1).
+An incoming tie on that attack, or a direction, grace note or staff
+crossing at that onset, rules it out. An unavailable site or no N4 gap
+gives an empty tuple. The helper does not search later measures or change
+the ordinary sampler. Check actual placement and the one-metronome page
+limit above before comparing versions.
+
 #### Vary fingering coverage
 
 For [mixed markings](docs/recognition-design.md#vary-marks-within-an-edition),
