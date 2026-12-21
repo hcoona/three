@@ -32,6 +32,9 @@ its order stutter before the abstract decision.
    links. The language adapters locate tests; only bound, selected and
    observed cases or delivery processes can support coverage. Manual
    obligations must survive with their reasons, not automatic approvals.
+   For a Python witness, identify the physical assignment for the native
+   node. Its session must report both that case and its declared module,
+   including when two physical slots supply the logical model suite.
    For Node, match the suite against the selected member on each runtime.
    Require the direct delivery file in the admitted order and the
    corresponding successful exit, or the matching Vitest observations.

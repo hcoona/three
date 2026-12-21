@@ -12,7 +12,9 @@ collection, lifecycle events and test observations through its plugin.
 Collect each known project once without filtering its cases. Keep module,
 marker and test-root checks. An unresolved project is never a source of
 tests for a different environment. On that already incomplete run only,
-pass its directory to the plugin for both discovery and execution.
+pass all unresolved directories to the plugin for both discovery and
+execution, including in a locked sibling. A known nested project retains
+its own subtree, not unrelated files in a broken enclosing project.
 Exclude matching explicit initial paths (including expanded testpaths)
 and ignore that subtree during traversal. Pytest 9 also probes `test*`
 directories before collection; during that startup hook only, narrow

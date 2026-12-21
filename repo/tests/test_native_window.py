@@ -110,15 +110,18 @@ def test_window_oracle(tmp_path: Path, git_worktree: Path, eng_assembly: Path):
 LOCKED = "renderer/tests"
 
 
-def add_locked_project(root: Path, patch: pytest.MonkeyPatch) -> None:
+def add_locked_project(
+    root: Path, patch: pytest.MonkeyPatch, *, sibling: bool = False
+) -> None:
     """Use a real offline lock and the caller's pytest in the fresh environment."""
     with (root / "pytest.ini").open("a") as config:
         config.write("testpaths = repo/tests\n")
     directory = root / LOCKED
     directory.mkdir(parents=True)
+    testpaths = '[".", "../../bad/tests"]' if sibling else '["."]'
     (directory / "pyproject.toml").write_text(
         '[project]\nname = "isolated-tests"\nversion = "1"\nrequires-python = "==3.15.*"\n'
-        '[tool.pytest]\ntestpaths = ["."]\n'
+        f"[tool.pytest]\ntestpaths = {testpaths}\n"
     )
     subprocess.run(["uv", "lock", "--offline"], cwd=directory, check=True)
     (directory / "test_environment.py").write_text(
@@ -161,6 +164,9 @@ def test_unavailable_manifest_keeps_other_projects(
         ("bad/tests/test_unresolved.py", "collectible"),
         ("bad", "conftest"),
         ("*/tests", "error"),
+        ("locked-sibling", "error"),
+        ("locked-sibling", "collectible"),
+        ("locked-sibling", "conftest"),
     ],
 )
 def test_unresolved_project_is_not_shared(
@@ -184,8 +190,9 @@ def check_unresolved(
 ):
     workspace(root)
     (root / "fault").write_text("failure")
-    add_locked_project(root, monkeypatch)
-    if target:
+    sibling = target == "locked-sibling"
+    add_locked_project(root, monkeypatch, sibling=sibling)
+    if target and not sibling:
         config = root / "pytest.ini"
         config.write_text(
             config.read_text().replace(
@@ -209,7 +216,17 @@ def check_unresolved(
     )
 
     result = run_ci(root, tmp_path, eng_assembly, monkeypatch)
-    assert not (root / "imported-bad").exists() and not (root / "ran-bad").exists()
+    for directory in (root, root / LOCKED):
+        assert not (directory / "imported-bad").exists()
+        assert not (directory / "ran-bad").exists()
+    assert result["outcomes"]["python " + LOCKED][
+        "test_environment.py::test_environment call"
+    ] == ["passed"]
+    assert not any(
+        "test_unresolved" in case
+        for cases in result["selected"].values()
+        for case in cases
+    )
     assert "repository " + REGULAR + " call" in result["failures"]
     assert result["exits"]["models"] == result["exits"]["independent"] == 0
     assert result["pytestExecutions"][LOCKED]["admitted"]

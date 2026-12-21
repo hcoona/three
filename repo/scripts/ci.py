@@ -855,11 +855,10 @@ def pytest_project(
 ) -> None:
     # Collect once without a marker filter. Neither worker defines its own scope.
     env = worker_environment()
-    blocked = sorted(str(p) for p in unresolved if root in p.parents)
-    if blocked:
-        # Only disjoint, unresolved projects. Keep the ordinary overlap
-        # check for every recognized project, including valid isolated ones.
-        env["CI_PYTEST_UNRESOLVED"] = json.dumps(blocked)
+    if unresolved:
+        # An isolated project's configured paths can reach a sibling too.
+        # Never hide overlap with a valid project.
+        env["CI_PYTEST_UNRESOLVED"] = json.dumps(sorted(map(str, unresolved)))
     invocation = uuid.uuid4().hex
     if label:
         if not (root / "uv.lock").is_file():

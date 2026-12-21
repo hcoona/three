@@ -19,8 +19,9 @@ order separate from the projected observations. Bindings include:
 - `selections`, `outcomes` and `subtests`: per-suite seals at selection and
   observation time; `codes`: the distinct observed exits per process,
   first observation first.
-- `references`: seal the configuration pairs for each pytest batch
-  and each reported native location map at projection. Include
+- `references`: at projection seal the configuration pairs for each
+  pytest batch, each reported .NET source map and each Vitest reporter
+  title map (`nodeTitles`, keyed by test suite, then by case ID). Include
   repeated pairs, configurations outside requirement routes and
   source records not used by any representative witness.
 - `setups`: per-field seals for each locked .NET restore and inner

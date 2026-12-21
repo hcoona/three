@@ -36,7 +36,9 @@ unconfirmed delivery file can supply the binding. Contrast a nested
 `read` with a literal `neighbor > read` yielding the same case ID.
 Omit a planned pytest module in one environment or change only its
 session paths. Preserve a separate failure and reject the gap even
-with freshly sealed inputs.
+with freshly sealed inputs. Leave the project union intact but remove
+an indexed test file from its issuing session. A different worker
+reporting that file cannot supply the binding. Cover both model slots.
 Check the actual acquisition seals and fresh contradictory
 records independently. Confirm the [plan cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-004)
 and [delivery cases](../../../../repo/docs/06-acceptance/engineering-platform.md#platform-009).

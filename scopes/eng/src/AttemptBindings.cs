@@ -209,16 +209,40 @@ internal sealed partial class Assessment
 
     // Verify membership of a supplied binding without parsing source,
     // discovering tests, or substituting a different passing witness.
-    private static bool PythonWitness(string file, string witness, string suite, string item)
+    private bool PythonWitness(string file, string witness, string suite, string item)
     {
         if (!item.EndsWith(" call", StringComparison.Ordinal)
             || !(suite is "repository" or "models" || suite.StartsWith("python ", StringComparison.Ordinal)))
         {
             return false;
         }
-        var parts = item[..^5].Split('[', 2)[0].Split("::");
-        var prefix = suite.StartsWith("python ", StringComparison.Ordinal) ? suite[7..] + "/" : "";
-        return parts.Length > 1 && prefix + parts[0] == file && parts[^1] == witness;
+        var node = item[..^5];
+        var parts = node.Split('[', 2)[0].Split("::");
+        var isolated = suite.StartsWith("python ", StringComparison.Ordinal);
+        var project = isolated ? suite[7..] : ".";
+        if (parts.Length < 2 || (isolated ? project + "/" : "") + parts[0] != file || parts[^1] != witness)
+        {
+            return false;
+        }
+
+        // A module in the project's union may belong to a different
+        // worker. Only the slot assigned this case can attest its file.
+        var batch = evidence.Field("pytestExecutions").Field(project);
+        var assignments = batch.Field("order").Field("assignments");
+        var issuers = assignments.Fields().Where(p => p.Value.Names().Contains(node)).ToArray();
+        if (issuers is not [var issuer] || !(suite switch
+        {
+            "repository" => issuer.Key == "repository",
+            "models" => issuer.Key is "models" or "independent",
+            _ => issuer.Key == "isolated",
+        }))
+        {
+            return false;
+        }
+        var sessions = batch.Field("workers").Items().Where(w => w.Field("slot").Text() == issuer.Key)
+            .Select(w => w.Field("session")).ToArray();
+        return sessions is [var session] && session.Field("cases").Names().Contains(node)
+            && session.Field("modules").Names().Contains(Path.Join(order.Checkout, file));
     }
 
     private bool NodeChecks(JsonElement links, string file, string witness)

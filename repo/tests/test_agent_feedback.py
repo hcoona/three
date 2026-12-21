@@ -320,6 +320,12 @@ def test_replacement_child_changes_feedback(
     child.write_text("later")
     assert control(*args) == 1
     assert control(*args) == 0
+    before = git(root, "status", "--porcelain")
+    assert "AM prior/item.txt" in before
+    child.write_text("again")
+    assert git(root, "status", "--porcelain") == before
+    assert control(*args, turn="2") == 1
+    assert control(*args, turn="2") == 0
 
 
 def test_mode_change(tmp_path: Path, git_worktree: Path, eng_assembly: Path):

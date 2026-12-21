@@ -304,6 +304,73 @@ def test_worker_modules_match_the_discovered_project(
     assert not result["failures"] and result["gaps"] == [key + " modules"]
 
 
+@pytest.mark.parametrize("slot", ["repository", "models", "independent", "isolated"])
+@pytest.mark.parametrize("missing", [False, True])
+def test_python_witness_needs_its_own_session(
+    slot: str, missing: bool, eng_assembly: Path, tmp_path: Path
+):
+    job = sample(eng_assembly, references=True, failure=missing)
+    assert job.trace
+    project = "scopes/Price/tests" if slot == "isolated" else "."
+    batch = job.pytest_executions[project]
+    case = CASE if slot == "repository" else MODEL
+    suite = "repository" if slot == "repository" else "models"
+    if slot == "isolated":
+        case, suite = "test_read.py::test_read", "python " + project
+    if slot == "independent":
+        # Both model slots contribute to the same logical phase selection.
+        from copy import deepcopy
+
+        original = batch["workers"][1]
+        worker = deepcopy(original)
+        original["session"]["cases"].remove(MODEL)
+        original["session"]["modules"].remove(str(ROOT / "repo/tests/test_example.py"))
+        batch["order"]["runtime"]["enrollmentHash"] = "a" * 64
+        worker.update(
+            slot=slot,
+            ticket=batch["order"]["invocation"] + ":" + slot,
+            startedMs=0,
+            endedMs=1,
+        )
+        worker["session"].update(
+            ticket=worker["ticket"],
+            runtime=batch["order"]["runtime"],
+            cases=[MODEL],
+            modules=[str(ROOT / "repo/tests/test_example.py")],
+        )
+        batch["workers"].append(worker)
+        batch["order"]["assignments"][slot] = [MODEL]
+        batch["closed"][slot] = batch["closed"]["models"].copy()
+        batch["configurations"][slot] = [batch["configurations"]["models"].pop(0)]
+        job.exit(slot, 0)
+    worker = next(w for w in batch["workers"] if w["slot"] == slot)
+    file = (Path(project) / case.partition("::")[0]).as_posix()
+    assert str(ROOT / file) in worker["session"]["modules"]
+    name = case.split("::")[-1]
+    job.trace["requirements"][0]["declaration"].update(test=file, witness=name)
+    job.requirements[0].update(
+        test=file, witness=name, checks={suite: [case + " call"]}
+    )
+    if missing:
+        worker["session"]["modules"] = [
+            str(ROOT / "scopes/eng/tests/test_assessment.py")
+        ]
+        # The project-level check alone cannot see any of the shared losses.
+        if project == ".":
+            assert {
+                p for w in batch["workers"] for p in w["session"]["modules"]
+            } == set(job.inputs["pytest selection"])
+    coherent(job)
+    decision = assess(job, eng_assembly, tmp_path)
+    assert not decision["checks"]["integrity"]["gaps"]
+    assert decision["failures"] == (["files"] if missing else [])
+    assert decision["passed"] != missing
+    if missing:
+        assert (
+            f". TEST-001 test {file}::{name}" in decision["checks"]["bindings"]["gaps"]
+        )
+
+
 def test_sealed_plan_cannot_lose_a_node_file(eng_assembly: Path, tmp_path: Path):
     job = sample(eng_assembly)
     assert job.plan

@@ -131,7 +131,8 @@ TLA+: [AdmitWorkers](../../specs/WorkerHandoff.tla) → [ExactReceipt](../../ver
    Preserve actual failures on malformed or missing evidence.
    Include a malformed sibling manifest within shared testpaths. Check
    explicit roots, globs, early conftests, an import-time exception and
-   a collectible sentinel. No unresolved module can run in another
+   a collectible sentinel. Repeat with a locked project explicitly
+   selecting a broken sibling. No unresolved module can run in another
    environment or hide an independent failure. Retain valid projects.
    Prepend a malformed worker and check the other slot's result.
    Delete a skipped or failed child after receipt validation and

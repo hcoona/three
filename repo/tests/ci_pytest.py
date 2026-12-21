@@ -121,10 +121,18 @@ class Unresolved:
     """Keep broken project boundaries out of a different environment."""
 
     def __init__(self, roots: list[str]) -> None:
+        self.project = Path.cwd()
         self.roots = tuple(Path(root) for root in roots)
 
     def excludes(self, path: Path) -> bool:
-        return any(path.is_relative_to(root) for root in self.roots)
+        path = Path(os.path.abspath(path))
+        # A valid nested project still owns its own subtree, but not the
+        # rest of a broken enclosing project.
+        return any(
+            path.is_relative_to(root)
+            and not (root in self.project.parents and path.is_relative_to(self.project))
+            for root in self.roots
+        )
 
     @pytest.hookimpl(tryfirst=True)
     def pytest_ignore_collect(self, collection_path: Path) -> bool | None:
@@ -136,7 +144,7 @@ class Unresolved:
         config.args[:] = [
             arg
             for arg in config.args
-            if not self.excludes(Path(os.path.abspath(arg.partition("::")[0])))
+            if not self.excludes(Path(arg.partition("::")[0]))
         ]
 
 
